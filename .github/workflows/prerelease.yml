@@ -108,7 +108,7 @@ jobs:
 
   package:
     needs: prepare
-    uses: teh-hippo/common-repo-configs/.github/workflows/ha-prerelease.yml@1ce408bcb79902cdc160a6aa302c3c0c9dc9e594 # v3.5.20
+    uses: teh-hippo/common-repo-configs/.github/workflows/ha-prerelease.yml@2fcaed46e0c81e7b4cedf2ed38571d84cf955f4a # v3.5.21
     permissions:
       contents: write
     with:
