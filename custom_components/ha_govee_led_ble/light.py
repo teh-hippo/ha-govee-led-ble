@@ -366,14 +366,20 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
             return ColorMode.UNKNOWN
         # Colour attributes are hidden while an effect runs; the remembered colour returns when it clears.
         mode = coordinator.color_mode
-        if mode in (
-            ParsedMode.SCENE,
-            ParsedMode.DIY,
-            ParsedMode.MUSIC,
-            ParsedMode.VIDEO,
-        ) or (
-            mode not in (None, ParsedMode.COLOUR)
-            and (coordinator.profile.main_colour_sources or self.effect not in (None, EFFECT_OFF))
+        if (
+            (
+                mode in (
+                    ParsedMode.SCENE,
+                    ParsedMode.DIY,
+                    ParsedMode.MUSIC,
+                    ParsedMode.VIDEO,
+                )
+                or (
+                    mode not in (None, ParsedMode.COLOUR)
+                    and (coordinator.profile.main_colour_sources or self.effect not in (None, EFFECT_OFF))
+                )
+            )
+            and (self.effect not in (None, EFFECT_OFF) or ColorMode.BRIGHTNESS in self.supported_color_modes)
         ):
             return ColorMode.BRIGHTNESS
         if coordinator.profile.main_colour_sources:
