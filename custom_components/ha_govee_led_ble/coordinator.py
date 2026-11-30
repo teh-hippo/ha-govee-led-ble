@@ -2996,7 +2996,7 @@ class GoveeBLECoordinator(
             try:
                 validator(packet, self.profile)
             except ValueError as err:
-                if pact_required and "pact" in required:
+                if pact_required and "pact" in required and self.profile.basic_controls_only:
                     raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready") from err
                 raise
 
