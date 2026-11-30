@@ -3135,6 +3135,18 @@ class GoveeBLECoordinator(
                 raise ValueError("Low-blue-light requires freshly confirmed firmware")
             return
         profile = self._authorization_profile()
+        if (
+            profile != self.profile
+            and self.profile.configured_string_counts
+            and not self._pact_identity.conflict
+            and packet == build_configured_strings_query(self.profile)
+            and any(
+                (self.pact_type, self.pact_code) in pacts
+                for _observed_at, pacts in self._pact_identity.advertisement_observations.values()
+            )
+        ):
+            validator(packet, self.profile)
+            return
         if profile != self.profile:
             try:
                 validator(packet, profile)
