@@ -453,7 +453,14 @@ async def test_h7029_bootstrap_pact_only_authorizes_geometry_before_live_pact(ha
                 characteristics=[marker_characteristic],
             )
         ],
-        read_gatt_char=AsyncMock(side_effect=[b"\x01\0", b"\x02\0\0\0\x01\x01", b"\x02\0\0\0\x01\x02"]),
+        read_gatt_char=AsyncMock(
+            side_effect=[
+                b"\x01\0",
+                b"\x02\0\0\0\x01\x01",
+                BleakError("marker read failed"),
+                b"\x02\0\0\0\x01\x02",
+            ]
+        ),
         write_gatt_char=AsyncMock(),
     )
     coordinator._encryption = GoveeEncryptionSession()
@@ -461,6 +468,13 @@ async def test_h7029_bootstrap_pact_only_authorizes_geometry_before_live_pact(ha
     coordinator._notification_token = object()
     coordinator._notify_started_monotonic = advertised_at + 1
     coordinator._resolve_pact_identity()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="live",
+            time=coordinator._notify_started_monotonic,
+            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
+        )
+    )
 
     assert coordinator.profile.configured_string_counts == (8, 16, 23, 24)
     assert (coordinator.pact_type, coordinator.pact_code) == (1, 1)
@@ -496,10 +510,17 @@ async def test_h7029_bootstrap_pact_only_authorizes_geometry_before_live_pact(ha
     assert error.value.translation_key == "identity_not_ready"
     assert client.read_gatt_char.await_count == 3
     assert client.write_gatt_char.await_count == 2
+    assert not coordinator.identity_fields_confirmed(frozenset({"pact"}))
+
+    with pytest.raises(HomeAssistantError) as error:
+        await coordinator.send_command(scene)
+    assert error.value.translation_key == "identity_not_ready"
+    assert client.read_gatt_char.await_count == 4
+    assert client.write_gatt_char.await_count == 2
     assert not coordinator.profile.supports_rgb
 
 
-async def test_h7029_bootstrap_geometry_replies_are_bound_to_the_next_write(hass, monkeypatch):
+async def test_h7029_bootstrap_geometry_replies_require_a_new_connection(hass):
     coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
     advertised_at = time.monotonic()
     coordinator._note_advertisement(
@@ -520,28 +541,28 @@ async def test_h7029_bootstrap_geometry_replies_are_bound_to_the_next_write(hass
     async def write(_uuid, packet, **_kwargs):
         nonlocal writes
         writes += 1
-        if writes == 2:
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
 
     client.write_gatt_char.side_effect = write
     assert not await coordinator._read_configured_strings(client, deadline=time.monotonic() + 0.01)
 
-    before_write, release_write = asyncio.Event(), asyncio.Event()
+    with pytest.raises(BleakError, match="new connection"):
+        await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
+    assert writes == 1
 
-    async def wait_before_write():
-        before_write.set()
-        await release_write.wait()
+    coordinator._clear_client_state(client)
+    coordinator._client = next_client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = time.monotonic()
+    coordinator._resolve_pact_identity()
 
-    monkeypatch.setattr(coordinator._reply_gate, "wait", wait_before_write)
-    second_read = asyncio.create_task(coordinator._read_configured_strings(client, deadline=time.monotonic() + 1))
-    await before_write.wait()
-    coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [8])))
-    assert coordinator.configured_strings is None
-    release_write.set()
+    async def reply_on_new_connection(_uuid, packet, **_kwargs):
+        if packet == query:
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
 
-    assert await second_read
-    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [query, query]
+    next_client.write_gatt_char.side_effect = reply_on_new_connection
+    assert await coordinator._read_configured_strings(next_client, deadline=time.monotonic() + 1)
+    assert [call.args[1] for call in next_client.write_gatt_char.await_args_list] == [query]
     assert coordinator.configured_strings == coordinator.profile.segment_count == 16
     assert coordinator._field_revisions["configured_strings"] == 1
 

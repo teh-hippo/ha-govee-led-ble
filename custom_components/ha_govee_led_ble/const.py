@@ -643,6 +643,7 @@ class ModelProfile:
     # Colour and Kelvin controls are presented before identity resolves, but writes need fresh qualified Pact.
     requires_qualified_identity: bool = False
     requires_pact_confirmation: bool = False
+    requires_marker_pact_confirmation: bool = False
     # Exact-product revision policy, independent of compatible wire grammars.
     video_revision_policy: VideoRevisionPolicy | None = None
     camera_control_policy: CameraControlPolicy | None = None
@@ -898,6 +899,8 @@ class ModelProfile:
                 raise ValueError("Kelvin range must lie on the supported companion-colour grid")
         if self.requires_pact_confirmation and not (self.requires_qualified_identity and self.profile_pact_dependent):
             raise ValueError("Pact confirmation requires identity-qualified, Pact-dependent controls")
+        if self.requires_marker_pact_confirmation and not self.requires_pact_confirmation:
+            raise ValueError("Marker Pact confirmation requires Pact confirmation")
         if (self.video_revision_policy is None) != (self.video_control_state_resolver is None):
             raise ValueError("Video revision policy requires an exact video-control state resolver")
         if (
@@ -3991,6 +3994,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         segment_group_size=3,
         requires_qualified_identity=True,
         requires_pact_confirmation=True,
+        requires_marker_pact_confirmation=True,
         configured_string_counts=(8, 16, 23, 24),
         bulbs_per_string=1,
         configured_geometry_translation_key="configured_bulbs",
@@ -5248,6 +5252,7 @@ def _basic_revision_profile(profile: ModelProfile) -> ModelProfile:
         profile_pact_dependent=profile.profile_pact_dependent,
         requires_qualified_identity=profile.requires_qualified_identity,
         requires_pact_confirmation=profile.requires_pact_confirmation,
+        requires_marker_pact_confirmation=profile.requires_marker_pact_confirmation,
         revision_policy=profile.revision_policy,
         read_domains=domains & profile.read_domains,
         setup_required_read_domains=domains & profile.setup_required_read_domains,

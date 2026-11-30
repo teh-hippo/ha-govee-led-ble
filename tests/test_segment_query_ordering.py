@@ -770,6 +770,9 @@ async def test_h7029_bulb_geometry_drives_masks_and_configuration_entity(device,
 async def test_h7029_complete_segment_readback_for_every_bulb_layout(device, count):
     c, client, receive = device
     c._observe_pact(1, 1)
+    c._pact_identity.marker_pact = (1, 1)
+    c._pact_identity.marker_seen = True
+    c._resolve_pact_identity()
 
     async def write(_uuid, packet, **_kwargs):
         if packet[1] == 0x01:

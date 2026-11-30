@@ -828,6 +828,7 @@ class GoveeBLECoordinator(
             if self._present or self._client is not None:
                 self.async_update_listeners()
         if fresh:
+            marker_required = declared.requires_marker_pact_confirmation
             confirmed = (
                 self._client is not None
                 and self._client.is_connected
@@ -836,6 +837,7 @@ class GoveeBLECoordinator(
                 and bool(pacts)
                 and not conflict
                 and pact != (None, None)
+                and (not marker_required or self._pact_identity.marker_pact == pact)
             )
             previous = "pact" in self._confirmed_identity_fields
             if confirmed:
@@ -875,7 +877,7 @@ class GoveeBLECoordinator(
         ):
             if (
                 isinstance(self._encryption, GoveeEncryptionSession)
-                and get_profile(self.model).reconciles_marker_pact
+                and get_profile(self.model).requires_marker_pact_confirmation
                 and not get_profile(self.model).can_read(ReadDomain.PACT)
             ):
                 try:
@@ -883,12 +885,15 @@ class GoveeBLECoordinator(
                 except BleakError:
                     if self._client is not client or not client.is_connected:
                         raise
+                    self._pact_identity.marker_pact = None
+                    self._resolve_pact_identity(preserve_state=True)
                 except GoveeCryptoError:
+                    self._pact_identity.marker_pact = None
+                    self._resolve_pact_identity(preserve_state=True)
                     _LOGGER.debug("Encryption marker refresh rejected for %s", self.model)
                 else:
-                    if marker_observed:
-                        self._pact_identity.marker_pact = self._encryption.marker_pact
-                        self._pact_identity.marker_seen |= self._pact_identity.marker_pact is not None
+                    self._pact_identity.marker_pact = self._encryption.marker_pact if marker_observed else None
+                    self._pact_identity.marker_seen |= self._pact_identity.marker_pact is not None
                     self._resolve_pact_identity(preserve_state=True)
             elif self._pact_identity.marker_pact is not None:
                 self._resolve_pact_identity(preserve_state=True)
@@ -1585,6 +1590,7 @@ class GoveeBLECoordinator(
         self.video_hdmi_inputs_connected = None
         self._confirmed_identity_fields.clear()
         self._pact_identity.connection_pacts.clear()
+        self._bootstrap_geometry_ambiguous_token = None
         self._authorization_generation += 1
         self._configured_strings_confirmed = False
         self._segment_query_generation = None
@@ -2940,6 +2946,7 @@ class GoveeBLECoordinator(
         if self.profile.projector_grammar is not None:
             fields |= {"pact"}
         pact_required = declared.requires_pact_confirmation and not declared.can_read(ReadDomain.PACT)
+        pact_attempted = False
         if pact_required and self.identity_fields_confirmed(frozenset({"pact"})):
             unqualified = device_profile(
                 self.model,
@@ -2953,6 +2960,7 @@ class GoveeBLECoordinator(
                     validator(packet, unqualified)
             except ValueError:
                 await self._async_confirm_pact(client)
+                pact_attempted = True
         if (not fields or self.identity_fields_confirmed(fields)) and (
             not pact_required or self.identity_fields_confirmed(frozenset({"pact"}))
         ):
@@ -2991,7 +2999,7 @@ class GoveeBLECoordinator(
                 required |= fields | packet_fields
                 if pact_required:
                     required |= {"pact"}
-        await self._async_require_identity(client, required)
+        await self._async_require_identity(client, required - {"pact"} if pact_attempted else required)
         for packet in packets:
             try:
                 validator(packet, self.profile)
@@ -3164,9 +3172,12 @@ class GoveeBLECoordinator(
             and bool(self.profile.configured_string_counts)
             and not self._pact_identity.conflict
             and packet == build_configured_strings_query(self.profile)
-            and any(
-                (self.pact_type, self.pact_code) in pacts
-                for _observed_at, pacts in self._pact_identity.advertisement_observations.values()
+            and (
+                (self.pact_type, self.pact_code) in self._pact_identity.connection_pacts
+                or any(
+                    (self.pact_type, self.pact_code) in pacts
+                    for _observed_at, pacts in self._pact_identity.advertisement_observations.values()
+                )
             )
         )
 
@@ -3251,6 +3262,8 @@ class GoveeBLECoordinator(
         field = "physical_ic_count" if self.profile.configured_string_ic_count else "configured_strings"
         baseline = {field: self._field_revisions.get(field, 0)}
         token = self._notification_token
+        if token is not None and self._bootstrap_geometry_ambiguous_token is token:
+            raise BleakError("Configured geometry reply requires a new connection")
         packet = build_configured_strings_query(self.profile)
         bootstrap = self._allows_bootstrap_geometry_query(packet)
         authority: tuple[BleakClient, object, int] | None = None
@@ -3276,6 +3289,10 @@ class GoveeBLECoordinator(
         finally:
             if self._pending_bootstrap_geometry_authority == authority:
                 self._pending_bootstrap_geometry_authority = None
+        if received:
+            self._bootstrap_geometry_ambiguous_token = None
+        elif authority is not None and self._client is client and self._notification_token is token:
+            self._bootstrap_geometry_ambiguous_token = token
         self._configured_strings_confirmed = (
             received and self._client is client and client.is_connected and self._notification_token is token
         )
