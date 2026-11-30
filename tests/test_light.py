@@ -292,6 +292,21 @@ def test_unnamed_dynamic_readback_hides_initial_colour(light, mock_coordinator, 
     assert light.rgb_color == (10, 20, 30)
 
 
+def test_confirmed_dynamic_readback_preserves_brightness_after_static_write_failure(light, mock_coordinator):
+    mock_coordinator.is_on = True
+    mock_coordinator.color_mode = ParsedMode.SCENE
+    mock_coordinator.effect = None
+    mock_coordinator.scene_code = 999
+    mock_coordinator.brightness_pct = 42
+    mock_coordinator._failed_static_color_write = True
+    mock_coordinator._unconfirmed_state_fields = {"color"}
+    light._attr_color_mode = ColorMode.RGB
+
+    assert light.color_mode is ColorMode.RGB
+    assert light.state_attributes["brightness"] == 107
+    assert light.rgb_color is None and light.color_temp_kelvin is None
+
+
 @pytest.mark.parametrize("source", ["saved", "unknown", "template", "stale_saved"])
 async def test_effect_preflight_precedes_light_side_effects(hass, mock_coordinator, monkeypatch, source):
     backend = await EffectBackend.async_create(hass)

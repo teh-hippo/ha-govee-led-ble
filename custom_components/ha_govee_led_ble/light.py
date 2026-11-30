@@ -375,8 +375,6 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
             return ColorMode.BRIGHTNESS
         if coordinator.profile.projector_grammar is not None and coordinator.projector_mode_active:
             return ColorMode.RGB
-        if coordinator.static_color_unknown():
-            return ColorMode.UNKNOWN
         # Colour attributes are hidden while an effect runs; the remembered colour returns when it clears.
         if self._dynamic_effect_active():
             supported = self.supported_color_modes
@@ -387,6 +385,8 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
             if self._attr_color_mode in supported:
                 return self._attr_color_mode
             return ColorMode.RGB if ColorMode.RGB in supported else ColorMode.COLOR_TEMP
+        if coordinator.static_color_unknown():
+            return ColorMode.UNKNOWN
         if coordinator.profile.main_colour_sources:
             colours = main_source_colours(coordinator)
             if not colours:
