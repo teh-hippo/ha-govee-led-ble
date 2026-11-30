@@ -53,9 +53,15 @@ from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
     build_segment_query,
 )
 from custom_components.ha_govee_led_ble.govee_encryption import GoveeCryptoError, GoveeTransportError
+from custom_components.ha_govee_led_ble.govee_encryption.session import GoveeEncryptionSession
 from custom_components.ha_govee_led_ble.h6102_capabilities import H6102InitialIdentity
 from custom_components.ha_govee_led_ble.protocol_core import StatusReply
-from custom_components.ha_govee_led_ble.transport import WRITE_UUID, xor_checksum
+from custom_components.ha_govee_led_ble.transport import (
+    ENCRYPTION_UUID,
+    LIGHT_SERVICE_UUID,
+    WRITE_UUID,
+    xor_checksum,
+)
 from tests.coordinator_test_support import _CONFIGURATION_URL, _c, _packet
 
 M = "custom_components.ha_govee_led_ble.coordinator"
@@ -438,7 +444,20 @@ async def test_h7029_bootstrap_pact_only_authorizes_geometry_before_live_pact(ha
             manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
         )
     )
-    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    marker_characteristic = SimpleNamespace(uuid=ENCRYPTION_UUID)
+    coordinator._client = client = MagicMock(
+        is_connected=True,
+        services=[
+            SimpleNamespace(
+                uuid=LIGHT_SERVICE_UUID,
+                characteristics=[marker_characteristic],
+            )
+        ],
+        read_gatt_char=AsyncMock(side_effect=[b"\x01\0", b"\x02\0\0\0\x01\x01", b"\x02\0\0\0\x01\x02"]),
+        write_gatt_char=AsyncMock(),
+    )
+    coordinator._encryption = GoveeEncryptionSession()
+    coordinator._encryption.ready = True
     coordinator._notification_token = object()
     coordinator._notify_started_monotonic = advertised_at + 1
     coordinator._resolve_pact_identity()
@@ -465,15 +484,66 @@ async def test_h7029_bootstrap_pact_only_authorizes_geometry_before_live_pact(ha
         await coordinator.send_command(scene)
     assert error.value.translation_key == "identity_not_ready"
     client.write_gatt_char.assert_awaited_once()
-
-    coordinator._pact_identity.marker_pact = (1, 1)
-    coordinator._pact_identity.marker_seen = True
-    coordinator._resolve_pact_identity()
-    assert coordinator.identity_fields_confirmed(frozenset({"pact"}))
+    client.read_gatt_char.assert_awaited_once_with(marker_characteristic)
 
     await coordinator.send_command(scene)
     assert client.write_gatt_char.await_count == 2
     assert client.write_gatt_char.await_args_list[-1].args == (WRITE_UUID, scene)
+    assert coordinator.identity_fields_confirmed(frozenset({"pact"}))
+
+    with pytest.raises(HomeAssistantError) as error:
+        await coordinator.send_command(scene)
+    assert error.value.translation_key == "identity_not_ready"
+    assert client.read_gatt_char.await_count == 3
+    assert client.write_gatt_char.await_count == 2
+    assert not coordinator.profile.supports_rgb
+
+
+async def test_h7029_bootstrap_geometry_replies_are_bound_to_the_next_write(hass, monkeypatch):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    advertised_at = time.monotonic()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="connectable",
+            time=advertised_at,
+            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
+        )
+    )
+    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = advertised_at + 1
+    coordinator._resolve_pact_identity()
+
+    query = build_configured_strings_query(coordinator.profile)
+    writes = 0
+
+    async def write(_uuid, packet, **_kwargs):
+        nonlocal writes
+        writes += 1
+        if writes == 2:
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
+
+    client.write_gatt_char.side_effect = write
+    assert not await coordinator._read_configured_strings(client, deadline=time.monotonic() + 0.01)
+
+    before_write, release_write = asyncio.Event(), asyncio.Event()
+
+    async def wait_before_write():
+        before_write.set()
+        await release_write.wait()
+
+    monkeypatch.setattr(coordinator._reply_gate, "wait", wait_before_write)
+    second_read = asyncio.create_task(coordinator._read_configured_strings(client, deadline=time.monotonic() + 1))
+    await before_write.wait()
+    coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [8])))
+    assert coordinator.configured_strings is None
+    release_write.set()
+
+    assert await second_read
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [query, query]
+    assert coordinator.configured_strings == coordinator.profile.segment_count == 16
+    assert coordinator._field_revisions["configured_strings"] == 1
 
 
 @pytest.fixture
