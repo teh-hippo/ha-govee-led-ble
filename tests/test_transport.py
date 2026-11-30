@@ -6,6 +6,7 @@ from custom_components.ha_govee_led_ble.transport import (
     fragment_a1_02,
     fragment_a3,
     fragment_a4,
+    is_effect_upload_frame,
     reassemble_a1_02,
     reassemble_a3,
     reassemble_a4,
@@ -13,6 +14,13 @@ from custom_components.ha_govee_led_ble.transport import (
 )
 
 H = bytes.fromhex
+
+
+def test_effect_upload_frame_classification_is_transport_owned() -> None:
+    assert all(is_effect_upload_frame(packet) for packet in fragment_a1_02(H("fe000064")))
+    assert all(is_effect_upload_frame(packet) for packet in fragment_a3(0x02, bytes(20)))
+    assert all(is_effect_upload_frame(packet) for packet in fragment_a4(0x58, H("5020")))
+    assert not is_effect_upload_frame(H("33050a2500000000000000000000000000000019"))
 
 
 @pytest.mark.parametrize("frame_size", [20, 64, 500])

@@ -139,7 +139,7 @@ from .reply_pacing import ReplyGate
 from .scenes import (
     scene_code_is_ambiguous,
 )
-from .transport import READ_UUID, WRITE_UUID
+from .transport import READ_UUID, WRITE_UUID, is_effect_upload_frame
 from .video_applicability import (
     camera_controls_state,
     identity_version,
@@ -4878,9 +4878,7 @@ class GoveeBLECoordinator(
                                 nonlocal upload_attempted
                                 if packet_on_write is not None:
                                     packet_on_write(index - 1)
-                                if sequence.is_frame(packets[index - 1]) or (
-                                    require_upload_ack and packets[index - 1][0] == protocol
-                                ):
+                                if is_effect_upload_frame(packets[index - 1]):
                                     upload_attempted = True
 
                             if writer is None:

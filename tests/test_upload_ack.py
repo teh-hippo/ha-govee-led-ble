@@ -719,6 +719,28 @@ async def test_h6053_upload_reaches_activation_without_unreported_ack(selection_
     assert c._upload_ack is None
 
 
+@pytest.mark.parametrize("connected", [("H6053", 1)], indirect=True)
+async def test_h6053_a1_upload_timeout_does_not_replay_or_activate(selection_ready, monkeypatch):
+    c, client = selection_ready
+    item = LibraryItem.new("DIY", SingleEffect(0, 0, 50, ((1, 2, 3),)))
+    compiled = compile_application(item, c.model, diy_code=37, profile=c.profile)
+    assert compiled.upload_transport == "a1_02"
+    assert DIY_ACK_EVIDENCE not in compiled.evidence_codes
+    monkeypatch.setattr(coordinator_module, "EFFECT_SEQUENCE_ATTEMPTS", 3)
+
+    async def write(_uuid, packet, **_kwargs):
+        if packet == compiled.upload_packets[-1]:
+            raise TimeoutError("upload write result was ambiguous")
+
+    client.write_gatt_char.side_effect = write
+    with pytest.raises(TimeoutError, match="ambiguous"):
+        await c.async_write_effect_sequence(compiled.packets, intent=ControlIntent.APPLY)
+    sent = [call.args[1] for call in client.write_gatt_char.await_args_list]
+    assert sent == list(compiled.upload_packets)
+    assert compiled.activation_packet not in sent
+    assert c._ensure_connected.await_count == 1
+
+
 @pytest.mark.parametrize("connected", [("H6053", 1), "H6053"], indirect=True)
 async def test_newer_scene_during_final_activation_invalidates_upload_completion(
     selection_ready, monkeypatch, virtual_clock
