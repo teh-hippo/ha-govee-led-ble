@@ -6,11 +6,14 @@ meta:
     - h6046_command_write
 doc: |
   SPECULATIVE H6053 ordinary and multipart upload results across both Pacts.
-  Ordinary 33 replies, A1 command-02 replies and A3 RGB/V1/DIY/V2 replies
-  carry their result at offset 2. A3 music replies echo the mode at offset 2
-  and carry the result at offset 3. Zero accepts the upload, not its later
-  activation or visible rendering. Correlate protocol, subtype and music
-  mode. Reply timing, nonzero results and suffix bytes remain unqualified.
+  Ordinary 33 replies carry their result at offset 2. If emitted, A1 command-02
+  replies and A3 RGB/V1/DIY/V2 replies carry the result at the same offset;
+  A3 music replies echo the mode there and carry the result at offset 3.
+  Reported Pact 1/1 firmware 1.08.05 with hardware 1.00.00 emitted no scene or
+  music upload reply, so H6053 upload completion is not gated on this optional
+  schema. If a reply is emitted, zero accepts the upload, not its later
+  activation or visible rendering. Correlate protocol, subtype and music mode.
+  Reply timing, nonzero results and suffix bytes remain unqualified.
 seq:
   - id: protocol
     type: u1

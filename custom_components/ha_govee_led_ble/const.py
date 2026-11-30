@@ -1919,7 +1919,6 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         workshop_carriers=(("rgb", 1, 198), ("rgbic_v1", 2, 402), ("rgbic_v2", 10, 403)),
         shared_scene_carriers=(("rgb", 1, 199), ("rgbic_v1", 2, 401)),
         diy_upload_transport="a3",
-        diy_requires_upload_ack=True,
         effect_retry_after_upload=False,
         effect_readback="diy_code_only",
         boolean_controls=frozenset({"left_bar_enabled", "right_bar_enabled"}),
@@ -1933,7 +1932,6 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         music_sensitivity_max=99,
         supports_music_color=True,
         music_upload_before_selector=True,
-        music_requires_upload_ack=True,
         music_retry_after_upload=False,
     ),
     "H60A1": ModelProfile(
