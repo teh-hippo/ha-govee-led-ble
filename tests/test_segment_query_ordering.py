@@ -766,6 +766,23 @@ async def test_h7029_bulb_geometry_drives_masks_and_configuration_entity(device,
 
 
 @pytest.mark.parametrize("device", ["H7029"], indirect=True)
+async def test_h7029_basic_setup_poll_skips_quarantined_geometry(device, monkeypatch):
+    c, client, receive = device
+    c._bootstrap_geometry_ambiguous_token = c._notification_token
+    sent = []
+
+    async def write(_uuid, packet, **_kwargs):
+        sent.append(packet)
+        if packet == build_power_query():
+            receive(None, bytearray(_packet(0xAA, 0x01, [1])))
+
+    client.write_gatt_char = AsyncMock(side_effect=write)
+    assert await c._send_state_queries(full_query=True, query_segments=False)
+    assert build_power_query() in sent
+    assert build_configured_strings_query(c.profile) not in sent
+
+
+@pytest.mark.parametrize("device", ["H7029"], indirect=True)
 @pytest.mark.parametrize("count", [8, 16, 23, 24])
 async def test_h7029_complete_segment_readback_for_every_bulb_layout(device, count):
     c, client, receive = device

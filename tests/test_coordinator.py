@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import time
+from contextlib import suppress
 from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
@@ -565,6 +566,79 @@ async def test_h7029_bootstrap_geometry_replies_require_a_new_connection(hass):
     assert [call.args[1] for call in next_client.write_gatt_char.await_args_list] == [query]
     assert coordinator.configured_strings == coordinator.profile.segment_count == 16
     assert coordinator._field_revisions["configured_strings"] == 1
+
+
+async def test_h7029_cancelled_bootstrap_geometry_query_requires_new_connection(hass):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    advertised_at = time.monotonic()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="connectable",
+            time=advertised_at,
+            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
+        )
+    )
+    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = advertised_at + 1
+    coordinator._resolve_pact_identity()
+    write_started = asyncio.Event()
+
+    async def write(*_args, **_kwargs):
+        write_started.set()
+
+    client.write_gatt_char.side_effect = write
+    task = asyncio.create_task(coordinator._read_configured_strings(client, deadline=time.monotonic() + 10))
+    await write_started.wait()
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
+
+    with pytest.raises(BleakError, match="new connection"):
+        await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
+    assert client.write_gatt_char.await_count == 1
+
+
+async def test_h7029_pact_conflict_preserves_basic_controls(hass):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    coordinator.pact_type, coordinator.pact_code = 1, 2
+    coordinator._resolve_device_profile()
+    coordinator._pact_identity.conflict = True
+    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+
+    await coordinator._async_write_packet(client, build_power(True, "H7029"), arm_expected=False)
+    client.write_gatt_char.assert_awaited_once()
+
+
+async def test_h7029_installation_change_rechecks_live_pact_marker(hass):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    coordinator.pact_type, coordinator.pact_code = 1, 1
+    coordinator._resolve_device_profile()
+    coordinator._pact_identity.marker_pact = (1, 1)
+    coordinator._confirmed_identity_fields.add("pact")
+    marker_characteristic = SimpleNamespace(uuid=ENCRYPTION_UUID)
+    coordinator._client = client = MagicMock(
+        is_connected=True,
+        services=[
+            SimpleNamespace(
+                uuid=LIGHT_SERVICE_UUID,
+                characteristics=[marker_characteristic],
+            )
+        ],
+        read_gatt_char=AsyncMock(return_value=b"\x02\0\0\0\x01\x02"),
+        write_gatt_char=AsyncMock(),
+    )
+    coordinator._encryption = GoveeEncryptionSession()
+    coordinator._encryption.ready = True
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = time.monotonic()
+
+    with pytest.raises(HomeAssistantError) as error:
+        await coordinator.async_set_configured_strings(16)
+    assert error.value.translation_key == "identity_not_ready"
+    client.read_gatt_char.assert_awaited_once_with(marker_characteristic)
+    client.write_gatt_char.assert_not_awaited()
+    assert not coordinator.profile.supports_rgb
 
 
 @pytest.fixture
