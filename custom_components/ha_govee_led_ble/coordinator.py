@@ -3113,6 +3113,27 @@ class GoveeBLECoordinator(
             )
         )
 
+    def _allows_bootstrap_geometry_query(self, packet: bytes) -> bool:
+        return (
+            get_profile(self.model).requires_pact_confirmation
+            and bool(self.profile.configured_string_counts)
+            and not self._pact_identity.conflict
+            and packet == build_configured_strings_query(self.profile)
+            and any(
+                (self.pact_type, self.pact_code) in pacts
+                for _observed_at, pacts in self._pact_identity.advertisement_observations.values()
+            )
+        )
+
+    def _bootstrap_geometry_reply_authorized(self) -> bool:
+        authority = self._pending_bootstrap_geometry_authority
+        return (
+            authority is not None
+            and self._client is authority[0]
+            and self._notification_token is authority[1]
+            and self._profile_generation == authority[2]
+        )
+
     @property
     def effect_authorization_profile(self) -> ModelProfile:
         return self._authorization_profile()
@@ -3135,16 +3156,7 @@ class GoveeBLECoordinator(
                 raise ValueError("Low-blue-light requires freshly confirmed firmware")
             return
         profile = self._authorization_profile()
-        if (
-            profile != self.profile
-            and self.profile.configured_string_counts
-            and not self._pact_identity.conflict
-            and packet == build_configured_strings_query(self.profile)
-            and any(
-                (self.pact_type, self.pact_code) in pacts
-                for _observed_at, pacts in self._pact_identity.advertisement_observations.values()
-            )
-        ):
+        if profile != self.profile and self._allows_bootstrap_geometry_query(packet):
             validator(packet, self.profile)
             return
         if profile != self.profile:
@@ -3194,14 +3206,18 @@ class GoveeBLECoordinator(
         field = "physical_ic_count" if self.profile.configured_string_ic_count else "configured_strings"
         baseline = {field: self._field_revisions.get(field, 0)}
         token = self._notification_token
+        packet = build_configured_strings_query(self.profile)
+        authority = (client, token, self._profile_generation) if self._allows_bootstrap_geometry_query(packet) else None
+        self._pending_bootstrap_geometry_authority = authority
         try:
             async with asyncio.timeout_at(deadline):
-                await self._async_write_packet(
-                    client, build_configured_strings_query(self.profile), cleanup_deadline=deadline
-                )
+                await self._async_write_packet(client, packet, cleanup_deadline=deadline)
                 received = await self._wait_for_revisions(baseline, {}, deadline)
         except TimeoutError:
             received = False
+        finally:
+            if self._pending_bootstrap_geometry_authority == authority:
+                self._pending_bootstrap_geometry_authority = None
         self._configured_strings_confirmed = (
             received and self._client is client and client.is_connected and self._notification_token is token
         )
