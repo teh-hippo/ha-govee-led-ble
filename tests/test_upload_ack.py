@@ -677,6 +677,49 @@ async def test_retained_and_revision_uploads_wait_for_their_exact_ack(selection_
 
 
 @pytest.mark.parametrize("connected", [("H6053", 1), "H6053"], indirect=True)
+@pytest.mark.parametrize("route", ["scene", "advanced", "diy", "music"])
+async def test_h6053_upload_reaches_activation_without_unreported_ack(selection_ready, route):
+    c, client = selection_ready
+    c.is_on = True
+    if route == "music":
+        c.music_sensitivity = 42
+        expected = prepare_music_request(c.model, "torch", 42, None, False, {}, profile=c.profile)
+        await c.async_select_music_slug("torch")
+        expected = [
+            c.profile.outbound_transform(packet) if c.profile.outbound_transform else packet for packet in expected
+        ]
+    else:
+        if route == "advanced":
+            raw = bytes.fromhex("011a000100010001ffff0080010100800101ff000000008000008000")
+            content, _padding = decode_workshop_effect(c.model, raw, carrier="rgbic_v1")
+            item = LibraryItem.new("Advanced", content)
+            diy_code = None
+        elif route == "diy":
+            item = LibraryItem.new("DIY", SingleEffect(0, 0, 50, ((1, 2, 3),)))
+            diy_code = 37
+        else:
+            scene = next(scene for scene in SCENE_ENTRIES[c.model] if scene.scene_type == 2)
+            item = LibraryItem.new(
+                "Scene",
+                BuiltinScene(CatalogueRef(c.model, scene.scene_id, scene.effect_id)),
+            )
+            diy_code = None
+        compiled = compile_application(item, c.model, diy_code=diy_code, profile=c.profile)
+        await c.async_write_effect_sequence(
+            compiled.packets,
+            intent=ControlIntent.APPLY,
+            require_upload_ack=DIY_ACK_EVIDENCE in compiled.evidence_codes,
+            upload_ack_index=len(compiled.upload_packets) - 1 if DIY_ACK_EVIDENCE in compiled.evidence_codes else None,
+        )
+        expected = [
+            c.profile.outbound_transform(packet) if c.profile.outbound_transform else packet
+            for packet in compiled.packets
+        ]
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == expected
+    assert c._upload_ack is None
+
+
+@pytest.mark.parametrize("connected", [("H6053", 1), "H6053"], indirect=True)
 async def test_newer_scene_during_final_activation_invalidates_upload_completion(
     selection_ready, monkeypatch, virtual_clock
 ):
@@ -998,9 +1041,7 @@ async def test_h600a_connection_failure_before_upload_can_retry(connected):
     assert [call.args[1] for call in client.write_gatt_char.await_args_list] == list(compiled.packets)
 
 
-@pytest.mark.parametrize(
-    "connected", ["H6022", "H6139", "H6159", "H6097", "H7025", "H6046", ("H6053", 1), "H6053"], indirect=True
-)
+@pytest.mark.parametrize("connected", ["H6022", "H6139", "H6159", "H6097", "H7025", "H6046"], indirect=True)
 @pytest.mark.parametrize("accepted", [False, True])
 async def test_h7025_music_waits_for_positive_upload_result(selection_ready, accepted):
     c, client = selection_ready
@@ -1303,6 +1344,13 @@ async def test_h7025_uncertain_upload_is_not_automatically_replayed(selection_re
 
     c._ensure_connected.side_effect = reconnect
     client.write_gatt_char.side_effect = write
+    if c.model == "H6053" and fault == "missing_ack":
+        await c.async_select_music_slug(mode)
+        transformed = [
+            c.profile.outbound_transform(packet) if c.profile.outbound_transform else packet for packet in expected
+        ]
+        assert [call.args[1] for call in client.write_gatt_char.await_args_list] == transformed
+        return
     with pytest.raises((TimeoutError, BleakError)):
         await c.async_select_music_slug(mode)
     sent = [call.args[1] for call in client.write_gatt_char.await_args_list]

@@ -1046,11 +1046,7 @@ def compile_scene_effect(
             activation_packet=activation,
             artifact_sha256=sha256(b"".join((*upload, activation))).hexdigest(),
             evidence_codes=(
-                *(
-                    (DIY_ACK_EVIDENCE,)
-                    if contract is not None or profile.diy_requires_upload_ack or profile.supports_color_mode_readback
-                    else ()
-                ),
+                *((DIY_ACK_EVIDENCE,) if contract is not None or profile.diy_requires_upload_ack else ()),
                 "effect_content_readback_unavailable",
                 "native_diy_rendering_unqualified",
             ),
