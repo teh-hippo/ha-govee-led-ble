@@ -3180,8 +3180,13 @@ class GoveeBLECoordinator(
             or self._allows_bootstrap_geometry_query(packet)
         ):
             return False
+        operation_profile = replace(
+            declared,
+            segment_count=self.profile.segment_count,
+            physical_ic_count=self.profile.physical_ic_count,
+        )
         try:
-            validator(packet, declared)
+            validator(packet, operation_profile)
         except ValueError:
             return False
         basic = device_profile(self.model, None, None)
@@ -3198,6 +3203,7 @@ class GoveeBLECoordinator(
             and self._client is authority[0]
             and self._notification_token is authority[1]
             and self._profile_generation == authority[2]
+            and time.monotonic() < authority[3]
         )
 
     @property
@@ -3276,14 +3282,14 @@ class GoveeBLECoordinator(
             raise BleakError("Configured geometry reply requires a new connection")
         packet = build_configured_strings_query(self.profile)
         bootstrap = self._allows_bootstrap_geometry_query(packet)
-        authority: tuple[BleakClient, object, int] | None = None
+        authority: tuple[BleakClient, object, int, float] | None = None
         received = False
         self._pending_bootstrap_geometry_authority = None
 
         def arm_bootstrap_reply() -> None:
             nonlocal authority
             if bootstrap and self._client is client and self._notification_token is token:
-                authority = (client, token, self._profile_generation)
+                authority = (client, token, self._profile_generation, deadline)
                 self._pending_bootstrap_geometry_authority = authority
 
         try:

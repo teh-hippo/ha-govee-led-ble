@@ -102,7 +102,7 @@ class _NotificationMixin(_CoordinatorBase):
 
     def _init_observation_state(self) -> None:
         self._bulk_collector: BulkStatusCollector | None = None
-        self._pending_bootstrap_geometry_authority: tuple[Any, object, int] | None = None
+        self._pending_bootstrap_geometry_authority: tuple[Any, object, int, float] | None = None
         self._bootstrap_geometry_ambiguous_token: object | None = None
         self._bootstrap_geometry_used_token: object | None = None
         self._bulk_query_deadline: float | None = None

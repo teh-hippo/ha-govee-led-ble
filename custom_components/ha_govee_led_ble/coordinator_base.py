@@ -10,7 +10,7 @@ from bleak import BleakClient
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import DOMAIN, BrightnessEvidence, ModelProfile, ReadDomain
+from .const import DOMAIN, BrightnessEvidence, ModelProfile, ReadDomain, get_profile
 from .control_arbiter import BLEControlArbiter, ControlIntent, async_control_intent
 from .coordinator_control import ControlStateCheckpoint
 from .coordinator_refresh import STATE_QUERY_TIMEOUT
@@ -236,6 +236,9 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
         self.color_temp_kelvin_source = source if kelvin is not None else "initial"
 
     if TYPE_CHECKING:
+        _bootstrap_geometry_used_token: object | None
+
+        async def _async_confirm_pact(self, client: BleakClient) -> None: ...
 
         def capture_effect_control_state(self) -> PriorControlState: ...
 
@@ -595,6 +598,16 @@ async def async_prepare_effect_profile(
         async with coordinator._lock:
             client = await coordinator._ensure_connected()
             if configured_geometry_required:
+                token = coordinator._notification_token
+                if (
+                    get_profile(coordinator.model).requires_marker_pact_confirmation
+                    and token is not None
+                    and coordinator._bootstrap_geometry_used_token is token
+                    and not coordinator.identity_fields_confirmed(frozenset({"pact"}))
+                ):
+                    await coordinator._async_confirm_pact(client)
+                    if not coordinator.identity_fields_confirmed(frozenset({"pact"})):
+                        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
                 if not await coordinator._read_configured_strings(
                     client, deadline=time.monotonic() + STATE_QUERY_TIMEOUT
                 ):
