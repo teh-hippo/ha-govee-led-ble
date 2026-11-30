@@ -395,7 +395,10 @@ async def test_hidden_observed_scene_does_not_expose_static_main_colour(source_w
     light = GoveeBLELight(coordinator)
     assert coordinator.color_mode is ParsedMode.SCENE
     assert light.effect == "off"
-    assert light.color_mode is ColorMode.BRIGHTNESS
+    assert light.color_mode is ColorMode.RGB
+    state = light.state_attributes
+    assert state["color_mode"] is ColorMode.RGB
+    assert state["brightness"] == light.brightness == 255
     assert light.rgb_color is None
     assert light.color_temp_kelvin is None
 

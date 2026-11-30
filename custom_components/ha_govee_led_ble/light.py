@@ -16,6 +16,7 @@ from homeassistant.components.light import (
     ATTR_COLOR_TEMP_KELVIN,
     ATTR_EFFECT,
     ATTR_RGB_COLOR,
+    COLOR_MODES_BRIGHTNESS,
     EFFECT_OFF,
     ColorMode,
     LightEntity,
@@ -351,6 +352,18 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
             return None
         return round(self.coordinator.brightness_pct * 255 / 100)
 
+    def _dynamic_effect_active(self) -> bool:
+        mode = self.coordinator.color_mode
+        return mode in (
+            ParsedMode.SCENE,
+            ParsedMode.DIY,
+            ParsedMode.MUSIC,
+            ParsedMode.VIDEO,
+        ) or (
+            mode not in (None, ParsedMode.COLOUR)
+            and (bool(self.coordinator.profile.main_colour_sources) or self.effect not in (None, EFFECT_OFF))
+        )
+
     @property
     def color_mode(self) -> ColorMode | None:
         coordinator = self.coordinator
@@ -365,17 +378,15 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
         if coordinator.static_color_unknown():
             return ColorMode.UNKNOWN
         # Colour attributes are hidden while an effect runs; the remembered colour returns when it clears.
-        mode = coordinator.color_mode
-        if mode in (
-            ParsedMode.SCENE,
-            ParsedMode.DIY,
-            ParsedMode.MUSIC,
-            ParsedMode.VIDEO,
-        ) or (
-            mode not in (None, ParsedMode.COLOUR)
-            and (coordinator.profile.main_colour_sources or self.effect not in (None, EFFECT_OFF))
-        ):
-            return ColorMode.BRIGHTNESS
+        if self._dynamic_effect_active():
+            supported = self.supported_color_modes
+            if ColorMode.BRIGHTNESS in supported or (
+                self.effect not in (None, EFFECT_OFF) and not supported.isdisjoint(COLOR_MODES_BRIGHTNESS)
+            ):
+                return ColorMode.BRIGHTNESS
+            if self._attr_color_mode in supported:
+                return self._attr_color_mode
+            return ColorMode.RGB if ColorMode.RGB in supported else ColorMode.COLOR_TEMP
         if coordinator.profile.main_colour_sources:
             colours = main_source_colours(coordinator)
             if not colours:
@@ -394,6 +405,8 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
 
     @property
     def rgb_color(self) -> tuple[int, int, int] | None:
+        if self._dynamic_effect_active():
+            return None
         if self.coordinator.profile.projector_grammar is not None and self.coordinator.projector_mode_active:
             from .projector_runtime import source_state
 
@@ -420,6 +433,8 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
 
     @property
     def color_temp_kelvin(self) -> int | None:
+        if self._dynamic_effect_active():
+            return None
         if self.coordinator.profile.projector_grammar is not None and self.coordinator.projector_mode_active:
             return None
         if self.coordinator.profile.main_colour_sources:

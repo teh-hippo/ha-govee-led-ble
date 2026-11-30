@@ -275,7 +275,8 @@ def test_unnamed_dynamic_readback_hides_initial_colour(light, mock_coordinator, 
     light._attr_color_mode = ColorMode.RGB
 
     assert light.effect == "off"
-    assert light.color_mode is ColorMode.BRIGHTNESS
+    assert light.color_mode is ColorMode.RGB
+    assert light.state_attributes["color_mode"] is ColorMode.RGB
     assert light.rgb_color is None and light.color_temp_kelvin is None
 
     mock_coordinator.color_mode = ParsedMode.UNKNOWN
