@@ -2016,8 +2016,11 @@ class _RecoveryMixin(_CoordinatorBase):
         if (
             state.segment_colors is None
             or len(state.segment_colors) != self.profile.segment_count
-            or state.segment_brightness is None
-            and self.profile.supports_segment_brightness
+            or (
+                state.segment_brightness is None
+                and self.profile.supports_segment_brightness
+                and not self.profile.static_recovery_preserves_segment_brightness
+            )
         ):
             return None
         source_restore = has_segmented_sources(self.profile)
@@ -2162,7 +2165,11 @@ class _RecoveryMixin(_CoordinatorBase):
                 segment_brightness=state.segment_brightness,
                 segment_kelvin=target_intents,
                 independently_observed=state.static_colour_observed
-                and (not self.profile.supports_segment_brightness or state.segment_brightness_observed),
+                and (
+                    not self.profile.supports_segment_brightness
+                    or self.profile.static_recovery_preserves_segment_brightness
+                    or state.segment_brightness_observed
+                ),
             ),
             profile=self.profile,
             generation=self._profile_generation,

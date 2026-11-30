@@ -1,6 +1,7 @@
 """Reconstructed H6117 revision, transform and runtime regressions, not hardware confirmation."""
 
 import asyncio
+import time
 from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -9,7 +10,7 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.ha_govee_led_ble.const import DOMAIN, ReadDomain, device_profile
+from custom_components.ha_govee_led_ble.const import DOMAIN, BrightnessEvidence, ReadDomain, device_profile
 from custom_components.ha_govee_led_ble.control_arbiter import ControlIntent
 from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
 from custom_components.ha_govee_led_ble.coordinator_segments import SegmentPaintRequest
@@ -87,6 +88,7 @@ def test_legacy_revision_boundaries(firmware, hardware, segments, kelvin, mode, 
     assert profile.supports_segment_writes is segments
     assert profile.supports_color_temperature is kelvin
     assert profile.supports_segment_brightness is kelvin
+    assert profile.static_recovery_preserves_segment_brightness is kelvin
     assert len(profile.music_modes) == music_count
     assert profile.physical_ic_count == 50 and not profile.can_read(ReadDomain.SEGMENTS)
     logical = build_color_rgb(12, 34, 56, profile=profile)
@@ -544,6 +546,59 @@ async def test_studio_snapshot_qualifies_identity_before_applying(
         assert not any(packet[0] != 0xAA for packet in packets)
         assert coordinator.control_write_attempts == 0
     restore.assert_not_awaited()
+
+
+async def test_apply_snapshot_preserves_write_only_h6117_segment_brightness(hass, monkeypatch, virtual_clock):
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H6117", configuration_url="test")
+    coordinator.pact_type, coordinator.pact_code = 1, 1
+    coordinator.fw_version, coordinator.hw_version = "1.08.06", "1.00.02"
+    coordinator._resolve_device_profile()
+    coordinator._confirmed_identity_fields.update(coordinator.profile.profile_identity_fields)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = time.monotonic()
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator.is_on = True
+    coordinator._power_known = True
+    coordinator.brightness_pct = 50
+    coordinator._brightness_pct_known = True
+    coordinator._brightness_pct_evidence = BrightnessEvidence.OBSERVED
+    coordinator.color_mode = coordinator._observed_color_mode = ParsedMode.COLOUR
+    coordinator.segment_colors = [(12, 34, 56)] * coordinator.profile.segment_count
+    coordinator.segment_kelvin = [0] * coordinator.profile.segment_count
+    coordinator.segment_state_source = "optimistic"
+    coordinator.segment_brightness_known = [False] * coordinator.profile.segment_count
+    coordinator.segment_brightness_readable = False
+
+    async def refresh(_request):
+        for field in ("is_on", "brightness_pct", "color_mode"):
+            coordinator._field_revisions[field] = coordinator._field_revisions.get(field, 0) + 1
+            coordinator._field_received_at[field] = time.monotonic()
+        coordinator._observed_power_write_generation = coordinator._power_write_generation
+        coordinator._observed_power_profile_generation = coordinator._profile_generation
+        coordinator._observed_mode_write_generation = coordinator._mode_write_generation
+        coordinator._observed_mode_profile_generation = coordinator._profile_generation
+        return True
+
+    monkeypatch.setattr(coordinator, "refresh_state", refresh)
+    monkeypatch.setattr(coordinator, "async_observe_effect", AsyncMock(return_value=True))
+    write = AsyncMock()
+    monkeypatch.setattr(coordinator, "async_write_effect_sequence", write)
+    repository = EffectDeploymentRepository(InMemoryVersionedDocumentStore())
+    await repository.async_load()
+    engine = EffectDeploymentEngine(repository)
+    item = LibraryItem.new("Preserve static levels", SingleEffect(0, 0, 50, ((255, 0, 0),)))
+
+    result = await engine.async_apply_snapshot(
+        coordinator, item, config_entry_id="entry-a", updated_at="2026-11-12T00:00:00Z"
+    )
+
+    assert result.phase is DeploymentPhase.CONFIRMED
+    assert result.prior_state is not None
+    assert result.prior_state.segment_brightness is None
+    prepared = coordinator._prepare_static_colour(result.prior_state)
+    assert prepared is not None
+    assert prepared.verification.segment_brightness is None
+    assert write.await_count == 1
 
 
 @pytest.mark.parametrize("route", ["scene", "snapshot"])

@@ -752,6 +752,8 @@ class ModelProfile:
     supports_segment_writes: bool = False
     partition_segment_writes: bool = False
     supports_segment_brightness: bool = False
+    # Native effect selection retains unobserved relative levels in the static bank.
+    static_recovery_preserves_segment_brightness: bool = False
     supports_segment_color_temperature: bool = False
     # The lamp shows its own warm white rather than the companion colour, so any warm white confirms a Kelvin write.
     kelvin_renders_device_white: bool = False
@@ -4812,6 +4814,7 @@ def _h6117_profile(
         segment_group_size=3 if extended else 4,
         supports_segment_writes=not whole_device,
         supports_segment_brightness=extended and not whole_device,
+        static_recovery_preserves_segment_brightness=extended and not whole_device,
         effect_workflows=workflows,
         music_modes=profile.music_modes if expanded_music else profile.music_modes[:4],
         supports_advanced_effects=uploaded_scenes,
