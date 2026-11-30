@@ -867,18 +867,33 @@ class GoveeBLECoordinator(
         return True
 
     async def _async_confirm_pact(self, client: BleakClient) -> None:
-        if self.identity_fields_confirmed(frozenset({"pact"})):
-            return
         if (
             self._tracks_pact_identity
             and self._client is client
             and self._notification_token is not None
             and self._notify_started_monotonic is not None
-            and self._pact_identity.marker_pact is not None
         ):
-            self._resolve_pact_identity(preserve_state=True)
-            if self.identity_fields_confirmed(frozenset({"pact"})):
-                return
+            if (
+                isinstance(self._encryption, GoveeEncryptionSession)
+                and get_profile(self.model).reconciles_marker_pact
+                and not get_profile(self.model).can_read(ReadDomain.PACT)
+            ):
+                try:
+                    marker_observed = await self._encryption.async_refresh_marker(client)
+                except BleakError:
+                    if self._client is not client or not client.is_connected:
+                        raise
+                except GoveeCryptoError:
+                    _LOGGER.debug("Encryption marker refresh rejected for %s", self.model)
+                else:
+                    if marker_observed:
+                        self._pact_identity.marker_pact = self._encryption.marker_pact
+                        self._pact_identity.marker_seen |= self._pact_identity.marker_pact is not None
+                    self._resolve_pact_identity(preserve_state=True)
+            elif self._pact_identity.marker_pact is not None:
+                self._resolve_pact_identity(preserve_state=True)
+        if self.identity_fields_confirmed(frozenset({"pact"})):
+            return
         if not self.profile.can_read(ReadDomain.PACT):
             return
         baseline = {ReadDomain.PACT: self._domain_revisions.get(ReadDomain.PACT, 0)}
@@ -2925,10 +2940,31 @@ class GoveeBLECoordinator(
         if self.profile.projector_grammar is not None:
             fields |= {"pact"}
         pact_required = declared.requires_pact_confirmation and not declared.can_read(ReadDomain.PACT)
+        if pact_required and self.identity_fields_confirmed(frozenset({"pact"})):
+            unqualified = device_profile(
+                self.model,
+                None,
+                None,
+                firmware=self.fw_version if self.identity_fields_confirmed(frozenset({"fw_version"})) else None,
+                hardware=self.hw_version if self.identity_fields_confirmed(frozenset({"hw_version"})) else None,
+            )
+            try:
+                for packet in packets:
+                    validator(packet, unqualified)
+            except ValueError:
+                await self._async_confirm_pact(client)
         if (not fields or self.identity_fields_confirmed(fields)) and (
             not pact_required or self.identity_fields_confirmed(frozenset({"pact"}))
         ):
-            return
+            if not pact_required:
+                return
+            try:
+                for packet in packets:
+                    validator(packet, self.profile)
+            except ValueError:
+                pass
+            else:
+                return
         required = frozenset[str]()
         authorization_profile = self._authorization_profile()
         for packet in packets:
@@ -2938,6 +2974,10 @@ class GoveeBLECoordinator(
             try:
                 validator(packet, self.profile)
             except ValueError:
+                if pact_required:
+                    validator(packet, get_profile(self.model))
+                    required |= fields | packet_fields | {"pact"}
+                    continue
                 if self.profile.command_operations != frozenset({"power"}):
                     raise
                 validator(packet, get_profile(self.model))
@@ -2953,7 +2993,12 @@ class GoveeBLECoordinator(
                     required |= {"pact"}
         await self._async_require_identity(client, required)
         for packet in packets:
-            validator(packet, self.profile)
+            try:
+                validator(packet, self.profile)
+            except ValueError as err:
+                if pact_required and "pact" in required:
+                    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready") from err
+                raise
 
     async def _send_identity_queries(
         self,
@@ -3207,11 +3252,24 @@ class GoveeBLECoordinator(
         baseline = {field: self._field_revisions.get(field, 0)}
         token = self._notification_token
         packet = build_configured_strings_query(self.profile)
-        authority = (client, token, self._profile_generation) if self._allows_bootstrap_geometry_query(packet) else None
-        self._pending_bootstrap_geometry_authority = authority
+        bootstrap = self._allows_bootstrap_geometry_query(packet)
+        authority: tuple[BleakClient, object, int] | None = None
+        self._pending_bootstrap_geometry_authority = None
+
+        def arm_bootstrap_reply() -> None:
+            nonlocal authority
+            if bootstrap and self._client is client and self._notification_token is token:
+                authority = (client, token, self._profile_generation)
+                self._pending_bootstrap_geometry_authority = authority
+
         try:
             async with asyncio.timeout_at(deadline):
-                await self._async_write_packet(client, packet, cleanup_deadline=deadline)
+                await self._async_write_packet(
+                    client,
+                    packet,
+                    cleanup_deadline=deadline,
+                    on_write=arm_bootstrap_reply if bootstrap else None,
+                )
                 received = await self._wait_for_revisions(baseline, {}, deadline)
         except TimeoutError:
             received = False

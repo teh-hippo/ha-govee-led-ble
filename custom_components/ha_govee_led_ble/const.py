@@ -3962,6 +3962,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         "H7029 LED Bulb String Lights",
         confirmation_issue=777,
         resolve_profile_before_state_init=True,
+        reconciles_marker_pact=True,
         profile_pact_dependent=True,
         command_grammar="H7020",
         status_grammar="H7020",

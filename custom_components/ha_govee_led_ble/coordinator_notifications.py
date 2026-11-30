@@ -1079,7 +1079,10 @@ class _NotificationMixin(_CoordinatorBase):
                 "" if self._dreamview_private_write else frame.hex(),
             )
             return
-        if decoded.domain is ReadDomain.CONFIGURED_STRINGS and self._bootstrap_geometry_reply_authorized():
+        bootstrap_geometry_reply = (
+            decoded.domain is ReadDomain.CONFIGURED_STRINGS and self._bootstrap_geometry_reply_authorized()
+        )
+        if bootstrap_geometry_reply:
             profile = self.profile
         if not status_is_authorized(decoded, profile):
             self._record_packet(
@@ -1091,6 +1094,8 @@ class _NotificationMixin(_CoordinatorBase):
                 domain=decoded.raw_domain,
             )
             return
+        if bootstrap_geometry_reply:
+            self._pending_bootstrap_geometry_authority = None
         self._handle_decoded_status(frame, decoded, result.parser, profile)
 
     def _record_parsed_status(self, frame: bytes, decoded: ParsedStatusEnvelope, parser: str | None) -> None:

@@ -164,6 +164,46 @@ class GoveeEncryptionSession:
             error_type = GoveeTransportError if isinstance(err, (BleakError, GoveeTransportError)) else GoveeCryptoError
             raise error_type("encryption_selection_failed") from None
 
+    async def async_refresh_marker(self, client: Any) -> bool:
+        """Refresh identity from the current connection without changing transport state."""
+        characteristic = next(
+            (
+                c
+                for service in client.services
+                if service.uuid == LIGHT_SERVICE_UUID
+                for c in service.characteristics
+                if c.uuid == ENCRYPTION_UUID
+            ),
+            None,
+        )
+        if characteristic is None:
+            return False
+        generation = self._generation
+        try:
+            data = await client.read_gatt_char(characteristic)
+            if not isinstance(data, (bytes, bytearray)):
+                raise GoveeCryptoError("invalid_marker")
+            raw_marker = bytes(data)
+            self.marker_hex = raw_marker[:_MARKER_OBSERVATION_LIMIT].hex()
+            marker = parse_wire("Marker", raw_marker)
+            if marker.format not in (1, 2) or marker.version not in (0, 1, 2):
+                raise GoveeCryptoError("invalid_marker")
+            if generation != self._generation or not client.is_connected:
+                raise GoveeTransportError("session_reset")
+            self.marker_pact = (int(marker.pact_type), int(marker.pact_code)) if marker.format == 2 else None
+            self.marker_error = None
+            return True
+        except asyncio.CancelledError:
+            raise
+        except BleakError:
+            self.marker_error = "BleakError"
+            raise
+        except Exception as err:
+            self.marker_error = type(err).__name__
+            if isinstance(err, (GoveeCryptoError, GoveeTransportError)):
+                raise
+            raise GoveeCryptoError("invalid_marker") from None
+
     async def _exchange(self, client: Any, opcode: int, packet: bytes) -> Any:
         generation = self._generation
         self._opcode = opcode
