@@ -62,6 +62,7 @@ test("canonical backend catalogue decodes through the production catalogue valid
     "H7025",
     "H7029",
     "H705A",
+    "H70C2",
     "H8604",
   ]);
   expect(decoded.models.H6199.video_settings).toEqual([

@@ -164,6 +164,7 @@ def _h617a_catalogue_templates(
     music_modes: tuple[NativeModeOption, ...],
     *,
     families: tuple[DiyEffectFamily, ...] = H617A_TYPE04_FAMILIES,
+    painted_addressing: str = "segments",
     retain_family_palette_limit: bool,
 ) -> tuple[CatalogueTemplate, ...]:
     return (
@@ -175,7 +176,10 @@ def _h617a_catalogue_templates(
                 effect="clockwise",
                 speed=50,
                 brightness=100,
-                segments=(None,) * MODEL_PROFILES[model].segment_count,
+                segments=(None,)
+                if painted_addressing == "physical_ic"
+                else (None,) * MODEL_PROFILES[model].segment_count,
+                addressing=painted_addressing,
             ),
         ),
         *(
@@ -389,6 +393,15 @@ H617A_CATALOGUE_TEMPLATES: Final = (
         retain_family_palette_limit=True,
     ),
     *H617A_NATIVE_DIY_TEMPLATES,
+)
+H70C2_CATALOGUE_TEMPLATES: Final = (
+    *_h617a_catalogue_templates(
+        "H70C2",
+        H617A_NATIVE_MUSIC_MODES,
+        painted_addressing="physical_ic",
+        retain_family_palette_limit=True,
+    ),
+    *_rgbic_native_templates(200),
 )
 H617E_CATALOGUE_TEMPLATES: Final = _h617a_catalogue_templates(
     "H617E",

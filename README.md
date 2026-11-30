@@ -57,6 +57,7 @@ Connect over Bluetooth or ESPHome Bluetooth proxies, and create custom effects w
 | **H7025** | ✅ Supported |
 | **H7029** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/777) |
 | **H705A** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/596) |
+| **H70C2** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/795) |
 
 To request another model or suggest a device-specific fix, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

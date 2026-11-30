@@ -633,6 +633,7 @@ def test_model_aware_catalogue_includes_supported_models_and_legacy_h617a_view()
         "H7029",
         "H7025",
         "H705A",
+        "H70C2",
     }
     assert catalogue["models"] == {sku: model.to_dict() for sku, model in MODEL_EFFECT_CATALOGUES.items()}
     assert catalogue["painted_effects"] == list(H617A_PAINTED_EFFECTS)
@@ -718,6 +719,35 @@ def test_h617c_30_ic_music_and_diy_catalogue_contracts() -> None:
     ]
     studio = compile_application(LibraryItem.new("Studio", replace(meteor, native_diy=None)), "H617C", profile=profile)
     assert studio.diy_code == 402 and studio.selector_kind == "scene"
+
+
+def test_h70c2_compiles_200_ic_physical_paint() -> None:
+    from custom_components.ha_govee_led_ble.effect_catalogue import resolve_catalogue_template
+    from custom_components.ha_govee_led_ble.effect_compiler import compile_application
+
+    profile = MODEL_PROFILES["H70C2"]
+    paint = resolve_catalogue_template("H70C2", "template:paint", profile=profile).content
+
+    assert isinstance(paint, PaintedEffect)
+    assert paint.addressing == "physical_ic" and len(paint.segments) == 200
+    compiled = compile_application(LibraryItem.new("Paint", paint), "H70C2", diy_code=800, profile=profile)
+    assert compiled.diy_code == 800
+    assert compiled.upload_transport == "a3"
+    assert compiled.physical_ic_count == 200
+    capabilities = release_capabilities_for_model("H70C2")
+    assert all(
+        capability.verification_confidence is VerificationConfidence.SELECTION_ONLY for capability in capabilities
+    )
+    assert {capability.workflow for capability in capabilities} == {
+        CapabilityWorkflow.NATIVE_SCENES,
+        CapabilityWorkflow.EDITED_PALETTE_SCENES,
+        CapabilityWorkflow.LAYERED_SCENES,
+        CapabilityWorkflow.PAINTED,
+        CapabilityWorkflow.SINGLE,
+        CapabilityWorkflow.MULTI,
+        CapabilityWorkflow.NATIVE_MUSIC,
+        CapabilityWorkflow.ADVANCED,
+    }
 
 
 async def test_h617c_persisted_legacy_music_bodies_survive_upgrade() -> None:

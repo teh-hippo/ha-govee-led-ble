@@ -477,6 +477,7 @@ def test_support_quality_has_only_supported_and_experimental_states():
         "H61E5",
         "H7029",
         "H705A",
+        "H70C2",
         "H8604",
     }
 
@@ -888,6 +889,25 @@ def test_h7029_uses_exact_pact_and_explicit_bulb_geometry():
         unknown = device_profile("H7029", pact, code)
         assert unknown.command_operations == {"power", "brightness"}
         assert not unknown.configured_string_counts and not unknown.supports_segments
+
+
+def test_h70c2_uses_exact_catalogue_with_rgbic_geometry():
+    profile = MODEL_PROFILES["H70C2"]
+
+    assert profile.support_quality is SupportQuality.EXPERIMENTAL
+    assert profile.confirmation_issue == 795
+    assert "H70C2" in BLE_DISCOVERABLE_MODELS
+    assert profile.protocol_identity == profile.command_grammar == profile.status_grammar == "H617A"
+    assert profile.effect_grammar == "H617A"
+    assert profile.scene_catalogue_sku == "H70C2"
+    assert profile.scene_command_versions == {0, 1}
+    assert profile.rgbic_scene_v0 is False
+    assert profile.physical_ic_count == 200
+    assert profile.segment_count == 15 and profile.segment_group_size == 3
+    assert profile.supports_rgb and not profile.supports_color_temperature
+    assert profile.supports_segment_writes and profile.supports_segment_brightness
+    assert not profile.supports_segment_color_temperature
+    assert profile.supports_scenes and profile.supports_custom_effects and profile.supports_music_mode
 
 
 def test_h6076_profile_is_basic_and_fail_closed_until_identity_qualifies_music():

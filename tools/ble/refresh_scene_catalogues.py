@@ -57,13 +57,14 @@ _SPEED_METADATA_SKUS = frozenset(
         "H7029",
         "H7025",
         "H705A",
+        "H70C2",
     }
 )
 
 # These models derive the initial speed selection from metadata and rewrite every
 # configured field before upload, so embedded field values are not the default-speed invariant.
 _METADATA_DEFAULT_SPEED_SKUS = frozenset(
-    {"H1AB2", "H1771", "H607C", "H60A1", "H60B0", "H60B2", "H7020", "H7029", "H7025", "H705A"}
+    {"H1AB2", "H1771", "H607C", "H60A1", "H60B0", "H60B2", "H7020", "H7029", "H7025", "H705A", "H70C2"}
 )
 
 # Glacier's application path rewrites its stale stored movement fields.

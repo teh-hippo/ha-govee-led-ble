@@ -70,6 +70,7 @@ from .effect_catalogue_models import NativeModeOption as NativeModeOption
 from .effect_catalogue_models import WorkshopTemplate as WorkshopTemplate
 from .effect_catalogue_models import _template_for_profile
 from .effect_catalogue_registry import MODEL_EFFECT_CATALOGUES as MODEL_EFFECT_CATALOGUES
+from .effect_catalogue_templates import H70C2_CATALOGUE_TEMPLATES as H70C2_CATALOGUE_TEMPLATES
 from .effect_catalogue_templates import H617A_CATALOGUE_TEMPLATES as H617A_CATALOGUE_TEMPLATES
 from .effect_catalogue_templates import H617A_NATIVE_DIY_SEEDS as H617A_NATIVE_DIY_SEEDS
 from .effect_catalogue_templates import H617A_NATIVE_DIY_TEMPLATES as H617A_NATIVE_DIY_TEMPLATES
