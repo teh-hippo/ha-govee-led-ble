@@ -20,6 +20,14 @@ A1_02_MAX_BODY_SIZE = A1_02_CHUNK_SIZE * A1_02_MAX_DATA_FRAMES
 A1_02_MAX_FRAME_COUNT = A1_02_MAX_DATA_FRAMES + 2
 
 
+def is_effect_upload_frame(packet: bytes) -> bool:
+    return (
+        packet[:1] == bytes((A3_PREFIX,))
+        or packet[:1] == bytes((A4_PREFIX,))
+        or packet[:2] == bytes((A1_02_PREFIX, A1_02_COMMAND))
+    )
+
+
 def xor_checksum(data: bytes | bytearray) -> int:
     checksum = 0
     for part in data:
