@@ -178,6 +178,7 @@ class GoveeEncryptionSession:
         )
         if characteristic is None:
             return False
+        self.marker_pact = None
         generation = self._generation
         try:
             data = await client.read_gatt_char(characteristic)
