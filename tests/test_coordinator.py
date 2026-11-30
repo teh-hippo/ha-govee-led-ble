@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
@@ -41,6 +42,7 @@ from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
     build_brightness,
     build_brightness_query,
     build_colour_mode_query,
+    build_configured_strings_query,
     build_firmware_query,
     build_hardware_query,
     build_music_mode,
@@ -424,6 +426,47 @@ async def test_h7029_connection_marker_qualifies_exact_pact_without_a_pact_query
     assert coordinator.identity_fields_confirmed(frozenset({"pact"}))
     assert (coordinator.pact_type, coordinator.pact_code) == live_pact
     assert coordinator.effect_authorization_profile.supports_rgb is rgb
+
+
+async def test_h7029_bootstrap_pact_only_authorizes_geometry_before_live_pact(hass, monkeypatch):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    advertised_at = time.monotonic()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="connectable",
+            time=advertised_at,
+            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
+        )
+    )
+    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = advertised_at + 1
+    coordinator._resolve_pact_identity()
+
+    assert coordinator.profile.configured_string_counts == (8, 16, 23, 24)
+    assert (coordinator.pact_type, coordinator.pact_code) == (1, 1)
+    assert not coordinator.identity_fields_confirmed(frozenset({"pact"}))
+
+    monkeypatch.setattr(coordinator, "_wait_for_revisions", AsyncMock(return_value=True))
+    assert await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
+    geometry_query = build_configured_strings_query(coordinator.profile)
+    client.write_gatt_char.assert_awaited_once_with(WRITE_UUID, geometry_query, response=False)
+    assert coordinator._configured_strings_confirmed
+
+    scene = build_scene_activation("H7029", 1, profile=coordinator.profile)
+    with pytest.raises(HomeAssistantError) as error:
+        await coordinator.send_command(scene)
+    assert error.value.translation_key == "identity_not_ready"
+    client.write_gatt_char.assert_awaited_once()
+
+    coordinator._pact_identity.marker_pact = (1, 1)
+    coordinator._pact_identity.marker_seen = True
+    coordinator._resolve_pact_identity()
+    assert coordinator.identity_fields_confirmed(frozenset({"pact"}))
+
+    await coordinator.send_command(scene)
+    assert client.write_gatt_char.await_count == 2
+    assert client.write_gatt_char.await_args_list[-1].args == (WRITE_UUID, scene)
 
 
 @pytest.fixture
