@@ -813,7 +813,7 @@ class GoveeBLECoordinator(
             or conflict != self._pact_identity.conflict
             or requires_profile_qualification
         ):
-            if conflict and not self._pact_identity.conflict:
+            if conflict and not self._pact_identity.conflict and not declared.requires_marker_pact_confirmation:
                 self.brightness_pct = 100
                 self._set_brightness_evidence(BrightnessEvidence.DEFAULT)
                 self.color_mode = None
@@ -1591,6 +1591,7 @@ class GoveeBLECoordinator(
         self._confirmed_identity_fields.clear()
         self._pact_identity.connection_pacts.clear()
         self._bootstrap_geometry_ambiguous_token = None
+        self._bootstrap_geometry_used_token = None
         self._authorization_generation += 1
         self._configured_strings_confirmed = False
         self._segment_query_generation = None
@@ -1918,6 +1919,17 @@ class GoveeBLECoordinator(
             # The caller owns reconnect/retry policy; never write across an abandoned query.
             query_kind = "segment" if self._segment_query_incomplete else "bulk"
             raise BleakError(f"Incomplete {query_kind} query requires a new connection")
+        marker_required = self._requires_current_marker_packet(packet, packet_validator)
+        if marker_required:
+            await self._async_confirm_pact(client)
+            if not self.identity_fields_confirmed(frozenset({"pact"})):
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
+            try:
+                packet_validator(packet, self.profile)
+            except ValueError as err:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready") from err
+        if marker_required:
+            lifetime = self._client, self._notification_token, self._profile_generation, self._authorization_generation
         self._reconcile_authorization()
         parsed_profile = self.profile
         parsed = parse_write_state(packet, self.model, profile=parsed_profile)
@@ -2638,7 +2650,7 @@ class GoveeBLECoordinator(
         if self.profile.configured_string_counts and (full_query or query_segments is True):
             if not self._has_mask_transaction():
                 geometry_quarantined = token is not None and self._bootstrap_geometry_ambiguous_token is token
-                if not geometry_quarantined:
+                if not geometry_quarantined and not self._configured_strings_confirmed:
                     # Missing optional geometry must leave time for topology-independent reads.
                     count_deadline = deadline if query_segments is True else (time.monotonic() + deadline) / 2
                     await self._read_configured_strings(client, deadline=count_deadline)
@@ -2947,34 +2959,15 @@ class GoveeBLECoordinator(
         fields = self.profile.profile_identity_fields | self.profile.effect_identity_fields
         if self.profile.projector_grammar is not None:
             fields |= {"pact"}
-        pact_required = declared.requires_pact_confirmation and not declared.can_read(ReadDomain.PACT)
-        pact_attempted = False
-        if pact_required and self.identity_fields_confirmed(frozenset({"pact"})):
-            unqualified = device_profile(
-                self.model,
-                None,
-                None,
-                firmware=self.fw_version if self.identity_fields_confirmed(frozenset({"fw_version"})) else None,
-                hardware=self.hw_version if self.identity_fields_confirmed(frozenset({"hw_version"})) else None,
-            )
-            try:
-                for packet in packets:
-                    validator(packet, unqualified)
-            except ValueError:
-                await self._async_confirm_pact(client)
-                pact_attempted = True
+        pact_required = (
+            declared.requires_pact_confirmation
+            and not declared.can_read(ReadDomain.PACT)
+            and not declared.requires_marker_pact_confirmation
+        )
         if (not fields or self.identity_fields_confirmed(fields)) and (
             not pact_required or self.identity_fields_confirmed(frozenset({"pact"}))
         ):
-            if not pact_required:
-                return
-            try:
-                for packet in packets:
-                    validator(packet, self.profile)
-            except ValueError:
-                pass
-            else:
-                return
+            return
         required = frozenset[str]()
         authorization_profile = self._authorization_profile()
         for packet in packets:
@@ -2984,10 +2977,6 @@ class GoveeBLECoordinator(
             try:
                 validator(packet, self.profile)
             except ValueError:
-                if pact_required:
-                    validator(packet, get_profile(self.model))
-                    required |= fields | packet_fields | {"pact"}
-                    continue
                 if self.profile.command_operations != frozenset({"power"}):
                     raise
                 validator(packet, get_profile(self.model))
@@ -3001,14 +2990,9 @@ class GoveeBLECoordinator(
                 required |= fields | packet_fields
                 if pact_required:
                     required |= {"pact"}
-        await self._async_require_identity(client, required - {"pact"} if pact_attempted else required)
+        await self._async_require_identity(client, required)
         for packet in packets:
-            try:
-                validator(packet, self.profile)
-            except ValueError as err:
-                if pact_required and "pact" in required and self.profile.basic_controls_only:
-                    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready") from err
-                raise
+            validator(packet, self.profile)
 
     async def _send_identity_queries(
         self,
@@ -3172,10 +3156,12 @@ class GoveeBLECoordinator(
         )
 
     def _allows_bootstrap_geometry_query(self, packet: bytes) -> bool:
+        token = self._notification_token
         return (
             get_profile(self.model).requires_pact_confirmation
             and bool(self.profile.configured_string_counts)
             and not self._pact_identity.conflict
+            and (token is None or self._bootstrap_geometry_used_token is not token)
             and packet == build_configured_strings_query(self.profile)
             and (
                 (self.pact_type, self.pact_code) in self._pact_identity.connection_pacts
@@ -3185,6 +3171,25 @@ class GoveeBLECoordinator(
                 )
             )
         )
+
+    def _requires_current_marker_packet(self, packet: bytes, validator: Callable[[bytes, ModelProfile], None]) -> bool:
+        declared = get_profile(self.model)
+        if (
+            not declared.requires_marker_pact_confirmation
+            or packet[:1] == b"\xaa"
+            or self._allows_bootstrap_geometry_query(packet)
+        ):
+            return False
+        try:
+            validator(packet, declared)
+        except ValueError:
+            return False
+        basic = device_profile(self.model, None, None)
+        try:
+            validator(packet, basic)
+        except ValueError:
+            return True
+        return False
 
     def _bootstrap_geometry_reply_authorized(self) -> bool:
         authority = self._pending_bootstrap_geometry_authority
@@ -3299,6 +3304,7 @@ class GoveeBLECoordinator(
                 self._bootstrap_geometry_ambiguous_token = token
         if received:
             self._bootstrap_geometry_ambiguous_token = None
+            self._bootstrap_geometry_used_token = token
         self._configured_strings_confirmed = (
             received and self._client is client and client.is_connected and self._notification_token is token
         )
@@ -3420,6 +3426,8 @@ class GoveeBLECoordinator(
             async with self._lock:
                 client = await self._ensure_connected()
                 token = self._notification_token
+                if token is not None and self._bootstrap_geometry_ambiguous_token is token:
+                    raise BleakError("Configured geometry reply requires a new connection")
                 attempted = False
                 completed = False
 

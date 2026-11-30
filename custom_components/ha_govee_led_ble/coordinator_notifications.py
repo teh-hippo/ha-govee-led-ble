@@ -104,6 +104,7 @@ class _NotificationMixin(_CoordinatorBase):
         self._bulk_collector: BulkStatusCollector | None = None
         self._pending_bootstrap_geometry_authority: tuple[Any, object, int] | None = None
         self._bootstrap_geometry_ambiguous_token: object | None = None
+        self._bootstrap_geometry_used_token: object | None = None
         self._bulk_query_deadline: float | None = None
         self._bulk_mode_unqualified = False
         self._bulk_query_incomplete = False
@@ -1083,6 +1084,21 @@ class _NotificationMixin(_CoordinatorBase):
         bootstrap_geometry_reply = (
             decoded.domain is ReadDomain.CONFIGURED_STRINGS and self._bootstrap_geometry_reply_authorized()
         )
+        if (
+            decoded.domain is ReadDomain.CONFIGURED_STRINGS
+            and self._notification_token is not None
+            and self._bootstrap_geometry_ambiguous_token is self._notification_token
+            and not bootstrap_geometry_reply
+        ):
+            self._record_packet(
+                "rx",
+                frame,
+                outcome="rejected",
+                reason="geometry_reply_quarantined",
+                parser=result.parser,
+                domain=decoded.raw_domain,
+            )
+            return
         if bootstrap_geometry_reply:
             profile = self.profile
         if not status_is_authorized(decoded, profile):
