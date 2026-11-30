@@ -2637,9 +2637,11 @@ class GoveeBLECoordinator(
             full_query = query_power and query_brightness and query_color_mode
         if self.profile.configured_string_counts and (full_query or query_segments is True):
             if not self._has_mask_transaction():
-                # Missing optional geometry must leave time for topology-independent reads.
-                count_deadline = deadline if query_segments is True else (time.monotonic() + deadline) / 2
-                await self._read_configured_strings(client, deadline=count_deadline)
+                geometry_quarantined = token is not None and self._bootstrap_geometry_ambiguous_token is token
+                if not geometry_quarantined:
+                    # Missing optional geometry must leave time for topology-independent reads.
+                    count_deadline = deadline if query_segments is True else (time.monotonic() + deadline) / 2
+                    await self._read_configured_strings(client, deadline=count_deadline)
             if query_segments is True and not self._configured_strings_confirmed:
                 return False
         if (
@@ -3116,7 +3118,10 @@ class GoveeBLECoordinator(
             return profile
 
         if self._pact_identity.conflict:
-            return qualify_geometry(replace(device_profile(self.model, None, None), command_operations=frozenset()))
+            profile = device_profile(self.model, None, None)
+            if get_profile(self.model).requires_marker_pact_confirmation:
+                return qualify_geometry(profile)
+            return qualify_geometry(replace(profile, command_operations=frozenset()))
         if self.profile.projector_grammar is not None and not self.identity_fields_confirmed(frozenset({"pact"})):
             return qualify_geometry(
                 replace(
@@ -3267,6 +3272,7 @@ class GoveeBLECoordinator(
         packet = build_configured_strings_query(self.profile)
         bootstrap = self._allows_bootstrap_geometry_query(packet)
         authority: tuple[BleakClient, object, int] | None = None
+        received = False
         self._pending_bootstrap_geometry_authority = None
 
         def arm_bootstrap_reply() -> None:
@@ -3289,10 +3295,10 @@ class GoveeBLECoordinator(
         finally:
             if self._pending_bootstrap_geometry_authority == authority:
                 self._pending_bootstrap_geometry_authority = None
+            if authority is not None and not received and self._client is client and self._notification_token is token:
+                self._bootstrap_geometry_ambiguous_token = token
         if received:
             self._bootstrap_geometry_ambiguous_token = None
-        elif authority is not None and self._client is client and self._notification_token is token:
-            self._bootstrap_geometry_ambiguous_token = token
         self._configured_strings_confirmed = (
             received and self._client is client and client.is_connected and self._notification_token is token
         )
@@ -3443,6 +3449,7 @@ class GoveeBLECoordinator(
                     command = parse_command_result(packet, self.model, profile=self.profile).parsed
                     if command is None:
                         raise ValueError("Invalid installation command")
+                    await self._async_prepare_control_identity(client, (packet,))
                     future: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
                     write_attempted = False
 
