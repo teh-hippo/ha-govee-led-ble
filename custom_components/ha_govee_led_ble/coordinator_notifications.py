@@ -102,6 +102,7 @@ class _NotificationMixin(_CoordinatorBase):
 
     def _init_observation_state(self) -> None:
         self._bulk_collector: BulkStatusCollector | None = None
+        self._pending_bootstrap_geometry_authority: tuple[Any, object, int] | None = None
         self._bulk_query_deadline: float | None = None
         self._bulk_mode_unqualified = False
         self._bulk_query_incomplete = False
@@ -1078,6 +1079,8 @@ class _NotificationMixin(_CoordinatorBase):
                 "" if self._dreamview_private_write else frame.hex(),
             )
             return
+        if decoded.domain is ReadDomain.CONFIGURED_STRINGS and self._bootstrap_geometry_reply_authorized():
+            profile = self.profile
         if not status_is_authorized(decoded, profile):
             self._record_packet(
                 "rx",

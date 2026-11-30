@@ -428,7 +428,7 @@ async def test_h7029_connection_marker_qualifies_exact_pact_without_a_pact_query
     assert coordinator.effect_authorization_profile.supports_rgb is rgb
 
 
-async def test_h7029_bootstrap_pact_only_authorizes_geometry_before_live_pact(hass, monkeypatch):
+async def test_h7029_bootstrap_pact_only_authorizes_geometry_before_live_pact(hass):
     coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
     advertised_at = time.monotonic()
     coordinator._note_advertisement(
@@ -447,10 +447,17 @@ async def test_h7029_bootstrap_pact_only_authorizes_geometry_before_live_pact(ha
     assert (coordinator.pact_type, coordinator.pact_code) == (1, 1)
     assert not coordinator.identity_fields_confirmed(frozenset({"pact"}))
 
-    monkeypatch.setattr(coordinator, "_wait_for_revisions", AsyncMock(return_value=True))
-    assert await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
     geometry_query = build_configured_strings_query(coordinator.profile)
+
+    async def write(_uuid, packet, **_kwargs):
+        if packet == geometry_query:
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
+
+    client.write_gatt_char.side_effect = write
+    assert await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
     client.write_gatt_char.assert_awaited_once_with(WRITE_UUID, geometry_query, response=False)
+    assert coordinator.configured_strings == coordinator.profile.segment_count == 16
+    assert coordinator.profile.physical_ic_count == 16
     assert coordinator._configured_strings_confirmed
 
     scene = build_scene_activation("H7029", 1, profile=coordinator.profile)
