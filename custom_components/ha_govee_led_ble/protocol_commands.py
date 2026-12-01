@@ -16,6 +16,7 @@ from .protocol_core import (
     _MUSIC_WRITE_ROOTS,
     CommandWrite,
     GoveeCommon,
+    H1ab2CommandWrite,
     H60b0CommandWrite,
     H60b2MusicBody,
     H61f5ExtendedStaticWrite,
@@ -129,13 +130,13 @@ def _build_h617a_static_colour(
     multi.sub = root_type.MultiSub.static
     static = (
         component.StaticCmd(extended, None, multi, multi._root)
-        if component is CommandWrite
+        if component in {CommandWrite, H1ab2CommandWrite}
         else _child(component.StaticCmd, multi)
     )
     static.static_sub = 1
     colour = (
         component.StaticColor(extended, None, static, static._root)
-        if component is CommandWrite
+        if component in {CommandWrite, H1ab2CommandWrite}
         else _child(component.StaticColor, static)
     )
     colour.rgb_direct = _rgb(colour, *direct)
@@ -422,13 +423,13 @@ def build_segment_brightness(
     )
     static = (
         component.StaticCmd(extended, None, multi, multi._root)
-        if component is CommandWrite
+        if component in {CommandWrite, H1ab2CommandWrite}
         else _child(component.StaticCmd, multi)
     )
     static.static_sub = 2
     brightness = (
         component.StaticBrightness(extended, None, static, static._root)
-        if component is CommandWrite
+        if component in {CommandWrite, H1ab2CommandWrite}
         else _child(component.StaticBrightness, static)
     )
     brightness.percent = value

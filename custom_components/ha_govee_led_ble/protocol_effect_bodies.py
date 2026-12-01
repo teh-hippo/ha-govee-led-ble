@@ -51,6 +51,7 @@ from .protocol_core import (
     SceneType1Body,
     WorkshopBody,
     _a3_header,
+    _a3_upload_parser,
     _child,
     _parse_xor_frame,
     _rgb,
@@ -86,17 +87,16 @@ def build_dedicated_diy(content: Any, code: int, profile: ModelProfile) -> list[
 class A3Sequence:
     """Own complete upload framing and the header authorising each physical chunk."""
 
-    def __init__(self, packets: Sequence[bytes]) -> None:
+    def __init__(self, packets: Sequence[bytes], command_grammar: str | None = None) -> None:
         chunks: list[tuple[bytes, bytes]] = []
         pending: list[bytes] = []
+        parser, roots = _a3_upload_parser(command_grammar)
         for packet in packets:
             if not self.is_frame(packet):
                 if pending:
                     raise ValueError("A3 upload was interrupted before its final frame")
                 continue
-            parsed = _parse_xor_frame(
-                packet, "A3", {"A3": ("command_write.upload_frame", CommandWrite.UploadFrame)}
-            ).parsed
+            parsed = _parse_xor_frame(packet, parser, roots).parsed
             if parsed is None:
                 raise ValueError("Invalid A3 upload frame")
             pending.append(packet)
@@ -142,14 +142,14 @@ def _complete_a3_upload(
     active_profile = profile or get_profile(model)
     ack_grammar = active_profile.command_ack_grammar or active_profile.command_grammar
     if (
-        active_profile.command_grammar not in {"H600A", "H6046", "H607C", "H60B0", "H617A", "H6181", "H7020"}
+        active_profile.command_grammar not in {"H1AB2", "H600A", "H6046", "H607C", "H60B0", "H617A", "H6181", "H7020"}
         and ack_grammar not in {"H6099", "H617A"}
         and not (ack_grammar == "H6199" and active_profile.effect_grammar == "H6199")
     ):
         raise ValueError("Upload ACK semantics are not qualified for this command grammar")
-    roots = {"H617A": ("command_write.upload_frame", CommandWrite.UploadFrame)}
+    grammar, roots = _a3_upload_parser(active_profile.command_grammar)
     for start in range(index, -1, -1):
-        frame = _parse_xor_frame(packets[start], "H617A", roots).parsed
+        frame = _parse_xor_frame(packets[start], grammar, roots).parsed
         if frame is None or (start == index and not frame.is_final):
             break
         if frame.index == 0:
@@ -568,7 +568,7 @@ def build_scene_activation(
         root.body.sub_body.code = scene_code
         root.body.sub_body.unknown_tail = bytes(14)
         return _serialize_xor(root)
-    if grammar in {"H6072", "H6072-legacy", "H607C", "H617A", "H7020", "H705A"}:
+    if grammar in {"H1AB2", "H6072", "H6072-legacy", "H607C", "H617A", "H7020", "H705A"}:
         return build_h617a_scene(scene_code, scene_type=scene_type, root_type=_COMMAND_ROOTS[grammar][1])
     if grammar == "H6179":
         if music_code or scene_type:
@@ -603,7 +603,8 @@ def build_h617a_scene(scene_code: int, *, scene_type: int = 0, root_type: Any = 
     root.opcode = root_type.CommandOp.multi
     multi = _child(root_type.MultiCmd, root)
     multi.sub = root_type.MultiSub.scene
-    detail = _child(CommandWrite.SceneActivate, multi)
+    detail_type = root_type.SceneActivate if hasattr(root_type, "SceneActivate") else CommandWrite.SceneActivate
+    detail = _child(detail_type, multi)
     detail.code = max(0, min(0xFFFF, scene_code))
     detail.scene_type = max(0, min(0xFF, scene_type))
     multi.sub_body = detail
@@ -659,7 +660,7 @@ def build_diy_activation(
         root.body.sub_body.code = diy_code
         root.body.sub_body.unknown_tail = bytes(14)
         return _serialize_xor(root)
-    if grammar in {"H6072", "H6072-legacy", "H617A", "H7020", "H705A"}:
+    if grammar in {"H1AB2", "H6072", "H6072-legacy", "H617A", "H7020", "H705A"}:
         return build_h617a_diy_activation(diy_code, root_type=_COMMAND_ROOTS[grammar][1])
     if grammar == "H6199":
         root_type = _COMMAND_ROOTS[grammar][1]
