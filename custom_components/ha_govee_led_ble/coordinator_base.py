@@ -628,7 +628,7 @@ async def async_prepare_effect_profile(
                     and configured_geometry_required
                     and not coordinator._configured_strings_confirmed
                 ):
-                    await coordinator._disconnect_locked()
+                    await coordinator._disconnect_locked(planned_release=True)
                 client = await coordinator._ensure_connected()
                 if geometry_required and not coordinator.profile.supports_rgb:
                     await coordinator._async_confirm_pact(client)
