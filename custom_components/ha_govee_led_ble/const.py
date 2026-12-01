@@ -647,7 +647,6 @@ class ModelProfile:
     # Colour and Kelvin controls are presented before identity resolves, but writes need fresh qualified Pact.
     requires_qualified_identity: bool = False
     requires_pact_confirmation: bool = False
-    requires_marker_pact_confirmation: bool = False
     original_controller_name_prefix: str | None = None
     original_controller_revision: OriginalControllerRevision | None = None
     # Exact-product revision policy, independent of compatible wire grammars.
@@ -912,8 +911,6 @@ class ModelProfile:
                 raise ValueError("Kelvin range must lie on the supported companion-colour grid")
         if self.requires_pact_confirmation and not (self.requires_qualified_identity and self.profile_pact_dependent):
             raise ValueError("Pact confirmation requires identity-qualified, Pact-dependent controls")
-        if self.requires_marker_pact_confirmation and not self.requires_pact_confirmation:
-            raise ValueError("Marker Pact confirmation requires Pact confirmation")
         if self.original_controller_name_prefix is not None and (
             not self.requires_pact_confirmation or self.original_controller_name_prefix != "ihoment_"
         ):
@@ -3993,7 +3990,6 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         "H7029 LED Bulb String Lights",
         confirmation_issue=777,
         resolve_profile_before_state_init=True,
-        reconciles_marker_pact=True,
         profile_pact_dependent=True,
         command_grammar="H7020",
         status_grammar="H7020",
@@ -4021,8 +4017,6 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         segment_count_capacity=24,
         segment_group_size=3,
         requires_qualified_identity=True,
-        requires_pact_confirmation=True,
-        requires_marker_pact_confirmation=True,
         configured_string_counts=(8, 16, 23, 24),
         bulbs_per_string=1,
         configured_geometry_translation_key="configured_bulbs",
@@ -5285,7 +5279,6 @@ def _basic_revision_profile(profile: ModelProfile) -> ModelProfile:
         profile_pact_dependent=profile.profile_pact_dependent,
         requires_qualified_identity=profile.requires_qualified_identity,
         requires_pact_confirmation=profile.requires_pact_confirmation,
-        requires_marker_pact_confirmation=profile.requires_marker_pact_confirmation,
         original_controller_name_prefix=profile.original_controller_name_prefix,
         revision_policy=profile.revision_policy,
         read_domains=domains & profile.read_domains,

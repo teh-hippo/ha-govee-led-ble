@@ -1,8 +1,10 @@
 """Uncorrelated segment replies must finish before another transaction writes."""
 
 import asyncio
+import time
 from contextlib import suppress
 from dataclasses import replace
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -43,7 +45,16 @@ from tests.coordinator_test_support import _confirm_identity, _packet
 @pytest.fixture
 async def device(hass, monkeypatch, request):
     c = GoveeBLECoordinator(hass, "11:22:33:44:55:66", getattr(request, "param", "H617A"), configuration_url=None)
-    if c.model in {"H7020", "H7029", "H705A"}:
+    if c.model == "H7029":
+        c._note_advertisement(
+            SimpleNamespace(
+                name="Govee_H7029_1234",
+                source="hci0",
+                time=time.monotonic(),
+                manufacturer_data={0x8802: bytes.fromhex("ec00010101")},
+            )
+        )
+    elif c.model in {"H7020", "H705A"}:
         c.pact_type = 1
         c.pact_code = 2 if c.model == "H705A" else 1
         c._resolve_device_profile()
@@ -766,30 +777,9 @@ async def test_h7029_bulb_geometry_drives_masks_and_configuration_entity(device,
 
 
 @pytest.mark.parametrize("device", ["H7029"], indirect=True)
-async def test_h7029_basic_setup_poll_skips_quarantined_geometry(device, monkeypatch):
-    c, client, receive = device
-    c._bootstrap_geometry_ambiguous_token = c._notification_token
-    sent = []
-
-    async def write(_uuid, packet, **_kwargs):
-        sent.append(packet)
-        if packet == build_power_query():
-            receive(None, bytearray(_packet(0xAA, 0x01, [1])))
-
-    client.write_gatt_char = AsyncMock(side_effect=write)
-    assert await c._send_state_queries(full_query=True, query_segments=False)
-    assert build_power_query() in sent
-    assert build_configured_strings_query(c.profile) not in sent
-
-
-@pytest.mark.parametrize("device", ["H7029"], indirect=True)
 @pytest.mark.parametrize("count", [8, 16, 23, 24])
 async def test_h7029_complete_segment_readback_for_every_bulb_layout(device, count):
     c, client, receive = device
-    c._observe_pact(1, 1)
-    c._pact_identity.marker_pact = (1, 1)
-    c._pact_identity.marker_seen = True
-    c._resolve_pact_identity()
 
     async def write(_uuid, packet, **_kwargs):
         if packet[1] == 0x01:
