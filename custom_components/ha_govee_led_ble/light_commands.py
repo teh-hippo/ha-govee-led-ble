@@ -191,12 +191,20 @@ def normalize_kelvin(kelvin: int, profile: ModelProfile | None = None) -> int:
     return _clamp((value + KELVIN_STEP // 2) // KELVIN_STEP * KELVIN_STEP, low, high)
 
 
-def build_color_temp(kelvin: int, model: str = "H617A", *, profile: ModelProfile | None = None) -> bytes:
+def build_color_temp(
+    kelvin: int,
+    model: str = "H617A",
+    *,
+    profile: ModelProfile | None = None,
+    companion_rgb: tuple[int, int, int] | None = None,
+) -> bytes:
     profile = profile or get_profile(model)
     if not profile.supports_color_temperature:
         raise ValueError(f"{profile.name} does not support colour temperature")
     value = normalize_kelvin(kelvin, profile)
-    return build_colour_temperature(value, profile.whole_device_mask, model, profile=profile)
+    return build_colour_temperature(
+        value, profile.whole_device_mask, model, profile=profile, companion_rgb=companion_rgb
+    )
 
 
 def build_segment_color_temp(

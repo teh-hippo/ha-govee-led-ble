@@ -412,12 +412,13 @@ class _NotificationMixin(_CoordinatorBase):
                 if static_values.get("color_temp_kelvin") is not None:
                     self._static_rgb_known = False
                     self._kelvin_observed_segment_revision = self._field_revisions.get("segment_colors", 0)
-                    if (
-                        self.profile.supports_segments
-                        and not self.profile.supports_segment_color_temperature
-                        and not any(source.segments for source in self.profile.light_sources)
+                    if self.profile.supports_segments and not any(
+                        source.segments for source in self.profile.light_sources
                     ):
-                        self.segment_kelvin = [static_values["color_temp_kelvin"]] * self.profile.segment_count
+                        if not self.profile.supports_segment_color_temperature:
+                            self.segment_kelvin = [static_values["color_temp_kelvin"]] * self.profile.segment_count
+                        elif len(self.segment_kelvin) == self.profile.segment_count:
+                            self.segment_kelvin = [None if intent == 0 else intent for intent in self.segment_kelvin]
                 if (
                     static_values.get("color_temp_kelvin") is not None
                     and "rgb_color" not in static_values

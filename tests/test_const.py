@@ -530,6 +530,9 @@ def test_h61e5_is_an_exact_experimental_profile_on_the_h61d3_route():
     assert (profile.physical_ic_count, profile.physical_ic_capacity) == (36, 36)
     assert (profile.segment_count, profile.segment_count_ic_divisor, profile.segment_count_capacity) == (12, 3, 12)
     assert (profile.segment_group_size, profile.color_temp_range) == (4, KELVIN_RANGE_2700_6500)
+    assert profile.supports_segment_writes and profile.supports_segment_brightness
+    assert not profile.supports_segment_color_temperature
+    assert profile.static_palette_recovery and profile.static_palette_readback_in_effects
     assert profile.music_modes == (
         "energetic",
         "rhythm",

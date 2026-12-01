@@ -699,7 +699,7 @@ def physical(hass, monkeypatch, request):
                 if pending is not None and fault != "missing_upload_ack" and envelope[2] in {0x0C, 0x58}:
                     coordinator._notify_callback(None, frame(f"a3{envelope[2]:02x}{int(fault == 'upload_ack'):02x}"))
             return
-        if model in {"H1AB2", "H617A", "H618A"} and packet[0] == 0xA3:
+        if model in {"H1AB2", "H617A", "H618A", "H61E5"} and packet[0] == 0xA3:
             pending = coordinator._upload_ack
             if packet[1] == 255 and pending is not None:
                 coordinator._notify_callback(
@@ -1069,6 +1069,103 @@ async def test_cold_rgb_only_bank_cannot_invent_relative_levels(physical, virtua
         await light.async_turn_on(effect="Rainbow")
     assert coordinator.control_write_attempts == 0
     assert coordinator._pre_mode_snapshot is None
+
+
+@pytest.mark.parametrize("physical", ["H61E5"], indirect=True)
+@pytest.mark.parametrize(
+    ("palette_kind", "expected_kelvin_mode"),
+    [
+        ("thirds_rgb", False),
+        ("whole_kelvin", True),
+        ("mixed_table_rgb", False),
+    ],
+)
+async def test_h61e5_cold_diy_bank_recovers_and_restores_without_segment_kelvin(
+    physical, virtual_clock, palette_kind, expected_kelvin_mode
+):
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.ha_govee_led_ble.effect_domain import SingleEffect
+
+    coordinator, state = physical
+    coordinator._observe_pact(1, 1)
+    coordinator._resolve_device_profile()
+    count = coordinator.profile.segment_count
+    kelvin_rgb = table_kelvin_rgb(2700)
+    if palette_kind == "thirds_rgb":
+        colours = [(255, 0, 0)] * 4 + [(0, 255, 0)] * 4 + [(0, 0, 255)] * 4
+    elif palette_kind == "whole_kelvin":
+        colours = [kelvin_rgb] * count
+    else:
+        colours = [kelvin_rgb] * 4 + [(255, 0, 0)] * (count - 4)
+    relative = [100] * count
+    state.update(
+        on=True,
+        brightness=60,
+        retained_palette=True,
+        colours=list(colours),
+        relative=list(relative),
+        mode_body=[0x0A, 156],
+    )
+    light = GoveeBLELight(coordinator)
+    light.async_write_ha_state = MagicMock()
+
+    with pytest.raises(ServiceValidationError):
+        await light.async_set_segment_color_temp([5, 6, 7, 8], 2700)
+
+    repository = EffectDeploymentRepository(InMemoryVersionedDocumentStore())
+    await repository.async_load()
+    record = await EffectDeploymentEngine(repository).async_apply_saved(
+        coordinator,
+        LibraryItem.new("Chase", SingleEffect(10, 0, 50, ((255, 0, 0), (0, 0, 255)))),
+        config_entry_id="entry",
+        updated_at="2026-12-01T15:05:57Z",
+    )
+    assert record.phase is DeploymentPhase.CONFIRMED
+    baseline = coordinator.require_static_baseline()
+    assert baseline.mode == "colour" and baseline.static_colour_observed
+    assert baseline.segment_colors == tuple(colours)
+
+    await light.async_turn_on(effect="off")
+    assert state["colours"] == colours
+    assert state["relative"] == relative
+    assert state["scene"] is None and state["mode_body"] is None
+    assert state["colour_modes"] == (["kelvin"] if expected_kelvin_mode else ["rgb"]) * count
+
+
+@pytest.mark.parametrize("physical", ["H61E5"], indirect=True)
+async def test_h61e5_external_partial_rgb_clears_stale_whole_kelvin_hints(physical, virtual_clock):
+    from custom_components.ha_govee_led_ble.effect_domain import SingleEffect
+
+    coordinator, state = physical
+    coordinator._observe_pact(1, 1)
+    coordinator._resolve_device_profile()
+    count = coordinator.profile.segment_count
+    kelvin_rgb = table_kelvin_rgb(2700)
+    coordinator.color_mode = ParsedMode.COLOUR
+    coordinator.segment_colors = [kelvin_rgb] * count
+    coordinator.segment_kelvin = [2700] * count
+    coordinator.segment_state_source = "observed"
+
+    mixed = [(255, 0, 0)] * 4 + [kelvin_rgb] * (count - 4)
+    state.update(on=True, brightness=60, colours=list(mixed), relative=[100] * count, mode_body=None)
+
+    repository = EffectDeploymentRepository(InMemoryVersionedDocumentStore())
+    await repository.async_load()
+    record = await EffectDeploymentEngine(repository).async_apply_saved(
+        coordinator,
+        LibraryItem.new("Chase", SingleEffect(10, 0, 50, ((255, 0, 0), (0, 0, 255)))),
+        config_entry_id="entry",
+        updated_at="2026-12-01T15:05:57Z",
+    )
+    assert record.phase is DeploymentPhase.CONFIRMED
+    assert coordinator.require_static_baseline().segment_colors == tuple(mixed)
+
+    light = GoveeBLELight(coordinator)
+    light.async_write_ha_state = MagicMock()
+    await light.async_turn_on(effect="off")
+    assert state["colours"] == mixed
+    assert state["colour_modes"] == ["rgb"] * count
 
 
 @pytest.mark.parametrize("physical", ["H617A"], indirect=True)

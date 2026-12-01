@@ -90,6 +90,7 @@ class _SegmentMixin(_CoordinatorBase):
                     )
                     if not confirmed:
                         self.segment_kelvin[index] = None
+                        self._static_rgb_known = False
                     self._expected_state.pop(f"segment_colour_{index}", None)
         affected = False
         for source in self.profile.light_sources:
@@ -237,8 +238,32 @@ class _SegmentMixin(_CoordinatorBase):
                     and not segment_colour_matches(self._as_coordinator, index, rendered, intent)
                 ):
                     self.segment_kelvin[index] = None
-        if self._static_rgb_known and self.segment_colors != colours:
+            if (
+                not self.profile.supports_segment_color_temperature
+                and not any(source.segments for source in self.profile.light_sources)
+                and any(intent is not None and intent > 0 for intent in self.segment_kelvin)
+                and len(set(self.segment_kelvin)) != 1
+            ):
+                self.segment_kelvin = [
+                    None if intent is not None and intent > 0 else intent for intent in self.segment_kelvin
+                ]
+        matched_colours = self.segment_colors == colours
+        pending_mismatch = any(
+            not segment_colour_matches(self._as_coordinator, index, colours[index], expected[0])
+            for index in range(len(colours))
+            if (expected := self._expected_state.get(f"segment_colour_{index}")) is not None
+        )
+        if self._static_rgb_known and not matched_colours:
             self._static_rgb_known = False
+        elif (
+            self.color_mode is ParsedMode.COLOUR
+            and matched_colours
+            and not pending_mismatch
+            and self.profile.supports_segments
+            and len(self.segment_kelvin) == self.profile.segment_count
+            and all(intent == 0 for intent in self.segment_kelvin)
+        ):
+            self._static_rgb_known = True
         self.segment_colors = colours
         if brightness is not None:
             self.segment_brightness = brightness
