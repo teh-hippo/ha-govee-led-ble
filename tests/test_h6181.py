@@ -1,7 +1,10 @@
+import time
 from dataclasses import replace
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from homeassistant.components import bluetooth
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.ha_govee_led_ble.const import device_profile
@@ -96,10 +99,352 @@ async def legacy_colour(hass):
     return coordinator, client
 
 
+@pytest.fixture
+async def original_legacy_colour(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    coordinator._note_advertisement(SimpleNamespace(name="ihoment_H6181_ABCD", manufacturer_data={}))
+    client = MagicMock(is_connected=True, start_notify=AsyncMock(), write_gatt_char=AsyncMock())
+    coordinator._client = client
+    coordinator._reply_gate.timeout = 0
+    await coordinator._start_notify()
+    return coordinator, client
+
+
 def confirm_legacy_identity(client):
     receive = client.start_notify.call_args.args[1]
     receive(None, bytearray(frame(b"\xaa\x06" + b"1.03.00")))
     receive(None, bytearray(frame(b"\xaa\x07\x03" + b"1.00.03")))
+
+
+async def test_original_controller_advertisement_restores_legacy_write(original_legacy_colour):
+    coordinator, client = original_legacy_colour
+    confirm_legacy_identity(client)
+
+    await coordinator._async_write_packet(client, build_color_rgb(12, 34, 56, "H6181"))
+
+    assert coordinator.pact_readiness == "original_controller"
+    assert coordinator.profile.supports_rgb
+    assert client.write_gatt_char.call_args.args[1] == frame(bytes.fromhex("3305020c2238"))
+
+
+@pytest.mark.parametrize("name", ["Govee_H6181", "GBK_H6181_ABCD"])
+def test_non_original_name_does_not_restore_legacy_write(hass, name):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    coordinator._note_advertisement(SimpleNamespace(name=name, manufacturer_data={}))
+
+    assert not coordinator.profile.supports_rgb
+    assert not coordinator.identity_fields_confirmed(frozenset({"pact"}))
+
+
+def test_cached_original_name_does_not_qualify(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    coordinator._note_advertisement(SimpleNamespace(name="ihoment_H6181_ABCD", manufacturer_data={}), cached=True)
+
+    assert not coordinator.profile.supports_rgb
+
+
+async def test_updated_cached_original_name_qualifies_fallback_callback(hass, monkeypatch):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    now = time.monotonic()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="ihoment_H6181_ABCD",
+            source="scanner",
+            time=now,
+            manufacturer_data={},
+        ),
+        cached=True,
+    )
+    updated = SimpleNamespace(
+        name="ihoment_H6181_ABCD",
+        source="scanner",
+        time=now + 0.1,
+        manufacturer_data={},
+    )
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.coordinator.bluetooth.async_last_service_info",
+        lambda *_args, **_kwargs: updated,
+    )
+    coordinator._client = MagicMock(is_connected=True, start_notify=AsyncMock())
+
+    await coordinator._start_notify()
+
+    assert coordinator._original_controller_qualified
+    assert coordinator.profile.supports_rgb
+
+
+async def test_stale_cached_original_name_does_not_qualify(hass, monkeypatch):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    stale = time.monotonic() - bluetooth.FALLBACK_MAXIMUM_STALE_ADVERTISEMENT_SECONDS - 10
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="ihoment_H6181_ABCD",
+            source="scanner",
+            time=stale,
+            manufacturer_data={},
+        ),
+        cached=True,
+    )
+    updated = SimpleNamespace(
+        name="ihoment_H6181_ABCD",
+        source="scanner",
+        time=stale + 1,
+        manufacturer_data={},
+    )
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.coordinator.bluetooth.async_last_service_info",
+        lambda *_args, **_kwargs: updated,
+    )
+    coordinator._client = MagicMock(is_connected=True, start_notify=AsyncMock())
+
+    await coordinator._start_notify()
+
+    assert not coordinator._original_controller_qualified
+    assert not coordinator._authorization_profile().supports_rgb
+
+
+async def test_cached_original_name_with_incomplete_pact_does_not_qualify(hass, monkeypatch):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    now = time.monotonic()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="ihoment_H6181_ABCD",
+            source="scanner",
+            time=now,
+            manufacturer_data={},
+        ),
+        cached=True,
+    )
+    updated = SimpleNamespace(
+        name="ihoment_H6181_ABCD",
+        source="scanner",
+        time=now + 0.1,
+        manufacturer_data={0x8843: b"\xec\x01"},
+    )
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.coordinator.bluetooth.async_last_service_info",
+        lambda *_args, **_kwargs: updated,
+    )
+    coordinator._client = MagicMock(is_connected=True, start_notify=AsyncMock())
+
+    await coordinator._start_notify()
+
+    assert coordinator._pact_identity.incomplete_pact_seen
+    assert not coordinator._original_controller_qualified
+    assert not coordinator._authorization_profile().supports_rgb
+
+
+async def test_cached_copied_name_without_current_local_name_does_not_qualify(hass, monkeypatch):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    now = time.monotonic()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="ihoment_H6181_ABCD",
+            source="scanner",
+            time=now,
+            manufacturer_data={},
+        ),
+        cached=True,
+    )
+    nameless = SimpleNamespace(
+        name="ihoment_H6181_ABCD",
+        advertisement=SimpleNamespace(local_name=None),
+        source="scanner",
+        time=now + 0.1,
+        manufacturer_data={},
+    )
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.coordinator.bluetooth.async_last_service_info",
+        lambda *_args, **_kwargs: nameless,
+    )
+    coordinator._client = MagicMock(is_connected=True, start_notify=AsyncMock())
+
+    await coordinator._start_notify()
+
+    assert not coordinator._original_controller_qualified
+    assert not coordinator._authorization_profile().supports_rgb
+
+
+async def test_live_nameless_packet_preserves_pending_original_name(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    coordinator._note_advertisement(SimpleNamespace(name="ihoment_H6181_ABCD", manufacturer_data={}))
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="ihoment_H6181_ABCD",
+            advertisement=SimpleNamespace(local_name=None),
+            manufacturer_data={},
+        )
+    )
+    coordinator._client = MagicMock(is_connected=True, start_notify=AsyncMock())
+
+    await coordinator._start_notify()
+
+    assert coordinator._original_controller_qualified
+    assert coordinator.profile.supports_rgb
+
+
+async def test_held_subscription_rechecks_cached_original_name_during_identity_preparation(hass, monkeypatch):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    initial = SimpleNamespace(
+        name="ihoment_H6181_ABCD",
+        source="scanner",
+        time=time.monotonic(),
+        manufacturer_data={},
+    )
+    coordinator._note_advertisement(initial, cached=True)
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.coordinator.bluetooth.async_last_service_info",
+        lambda *_args, **_kwargs: initial,
+    )
+    client = MagicMock(is_connected=True, start_notify=AsyncMock())
+    coordinator._client = client
+    await coordinator._start_notify()
+    assert not coordinator._original_controller_qualified
+    updated = SimpleNamespace(
+        name=initial.name,
+        source=initial.source,
+        time=initial.time + 0.1,
+        manufacturer_data={},
+    )
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.coordinator.bluetooth.async_last_service_info",
+        lambda *_args, **_kwargs: updated,
+    )
+
+    await coordinator._async_require_identity(client, frozenset({"pact"}))
+
+    assert coordinator._original_controller_qualified
+    assert coordinator._authorization_profile().supports_rgb
+
+
+async def test_previous_connection_cached_name_does_not_qualify_reconnect(hass, monkeypatch):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    observed = time.monotonic() - 1
+    original = SimpleNamespace(
+        name="ihoment_H6181_ABCD",
+        source="scanner",
+        time=observed,
+        manufacturer_data={},
+    )
+    coordinator._note_advertisement(original)
+    coordinator._client = MagicMock(is_connected=True, start_notify=AsyncMock())
+    await coordinator._start_notify()
+    assert coordinator._original_controller_qualified
+    coordinator._clear_client_state(coordinator._client)
+    assert coordinator._original_name_authority_floor is not None
+    previous_connection = SimpleNamespace(
+        name=original.name,
+        source=original.source,
+        time=coordinator._original_name_authority_floor - 0.1,
+        manufacturer_data={},
+    )
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.coordinator.bluetooth.async_last_service_info",
+        lambda *_args, **_kwargs: previous_connection,
+    )
+    coordinator._client = MagicMock(is_connected=True, start_notify=AsyncMock())
+
+    await coordinator._start_notify()
+
+    assert not coordinator._original_controller_qualified
+    assert not coordinator._authorization_profile().supports_rgb
+
+
+async def test_unavailable_clears_pending_original_name(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    original = SimpleNamespace(name="ihoment_H6181_ABCD", manufacturer_data={})
+    coordinator._note_advertisement(original)
+    coordinator._async_on_unavailable(original)
+    coordinator._client = MagicMock(is_connected=True, start_notify=AsyncMock())
+
+    await coordinator._start_notify()
+
+    assert not coordinator._original_controller_qualified
+    assert not coordinator._authorization_profile().supports_rgb
+
+
+async def test_original_name_qualification_is_revoked(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    original = SimpleNamespace(name="ihoment_H6181_ABCD", manufacturer_data={})
+    coordinator._note_advertisement(original)
+    assert not coordinator.profile.supports_rgb
+    coordinator._client = MagicMock(is_connected=True, start_notify=AsyncMock())
+    await coordinator._start_notify()
+    assert coordinator.profile.supports_rgb
+
+    coordinator._note_advertisement(SimpleNamespace(name="GBK_H6181_ABCD", manufacturer_data={}))
+    coordinator._note_advertisement(original, cached=True)
+
+    assert not coordinator.profile.supports_rgb
+    assert coordinator._pact_identity.original_name_contradicted
+
+
+async def test_pact_after_original_name_revokes_qualification(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    coordinator._note_advertisement(SimpleNamespace(name="ihoment_H6181_ABCD", manufacturer_data={}))
+    coordinator._client = MagicMock(is_connected=True, start_notify=AsyncMock())
+    await coordinator._start_notify()
+    assert coordinator._original_controller_qualified
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="ihoment_H6181_ABCD",
+            manufacturer_data={0x8801: bytes.fromhex("ec000a0100")},
+        )
+    )
+
+    assert (coordinator.pact_type, coordinator.pact_code) == (10, 1)
+    assert not coordinator._original_controller_qualified
+    assert coordinator.pact_readiness != "original_controller"
+
+
+def test_invalid_advertisement_revokes_original_name(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    coordinator._note_advertisement(SimpleNamespace(name="ihoment_H6181_ABCD", manufacturer_data={}))
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="ihoment_H6181_ABCD",
+            manufacturer_data={0x8840: bytes.fromhex("ec00010100")},
+        )
+    )
+    coordinator._note_advertisement(SimpleNamespace(name="ihoment_H6181_ABCD", manufacturer_data={}), cached=True)
+
+    assert coordinator._pact_identity.invalid_version_seen
+    assert not coordinator._original_controller_qualified
+
+
+async def test_live_original_name_resolves_power_only_profile(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6138", configuration_url=None)
+    assert not coordinator.profile.supports_rgb
+
+    coordinator._note_advertisement(SimpleNamespace(name="ihoment_H6138", manufacturer_data={}))
+    assert not coordinator.profile.supports_rgb
+    coordinator._client = MagicMock(is_connected=True, start_notify=AsyncMock())
+    await coordinator._start_notify()
+
+    assert coordinator.profile.supports_rgb
+    assert coordinator._authorization_profile().supports_rgb
+
+
+async def test_original_name_qualification_requires_a_fresh_subscription(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    original = SimpleNamespace(name="ihoment_H6181_ABCD", manufacturer_data={})
+    coordinator._note_advertisement(original)
+    coordinator._client = MagicMock(is_connected=True, start_notify=AsyncMock())
+
+    await coordinator._start_notify()
+    assert coordinator._original_controller_qualified
+
+    await coordinator._start_notify()
+    assert not coordinator._original_controller_qualified
+    assert coordinator.profile.supports_rgb
+    assert coordinator.native_presentation_profile.supports_rgb
+    assert not coordinator._authorization_profile().supports_rgb
+
+    coordinator._note_advertisement(original)
+    assert coordinator._original_controller_qualified
+    assert coordinator.profile.supports_rgb
 
 
 @pytest.mark.parametrize(

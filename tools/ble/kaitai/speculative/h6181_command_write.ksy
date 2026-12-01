@@ -11,6 +11,9 @@ doc: |
   or firmware boundary between those routes is established.
   Brightness carries the revision's raw register. Legacy scene selectors
   are one byte; later selectors may use the following byte.
+  Owner evidence from H6138, H6139 and H6181 identifies original controllers
+  by an ihoment_ local name and no Pact record; later GBK_ controllers still
+  require Pact before command selection.
   Physical acceptance, acknowledgements and opaque suffixes need owner
   qualification. All frames are 20 bytes with an XOR checksum.
 seq:

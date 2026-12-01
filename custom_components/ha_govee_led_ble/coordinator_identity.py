@@ -61,3 +61,10 @@ class PactIdentityState:
     marker_seen: bool = False
     conflict: bool = False
     invalid_version_seen: bool = False
+    incomplete_pact_seen: bool = False
+    original_name_observed: bool = False
+    original_name_contradicted: bool = False
+    original_name_subscription: object | None = None
+    original_name_pending_subscription: bool = False
+    original_name_pending_at: float | None = None
+    advertisement_name_times: dict[str, float] = field(default_factory=dict)

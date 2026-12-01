@@ -577,6 +577,31 @@ def test_pact_revision_families_fail_closed_without_complete_identity(model, pac
     assert not profile.effect_workflows
 
 
+@pytest.mark.parametrize(
+    ("model", "firmware", "hardware"),
+    [
+        ("H6138", "1.07.02", "1.00.01"),
+        ("H6139", "1.07.02", "1.00.01"),
+        ("H6159", "1.07.02", "1.00.02"),
+        ("H6181", "1.03.00", "1.00.03"),
+        ("H6182", "1.02.16", "1.00.01"),
+    ],
+)
+def test_original_controller_profiles_restore_only_complete_missing_pact(model, firmware, hardware):
+    legacy = device_profile(model, None, None, firmware=firmware, hardware=hardware, original_controller=True)
+    partial = device_profile(model, 1, None, firmware=firmware, hardware=hardware, original_controller=True)
+
+    assert legacy.supports_rgb
+    assert legacy.command_operation_supported("brightness")
+    assert legacy.command_operations != frozenset({"power"})
+    assert partial.command_operations == frozenset({"power"})
+    assert not partial.supports_rgb
+
+    assert not device_profile(
+        "H6199", None, None, firmware=firmware, hardware=hardware, original_controller=True
+    ).supports_rgb
+
+
 @pytest.mark.parametrize("model", ["H60B0", "H612A", "H7029"])
 def test_existing_pact_bootstraps_keep_shared_basic_controls(model):
     profile = device_profile(model, None, None)

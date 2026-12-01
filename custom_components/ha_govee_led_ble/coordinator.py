@@ -287,6 +287,8 @@ class GoveeBLECoordinator(
         self._advertised_plaintext = False
         self._connection_initializing = False
         self._notification_token: object | None = None
+        self._notification_subscription_ready = False
+        self._original_name_authority_floor: float | None = None
         self._planned_release_generation = 0
         self._recovery_invalidation_generation = 0
         self._reply_gate = ReplyGate(REPLY_PACING_TIMEOUT)
@@ -508,7 +510,34 @@ class GoveeBLECoordinator(
         required = self._authorization_identity_fields() if fields is None else fields
         if fields is None and get_profile(self.model).requires_pact_confirmation:
             required |= {"pact"}
+        if "pact" in required and self._original_controller_qualified:
+            required -= {"pact"}
         return required <= self._confirmed_identity_fields
+
+    @property
+    def _original_controller_qualified(self) -> bool:
+        profile = get_profile(self.model)
+        return (
+            profile.original_controller_name_prefix is not None
+            and self._pact_identity.original_name_observed
+            and not self._pact_identity.original_name_contradicted
+            and self._notification_subscription_ready
+            and self._notification_token is not None
+            and self._pact_identity.original_name_subscription is self._notification_token
+            and self.pact_type is None
+            and self.pact_code is None
+            and not self._pact_identity.conflict
+            and not self._pact_identity.advertised_pacts
+            and self._pact_identity.marker_pact is None
+            and not self._pact_identity.connection_pacts
+        )
+
+    def _is_original_controller_name(self, name: str) -> bool:
+        prefix = get_profile(self.model).original_controller_name_prefix
+        if prefix is None:
+            return False
+        expected = prefix + self.model
+        return name == expected or name.startswith(expected + "_")
 
     def _sync_device_configuration_url(self) -> None:
         """Push support presentation and Studio access after profile resolution."""
@@ -557,7 +586,9 @@ class GoveeBLECoordinator(
     async def _async_setup(self) -> None:
         """Register BLE presence tracking once, before the first refresh (HA idiom)."""
         self._present = bluetooth.async_address_present(self.hass, self.address, connectable=True)
-        self._note_advertisement(bluetooth.async_last_service_info(self.hass, self.address, connectable=True))
+        self._note_advertisement(
+            bluetooth.async_last_service_info(self.hass, self.address, connectable=True), cached=True
+        )
         if self._monitors_pact_identity:
             self._refresh_pact_advertisements()
         unsubs = [
@@ -566,6 +597,7 @@ class GoveeBLECoordinator(
                 self._async_on_advertisement,
                 bluetooth.BluetoothCallbackMatcher(address=self.address, connectable=True),
                 bluetooth.BluetoothScanningMode.PASSIVE,
+                replay=bluetooth.BluetoothCallbackReplay.DISABLED,
             ),
             bluetooth.async_track_unavailable(self.hass, self._async_on_unavailable, self.address, connectable=True),
         ]
@@ -580,6 +612,7 @@ class GoveeBLECoordinator(
                         self._async_on_pact_advertisement_change,
                         bluetooth.BluetoothCallbackMatcher(address=self.address, connectable=False),
                         bluetooth.BluetoothScanningMode.PASSIVE,
+                        replay=bluetooth.BluetoothCallbackReplay.DISABLED,
                     )
                 )
         for unsub in unsubs:
@@ -610,6 +643,63 @@ class GoveeBLECoordinator(
     ) -> None:
         self._async_on_pact_advertisement(service_info)
 
+    def _note_advertisement_name(
+        self, service_info: bluetooth.BluetoothServiceInfoBleak, *, cached: bool = False
+    ) -> None:
+        advertisement = getattr(service_info, "advertisement", None)
+        name = (
+            getattr(service_info, "name", None) if advertisement is None else getattr(advertisement, "local_name", None)
+        )
+        if not isinstance(name, str):
+            return
+        qualified = self._original_controller_qualified
+        source = str(getattr(service_info, "source", "direct"))
+        timestamp = getattr(service_info, "time", None)
+        previous_timestamp = self._pact_identity.advertisement_name_times.get(source)
+        fresh_cached = (
+            cached
+            and isinstance(timestamp, int | float)
+            and previous_timestamp is not None
+            and timestamp > previous_timestamp
+            and timestamp >= time.monotonic() - bluetooth.FALLBACK_MAXIMUM_STALE_ADVERTISEMENT_SECONDS
+            and (self._original_name_authority_floor is None or timestamp >= self._original_name_authority_floor)
+        )
+        if isinstance(timestamp, int | float):
+            self._pact_identity.advertisement_name_times[source] = max(
+                float(timestamp), previous_timestamp or float(timestamp)
+            )
+        live_name_observation = not cached or fresh_cached
+        if live_name_observation and isinstance(service_info.manufacturer_data, Mapping):
+            advertisement = parse_govee_advertisement(service_info.manufacturer_data)
+            if advertisement is not None and (
+                advertisement.pacts or advertisement.invalid_version_seen or advertisement.incomplete_pact_seen
+            ):
+                self._pact_identity.invalid_version_seen |= advertisement.invalid_version_seen
+                self._pact_identity.incomplete_pact_seen |= advertisement.incomplete_pact_seen
+                self._revoke_original_controller_qualification()
+                return
+        if live_name_observation and self._is_original_controller_name(name):
+            self._pact_identity.original_name_observed = True
+            if self._notification_token is None or not self._notification_subscription_ready:
+                self._pact_identity.original_name_pending_subscription = True
+                self._pact_identity.original_name_pending_at = (
+                    float(timestamp) if cached and isinstance(timestamp, int | float) else time.monotonic()
+                )
+            else:
+                self._pact_identity.original_name_subscription = self._notification_token
+                self._pact_identity.original_name_pending_subscription = False
+                self._pact_identity.original_name_pending_at = None
+        elif live_name_observation and name.startswith(f"GBK_{self.model}"):
+            self._pact_identity.original_name_contradicted = True
+            self._pact_identity.original_name_pending_subscription = False
+            self._pact_identity.original_name_pending_at = None
+        elif live_name_observation and not self._notification_subscription_ready:
+            self._pact_identity.original_name_pending_subscription = False
+            self._pact_identity.original_name_pending_at = None
+        if qualified != self._original_controller_qualified:
+            self._authorization_generation += 1
+            self._resolve_device_profile(identity_changed=True)
+
     def _note_advertisement(
         self, service_info: bluetooth.BluetoothServiceInfoBleak | None, *, cached: bool = False
     ) -> None:
@@ -618,6 +708,7 @@ class GoveeBLECoordinator(
         name = getattr(service_info, "name", None)
         advertised_model = model_from_ble_name(name) if isinstance(name, str) else None
         if advertised_model is not None and advertised_model != self.model:
+            self._revoke_original_controller_qualification()
             if (
                 not self._model_reload_scheduled
                 and self.config_entry is not None
@@ -626,11 +717,15 @@ class GoveeBLECoordinator(
                 self._model_reload_scheduled = True
                 self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
             return
+        self._note_advertisement_name(service_info, cached=cached)
         if isinstance(service_info.manufacturer_data, Mapping):
             advertisement = parse_govee_advertisement(service_info.manufacturer_data)
             if advertisement is not None:
+                if advertisement.pacts or advertisement.invalid_version_seen or advertisement.incomplete_pact_seen:
+                    self._revoke_original_controller_qualification()
                 if self._tracks_pact_identity or self._monitors_recovery_pact:
                     self._pact_identity.invalid_version_seen |= advertisement.invalid_version_seen
+                    self._pact_identity.incomplete_pact_seen |= advertisement.incomplete_pact_seen
                     source = getattr(service_info, "source", "direct")
                     timestamp = getattr(service_info, "time", None)
                     if timestamp is None:
@@ -711,12 +806,43 @@ class GoveeBLECoordinator(
                 if advertisement.supports_plaintext:
                     self._advertised_plaintext = True
 
+    @callback
+    def _revoke_original_controller_qualification(self) -> None:
+        if self._pact_identity.original_name_contradicted:
+            return
+        qualified = self._original_controller_qualified
+        self._pact_identity.original_name_contradicted = True
+        self._pact_identity.original_name_subscription = None
+        self._pact_identity.original_name_pending_subscription = False
+        self._pact_identity.original_name_pending_at = None
+        if qualified:
+            self._authorization_generation += 1
+            self._resolve_device_profile(identity_changed=True)
+
     def _refresh_pact_advertisements(self) -> None:
         for connectable in (True, False):
-            service_info = bluetooth.async_last_service_info(self.hass, self.address, connectable=connectable)
+            try:
+                service_info = bluetooth.async_last_service_info(self.hass, self.address, connectable=connectable)
+            except RuntimeError as error:
+                if str(error) != "BluetoothManager has not been set":
+                    raise
+                _LOGGER.debug("Bluetooth manager unavailable during Govee %s advertisement refresh", self.model)
+                return
             if service_info is not None:
                 self._note_advertisement(service_info, cached=True)
         self._prune_pact_advertisements()
+
+    def _refresh_original_controller_advertisements(self) -> None:
+        for connectable in (True, False):
+            try:
+                service_info = bluetooth.async_last_service_info(self.hass, self.address, connectable=connectable)
+            except RuntimeError as error:
+                if str(error) != "BluetoothManager has not been set":
+                    raise
+                _LOGGER.debug("Bluetooth manager unavailable during Govee %s advertisement refresh", self.model)
+                return
+            if service_info is not None:
+                self._note_advertisement_name(service_info, cached=True)
 
     def _prune_pact_advertisements(self, *, preserve_state: bool = False) -> None:
         cutoff = time.monotonic() - bluetooth.FALLBACK_MAXIMUM_STALE_ADVERTISEMENT_SECONDS
@@ -935,7 +1061,12 @@ class GoveeBLECoordinator(
     @property
     def native_presentation_profile(self) -> ModelProfile:
         """Profile used to present controls; equals the effective profile unless identity gating shows more."""
-        if self.identity_gated_controls and self.pact_type is None and not self._pact_identity.conflict:
+        if (
+            self.identity_gated_controls
+            and self.pact_type is None
+            and not self._pact_identity.conflict
+            and not (self._pact_identity.original_name_observed and not self._pact_identity.original_name_contradicted)
+        ):
             return get_profile(self.model)
         return self.profile
 
@@ -971,6 +1102,8 @@ class GoveeBLECoordinator(
     def pact_readiness(self) -> str:
         if self._pact_identity.conflict:
             return "conflicting"
+        if self._original_controller_qualified:
+            return "original_controller"
         if get_profile(self.model).requires_pact_confirmation and not self.identity_fields_confirmed(
             frozenset({"pact"})
         ):
@@ -1074,9 +1207,18 @@ class GoveeBLECoordinator(
         else:
             context_changed = False
             profile = device_profile(
-                self.model, self.pact_type, self.pact_code, firmware=self.fw_version, hardware=self.hw_version
+                self.model,
+                self.pact_type,
+                self.pact_code,
+                firmware=self.fw_version,
+                hardware=self.hw_version,
+                original_controller=self._original_controller_qualified,
             )
-            if self.model in PACT_WIRE_ROUTE_MODELS and (self.pact_type is None or self.pact_code is None):
+            if (
+                self.model in PACT_WIRE_ROUTE_MODELS
+                and (self.pact_type is None or self.pact_code is None)
+                and not self._original_controller_qualified
+            ):
                 profile = power_only_pact_revision_profile(declared)
             if self._observed_physical_ic_count is not None and profile.can_read(ReadDomain.PHYSICAL_IC_COUNT):
                 profile = profile_with_physical_ic_count(
@@ -1206,6 +1348,9 @@ class GoveeBLECoordinator(
 
     @callback
     def _async_on_unavailable(self, _service_info: bluetooth.BluetoothServiceInfoBleak) -> None:
+        self._pact_identity.original_name_pending_subscription = False
+        self._pact_identity.original_name_pending_at = None
+        self._original_name_authority_floor = time.monotonic()
         self._set_present(False)
 
     @callback
@@ -1636,6 +1781,12 @@ class GoveeBLECoordinator(
             self._static_rgb_known = False
         self._music_palette = self._music_body = None
         self._notification_token = None
+        self._notification_subscription_ready = False
+        self._pact_identity.original_name_subscription = None
+        self._pact_identity.original_name_pending_subscription = False
+        self._pact_identity.original_name_pending_at = None
+        if client is not None:
+            self._original_name_authority_floor = time.monotonic()
         if self.profile.music_readback_ambiguous:
             self.music_mode = "off"
         self.bar_enable_mask = None
@@ -1711,6 +1862,8 @@ class GoveeBLECoordinator(
         self._notify_started_monotonic = time.monotonic()
         self._pact_subscription_sequence = self._advertisement_sequence
         token = self._notification_token = object()
+        self._notification_subscription_ready = False
+        self._pact_identity.original_name_subscription = None
         self._physical_authority_id = uuid4().hex
         self._reply_gate.reset()
 
@@ -1727,6 +1880,28 @@ class GoveeBLECoordinator(
             raise
         if self._client is not client or self._notification_token is not token:
             raise GoveeTransportError("disconnected_during_subscription")
+        self._notification_subscription_ready = True
+        if get_profile(self.model).original_controller_name_prefix is not None:
+            self._refresh_original_controller_advertisements()
+        pending_at = self._pact_identity.original_name_pending_at
+        pending_fresh = (
+            pending_at is not None
+            and time.monotonic() - pending_at <= bluetooth.FALLBACK_MAXIMUM_STALE_ADVERTISEMENT_SECONDS
+            and (self._original_name_authority_floor is None or pending_at >= self._original_name_authority_floor)
+        )
+        if (
+            self._pact_identity.original_name_pending_subscription
+            and pending_fresh
+            and not self._pact_identity.original_name_contradicted
+        ):
+            self._pact_identity.original_name_subscription = token
+            self._pact_identity.original_name_pending_subscription = False
+            self._pact_identity.original_name_pending_at = None
+            self._authorization_generation += 1
+            self._resolve_device_profile(identity_changed=True)
+        elif not pending_fresh:
+            self._pact_identity.original_name_pending_subscription = False
+            self._pact_identity.original_name_pending_at = None
         self._last_rx_monotonic = None
         if self._tracks_pact_identity:
             self._prune_pact_advertisements(preserve_state=True)
@@ -3020,6 +3195,8 @@ class GoveeBLECoordinator(
     async def _async_require_identity(
         self, client: BleakClient, fields: frozenset[str], *, ready: Callable[[], bool] | None = None
     ) -> None:
+        if "pact" in fields and get_profile(self.model).original_controller_name_prefix is not None:
+            self._refresh_original_controller_advertisements()
         if not fields or self.identity_fields_confirmed(fields) or ready is not None and ready():
             return
         token = self._notification_token
@@ -3050,6 +3227,7 @@ class GoveeBLECoordinator(
             declared.requires_pact_confirmation
             and not declared.can_read(ReadDomain.PACT)
             and not declared.requires_marker_pact_confirmation
+            and not self._original_controller_qualified
         )
         if (not fields or self.identity_fields_confirmed(fields)) and (
             not pact_required or self.identity_fields_confirmed(frozenset({"pact"}))
@@ -3239,6 +3417,7 @@ class GoveeBLECoordinator(
                 self.pact_code,
                 firmware=self.fw_version if self.identity_fields_confirmed(frozenset({"fw_version"})) else None,
                 hardware=self.hw_version if self.identity_fields_confirmed(frozenset({"hw_version"})) else None,
+                original_controller=self._original_controller_qualified,
             )
         )
 
@@ -5703,6 +5882,7 @@ class GoveeBLECoordinator(
         self._music_palette = self._music_body = None
         self.video_parameters = None
         self._notification_token = None
+        self._notification_subscription_ready = False
         if self._monitors_pact_identity:
             self._pact_identity.marker_pact = None
             self._pact_identity.subscription_advertised_pact = None
