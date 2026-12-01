@@ -37,6 +37,7 @@ Use the [shared evidence method](../govee-shared.md).
    Require a terminal handoff only when a route exists.
    Remove unledgered claims and mark unreconciled revision, route or generated-output claims unchecked rather than inferring a finding.
    Before reporting a finding, test the strongest alternative explanation against the latest relevant owner result and active route or guard.
+   Treat delegated results as candidates: trace or reproduce each before ledgering it, and leave it unchecked when its trigger is unproven.
    Lead with a positive pass when the requested scope is established and there are no findings.
    If a material software path remains unchecked, name it and the missing evidence rather than passing the whole scope.
    If there are findings, present them in a Markdown table with coloured severity glyphs: `🔴 High`, `🟠 Medium` and `🟡 Low`.

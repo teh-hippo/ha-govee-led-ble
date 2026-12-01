@@ -724,7 +724,8 @@ def require_profile_packet(frame: bytes, profile: ModelProfile) -> None:
 
     Each ``_check_*`` stage returns True when it accepted the frame and False to let the next
     stage try, either because the frame is not its grammar or because that grammar does not
-    apply to this profile.
+    apply to this profile.  Unrecognised frames pass only when the profile declares no
+    ``command_operations``; physical writes originate from typed builders.
     """
     for check in (
         _check_projector_packet,

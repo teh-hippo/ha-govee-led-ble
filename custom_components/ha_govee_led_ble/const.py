@@ -601,7 +601,8 @@ class ModelProfile:
     reconciles_marker_pact: bool = False
     command_grammar: str | None = None
     command_ack_grammar: str | None = None
-    # None retains the grammar's shipped operations; a set restricts physical writes.
+    # None retains the grammar's shipped operations and admits frames no admission stage recognises;
+    # a set restricts physical writes and rejects unrecognised frames.
     command_operations: frozenset[str] | None = None
     status_grammar: str | None = None
     bulk_status_grammar: str | None = None

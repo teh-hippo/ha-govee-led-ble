@@ -86,6 +86,8 @@ A different transport's count alone does not establish missing BLE groups, even 
   A diagnostic or cached value does not invalidate an independently declared and owner-confirmed product fact.
 - **Disposition:** confirmed match, defect, gap, conflict, policy/non-goal or unchecked.
   A defect needs an established contract and a demonstrated divergence in the same context.
+  The divergence needs a trigger from a public route or an evidenced device emission; internal disagreement alone is unchecked.
+  Fields an exact profile leaves unset fall back to `ModelProfile` defaults, which are not product declarations.
   Missing support requires evidence of an in-scope device-side operation on the exact SKU and no usable integration route.
   A missing feature-level owner retest is not itself a finding and does not invalidate a model's Supported status.
   An offered control that rejects valid requests even when its prerequisites are met can be a software defect; that does not establish that the hardware supports the requested operation.
