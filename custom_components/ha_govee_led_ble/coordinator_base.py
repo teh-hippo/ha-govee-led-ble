@@ -250,6 +250,7 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
         _bootstrap_geometry_ambiguous_token: object | None
 
         def _reserve_geometry_read(self) -> AbstractContextManager[None]: ...
+        def _geometry_read_reserved(self) -> bool: ...
         def _has_mask_transaction(self) -> bool: ...
 
         async def _async_confirm_pact(self, client: BleakClient) -> None: ...
@@ -645,8 +646,14 @@ async def async_prepare_effect_profile(
                     and native_scene_uses_geometry(scene, coordinator.profile)
                     and coordinator.profile.configured_string_scene_geometry
                     and not coordinator._configured_strings_confirmed
+                    or geometry_required
+                    and coordinator.profile.configured_string_scene_geometry
+                    and not coordinator._geometry_read_reserved()
                 )
-                if configured_geometry_required and not coordinator._configured_strings_confirmed:
+                if configured_geometry_required and (
+                    not coordinator._configured_strings_confirmed
+                    or not get_profile(coordinator.model).requires_marker_pact_confirmation
+                ):
                     if get_profile(coordinator.model).requires_marker_pact_confirmation:
                         await coordinator._async_confirm_pact(client)
                         if not coordinator.identity_fields_confirmed(frozenset({"pact"})):

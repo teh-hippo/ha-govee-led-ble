@@ -983,12 +983,18 @@ class GoveeBLECoordinator(
         fields = self.profile.static_identity_fields
         if self.profile.basic_controls_only:
             fields |= self.profile.profile_identity_fields
-        if get_profile(self.model).requires_pact_confirmation and not get_profile(self.model).can_read(ReadDomain.PACT):
+        if get_profile(self.model).requires_marker_pact_confirmation and not get_profile(self.model).can_read(
+            ReadDomain.PACT
+        ):
             fields |= {"pact"}
         if not self.identity_gated_controls and not get_profile(self.model).static_identity_fields and not fields:
             return lambda: None
         if self._tracks_pact_identity:
             self._refresh_pact_advertisements()
+        if self._geometry_read_reserved():
+            token = self._notification_token
+            if token is not None and self._bootstrap_geometry_used_token is not token and self._client is not None:
+                await self._async_confirm_pact(self._client)
         async with async_control_intent(self, ControlIntent.BACKGROUND):
             async with self._lock:
                 if (
@@ -1000,7 +1006,7 @@ class GoveeBLECoordinator(
                     )
                     and not self._has_mask_transaction()
                 ):
-                    await self._disconnect_locked()
+                    await self._disconnect_locked(planned_release=True)
                 client = await self._ensure_connected()
                 fields |= self.profile.static_identity_fields
                 await self._async_require_identity(client, fields)
@@ -3391,6 +3397,8 @@ class GoveeBLECoordinator(
         ):
             if optional:
                 return False
+            if get_profile(self.model).requires_marker_pact_confirmation:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
 
         authority: tuple[BleakClient, object, int, float] | None = None
         received = False
@@ -3471,6 +3479,10 @@ class GoveeBLECoordinator(
                     client = self._client
                     if declared.configured_string_counts or client is None or not client.is_connected:
                         client = await self._ensure_connected()
+                    if get_profile(self.model).requires_marker_pact_confirmation:
+                        await self._async_confirm_pact(client)
+                        if not self.identity_fields_confirmed(frozenset({"pact"})):
+                            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
                     token = self._notification_token
                     if (
                         token is not None
@@ -3672,6 +3684,7 @@ class GoveeBLECoordinator(
                         except Exception:
                             _LOGGER.debug("Installation reconciliation failed", exc_info=True)
                     raise
+            segment_revision = self._field_revisions.get("segment_colors", 0)
             segments_ok = (
                 (
                     await self._send_state_queries(
@@ -3691,6 +3704,10 @@ class GoveeBLECoordinator(
                 and not self._configured_strings_confirmed
                 or not self.profile.supports_segments
                 or not segments_ok
+                or (
+                    get_profile(self.model).requires_marker_pact_confirmation
+                    and self._field_revisions.get("segment_colors", 0) <= segment_revision
+                )
             ):
                 raise ValueError("Installation changed but segment state could not be read")
 
@@ -4824,6 +4841,12 @@ class GoveeBLECoordinator(
                             and all(
                                 self._domain_revisions.get(domain, 0) > baseline
                                 for domain, baseline in domain_baselines.items()
+                                if domain in self.profile.setup_required_read_domains
+                            )
+                            and any(
+                                self._domain_revisions.get(domain, 0) > baseline
+                                for domain, baseline in domain_baselines.items()
+                                if domain in self.profile.setup_required_read_domains
                             )
                             and self._client is client
                             and client.is_connected
