@@ -2007,20 +2007,15 @@ class EffectPreviewManager:
                 config_entry_id=request.config_entry_id,
             )
 
-        requires_upload_ack = DIY_ACK_EVIDENCE in compiled.evidence_codes
-        uses_connection_bound_no_ack_writer = (
-            bool(compiled.upload_packets)
-            and compiled.scene_entry is not None
-            and coordinator.effect_authorization_profile.native_scene_requires_upload_ack is False
-        )
         write_options: dict[str, Any] = (
-            {"writer": writer} if requires_upload_ack or uses_connection_bound_no_ack_writer else {}
+            {
+                "require_upload_ack": True,
+                "upload_ack_index": len(compiled.upload_packets) - 1 + int(power_required),
+                "writer": writer,
+            }
+            if DIY_ACK_EVIDENCE in compiled.evidence_codes
+            else {}
         )
-        if requires_upload_ack:
-            write_options.update(
-                require_upload_ack=True,
-                upload_ack_index=len(compiled.upload_packets) - 1 + int(power_required),
-            )
         if final_activation is not None:
             write_options.update(final_packet=final_activation, before_final=before_final)
 

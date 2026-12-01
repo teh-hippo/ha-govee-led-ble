@@ -465,13 +465,11 @@ class _ActiveModeMixin(_CoordinatorBase):
         else:
             content = BuiltinScene(template)
         profile = await async_prepare_effect_profile(self, intent=intent, content=content)
-        scene_has_upload = bool(scene.param or canonical_body is not None)
         route = (
             profile.command_grammar,
             profile.effect_grammar,
             profile.selector_only_scene_bits,
             profile.authored_palette_scene_selector if authored_palette else None,
-            profile.scene_upload_ack_required if scene_has_upload else None,
         )
         prepared_body = native_scene_uses_geometry(scene, profile)
         geometry_authority = (
@@ -486,16 +484,13 @@ class _ActiveModeMixin(_CoordinatorBase):
             if authored_palette:
                 require_effect_route(self.model, CapabilityWorkflow.EDITED_PALETTE_SCENES, profile=current)
             scene_for_profile(scene, current)
-            if scene_has_upload and not self.identity_fields_confirmed(profile.scene_upload_ack_identity_fields):
-                raise ValueError("Device scene route or upload acknowledgement contract changed during preparation")
             if route != (
                 current.command_grammar,
                 current.effect_grammar,
                 current.selector_only_scene_bits,
                 current.authored_palette_scene_selector if authored_palette else None,
-                current.scene_upload_ack_required if scene_has_upload else None,
             ):
-                raise ValueError("Device scene route or upload acknowledgement contract changed during preparation")
+                raise ValueError("Device scene route changed during scene preparation")
             if prepared_body and profile.rgbic_scene_v0 != current.rgbic_scene_v0:
                 raise ValueError("RGBIC scene format changed during scene preparation")
             if prepared_body and (
@@ -535,7 +530,7 @@ class _ActiveModeMixin(_CoordinatorBase):
                     await self.send_command(power, write_guard=qualified)
                     if await self.refresh_state(RefreshRequest(on=True)) is False:
                         raise RuntimeError(f"Failed to confirm power-on before selecting scene {scene_name!r}")
-            require_ack = bool(upload_count and profile.scene_upload_ack_required)
+            require_ack = bool(upload_count and self.profile.diy_requires_upload_ack)
             origin_cleared = False
 
             def packet_written(_index: int) -> None:

@@ -17,7 +17,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.ha_govee_led_ble.const import DOMAIN, EFFECT_FAMILY_SCENES, device_profile, get_profile
+from custom_components.ha_govee_led_ble.const import DOMAIN, EFFECT_FAMILY_SCENES, get_profile
 from custom_components.ha_govee_led_ble.control_arbiter import BLEControlArbiter, ControlIntent, async_control_intent
 from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
 from custom_components.ha_govee_led_ble.coordinator_refresh import DEFAULT_REFRESH_REQUEST, RefreshRequest
@@ -2033,57 +2033,6 @@ async def test_no_ack_live_upload_preserves_coordinator_retry_route(
     else:
         assert call.args[0] == list(compiled.packets)
         assert "final_packet" not in call.kwargs
-    assert manager._devices["entry-a"].recovery_write_started
-    await manager.async_shutdown()
-
-
-async def test_h6093_pact21_no_ack_scene_preserves_connection_bound_writer(
-    hass: HomeAssistant,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import base64
-
-    from custom_components.ha_govee_led_ble.native_effect_codecs import native_effect_codec_for_target
-
-    model = "H6093"
-    profile = device_profile(model, 2, 1)
-    scene = next(entry for entry in SCENE_ENTRIES[model] if "Milky" in entry.name)
-    codec = native_effect_codec_for_target(model)
-    assert codec is not None and scene.param and scene.diy_effect_codes
-    content = codec.decode_scene_content(
-        CatalogueRef(model, scene.scene_id, scene.effect_id),
-        base64.b64decode(scene.param, validate=True),
-        scene.diy_effect_codes[0],
-    )
-    item = LibraryItem.new("Milky Way", content)
-    coordinator = _coordinator(model=model)
-    coordinator.profile = profile
-    coordinator.is_on = True
-    compiled = compile_application(item, model, profile=profile)
-    assert isinstance(compiled, CompiledEffect)
-    assert compiled.upload_packets
-    assert DIY_ACK_EVIDENCE not in compiled.evidence_codes
-    manager, _cache = await _manager(hass, monkeypatch, coordinator)
-    owner = object()
-    session_id = _open(manager, owner, [])
-
-    await manager.async_queue_snapshot(
-        session_id=session_id,
-        owner=owner,
-        config_entry_id="entry-a",
-        sequence=1,
-        updated_at="2026-12-02T00:00:01Z",
-        item=item,
-    )
-    await manager.async_wait_idle("entry-a")
-
-    coordinator.async_write_effect_sequence.assert_awaited_once()
-    call = coordinator.async_write_effect_sequence.await_args
-    assert call.args[0] == list(compiled.packets)
-    assert call.kwargs["writer"] is not None
-    assert "require_upload_ack" not in call.kwargs
-    assert "final_packet" not in call.kwargs
-    assert callable(call.kwargs["write_guard"])
     assert manager._devices["entry-a"].recovery_write_started
     await manager.async_shutdown()
 

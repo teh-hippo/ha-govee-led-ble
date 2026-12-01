@@ -15,6 +15,8 @@ If private evidence is unavailable, use available public evidence and record the
 Keep private references in private notes; describe behaviour in original wording in public material.
 
 Trace the selected revision and operation from public control through profile, catalogue or codec to preparation, transport, observation and recovery as applicable.
+Trace vendor routes from the exact product's registered user entry point to the emitted controller.
+A controller or builder named for the SKU proves only that some caller uses it; confirm which feature registers that caller before adopting its wire format.
 Trace required observations back to the connection or preceding action.
 For a temporary safety refusal, check that the guard blocks the operation without its prerequisite and allows it once the prerequisite is met.
 Check registry precedence, overrides and fallback callers when they can select a different route.
@@ -72,6 +74,8 @@ Identify where the operation runs and what BLE actually carries.
 A vendor-app feature or a cloud or LAN control does not by itself establish an equivalent device-side BLE operation.
 For example, distinguish onboard music modes from phone or host audio processing, which is a [repository non-goal](../../CONTRIBUTING.md#repository-non-goals) even if the results are sent over BLE.
 If the execution path is unknown, leave the capability unchecked.
+When a device answers other commands on the same link but withholds one verdict, suspect that request's route and encoding before transport, timing or firmware.
+Do not progress past a missing verdict without evidence that the exact route has none.
 
 For geometry, compare addressable regions and coverage on the same transport and revision.
 A different transport's count alone does not establish missing BLE groups, even if the values carry the same label.
