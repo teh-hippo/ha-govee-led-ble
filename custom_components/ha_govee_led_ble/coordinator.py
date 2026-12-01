@@ -2677,8 +2677,12 @@ class GoveeBLECoordinator(
             full_query = query_power and query_brightness and query_color_mode
         if self.profile.configured_string_counts and (full_query or query_segments is True):
             if not self._has_mask_transaction():
-                geometry_quarantined = token is not None and self._bootstrap_geometry_ambiguous_token is token
-                if not geometry_quarantined and not self._configured_strings_confirmed:
+                geometry_spent = token is not None and (
+                    self._bootstrap_geometry_ambiguous_token is token
+                    or get_profile(self.model).requires_marker_pact_confirmation
+                    and self._bootstrap_geometry_used_token is token
+                )
+                if not geometry_spent and not self._configured_strings_confirmed:
                     # Missing optional geometry must leave time for topology-independent reads.
                     count_deadline = deadline if query_segments is True else (time.monotonic() + deadline) / 2
                     await self._read_configured_strings(
@@ -2890,7 +2894,10 @@ class GoveeBLECoordinator(
                 self._segment_query_incomplete = not complete
                 if not complete and ReadDomain.SEGMENTS in required:
                     return False
-            return authorization_generation == self._authorization_generation
+            return authorization_generation == self._authorization_generation or (
+                self._authorization_profile().basic_controls_only
+                and not required.difference(get_profile(self.model).setup_required_read_domains)
+            )
         except BleakError:
             return False
         finally:
@@ -3408,6 +3415,17 @@ class GoveeBLECoordinator(
             async with self._lock:
                 client = self._client
                 if self.profile.configured_string_counts or client is None or not client.is_connected:
+                    client = await self._ensure_connected()
+                token = self._notification_token
+                if (
+                    token is not None
+                    and get_profile(self.model).requires_marker_pact_confirmation
+                    and (
+                        self._bootstrap_geometry_used_token is token
+                        or self._bootstrap_geometry_ambiguous_token is token
+                    )
+                ):
+                    await self._disconnect_locked()
                     client = await self._ensure_connected()
                 if self.profile.configured_string_counts and not await self._read_configured_strings(
                     client, deadline=time.monotonic() + STATE_QUERY_TIMEOUT
@@ -4719,11 +4737,18 @@ class GoveeBLECoordinator(
                         # optional replies first; their silence never rejects the basic poll.
                         if optional_baselines and not await self._wait_for_revisions(optional_baselines, {}, deadline):
                             self._expire_optional_observations(optional_baselines)
+                        basic_only_poll = (
+                            not expectations
+                            and self._authorization_profile().basic_controls_only
+                            and self._client is client
+                            and client.is_connected
+                            and self._notification_token is subscription
+                        )
                         return (
                             self._retain_verified_selector(expectations, generation, subscription)
                             if (
                                 generation == self._profile_generation
-                                and authorization_generation == self._authorization_generation
+                                and (authorization_generation == self._authorization_generation or basic_only_poll)
                                 and self._client is client
                                 and client.is_connected
                                 and self._notification_token is subscription
