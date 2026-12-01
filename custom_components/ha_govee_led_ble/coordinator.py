@@ -1435,6 +1435,9 @@ class GoveeBLECoordinator(
             if self._tracks_pact_identity:
                 self._pact_identity.marker_pact = self._encryption.marker_pact
                 self._pact_identity.marker_seen |= self._pact_identity.marker_pact is not None
+                self._bootstrap_geometry_marker_token = (
+                    self._notification_token if self._pact_identity.marker_pact is not None else None
+                )
                 same_marker = (
                     self._pact_identity.marker_pact is not None
                     and self._pact_identity.marker_pact == self._pact_identity.last_marker_pact
@@ -1449,7 +1452,13 @@ class GoveeBLECoordinator(
                 self._require_not_shutdown()
                 self._require_not_dreamview_claimed()
                 if self.profile.configured_string_counts:
-                    await self._read_configured_strings(client, deadline=time.monotonic() + IDENTITY_QUERY_TIMEOUT)
+                    try:
+                        await self._read_configured_strings(
+                            client, deadline=time.monotonic() + IDENTITY_QUERY_TIMEOUT, optional=True
+                        )
+                    except HomeAssistantError:
+                        if not get_profile(self.model).requires_marker_pact_confirmation:
+                            raise
                     self._require_not_shutdown()
                     self._require_not_dreamview_claimed()
             if self._client is not client or not client.is_connected or not self._encryption.ready:
@@ -1592,6 +1601,7 @@ class GoveeBLECoordinator(
         self._pact_identity.connection_pacts.clear()
         self._bootstrap_geometry_ambiguous_token = None
         self._bootstrap_geometry_used_token = None
+        self._bootstrap_geometry_marker_token = None
         self._authorization_generation += 1
         self._configured_strings_confirmed = False
         self._segment_query_generation = None
@@ -2653,7 +2663,11 @@ class GoveeBLECoordinator(
                 if not geometry_quarantined and not self._configured_strings_confirmed:
                     # Missing optional geometry must leave time for topology-independent reads.
                     count_deadline = deadline if query_segments is True else (time.monotonic() + deadline) / 2
-                    await self._read_configured_strings(client, deadline=count_deadline)
+                    await self._read_configured_strings(
+                        client,
+                        deadline=count_deadline,
+                        optional=query_segments is not True,
+                    )
             if query_segments is True and not self._configured_strings_confirmed:
                 return False
         if (
@@ -3165,6 +3179,10 @@ class GoveeBLECoordinator(
             and packet == build_configured_strings_query(self.profile)
             and (
                 (self.pact_type, self.pact_code) in self._pact_identity.connection_pacts
+                or (
+                    self._bootstrap_geometry_marker_token is token
+                    and self._pact_identity.last_marker_pact == (self.pact_type, self.pact_code)
+                )
                 or any(
                     (self.pact_type, self.pact_code) in pacts
                     for _observed_at, pacts in self._pact_identity.advertisement_observations.values()
@@ -3177,6 +3195,7 @@ class GoveeBLECoordinator(
         if (
             not declared.requires_marker_pact_confirmation
             or packet[:1] == b"\xaa"
+            and not (self.profile.configured_string_counts and packet == build_configured_strings_query(self.profile))
             or self._allows_bootstrap_geometry_query(packet)
         ):
             return False
@@ -3273,7 +3292,7 @@ class GoveeBLECoordinator(
         self.rgb_color_source = self.color_temp_kelvin_source = "initial"
         self.color_temp_unknown = False
 
-    async def _read_configured_strings(self, client: BleakClient, *, deadline: float) -> bool:
+    async def _read_configured_strings(self, client: BleakClient, *, deadline: float, optional: bool = False) -> bool:
         self._configured_strings_confirmed = False
         field = "physical_ic_count" if self.profile.configured_string_ic_count else "configured_strings"
         baseline = {field: self._field_revisions.get(field, 0)}
@@ -3282,6 +3301,14 @@ class GoveeBLECoordinator(
             raise BleakError("Configured geometry reply requires a new connection")
         packet = build_configured_strings_query(self.profile)
         bootstrap = self._allows_bootstrap_geometry_query(packet)
+        if (
+            not bootstrap
+            and get_profile(self.model).requires_marker_pact_confirmation
+            and not self.identity_fields_confirmed(frozenset({"pact"}))
+        ):
+            if optional:
+                return False
+
         authority: tuple[BleakClient, object, int, float] | None = None
         received = False
         self._pending_bootstrap_geometry_authority = None

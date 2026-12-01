@@ -502,8 +502,6 @@ async def test_h7029_bootstrap_pact_only_authorizes_geometry_before_live_pact(ha
     assert coordinator.configured_strings == coordinator.profile.segment_count == 16
     assert coordinator.profile.physical_ic_count == 16
     assert coordinator._configured_strings_confirmed
-    with pytest.raises(HomeAssistantError):
-        await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
     client.write_gatt_char.assert_awaited_once()
 
     scene = build_scene_activation("H7029", 1, profile=coordinator.profile)
@@ -620,6 +618,47 @@ async def test_h7029_cancelled_bootstrap_geometry_query_requires_new_connection(
     coordinator._resolve_pact_identity()
     coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [8])))
     assert coordinator.configured_strings is None
+
+
+async def test_h7029_reconnect_without_fresh_pact_continues_basic_power_poll(hass, monkeypatch):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    coordinator.pact_type, coordinator.pact_code = 1, 1
+    coordinator._resolve_device_profile()
+    previous_client = MagicMock(is_connected=True)
+    coordinator._client = previous_client
+    coordinator._notification_token = old_token = object()
+    coordinator._bootstrap_geometry_marker_token = old_token
+    coordinator._pact_identity.last_marker_pact = (1, 1)
+    coordinator._confirmed_identity_fields.add("pact")
+    coordinator._clear_client_state(previous_client)
+
+    client = MagicMock(
+        is_connected=True,
+        services=[],
+        start_notify=AsyncMock(),
+        write_gatt_char=AsyncMock(),
+        disconnect=AsyncMock(),
+    )
+    monkeypatch.setattr(f"{M}.async_establish_ble_connection", AsyncMock(return_value=client))
+    monkeypatch.setattr(coordinator, "_async_read_identity", AsyncMock())
+    monkeypatch.setattr(coordinator, "_start_keep_alive", MagicMock())
+    assert await coordinator._ensure_connected() is client
+    client.start_notify.assert_awaited_once()
+    sent = []
+
+    async def write(_uuid, packet, **_kwargs):
+        sent.append(packet)
+        if packet == build_power_query():
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x01, [1])))
+        elif packet == build_brightness_query():
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x04, [42])))
+
+    client.write_gatt_char.side_effect = write
+    await coordinator._send_state_queries(full_query=True, query_segments=False)
+
+    assert build_power_query() in sent
+    assert build_configured_strings_query(coordinator.profile) not in sent
+    assert coordinator.is_on and coordinator.brightness_pct == 42
 
 
 async def test_h7029_pact_conflict_preserves_basic_controls(hass):
@@ -798,6 +837,11 @@ async def test_h7029_expired_bootstrap_reply_cannot_change_layout(hass):
     assert not await coordinator._read_configured_strings(client, deadline=time.monotonic() + 0.01)
     assert coordinator.configured_strings is None
     assert coordinator._bootstrap_geometry_ambiguous_token is coordinator._notification_token
+    coordinator._pact_identity.marker_pact = (1, 1)
+    coordinator._pact_identity.marker_seen = True
+    coordinator._resolve_pact_identity()
+    coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [24])))
+    assert coordinator.configured_strings is None
 
 
 async def test_h7029_scene_preparation_rechecks_pact_after_bootstrap(hass):
