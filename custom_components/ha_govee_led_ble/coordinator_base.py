@@ -34,6 +34,16 @@ if TYPE_CHECKING:
     from .reply_pacing import ReplyGate
 
 
+@contextmanager
+def _reserve_geometry_read(coordinator: Any) -> Generator[None]:
+    reserve = getattr(coordinator, "_reserve_geometry_read", None)
+    if reserve is None:
+        yield
+        return
+    with reserve():
+        yield
+
+
 class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
     """Optimistic-state attributes and behaviour the write mixins rely on.
 
@@ -601,7 +611,7 @@ async def async_prepare_effect_profile(
         return coordinator.effect_authorization_profile
     async with async_control_intent(coordinator, intent):
         async with coordinator._lock:
-            with coordinator._reserve_geometry_read():
+            with _reserve_geometry_read(coordinator):
                 token = coordinator._notification_token
                 if (
                     get_profile(coordinator.model).requires_marker_pact_confirmation
