@@ -998,6 +998,7 @@ class GoveeBLECoordinator(
                         self._bootstrap_geometry_used_token is self._notification_token
                         or self._bootstrap_geometry_ambiguous_token is self._notification_token
                     )
+                    and not self._has_mask_transaction()
                 ):
                     await self._disconnect_locked()
                 client = await self._ensure_connected()
@@ -1452,10 +1453,12 @@ class GoveeBLECoordinator(
             bootstrap_geometry_marker = None
             if self._tracks_pact_identity:
                 bootstrap_geometry_marker = self._encryption.marker_pact
+                cutoff = time.monotonic() - bluetooth.FALLBACK_MAXIMUM_STALE_ADVERTISEMENT_SECONDS
                 if self._notify_started_monotonic is None:
                     bootstrap_geometry_pacts.update(
                         pact
-                        for _observed_at, pacts in self._pact_identity.advertisement_observations.values()
+                        for observed_at, pacts in self._pact_identity.advertisement_observations.values()
+                        if observed_at >= cutoff
                         for pact in pacts
                     )
                 if bootstrap_geometry_marker is not None:
@@ -1490,7 +1493,7 @@ class GoveeBLECoordinator(
                 self._require_not_shutdown()
                 self._require_not_dreamview_claimed()
                 if self.profile.configured_string_counts:
-                    if self._geometry_read_reservation is not asyncio.current_task():
+                    if not self._geometry_read_reserved():
                         try:
                             await self._read_configured_strings(
                                 client, deadline=time.monotonic() + IDENTITY_QUERY_TIMEOUT, optional=True
@@ -3237,13 +3240,19 @@ class GoveeBLECoordinator(
 
     @contextmanager
     def _reserve_geometry_read(self) -> Iterator[None]:
-        previous = self._geometry_read_reservation
         task = asyncio.current_task()
-        self._geometry_read_reservation = task
+        if task is None or self._geometry_read_reservations.get(task) is True:
+            yield
+            return
+        self._geometry_read_reservations[task] = True
         try:
             yield
         finally:
-            self._geometry_read_reservation = previous
+            self._geometry_read_reservations.pop(task, None)
+
+    def _geometry_read_reserved(self) -> bool:
+        task = asyncio.current_task()
+        return task is not None and self._geometry_read_reservations.get(task) is True
 
     def _allows_bootstrap_geometry_query(self, packet: bytes) -> bool:
         token = self._notification_token
@@ -3663,18 +3672,25 @@ class GoveeBLECoordinator(
                             _LOGGER.debug("Installation reconciliation failed", exc_info=True)
                     raise
             segments_ok = (
-                await self._send_state_queries(
-                    query_power=False,
-                    query_brightness=False,
-                    query_color_mode=False,
-                    query_segments=True,
-                    required_domains=frozenset({ReadDomain.SEGMENTS}),
-                    deadline=time.monotonic() + STATE_QUERY_TIMEOUT,
+                (
+                    await self._send_state_queries(
+                        query_power=False,
+                        query_brightness=False,
+                        query_color_mode=False,
+                        query_segments=True,
+                        required_domains=frozenset({ReadDomain.SEGMENTS}),
+                        deadline=time.monotonic() + STATE_QUERY_TIMEOUT,
+                    )
                 )
                 if get_profile(self.model).requires_marker_pact_confirmation
                 else await self.async_refresh_segments()
             )
-            if not segments_ok:
+            if (
+                get_profile(self.model).requires_marker_pact_confirmation
+                and not self._configured_strings_confirmed
+                or not self.profile.supports_segments
+                or not segments_ok
+            ):
                 raise ValueError("Installation changed but segment state could not be read")
 
     def _preflight_bar_control(self, control: str, enabled: bool) -> None:
