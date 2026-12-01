@@ -468,10 +468,20 @@ export class EffectStudioApi {
     sessionId: string,
     callback: (status: PreviewStatus) => void,
     onError?: (error: Error) => void,
+    onSnapshotComplete?: () => void,
   ): Promise<() => void> {
     return this.hass.connection.subscribeMessage(
       (status) => {
         try {
+          if (
+            typeof status === "object" &&
+            status !== null &&
+            "snapshot_complete" in status &&
+            status.snapshot_complete === true
+          ) {
+            onSnapshotComplete?.();
+            return;
+          }
           callback(decodePreviewStatus(status));
         } catch (error) {
           onError?.(asError(error));

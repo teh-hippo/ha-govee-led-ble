@@ -540,6 +540,40 @@ test("device switching opens the target device Flow workspace", async () => {
   expect(templatePreview).not.toHaveBeenCalled();
 });
 
+test("a stale device switch cannot restore another device's Live status", async () => {
+  const first = device("entry-a", "H6199");
+  const second = device("entry-b", "H6199");
+  const third = device("entry-c", "H6199");
+  const model = workspaceModel(first);
+  model.devices = [first, second, third];
+  const { controller, preview } = panelControllerHarness(model);
+  let releaseFirst!: () => void;
+  const firstCancellation = new Promise<void>((resolve) => {
+    releaseFirst = resolve;
+  });
+  const cancel = vi.spyOn(preview, "cancel").mockImplementation(
+    (configEntryId) => configEntryId === first.config_entry_id
+      ? firstCancellation
+      : Promise.resolve(),
+  );
+  const deviceSelected = vi.spyOn(preview, "deviceSelected");
+  controller.api = {
+    subscribeDevice: vi.fn().mockResolvedValue(() => undefined),
+    updateUserState: vi.fn().mockResolvedValue(model.userState),
+    templateDefault: vi.fn().mockResolvedValue(templateDefaultDetail("template:single:1:0")),
+  } as unknown as EffectStudioApi;
+
+  const changingToSecond = controller.deviceChanged(second.config_entry_id);
+  await vi.waitFor(() => expect(cancel).toHaveBeenCalledWith(first.config_entry_id));
+  const changingToThird = controller.deviceChanged(third.config_entry_id);
+  releaseFirst();
+  await Promise.all([changingToSecond, changingToThird]);
+
+  expect(model.selectedDeviceId).toBe(third.config_entry_id);
+  expect(deviceSelected).not.toHaveBeenCalledWith(second.config_entry_id);
+  expect(deviceSelected).toHaveBeenLastCalledWith(third.config_entry_id);
+});
+
 test("page-style controller reinitialisation recovers the same Flow workspace", async () => {
   const payload = flowWorkspaceDevice("entry-a");
   const firstModel = workspaceModel(structuredClone(payload));

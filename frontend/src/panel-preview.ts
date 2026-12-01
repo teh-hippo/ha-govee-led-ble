@@ -151,7 +151,7 @@ export class EffectStudioPreviewSession {
   private readyState = false;
   private sequence = 0;
   private generation = 0;
-  private latestStatusSequence = 0;
+  private readonly latestStatusRevision = new Map<string, number>();
   private unsubscribe?: () => void;
   private unsubscribeConnectionReady?: () => void;
   private desired?: PreviewSubmission;
@@ -167,10 +167,23 @@ export class EffectStudioPreviewSession {
     ) => void,
     private readonly subscriptionFailed: (error: Error) => void,
     private readonly requestFailed: (error: unknown) => void = () => undefined,
+    private readonly statusSnapshotReset: () => void = () => undefined,
+    private readonly statusSnapshotComplete: () => void = () => undefined,
   ) {}
 
   public get ready(): boolean {
     return this.readyState;
+  }
+
+  public get id(): string {
+    return this.sessionId;
+  }
+
+  public hasPendingSequence(sequence: number): boolean {
+    return (
+      this.desired?.sequence === sequence ||
+      this.inFlight?.sequence === sequence
+    );
   }
 
   public async open(): Promise<boolean> {
@@ -183,6 +196,7 @@ export class EffectStudioPreviewSession {
           this.subscriptionFailed(error);
         }
       },
+      () => this.statusSnapshotComplete(),
     );
     if (generation !== this.generation) {
       unsubscribe();
@@ -193,28 +207,31 @@ export class EffectStudioPreviewSession {
     this.unsubscribeConnectionReady = this.api.onConnectionReady(() => {
       this.connectionRevision += 1;
       this.waitingForConnection = false;
+      this.latestStatusRevision.clear();
+      this.statusSnapshotReset();
       this.drain();
     });
     this.readyState = true;
     return true;
   }
 
-  public submit(request: PanelPreviewRequest): void {
+  public submit(request: PanelPreviewRequest): number | undefined {
     if (!this.readyState) {
-      return;
+      return undefined;
     }
+    const sequence = ++this.sequence;
     this.desired = {
       request,
-      sequence: ++this.sequence,
+      sequence,
     };
     this.drain();
+    return sequence;
   }
 
   public async cancel(configEntryId?: string): Promise<void> {
     this.generation += 1;
     this.desired = undefined;
     this.waitingForConnection = false;
-    this.latestStatusSequence = this.sequence + 1;
     this.statusChanged(undefined);
     const sessionId = this.sessionId;
     if (sessionId) {
@@ -226,10 +243,6 @@ export class EffectStudioPreviewSession {
     this.generation += 1;
     this.desired = undefined;
     this.waitingForConnection = false;
-    this.latestStatusSequence = Math.max(
-      this.latestStatusSequence,
-      this.sequence + 1,
-    );
     this.statusChanged(undefined);
   }
 
@@ -352,12 +365,19 @@ export class EffectStudioPreviewSession {
 
   private acceptStatus(status: PreviewStatus): void {
     if (
-      status.session_id !== this.sessionId ||
-      status.sequence < this.latestStatusSequence
+      status.revision <=
+      (
+        this.latestStatusRevision.get(
+          `${status.config_entry_id}:${status.storage_only === true}`,
+        ) ?? -1
+      )
     ) {
       return;
     }
-    this.latestStatusSequence = status.sequence;
+    this.latestStatusRevision.set(
+      `${status.config_entry_id}:${status.storage_only === true}`,
+      status.revision,
+    );
     this.statusChanged(status);
   }
 

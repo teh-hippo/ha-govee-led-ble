@@ -151,6 +151,8 @@ export class PanelModel {
   public autoSaveInProgress = false;
   public autoSaveFailed = false;
   public previewStatus?: PreviewStatus;
+  public previewDefaultStatus?: PreviewStatus;
+  public previewSnapshotRevision = 0;
   public previewNotice?: string;
   public previewProgressVisible = false;
   public stateUpdatesUnavailable = false;

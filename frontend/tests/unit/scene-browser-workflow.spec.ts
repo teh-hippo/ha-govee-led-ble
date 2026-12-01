@@ -491,6 +491,7 @@ describe("SceneBrowserWorkflow", () => {
     });
     workflow.previewStatusChanged({
       session_id: "session-a",
+      revision: 1,
       sequence: 1,
       config_entry_id: device.config_entry_id,
       phase: "queued",
@@ -514,10 +515,105 @@ describe("SceneBrowserWorkflow", () => {
     expect(workflow.state.hasDefault).toBe(false);
     expect(workflow.state.speedIndex).toBe(2);
     expect(workflow.sceneDefaultDirty).toBe(true);
+    expect(workflow.defaultWritePending).toBe(true);
+  });
+
+  test("empty reconnect snapshot releases an abandoned scene save", async () => {
+    const sceneDetail = vi
+      .fn()
+      .mockResolvedValueOnce(detail(firstScene, 1, false))
+      .mockResolvedValueOnce(detail(firstScene, 1, false));
+    const api = {
+      sceneCatalogue: vi.fn().mockResolvedValue(catalogue),
+      sceneDetail,
+    } as unknown as EffectStudioApi;
+    const { workflow } = harness(api);
+    await workflow.loadCatalogue();
+    await workflow.selectBuiltin(firstScene);
+    workflow.setSpeedIndex(2);
+    workflow.previewStatusChanged({
+      session_id: "session-a",
+      revision: 1,
+      sequence: 1,
+      config_entry_id: device.config_entry_id,
+      phase: "queued",
+      content_kind: "scene_builtin",
+      confidence: "unknown",
+      error_code: null,
+      error_message: null,
+      write_disposition: "not_started",
+      persist_default: true,
+      scene_id: firstScene.scene_id,
+      effect_id: firstScene.effect_id,
+      default_action: "set",
+    });
+    workflow.previewStatusChanged(undefined);
+    await workflow.previewSnapshotComplete();
+
+    await vi.waitFor(() => expect(sceneDetail).toHaveBeenCalledTimes(2));
     expect(workflow.defaultWritePending).toBe(false);
   });
 
-  test("written Live persistence refreshes the scene default baseline", async () => {
+  test("snapshot reconciliation does not clear a newer scene save", async () => {
+    const oldRefresh = deferred<SceneDetail>();
+    const sceneDetail = vi
+      .fn()
+      .mockResolvedValueOnce(detail(firstScene, 1, false))
+      .mockReturnValueOnce(oldRefresh.promise);
+    const api = {
+      sceneCatalogue: vi.fn().mockResolvedValue(catalogue),
+      sceneDetail,
+    } as unknown as EffectStudioApi;
+    const { workflow } = harness(api);
+    await workflow.loadCatalogue();
+    await workflow.selectBuiltin(firstScene);
+    workflow.setSpeedIndex(2);
+    const base = {
+      config_entry_id: device.config_entry_id,
+      content_kind: "scene_builtin" as const,
+      confidence: "unknown" as const,
+      error_code: null,
+      error_message: null,
+      write_disposition: "not_started" as const,
+      persist_default: true,
+      scene_id: firstScene.scene_id,
+      effect_id: firstScene.effect_id,
+      default_action: "set" as const,
+    };
+    workflow.previewStatusChanged({
+      ...base,
+      session_id: "session-a",
+      revision: 1,
+      sequence: 1,
+      phase: "queued",
+    });
+    workflow.previewStatusChanged(undefined);
+    const reconciliation = workflow.previewSnapshotComplete();
+    await vi.waitFor(() => expect(sceneDetail).toHaveBeenCalledTimes(2));
+    workflow.previewStatusChanged({
+      ...base,
+      session_id: "session-b",
+      revision: 2,
+      sequence: 2,
+      phase: "queued",
+    });
+    oldRefresh.resolve(detail(firstScene, 1, false));
+    await reconciliation;
+
+    workflow.previewStatusChanged({
+      ...base,
+      session_id: "session-b",
+      revision: 3,
+      sequence: 2,
+      phase: "failed",
+      error_code: "storage_failed",
+    });
+
+    expect(workflow.defaultWritePending).toBe(false);
+    expect(workflow.state.defaultSaveFailed).toBe(true);
+  });
+
+  test("confirmed Live persistence refreshes the scene default baseline", async () => {
     const sceneDetail = vi
       .fn()
       .mockResolvedValueOnce(detail(firstScene, 1, false))
@@ -533,6 +629,7 @@ describe("SceneBrowserWorkflow", () => {
 
     workflow.previewStatusChanged({
       session_id: "session-a",
+      revision: 1,
       sequence: 1,
       config_entry_id: device.config_entry_id,
       phase: "queued",
@@ -548,9 +645,10 @@ describe("SceneBrowserWorkflow", () => {
     });
     workflow.previewStatusChanged({
       session_id: "session-a",
+      revision: 2,
       sequence: 1,
       config_entry_id: device.config_entry_id,
-      phase: "written",
+      phase: "confirmed",
       content_kind: "scene_builtin",
       confidence: "write_completed",
       error_code: null,
@@ -564,6 +662,171 @@ describe("SceneBrowserWorkflow", () => {
 
     await vi.waitFor(() => expect(sceneDetail).toHaveBeenCalledTimes(2));
     expect(workflow.sceneDefaultDirty).toBe(false);
+    expect(workflow.state.hasDefault).toBe(true);
+  });
+
+  test("storage-only completion refreshes after Live cancellation", async () => {
+    const sceneDetail = vi
+      .fn()
+      .mockResolvedValueOnce(detail(firstScene, 1, false))
+      .mockResolvedValueOnce(detail(firstScene, 2, true));
+    const api = {
+      sceneCatalogue: vi.fn().mockResolvedValue(catalogue),
+      sceneDetail,
+    } as unknown as EffectStudioApi;
+    const { workflow } = harness(api);
+    await workflow.loadCatalogue();
+    await workflow.selectBuiltin(firstScene);
+    workflow.setSpeedIndex(2);
+    const base = {
+      session_id: "session-a",
+      sequence: 1,
+      config_entry_id: device.config_entry_id,
+      content_kind: "scene_builtin" as const,
+      confidence: "unknown" as const,
+      error_code: null,
+      error_message: null,
+      write_disposition: "not_started" as const,
+      persist_default: true,
+      scene_id: firstScene.scene_id,
+      effect_id: firstScene.effect_id,
+      default_action: "set" as const,
+    };
+
+    workflow.previewStatusChanged({
+      ...base,
+      revision: 1,
+      phase: "queued",
+    });
+    workflow.previewStatusChanged({
+      ...base,
+      config_entry_id: "other-device",
+      revision: 2,
+      phase: "failed",
+      error_code: "storage_failed",
+      storage_only: true,
+    });
+    expect(workflow.defaultWritePending).toBe(true);
+    expect(workflow.sceneDefaultDirty).toBe(true);
+    workflow.previewStatusChanged({
+      ...base,
+      revision: 3,
+      phase: "cancelled",
+    });
+    workflow.previewStatusChanged({
+      ...base,
+      revision: 4,
+      phase: "written",
+      confidence: "write_completed",
+      write_disposition: "completed",
+      storage_only: true,
+    });
+
+    await vi.waitFor(() => expect(sceneDetail).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(workflow.defaultWritePending).toBe(false));
+    expect(workflow.state.hasDefault).toBe(true);
+  });
+
+  test("another Live writer supersedes a pending scene default", async () => {
+    const api = {
+      sceneCatalogue: vi.fn().mockResolvedValue(catalogue),
+      sceneDetail: vi.fn().mockResolvedValue(detail(firstScene, 1, false)),
+    } as unknown as EffectStudioApi;
+    const { workflow } = harness(api);
+    await workflow.loadCatalogue();
+    await workflow.selectBuiltin(firstScene);
+    workflow.setSpeedIndex(2);
+
+    workflow.previewStatusChanged({
+      session_id: "local-session",
+      revision: 1,
+      sequence: 1,
+      config_entry_id: device.config_entry_id,
+      phase: "queued",
+      content_kind: "scene_builtin",
+      confidence: "unknown",
+      error_code: null,
+      error_message: null,
+      write_disposition: "not_started",
+      persist_default: true,
+      scene_id: firstScene.scene_id,
+      effect_id: firstScene.effect_id,
+      default_action: "set",
+    });
+    expect(workflow.defaultWritePending).toBe(true);
+
+    workflow.previewStatusChanged({
+      session_id: "other-session",
+      revision: 2,
+      sequence: 1,
+      config_entry_id: device.config_entry_id,
+      phase: "queued",
+      content_kind: "scene_builtin",
+      confidence: "unknown",
+      error_code: null,
+      error_message: null,
+      write_disposition: "not_started",
+      persist_default: true,
+      scene_id: 999,
+      effect_id: 999,
+      default_action: "set",
+    });
+
+    expect(workflow.defaultWritePending).toBe(false);
+  });
+
+  test("another Live writer replaces pending scene persistence for the same scene", async () => {
+    const sceneDetail = vi
+      .fn()
+      .mockResolvedValueOnce(detail(firstScene, 1, false))
+      .mockResolvedValueOnce(detail(firstScene, 2, true));
+    const api = {
+      sceneCatalogue: vi.fn().mockResolvedValue(catalogue),
+      sceneDetail,
+    } as unknown as EffectStudioApi;
+    const { workflow } = harness(api);
+    await workflow.loadCatalogue();
+    await workflow.selectBuiltin(firstScene);
+    workflow.setSpeedIndex(2);
+    const status = {
+      sequence: 1,
+      config_entry_id: device.config_entry_id,
+      content_kind: "scene_builtin" as const,
+      confidence: "unknown" as const,
+      error_code: null,
+      error_message: null,
+      write_disposition: "not_started" as const,
+      persist_default: true,
+      scene_id: firstScene.scene_id,
+      effect_id: firstScene.effect_id,
+      default_action: "set" as const,
+    };
+
+    workflow.previewStatusChanged({
+      ...status,
+      session_id: "session-a",
+      revision: 1,
+      phase: "queued",
+    });
+    workflow.previewStatusChanged({
+      ...status,
+      session_id: "session-b",
+      revision: 2,
+      phase: "queued",
+    });
+    expect(workflow.defaultWritePending).toBe(true);
+
+    workflow.previewStatusChanged({
+      ...status,
+      session_id: "session-b",
+      revision: 3,
+      phase: "written",
+      confidence: "write_completed",
+      write_disposition: "completed",
+    });
+
+    await vi.waitFor(() => expect(sceneDetail).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(workflow.defaultWritePending).toBe(false));
     expect(workflow.state.hasDefault).toBe(true);
   });
 

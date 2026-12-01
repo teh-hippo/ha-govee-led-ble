@@ -49,6 +49,7 @@ from .effect_domain import (
     JsonValue,
     LayeredScene,
     LibraryItem,
+    NativeEffect,
     PaletteScene,
     SourceKind,
     effect_content_hash,
@@ -173,6 +174,7 @@ class PreviewCancellation:
 class PreviewStatus:
     session_id: str
     config_entry_id: str
+    revision: int
     sequence: int
     phase: PreviewPhase
     content_kind: str
@@ -184,11 +186,13 @@ class PreviewStatus:
     scene_id: int | None = None
     effect_id: int | None = None
     default_action: str | None = None
+    storage_only: bool = False
 
     def to_dict(self) -> dict[str, JsonValue]:
         return {
             "session_id": self.session_id,
             "config_entry_id": self.config_entry_id,
+            "revision": self.revision,
             "sequence": self.sequence,
             "phase": self.phase.value,
             "content_kind": self.content_kind,
@@ -200,6 +204,7 @@ class PreviewStatus:
             "scene_id": self.scene_id,
             "effect_id": self.effect_id,
             "default_action": self.default_action,
+            "storage_only": self.storage_only,
         }
 
 
@@ -246,6 +251,13 @@ class PreviewAcceptance:
 
 
 @dataclass(slots=True)
+class _PreparationAuthority:
+    foreground_generation: int
+    session_cancellation_generation: int
+    device_cancellation_generation: int
+
+
+@dataclass(slots=True)
 class _PreviewSession:
     owner: object
     listeners: dict[object, Callable[[PreviewStatus], None]] = field(default_factory=dict)
@@ -254,7 +266,11 @@ class _PreviewSession:
     device_cancellation_generations: dict[str, int] = field(default_factory=dict)
     expiry_handle: asyncio.TimerHandle | None = None
     latest_status: PreviewStatus | None = None
+    latest_sequence_statuses: dict[tuple[str, int], PreviewStatus] = field(default_factory=dict)
+    latest_storage_statuses: dict[str, PreviewStatus] = field(default_factory=dict)
     last_request_key: tuple[str, str, bool] | None = None
+    cancelled_sequences: dict[tuple[str, int], str] = field(default_factory=dict)
+    preparation_authorities: dict[tuple[str, int], _PreparationAuthority] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -445,13 +461,16 @@ class EffectPreviewManager:
         self._connect_timeout = connect_timeout
         self._channel_idle_timeout = channel_idle_timeout
         self._sessions: dict[str, _PreviewSession] = {}
+        self._expired_sessions: dict[str, _PreviewSession] = {}
         self._devices: dict[str, _DeviceWorker] = {}
+        self._device_status: dict[str, PreviewStatus] = {}
         self._health: dict[str, PreviewHealthStatus] = {}
         self._health_targets: dict[str, _HealthTarget] = {}
         self._health_listeners: dict[object, Callable[[PreviewHealthStatus], None]] = {}
         self._health_revision = 0
         self._blocked_devices: set[str] = set()
         self._generation = 0
+        self._status_revision = 0
         self._lock = asyncio.Lock()
         self._stopping = False
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._async_handle_hass_stop)
@@ -477,8 +496,25 @@ class EffectPreviewManager:
         owner_key = _owner_key(owner)
         session = self._sessions.get(session_id)
         if session is None:
-            session = _PreviewSession(owner_key)
+            expired = self._expired_sessions.get(session_id)
+            if expired is not None and expired.owner != owner_key:
+                raise PreviewOwnershipError("preview channel belongs to another Home Assistant user")
+            session = (
+                _PreviewSession(owner_key)
+                if expired is None
+                else replace(
+                    expired,
+                    listeners={},
+                    expiry_handle=None,
+                    device_cancellation_generations=dict(expired.device_cancellation_generations),
+                    latest_sequence_statuses=dict(expired.latest_sequence_statuses),
+                    latest_storage_statuses=dict(expired.latest_storage_statuses),
+                    cancelled_sequences=dict(expired.cancelled_sequences),
+                    preparation_authorities=dict(expired.preparation_authorities),
+                )
+            )
             self._sessions[session_id] = session
+            self._expired_sessions.pop(session_id, None)
         elif session.owner != owner_key:
             raise PreviewOwnershipError("preview channel belongs to another Home Assistant user")
         self._cancel_session_expiry(session)
@@ -543,9 +579,12 @@ class EffectPreviewManager:
         if session.owner != _owner_key(owner):
             raise PreviewOwnershipError("preview channel belongs to another Home Assistant user")
 
-    def latest_status(self, session_id: str, owner: object) -> PreviewStatus | None:
+    def latest_statuses(self, session_id: str, owner: object) -> tuple[PreviewStatus, ...]:
         self.require_owner(session_id, owner)
-        return self._sessions[session_id].latest_status
+        session = self._sessions[session_id]
+        statuses = set(self._device_status.values())
+        statuses.update(session.latest_storage_statuses.values())
+        return tuple(sorted(statuses, key=lambda status: status.revision))
 
     def _cancel_session_expiry(self, session: _PreviewSession) -> None:
         if session.expiry_handle is not None:
@@ -579,7 +618,22 @@ class EffectPreviewManager:
             ):
                 self._schedule_session_expiry(session_id, session)
                 return
-        await self.async_close_session(session_id, owner)
+        await self.async_close_session(
+            session_id,
+            owner,
+            expected_idle_session=session,
+        )
+        if self._sessions.get(session_id) is None:
+            self._expired_sessions[session_id] = replace(
+                session,
+                listeners={},
+                expiry_handle=None,
+                device_cancellation_generations=dict(session.device_cancellation_generations),
+                latest_sequence_statuses=dict(session.latest_sequence_statuses),
+                latest_storage_statuses=dict(session.latest_storage_statuses),
+                cancelled_sequences=dict(session.cancelled_sequences),
+                preparation_authorities=dict(session.preparation_authorities),
+            )
 
     async def async_queue_snapshot(
         self,
@@ -605,7 +659,20 @@ class EffectPreviewManager:
         coordinator = self._loaded_coordinator(config_entry_id)
         session_cancellation_generation = session.cancellation_generation
         device_cancellation_generation = session.device_cancellation_generations.get(config_entry_id, 0)
-        preparation_generation = coordinator._control_arbiter.foreground_generation
+        preparation_authority = _PreparationAuthority(
+            coordinator._control_arbiter.foreground_generation,
+            session_cancellation_generation,
+            device_cancellation_generation,
+        )
+        preparation_rejected = self._register_preparation_authority(
+            session_id,
+            session,
+            config_entry_id,
+            sequence,
+            preparation_authority,
+        )
+        if preparation_rejected is not None:
+            return preparation_rejected
         if destination_consent is not None and destination_consent_raw is not None:
             raise PreviewError("DIY destination consent was supplied twice")
         if destination_consent_raw is not None:
@@ -679,7 +746,12 @@ class EffectPreviewManager:
                 else None
             ),
         )
-        return await self._async_accept(owner, request, preparation_generation=preparation_generation)
+        return await self._async_accept(
+            owner,
+            request,
+            preparation_generation=preparation_authority.foreground_generation,
+            preparation_authority=preparation_authority,
+        )
 
     async def async_queue_scene(
         self,
@@ -704,7 +776,20 @@ class EffectPreviewManager:
         coordinator = self._loaded_coordinator(config_entry_id)
         session_cancellation_generation = session.cancellation_generation
         device_cancellation_generation = session.device_cancellation_generations.get(config_entry_id, 0)
-        preparation_generation = coordinator._control_arbiter.foreground_generation
+        preparation_authority = _PreparationAuthority(
+            coordinator._control_arbiter.foreground_generation,
+            session_cancellation_generation,
+            device_cancellation_generation,
+        )
+        preparation_rejected = self._register_preparation_authority(
+            session_id,
+            session,
+            config_entry_id,
+            sequence,
+            preparation_authority,
+        )
+        if preparation_rejected is not None:
+            return preparation_rejected
         resolved = resolve_scene(coordinator.model, scene_id, effect_id)
         scene_default = scene_default_for(
             self._scene_defaults,
@@ -781,7 +866,12 @@ class EffectPreviewManager:
             control_guard=control_guard,
             default_guard=default_guard,
         )
-        return await self._async_accept(owner, request, preparation_generation=preparation_generation)
+        return await self._async_accept(
+            owner,
+            request,
+            preparation_generation=preparation_authority.foreground_generation,
+            preparation_authority=preparation_authority,
+        )
 
     async def _async_accept(
         self,
@@ -789,12 +879,22 @@ class EffectPreviewManager:
         request: _PreviewRequest,
         *,
         preparation_generation: int | None = None,
+        preparation_authority: _PreparationAuthority | None = None,
     ) -> PreviewAcceptance:
         if not 1 <= request.sequence <= MAX_PREVIEW_SEQUENCE:
             raise PreviewSequenceError(f"preview sequence must be from 1 to {MAX_PREVIEW_SEQUENCE}")
         superseded: _PreviewRequest | None = None
         async with self._lock:
             session = self._session_owner_locked(request.session_id, owner)
+            cancelled_reason = session.cancelled_sequences.get((request.config_entry_id, request.sequence))
+            if cancelled_reason is not None:
+                return PreviewAcceptance(
+                    False,
+                    request.session_id,
+                    request.config_entry_id,
+                    request.sequence,
+                    reason=cancelled_reason,
+                )
             if (
                 request.session_cancellation_generation != session.cancellation_generation
                 or request.device_cancellation_generation
@@ -803,9 +903,22 @@ class EffectPreviewManager:
                 raise PreviewError("Preview was cancelled during connection preparation")
             if (
                 preparation_generation is not None
+                and preparation_authority is None
                 and preparation_generation
                 != self._loaded_coordinator(request.config_entry_id)._control_arbiter.foreground_generation
+                or preparation_authority is not None
+                and (
+                    preparation_authority.foreground_generation
+                    != self._loaded_coordinator(request.config_entry_id)._control_arbiter.foreground_generation
+                    or preparation_authority.session_cancellation_generation != session.cancellation_generation
+                    or preparation_authority.device_cancellation_generation
+                    != session.device_cancellation_generations.get(
+                        request.config_entry_id,
+                        0,
+                    )
+                )
             ):
+                session.cancelled_sequences[(request.config_entry_id, request.sequence)] = "superseded_by_foreground"
                 raise PreviewError("Preview was superseded during connection preparation")
             if self._stopping or self._hass.is_stopping:
                 raise PreviewShutdownError("Home Assistant is stopping")
@@ -815,18 +928,63 @@ class EffectPreviewManager:
             if existing_worker is not None:
                 if existing_worker.finalizing:
                     raise PreviewError("Live cancellation is still restoring the light")
-                if existing_worker.recovery is not None and existing_worker.recovery.session_id != request.session_id:
-                    raise PreviewOwnershipError("target config entry belongs to another Live session")
             request_key = _preview_request_key(request)
             if request.sequence == session.last_sequence:
                 if session.last_request_key != request_key:
                     raise PreviewSequenceError("preview sequence cannot identify different desired states")
-                latest = session.latest_status
+                worker = self._devices.get(request.config_entry_id)
+                recovery = None if worker is None else worker.recovery
+                latest_device_status = self._device_status.get(request.config_entry_id)
+                latest_request = (
+                    next(
+                        (
+                            candidate
+                            for candidate in (
+                                None if worker is None else worker.pending,
+                                None if worker is None else worker.active,
+                                None if worker is None else worker.verification_request,
+                            )
+                            if candidate is not None and candidate.generation == worker.latest_accepted_generation
+                        ),
+                        None,
+                    )
+                    if worker is not None
+                    else None
+                )
+                if (
+                    latest_device_status is not None
+                    and latest_device_status.session_id != request.session_id
+                    or recovery is not None
+                    and recovery.session_id != request.session_id
+                    or latest_request is not None
+                    and latest_request.session_id != request.session_id
+                ):
+                    return PreviewAcceptance(
+                        False,
+                        request.session_id,
+                        request.config_entry_id,
+                        request.sequence,
+                        reason="superseded_by_newer_session",
+                    )
+                latest = session.latest_sequence_statuses.get((request.config_entry_id, request.sequence))
+                if (
+                    latest is not None
+                    and latest.sequence == request.sequence
+                    and latest.phase is PreviewPhase.CANCELLED
+                ):
+                    return PreviewAcceptance(
+                        False,
+                        request.session_id,
+                        request.config_entry_id,
+                        request.sequence,
+                        reason=latest.error_code or "preview_cancelled",
+                    )
                 if (
                     latest is not None
                     and latest.sequence == request.sequence
                     and latest.phase
                     in {
+                        PreviewPhase.UNCONFIRMED,
                         PreviewPhase.WRITTEN,
                         PreviewPhase.CONFIRMED,
                     }
@@ -849,6 +1007,11 @@ class EffectPreviewManager:
                 generation=self._generation,
                 admission=admit_preview() if admit_preview is not None else None,
             )
+            if worker.recovery is not None and worker.recovery.session_id != request.session_id:
+                worker.recovery = replace(
+                    worker.recovery,
+                    session_id=request.session_id,
+                )
             session.last_sequence = request.sequence
             session.last_request_key = request_key
             superseded = worker.pending
@@ -883,6 +1046,44 @@ class EffectPreviewManager:
             for request in (worker.pending, worker.active, worker.verification_request)
         )
 
+    def _register_preparation_authority(
+        self,
+        session_id: str,
+        session: _PreviewSession,
+        config_entry_id: str,
+        sequence: int,
+        authority: _PreparationAuthority,
+    ) -> PreviewAcceptance | None:
+        key = (config_entry_id, sequence)
+        cancelled_reason = session.cancelled_sequences.get(key)
+        if cancelled_reason is not None:
+            return PreviewAcceptance(
+                False,
+                session_id,
+                config_entry_id,
+                sequence,
+                reason=cancelled_reason,
+            )
+        original = session.preparation_authorities.setdefault(
+            key,
+            authority,
+        )
+        if original == authority:
+            return None
+        reason = (
+            "superseded_by_foreground"
+            if original.foreground_generation != authority.foreground_generation
+            else "session_cancelled"
+        )
+        session.cancelled_sequences[key] = reason
+        return PreviewAcceptance(
+            False,
+            session_id,
+            config_entry_id,
+            sequence,
+            reason=reason,
+        )
+
     async def async_cancel(
         self,
         *,
@@ -905,20 +1106,34 @@ class EffectPreviewManager:
                 if config_entry_id is not None and device_id != config_entry_id:
                     continue
                 owned = worker.recovery is not None and worker.recovery.session_id == session_id
+                latest_status = self._device_status.get(device_id)
+                if latest_status is not None and latest_status.session_id == session_id:
+                    session.cancelled_sequences.setdefault(
+                        (device_id, latest_status.sequence),
+                        "session_cancelled",
+                    )
                 if worker.pending is not None and worker.pending.session_id == session_id:
                     cancelled.append(worker.pending)
+                    session.cancelled_sequences[(worker.pending.config_entry_id, worker.pending.sequence)] = (
+                        "session_cancelled"
+                    )
                     worker.pending = None
                 if worker.active is not None and worker.active.session_id == session_id:
                     cancelled.append(worker.active)
+                    session.cancelled_sequences[(worker.active.config_entry_id, worker.active.sequence)] = (
+                        "session_cancelled"
+                    )
                     worker.cancelled_generations.add(worker.active.generation)
-                    owned = True
                 if (
                     worker.verification_request is not None
                     and worker.verification_request.session_id == session_id
                     and worker.verification_task is not None
                 ):
+                    verification = worker.verification_request
+                    session.cancelled_sequences[(verification.config_entry_id, verification.sequence)] = (
+                        "session_cancelled"
+                    )
                     worker.cancel_verification()
-                    owned = True
                 if owned:
                     worker.finalizing = True
                     preceding_tasks = tuple(
@@ -942,7 +1157,23 @@ class EffectPreviewManager:
             self._publish(request, PreviewPhase.CANCELLED, error_code="session_cancelled")
             self._degrade_checking_health(request.config_entry_id)
         if finalizing:
-            return tuple(await asyncio.gather(*finalizing.values()))
+            expected_statuses = {
+                config_entry_id: self._device_status.get(config_entry_id) for config_entry_id in finalizing
+            }
+            outcomes = tuple(await asyncio.gather(*finalizing.values()))
+            for outcome in outcomes:
+                expected = expected_statuses[outcome.config_entry_id]
+                self._replace_device_status(
+                    outcome.config_entry_id,
+                    session_id=session_id,
+                    phase=PreviewPhase.FAILED
+                    if outcome.outcome is PreviewCancellationOutcome.FAILED
+                    else PreviewPhase.CANCELLED,
+                    error_code=outcome.error_code or "session_cancelled",
+                    error_message=outcome.error_message,
+                    expected=expected,
+                )
+            return outcomes
         return ()
 
     async def _async_finalize_after_tasks(
@@ -977,25 +1208,62 @@ class EffectPreviewManager:
 
         cancelled: dict[int, _PreviewRequest] = {}
         verification_tasks: tuple[asyncio.Task[None], ...] = ()
+        status_update: PreviewStatus | None = None
         async with self._lock:
             worker = self._devices.get(config_entry_id)
             self._health_targets.pop(config_entry_id, None)
-            if worker is None:
-                return
-            for request in (worker.pending, worker.verification_request):
-                if request is not None:
-                    cancelled[request.generation] = request
-            if worker.active is not None:
-                worker.cancelled_generations.add(worker.active.generation)
-            if worker.recovery is not None:
-                worker.recovery_superseded = True
-                worker.recovery = None
-                worker.recovery_write_started = False
-            worker.pending = None
-            worker.cancel_verification()
-            verification_tasks = tuple(worker.verification_tasks)
+            if worker is not None:
+                terminal_requests = {
+                    request.generation: request
+                    for request in (
+                        worker.pending,
+                        worker.active,
+                        worker.verification_request,
+                    )
+                    if request is not None
+                }
+                for terminal_request in terminal_requests.values():
+                    session = self._sessions.get(terminal_request.session_id)
+                    if session is not None:
+                        session.cancelled_sequences[(terminal_request.config_entry_id, terminal_request.sequence)] = (
+                            reason
+                        )
+                for cancellable_request in (worker.pending, worker.verification_request):
+                    if cancellable_request is not None:
+                        cancelled[cancellable_request.generation] = cancellable_request
+                if worker.active is not None:
+                    worker.cancelled_generations.add(worker.active.generation)
+                if worker.recovery is not None:
+                    worker.recovery_superseded = True
+                    worker.recovery = None
+                    worker.recovery_write_started = False
+                worker.pending = None
+                worker.cancel_verification()
+                verification_tasks = tuple(worker.verification_tasks)
+            latest = self._device_status.get(config_entry_id)
+            if latest is not None and latest.phase is not PreviewPhase.CANCELLED:
+                session = self._sessions.get(latest.session_id)
+                if session is not None:
+                    session.cancelled_sequences[(latest.config_entry_id, latest.sequence)] = reason
+                self._status_revision += 1
+                status_update = replace(
+                    latest,
+                    revision=self._status_revision,
+                    phase=PreviewPhase.CANCELLED,
+                    error_code=reason,
+                    error_message=None,
+                )
+                self._device_status[config_entry_id] = status_update
+                status_session = self._sessions.get(status_update.session_id)
+                if status_session is not None:
+                    status_session.latest_status = status_update
+                    status_session.latest_sequence_statuses[(status_update.config_entry_id, status_update.sequence)] = (
+                        status_update
+                    )
         for request in cancelled.values():
             self._publish(request, PreviewPhase.CANCELLED, error_code=reason)
+        if status_update is not None:
+            self._broadcast_status(status_update)
         if verification_tasks:
             await asyncio.gather(*verification_tasks, return_exceptions=True)
 
@@ -1139,12 +1407,16 @@ class EffectPreviewManager:
         self,
         session_id: str,
         owner: object,
+        *,
+        expected_idle_session: _PreviewSession | None = None,
     ) -> tuple[PreviewCancellation, ...]:
         self.require_owner(session_id, owner)
         outcomes = await self.async_cancel(session_id=session_id, owner=owner)
         async with self._lock:
             session = self._sessions.get(session_id)
             if session is not None and session.owner == _owner_key(owner):
+                if expected_idle_session is not None and (session is not expected_idle_session or session.listeners):
+                    return outcomes
                 self._cancel_session_expiry(session)
                 self._sessions.pop(session_id, None)
         return outcomes
@@ -1155,6 +1427,7 @@ class EffectPreviewManager:
             self._blocked_devices.add(config_entry_id)
             worker = self._devices.get(config_entry_id)
             if worker is None:
+                self._device_status.pop(config_entry_id, None)
                 self._health.pop(config_entry_id, None)
                 self._health_targets.pop(config_entry_id, None)
                 return
@@ -1173,6 +1446,7 @@ class EffectPreviewManager:
             await asyncio.gather(*tasks, return_exceptions=True)
         async with self._lock:
             self._devices.pop(config_entry_id, None)
+            self._device_status.pop(config_entry_id, None)
             self._health.pop(config_entry_id, None)
             self._health_targets.pop(config_entry_id, None)
 
@@ -1442,16 +1716,25 @@ class EffectPreviewManager:
                 error_code="storage_failed",
                 error_message="The light changed, but its workspace or built-in default could not be saved.",
                 write_disposition=PreviewWriteDisposition.COMPLETED,
+                storage_only=not await self._async_request_is_current(request),
             )
             self._degrade_checking_health(request.config_entry_id)
             return
 
-        if await self._async_request_status_is_live(request):
+        if await self._async_request_is_current(request):
             self._publish(
                 request,
                 PreviewPhase.WRITTEN,
                 confidence=ObservationConfidence.WRITE_COMPLETED,
                 write_disposition=PreviewWriteDisposition.COMPLETED,
+            )
+        elif request.persist_default:
+            self._publish(
+                request,
+                PreviewPhase.WRITTEN,
+                confidence=ObservationConfidence.WRITE_COMPLETED,
+                write_disposition=PreviewWriteDisposition.COMPLETED,
+                storage_only=True,
             )
         async with self._lock:
             worker = self._devices.get(request.config_entry_id)
@@ -1815,12 +2098,15 @@ class EffectPreviewManager:
             speed_index = request.speed_index
         else:
             item = _required_item(request)
-            if not isinstance(item.content, PaletteScene | LayeredScene):
+            if not isinstance(item.content, PaletteScene | LayeredScene | NativeEffect):
+                return
+            scene_template = item.content.template
+            if scene_template is None:
                 return
             scene = resolve_scene(
-                item.content.template.sku,
-                item.content.template.scene_id,
-                item.content.template.effect_id,
+                scene_template.sku,
+                scene_template.scene_id,
+                scene_template.effect_id,
             )
             canonical_body, speed_index = encode_authored_scene_body(
                 item.content,
@@ -1989,9 +2275,6 @@ class EffectPreviewManager:
                 and (request.admission is None or request.admission.is_current)
             )
 
-    async def _async_request_status_is_live(self, request: _PreviewRequest) -> bool:
-        return await self._async_request_is_current(request, require_latest=False)
-
     async def _async_request_is_current(
         self,
         request: _PreviewRequest,
@@ -2043,6 +2326,7 @@ class EffectPreviewManager:
         error_code: str | None = None,
         error_message: str | None = None,
         write_disposition: PreviewWriteDisposition = PreviewWriteDisposition.UNKNOWN,
+        storage_only: bool = False,
     ) -> None:
         if phase is PreviewPhase.FAILED and _LOGGER.isEnabledFor(logging.DEBUG):
             entry = self._hass.config_entries.async_get_entry(request.config_entry_id)
@@ -2057,12 +2341,22 @@ class EffectPreviewManager:
                 error_code,
                 write_disposition.value,
             )
-        session = self._sessions.get(request.session_id)
-        if session is None:
+        worker = self._devices.get(request.config_entry_id)
+        if worker is not None and request.generation != worker.latest_accepted_generation and not storage_only:
             return
+        if (
+            worker is not None
+            and request.generation in worker.cancelled_generations
+            and phase is not PreviewPhase.CANCELLED
+            and not storage_only
+        ):
+            return
+        session = self._sessions.get(request.session_id)
+        self._status_revision += 1
         status = PreviewStatus(
             request.session_id,
             request.config_entry_id,
+            self._status_revision,
             request.sequence,
             phase,
             request.content_kind,
@@ -2073,13 +2367,62 @@ class EffectPreviewManager:
             request.persist_default,
             *_preview_scene_identity(request),
             request.default_action,
+            storage_only,
         )
-        session.latest_status = status
-        for listener in tuple(session.listeners.values()):
-            try:
-                listener(status)
-            except Exception:
-                _LOGGER.debug("Preview status listener failed", exc_info=True)
+        if session is not None:
+            session.latest_status = status
+            session.latest_sequence_statuses[(request.config_entry_id, request.sequence)] = status
+            if request.persist_default and (
+                phase is PreviewPhase.WRITTEN or (phase is PreviewPhase.FAILED and error_code == "storage_failed")
+            ):
+                storage_status = replace(status, storage_only=True)
+                if not storage_only:
+                    self._status_revision += 1
+                    storage_status = replace(
+                        storage_status,
+                        revision=self._status_revision,
+                    )
+                session.latest_storage_statuses[request.config_entry_id] = storage_status
+        if not storage_only:
+            self._device_status[request.config_entry_id] = status
+        self._broadcast_status(status)
+
+    def _broadcast_status(self, status: PreviewStatus) -> None:
+        for subscriber in tuple(self._sessions.values()):
+            for listener in tuple(subscriber.listeners.values()):
+                try:
+                    listener(status)
+                except Exception:
+                    _LOGGER.debug("Preview status listener failed", exc_info=True)
+
+    def _replace_device_status(
+        self,
+        config_entry_id: str,
+        *,
+        session_id: str,
+        phase: PreviewPhase,
+        error_code: str | None,
+        error_message: str | None = None,
+        expected: PreviewStatus | None,
+    ) -> None:
+        latest = self._device_status.get(config_entry_id)
+        if latest is None or expected is None or latest != expected:
+            return
+        self._status_revision += 1
+        status = replace(
+            latest,
+            session_id=session_id,
+            revision=self._status_revision,
+            phase=phase,
+            error_code=error_code,
+            error_message=error_message,
+        )
+        self._device_status[config_entry_id] = status
+        session = self._sessions.get(session_id)
+        if session is not None:
+            session.latest_status = status
+            session.latest_sequence_statuses[(status.config_entry_id, status.sequence)] = status
+        self._broadcast_status(status)
 
     def _set_health(
         self,
@@ -2276,11 +2619,16 @@ def _preview_scene_identity(
 ) -> tuple[int | None, int | None]:
     if request.scene is not None:
         return request.scene.entry.scene_id, request.scene.entry.effect_id
-    if request.item is not None and isinstance(
-        request.item.content,
-        PaletteScene | LayeredScene,
+    if (
+        request.item is not None
+        and isinstance(request.item.content, PaletteScene | LayeredScene)
+        or request.item is not None
+        and isinstance(request.item.content, NativeEffect)
+        and request.item.content.template is not None
+        and request.item.origin.kind is not SourceKind.CATALOGUE_TEMPLATE
     ):
         template = request.item.content.template
+        assert template is not None
         return template.scene_id, template.effect_id
     return None, None
 
@@ -2298,11 +2646,17 @@ def _scene_default_action(
 
 
 def _snapshot_default_action(item: LibraryItem, model: str, *, profile: ModelProfile | None = None) -> str | None:
-    if isinstance(item.content, PaletteScene | LayeredScene):
+    if isinstance(item.content, PaletteScene | LayeredScene) or (
+        isinstance(item.content, NativeEffect)
+        and item.content.template is not None
+        and item.origin.kind is not SourceKind.CATALOGUE_TEMPLATE
+    ):
+        scene_template = item.content.template
+        assert scene_template is not None
         scene = resolve_scene(
-            item.content.template.sku,
-            item.content.template.scene_id,
-            item.content.template.effect_id,
+            scene_template.sku,
+            scene_template.scene_id,
+            scene_template.effect_id,
         )
         canonical_body, speed_index = encode_authored_scene_body(
             item.content,

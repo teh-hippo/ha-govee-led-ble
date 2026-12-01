@@ -21,6 +21,7 @@ import {
 import { errorCode, errorMessage } from "./ui-utils";
 import type {
   CatalogueTemplateDefaultDetail,
+  EffectContent,
   PreviewStatus,
   SceneDetail,
 } from "./types";
@@ -53,11 +54,40 @@ export function previewStatusMessage(
   }
 }
 
+export function previewRequestFailure(error: unknown): {
+  title: string;
+  message: string;
+} {
+  switch (errorCode(error)) {
+    case "preview_session_not_found":
+      return {
+        title: "Live session ended",
+        message: "Turn Live off and on to start a new preview.",
+      };
+    case "preview_session_unauthorized":
+      return {
+        title: "Live session unavailable",
+        message: "Turn Live off and on to reconnect to this preview.",
+      };
+    default:
+      return {
+        title: "Live unavailable",
+        message: `Could not apply the latest Live change: ${errorMessage(error)}`,
+      };
+  }
+}
+
 export class PanelPreviewController {
+  private readonly pendingDefaults = new Map<
+    number,
+    { configEntryId: string; sourceIdentity: string }
+  >();
   private api?: EffectStudioApi;
   private session?: EffectStudioPreviewSession;
   private rejectedRequestSequence = 0;
+  private readonly deviceStatuses = new Map<string, PreviewStatus>();
   private readonly refreshedDefaultSequences = new Set<string>();
+  private readonly snapshotDefaultSequences = new Set<number>();
   private readonly reportedPreviewErrors = new Set<string>();
   private cancellation?: Promise<void>;
   private deferredPreviewRequest?: PanelPreviewRequest;
@@ -85,36 +115,26 @@ export class PanelPreviewController {
     this.deferredPreviewRequest = undefined;
     this.reportedPreviewErrors.clear();
     this.refreshedDefaultSequences.clear();
+    this.deviceStatuses.clear();
+    this.pendingDefaults.clear();
+    this.model.patch({ previewDefaultStatus: undefined });
     const session = new EffectStudioPreviewSession(
       api,
       (status) => {
-        if (
-          status !== undefined &&
-          status.config_entry_id !== this.model.selectedDeviceId
-        ) {
-          return;
-        }
-        if (status) {
-          this.progress.accept(status);
-        } else {
-          this.progress.clear();
-        }
-        this.model.update((model) => {
-          model.previewStatus = status;
-          model.previewNotice = undefined;
-        });
-        this.updateBuiltInDefaultStatus(status);
-        const message = previewStatusMessage(status);
-        if (message && status) {
-          const key = `preview:${status.session_id}:${status.sequence}:${status.phase}:${status.error_code ?? ""}`;
-          if (!this.reportedPreviewErrors.has(key)) {
-            this.reportedPreviewErrors.add(key);
-            this.model.reportError(message, {
-              title: "Live change failed",
-              key,
-            });
+        if (status !== undefined) {
+          if (status.storage_only === true) {
+            if (status.session_id === session.id) {
+              this.model.patch({ previewDefaultStatus: status });
+            }
+            this.updateBuiltInDefaultStatus(status);
+            return;
+          }
+          this.deviceStatuses.set(status.config_entry_id, status);
+          if (status.config_entry_id !== this.model.selectedDeviceId) {
+            return;
           }
         }
+        this.acceptStatus(status);
       },
       subscriptionFailed,
       (error) => {
@@ -125,14 +145,18 @@ export class PanelPreviewController {
           previewProgressVisible: false,
         });
         this.rejectedRequestSequence += 1;
-        this.model.reportError(
-          `Live request was not accepted: ${errorMessage(error)}`,
-          {
-            title: "Live request failed",
-            key: `preview-rejected:${this.rejectedRequestSequence}`,
-          },
-        );
+        const failure = previewRequestFailure(error);
+        this.model.reportError(failure.message, {
+          title: failure.title,
+          key: `preview-rejected:${this.rejectedRequestSequence}`,
+        });
       },
+      () => {
+        this.deviceStatuses.clear();
+        this.snapshotDefaultSequences.clear();
+        this.acceptStatus(undefined);
+      },
+      () => this.completeStatusSnapshot(),
     );
     this.session = session;
     this.progress.reset();
@@ -145,6 +169,42 @@ export class PanelPreviewController {
       return false;
     }
     return true;
+  }
+
+  public deviceSelected(configEntryId: string): void {
+    this.acceptStatus(this.deviceStatuses.get(configEntryId));
+  }
+
+  private acceptStatus(status: PreviewStatus | undefined): void {
+    if (status) {
+      this.progress.accept(status);
+    } else {
+      this.progress.clear();
+    }
+    this.model.update((model) => {
+      model.previewStatus =
+        status?.persist_default &&
+        status.session_id !== this.session?.id
+          ? {
+              ...status,
+              persist_default: false,
+              default_action: null,
+            }
+          : status;
+      model.previewNotice = undefined;
+    });
+    this.updateBuiltInDefaultStatus(status);
+    const message = previewStatusMessage(status);
+    if (message && status) {
+      const key = `preview:${status.session_id}:${status.sequence}:${status.phase}:${status.error_code ?? ""}`;
+      if (!this.reportedPreviewErrors.has(key)) {
+        this.reportedPreviewErrors.add(key);
+        this.model.reportError(message, {
+          title: "Live change failed",
+          key,
+        });
+      }
+    }
   }
 
   public beginEditorTransition(cancelBackend = true): number {
@@ -160,6 +220,7 @@ export class PanelPreviewController {
     this.model.patch({
       editorTransitionEpoch,
       previewStatus: undefined,
+      previewDefaultStatus: undefined,
       previewNotice: undefined,
       previewProgressVisible: false,
     });
@@ -204,6 +265,7 @@ export class PanelPreviewController {
       this.model.update((model) => {
         model.liveApplyEnabled = false;
         model.previewStatus = undefined;
+        model.previewDefaultStatus = undefined;
         model.previewNotice = undefined;
         model.previewProgressVisible = false;
       });
@@ -261,8 +323,10 @@ export class PanelPreviewController {
     this.api = undefined;
     this.reportedPreviewErrors.clear();
     this.refreshedDefaultSequences.clear();
+    this.pendingDefaults.clear();
     this.model.update((model) => {
       model.previewStatus = undefined;
+    model.previewDefaultStatus = undefined;
       model.previewNotice = undefined;
       model.previewProgressVisible = false;
     });
@@ -277,7 +341,19 @@ export class PanelPreviewController {
       this.model.liveApplyEnabled &&
       request.configEntryId === this.model.selectedDeviceId
     ) {
-      this.session?.submit(request);
+      const sequence = this.session?.submit(request);
+      const sourceIdentity = this.pendingDefaultIdentity(request);
+      if (
+        sequence !== undefined &&
+        request.persistDefault === true &&
+        request.kind === "snapshot" &&
+        sourceIdentity !== undefined
+      ) {
+        this.pendingDefaults.set(sequence, {
+          configEntryId: request.configEntryId,
+          sourceIdentity,
+        });
+      }
     }
   }
 
@@ -313,18 +389,28 @@ export class PanelPreviewController {
   }
 
   private updateBuiltInDefaultStatus(status: PreviewStatus | undefined): void {
+    if (!status?.persist_default || status.session_id !== this.session?.id) {
+      return;
+    }
+    const pending = this.pendingDefaults.get(status.sequence);
+    const sourceIdentity = this.currentBuiltInSourceIdentity();
     if (
-      !status?.persist_default ||
+      !pending ||
+      pending.configEntryId !== this.model.selectedDeviceId ||
+      pending.sourceIdentity !== sourceIdentity ||
+      status.config_entry_id !== pending.configEntryId ||
       !this.model.builtInDefaultSource ||
       !isEditableEffectContent(this.model.content)
     ) {
       return;
     }
+    this.snapshotDefaultSequences.add(status.sequence);
     if (status.phase === "failed") {
+      this.pendingDefaults.delete(status.sequence);
       this.model.patch({ autoSaveFailed: true });
       return;
     }
-    if (status.phase !== "written") {
+    if (status.phase !== "written" && status.phase !== "confirmed") {
       return;
     }
     const key = `${status.session_id}:${status.sequence}`;
@@ -332,14 +418,43 @@ export class PanelPreviewController {
       return;
     }
     this.refreshedDefaultSequences.add(key);
-    void this.refreshBuiltInDefault(key);
+    void this.refreshBuiltInDefault(key, status.sequence);
   }
 
-  private async refreshBuiltInDefault(key: string): Promise<void> {
+  private completeStatusSnapshot(): void {
+    this.model.update((model) => {
+      model.previewSnapshotRevision += 1;
+    });
+    const sourceIdentity = this.currentBuiltInSourceIdentity();
+    const selectedDeviceId = this.model.selectedDeviceId;
+    const unresolved = [...this.pendingDefaults.entries()].filter(
+      ([sequence, pending]) =>
+        pending.configEntryId === selectedDeviceId &&
+        pending.sourceIdentity === sourceIdentity &&
+        !this.snapshotDefaultSequences.has(sequence) &&
+        this.session?.hasPendingSequence(sequence) !== true,
+    );
+    for (const [sequence] of unresolved) {
+      this.pendingDefaults.delete(sequence);
+    }
+    if (unresolved.length > 0) {
+      const key = `snapshot:${sourceIdentity}:${selectedDeviceId}`;
+      if (!this.refreshedDefaultSequences.has(key)) {
+        this.refreshedDefaultSequences.add(key);
+        void this.refreshBuiltInDefault(key, -1);
+      }
+    }
+  }
+
+  private async refreshBuiltInDefault(
+    key: string,
+    sequence: number,
+  ): Promise<void> {
     const api = this.api;
     const configEntryId = this.model.selectedDeviceId;
     const transitionEpoch = this.model.editorTransitionEpoch;
     const source = this.model.editorSource;
+    const sourceIdentity = this.currentBuiltInSourceIdentity();
     const content = isEditableEffectContent(this.model.content)
       ? cloneEditableEffect(this.model.content)
       : undefined;
@@ -367,19 +482,20 @@ export class PanelPreviewController {
         api !== this.api ||
         configEntryId !== this.model.selectedDeviceId ||
         transitionEpoch !== this.model.editorTransitionEpoch ||
-        !this.sameBuiltInSource(source) ||
+        !this.sameBuiltInSource(source, sourceIdentity) ||
         !isEditableEffectContent(detail.content) ||
         !isEditableEffectContent(detail.catalogue_content)
       ) {
         return;
       }
       this.installBuiltInDefaultDetail(detail);
+      this.pendingDefaults.delete(sequence);
     } catch (error) {
       if (
         api === this.api &&
         configEntryId === this.model.selectedDeviceId &&
         transitionEpoch === this.model.editorTransitionEpoch &&
-        this.sameBuiltInSource(source)
+        this.sameBuiltInSource(source, sourceIdentity)
       ) {
         this.model.patch({
           autoSaveFailed: true,
@@ -391,7 +507,10 @@ export class PanelPreviewController {
     }
   }
 
-  private sameBuiltInSource(source: PanelModel["editorSource"]): boolean {
+  private sameBuiltInSource(
+    source: PanelModel["editorSource"],
+    sourceIdentity: string | undefined,
+  ): boolean {
     const current = this.model.editorSource;
     return (
       (source.kind === "catalogue" &&
@@ -400,8 +519,46 @@ export class PanelPreviewController {
       (source.kind === "scene" &&
         source.itemId === undefined &&
         current.kind === "scene" &&
-        current.itemId === undefined)
+        current.itemId === undefined &&
+        this.currentBuiltInSourceIdentity() === sourceIdentity)
     );
+  }
+
+  private pendingDefaultIdentity(
+    request: PanelPreviewRequest,
+  ): string | undefined {
+    if (request.kind !== "snapshot") {
+      return undefined;
+    }
+    const source = this.model.editorSource;
+    if (
+      source.kind === "catalogue" &&
+      request.provenance?.origin_kind === "catalogue_template" &&
+      request.provenance.origin_id === source.selectionIdentity
+    ) {
+      return `catalogue:${source.selectionIdentity}`;
+    }
+    if (source.kind === "scene" && source.itemId === undefined) {
+      return this.sceneSourceIdentity(request.content);
+    }
+    return undefined;
+  }
+
+  private currentBuiltInSourceIdentity(): string | undefined {
+    const source = this.model.editorSource;
+    if (source.kind === "catalogue") {
+      return `catalogue:${source.selectionIdentity}`;
+    }
+    return source.kind === "scene" && source.itemId === undefined
+      ? this.sceneSourceIdentity(this.model.content)
+      : undefined;
+  }
+
+  private sceneSourceIdentity(content: EffectContent): string | undefined {
+    if (!isSceneContent(content)) {
+      return undefined;
+    }
+    return `scene:${content.template.scene_id}:${content.template.effect_id}`;
   }
 
   private installBuiltInDefaultDetail(

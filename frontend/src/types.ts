@@ -798,6 +798,7 @@ type PreviewPhase = (typeof PREVIEW_PHASES)[number];
 
 export interface PreviewStatus {
   session_id: string;
+  revision: number;
   sequence: number;
   config_entry_id: string;
   phase: PreviewPhase;
@@ -814,6 +815,7 @@ export interface PreviewStatus {
   scene_id: number | null;
   effect_id: number | null;
   default_action: "set" | "reset" | null;
+  storage_only?: boolean;
 }
 
 export interface PreviewSnapshotProvenance {

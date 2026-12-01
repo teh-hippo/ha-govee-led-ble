@@ -325,6 +325,7 @@ def rendered_data() -> str:
     preview = PreviewStatus(
         session_id="fixture-session",
         config_entry_id="h617a-main",
+        revision=1,
         sequence=4,
         phase=PreviewPhase.CONFIRMED,
         content_kind="h617a_painted",
