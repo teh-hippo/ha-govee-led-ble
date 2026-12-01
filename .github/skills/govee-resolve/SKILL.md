@@ -9,7 +9,8 @@ license: MIT
 
 Argument: an exact SKU, support request, existing feedback thread or bug issue.
 Inspect the issue and release evidence first; open device evidence only if needed to resolve a discrepancy.
-Obtain operator approval before each mutating action.
+Treat invocation as approval for routine local implementation, generated output, git housekeeping, commits and validation.
+Obtain operator approval before pushing, releasing, publishing public comments or reactions, or changing issue state.
 
 - **Experimental model:** require owner confirmation of complete working support on its `confirmation_issue` thread.
   Update `SupportQuality.SUPPORTED`, the README row and dependent existing tests.
