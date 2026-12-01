@@ -3553,7 +3553,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
     ),
     "H612A": ModelProfile(
         "H612A RGBIC+W Strip Light",
-        support_quality=SupportQuality.EXPERIMENTAL,
+        support_quality=SupportQuality.SUPPORTED,
         confirmation_issue=687,
         command_grammar="H617A",
         command_ack_grammar="H617A",

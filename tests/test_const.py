@@ -453,6 +453,7 @@ def test_support_quality_has_only_supported_and_experimental_states():
         "H6102",
         "H6125",
         "H6127",
+        "H612A",
         "H6138",
         "H6159",
         "H617A",
@@ -475,7 +476,6 @@ def test_support_quality_has_only_supported_and_experimental_states():
         "H6022",
         "H6093",
         "H6117",
-        "H612A",
         "H6139",
         "H6179",
         "H619A",
@@ -679,10 +679,10 @@ def test_h61f5_prepares_exact_geometry_without_replacing_product_catalogue():
     assert profile.rgbic_scene_v0 is False
 
 
-def test_h612a_has_exact_experimental_product_and_revision_contracts():
+def test_h612a_has_exact_supported_product_and_revision_contracts():
     profile = MODEL_PROFILES["H612A"]
 
-    assert profile.support_quality is SupportQuality.EXPERIMENTAL and profile.confirmation_issue == 687
+    assert profile.support_quality is SupportQuality.SUPPORTED and profile.confirmation_issue == 687
     assert (profile.command_grammar, profile.status_grammar, profile.effect_grammar) == (
         "H617A",
         "H612A",
