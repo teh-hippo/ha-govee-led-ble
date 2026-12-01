@@ -1082,20 +1082,30 @@ class _NotificationMixin(_CoordinatorBase):
                 "" if self._dreamview_private_write else frame.hex(),
             )
             return
-        pending_bootstrap_geometry = self._pending_bootstrap_geometry_authority is not None
+        pending_geometry = self._pending_bootstrap_geometry_authority is not None
         bootstrap_geometry_reply = (
             decoded.domain is ReadDomain.CONFIGURED_STRINGS and self._bootstrap_geometry_reply_authorized()
         )
-        if (
-            decoded.domain is ReadDomain.CONFIGURED_STRINGS
-            and pending_bootstrap_geometry
-            and not bootstrap_geometry_reply
-        ):
+        if decoded.domain is ReadDomain.CONFIGURED_STRINGS and pending_geometry and not bootstrap_geometry_reply:
             self._record_packet(
                 "rx",
                 frame,
                 outcome="rejected",
                 reason="geometry_reply_expired",
+                parser=result.parser,
+                domain=decoded.raw_domain,
+            )
+            return
+        if (
+            decoded.domain is ReadDomain.CONFIGURED_STRINGS
+            and get_profile(self.model).requires_marker_pact_confirmation
+            and not pending_geometry
+        ):
+            self._record_packet(
+                "rx",
+                frame,
+                outcome="rejected",
+                reason="geometry_reply_unexpected",
                 parser=result.parser,
                 domain=decoded.raw_domain,
             )

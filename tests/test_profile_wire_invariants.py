@@ -7,6 +7,7 @@ lands inside the BLE notification callback where it is swallowed. These tests do
 profile what only hardware used to do.
 """
 
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from unittest.mock import AsyncMock, MagicMock
@@ -124,6 +125,13 @@ def _qualify_segment_observation(coordinator: GoveeBLECoordinator, profile: Mode
     if profile.configured_string_counts:
         coordinator._configured_strings_confirmed = True
         coordinator._segment_query_generation = coordinator._profile_generation
+        if profile.requires_marker_pact_confirmation:
+            coordinator._pending_bootstrap_geometry_authority = (
+                coordinator._client,
+                coordinator._notification_token,
+                coordinator._profile_generation,
+                time.monotonic() + 1,
+            )
     elif profile.segment_count_ic_divisor is not None:
         assert profile.physical_ic_count is not None
         _consume_status(coordinator, _status(0x40, profile.physical_ic_count.to_bytes(2, "big")))

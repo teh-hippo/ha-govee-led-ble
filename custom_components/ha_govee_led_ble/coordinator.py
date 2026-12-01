@@ -2826,6 +2826,15 @@ class GoveeBLECoordinator(
                         return False
                     _LOGGER.debug("Optional %s query failed for %s", domain.value, self.address, exc_info=True)
                     continue
+                except HomeAssistantError as err:
+                    if err.translation_key == "identity_not_ready" and domain not in required:
+                        _LOGGER.debug(
+                            "Optional %s identity unavailable for %s",
+                            domain.value,
+                            self.address,
+                        )
+                        continue
+                    raise
                 if domain is ReadDomain.SEGMENTS:
                     remaining_segment_queries -= 1
                 if optional_baselines is not None and (
@@ -3171,6 +3180,7 @@ class GoveeBLECoordinator(
 
     def _allows_bootstrap_geometry_query(self, packet: bytes) -> bool:
         token = self._notification_token
+        subscription = self._notify_started_monotonic
         return (
             get_profile(self.model).requires_pact_confirmation
             and bool(self.profile.configured_string_counts)
@@ -3185,7 +3195,8 @@ class GoveeBLECoordinator(
                 )
                 or any(
                     (self.pact_type, self.pact_code) in pacts
-                    for _observed_at, pacts in self._pact_identity.advertisement_observations.values()
+                    for observed_at, pacts in self._pact_identity.advertisement_observations.values()
+                    if subscription is None or observed_at < subscription
                 )
             )
         )
