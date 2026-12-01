@@ -246,8 +246,7 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
         self.color_temp_kelvin_source = source if kelvin is not None else "initial"
 
     if TYPE_CHECKING:
-        _bootstrap_geometry_used_token: object | None
-        _bootstrap_geometry_ambiguous_token: object | None
+        _configured_strings_ambiguous_token: object | None
         _mask_transaction: tuple[asyncio.Task[Any] | None, object, int] | None
 
         def _reserve_geometry_read(self) -> AbstractContextManager[None]: ...
@@ -287,8 +286,6 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
         def _segment_layout_confirmed(self) -> bool: ...
 
         def _segment_collection_expired(self) -> bool: ...
-
-        def _bootstrap_geometry_reply_authorized(self) -> bool: ...
 
         def _reconcile_authorization(self) -> None: ...
 
@@ -619,13 +616,9 @@ async def async_prepare_effect_profile(
             with _reserve_geometry_read(coordinator):
                 token = coordinator._notification_token
                 if (
-                    get_profile(coordinator.model).requires_marker_pact_confirmation
+                    configured_geometry_required
                     and token is not None
-                    and (
-                        coordinator._bootstrap_geometry_used_token is token
-                        or coordinator._bootstrap_geometry_ambiguous_token is token
-                    )
-                    and configured_geometry_required
+                    and getattr(coordinator, "_configured_strings_ambiguous_token", None) is token
                     and not coordinator._configured_strings_confirmed
                 ):
                     await coordinator._disconnect_locked(planned_release=True)
@@ -651,14 +644,7 @@ async def async_prepare_effect_profile(
                     and coordinator.profile.configured_string_scene_geometry
                     and not coordinator._geometry_read_reserved()
                 )
-                if configured_geometry_required and (
-                    not coordinator._configured_strings_confirmed
-                    or not get_profile(coordinator.model).requires_marker_pact_confirmation
-                ):
-                    if get_profile(coordinator.model).requires_marker_pact_confirmation:
-                        await coordinator._async_confirm_pact(client)
-                        if not coordinator.identity_fields_confirmed(frozenset({"pact"})):
-                            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
+                if configured_geometry_required:
                     if not await coordinator._read_configured_strings(
                         client, deadline=time.monotonic() + STATE_QUERY_TIMEOUT
                     ):

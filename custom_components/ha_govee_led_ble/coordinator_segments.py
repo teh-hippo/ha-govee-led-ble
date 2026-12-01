@@ -296,15 +296,11 @@ class _SegmentMixin(_CoordinatorBase):
                 with self._reserve_geometry_read():
                     token = self._notification_token
                     if (
-                        get_profile(self.model).requires_marker_pact_confirmation
-                        and token is not None
-                        and (
-                            self._bootstrap_geometry_used_token is token
-                            or self._bootstrap_geometry_ambiguous_token is token
-                        )
+                        token is not None
+                        and self._configured_strings_ambiguous_token is token
                         and not self._has_mask_transaction()
                     ):
-                        await self._disconnect_locked()
+                        await self._disconnect_locked(planned_release=True)
                     client = await self._ensure_connected()
                     baseline = self._field_revisions.get("segment_colors", 0)
                     ok = await self._send_state_queries(

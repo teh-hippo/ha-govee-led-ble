@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import time
-from contextlib import suppress
 from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
@@ -31,7 +30,6 @@ from custom_components.ha_govee_led_ble.control_arbiter import ControlIntent
 from custom_components.ha_govee_led_ble.coordinator import (
     IDENTITY_RETRY_TICKS,
     RX_STALE_TIMEOUT,
-    BrightnessEvidence,
     GoveeBLECoordinator,
 )
 from custom_components.ha_govee_led_ble.coordinator_base import async_prepare_effect_profile
@@ -49,7 +47,6 @@ from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
     build_brightness,
     build_brightness_query,
     build_colour_mode_query,
-    build_configured_strings_query,
     build_firmware_query,
     build_hardware_query,
     build_music_mode,
@@ -60,13 +57,11 @@ from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
     build_segment_query,
 )
 from custom_components.ha_govee_led_ble.govee_encryption import GoveeCryptoError, GoveeTransportError
-from custom_components.ha_govee_led_ble.govee_encryption.session import GoveeEncryptionSession
 from custom_components.ha_govee_led_ble.h6102_capabilities import H6102InitialIdentity
-from custom_components.ha_govee_led_ble.light_commands import build_color_rgb, build_segment_color
+from custom_components.ha_govee_led_ble.light_commands import build_color_rgb
 from custom_components.ha_govee_led_ble.protocol_core import StatusReply
 from custom_components.ha_govee_led_ble.scenes import SCENE_ENTRIES
 from custom_components.ha_govee_led_ble.transport import (
-    ENCRYPTION_UUID,
     LIGHT_SERVICE_UUID,
     WRITE_UUID,
     xor_checksum,
@@ -414,670 +409,186 @@ async def test_h6053_pact_query_authorizes_revision_effect_transport(hass, monke
     assert compiled.upload_packets and compiled.upload_packets[0][0] == (0xA1 if transport == "a1_02" else 0xA3)
 
 
-@pytest.mark.parametrize(
-    ("live_pact", "cached", "rgb"),
-    [((1, 1), False, True), ((1, 2), True, False)],
-)
-async def test_h7029_connection_marker_qualifies_exact_pact_without_a_pact_query(
-    hass, monkeypatch, live_pact, cached, rgb
-):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    if cached:
-        coordinator.pact_type, coordinator.pact_code = 1, 1
-        coordinator._resolve_device_profile()
-    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = 1.0
-    coordinator._pact_identity.advertisement_observations = {"cached": (0.5, frozenset({(1, 1)}))} if cached else {}
-    coordinator._pact_identity.marker_pact = live_pact
-    coordinator._pact_identity.marker_seen = True
-    coordinator._confirmed_identity_fields.discard("pact")
+async def test_h7029_advertised_pact_authorizes_unencrypted_controls_without_marker(hass, monkeypatch):
+    from homeassistant.components.light import LightEntityFeature
 
-    write = AsyncMock()
-    monkeypatch.setattr(coordinator, "_async_write_packet", write)
-    await coordinator._async_confirm_pact(client)
+    from custom_components.ha_govee_led_ble.light import GoveeBLELight
+    from custom_components.ha_govee_led_ble.light_commands import build_color_temp
+    from custom_components.ha_govee_led_ble.transport import READ_UUID
 
-    write.assert_not_awaited()
-    assert coordinator.identity_fields_confirmed(frozenset({"pact"}))
-    assert (coordinator.pact_type, coordinator.pact_code) == live_pact
-    assert coordinator.effect_authorization_profile.supports_rgb is rgb
-
-
-async def test_h7029_bootstrap_pact_only_authorizes_geometry_before_live_pact(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    coordinator = GoveeBLECoordinator(
+        hass,
+        "22:33:44:55:66:77",
+        "H7029",
+        configuration_url=None,
+        connection_mode="hold",
+    )
     advertised_at = time.monotonic()
     coordinator._note_advertisement(
         SimpleNamespace(
-            source="connectable",
+            name="Govee_H7029_1234",
+            source="hci0",
             time=advertised_at,
-            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
+            manufacturer_data={0x8802: bytes.fromhex("ec00010101")},
         )
     )
-    marker_characteristic = SimpleNamespace(uuid=ENCRYPTION_UUID)
-    coordinator._client = client = MagicMock(
-        is_connected=True,
-        services=[
-            SimpleNamespace(
-                uuid=LIGHT_SERVICE_UUID,
-                characteristics=[marker_characteristic],
-            )
-        ],
-        read_gatt_char=AsyncMock(
-            side_effect=[
-                b"\x01\0",
-                b"\x02\0\0\0\x01\x01",
-                BleakError("marker read failed"),
-                b"\x02\0\0\0\x01\x02",
-                b"\x02\0\0\0\x01\x01",
-            ]
-        ),
-        write_gatt_char=AsyncMock(),
-    )
-    coordinator._encryption = GoveeEncryptionSession()
-    coordinator._encryption.ready = True
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = advertised_at + 1
-    coordinator._bootstrap_geometry_pacts = {(1, 1)}
-    coordinator._resolve_pact_identity()
-    coordinator._note_advertisement(
-        SimpleNamespace(
-            source="live",
-            time=coordinator._notify_started_monotonic,
-            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
-        )
-    )
+    notify_cb = None
+    sent: list[bytes] = []
 
-    assert coordinator.profile.configured_string_counts == (8, 16, 23, 24)
-    assert (coordinator.pact_type, coordinator.pact_code) == (1, 1)
-    assert not coordinator.identity_fields_confirmed(frozenset({"pact"}))
-
-    geometry_query = build_configured_strings_query(coordinator.profile)
+    async def start_notify(_uuid, callback):
+        nonlocal notify_cb
+        notify_cb = callback
 
     async def write(_uuid, packet, **_kwargs):
-        if packet == geometry_query:
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
-
-    client.write_gatt_char.side_effect = write
-    assert await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
-    client.write_gatt_char.assert_awaited_once_with(WRITE_UUID, geometry_query, response=False)
-    assert coordinator.configured_strings == coordinator.profile.segment_count == 16
-    assert coordinator.profile.physical_ic_count == 16
-    assert coordinator._configured_strings_confirmed
-    client.write_gatt_char.assert_awaited_once()
-
-    scene = build_scene_activation("H7029", 1, profile=coordinator.profile)
-    with pytest.raises(HomeAssistantError) as error:
-        await coordinator.send_command(scene)
-    assert error.value.translation_key == "identity_not_ready"
-    client.write_gatt_char.assert_awaited_once()
-    client.read_gatt_char.assert_awaited_once_with(marker_characteristic)
-
-    await coordinator.send_command(scene)
-    assert client.write_gatt_char.await_count == 2
-    assert client.write_gatt_char.await_args_list[-1].args == (WRITE_UUID, scene)
-    assert coordinator.identity_fields_confirmed(frozenset({"pact"}))
-
-    with pytest.raises(HomeAssistantError) as error:
-        await coordinator.send_command(scene)
-    assert error.value.translation_key == "identity_not_ready"
-    assert client.read_gatt_char.await_count == 3
-    assert client.write_gatt_char.await_count == 2
-    assert not coordinator.identity_fields_confirmed(frozenset({"pact"}))
-
-    with pytest.raises(HomeAssistantError) as error:
-        await coordinator.send_command(scene)
-    assert error.value.translation_key == "identity_not_ready"
-    assert client.read_gatt_char.await_count == 4
-    assert client.write_gatt_char.await_count == 2
-    assert not coordinator.profile.supports_rgb
-
-    await coordinator.send_command(scene)
-    assert client.read_gatt_char.await_count == 5
-    assert client.write_gatt_char.await_count == 3
-    assert coordinator.profile.supports_rgb
-
-
-async def test_h7029_bootstrap_geometry_replies_require_a_new_connection(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    advertised_at = time.monotonic()
-    coordinator._note_advertisement(
-        SimpleNamespace(
-            source="connectable",
-            time=advertised_at,
-            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
-        )
-    )
-    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = advertised_at + 1
-    coordinator._bootstrap_geometry_pacts = {(1, 1)}
-    coordinator._resolve_pact_identity()
-
-    query = build_configured_strings_query(coordinator.profile)
-    writes = 0
-
-    async def write(_uuid, packet, **_kwargs):
-        nonlocal writes
-        writes += 1
-
-    client.write_gatt_char.side_effect = write
-    assert not await coordinator._read_configured_strings(client, deadline=time.monotonic() + 0.01)
-
-    with pytest.raises(BleakError, match="new connection"):
-        await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
-    assert writes == 1
-
-    coordinator._clear_client_state(client)
-    coordinator._client = next_client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = time.monotonic()
-    coordinator._bootstrap_geometry_pacts = {(1, 1)}
-    coordinator._resolve_pact_identity()
-
-    async def reply_on_new_connection(_uuid, packet, **_kwargs):
-        if packet == query:
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
-
-    next_client.write_gatt_char.side_effect = reply_on_new_connection
-    assert await coordinator._read_configured_strings(next_client, deadline=time.monotonic() + 1)
-    next_client.write_gatt_char.assert_awaited_once_with(WRITE_UUID, query, response=False)
-    assert coordinator.configured_strings == coordinator.profile.segment_count == 16
-    assert coordinator._field_revisions["configured_strings"] == 1
-
-
-async def test_h7029_cancelled_bootstrap_geometry_query_requires_new_connection(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    advertised_at = time.monotonic()
-    coordinator._note_advertisement(
-        SimpleNamespace(
-            source="connectable",
-            time=advertised_at,
-            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
-        )
-    )
-    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = advertised_at + 1
-    coordinator._bootstrap_geometry_pacts = {(1, 1)}
-    coordinator._resolve_pact_identity()
-    write_started = asyncio.Event()
-
-    async def write(*_args, **_kwargs):
-        write_started.set()
-
-    client.write_gatt_char.side_effect = write
-    task = asyncio.create_task(coordinator._read_configured_strings(client, deadline=time.monotonic() + 10))
-    await write_started.wait()
-    task.cancel()
-    with suppress(asyncio.CancelledError):
-        await task
-
-    with pytest.raises(BleakError, match="new connection"):
-        await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
-    assert client.write_gatt_char.await_count == 1
-    coordinator._pact_identity.marker_pact = (1, 1)
-    coordinator._pact_identity.marker_seen = True
-    coordinator._confirmed_identity_fields.add("pact")
-    coordinator._resolve_pact_identity()
-    coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [8])))
-    assert coordinator.configured_strings is None
-
-
-async def test_h7029_reconnect_without_fresh_pact_continues_basic_power_poll(hass, monkeypatch):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    coordinator.pact_type, coordinator.pact_code = 1, 1
-    coordinator._resolve_device_profile()
-    previous_client = MagicMock(is_connected=True)
-    coordinator._client = previous_client
-    coordinator._notification_token = old_token = object()
-    coordinator._bootstrap_geometry_marker_token = old_token
-    coordinator._pact_identity.last_marker_pact = (1, 1)
-    coordinator._confirmed_identity_fields.add("pact")
-    coordinator._clear_client_state(previous_client)
+        sent.append(packet)
+        if packet[0] != 0xAA or notify_cb is None:
+            return
+        if packet[1] == 0x06:
+            notify_cb(None, bytearray(_packet(0xAA, 0x06, list(b"1.00.17"))))
+        elif packet[1] == 0x07:
+            notify_cb(None, bytearray(_packet(0xAA, 0x07, [0x03, *b"3.01.01"])))
+        elif packet[1] == 0x0F:
+            notify_cb(None, bytearray(_packet(0xAA, 0x0F, [8])))
 
     client = MagicMock(
         is_connected=True,
-        services=[],
-        start_notify=AsyncMock(),
-        write_gatt_char=AsyncMock(),
-        disconnect=AsyncMock(),
-    )
-    monkeypatch.setattr(f"{M}.async_establish_ble_connection", AsyncMock(return_value=client))
-    monkeypatch.setattr(coordinator, "_async_read_identity", AsyncMock())
-    monkeypatch.setattr(coordinator, "_start_keep_alive", MagicMock())
-    assert await coordinator._ensure_connected() is client
-    client.start_notify.assert_awaited_once()
-    sent = []
-
-    async def write(_uuid, packet, **_kwargs):
-        sent.append(packet)
-        if packet == build_power_query():
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x01, [1])))
-        elif packet == build_brightness_query():
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x04, [42])))
-
-    client.write_gatt_char.side_effect = write
-    await coordinator._send_state_queries(full_query=True, query_segments=False)
-
-    assert build_power_query() in sent
-    assert build_configured_strings_query(coordinator.profile) not in sent
-    assert coordinator.is_on and coordinator.brightness_pct == 42
-
-
-async def test_h7029_pact_conflict_preserves_basic_controls(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    coordinator.pact_type, coordinator.pact_code = 1, 1
-    coordinator._resolve_device_profile()
-    coordinator.brightness_pct = 42
-    coordinator._set_brightness_evidence(BrightnessEvidence.OBSERVED)
-    coordinator._pact_identity.advertisement_observations["connectable"] = (
-        time.monotonic(),
-        frozenset({(1, 1)}),
-    )
-    coordinator._pact_identity.marker_pact = (1, 2)
-    coordinator._resolve_pact_identity()
-    assert coordinator._pact_identity.conflict
-    assert coordinator.brightness_pct == 42
-    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
-
-    await coordinator._async_write_packet(client, build_power(True, "H7029"), arm_expected=False)
-    client.write_gatt_char.assert_awaited_once()
-
-
-async def test_h7029_installation_change_rechecks_live_pact_marker(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    coordinator.pact_type, coordinator.pact_code = 1, 1
-    coordinator._resolve_device_profile()
-    coordinator._pact_identity.marker_pact = (1, 1)
-    coordinator._confirmed_identity_fields.add("pact")
-    marker_characteristic = SimpleNamespace(uuid=ENCRYPTION_UUID)
-    coordinator._client = client = MagicMock(
-        is_connected=True,
         services=[
             SimpleNamespace(
                 uuid=LIGHT_SERVICE_UUID,
-                characteristics=[marker_characteristic],
+                characteristics=[SimpleNamespace(uuid=WRITE_UUID), SimpleNamespace(uuid=READ_UUID)],
             )
         ],
-        read_gatt_char=AsyncMock(return_value=b"\x02\0\0\0\x01\x02"),
-        write_gatt_char=AsyncMock(),
-    )
-    coordinator._encryption = GoveeEncryptionSession()
-    coordinator._encryption.ready = True
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = time.monotonic()
-    coordinator._bootstrap_geometry_pacts = {(1, 1)}
-
-    with pytest.raises(HomeAssistantError) as error:
-        await coordinator.async_set_configured_strings(16)
-    assert error.value.translation_key == "identity_not_ready"
-    client.read_gatt_char.assert_awaited_once_with(marker_characteristic)
-    client.write_gatt_char.assert_not_awaited()
-    assert not coordinator.profile.supports_rgb
-
-
-async def test_h7029_revalidates_marker_at_each_physical_effect_packet(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    coordinator.pact_type, coordinator.pact_code = 1, 1
-    coordinator._resolve_device_profile()
-    marker_characteristic = SimpleNamespace(uuid=ENCRYPTION_UUID)
-    coordinator._client = client = MagicMock(
-        is_connected=True,
-        services=[
-            SimpleNamespace(
-                uuid=LIGHT_SERVICE_UUID,
-                characteristics=[marker_characteristic],
-            )
-        ],
-        read_gatt_char=AsyncMock(
-            side_effect=[
-                b"\x02\0\0\0\x01\x01",
-                b"\x02\0\0\0\x01\x01",
-                b"\x02\0\0\0\x01\x01",
-                b"\x02\0\0\0\x01\x02",
-            ]
-        ),
-        write_gatt_char=AsyncMock(),
-    )
-    coordinator._encryption = GoveeEncryptionSession()
-    coordinator._encryption.ready = True
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = time.monotonic()
-    packet = build_scene_activation("H7029", 1, profile=coordinator.profile)
-
-    for _ in range(3):
-        await coordinator._async_write_packet(client, packet, arm_expected=True)
-
-    with pytest.raises(HomeAssistantError) as error:
-        await coordinator._async_write_packet(client, packet, arm_expected=True)
-    assert error.value.translation_key == "identity_not_ready"
-    assert client.read_gatt_char.await_count == 4
-    assert client.write_gatt_char.await_count == 3
-
-
-async def test_h7029_static_preview_revalidates_live_pact_before_write(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    coordinator.pact_type, coordinator.pact_code = 1, 1
-    coordinator._resolve_device_profile()
-    coordinator._pact_identity.marker_pact = (1, 1)
-    coordinator._confirmed_identity_fields.add("pact")
-    marker_characteristic = SimpleNamespace(uuid=ENCRYPTION_UUID)
-    coordinator._client = client = MagicMock(
-        is_connected=True,
-        services=[
-            SimpleNamespace(
-                uuid=LIGHT_SERVICE_UUID,
-                characteristics=[marker_characteristic],
-            )
-        ],
-        read_gatt_char=AsyncMock(return_value=b"\x02\0\0\0\x01\x02"),
-        write_gatt_char=AsyncMock(),
-    )
-    coordinator._encryption = GoveeEncryptionSession()
-    coordinator._encryption.ready = True
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = time.monotonic()
-
-    with pytest.raises(HomeAssistantError) as error:
-        await coordinator.async_preview_write(build_color_rgb(1, 2, 3, profile=coordinator.profile))
-    assert error.value.translation_key == "identity_not_ready"
-    client.read_gatt_char.assert_awaited_once_with(marker_characteristic)
-    client.write_gatt_char.assert_not_awaited()
-
-
-async def test_h7029_high_bulb_write_rechecks_live_pact_marker(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    coordinator.pact_type, coordinator.pact_code = 1, 1
-    coordinator._resolve_device_profile()
-    coordinator._apply_configured_strings(16)
-    marker_characteristic = SimpleNamespace(uuid=ENCRYPTION_UUID)
-    coordinator._client = client = MagicMock(
-        is_connected=True,
-        services=[
-            SimpleNamespace(
-                uuid=LIGHT_SERVICE_UUID,
-                characteristics=[marker_characteristic],
-            )
-        ],
-        read_gatt_char=AsyncMock(return_value=b"\x02\0\0\0\x01\x02"),
-        write_gatt_char=AsyncMock(),
-    )
-    coordinator._encryption = GoveeEncryptionSession()
-    coordinator._encryption.ready = True
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = time.monotonic()
-
-    with pytest.raises(HomeAssistantError) as error:
-        await coordinator._async_write_packet(
-            client,
-            build_segment_color([9], 1, 2, 3, profile=coordinator.profile),
-            arm_expected=True,
-        )
-    assert error.value.translation_key == "identity_not_ready"
-    client.read_gatt_char.assert_awaited_once_with(marker_characteristic)
-    client.write_gatt_char.assert_not_awaited()
-
-
-async def test_h7029_segment_query_rechecks_live_pact_marker(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    coordinator.pact_type, coordinator.pact_code = 1, 1
-    coordinator._resolve_device_profile()
-    marker_characteristic = SimpleNamespace(uuid=ENCRYPTION_UUID)
-    coordinator._client = client = MagicMock(
-        is_connected=True,
-        services=[
-            SimpleNamespace(
-                uuid=LIGHT_SERVICE_UUID,
-                characteristics=[marker_characteristic],
-            )
-        ],
-        read_gatt_char=AsyncMock(return_value=b"\x02\0\0\0\x01\x02"),
-        write_gatt_char=AsyncMock(),
-    )
-    coordinator._encryption = GoveeEncryptionSession()
-    coordinator._encryption.ready = True
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = time.monotonic()
-    coordinator._pact_identity.marker_pact = (1, 1)
-    coordinator._confirmed_identity_fields.add("pact")
-
-    with pytest.raises(HomeAssistantError) as error:
-        await coordinator._async_write_packet(client, build_segment_query(2), arm_expected=False)
-    assert error.value.translation_key == "identity_not_ready"
-    client.read_gatt_char.assert_awaited_once_with(marker_characteristic)
-    client.read_gatt_char.assert_awaited_with(marker_characteristic)
-    client.write_gatt_char.assert_not_awaited()
-
-
-async def test_h7029_expired_bootstrap_reply_cannot_change_layout(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    advertised_at = time.monotonic()
-    coordinator._note_advertisement(
-        SimpleNamespace(
-            source="connectable",
-            time=advertised_at,
-            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
-        )
-    )
-    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = advertised_at + 1
-    coordinator._bootstrap_geometry_pacts = {(1, 1)}
-    coordinator._resolve_pact_identity()
-
-    async def write(*_args, **_kwargs):
-        await asyncio.sleep(0.03)
-        coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
-
-    client.write_gatt_char.side_effect = write
-    assert not await coordinator._read_configured_strings(client, deadline=time.monotonic() + 0.01)
-    assert coordinator.configured_strings is None
-    assert coordinator._bootstrap_geometry_ambiguous_token is coordinator._notification_token
-    coordinator._pact_identity.marker_pact = (1, 1)
-    coordinator._pact_identity.marker_seen = True
-    coordinator._resolve_pact_identity()
-    coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [24])))
-    assert coordinator.configured_strings is None
-
-
-async def test_h7029_live_geometry_timeout_quarantines_late_reply(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    coordinator.pact_type, coordinator.pact_code = 1, 1
-    coordinator._resolve_device_profile()
-    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = time.monotonic()
-    coordinator._pact_identity.marker_pact = (1, 1)
-    coordinator._confirmed_identity_fields.add("pact")
-    coordinator._async_confirm_pact = AsyncMock()
-
-    async def write(*_args, **_kwargs):
-        await asyncio.sleep(0.03)
-        coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
-
-    client.write_gatt_char.side_effect = write
-    assert not await coordinator._read_configured_strings(client, deadline=time.monotonic() + 0.01)
-    assert coordinator.configured_strings is None
-    assert coordinator._bootstrap_geometry_ambiguous_token is coordinator._notification_token
-
-
-async def test_h7029_live_advertisement_does_not_bootstrap_geometry(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = time.monotonic()
-    coordinator._note_advertisement(
-        SimpleNamespace(
-            source="post-connect",
-            time=time.monotonic() + 0.1,
-            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
-        )
-    )
-
-    assert not await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1, optional=True)
-    client.write_gatt_char.assert_not_awaited()
-
-
-async def test_h7029_bootstrap_advertisement_snapshot_survives_same_scanner_refresh(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    advertised_at = time.monotonic()
-    coordinator._note_advertisement(
-        SimpleNamespace(
-            source="connectable",
-            time=advertised_at,
-            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
-        )
-    )
-    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = advertised_at + 1
-    coordinator._bootstrap_geometry_pacts = {(1, 1)}
-    coordinator._resolve_pact_identity()
-    coordinator._pact_identity.advertisement_observations["connectable"] = (
-        time.monotonic() + 2,
-        frozenset({(1, 1)}),
-    )
-    query = build_configured_strings_query(coordinator.profile)
-
-    async def write(_uuid, packet, **_kwargs):
-        if packet == query:
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
-
-    client.write_gatt_char.side_effect = write
-    assert await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
-    client.write_gatt_char.assert_awaited_once()
-
-
-async def test_h7029_rejects_unmatched_second_geometry_reply(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    coordinator.pact_type, coordinator.pact_code = 1, 1
-    coordinator._resolve_device_profile()
-    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = time.monotonic()
-    coordinator._pact_identity.marker_pact = (1, 1)
-    coordinator._confirmed_identity_fields.add("pact")
-    coordinator._async_confirm_pact = AsyncMock()
-    query = build_configured_strings_query(coordinator.profile)
-
-    async def write(_uuid, packet, **_kwargs):
-        if packet == query:
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [24])))
-
-    client.write_gatt_char.side_effect = write
-    assert await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
-    assert coordinator.configured_strings == coordinator.profile.segment_count == 16
-    assert any(packet["reason"] == "geometry_reply_unexpected" for packet in coordinator.packet_log)
-    with pytest.raises(BleakError, match="new connection"):
-        await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
-
-
-async def test_h7029_optional_colour_mode_identity_failure_preserves_basic_poll(hass):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    coordinator.pact_type, coordinator.pact_code = 1, 1
-    coordinator._resolve_device_profile()
-    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = time.monotonic()
-    coordinator._async_confirm_pact = AsyncMock(
-        side_effect=HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
-    )
-    sent = []
-
-    async def write(_uuid, packet, **_kwargs):
-        sent.append(packet)
-        if packet == build_power_query():
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x01, [1])))
-        elif packet == build_brightness_query():
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x04, [42])))
-
-    client.write_gatt_char.side_effect = write
-    assert await coordinator._send_state_queries(
-        full_query=False,
-        query_power=True,
-        query_brightness=True,
-        query_color_mode=True,
-    )
-    assert coordinator.is_on and coordinator.brightness_pct == 42
-    assert build_power_query() in sent and build_brightness_query() in sent
-    assert build_colour_mode_query("H7029", profile=coordinator.profile) not in sent
-
-
-async def test_h7029_scene_preparation_rechecks_pact_after_bootstrap(hass, monkeypatch):
-    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
-    advertised_at = time.monotonic()
-    coordinator._note_advertisement(
-        SimpleNamespace(
-            source="connectable",
-            time=advertised_at,
-            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
-        )
-    )
-    marker_characteristic = SimpleNamespace(uuid=ENCRYPTION_UUID)
-    coordinator._client = client = MagicMock(
-        is_connected=True,
-        services=[
-            SimpleNamespace(
-                uuid=LIGHT_SERVICE_UUID,
-                characteristics=[marker_characteristic],
-            )
-        ],
-        read_gatt_char=AsyncMock(return_value=b"\x02\0\0\0\x01\x01"),
-        write_gatt_char=AsyncMock(),
-    )
-    coordinator._encryption = GoveeEncryptionSession()
-    coordinator._encryption.ready = True
-    coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = advertised_at + 1
-    coordinator._bootstrap_geometry_pacts = {(1, 1)}
-    coordinator._resolve_pact_identity()
-    query = build_configured_strings_query(coordinator.profile)
-
-    async def write(_uuid, packet, **_kwargs):
-        if packet == query:
-            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
-
-    client.write_gatt_char.side_effect = write
-    assert await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
-    next_client = MagicMock(
-        is_connected=True,
-        services=[SimpleNamespace(uuid=LIGHT_SERVICE_UUID, characteristics=[marker_characteristic])],
-        read_gatt_char=AsyncMock(return_value=b"\x02\0\0\0\x01\x01"),
+        start_notify=AsyncMock(side_effect=start_notify),
         write_gatt_char=AsyncMock(side_effect=write),
         disconnect=AsyncMock(),
     )
+    monkeypatch.setattr(f"{M}.async_establish_ble_connection", AsyncMock(return_value=client))
+    monkeypatch.setattr(coordinator, "_start_keep_alive", MagicMock())
 
-    async def disconnect():
-        coordinator._clear_client_state(coordinator._client)
+    assert await coordinator._ensure_connected() is client
+    assert (coordinator.pact_type, coordinator.pact_code) == (1, 1)
+    assert coordinator.pact_readiness == "ready"
+    assert coordinator.configured_strings == 8
+    assert coordinator._configured_strings_confirmed
+    assert coordinator.fw_version == "1.00.17" and coordinator.hw_version == "3.01.01"
+    assert not any(packet[:2] == b"\xaa\xef" for packet in sent)
 
-    async def reconnect():
-        coordinator._client = next_client
-        coordinator._encryption.ready = True
-        coordinator._notification_token = object()
-        coordinator._notify_started_monotonic = time.monotonic()
-        coordinator._bootstrap_geometry_pacts = {(1, 1)}
-        return next_client
+    light = GoveeBLELight(coordinator)
+    assert light.supported_features is LightEntityFeature.EFFECT
+    assert len(light.effect_list) == len(SCENE_ENTRIES["H7029"]) + 1
 
-    monkeypatch.setattr(coordinator, "_disconnect_locked", disconnect)
-    monkeypatch.setattr(coordinator, "_ensure_connected", reconnect)
+    async with coordinator.async_mask_transaction():
+        rgb_packet = build_color_rgb(255, 0, 0, profile=coordinator.profile)
+        kelvin_packet = build_color_temp(3000, profile=coordinator.profile)
+        await coordinator.send_command(rgb_packet)
+        await coordinator.send_command(kelvin_packet)
+    assert rgb_packet in sent and kelvin_packet in sent
+
     entry = SCENE_ENTRIES["H7029"][0]
-    profile = await async_prepare_effect_profile(
+    prepared = await async_prepare_effect_profile(
         coordinator,
         intent=ControlIntent.APPLY,
         content=BuiltinScene(CatalogueRef("H7029", entry.scene_id, entry.effect_id)),
     )
+    assert prepared.supports_scenes and prepared.physical_ic_count == 8
 
-    assert profile.supports_scenes
-    next_client.read_gatt_char.assert_awaited_once_with(marker_characteristic)
-    next_client.write_gatt_char.assert_not_awaited()
-    assert coordinator._mask_transaction is None
+    # Scanner cache expiry while connected without advertising must preserve subscription Pact authority.
+    coordinator._pact_identity.advertisement_observations["hci0"] = (
+        advertised_at - 300.0,
+        frozenset({(1, 1)}),
+    )
+    coordinator._prune_pact_advertisements(preserve_state=True)
+    assert (coordinator.pact_type, coordinator.pact_code) == (1, 1)
+    assert coordinator.profile.supports_rgb and coordinator.effect_authorization_profile.supports_rgb
 
-    coordinator._clear_client_state(next_client)
-    async with coordinator.async_mask_transaction():
-        assert coordinator._configured_strings_confirmed
-    assert coordinator._mask_transaction is None
+
+@pytest.mark.parametrize("pact_payload", [None, bytes.fromhex("ec00010201")])
+async def test_h7029_unknown_or_unsupported_pact_remains_basic(hass, pact_payload):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    if pact_payload is not None:
+        coordinator._note_advertisement(
+            SimpleNamespace(
+                name="Govee_H7029_1234",
+                source="hci0",
+                time=time.monotonic(),
+                manufacturer_data={0x8802: pact_payload},
+            )
+        )
+    assert coordinator.profile.basic_controls_only
+    assert not coordinator.profile.supports_rgb
+    assert not coordinator.profile.configured_string_counts
+    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+
+    await coordinator._async_write_packet(client, build_power(True, "H7029"), arm_expected=False)
+    await coordinator._async_write_packet(client, build_brightness(50, "H7029"), arm_expected=False)
+    assert client.write_gatt_char.await_count == 2
+
+    scene = build_scene_activation("H7029", 1, profile=MODEL_PROFILES["H7029"])
+    with pytest.raises(ValueError, match="does not support"):
+        await coordinator._async_write_packet(client, scene, arm_expected=False)
+
+
+async def test_h7029_conflicting_marker_and_advertisement_refuses_writes(hass):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="Govee_H7029_1234",
+            source="hci0",
+            time=time.monotonic(),
+            manufacturer_data={0x8802: bytes.fromhex("ec00010101")},
+        )
+    )
+    coordinator._pact_identity.marker_pact = (1, 2)
+    coordinator._resolve_pact_identity()
+    assert coordinator._pact_identity.conflict
+    assert coordinator.pact_readiness == "conflicting"
+    assert not coordinator.effect_authorization_profile.supports_rgb
+    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+
+    with pytest.raises(HomeAssistantError) as error:
+        await coordinator._async_write_packet(client, build_power(True, "H7029"), arm_expected=False)
+    assert error.value.translation_key == "identity_not_ready"
+    client.write_gatt_char.assert_not_awaited()
+
+
+async def test_h7029_timed_out_geometry_read_quarantines_late_reply_and_keeps_basic_polls(hass):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="Govee_H7029_1234",
+            source="hci0",
+            time=time.monotonic(),
+            manufacturer_data={0x8802: bytes.fromhex("ec00010101")},
+        )
+    )
+    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = time.monotonic()
+
+    assert not await coordinator._read_configured_strings(client, deadline=time.monotonic() + 0.01)
+    assert coordinator._configured_strings_ambiguous_token is coordinator._notification_token
+
+    coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
+    assert coordinator.configured_strings is None
+    assert any(entry["reason"] == "geometry_reply_quarantined" for entry in coordinator.packet_log)
+
+    with pytest.raises(BleakError, match="new connection"):
+        await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
+
+    sent: list[bytes] = []
+
+    async def write(_uuid, packet, **_kwargs):
+        sent.append(packet)
+        if packet == build_power_query():
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x01, [1])))
+        elif packet == build_brightness_query():
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x04, [42])))
+
+    client.write_gatt_char.side_effect = write
+    assert await coordinator._send_state_queries(full_query=True, query_segments=False)
+    assert build_power_query() in sent and build_brightness_query() in sent
+    assert not any(packet[:2] == b"\xaa\x0f" for packet in sent)
+    assert coordinator.is_on and coordinator.brightness_pct == 42
 
 
 @pytest.fixture

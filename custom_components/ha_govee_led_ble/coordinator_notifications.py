@@ -102,11 +102,7 @@ class _NotificationMixin(_CoordinatorBase):
 
     def _init_observation_state(self) -> None:
         self._bulk_collector: BulkStatusCollector | None = None
-        self._pending_bootstrap_geometry_authority: tuple[Any, object, int, float] | None = None
-        self._bootstrap_geometry_ambiguous_token: object | None = None
-        self._bootstrap_geometry_used_token: object | None = None
-        self._bootstrap_geometry_marker_token: object | None = None
-        self._bootstrap_geometry_pacts: set[tuple[int, int]] = set()
+        self._configured_strings_ambiguous_token: object | None = None
         self._geometry_read_reservations: dict[asyncio.Task[Any], bool] = {}
         self._bulk_query_deadline: float | None = None
         self._bulk_mode_unqualified = False
@@ -1084,39 +1080,10 @@ class _NotificationMixin(_CoordinatorBase):
                 "" if self._dreamview_private_write else frame.hex(),
             )
             return
-        pending_geometry = self._pending_bootstrap_geometry_authority is not None
-        bootstrap_geometry_reply = (
-            decoded.domain is ReadDomain.CONFIGURED_STRINGS and self._bootstrap_geometry_reply_authorized()
-        )
-        if decoded.domain is ReadDomain.CONFIGURED_STRINGS and pending_geometry and not bootstrap_geometry_reply:
-            self._record_packet(
-                "rx",
-                frame,
-                outcome="rejected",
-                reason="geometry_reply_expired",
-                parser=result.parser,
-                domain=decoded.raw_domain,
-            )
-            return
-        if (
-            decoded.domain is ReadDomain.CONFIGURED_STRINGS
-            and get_profile(self.model).requires_marker_pact_confirmation
-            and not pending_geometry
-        ):
-            self._record_packet(
-                "rx",
-                frame,
-                outcome="rejected",
-                reason="geometry_reply_unexpected",
-                parser=result.parser,
-                domain=decoded.raw_domain,
-            )
-            return
         if (
             decoded.domain is ReadDomain.CONFIGURED_STRINGS
             and self._notification_token is not None
-            and self._bootstrap_geometry_ambiguous_token is self._notification_token
-            and not bootstrap_geometry_reply
+            and self._configured_strings_ambiguous_token is self._notification_token
         ):
             self._record_packet(
                 "rx",
@@ -1127,8 +1094,6 @@ class _NotificationMixin(_CoordinatorBase):
                 domain=decoded.raw_domain,
             )
             return
-        if bootstrap_geometry_reply:
-            profile = self.profile
         if not status_is_authorized(decoded, profile):
             self._record_packet(
                 "rx",
@@ -1139,8 +1104,6 @@ class _NotificationMixin(_CoordinatorBase):
                 domain=decoded.raw_domain,
             )
             return
-        if bootstrap_geometry_reply:
-            self._pending_bootstrap_geometry_authority = None
         self._handle_decoded_status(frame, decoded, result.parser, profile)
 
     def _record_parsed_status(self, frame: bytes, decoded: ParsedStatusEnvelope, parser: str | None) -> None:

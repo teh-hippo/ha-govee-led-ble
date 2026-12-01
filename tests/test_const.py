@@ -913,8 +913,8 @@ def test_h7029_uses_exact_pact_and_explicit_bulb_geometry():
     assert (profile.segment_count, profile.segment_count_capacity) == (8, 24)
     assert (profile.min_color_temp_kelvin, profile.max_color_temp_kelvin) == (2000, 9000)
     assert profile.bulbs_per_string == 1
-    assert profile.reconciles_marker_pact and profile.requires_marker_pact_confirmation
-    assert profile.requires_qualified_identity and profile.requires_pact_confirmation
+    assert profile.profile_pact_dependent and profile.requires_qualified_identity
+    assert not profile.requires_pact_confirmation and not profile.reconciles_marker_pact
     assert profile.configured_geometry_translation_key == "configured_bulbs"
     assert not profile.supports_music_mode and "music" not in profile.command_operations
     for pact, code in ((None, None), (1, 2), (2, 1), (2, 2), (3, 1)):

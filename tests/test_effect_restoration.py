@@ -2855,18 +2855,19 @@ async def test_ambiguous_bulb_readback_never_repaints_white_as_rgb_during_rollba
 
 @pytest.mark.parametrize("physical", ["H7029"], indirect=True)
 @pytest.mark.parametrize("cached_count", [8, 16])
-async def test_colour_recovery_qualifies_reconnect_before_preparing_static_write(physical, monkeypatch, cached_count):
+async def test_colour_recovery_qualifies_geometry_before_preparing_static_write(physical, monkeypatch, cached_count):
     coordinator, state = physical
     previous_client = coordinator._client
-    previous_token = coordinator._notification_token
-    coordinator.pact_type = coordinator.pact_code = 1
-    coordinator._resolve_device_profile()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="Govee_H7029_1234",
+            source="hci0",
+            time=time.monotonic(),
+            manufacturer_data={0x8802: bytes.fromhex("ec00010101")},
+        )
+    )
     coordinator._apply_configured_strings(cached_count)
     coordinator._configured_strings_confirmed = cached_count == 16
-    coordinator._bootstrap_geometry_used_token = previous_token
-    coordinator._pact_identity.marker_pact = (1, 1)
-    coordinator._pact_identity.marker_seen = True
-    coordinator._observe_pact(1, 1)
     prior = PriorControlState(
         mode="colour",
         is_on=True,
@@ -2888,27 +2889,6 @@ async def test_colour_recovery_qualifies_reconnect_before_preparing_static_write
         await previous_transmit(characteristic, packet, **kwargs)
 
     previous_client.write_gatt_char.side_effect = transmit
-    next_client = MagicMock(
-        is_connected=True,
-        write_gatt_char=AsyncMock(side_effect=transmit),
-        disconnect=AsyncMock(),
-    )
-    next_client.disconnect.side_effect = lambda: setattr(next_client, "is_connected", False)
-
-    async def confirm(client):
-        assert client is coordinator._client
-        coordinator._pact_identity.marker_pact = (1, 1)
-        coordinator._pact_identity.marker_seen = True
-        assert coordinator._observe_pact(1, 1)
-
-    async def connect():
-        if coordinator._client is None:
-            coordinator._client = next_client
-            coordinator._notification_token = object()
-            coordinator._notify_started_monotonic = time.monotonic()
-            coordinator._bootstrap_geometry_pacts = {(1, 1)}
-            await confirm(next_client)
-        return coordinator._client
 
     async def restore(_state, *, prepared_colour, **_kwargs):
         assert prepared_colour is not None
@@ -2916,12 +2896,11 @@ async def test_colour_recovery_qualifies_reconnect_before_preparing_static_write
         await coordinator.send_command(build_power(True, coordinator.model))
         return True
 
-    monkeypatch.setattr(coordinator, "_async_confirm_pact", confirm)
-    monkeypatch.setattr(coordinator, "_ensure_connected", AsyncMock(side_effect=connect))
     monkeypatch.setattr(coordinator, "_async_restore_effect_control_state", restore)
 
     assert await coordinator.async_restore_effect_control_state(prior, overwritten_diy_code=None)
-    assert coordinator._client is (previous_client if cached_count == 16 else next_client)
+    assert coordinator._client is previous_client
+    assert coordinator.profile.segment_count == 16
     assert any(packet == build_power(True, coordinator.model) for packet in packets)
     assert any(packet[:2] == b"\xaa\x0f" for packet in packets) is (cached_count != 16)
     assert coordinator._mask_transaction is None
@@ -3105,14 +3084,18 @@ async def test_prior_off_recovery_qualifies_stale_layout_before_restoring(physic
 
 
 @pytest.mark.parametrize("physical", ["H7029"], indirect=True)
-async def test_static_history_survives_planned_geometry_reconnect(physical, monkeypatch):
+async def test_static_history_survives_planned_geometry_requalification(physical):
     coordinator, _state = physical
-    coordinator.pact_type = coordinator.pact_code = 1
-    coordinator._resolve_device_profile()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="Govee_H7029_1234",
+            source="hci0",
+            time=time.monotonic(),
+            manufacturer_data={0x8802: bytes.fromhex("ec00010101")},
+        )
+    )
     coordinator._apply_configured_strings(8)
     original_client = coordinator._client
-    old_token = coordinator._notification_token
-    coordinator._bootstrap_geometry_used_token = old_token
     prior = PriorControlState(
         mode="colour",
         is_on=True,
@@ -3128,36 +3111,17 @@ async def test_static_history_survives_planned_geometry_reconnect(physical, monk
     coordinator._pre_mode_needs_qualification = True
     coordinator._configured_strings_confirmed = False
 
-    async def confirm(client):
-        assert client is coordinator._client
-        coordinator._pact_identity.marker_pact = (1, 1)
-        coordinator._pact_identity.marker_seen = True
-        assert coordinator._observe_pact(1, 1)
-
-    async def reconnect():
-        if coordinator._client is None or not coordinator._client.is_connected:
-            original_client.is_connected = True
-            coordinator._client = original_client
-            coordinator._notification_token = object()
-            coordinator._notify_started_monotonic = time.monotonic()
-            coordinator._bootstrap_geometry_pacts = {(1, 1)}
-            await confirm(original_client)
-        return coordinator._client
-
     async def write(_characteristic, packet, **_kwargs):
         if packet[:2] == b"\xaa\x0f":
             coordinator._notify_callback(None, reply(0x0F, [16]))
 
     original_client.write_gatt_char = AsyncMock(side_effect=write)
-    monkeypatch.setattr(coordinator, "_async_confirm_pact", confirm)
-    monkeypatch.setattr(coordinator, "_ensure_connected", AsyncMock(side_effect=reconnect))
 
     async with coordinator._async_qualified_static_history():
         assert coordinator._pre_mode_snapshot is prior
         assert coordinator.profile.segment_count == 16
 
     assert coordinator._pre_mode_snapshot is prior
-    assert coordinator._notification_token is not old_token
     assert coordinator._configured_strings_confirmed
     assert not coordinator._pre_mode_needs_qualification
 
