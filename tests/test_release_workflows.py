@@ -41,7 +41,7 @@ def _run(script: str, root: Path, env: dict[str, str]) -> subprocess.CompletedPr
         ("", "success"),
         *(
             (stage, result)
-            for stage in ("FIXTURES_RESULT", "CORE_RESULT", "BROWSER_RESULT", "PACKAGE_RESULT", "WORKFLOW_LINT_RESULT")
+            for stage in ("FIXTURES_RESULT", "CORE_RESULT", "BROWSER_RESULT", "PACKAGE_RESULT")
             for result in ("failure", "cancelled", "skipped", "")
         ),
     ],
@@ -51,9 +51,7 @@ def test_validation_aggregation_rejects_incomplete_required_stages(tmp_path: Pat
         **os.environ,
         "ADMISSION_RESULT": "success",
         "LIGHTWEIGHT": "false",
-        **dict.fromkeys(
-            ("FIXTURES_RESULT", "CORE_RESULT", "BROWSER_RESULT", "PACKAGE_RESULT", "WORKFLOW_LINT_RESULT"), "success"
-        ),
+        **dict.fromkeys(("FIXTURES_RESULT", "CORE_RESULT", "BROWSER_RESULT", "PACKAGE_RESULT"), "success"),
     }
     if stage:
         env[stage] = result
@@ -78,9 +76,7 @@ def test_validation_aggregation_accepts_only_verified_lightweight_runs(
         **os.environ,
         "ADMISSION_RESULT": "success",
         "LIGHTWEIGHT": "true",
-        **dict.fromkeys(
-            ("FIXTURES_RESULT", "CORE_RESULT", "BROWSER_RESULT", "PACKAGE_RESULT", "WORKFLOW_LINT_RESULT"), "skipped"
-        ),
+        **dict.fromkeys(("FIXTURES_RESULT", "CORE_RESULT", "BROWSER_RESULT", "PACKAGE_RESULT"), "skipped"),
     }
     if stage:
         env[stage] = result
@@ -90,12 +86,12 @@ def test_validation_aggregation_accepts_only_verified_lightweight_runs(
     assert (run.returncode == 0) is accepted, run.stdout + run.stderr
 
 
-def test_lightweight_validation_skips_workflow_lint_with_the_build() -> None:
+def test_validation_does_not_include_removed_workflow_lint() -> None:
     workflow = load_yaml(_REPO / ".github/workflows/validate.yml")
     assert isinstance(workflow, dict)
     jobs = workflow["jobs"]
 
-    assert jobs["workflow-lint"].get("if") == jobs["build"]["if"]
+    assert "workflow-lint" not in jobs
 
 
 @pytest.mark.parametrize(
