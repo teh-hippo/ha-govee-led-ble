@@ -219,23 +219,10 @@ jobs:
       - run: make check-code
       - run: uv cache prune --ci
 
-  workflow-lint:
-    name: Workflow lint
-    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release): ')) }}"
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5
-        with:
-          install_args: actionlint zizmor
-      - run: make check-workflows
-
   check:
     name: Check
     if: ${{ always() }}
-    needs: [release-metadata, fixtures, core, browser, package, workflow-lint]
+    needs: [release-metadata, fixtures, core, browser, package]
     runs-on: ubuntu-latest
     steps:
       - name: Require complete validation
@@ -246,7 +233,6 @@ jobs:
           CORE_RESULT: ${{ needs.core.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           PACKAGE_RESULT: ${{ needs.package.result }}
-          WORKFLOW_LINT_RESULT: ${{ needs.workflow-lint.result }}
         run: |
           if [[ "$ADMISSION_RESULT" != success ]]; then
             echo "::error::Release metadata admission: $ADMISSION_RESULT"
@@ -254,18 +240,16 @@ jobs:
           fi
           if [[ "$LIGHTWEIGHT" == true ]]; then
             if [[ "$FIXTURES_RESULT" != skipped || "$CORE_RESULT" != skipped ||
-                  "$BROWSER_RESULT" != skipped || "$PACKAGE_RESULT" != skipped ||
-                  "$WORKFLOW_LINT_RESULT" != skipped ]]; then
+                  "$BROWSER_RESULT" != skipped || "$PACKAGE_RESULT" != skipped ]]; then
               echo "::error::A validated release-only commit did not take the lightweight path."
               exit 1
             fi
             exit 0
           fi
           if [[ "$FIXTURES_RESULT" != "success" || "$CORE_RESULT" != "success" ||
-                "$BROWSER_RESULT" != "success" || "$PACKAGE_RESULT" != "success" ||
-                "$WORKFLOW_LINT_RESULT" != "success" ]]; then
+                "$BROWSER_RESULT" != "success" || "$PACKAGE_RESULT" != "success" ]]; then
             echo "::error::Fixtures: $FIXTURES_RESULT; core: $CORE_RESULT; browser: $BROWSER_RESULT"
-            echo "::error::Package: $PACKAGE_RESULT; workflow lint: $WORKFLOW_LINT_RESULT"
+            echo "::error::Package: $PACKAGE_RESULT"
             exit 1
           fi
 

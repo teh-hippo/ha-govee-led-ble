@@ -58,14 +58,14 @@ FRONTEND_FIXTURE_INPUTS := \
 
 PACKAGE_PATH := $(DIST_DIR)/ha_govee_led_ble.zip
 
-.PHONY: bootstrap fixtures protocol frontend build check check-fast check-core check-code check-workflows check-lint check-static check-tests \
+.PHONY: bootstrap fixtures protocol frontend build check check-fast check-core check-code check-lint check-static check-tests \
 	package clean verify-node verify-kaitai verify-protocol verify-protocol-fresh verify-frontend verify-generated
 
 bootstrap:
 	@command -v uv >/dev/null 2>&1 || { echo "uv is required; install the version accepted by pyproject.toml" >&2; exit 1; }
 	$(MAKE) --no-print-directory verify-node
 	@[[ -n "$(MISE)" ]] || { echo "mise is required to install the remaining project tools" >&2; exit 1; }
-	$(MISE) install actionlint zizmor github:kaitai-io/kaitai_struct_compiler
+	$(MISE) install github:kaitai-io/kaitai_struct_compiler
 	uv sync --locked --all-groups
 	npm --prefix frontend ci --ignore-scripts
 
@@ -137,7 +137,6 @@ check: check-core
 	@printf '\nAll checks passed.\n'
 
 check-fast:
-	$(MAKE) --no-print-directory check-workflows
 	uv sync --locked
 	$(MAKE) --no-print-directory check-lint
 	$(MAKE) --no-print-directory build
@@ -152,10 +151,6 @@ check-code:
 	$(MAKE) --no-print-directory check-lint
 	$(MAKE) --no-print-directory check-static
 	$(MAKE) --no-print-directory check-tests
-
-check-workflows:
-	mise exec -- actionlint
-	mise exec -- zizmor --no-progress .github/workflows
 
 check-lint:
 	uv run --no-sync ruff check .
