@@ -9,6 +9,7 @@ Record the checkout SHA privately with the requested operation and known SKU, Pa
 Include that revision in the report only when the result is revision-specific or needs a reproducible pin.
 Check for exact-SKU reports and read the confirmation thread when available, including the latest owner retest.
 Separate what worked, what failed and what was missing on each reported version.
+A later broad confirmation can establish that the expanded build works on that model, but does not confirm every feature or resolve a specific failure without evidence for that operation.
 Use the exact-SKU brief in the maintainer-provided evidence workspace when available; the index, captures, profile and active callers are other entry points.
 If private evidence is unavailable, use available public evidence and record the resulting limits.
 Keep private references in private notes; describe behaviour in original wording in public material.
@@ -61,9 +62,19 @@ Generated output is non-authoritative until the Kaitai input is fresh and the ig
 Public reachability records whether another reviewer can inspect the source, not whether a software operation is reachable.
 
 For public reachability, inspect the offered Home Assistant entities, services, Studio actions and other applicable public entry points.
-Record both absent routes and routes blocked before execution as evidence of missing supported behaviour; do not invent a terminal handoff where no route exists.
+Record absent routes and routes blocked before execution without assuming that the operation is supported; do not invent a terminal handoff where no route exists.
 When a route exists, trace it through admission and name its last proven terminal handoff.
 Public availability of a control or successful handoff to a writer does not prove acknowledgement, physical acceptance or independent readback.
+
+## Establish device-side capability
+
+Identify where the operation runs and what BLE actually carries.
+A vendor-app feature or a cloud or LAN control does not by itself establish an equivalent device-side BLE operation.
+For example, distinguish onboard music modes from phone or host audio processing, which is a [repository non-goal](../../CONTRIBUTING.md#repository-non-goals) even if the results are sent over BLE.
+If the execution path is unknown, leave the capability unchecked.
+
+For geometry, compare addressable regions and coverage on the same transport and revision.
+A different transport's count alone does not establish missing BLE groups, even if the values carry the same label.
 
 ## Establish and report the result
 
@@ -75,6 +86,9 @@ Public availability of a control or successful handoff to a writer does not prov
   A diagnostic or cached value does not invalidate an independently declared and owner-confirmed product fact.
 - **Disposition:** confirmed match, defect, gap, conflict, policy/non-goal or unchecked.
   A defect needs an established contract and a demonstrated divergence in the same context.
+  Missing support requires evidence of an in-scope device-side operation on the exact SKU and no usable integration route.
+  A missing feature-level owner retest is not itself a finding and does not invalidate a model's Supported status.
+  An offered control that rejects valid requests even when its prerequisites are met can be a software defect; that does not establish that the hardware supports the requested operation.
   Software proof can establish a software defect; it does not qualify physical behaviour.
   A standalone audit does not require live execution; physical qualification belongs to the [release-candidate runbook](../../docs/release-candidates.md).
   An internal evidence marker or speculative parser location records uncertainty at that boundary; it is not itself a user-visible finding.

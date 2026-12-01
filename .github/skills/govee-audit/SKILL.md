@@ -22,6 +22,7 @@ Use the [shared evidence method](../govee-shared.md).
    Distinguish software reachability from acknowledgement, physical acceptance and readback.
    Distinguish justified product facts and codecs from SKU-dependent decisions in shared execution, including indirect capability coupling.
    Distinguish KSY field layout from valid product values, and exact-SKU evidence from shared-codec inference.
+   Apply the [capability evidence checks](../govee-shared.md#establish-device-side-capability) before claiming missing support or a geometry conflict.
    Treat generated output only as a mirror: verify its freshness with `make verify-protocol-fresh` before relying on it, and retain Kaitai or the attributable capture/observation as the underlying authority.
    Before confirming a defect, follow the active guard or owner, including any replacement path, and show why it does not uphold the contract.
    Leave behaviour unchecked when that path cannot be established.
@@ -35,6 +36,7 @@ Use the [shared evidence method](../govee-shared.md).
    Every finding must trace to a ledger row with matching operation, SKU, complete revision provenance, inspected public entry points and route result, authority class, freshness result and disposition.
    Require a terminal handoff only when a route exists.
    Remove unledgered claims and mark unreconciled revision, route or generated-output claims unchecked rather than inferring a finding.
+   Before reporting a finding, test the strongest alternative explanation against the latest relevant owner result and active route or guard.
    Lead with a positive pass when the requested scope is established and there are no findings.
    If a material software path remains unchecked, name it and the missing evidence rather than passing the whole scope.
    If there are findings, present them in a Markdown table with coloured severity glyphs: `🔴 High`, `🟠 Medium` and `🟡 Low`.
