@@ -2839,6 +2839,79 @@ async def test_ambiguous_bulb_readback_never_repaints_white_as_rgb_during_rollba
     assert not state["packets"]
 
 
+@pytest.mark.parametrize("physical", ["H7029"], indirect=True)
+@pytest.mark.parametrize("cached_count", [8, 16])
+async def test_colour_recovery_qualifies_reconnect_before_preparing_static_write(physical, monkeypatch, cached_count):
+    coordinator, state = physical
+    previous_client = coordinator._client
+    previous_token = coordinator._notification_token
+    coordinator.pact_type = coordinator.pact_code = 1
+    coordinator._resolve_device_profile()
+    coordinator._apply_configured_strings(cached_count)
+    coordinator._configured_strings_confirmed = True
+    coordinator._bootstrap_geometry_used_token = previous_token
+    coordinator._pact_identity.marker_pact = (1, 1)
+    coordinator._pact_identity.marker_seen = True
+    coordinator._observe_pact(1, 1)
+    prior = PriorControlState(
+        mode="colour",
+        is_on=True,
+        brightness_pct=state["brightness"],
+        rgb_color=state["colours"][0],
+        static_rgb_known=True,
+        segment_colors=tuple(state["colours"] * 2),
+        segment_brightness=tuple(state["relative"] * 2),
+        segment_kelvin=(0,) * 16,
+    )
+    previous_transmit = previous_client.write_gatt_char.side_effect
+    packets: list[bytes] = []
+
+    async def transmit(characteristic, packet, **kwargs):
+        packets.append(packet)
+        if packet[:2] == b"\xaa\x0f":
+            coordinator._notify_callback(None, reply(0x0F, [16]))
+            return
+        await previous_transmit(characteristic, packet, **kwargs)
+
+    next_client = MagicMock(
+        is_connected=True,
+        write_gatt_char=AsyncMock(side_effect=transmit),
+        disconnect=AsyncMock(),
+    )
+    next_client.disconnect.side_effect = lambda: setattr(next_client, "is_connected", False)
+
+    async def confirm(client):
+        assert client is coordinator._client
+        coordinator._pact_identity.marker_pact = (1, 1)
+        coordinator._pact_identity.marker_seen = True
+        assert coordinator._observe_pact(1, 1)
+
+    async def connect():
+        if coordinator._client is None:
+            coordinator._client = next_client
+            coordinator._notification_token = object()
+            coordinator._notify_started_monotonic = time.monotonic()
+            coordinator._bootstrap_geometry_pacts = {(1, 1)}
+            await confirm(next_client)
+        return coordinator._client
+
+    async def restore(_state, *, prepared_colour, **_kwargs):
+        assert prepared_colour is not None
+        prepared_colour.check(coordinator)
+        await coordinator.send_command(build_power(True, coordinator.model))
+        return True
+
+    monkeypatch.setattr(coordinator, "_async_confirm_pact", confirm)
+    monkeypatch.setattr(coordinator, "_ensure_connected", AsyncMock(side_effect=connect))
+    monkeypatch.setattr(coordinator, "_async_restore_effect_control_state", restore)
+
+    assert await coordinator.async_restore_effect_control_state(prior, overwritten_diy_code=None)
+    assert coordinator._client is next_client
+    assert any(packet == build_power(True, coordinator.model) for packet in packets)
+    assert any(packet[:2] == b"\xaa\x0f" for packet in packets)
+    assert coordinator._mask_transaction is None
+
+
 @pytest.mark.parametrize("physical", ["H7020"], indirect=True)
 @pytest.mark.parametrize("failure", ["ambiguous", "missing_geometry", "missing_count"])
 async def test_prior_off_cleanup_does_not_require_static_recovery(physical, monkeypatch, failure):

@@ -1197,39 +1197,53 @@ class _RecoveryMixin(_CoordinatorBase):
             if target.mode == "colour" and get_profile(self.model).static_identity_fields:
                 await self._as_coordinator.async_prepare_identity_gated_control()
             inherited = transition.static_recovery if transition is not None else None
-            prepared = (
+            prepared_candidate = (
                 state
                 if isinstance(state, PreparedStaticRecovery)
                 else inherited
                 if inherited is not None and inherited.captured == target
                 else self._prepare_static_colour(target)
             )
-            if prepared is not None:
-                prepared.check(self)
-            elif target.mode == "colour":
-                if target.video_restore_controls:
-                    await self._restore_video_controls(target)
-                if not target.is_on:
-                    await self.send_command(build_power(False, self.model), state_values={"is_on": False})
-                    await self.refresh_state(RefreshRequest(on=False))
-                return False
-            attempts = self.control_write_attempts
-            snapshot = self._pre_mode_snapshot
-            restored = False
-            try:
-                restored = await self._async_restore_prior_control_state(
-                    target, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared
-                ) and (transition is None or transition.current())
-                return restored
-            finally:
-                if (
-                    prepared is not None
-                    and self.control_write_attempts != attempts
-                    and self._pre_mode_snapshot is snapshot
-                    and prepared.generation == self._profile_generation
-                    and (prepared.subscription is None or prepared.subscription is self._notification_token)
-                ):
-                    self._incomplete_static_exit = None if restored else prepared.state
+            geometry_transaction = (
+                target.is_on
+                and target.mode == "colour"
+                and (prepared_candidate is not None or self._static_recovery_geometry_matches(target))
+            )
+            with self._reserve_geometry_read() if geometry_transaction else nullcontext():
+                async with self.async_mask_transaction() if geometry_transaction else nullcontext():
+                    prepared = (
+                        state
+                        if isinstance(state, PreparedStaticRecovery)
+                        else inherited
+                        if inherited is not None and inherited.captured == target
+                        else self._prepare_static_colour(target)
+                    )
+                    if prepared is not None:
+                        prepared.check(self)
+                    elif target.mode == "colour":
+                        if target.video_restore_controls:
+                            await self._restore_video_controls(target)
+                        if not target.is_on:
+                            await self.send_command(build_power(False, self.model), state_values={"is_on": False})
+                            await self.refresh_state(RefreshRequest(on=False))
+                        return False
+                    attempts = self.control_write_attempts
+                    snapshot = self._pre_mode_snapshot
+                    restored = False
+                    try:
+                        restored = await self._async_restore_prior_control_state(
+                            target, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared
+                        ) and (transition is None or transition.current())
+                        return restored
+                    finally:
+                        if (
+                            prepared is not None
+                            and self.control_write_attempts != attempts
+                            and self._pre_mode_snapshot is snapshot
+                            and prepared.generation == self._profile_generation
+                            and (prepared.subscription is None or prepared.subscription is self._notification_token)
+                        ):
+                            self._incomplete_static_exit = None if restored else prepared.state
 
     async def _async_restore_prior_control_state(
         self,
@@ -1334,14 +1348,12 @@ class _RecoveryMixin(_CoordinatorBase):
             return await self._async_restore_effect_control_state(
                 state, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared_colour
             )
-        with self._reserve_geometry_read():
-            async with self.async_mask_transaction() if state.mode == "colour" else nullcontext():
-                result = await self._async_restore_effect_control_state(
-                    state, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared_colour
-                )
-                if result and self._pre_mode_snapshot is state:
-                    self._pre_mode_profile = self.profile
-                return result
+        result = await self._async_restore_effect_control_state(
+            state, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared_colour
+        )
+        if result and self._pre_mode_snapshot is state:
+            self._pre_mode_profile = self.profile
+        return result
 
     async def _async_restore_effect_control_state(
         self,
@@ -1409,9 +1421,20 @@ class _RecoveryMixin(_CoordinatorBase):
                 transition.powering_off = True
 
         try:
-            appearance_restored = await self._async_restore_effect_appearance(
-                replace(state, is_on=True), overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared_colour
-            )
+            with self._reserve_geometry_read() if prepared_colour is not None else nullcontext():
+                async with self.async_mask_transaction() if prepared_colour is not None else nullcontext():
+                    if prepared_colour is not None and (
+                        prepared_colour.subscription is not self._notification_token
+                        or prepared_colour.generation != self._profile_generation
+                    ):
+                        prepared_colour = self._prepare_static_colour(state)
+                        if prepared_colour is None:
+                            raise self._static_recovery_error()
+                    appearance_restored = await self._async_restore_effect_appearance(
+                        replace(state, is_on=True),
+                        overwritten_diy_code=overwritten_diy_code,
+                        prepared_colour=prepared_colour,
+                    )
         except BaseException:
             if self.is_on or self.control_write_attempts != attempts:
                 try:
@@ -2027,6 +2050,26 @@ class _RecoveryMixin(_CoordinatorBase):
             subscription=self._notification_token,
             native_writes=native_writes,
         )
+
+    def _static_recovery_geometry_matches(self, state: PriorControlState) -> bool:
+        if (
+            not self.profile.supports_segments
+            or not self.profile.configured_string_counts
+            or state.segment_colors is None
+            or state.segment_brightness is None
+            and self.profile.supports_segment_brightness
+        ):
+            return False
+        segment_count = len(state.segment_colors)
+        valid_counts = {count * self.profile.bulbs_per_string for count in self.profile.configured_string_counts}
+        if segment_count not in valid_counts:
+            return False
+        profile = replace(
+            self.profile,
+            segment_count=segment_count,
+            physical_ic_count=segment_count,
+        )
+        return static_segment_kelvin(state, profile) is not None
 
     def _prepare_segmented_colour(
         self,
