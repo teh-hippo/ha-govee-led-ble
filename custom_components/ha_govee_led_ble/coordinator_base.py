@@ -248,6 +248,7 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
     if TYPE_CHECKING:
         _bootstrap_geometry_used_token: object | None
         _bootstrap_geometry_ambiguous_token: object | None
+        _mask_transaction: tuple[asyncio.Task[Any] | None, object, int] | None
 
         def _reserve_geometry_read(self) -> AbstractContextManager[None]: ...
         def _geometry_read_reserved(self) -> bool: ...
@@ -616,6 +617,8 @@ async def async_prepare_effect_profile(
     async with async_control_intent(coordinator, intent):
         async with coordinator._lock:
             with _reserve_geometry_read(coordinator):
+                reservation_client = coordinator._client
+                reservation_token = coordinator._notification_token
                 token = coordinator._notification_token
                 if (
                     get_profile(coordinator.model).requires_marker_pact_confirmation
@@ -664,6 +667,12 @@ async def async_prepare_effect_profile(
                         raise ValueError("Cannot confirm configured bulb layout; refresh and retry")
                     if scene is not None and geometry_required:
                         configured_geometry_required = bool(native_scene_uses_geometry(scene, coordinator.profile))
+                    if reservation_client is not None and reservation_token is not coordinator._notification_token:
+                        coordinator._mask_transaction = (
+                            asyncio.current_task(),
+                            coordinator._notification_token,
+                            coordinator._profile_generation,
+                        )
             if effect_identity_pending:
                 await coordinator._async_require_identity(client, effect_fields, ready=effect_identity_ready)
             elif coordinator._authorization_profile().basic_controls_only:

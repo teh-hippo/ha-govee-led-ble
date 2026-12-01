@@ -991,12 +991,10 @@ class GoveeBLECoordinator(
             return lambda: None
         if self._tracks_pact_identity:
             self._refresh_pact_advertisements()
-        if self._geometry_read_reserved():
-            token = self._notification_token
-            if token is not None and self._bootstrap_geometry_used_token is not token and self._client is not None:
-                await self._async_confirm_pact(self._client)
         async with async_control_intent(self, ControlIntent.BACKGROUND):
             async with self._lock:
+                if self._geometry_read_reserved() and self._client is not None:
+                    await self._async_confirm_pact(self._client)
                 if (
                     get_profile(self.model).requires_marker_pact_confirmation
                     and self._notification_token is not None
@@ -4837,7 +4835,6 @@ class GoveeBLECoordinator(
                         basic_only_poll = (
                             not expectations
                             and self._authorization_profile().basic_controls_only
-                            and same_control_profile(profile, self.profile)
                             and all(
                                 self._domain_revisions.get(domain, 0) > baseline
                                 for domain, baseline in domain_baselines.items()
@@ -4851,6 +4848,11 @@ class GoveeBLECoordinator(
                             and self._client is client
                             and client.is_connected
                             and self._notification_token is subscription
+                            and all(
+                                domain in self.profile.read_domains
+                                for domain in domain_baselines
+                                if self._domain_revisions.get(domain, 0) > domain_baselines[domain]
+                            )
                         )
                         return (
                             self._retain_verified_selector(expectations, generation, subscription)

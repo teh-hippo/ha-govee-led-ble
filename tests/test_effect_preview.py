@@ -166,6 +166,7 @@ def _coordinator(*, model: str = "H617A", readable: bool = False) -> SimpleNames
         _mode_transition=None,
         writes=[],
         async_update_listeners=MagicMock(),
+        _client=None,
         _profile_generation=0,
         _notification_token=object(),
         _planned_release_generation=0,

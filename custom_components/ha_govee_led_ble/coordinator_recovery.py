@@ -1334,10 +1334,14 @@ class _RecoveryMixin(_CoordinatorBase):
             return await self._async_restore_effect_control_state(
                 state, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared_colour
             )
-        async with self.async_mask_transaction() if state.mode == "colour" else nullcontext():
-            return await self._async_restore_effect_control_state(
-                state, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared_colour
-            )
+        with self._reserve_geometry_read():
+            async with self.async_mask_transaction() if state.mode == "colour" else nullcontext():
+                result = await self._async_restore_effect_control_state(
+                    state, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared_colour
+                )
+                if result and self._pre_mode_snapshot is state:
+                    self._pre_mode_profile = self.profile
+                return result
 
     async def _async_restore_effect_control_state(
         self,
