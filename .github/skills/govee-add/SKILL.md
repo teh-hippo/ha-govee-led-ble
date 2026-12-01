@@ -1,7 +1,7 @@
 ---
 name: govee-add
 description: >-
-  Add complete Experimental support for an exact Govee BLE SKU and ship a candidate for owner testing.
+  Add complete Experimental support for an exact Govee BLE SKU and prepare it for owner testing.
 license: MIT
 ---
 
@@ -20,5 +20,6 @@ Use the [shared evidence method](../govee-shared.md).
 4. Run `govee-audit` against the result.
    Resolve coupled findings; a fresh audit that checks implementation correctness can also satisfy independent acceptance review.
 5. Follow [change acceptance](../../../CONTRIBUTING.md#change-and-test-design), open a PR referencing the request and merge using the documented rebase-only policy.
-   Invoke `govee-rc` after merge to publish and verify the candidate, classify affected issues and prepare their approved replies.
+   Stop after the merge and exact-master validation unless the operator separately invokes `govee-rc` for publication.
+   Merging model support does not authorise an RC or any public issue action.
 6. Keep the request open for owner confirmation of the exact revision, controls tested, visible results and untested areas.

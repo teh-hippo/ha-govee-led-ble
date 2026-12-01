@@ -20,6 +20,8 @@ Use the [shared evidence method](../govee-shared.md).
    Run a focused `govee-audit` on the affected operation and equivalent callers.  Resolve downstream blockers on that path; report separate symptoms still open.
 3. Follow [change acceptance](../../../CONTRIBUTING.md#change-and-test-design).
    Merge the fix to validated `master`.
-   Invoke `govee-rc` after merge to publish and verify the candidate, classify affected issues and prepare their approved replies.
+   Stop after the merge and exact-master validation unless the operator separately invokes `govee-rc` for publication.
+   Merging a fix does not authorise an RC or any public issue action.
    An [approved PR candidate](../../../docs/release-publication.md#building-an-optional-pr-candidate) remains available for pre-merge hardware testing.
-4. Keep the report open when hardware confirmation is still needed; close it only through the verified classification in `govee-rc`.
+4. Keep the report open when hardware confirmation is still needed.
+   Close it only through a separately invoked and approved resolution workflow after a candidate has actually shipped.

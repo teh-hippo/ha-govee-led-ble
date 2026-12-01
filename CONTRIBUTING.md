@@ -350,6 +350,7 @@ Python Semantic Release owns versions, release commits, tags and notes from Conv
 | Stable | Operator runs `gh workflow run release.yml --ref master` on current validated `master`. |
 
 Manual `Release` defaults to stable; select `release_type=rc` for candidates.
+`govee-rc` is manually invoked only and is never chained from `govee-add`, `govee-fix`, a merge or exact-master validation.
 Use [major-version selection](docs/release-publication.md#intentionally-starting-a-major-version) for explicit major releases.
 
 Publication requires successful validation of exact current master.
