@@ -153,6 +153,9 @@
     "source_limit": {
       "message": "Only {maximum} areas can be selected at once. Turn another area off first."
     },
+    "source_brightness_unsupported": {
+      "message": "{source} has no brightness control; change its colour instead."
+    },
     "identity_not_ready": {
       "message": "The device's Bluetooth identity is not confirmed. Wait for the connection to become ready and try again."
     },
