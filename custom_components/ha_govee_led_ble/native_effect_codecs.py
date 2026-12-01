@@ -363,8 +363,8 @@ def _decode_h1ab2_tree(tree: Any) -> NativeEffect:
 def _decode_h6093_tree(tree: Any) -> NativeEffect:
     from .protocol_core import serialize_native_body
 
-    if tree.kind != H6093Projector.UploadKind.diy:
-        raise ValueError("Projector scene upload requires catalogue identity")
+    if tree.kind != H6093Projector.UploadKind.layered_effect:
+        raise ValueError("Projector upload does not carry layered effect content")
     return decode_projector(b"\x48" + serialize_native_body(tree.body))
 
 
@@ -455,11 +455,7 @@ def _validate_h6093_tree(tree: Any, profile: ModelProfile) -> None:
 
     from kaitaistruct import KaitaiStream
 
-    if tree.kind not in (
-        H6093Projector.UploadKind.scene,
-        H6093Projector.UploadKind.diy,
-        H6093Projector.UploadKind.appearance,
-    ):
+    if tree.kind not in (H6093Projector.UploadKind.layered_effect, H6093Projector.UploadKind.appearance):
         raise ValueError("Unknown projector upload command")
     if tree.kind == H6093Projector.UploadKind.appearance:
         from .projector_protocol import decode_appearance
@@ -734,14 +730,14 @@ NATIVE_EFFECT_CODECS: tuple[NativeEffectCodec, ...] = (
         routes=(
             NativeUploadRoute(
                 NativeEffectCarrier.A3,
-                int(H6093Projector.UploadKind.diy),
+                int(H6093Projector.UploadKind.layered_effect),
                 NativeUploadPurpose.CUSTOM,
                 H6093Projector.Upload,
                 frozenset({H6093_FAMILY}),
             ),
             NativeUploadRoute(
                 NativeEffectCarrier.A3,
-                int(H6093Projector.UploadKind.scene),
+                int(H6093Projector.UploadKind.layered_effect),
                 NativeUploadPurpose.SCENE,
                 H6093Projector.Upload,
                 frozenset({H6093_FAMILY}),

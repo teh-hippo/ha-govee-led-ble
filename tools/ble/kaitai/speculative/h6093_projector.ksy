@@ -8,18 +8,20 @@ doc: |
   SPECULATIVE: exact-model projector formats have different evidence strength
   by operation and revision.
   Catalogue bodies carry marker 48 followed by length-delimited layers.
-  Native scene uploads omit that marker and use subtype 05; authored DIY uses
-  subtype 58 and selector FE. Ordinary projector appearance uses subtype 0C
-  followed by mode 0C. Pact 1/1 carries one palette; Pact 1/2 and 2/1 insert a
+  Catalogue scene and authored DIY uploads both omit that marker and use
+  subtype 58 with a positive A3 58 verdict before activation.  Scenes then
+  select their catalogue code through mode 04; authored DIY selects FE.
+  Subtype 05 belongs to online-music scene playback and is not an ordinary
+  scene route.  Ordinary projector appearance uses subtype 0C followed by
+  mode 0C. Pact 1/1 carries one palette; Pact 1/2 and 2/1 insert a
   palette-control selector and can address the coarse and fine patterns separately.
   Unknown trailing bytes are retained.  On Pact 2/1, firmware 1.00.16 and
   hardware 3.03.02, the owner confirmed ordinary projector appearance at
-  2000 K and 9000 K and independently observed basic readback.  Scene upload
-  remains disputed on that revision: the owner observed no ACK and no
-  activation.  Current runtime progresses the scene selector without waiting
-  for that unreported ACK as an owner-retest candidate; it does not establish
-  that other revisions are ACK-less.  Pacts 1/1 and 1/2, authored DIY rendering and
-  later-revision independent appearance readback remain unqualified.
+  2000 K and 9000 K and independently observed basic readback.  The same
+  revision accepted mode 04 catalogue selectors after subtype 05 uploads
+  without rendering them; subtype 58 scene rendering remains unqualified.
+  Pacts 1/1 and 1/2, authored DIY rendering and later-revision independent
+  appearance readback remain unqualified.
   Pattern 04 selects colour flow, independently of physical aurora movement.
 seq:
   - id: marker
@@ -45,9 +47,8 @@ enums:
     6: local_sound_enabled
     7: dreamview_laser
   upload_kind:
-    0x05: scene
     0x0c: appearance
-    0x58: diy
+    0x58: layered_effect
   catalogue_family:
     712: projector
   palette_control:
@@ -208,8 +209,7 @@ types:
         type:
           switch-on: kind
           cases:
-            'upload_kind::scene': effect_body
-            'upload_kind::diy': effect_body
+            'upload_kind::layered_effect': effect_body
   effect_body:
     seq:
       - id: num_layers
