@@ -36,7 +36,7 @@ Download build-only artefacts with `gh run download <run id>`.
 Existing published tags remain unchanged.
 Marketplace includes both master and PR candidates when prerelease updates are enabled; this numbering rule does not provide separate update channels.
 
-The pinned [shared prerelease workflow](https://github.com/teh-hippo/common-repo-configs) verifies branch membership and stamps the packaged manifest.
+The prerelease workflow verifies branch membership, installs the repository-pinned Kaitai compiler and stamps the packaged manifest.
 Use the public tag for installation and metadata's source SHA and packaging version for runtime verification.
 Source versions remain unchanged.
 Publish a new candidate for later fixes.

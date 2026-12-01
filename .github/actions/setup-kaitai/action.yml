@@ -1,0 +1,21 @@
+name: Install Kaitai Struct compiler
+description: Install the repository-pinned Kaitai compiler from its official Debian package.
+
+runs:
+  using: composite
+  steps:
+    - name: Install Kaitai Struct compiler
+      shell: bash
+      run: |
+        set -euo pipefail
+        version="$(<"$GITHUB_WORKSPACE/.kaitai-version")"
+        package="kaitai-struct-compiler_${version}_all.deb"
+        checksum="$(<"$GITHUB_WORKSPACE/.kaitai-debian-sha256")"
+        path="$RUNNER_TEMP/$package"
+        curl --fail --location --silent --show-error --retry 3 --retry-all-errors \
+          "https://github.com/kaitai-io/kaitai_struct_compiler/releases/download/$version/$package" \
+          --output "$path"
+        printf '%s  %s\n' "$checksum" "$path" | sha256sum --check --strict -
+        sudo apt-get install --yes "$path"
+        rm -f "$path"
+        make verify-kaitai

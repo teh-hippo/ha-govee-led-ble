@@ -28,9 +28,7 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version-file: .python-version
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5
-        with:
-          install_args: github:kaitai-io/kaitai_struct_compiler
+      - uses: ./.github/actions/setup-kaitai
       - run: uv sync --locked
       - run: make protocol
       - run: uv run --no-sync python tools/ble/refresh_scene_catalogues.py

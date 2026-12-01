@@ -18,7 +18,7 @@ _REPO = Path(__file__).parents[1]
 _BUILD_FILES = (
     "Makefile",
     ".node-version",
-    "mise.toml",
+    ".kaitai-version",
     "scripts/generate-frontend.sh",
     "scripts/generate-kaitai.sh",
     "scripts/check_kaitai_generated_protocol.py",
@@ -225,14 +225,6 @@ if os.environ.get("FAKE_GATE_FAILURE") == "ruff" and "ruff" in args:
     raise SystemExit(1)
 """,
     )
-    _executable(
-        bin_dir / "mise",
-        """#!/usr/bin/env bash
-set -euo pipefail
-[[ "$*" == "exec -- actionlint" || "$*" == "exec -- zizmor --no-progress .github/workflows" ]]
-""",
-    )
-
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}:{env['PATH']}"
     return root, env
@@ -356,6 +348,18 @@ def test_build_is_incremental_and_rebuilds_missing_outputs(build_repo: tuple[Pat
         contract.write_text("# Changed catalogue contract\n", encoding="utf-8")
         _make(root, env, "frontend")
         assert manifest.stat().st_mtime_ns > manifest_mtime, filename
+
+
+def test_verify_kaitai_rejects_the_wrong_compiler_version(build_repo: tuple[Path, dict[str, str]]) -> None:
+    root, env = build_repo
+    compiler = root / "test-bin/kaitai-struct-compiler"
+
+    _make(root, env, "verify-kaitai")
+    compiler.write_text("#!/usr/bin/env bash\nprintf 'kaitai-struct-compiler 0.10\\n'\n", encoding="utf-8")
+
+    result = _make_fails(root, env, "verify-kaitai")
+    assert "0.11 is required" in result.stderr
+    assert "found: kaitai-struct-compiler 0.10" in result.stderr
 
 
 def test_protocol_build_tracks_and_generates_nested_roots(build_repo: tuple[Path, dict[str, str]]) -> None:

@@ -1,3 +1,0 @@
-[tools]
-# Official compiler used only to generate and verify committed Python protocol modules.
-"github:kaitai-io/kaitai_struct_compiler" = "0.11"
