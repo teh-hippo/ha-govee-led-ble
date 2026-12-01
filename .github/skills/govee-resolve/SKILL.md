@@ -12,15 +12,15 @@ Inspect the issue and release evidence first; open device evidence only if neede
 Treat invocation as approval for routine local implementation, generated output, git housekeeping, commits and validation.
 Obtain operator approval before pushing, releasing, publishing public comments or reactions, or changing issue state.
 One approval may cover an explicit named sequence of those public actions.
-After local validation, carry a completed resolution through PR publication, rebase-only merge to `master`, current-master validation and candidate release.
-Use [govee-rc](../govee-rc/SKILL.md) to verify the exact published candidate before resolving its issues.
-Stop without public mutation when a required check or publication fails.
+After local validation, carry a completed resolution through PR publication and rebase-only merge to `master`.
+A successful PR run with every required check passing is sufficient; do not wait for a later `master` run or publish an RC as part of resolution.
+Stop without public mutation when a required check or merge fails.
 
 - **Experimental model:** require owner confirmation of complete working support on its `confirmation_issue` thread.
   Update `SupportQuality.SUPPORTED`, the README row and dependent existing tests.
   Follow [change acceptance](../../../CONTRIBUTING.md#change-and-test-design).
-  After the promotion ships in a verified candidate, react to the confirming comment and close the issue.
-- **Bug:** confirm the fix is merged and shipped, and the maintainer or operator verifies it.
-  An open fix PR must merge and ship first.
+  After the promotion PR passes every required check and merges to `master`, react to the confirming comment and close the issue.
+- **Bug:** confirm the fix is merged, and the maintainer or operator verifies it.
+  A fix PR must pass every required check and merge to `master` first.
   Maintainer-verified bugs need no extra reporter confirmation, comment, reaction or proof.
 - **Partial confirmation or new problems:** report the remaining gap and stop for an operator decision.
