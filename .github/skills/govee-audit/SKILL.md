@@ -27,6 +27,7 @@ Use the [shared evidence method](../govee-shared.md).
    Apply the [capability evidence checks](../govee-shared.md#establish-device-side-capability) before claiming missing support or a geometry conflict.
    Treat generated output only as a mirror: verify its freshness with `make verify-protocol-fresh` before relying on it, and retain Kaitai or the attributable capture/observation as the underlying authority.
    Before confirming a defect, follow the active guard or owner, including any replacement path, and show why it does not uphold the contract.
+   For any profile requiring live-connection identity confirmation (`requires_pact_confirmation` or similar), verify which evidenced BLE source satisfies that prerequisite on the target revision; an unsatisfiable live gate on an offered control is a software defect, not a harmless guardrail.
    Leave behaviour unchecked when that path cannot be established.
 3. Check available prerequisites before running the smallest tests that exercise the contract and revision boundaries.
    Expand for shared callers or uncovered risks; a test need not name the SKU to be relevant.
