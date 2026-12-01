@@ -1205,10 +1205,6 @@ def ws_preview_subscribe(
     def forward(status: PreviewStatus) -> None:
         entry = hass.config_entries.async_get_entry(status.config_entry_id)
         if entry is None or not _studio_device_access(hass, connection, entry).can_read:
-            if unsubscribe is not None:
-                unsubscribe()
-            connection.subscriptions.pop(msg["id"], None)
-            connection.send_error(msg["id"], "unauthorized", "preview target is no longer permitted")
             return
         connection.send_event(msg["id"], status.to_dict())
 
@@ -1224,8 +1220,9 @@ def ws_preview_subscribe(
         _send_preview_error(hass, connection, msg, exc)
         return
     connection.send_result(msg["id"])
-    if latest := backend.preview.latest_status(msg["session_id"], connection):
+    for latest in backend.preview.latest_statuses(msg["session_id"], connection):
         forward(latest)
+    connection.send_event(msg["id"], {"snapshot_complete": True})
 
 
 @websocket_command({vol.Required("type"): WS_PREVIEW_HEALTH_SUBSCRIBE})

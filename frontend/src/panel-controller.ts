@@ -309,6 +309,7 @@ export class PanelController {
       rootEpoch === this.model.editorTransitionEpoch;
     await this.preview.cancel(previousDeviceId);
     if (!isCurrent()) return;
+    this.preview.deviceSelected(selectedDeviceId);
     if (api) {
       await this.subscribeSelectedDevice(api);
     }

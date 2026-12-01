@@ -632,6 +632,12 @@ export function decodePreviewStatus(value: unknown): PreviewStatus {
       "preview session ID",
       MAX_IDENTIFIER_LENGTH,
     ),
+    revision: integerValue(
+      status.revision,
+      "preview revision",
+      0,
+      MAX_SAFE_REVISION,
+    ),
     sequence: integerValue(
       status.sequence,
       "preview sequence",
@@ -705,6 +711,10 @@ export function decodePreviewStatus(value: unknown): PreviewStatus {
             ["set", "reset"],
             "preview default action",
           ),
+    storage_only:
+      status.storage_only === undefined
+        ? false
+        : booleanValue(status.storage_only, "preview storage-only status"),
   };
 }
 

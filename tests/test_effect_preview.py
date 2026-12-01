@@ -59,6 +59,7 @@ from custom_components.ha_govee_led_ble.effect_identity import EffectDeviceCache
 from custom_components.ha_govee_led_ble.effect_limits import MAX_EFFECT_NAME_LENGTH
 from custom_components.ha_govee_led_ble.effect_preview import (
     EffectPreviewManager,
+    PreviewCancellation,
     PreviewCancellationOutcome,
     PreviewError,
     PreviewHealthPhase,
@@ -517,10 +518,8 @@ async def test_worker_preflights_all_but_writes_only_newest_pending_request(
     await manager.async_wait_idle("entry-a")
 
     assert compiled_names == ["first", "second", "third"]
-    assert any(
-        event.sequence == 2 and event.phase is PreviewPhase.CANCELLED and event.error_code == "superseded"
-        for event in events
-    )
+    assert not any(event.sequence == 2 and event.phase is PreviewPhase.CANCELLED for event in events)
+    assert any(event.sequence == 3 and event.phase is PreviewPhase.CONFIRMED for event in events)
     await manager.async_shutdown()
 
 
@@ -616,6 +615,145 @@ async def test_session_ownership_is_enforced_without_rejecting_rapid_updates(
     await manager.async_shutdown()
 
 
+async def test_new_session_takes_over_live_without_releasing_recovery(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    manager, _cache = await _manager(hass, monkeypatch, _coordinator())
+    first_owner = SimpleNamespace(user=SimpleNamespace(id="user-a"))
+    second_owner = SimpleNamespace(user=SimpleNamespace(id="user-a"))
+    first_events: list[PreviewStatus] = []
+    second_events: list[PreviewStatus] = []
+    first_session = _open(manager, first_owner, first_events)
+    second_session = _open(manager, second_owner, second_events)
+
+    await manager.async_queue_snapshot(
+        session_id=first_session,
+        owner=first_owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=_item("first"),
+    )
+    await manager.async_wait_idle("entry-a")
+
+    await manager.async_queue_snapshot(
+        session_id=second_session,
+        owner=second_owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:01Z",
+        item=_item("second"),
+    )
+    await manager.async_wait_idle("entry-a")
+
+    recovery = manager._devices["entry-a"].recovery
+    assert recovery is not None and recovery.session_id == second_session
+
+    assert await manager.async_close_session(first_session, first_owner) == ()
+    recovery = manager._devices["entry-a"].recovery
+    assert recovery is not None and recovery.session_id == second_session
+    await manager.async_close_session(second_session, second_owner)
+    assert second_events[-1].session_id == second_session
+    assert second_events[-1].phase is PreviewPhase.CANCELLED
+    await manager.async_shutdown()
+
+
+async def test_different_user_takes_over_active_live_preview(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    manager, _cache = await _manager(hass, monkeypatch, _coordinator())
+    first_owner = SimpleNamespace(user=SimpleNamespace(id="user-a"))
+    second_owner = SimpleNamespace(user=SimpleNamespace(id="user-b"))
+    first_session = _open(manager, first_owner, [])
+    second_session = _open(manager, second_owner, [])
+
+    await manager.async_queue_snapshot(
+        session_id=first_session,
+        owner=first_owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=_item("first"),
+    )
+    await manager.async_wait_idle("entry-a")
+
+    acceptance = await manager.async_queue_snapshot(
+        session_id=second_session,
+        owner=second_owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:01Z",
+        item=_item("second"),
+    )
+    await manager.async_wait_idle("entry-a")
+
+    assert acceptance.accepted
+    recovery = manager._devices["entry-a"].recovery
+    assert recovery is not None and recovery.session_id == second_session
+    replay = await manager.async_queue_snapshot(
+        session_id=first_session,
+        owner=first_owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=_item("first"),
+    )
+    assert not replay.accepted
+    assert replay.reason == "superseded_by_newer_session"
+    assert await manager.async_close_session(first_session, first_owner) == ()
+    assert manager._devices["entry-a"].recovery is recovery
+    await manager.async_close_session(second_session, second_owner)
+    await manager.async_shutdown()
+
+
+async def test_different_user_takes_over_before_recovery_is_ready(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator = _coordinator()
+    preflight_started = asyncio.Event()
+    release_preflight = asyncio.Event()
+
+    async def blocking_preflight(*, timeout):
+        preflight_started.set()
+        await release_preflight.wait()
+
+    coordinator.async_preview_preflight.side_effect = blocking_preflight
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    first_owner = SimpleNamespace(user=SimpleNamespace(id="user-a"))
+    second_owner = SimpleNamespace(user=SimpleNamespace(id="user-b"))
+    first_session = _open(manager, first_owner, [])
+    second_session = _open(manager, second_owner, [])
+
+    await manager.async_queue_snapshot(
+        session_id=first_session,
+        owner=first_owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=_item("first"),
+    )
+    await preflight_started.wait()
+
+    acceptance = await manager.async_queue_snapshot(
+        session_id=second_session,
+        owner=second_owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:01Z",
+        item=_item("second"),
+    )
+    assert await manager.async_close_session(first_session, first_owner) == ()
+    release_preflight.set()
+    await manager.async_wait_idle("entry-a")
+    assert acceptance.accepted
+    recovery = manager._devices["entry-a"].recovery
+    assert recovery is not None and recovery.session_id == second_session
+    await manager.async_shutdown()
+
+
 async def test_channel_reattaches_for_same_user_and_expires_when_idle(
     hass: HomeAssistant,
     monkeypatch: pytest.MonkeyPatch,
@@ -655,6 +793,120 @@ async def test_channel_reattaches_for_same_user_and_expires_when_idle(
 
     with pytest.raises(PreviewSessionNotFoundError):
         manager.require_owner(session_id, replacement_connection)
+    await manager.async_shutdown()
+
+
+async def test_expired_channel_cannot_replay_foreground_cancelled_sequence(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator = _coordinator()
+    manager, _cache = await _manager(
+        hass,
+        monkeypatch,
+        coordinator,
+        channel_idle_timeout=0.01,
+    )
+    owner = object()
+    session_id = manager.open_session(owner=owner)
+    unsubscribe = manager.subscribe(
+        session_id=session_id,
+        owner=owner,
+        subscription_id=object(),
+        listener=lambda _status: None,
+    )
+    item = _item("expired replay")
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=item,
+    )
+    await manager.async_wait_idle("entry-a")
+    writes = coordinator.async_preview_write.await_count
+    await manager.async_supersede_device("entry-a")
+    unsubscribe()
+    await asyncio.sleep(0.02)
+    assert session_id not in manager._sessions
+
+    replay = await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=item,
+    )
+
+    assert not replay.accepted
+    assert replay.reason == "superseded_by_foreground"
+    assert coordinator.async_preview_write.await_count == writes
+    await manager.async_shutdown()
+
+
+async def test_expiry_keeps_a_listener_that_reconnects_during_restore(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator = _coordinator()
+    manager, _cache = await _manager(
+        hass,
+        monkeypatch,
+        coordinator,
+        channel_idle_timeout=0.01,
+    )
+    owner = object()
+    session_id = manager.open_session(owner=owner)
+    unsubscribe = manager.subscribe(
+        session_id=session_id,
+        owner=owner,
+        subscription_id=object(),
+        listener=lambda _status: None,
+    )
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=_item("expire"),
+    )
+    await manager.async_wait_idle("entry-a")
+    restore_started = asyncio.Event()
+    finish_restore = asyncio.Event()
+
+    async def restore(*_args, **_kwargs):
+        restore_started.set()
+        await finish_restore.wait()
+        return True
+
+    coordinator.async_restore_effect_control_state.side_effect = restore
+    unsubscribe()
+    await restore_started.wait()
+    events: list[PreviewStatus] = []
+    manager.subscribe(
+        session_id=session_id,
+        owner=owner,
+        subscription_id=object(),
+        listener=events.append,
+    )
+    finish_restore.set()
+    await asyncio.sleep(0)
+    assert session_id in manager._sessions
+
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=2,
+        updated_at="2026-08-17T00:00:01Z",
+        item=_item("after reconnect"),
+    )
+    await manager.async_wait_idle("entry-a")
+
+    assert any(event.sequence == 2 and event.phase is PreviewPhase.QUEUED for event in events)
     await manager.async_shutdown()
 
 
@@ -699,7 +951,7 @@ async def test_failed_sequence_can_retry_same_desired_revision(
     await manager.async_shutdown()
 
 
-async def test_status_subscription_is_filtered_to_its_session(
+async def test_status_subscription_is_shared_per_device(
     hass: HomeAssistant,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -710,7 +962,7 @@ async def test_status_subscription_is_filtered_to_its_session(
     first_events: list[PreviewStatus] = []
     second_events: list[PreviewStatus] = []
     first_session = _open(manager, first_owner, first_events)
-    _open(manager, second_owner, second_events)
+    second_session = _open(manager, second_owner, second_events)
 
     await manager.async_queue_snapshot(
         session_id=first_session,
@@ -723,7 +975,19 @@ async def test_status_subscription_is_filtered_to_its_session(
     await manager.async_wait_idle("entry-a")
 
     assert first_events
-    assert second_events == []
+    assert second_events == first_events
+    assert second_events[-1].session_id == first_session
+    assert second_events[-1].revision > 0
+    assert manager.latest_statuses(second_session, second_owner) == (second_events[-1],)
+
+    await manager.async_supersede_device("entry-a")
+
+    assert first_events[-1] == second_events[-1]
+    assert second_events[-1].phase is PreviewPhase.CANCELLED
+    assert second_events[-1].error_code == "superseded_by_foreground"
+    assert manager.latest_statuses(second_session, second_owner) == (second_events[-1],)
+    await manager.async_unload_device("entry-a")
+    assert manager.latest_statuses(second_session, second_owner) == ()
     await manager.async_shutdown()
 
 
@@ -985,6 +1249,37 @@ async def test_committed_catalogue_default_removes_the_stored_override(
     await manager.async_shutdown()
 
 
+async def test_confirmed_default_save_remains_replayable_as_a_storage_outcome(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator = _coordinator(readable=True)
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    owner = object()
+    session_id = _open(manager, owner, [])
+    template = resolve_catalogue_template("H617A", "template:single:0:0")
+    assert isinstance(template.content, SingleEffect)
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=LibraryItem.new(
+            "Fade",
+            replace(template.content, speed=75),
+            origin=Origin(SourceKind.CATALOGUE_TEMPLATE, template.id),
+        ),
+        persist_default=True,
+    )
+    await manager.async_wait_idle("entry-a")
+
+    statuses = manager.latest_statuses(session_id, owner)
+    assert any(status.persist_default and status.phase is PreviewPhase.WRITTEN for status in statuses)
+    assert manager._device_status["entry-a"].phase is PreviewPhase.CONFIRMED
+    await manager.async_shutdown()
+
+
 async def test_committed_catalogue_template_snapshot_sets_and_resets_default(
     hass: HomeAssistant,
     monkeypatch: pytest.MonkeyPatch,
@@ -1033,6 +1328,65 @@ async def test_committed_catalogue_template_snapshot_sets_and_resets_default(
     assert (
         next(event for event in events if event.sequence == 2 and event.phase is PreviewPhase.QUEUED).default_action
         == "reset"
+    )
+    await manager.async_shutdown()
+
+
+async def test_committed_native_scene_snapshot_persists_default_identity(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from typing import cast
+
+    from custom_components.ha_govee_led_ble.effect_domain import effect_content_from_dict
+    from custom_components.ha_govee_led_ble.effect_scenes import (
+        resolve_scene,
+        scene_default_for,
+        scene_detail_payload,
+    )
+    from custom_components.ha_govee_led_ble.native_effect import NativeDiyLayer, NativePaintLayer
+
+    coordinator = _coordinator(model="H60A6")
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    owner = object()
+    events: list[PreviewStatus] = []
+    session_id = _open(manager, owner, events)
+    scene = next(item for item in SCENE_ENTRIES["H60A6"] if item.diy_effect_codes == (798,))
+    detail = scene_detail_payload("H60A6", scene.scene_id, scene.effect_id)
+    content = effect_content_from_dict(cast(dict[str, Any], detail["content"]))
+    assert isinstance(content, NativeEffect)
+    layer = content.layers[0]
+    assert isinstance(layer, NativeDiyLayer | NativePaintLayer)
+    edited = replace(
+        content,
+        layers=(replace(layer, speed=(layer.speed + 1) % 101), *content.layers[1:]),
+        speed_index=None,
+    )
+
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=LibraryItem.new("Native scene", edited),
+        persist_default=True,
+    )
+    await manager.async_wait_idle("entry-a")
+
+    resolved = resolve_scene("H60A6", scene.scene_id, scene.effect_id)
+    stored = scene_default_for(
+        manager._scene_defaults,
+        "entry-a",
+        "H60A6",
+        resolved.key,
+        scene,
+    )
+    assert stored is not None
+    assert (
+        events[-1].default_action == "set"
+        and events[-1].scene_id == scene.scene_id
+        and events[-1].effect_id == scene.effect_id
     )
     await manager.async_shutdown()
 
@@ -1260,7 +1614,7 @@ async def test_transport_failure_does_not_delay_newest_request(
     async with asyncio.timeout(0.2):
         await manager.async_wait_idle("entry-a")
 
-    assert any(event.sequence == 1 and event.error_code == "transport_failed" for event in events)
+    assert not any(event.sequence == 1 and event.error_code == "transport_failed" for event in events)
     assert any(event.sequence == 2 and event.phase is PreviewPhase.WRITTEN for event in events)
     assert coordinator.writes[0] == build_power(True, "H617A")
     assert coordinator.is_on is True
@@ -1988,6 +2342,251 @@ async def test_preview_admitted_during_foreground_intent_applies_after_release(
     await manager.async_shutdown()
 
 
+async def test_foreground_superseded_sequence_cannot_replay_after_reconnect(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator = _coordinator()
+    arbiter = BLEControlArbiter()
+    coordinator._control_arbiter = arbiter
+    coordinator.admit_preview = arbiter.admit_preview
+    coordinator.invalidate_previews = arbiter.invalidate_previews
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    owner = object()
+    session_id = _open(manager, owner, [])
+    item = _item("reconnect fenced")
+
+    async with arbiter.hold(ControlIntent.USER):
+        accepted = await manager.async_queue_snapshot(
+            session_id=session_id,
+            owner=owner,
+            config_entry_id="entry-a",
+            sequence=1,
+            updated_at="2026-08-17T00:00:00Z",
+            item=item,
+        )
+        assert accepted.accepted
+
+        await manager.async_supersede_device("entry-a")
+        replay = await manager.async_queue_snapshot(
+            session_id=session_id,
+            owner=owner,
+            config_entry_id="entry-a",
+            sequence=1,
+            updated_at="2026-08-17T00:00:00Z",
+            item=item,
+        )
+
+    await manager.async_wait_idle("entry-a")
+    assert not replay.accepted
+    assert replay.reason == "superseded_by_foreground"
+    coordinator.async_preview_write.assert_not_awaited()
+    await manager.async_shutdown()
+
+
+async def test_foreground_superseded_completed_sequence_cannot_replay(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator = _coordinator(readable=True)
+    coordinator.async_observe_effect.return_value = False
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    owner = object()
+    session_id = _open(manager, owner, [])
+    item = _item("completed reconnect fenced")
+    accepted = await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=item,
+    )
+    assert accepted.accepted
+    await manager.async_wait_idle("entry-a")
+    assert manager._device_status["entry-a"].phase is PreviewPhase.UNCONFIRMED
+    writes = coordinator.async_preview_write.await_count
+
+    await manager.async_supersede_device("entry-a")
+    replay = await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=item,
+    )
+
+    assert not replay.accepted
+    assert replay.reason == "superseded_by_foreground"
+    assert coordinator.async_preview_write.await_count == writes
+    await manager.async_shutdown()
+
+
+@pytest.mark.parametrize("storage_failure", [False, True])
+async def test_superseded_default_save_completes_without_replacing_device_status(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    storage_failure: bool,
+) -> None:
+    coordinator = _coordinator()
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    storage_started = asyncio.Event()
+    finish_storage = asyncio.Event()
+
+    async def persist_default(_request) -> None:
+        storage_started.set()
+        await finish_storage.wait()
+        if storage_failure:
+            raise OSError("storage failed")
+
+    monkeypatch.setattr(manager, "_async_persist_built_in_default", persist_default)
+    owner = object()
+    events: list[PreviewStatus] = []
+    session_id = _open(manager, owner, events)
+    template = resolve_catalogue_template("H617A", "template:single:0:0")
+    assert isinstance(template.content, SingleEffect)
+    default_item = LibraryItem.new(
+        "Default save",
+        replace(template.content, speed=75),
+        origin=Origin(SourceKind.CATALOGUE_TEMPLATE, template.id),
+    )
+
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=default_item,
+        persist_default=True,
+    )
+    await storage_started.wait()
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=2,
+        updated_at="2026-08-17T00:00:01Z",
+        item=_item("takeover"),
+    )
+    finish_storage.set()
+    await manager.async_wait_idle("entry-a")
+
+    storage_status = next(
+        event
+        for event in events
+        if event.sequence == 1 and event.phase is (PreviewPhase.FAILED if storage_failure else PreviewPhase.WRITTEN)
+    )
+    assert storage_status.storage_only
+    assert manager._device_status["entry-a"].session_id == session_id
+    assert manager._device_status["entry-a"].sequence == 2
+    assert storage_status in manager.latest_statuses(session_id, owner)
+    await manager.async_shutdown()
+
+
+async def test_cancelled_completed_sequence_stays_fenced_after_restore_failure(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator = _coordinator()
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    owner = object()
+    session_id = _open(manager, owner, [])
+    item = _item("failed restore")
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=item,
+    )
+    await manager.async_wait_idle("entry-a")
+    coordinator.async_restore_effect_control_state.return_value = False
+
+    outcomes = await manager.async_cancel(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+    )
+    replay = await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=item,
+    )
+
+    assert outcomes[0].outcome is PreviewCancellationOutcome.FAILED
+    assert not replay.accepted
+    assert replay.reason == "session_cancelled"
+    await manager.async_shutdown()
+
+
+async def test_cancel_finalization_does_not_replace_newer_device_status(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator = _coordinator(readable=True)
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    first_owner = object()
+    second_owner = object()
+    first_session = _open(manager, first_owner, [])
+    second_session = _open(manager, second_owner, [])
+    await manager.async_queue_snapshot(
+        session_id=first_session,
+        owner=first_owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=_item("first"),
+    )
+    await manager.async_wait_idle("entry-a")
+    finalizer_released = asyncio.Event()
+    finish_finalizer = asyncio.Event()
+
+    async def delayed_finalizer(
+        config_entry_id: str,
+        session_id: str,
+    ) -> PreviewCancellation:
+        async with manager._lock:
+            worker = manager._devices[config_entry_id]
+            worker.finalizing = False
+        finalizer_released.set()
+        await finish_finalizer.wait()
+        return PreviewCancellation(
+            config_entry_id,
+            PreviewCancellationOutcome.RESTORED,
+        )
+
+    monkeypatch.setattr(manager, "_async_finalize_cancelled_device", delayed_finalizer)
+    cancelling = asyncio.create_task(
+        manager.async_cancel(
+            session_id=first_session,
+            owner=first_owner,
+            config_entry_id="entry-a",
+        )
+    )
+    await finalizer_released.wait()
+    await manager.async_queue_snapshot(
+        session_id=second_session,
+        owner=second_owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:01Z",
+        item=_item("replacement"),
+    )
+    assert manager._device_status["entry-a"].session_id == second_session
+
+    finish_finalizer.set()
+    await cancelling
+
+    assert manager._device_status["entry-a"].session_id == second_session
+    await manager.async_shutdown()
+
+
 async def test_session_cancel_finishes_active_sequence_without_replaying_pending_work(
     hass: HomeAssistant,
     monkeypatch: pytest.MonkeyPatch,
@@ -2041,7 +2640,7 @@ async def test_session_cancel_finishes_active_sequence_without_replaying_pending
     await cancellation
     await manager.async_wait_idle("entry-a")
 
-    assert any(event.sequence == 1 and event.error_code == "session_cancelled" for event in events)
+    assert not any(event.sequence == 1 and event.error_code == "session_cancelled" for event in events)
     assert any(event.sequence == 2 and event.error_code == "session_cancelled" for event in events)
     assert not any(event.phase is PreviewPhase.WRITTEN for event in events)
     await manager.async_shutdown()
@@ -2078,6 +2677,16 @@ async def test_cancel_during_revision_preparation_fences_admission_without_writi
         finish.set()
         with pytest.raises(PreviewError, match="cancelled"):
             await request
+        replay = await manager.async_queue_snapshot(
+            session_id=session_id,
+            owner=owner,
+            config_entry_id="entry-a",
+            sequence=1,
+            updated_at="2026-08-17T00:00:00Z",
+            item=_item("Preparing"),
+        )
+        assert not replay.accepted
+        assert replay.reason == "session_cancelled"
         assert outcomes == ()
         coordinator.async_preview_write.assert_not_awaited()
         assert manager._sessions[session_id].last_sequence == 0
@@ -2918,15 +3527,117 @@ async def test_foreground_control_invalidates_preview_waiting_for_revision_prepa
         await asyncio.wait_for(entered.wait(), 1)
         async with async_control_intent(coordinator, ControlIntent.USER):
             pass
+        replay = await manager.async_queue_snapshot(
+            session_id=session_id,
+            owner=owner,
+            config_entry_id="entry-a",
+            sequence=1,
+            updated_at="2026-08-17T00:00:00Z",
+            item=_item("Older preview"),
+            diy_code=24,
+        )
+        assert not replay.accepted
+        assert replay.reason == "superseded_by_foreground"
         finish.set()
-        with pytest.raises(PreviewError, match="superseded"):
-            await request
+        first_attempt = await request
+        assert not first_attempt.accepted
+        assert first_attempt.reason == "superseded_by_foreground"
+        replay_after_finish = await manager.async_queue_snapshot(
+            session_id=session_id,
+            owner=owner,
+            config_entry_id="entry-a",
+            sequence=1,
+            updated_at="2026-08-17T00:00:00Z",
+            item=_item("Older preview"),
+            diy_code=24,
+        )
+        assert not replay_after_finish.accepted
+        assert replay_after_finish.reason == "superseded_by_foreground"
         coordinator.async_preview_write.assert_not_awaited()
         assert manager._sessions[session_id].last_sequence == 0
     finally:
         finish.set()
         await asyncio.gather(request, return_exceptions=True)
         await manager.async_shutdown()
+
+
+async def test_delayed_other_device_status_does_not_make_completed_sequence_replay(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator = _coordinator(readable=True)
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    original_lookup = hass.config_entries.async_get_entry
+    first_entry = original_lookup("entry-a")
+    assert first_entry is not None
+    monkeypatch.setattr(
+        hass.config_entries,
+        "async_get_entry",
+        lambda entry_id: (
+            first_entry
+            if entry_id == "entry-a"
+            else SimpleNamespace(
+                entry_id=entry_id,
+                domain=DOMAIN,
+                state=ConfigEntryState.LOADED,
+                runtime_data=coordinator,
+            )
+            if entry_id == "entry-b"
+            else None
+        ),
+    )
+    first_observation = asyncio.Event()
+    release_observation = asyncio.Event()
+    observations = 0
+
+    async def observe(*_args, **_kwargs):
+        nonlocal observations
+        observations += 1
+        if observations == 1:
+            first_observation.set()
+            await release_observation.wait()
+        return True
+
+    coordinator.async_observe_effect.side_effect = observe
+    owner = object()
+    session_id = _open(manager, owner, [])
+    first = _item("first device")
+    second = _item("second device")
+
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=first,
+    )
+    await first_observation.wait()
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-b",
+        sequence=2,
+        updated_at="2026-08-17T00:00:01Z",
+        item=second,
+    )
+    await manager.async_wait_idle("entry-b")
+    writes = coordinator.async_preview_write.await_count
+    release_observation.set()
+    await manager.async_wait_idle("entry-a")
+
+    replay = await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-b",
+        sequence=2,
+        updated_at="2026-08-17T00:00:01Z",
+        item=second,
+    )
+
+    assert replay.accepted
+    assert coordinator.async_preview_write.await_count == writes
+    await manager.async_shutdown()
 
 
 async def test_overlapping_revision_preparations_keep_the_newest_preview(hass, monkeypatch):
@@ -3451,4 +4162,39 @@ async def test_preview_verification_reports_non_successful_readback(
 
     assert events[-1].phase is phase
     assert events[-1].error_code == error_code
+    await manager.async_shutdown()
+
+
+async def test_unconfirmed_completed_sequence_replay_does_not_rewrite(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    coordinator = _coordinator(readable=True)
+    coordinator.async_observe_effect.return_value = False
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    owner = object()
+    session_id = _open(manager, owner, [])
+    item = _item("unconfirmed replay")
+
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=item,
+    )
+    await manager.async_wait_idle("entry-a")
+    writes = coordinator.async_preview_write.await_count
+    replay = await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=item,
+    )
+
+    assert replay.accepted
+    assert coordinator.async_preview_write.await_count == writes
     await manager.async_shutdown()

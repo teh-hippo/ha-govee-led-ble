@@ -98,6 +98,12 @@ export class GoveeSceneBrowser extends LitElement {
   @property({ attribute: false })
   public previewStatus?: PreviewStatus;
 
+  @property({ attribute: false })
+  public previewDefaultStatus?: PreviewStatus;
+
+  @property({ type: Number })
+  public previewSnapshotRevision = 0;
+
   @property({ type: Boolean })
   public stateUpdatesAvailable = true;
 
@@ -233,6 +239,15 @@ export class GoveeSceneBrowser extends LitElement {
     }
     if (changed.has("previewStatus")) {
       this.workflow.previewStatusChanged(this.previewStatus);
+    }
+    if (
+      changed.has("previewDefaultStatus") &&
+      this.previewDefaultStatus !== undefined
+    ) {
+      this.workflow.previewStatusChanged(this.previewDefaultStatus);
+    }
+    if (changed.has("previewSnapshotRevision")) {
+      void this.workflow.previewSnapshotComplete();
     }
     const selectedKey = sceneSelectionKey(this.viewState);
     if (!selectedKey) {

@@ -410,6 +410,8 @@ export class GoveeLedEffectStudio extends LitElement {
           .device=${this.model.selectedDevice}
           .library=${this.model.library}
           .previewStatus=${this.model.previewStatus}
+          .previewDefaultStatus=${this.model.previewDefaultStatus}
+          .previewSnapshotRevision=${this.model.previewSnapshotRevision}
           .stateUpdatesAvailable=${!this.model.stateUpdatesUnavailable}
           .isAdmin=${this.canMutate}
           .canControl=${this.canControl}

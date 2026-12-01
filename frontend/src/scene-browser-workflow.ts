@@ -163,6 +163,10 @@ export class SceneBrowserWorkflow {
   private defaultRefreshGeneration = 0;
   private defaultRefreshPending = false;
   private defaultPreviewPending = false;
+  private defaultPreviewRevision?: number;
+  private defaultPreviewSequence?: number;
+  private defaultPreviewSessionId?: string;
+  private defaultPreviewSnapshotObserved = false;
   private defaultBaseline?: SceneDefaultSnapshot;
   private errorSequence = 0;
   private stateUpdatesAvailable = true;
@@ -755,13 +759,13 @@ export class SceneBrowserWorkflow {
     await this.flushPendingDefaultRefresh();
   }
 
-  public async refreshSelectedDefault(): Promise<void> {
+  public async refreshSelectedDefault(): Promise<boolean> {
     const selected = this.stateValue.selectedScene;
     if (!this.api || !this.device || !selected || this.defaultWriter.busy) {
       if (this.defaultWriter.busy) {
         this.defaultRefreshPending = true;
       }
-      return;
+      return false;
     }
 
     const request = this.captureTargetRequest();
@@ -789,6 +793,7 @@ export class SceneBrowserWorkflow {
           catalogueContent: cloneSceneContent(detail.catalogue_content),
           hasDefault: detail.has_default,
         });
+        return true;
       }
     } catch (error) {
       if (
@@ -801,16 +806,59 @@ export class SceneBrowserWorkflow {
         this.patch({ notice: `Could not refresh the scene default: ${errorMessage(error)}` });
       }
     }
+    return false;
   }
 
   public previewStatusChanged(status: PreviewStatus | undefined): void {
     const selected = this.stateValue.selectedScene;
     if (!status) {
-      if (this.defaultPreviewPending) {
+      this.defaultPreviewSnapshotObserved = false;
+      return;
+    }
+    if (status.storage_only === true) {
+      if (
+        !selected ||
+        status.config_entry_id !== this.device?.config_entry_id ||
+        status.scene_id !== selected.scene_id ||
+        status.effect_id !== selected.effect_id ||
+        (
+          this.defaultPreviewPending &&
+          (
+            status.session_id !== this.defaultPreviewSessionId ||
+            status.sequence !== this.defaultPreviewSequence
+          )
+        )
+      ) {
+        return;
+      }
+      this.defaultPreviewSnapshotObserved = true;
+      if (status.phase === "written" || status.phase === "confirmed") {
+        this.patch({ defaultSaveFailed: false });
+        void this.refreshPreviewDefault(status);
+      } else if (status.phase === "failed") {
         this.defaultPreviewPending = false;
-        this.patch({});
+        this.defaultPreviewRevision = undefined;
+        this.defaultPreviewSequence = undefined;
+        this.defaultPreviewSessionId = undefined;
+        this.patch({ defaultSaveFailed: true });
       }
       return;
+    }
+    if (
+      this.defaultPreviewPending &&
+      status.config_entry_id === this.device?.config_entry_id &&
+      status.revision > (this.defaultPreviewRevision ?? -1) &&
+      (
+        status.session_id !== this.defaultPreviewSessionId ||
+        status.scene_id !== selected?.scene_id ||
+        status.effect_id !== selected?.effect_id
+      )
+    ) {
+      this.defaultPreviewPending = false;
+      this.defaultPreviewRevision = undefined;
+      this.defaultPreviewSequence = undefined;
+      this.defaultPreviewSessionId = undefined;
+      this.patch({});
     }
     if (
       !selected ||
@@ -826,10 +874,23 @@ export class SceneBrowserWorkflow {
       status.default_action !== null
     ) {
       this.defaultPreviewPending = true;
+      this.defaultPreviewSnapshotObserved = true;
+      this.defaultPreviewRevision = status.revision;
+      this.defaultPreviewSequence = status.sequence;
+      this.defaultPreviewSessionId = status.session_id;
       this.patch({
         defaultSaveFailed: false,
         notice: undefined,
       });
+      return;
+    }
+    if (
+      (status.phase === "written" || status.phase === "confirmed") &&
+      status.persist_default &&
+      status.default_action !== null
+    ) {
+      this.patch({ defaultSaveFailed: false });
+      void this.refreshPreviewDefault(status);
       return;
     }
     if (!this.defaultPreviewPending) {
@@ -843,6 +904,9 @@ export class SceneBrowserWorkflow {
       return;
     }
     this.defaultPreviewPending = false;
+    this.defaultPreviewRevision = undefined;
+    this.defaultPreviewSequence = undefined;
+    this.defaultPreviewSessionId = undefined;
     if (status.phase === "failed" || status.phase === "cancelled") {
       this.patch({
         defaultSaveFailed: status.phase === "failed",
@@ -851,6 +915,44 @@ export class SceneBrowserWorkflow {
     }
     this.patch({ defaultSaveFailed: false });
     void this.refreshSelectedDefault();
+  }
+
+  public async previewSnapshotComplete(): Promise<void> {
+    if (!this.defaultPreviewPending || this.defaultPreviewSnapshotObserved) {
+      return;
+    }
+    const sessionId = this.defaultPreviewSessionId;
+    const sequence = this.defaultPreviewSequence;
+    if (await this.refreshSelectedDefault()) {
+      if (
+        this.defaultPreviewSessionId !== sessionId ||
+        this.defaultPreviewSequence !== sequence ||
+        this.defaultPreviewSnapshotObserved
+      ) {
+        return;
+      }
+      this.defaultPreviewPending = false;
+      this.defaultPreviewRevision = undefined;
+      this.defaultPreviewSequence = undefined;
+      this.defaultPreviewSessionId = undefined;
+      this.patch({});
+    }
+  }
+
+  private async refreshPreviewDefault(status: PreviewStatus): Promise<void> {
+    const refreshed = await this.refreshSelectedDefault();
+    if (
+      refreshed &&
+      this.defaultPreviewSessionId === status.session_id &&
+      this.defaultPreviewSequence === status.sequence
+    ) {
+      this.defaultPreviewPending = false;
+      this.defaultPreviewSnapshotObserved = false;
+      this.defaultPreviewRevision = undefined;
+      this.defaultPreviewSequence = undefined;
+      this.defaultPreviewSessionId = undefined;
+      this.patch({});
+    }
   }
 
   private async flushPendingDefaultRefresh(): Promise<void> {
@@ -999,6 +1101,9 @@ export class SceneBrowserWorkflow {
     }
     this.defaultRefreshPending = false;
     this.defaultPreviewPending = false;
+    this.defaultPreviewRevision = undefined;
+    this.defaultPreviewSequence = undefined;
+    this.defaultPreviewSessionId = undefined;
     this.defaultWriter.invalidate();
   }
 
