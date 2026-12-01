@@ -20,7 +20,7 @@ A controller or builder named for the SKU proves only that some caller uses it; 
 Trace required observations back to the connection or preceding action.
 Trace coupled state transitions across materially distinct starting states within the audited contract, including across connection release and re-observation, not only controls in isolation.
 Check whether admission, observation reconciliation or recovery relies on an unverified device readback assumption inherited from a profile default.
-For a temporary safety refusal, check that the guard blocks the operation without its prerequisite and allows it once the prerequisite is met.
+For a temporary safety refusal, check that the guard blocks the operation without its prerequisite, allows it once the prerequisite is met, and that the target revision actually has an evidenced source capable of satisfying that prerequisite on a real BLE connection (for example, do not assume connected advertisements, `ReadDomain.PACT`, or a Format-2 `2b12` marker without device evidence).
 Check registry precedence, overrides and fallback callers when they can select a different route.
 Use indexed routes to save navigation, and recheck their scope and freshness when the conclusion depends on them.
 Use symbol navigation when available; bounded search and file reads also work.
