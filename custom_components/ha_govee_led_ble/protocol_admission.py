@@ -21,7 +21,6 @@ from .protocol_core import (
     _H8604_VIDEO_ROOTS,
     _MUSIC_WRITE_ROOTS,
     _STATUS_QUERY_ROOTS,
-    CommandWrite,
     H60a6Control,
     H60aBulk,
     H605cVideoSettings,
@@ -30,6 +29,7 @@ from .protocol_core import (
     H6093Projector,
     H6181DiyBody,
     StatusQuery,
+    _a3_upload_parser,
     _parse_xor_frame,
 )
 from .protocol_parsing import parse_command_result
@@ -500,7 +500,7 @@ def _check_command_packet(frame: bytes, profile: ModelProfile) -> bool:
             if (
                 static is None
                 and getattr(command, "is_static", False)
-                and profile.command_grammar in {"H1771", "H617A", "H607C"}
+                and profile.command_grammar in {"H1AB2", "H1771", "H617A", "H607C"}
             ):
                 levels = getattr(command.body.sub_body.static_body, "segment_percent", None)
                 if levels is not None:
@@ -625,7 +625,8 @@ def _check_upload_packet(frame: bytes, profile: ModelProfile) -> bool:
             ):
                 return True
             raise ValueError("Palette DIY upload is outside profile capabilities")
-    upload = _parse_xor_frame(frame, "A3", {"A3": ("command_write.upload_frame", CommandWrite.UploadFrame)}).parsed
+    parser, roots = _a3_upload_parser(profile.command_grammar)
+    upload = _parse_xor_frame(frame, parser, roots).parsed
     if upload is not None and upload.index == 0 and profile.scene_upload_subtypes is not None:
         subtype = int(upload.body.subtype)
         if subtype in profile.scene_upload_subtypes:

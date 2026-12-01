@@ -17,6 +17,7 @@ from .transport import (
 )
 
 CommandWrite = load_generated_class("command_write", "CommandWrite")
+H1ab2CommandWrite = load_generated_class("h1ab2_command_write", "H1ab2CommandWrite")
 H1ab2StatusReply = load_generated_class("h1ab2_status_reply", "H1ab2StatusReply")
 H1ab2Settings = load_generated_class("h1ab2_settings", "H1ab2Settings")
 H1ab2MusicWrite = load_generated_class("h1ab2_music_write", "H1ab2MusicWrite")
@@ -546,6 +547,7 @@ _STATUS_ROOTS = {
 
 
 _COMMAND_ROOTS = {
+    "H1AB2": ("h1ab2_command_write", H1ab2CommandWrite),
     "H705A": ("h705a_command_write", H705aCommandWrite),
     "H6181": ("h6181_command_write", H6181CommandWrite),
     "H60B0": ("h60b0_command_write", H60b0CommandWrite),
@@ -563,6 +565,16 @@ _COMMAND_ROOTS = {
     "H7020": ("h7020_command_write", H7020CommandWrite),
 }
 
+_A3_UPLOAD_ROOTS = {
+    "H1AB2": ("h1ab2_command_write.upload_frame", H1ab2CommandWrite.UploadFrame),
+    "H617A": ("command_write.upload_frame", CommandWrite.UploadFrame),
+}
+
+
+def _a3_upload_parser(command_grammar: str | None) -> tuple[str, dict[str, tuple[str, type[Any]]]]:
+    parser = command_grammar if command_grammar in _A3_UPLOAD_ROOTS else "H617A"
+    return parser, {parser: _A3_UPLOAD_ROOTS[parser]}
+
 
 _EXTENDED_STATIC_ROOTS = {
     "H612A": ("h612a_extended_static_write", H612aExtendedStaticWrite),
@@ -571,6 +583,7 @@ _EXTENDED_STATIC_ROOTS = {
 
 
 _STATUS_QUERY_ROOTS = {
+    "H1AB2": ("status_query", StatusQuery),
     "H705A": ("h705a_status_query", H705aStatusQuery),
     "H6181": ("h6181_status_query", H6181StatusQuery),
     "H60B0": ("h60b0_status_query", H60b0StatusQuery),
@@ -643,6 +656,7 @@ def _has_unknown_discriminator(parsed: Any, parser: str) -> bool:
         return not parsed.is_static
     if parser in {
         "command_write",
+        "h1ab2_command_write",
         "h1771_command_write",
         "h60b0_command_write",
         "h7020_command_write",

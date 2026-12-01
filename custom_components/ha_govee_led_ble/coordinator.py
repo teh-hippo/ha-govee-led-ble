@@ -5250,7 +5250,7 @@ class GoveeBLECoordinator(
     @asynccontextmanager
     async def _a3_upload_transaction(self, packets: Sequence[bytes]) -> AsyncIterator[A3Sequence]:
         previous = self._a3_sequence
-        sequence = A3Sequence(packets)
+        sequence = A3Sequence(packets, self.profile.command_grammar)
         owned = (asyncio.current_task(), sequence)
         self._a3_sequence = owned
         try:

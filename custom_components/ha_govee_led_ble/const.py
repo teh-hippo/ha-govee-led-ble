@@ -478,6 +478,8 @@ _GRAMMAR_TRAITS: Mapping[str, frozenset[str]] = {
     "H1A42": frozenset({"new_music_omits_colour", "new_music_selector", "scaled_music_sensitivity"}),
     "H1AB2": frozenset(
         {
+            "common_boolean_registers",
+            "common_static",
             "new_music_omits_colour",
             "new_music_selector",
             "ordinary_settings",
@@ -2845,7 +2847,8 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         "H1AB2 COB Strip Light 2",
         support_quality=SupportQuality.SUPPORTED,
         confirmation_issue=621,
-        command_grammar="H617A",
+        command_grammar="H1AB2",
+        command_ack_grammar="H617A",
         status_grammar="H1AB2",
         effect_grammar="H1AB2",
         native_effect_codec="h1ab2-accumulation",
@@ -4630,6 +4633,7 @@ UNSUPPORTED_PROFILE = ModelProfile("Unsupported Govee device")
 VIDEO_GRAMMARS = frozenset({"H6099", "H6199"})
 WHOLE_BULB_GRAMMARS = frozenset({"H600A", "H601C", "H6181"})
 _DIY_ACTIVATION_GRAMMARS = WHOLE_BULB_GRAMMARS | {
+    "H1AB2",
     "H1771",
     "H60B0",
     "H6072",
