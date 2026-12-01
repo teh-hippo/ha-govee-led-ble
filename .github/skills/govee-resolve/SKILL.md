@@ -11,6 +11,10 @@ Argument: an exact SKU, support request, existing feedback thread or bug issue.
 Inspect the issue and release evidence first; open device evidence only if needed to resolve a discrepancy.
 Treat invocation as approval for routine local implementation, generated output, git housekeeping, commits and validation.
 Obtain operator approval before pushing, releasing, publishing public comments or reactions, or changing issue state.
+One approval may cover an explicit named sequence of those public actions.
+After local validation, carry a completed resolution through PR publication, rebase-only merge to `master`, current-master validation and candidate release.
+Use [govee-rc](../govee-rc/SKILL.md) to verify the exact published candidate before resolving its issues.
+Stop without public mutation when a required check or publication fails.
 
 - **Experimental model:** require owner confirmation of complete working support on its `confirmation_issue` thread.
   Update `SupportQuality.SUPPORTED`, the README row and dependent existing tests.
