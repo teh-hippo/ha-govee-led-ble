@@ -105,6 +105,7 @@ class _NotificationMixin(_CoordinatorBase):
         self._pending_bootstrap_geometry_authority: tuple[Any, object, int, float] | None = None
         self._bootstrap_geometry_ambiguous_token: object | None = None
         self._bootstrap_geometry_used_token: object | None = None
+        self._bootstrap_geometry_marker_token: object | None = None
         self._bulk_query_deadline: float | None = None
         self._bulk_mode_unqualified = False
         self._bulk_query_incomplete = False
@@ -1081,9 +1082,24 @@ class _NotificationMixin(_CoordinatorBase):
                 "" if self._dreamview_private_write else frame.hex(),
             )
             return
+        pending_bootstrap_geometry = self._pending_bootstrap_geometry_authority is not None
         bootstrap_geometry_reply = (
             decoded.domain is ReadDomain.CONFIGURED_STRINGS and self._bootstrap_geometry_reply_authorized()
         )
+        if (
+            decoded.domain is ReadDomain.CONFIGURED_STRINGS
+            and pending_bootstrap_geometry
+            and not bootstrap_geometry_reply
+        ):
+            self._record_packet(
+                "rx",
+                frame,
+                outcome="rejected",
+                reason="geometry_reply_expired",
+                parser=result.parser,
+                domain=decoded.raw_domain,
+            )
+            return
         if (
             decoded.domain is ReadDomain.CONFIGURED_STRINGS
             and self._notification_token is not None
