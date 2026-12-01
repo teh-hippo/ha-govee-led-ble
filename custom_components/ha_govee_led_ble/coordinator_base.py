@@ -237,6 +237,7 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
 
     if TYPE_CHECKING:
         _bootstrap_geometry_used_token: object | None
+        _bootstrap_geometry_ambiguous_token: object | None
 
         async def _async_confirm_pact(self, client: BleakClient) -> None: ...
 
@@ -598,6 +599,17 @@ async def async_prepare_effect_profile(
         return coordinator.effect_authorization_profile
     async with async_control_intent(coordinator, intent):
         async with coordinator._lock:
+            token = coordinator._notification_token
+            if (
+                get_profile(coordinator.model).requires_marker_pact_confirmation
+                and token is not None
+                and (
+                    coordinator._bootstrap_geometry_used_token is token
+                    or coordinator._bootstrap_geometry_ambiguous_token is token
+                )
+                and configured_geometry_required
+            ):
+                await coordinator._disconnect_locked()
             client = await coordinator._ensure_connected()
             if configured_geometry_required:
                 if get_profile(coordinator.model).requires_marker_pact_confirmation:
