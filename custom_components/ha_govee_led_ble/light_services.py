@@ -222,28 +222,26 @@ class _GoveeLightServicesMixin(_GoveeLightOwner):
     async def async_paint_segments(self, groups: list[dict[str, Any]], rgb_scale: int = 100) -> None:
         try:
             resolved = scale_segment_groups(((group["segments"], group["rgb_color"]) for group in groups), rgb_scale)
-            guard = None
-            if self.coordinator.identity_gated_controls:
-                build_segment_paint(
-                    resolved, self.coordinator.model, profile=self.coordinator.native_presentation_profile
-                )
-                guard = await self.coordinator.async_prepare_identity_gated_control()
-            self._require_support(
-                "paint_segments",
-                supported=self.coordinator.profile.supports_segments and self.coordinator.profile.supports_rgb,
-            )
-            # Preflight serialization before disturbing an active preview or claiming user control.
-            build_segment_paint(resolved, self.coordinator.model, profile=self.coordinator.profile)
-            if guard is not None:
-                guard()
-            request = SegmentPaintRequest(tuple(resolved), preserve_power=rgb_scale == 0, write_guard=guard)
-            request.validate(self.coordinator.profile)
-            async with self.coordinator.async_mask_transaction():
-                await self._async_supersede_preview()
-                if guard is not None:
-                    guard()
-                async with async_control_intent(self.coordinator, ControlIntent.USER):
-                    await self.coordinator.async_paint_segments(request)
+            with self.coordinator._reserve_geometry_read():
+                async with self.coordinator.async_mask_transaction():
+                    guard = None
+                    if self.coordinator.identity_gated_controls:
+                        build_segment_paint(
+                            resolved, self.coordinator.model, profile=self.coordinator.native_presentation_profile
+                        )
+                        guard = await self.coordinator.async_prepare_identity_gated_control()
+                    self._require_support(
+                        "paint_segments",
+                        supported=self.coordinator.profile.supports_segments and self.coordinator.profile.supports_rgb,
+                    )
+                    build_segment_paint(resolved, self.coordinator.model, profile=self.coordinator.profile)
+                    request = SegmentPaintRequest(tuple(resolved), preserve_power=rgb_scale == 0, write_guard=guard)
+                    request.validate(self.coordinator.profile)
+                    await self._async_supersede_preview()
+                    if guard is not None:
+                        guard()
+                    async with async_control_intent(self.coordinator, ControlIntent.USER):
+                        await self.coordinator.async_paint_segments(request)
         except GoveeCryptoError as err:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="device_command_failed") from err
         except (KeyError, TypeError, ValueError) as err:
@@ -264,8 +262,9 @@ class _GoveeLightServicesMixin(_GoveeLightOwner):
         await self.async_paint_segments([group])
 
     async def async_set_segment_color_temp(self, segments: list[int], color_temp_kelvin: int) -> None:
-        async with self.coordinator.async_mask_transaction():
-            await self._async_set_segment_color_temp(segments, color_temp_kelvin)
+        with self.coordinator._reserve_geometry_read():
+            async with self.coordinator.async_mask_transaction():
+                await self._async_set_segment_color_temp(segments, color_temp_kelvin)
 
     async def _async_set_segment_color_temp(self, segments: list[int], color_temp_kelvin: int) -> None:
         """Verify settled rendering without claiming per-segment Kelvin readback."""
@@ -311,17 +310,23 @@ class _GoveeLightServicesMixin(_GoveeLightOwner):
             ) from err
 
     async def async_set_segment_brightness(self, segments: list[int], brightness: int) -> None:
-        guard = None
-        if self.coordinator.identity_gated_controls:
-            try:
-                build_segment_brightness_packets(
-                    segments, brightness, self.coordinator.model, profile=self.coordinator.native_presentation_profile
-                )
-            except (TypeError, ValueError) as err:
-                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_segments") from err
-            guard = await self.coordinator.async_prepare_identity_gated_control()
-        async with self.coordinator.async_mask_transaction():
-            await self._async_set_segment_brightness(segments, brightness, write_guard=guard)
+        with self.coordinator._reserve_geometry_read():
+            async with self.coordinator.async_mask_transaction():
+                guard = None
+                if self.coordinator.identity_gated_controls:
+                    try:
+                        build_segment_brightness_packets(
+                            segments,
+                            brightness,
+                            self.coordinator.model,
+                            profile=self.coordinator.native_presentation_profile,
+                        )
+                    except (TypeError, ValueError) as err:
+                        raise ServiceValidationError(
+                            translation_domain=DOMAIN, translation_key="invalid_segments"
+                        ) from err
+                    guard = await self.coordinator.async_prepare_identity_gated_control()
+                await self._async_set_segment_brightness(segments, brightness, write_guard=guard)
 
     async def _async_set_segment_brightness(
         self, segments: list[int], brightness: int, *, write_guard: Callable[[], None] | None = None
