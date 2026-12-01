@@ -1,6 +1,7 @@
 """Fresh physical-state recovery through the real coordinator and deployment path."""
 
 import asyncio
+import base64
 import io
 import time
 from dataclasses import replace
@@ -60,6 +61,7 @@ from custom_components.ha_govee_led_ble.light_commands import parse_static_write
 from custom_components.ha_govee_led_ble.light_source import GoveeBLESourceLight
 from custom_components.ha_govee_led_ble.music_commands import edit_music_body
 from custom_components.ha_govee_led_ble.music_semantics import music_variant
+from custom_components.ha_govee_led_ble.native_effect_codecs import native_effect_codec_for_target
 from custom_components.ha_govee_led_ble.projector import ProjectorAppearance, ProjectorControl, ProjectorStars
 from custom_components.ha_govee_led_ble.projector_protocol import decode_appearance
 from custom_components.ha_govee_led_ble.projector_runtime import (
@@ -1190,12 +1192,15 @@ async def test_missing_scene_verdict_preserves_projector_controls_without_initia
     monkeypatch.setattr(coordinator_module, "UPLOAD_ACK_TIMEOUT", 0.02)
 
     if path == "native":
-        with pytest.raises(HomeAssistantError) as caught:
-            await light.async_turn_on(effect="Milky Way")
-        cause = caught.value
-        while isinstance(cause, HomeAssistantError):
-            cause = cause.__cause__
-        assert isinstance(cause, UploadAckTimeoutError)
+        await light.async_turn_on(effect="Milky Way")
+        client.disconnect.assert_not_awaited()
+        assert coordinator._notification_token is token
+        assert state["scene"] is not None
+        assert any(packet[:3] == b"\x33\x05\x04" for packet in state["packets"])
+        state["fault"] = None
+        await light.async_turn_on(effect="off")
+        assert coordinator.projector_appearance == state["projector"] == prior
+        return
     else:
         scene = next(scene for scene in SCENE_ENTRIES["H6093"] if "Milky" in scene.name)
         content = (
@@ -1206,13 +1211,24 @@ async def test_missing_scene_verdict_preserves_projector_controls_without_initia
         repository = EffectDeploymentRepository(InMemoryVersionedDocumentStore())
         await repository.async_load()
         engine = EffectDeploymentEngine(repository)
+        application = engine.async_apply_saved(
+            coordinator,
+            LibraryItem.new("Saved", content),
+            config_entry_id="entry",
+            updated_at="2026-11-22T00:00:00Z",
+        )
+        if path == "saved_scene":
+            await application
+            client.disconnect.assert_not_awaited()
+            assert coordinator._notification_token is token
+            assert state["scene"] is not None
+            assert any(packet[:3] == b"\x33\x05\x04" for packet in state["packets"])
+            state["fault"] = None
+            await light.async_turn_on(effect="off")
+            assert coordinator.projector_appearance == state["projector"] == prior
+            return
         with pytest.raises(UploadAckTimeoutError):
-            await engine.async_apply_saved(
-                coordinator,
-                LibraryItem.new("Saved", content),
-                config_entry_id="entry",
-                updated_at="2026-11-22T00:00:00Z",
-            )
+            await application
 
     client.disconnect.assert_awaited_once()
     assert coordinator._notification_token is not token
@@ -1231,6 +1247,87 @@ async def test_missing_scene_verdict_preserves_projector_controls_without_initia
     assert state["scene"] is not None
 
 
+@pytest.mark.parametrize("physical", [("H6093", (2, 1))], indirect=True)
+@pytest.mark.parametrize("content_kind", ["builtin", "native"])
+async def test_saved_scene_reconnect_qualifies_ack_policy_before_compilation(physical, monkeypatch, content_kind):
+    coordinator, state = physical
+    await initialise(coordinator)
+    await coordinator.disconnect()
+    scene = next(scene for scene in SCENE_ENTRIES["H6093"] if "Milky" in scene.name)
+    reference = CatalogueRef("H6093", scene.scene_id, scene.effect_id)
+    if content_kind == "native":
+        codec = native_effect_codec_for_target("H6093")
+        assert codec is not None and scene.param and scene.diy_effect_codes
+        content = codec.decode_scene_content(
+            reference, base64.b64decode(scene.param, validate=True), scene.diy_effect_codes[0]
+        )
+    else:
+        content = BuiltinScene(reference)
+    coordinator.pact_type = coordinator.pact_code = None
+    coordinator.profile = get_profile("H6093")
+    repository = EffectDeploymentRepository(InMemoryVersionedDocumentStore())
+    await repository.async_load()
+    engine = EffectDeploymentEngine(repository)
+    monkeypatch.setattr(engine, "_async_prepare_prior_state", AsyncMock(return_value=(False, None)))
+    monkeypatch.setattr(coordinator, "async_admit_effect_selection", AsyncMock())
+    state["fault"] = "missing_upload_ack"
+    state["packets"].clear()
+
+    await engine.async_apply_saved(
+        coordinator,
+        LibraryItem.new("Saved", content),
+        config_entry_id="entry",
+        updated_at="2026-11-22T00:00:00Z",
+    )
+
+    assert state["scene"] is not None
+    assert any(packet[:3] == b"\x33\x05\x04" for packet in state["packets"])
+
+
+@pytest.mark.parametrize("physical", [("H6093", (2, 1))], indirect=True)
+async def test_native_scene_rechecks_ack_policy_after_subscription_change(physical, monkeypatch):
+    coordinator, state = physical
+    await initialise(coordinator)
+    light = GoveeBLELight(coordinator)
+    light.async_write_ha_state = MagicMock()
+    original_write = coordinator.async_write_effect_sequence
+
+    async def write_after_subscription_change(*args, **kwargs):
+        coordinator._confirmed_identity_fields.discard("pact")
+        monkeypatch.setattr(coordinator, "_async_require_identity", AsyncMock())
+        await original_write(*args, **kwargs)
+
+    monkeypatch.setattr(coordinator, "async_write_effect_sequence", write_after_subscription_change)
+    state["packets"].clear()
+
+    with pytest.raises(HomeAssistantError) as error:
+        await light.async_turn_on(effect="Milky Way")
+
+    assert isinstance(error.value.__cause__, ValueError)
+    assert "upload acknowledgement contract" in str(error.value.__cause__)
+    assert not any(packet[:1] == b"\xa3" or packet[:3] == b"\x33\x05\x04" for packet in state["packets"])
+
+
+@pytest.mark.parametrize("physical", [("H6093", (2, 1))], indirect=True)
+async def test_selector_only_scene_does_not_require_upload_ack_identity(physical, monkeypatch):
+    coordinator, state = physical
+    await initialise(coordinator)
+    coordinator._confirmed_identity_fields.discard("pact")
+    monkeypatch.setattr(
+        coordinator,
+        "_async_require_identity",
+        AsyncMock(side_effect=AssertionError("selector-only scene attempted Pact qualification")),
+    )
+    light = GoveeBLELight(coordinator)
+    light.async_write_ha_state = MagicMock()
+    state["packets"].clear()
+
+    await light.async_turn_on(effect="White Light")
+
+    assert state["scene"][0] == 99
+    assert not any(packet[:1] == b"\xa3" for packet in state["packets"])
+
+
 @pytest.mark.parametrize("physical", ["H6093"], indirect=True)
 @pytest.mark.parametrize("fault", ["cancelled", "persistence", "new_owner"])
 async def test_upload_power_cleanup_is_independent_of_failure_persistence(physical, monkeypatch, fault):
@@ -1241,8 +1338,7 @@ async def test_upload_power_cleanup_is_independent_of_failure_persistence(physic
     await light.async_turn_off()
     state["fault"] = "missing_upload_ack"
     state["packets"].clear()
-    scene = next(scene for scene in SCENE_ENTRIES["H6093"] if "Milky" in scene.name)
-    item = LibraryItem.new("Scene", BuiltinScene(CatalogueRef("H6093", scene.scene_id, scene.effect_id)))
+    item = LibraryItem.new("DIY", resolve_catalogue_template("H6093", "template:projector:1").content)
     repository = EffectDeploymentRepository(InMemoryVersionedDocumentStore())
     await repository.async_load()
     engine = EffectDeploymentEngine(repository)

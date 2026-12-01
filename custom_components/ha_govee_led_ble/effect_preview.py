@@ -2007,15 +2007,12 @@ class EffectPreviewManager:
                 config_entry_id=request.config_entry_id,
             )
 
-        write_options: dict[str, Any] = (
-            {
-                "require_upload_ack": True,
-                "upload_ack_index": len(compiled.upload_packets) - 1 + int(power_required),
-                "writer": writer,
-            }
-            if DIY_ACK_EVIDENCE in compiled.evidence_codes
-            else {}
-        )
+        write_options: dict[str, Any] = {"writer": writer}
+        if DIY_ACK_EVIDENCE in compiled.evidence_codes:
+            write_options.update(
+                require_upload_ack=True,
+                upload_ack_index=len(compiled.upload_packets) - 1 + int(power_required),
+            )
         if final_activation is not None:
             write_options.update(final_packet=final_activation, before_final=before_final)
 

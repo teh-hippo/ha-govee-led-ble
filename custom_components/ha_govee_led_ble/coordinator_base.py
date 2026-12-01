@@ -512,6 +512,7 @@ async def async_prepare_effect_profile(
         LayeredEffect,
         LayeredScene,
         MusicProfile,
+        NativeEffect,
         PaletteScene,
         RetainedSceneEffect,
         StaticRgbComposition,
@@ -522,10 +523,10 @@ async def async_prepare_effect_profile(
     scene = None
     scene_required = content is None or isinstance(content, LayeredEffect | RetainedSceneEffect)
     geometry_required = False
-    if isinstance(content, BuiltinScene | LayeredScene | PaletteScene):
+    if isinstance(content, BuiltinScene | LayeredScene | NativeEffect | PaletteScene):
         from .native_scenes import native_scene_uses_geometry
 
-        if resolved := resolve_scene_target(coordinator.model, content.template):
+        if content.template is not None and (resolved := resolve_scene_target(coordinator.model, content.template)):
             _, scene = resolved
         scene_required = scene is not None
         geometry_required = bool(
@@ -537,6 +538,9 @@ async def async_prepare_effect_profile(
         geometry_required
         and coordinator.profile.segment_count_ic_divisor is not None
         and (not coordinator._physical_ic_count_confirmed or coordinator.profile.physical_ic_count is None)
+    )
+    scene_ack_identity_fields = (
+        coordinator.profile.scene_upload_ack_identity_fields if scene is not None and scene.param else frozenset()
     )
 
     workflow = effect_content_workflow(content) if content is not None else None
@@ -563,10 +567,23 @@ async def async_prepare_effect_profile(
             )
             and (not isinstance(content, MusicProfile) or content.mode in authorized.music_modes)
             and scene_packets_match
+            and (
+                not scene_ack_identity_fields
+                or authorized.scene_upload_ack_required == coordinator.profile.scene_upload_ack_required
+            )
+            and coordinator.identity_fields_confirmed(scene_ack_identity_fields)
         )
 
     effect_fields = coordinator.profile.profile_identity_fields | coordinator.profile.effect_identity_fields
+    effect_fields |= scene_ack_identity_fields
     if scene_required and getattr(coordinator, "identity_gated_controls", False):
+        effect_fields |= {"pact"}
+    ack_policy_pending = (
+        bool(scene_ack_identity_fields)
+        and coordinator.effect_authorization_profile.scene_upload_ack_required
+        != coordinator.profile.scene_upload_ack_required
+    )
+    if ack_policy_pending:
         effect_fields |= {"pact"}
     scene_fields = (
         scene_command_identity_fields(coordinator.model, scene)
@@ -575,7 +592,7 @@ async def async_prepare_effect_profile(
         if scene_required
         else frozenset()
     )
-    effect_identity_pending = bool(effect_fields) and not effect_identity_ready()
+    effect_identity_pending = ack_policy_pending or bool(effect_fields) and not effect_identity_ready()
     if (
         content is not None
         and coordinator.profile.supports_rgb
@@ -687,4 +704,10 @@ async def async_prepare_effect_profile(
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
         if scene is not None and scene_required:
             require_scene_command_identity(coordinator, scene)
+        if (
+            bool(scene_ack_identity_fields)
+            and coordinator.effect_authorization_profile.scene_upload_ack_required
+            != coordinator.profile.scene_upload_ack_required
+        ):
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
         return coordinator.effect_authorization_profile

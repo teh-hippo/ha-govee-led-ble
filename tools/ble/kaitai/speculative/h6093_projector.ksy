@@ -16,8 +16,9 @@ doc: |
   hardware 3.03.02, the owner confirmed ordinary projector appearance at
   2000 K and 9000 K and independently observed basic readback.  Scene upload
   remains disputed on that revision: the owner observed no ACK and no
-  activation, so this schema does not establish an exact ACK, upload body or
-  ACK-less progression.  Pacts 1/1 and 1/2, authored DIY rendering and
+  activation.  Current runtime progresses the scene selector without waiting
+  for that unreported ACK as an owner-retest candidate; it does not establish
+  that other revisions are ACK-less.  Pacts 1/1 and 1/2, authored DIY rendering and
   later-revision independent appearance readback remain unqualified.
   Pattern 04 selects colour flow, independently of physical aurora movement.
 seq:
