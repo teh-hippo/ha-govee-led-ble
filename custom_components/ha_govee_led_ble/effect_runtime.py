@@ -7,7 +7,7 @@ import hashlib
 import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any, cast
@@ -1137,12 +1137,16 @@ class EffectDeploymentEngine:
         lock_acquired = False
         prior_origin: _PriorEffectOrigin | None = None
         try:
-            async with (
-                async_control_intent(coordinator, ControlIntent.APPLY),
-                coordinator.async_mode_transition(
-                    purpose=ModeTransitionPurpose.PREVIEW if purpose is ModeTransitionPurpose.PREVIEW else None
-                ) as transition,
-            ):
+            async with AsyncExitStack() as ownership:
+                await ownership.enter_async_context(async_control_intent(coordinator, ControlIntent.APPLY))
+                if coordinator.profile.configured_string_counts and hasattr(coordinator, "_reserve_geometry_read"):
+                    ownership.enter_context(coordinator._reserve_geometry_read())
+                    await ownership.enter_async_context(coordinator.async_mask_transaction())
+                transition = await ownership.enter_async_context(
+                    coordinator.async_mode_transition(
+                        purpose=ModeTransitionPurpose.PREVIEW if purpose is ModeTransitionPurpose.PREVIEW else None
+                    )
+                )
                 lock_acquired = True
                 # APPLY excludes other control owners; queries never increment this counter.
                 write_baseline = getattr(coordinator, "control_write_attempts", None)

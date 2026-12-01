@@ -462,32 +462,41 @@ class _RecoveryMixin(_CoordinatorBase):
 
     @asynccontextmanager
     async def _async_qualified_static_history(self, *, require_identity: bool = True) -> AsyncIterator[None]:
-        foreground = self._control_arbiter.foreground_generation
-        subscription = self._notification_token
-        observations = {field: self._field_revisions.get(field, 0) for field in ("color_mode", "segment_colors")}
-        async with self._lock:
-            client = await self._ensure_connected()
-            profile = self._pre_mode_profile
-            if self._pre_mode_needs_qualification and profile is not None and profile.projector_grammar is not None:
-                await self._as_coordinator._async_require_identity(client, frozenset({"pact"}))
-        if foreground != self._control_arbiter.foreground_generation:
-            raise ValueError("Static restoration ownership changed; refresh and retry")
-        if subscription is not None and subscription is not self._notification_token:
-            raise ValueError("Static restoration subscription changed; refresh and retry")
-        async with self.async_mask_transaction():
-            if (
-                self._incomplete_static_exit is None
-                and self.color_mode is ParsedMode.COLOUR
-                and any(self._field_revisions.get(field, 0) != revision for field, revision in observations.items())
-            ):
-                self._discard_static_baseline()
-                raise ValueError("Static restoration observations changed; refresh and retry")
-            if self._pre_mode_needs_qualification:
-                if not self._static_history_profile_current(require_identity=require_identity):
-                    raise self._static_recovery_error()
-                if require_identity:
-                    self._pre_mode_needs_qualification = False
-            yield
+        with self._reserve_geometry_read():
+            async with self.async_mask_transaction():
+                foreground = self._control_arbiter.foreground_generation
+                subscription = self._notification_token
+                observations = {
+                    field: self._field_revisions.get(field, 0) for field in ("color_mode", "segment_colors")
+                }
+                async with self._lock:
+                    client = self._client
+                    if client is None or not client.is_connected:
+                        client = await self._ensure_connected()
+                    profile = self._pre_mode_profile
+                    if (
+                        self._pre_mode_needs_qualification
+                        and profile is not None
+                        and profile.projector_grammar is not None
+                    ):
+                        await self._as_coordinator._async_require_identity(client, frozenset({"pact"}))
+                if foreground != self._control_arbiter.foreground_generation:
+                    raise ValueError("Static restoration ownership changed; refresh and retry")
+                if subscription is not None and subscription is not self._notification_token:
+                    raise ValueError("Static restoration subscription changed; refresh and retry")
+                if (
+                    self._incomplete_static_exit is None
+                    and self.color_mode is ParsedMode.COLOUR
+                    and any(self._field_revisions.get(field, 0) != revision for field, revision in observations.items())
+                ):
+                    self._discard_static_baseline()
+                    raise ValueError("Static restoration observations changed; refresh and retry")
+                if self._pre_mode_needs_qualification:
+                    if not self._static_history_profile_current(require_identity=require_identity):
+                        raise self._static_recovery_error()
+                    if require_identity:
+                        self._pre_mode_needs_qualification = False
+                yield
 
     @asynccontextmanager
     async def async_prepare_static_recovery(
@@ -1420,9 +1429,12 @@ class _RecoveryMixin(_CoordinatorBase):
             if transition is not None:
                 transition.powering_off = True
 
+        geometry_transaction = state.mode == "colour" and (
+            prepared_colour is not None or self._static_recovery_geometry_matches(state)
+        )
         try:
-            with self._reserve_geometry_read() if prepared_colour is not None else nullcontext():
-                async with self.async_mask_transaction() if prepared_colour is not None else nullcontext():
+            with self._reserve_geometry_read() if geometry_transaction else nullcontext():
+                async with self.async_mask_transaction() if geometry_transaction else nullcontext():
                     if prepared_colour is not None and (
                         prepared_colour.subscription is not self._notification_token
                         or prepared_colour.generation != self._profile_generation

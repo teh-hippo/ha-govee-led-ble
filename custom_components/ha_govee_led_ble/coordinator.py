@@ -3355,7 +3355,12 @@ class GoveeBLECoordinator(
             if self.profile.configured_string_scene_geometry
             else self.profile.physical_ic_count,
         )
-        self._advance_profile_generation()
+        self._advance_profile_generation(
+            preserve_static_baseline=bool(
+                self._pre_mode_needs_qualification
+                and (self._pre_mode_snapshot is not None or self._incomplete_static_exit is not None)
+            )
+        )
         self._expected_state.clear()
         self._segment_query_generation = None
         self._segment_groups_observed.clear()
@@ -3482,8 +3487,12 @@ class GoveeBLECoordinator(
                         if not self.identity_fields_confirmed(frozenset({"pact"})):
                             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
                     token = self._notification_token
+                    configured_geometry_pending = bool(
+                        self.profile.configured_string_counts and not self._configured_strings_confirmed
+                    )
                     if (
-                        token is not None
+                        configured_geometry_pending
+                        and token is not None
                         and get_profile(self.model).requires_marker_pact_confirmation
                         and (
                             self._bootstrap_geometry_used_token is token
@@ -3491,9 +3500,9 @@ class GoveeBLECoordinator(
                         )
                         and not self._has_mask_transaction()
                     ):
-                        await self._disconnect_locked()
+                        await self._disconnect_locked(planned_release=True)
                         client = await self._ensure_connected()
-                    if self.profile.configured_string_counts and not await self._read_configured_strings(
+                    if configured_geometry_pending and not await self._read_configured_strings(
                         client, deadline=time.monotonic() + STATE_QUERY_TIMEOUT
                     ):
                         raise ValueError("Cannot confirm configured bulb layout; refresh and retry")
