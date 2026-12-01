@@ -197,6 +197,7 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
     _bulk_query_deadline: float | None
     _bulk_mode_unqualified: bool
     _segment_query_generation: int | None
+    _segment_query_deadline: float | None
     _configured_strings_confirmed: bool
     _segment_query_incomplete: bool
     _segment_query_colors: list[tuple[int, int, int]] | None
@@ -263,6 +264,10 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
         async def _disconnect_locked(self, *, clear_cache: bool = False, planned_release: bool = False) -> None: ...
 
         def _authorization_profile(self) -> ModelProfile: ...
+
+        def _segment_layout_confirmed(self) -> bool: ...
+
+        def _segment_collection_expired(self) -> bool: ...
 
         def _reconcile_authorization(self) -> None: ...
 

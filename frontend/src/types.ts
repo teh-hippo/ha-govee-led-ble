@@ -769,7 +769,7 @@ export interface LibrarySnapshot {
 }
 
 export interface EffectCompatibility {
-  state: "compatible" | "incompatible" | "unknown";
+  state: "compatible" | "incompatible" | "unknown" | "geometry_pending";
   reasons: string[];
   version?: number;
   template?: CatalogueRef;

@@ -3,7 +3,7 @@
 from contextlib import contextmanager
 from dataclasses import replace
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
@@ -25,14 +25,16 @@ from custom_components.ha_govee_led_ble.effect_websocket import (
     WS_APPLY,
     WS_APPLY_SNAPSHOT,
     WS_DEVICE,
+    WS_DEVICE_SUBSCRIBE,
     WS_TEMPLATE_DEFAULT_GET,
 )
 from custom_components.ha_govee_led_ble.effect_websocket_payloads import item_summary
-from custom_components.ha_govee_led_ble.generated_protocol_adapter import build_brightness
+from custom_components.ha_govee_led_ble.generated_protocol_adapter import build_brightness, table_kelvin_rgb
 from custom_components.ha_govee_led_ble.light import GoveeBLELight
 from custom_components.ha_govee_led_ble.music_commands import music_body_parameters, prepare_music_profile_writes
 from custom_components.ha_govee_led_ble.music_semantics import music_variant
 from custom_components.ha_govee_led_ble.protocol_music_params import music_default_palette
+from tests.coordinator_test_support import _packet
 from tests.test_effect_preview import _manager, _open
 from tests.test_effect_websocket import _setup_backend
 from tests.test_h6099_music import frame
@@ -328,6 +330,162 @@ async def test_websocket_apply_and_device_payload_use_aa40(hass, hass_ws_client,
         assert response["success"] is True, response
         assert response["result"]["deployment"]["phase"] == "confirmed"
         assert physical.await_count == 4
+
+
+@pytest.fixture
+async def h612a_studio(hass, monkeypatch):
+    backend = await _setup_backend(hass)
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H612A", configuration_url=None)
+    physical = MagicMock(is_connected=True, start_notify=AsyncMock(), disconnect=AsyncMock())
+    coordinator._client = physical
+    await coordinator._start_notify()
+    coordinator.pact_type, coordinator.pact_code = 1, 2
+    coordinator._confirmed_identity_fields.add("pact")
+    coordinator._observe_identity_field("fw_version", "1.03.01")
+    coordinator._observe_identity_field("hw_version", "3.05.00")
+    coordinator._resolve_device_profile()
+    receive = physical.start_notify.await_args.args[1]
+    entry = SimpleNamespace(
+        entry_id="entry-a",
+        unique_id=coordinator.address,
+        domain=DOMAIN,
+        title="Device",
+        options={},
+        state=ConfigEntryState.LOADED,
+        runtime_data=coordinator,
+    )
+    monkeypatch.setattr(hass.config_entries, "async_get_entry", lambda _: entry)
+    yield backend, coordinator, physical, receive, entry
+    await coordinator.disconnect()
+
+
+async def test_studio_subscription_revises_compatibility_on_same_count_confirmation(hass, hass_ws_client, h612a_studio):
+    backend, coordinator, physical, receive, entry = h612a_studio
+    content = MusicProfile("H612A", "piano_keys", 42, parameters={"key_count": 12})
+    item = LibraryItem.new("Piano Keys", content)
+    await backend.library.async_create(item)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": WS_DEVICE_SUBSCRIBE, "config_entry_id": entry.entry_id})
+    assert (await client.receive_json())["success"]
+    before = (await client.receive_json())["event"]["device"]
+    before_generations = (coordinator._profile_generation, coordinator._authorization_generation)
+    assert before["physical_ic_count"] == 20
+    assert before["effect_compatibilities"][str(item.id)]["state"] == "geometry_pending"
+
+    receive(None, bytearray(_packet(0xAA, 0x40, [0, 20])))
+    confirmed = (await client.receive_json())["event"]["device"]
+    assert confirmed["effect_compatibilities"][str(item.id)]["state"] == "compatible"
+    assert confirmed["compatibility_revision"] != before["compatibility_revision"]
+    assert (coordinator._profile_generation, coordinator._authorization_generation) == before_generations
+
+    async def disconnect():
+        physical.is_connected = False
+
+    physical.disconnect.side_effect = disconnect
+    await coordinator._disconnect_locked(planned_release=True)
+    retired = (await client.receive_json())["event"]["device"]
+    assert retired["effect_compatibilities"][str(item.id)]["state"] == "geometry_pending"
+    assert retired["compatibility_revision"] != confirmed["compatibility_revision"]
+
+
+@pytest.mark.parametrize("saved", [False, True])
+async def test_committed_studio_apply_qualifies_pending_music_geometry(
+    hass, hass_ws_client, h612a_studio, saved, monkeypatch
+):
+    backend, coordinator, physical, receive, entry = h612a_studio
+    content = MusicProfile("H612A", "piano_keys", 42, parameters={"key_count": 9})
+    item = LibraryItem.new("Piano Keys", content)
+    if saved:
+        await backend.library.async_create(item)
+    client = await hass_ws_client(hass)
+    message = {"config_entry_id": entry.entry_id, "updated_at": "2026-09-15T00:00:00Z"}
+    message.update(
+        {"type": WS_APPLY, "item_id": str(item.id), "expected_version": 1}
+        if saved
+        else {"type": WS_APPLY_SNAPSHOT, "name": item.name, "content": effect_content_to_dict(item.content)}
+    )
+    handoff = AsyncMock(return_value=SimpleNamespace(to_public_dict=lambda: {}))
+    monkeypatch.setattr(backend.engine, "async_apply_saved" if saved else "async_apply_snapshot", handoff)
+    physical.write_gatt_char = AsyncMock()
+    await client.send_json_auto_id(
+        {"type": WS_DEVICE, "config_entry_id": entry.entry_id, "content": effect_content_to_dict(item.content)}
+    )
+    assert (await client.receive_json())["result"]["compatibility"]["state"] == "geometry_pending"
+    physical.write_gatt_char.assert_not_awaited()
+
+    installed = None
+
+    async def write(_uuid, packet, **_kwargs):
+        assert packet[:2] == b"\xaa\x40"
+        if installed is not None:
+            receive(None, bytearray(_packet(0xAA, 0x40, [0, installed])))
+
+    physical.write_gatt_char.side_effect = write
+    if saved:
+        await client.send_json_auto_id({**message, "live": True})
+        assert not (await client.receive_json())["success"]
+        handoff.assert_not_awaited()
+        physical.write_gatt_char.assert_not_awaited()
+
+    await client.send_json_auto_id(message)
+    response = await client.receive_json()
+    assert not response["success"]
+    assert response["error"]["code"] == "geometry_not_ready"
+    handoff.assert_not_awaited()
+    physical.write_gatt_char.assert_awaited_once()
+
+    installed = 12
+    physical.write_gatt_char.reset_mock()
+    await client.send_json_auto_id(message)
+    assert (await client.receive_json())["success"]
+    assert handoff.await_args.kwargs["compiled"].parameters["key_count"] == 9
+    assert handoff.await_args.kwargs["compiled"].physical_ic_count == 12
+    physical.write_gatt_char.assert_awaited_once()
+
+    receive(None, bytearray(_packet(0xAA, 0x40, [0, 20])))
+    handoff.reset_mock()
+    physical.write_gatt_char.reset_mock()
+    await client.send_json_auto_id(message)
+    response = await client.receive_json()
+    assert not response["success"]
+    assert response["error"]["code"] == "unsupported_model"
+    handoff.assert_not_awaited()
+    physical.write_gatt_char.assert_not_awaited()
+
+
+async def test_studio_piano_keys_default_uses_confirmed_count(hass, hass_ws_client, h612a_studio, monkeypatch):
+    _, coordinator, physical, receive, entry = h612a_studio
+
+    client = await hass_ws_client(hass)
+    item = LibraryItem.new("Piano Keys", MusicProfile("H612A", "piano_keys", 42))
+    rgb = table_kelvin_rgb(4000)
+
+    async def write(_uuid, packet, **_kwargs):
+        if packet[0] == 0xAA and packet[1] in (0x01, 0x04, 0x05, 0x40, 0xA5):
+            body = {0x01: [1], 0x04: [42], 0x05: [0x15, 0, 0x0F, 0xA0], 0x40: [0, 12]}
+            reply = body.get(packet[1], [packet[2], *([100, *rgb] * (4 if packet[2] == 1 else 2))])
+            receive(None, bytearray(_packet(0xAA, packet[1], reply)))
+        elif packet[:2] == b"\xa3\xff":
+            receive(None, bytearray(frame("a3413400")))
+
+    physical.write_gatt_char = AsyncMock(side_effect=write)
+    monkeypatch.setattr(coordinator, "async_observe_effect", AsyncMock(return_value=True))
+    await client.send_json_auto_id(
+        {
+            "type": WS_APPLY_SNAPSHOT,
+            "config_entry_id": entry.entry_id,
+            "updated_at": "2026-09-15T00:00:00Z",
+            "name": item.name,
+            "content": effect_content_to_dict(item.content),
+        }
+    )
+    response = await client.receive_json()
+    assert response["success"], response
+    assert coordinator.effect_authorization_profile.physical_ic_count == 12
+    assert coordinator.music_piano_key_count == 12
+    packets = [call.args[1] for call in physical.write_gatt_char.await_args_list]
+    assert packets[0][:2] == b"\xaa\x40"
+    assert any(packet[:4] == b"\x33\x05\x13\x34" for packet in packets)
 
 
 @pytest.mark.parametrize("saved", [False, True])

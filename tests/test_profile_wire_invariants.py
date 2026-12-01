@@ -120,6 +120,15 @@ def _qualified_coordinator(hass, model: str, profile: ModelProfile) -> GoveeBLEC
     return coordinator
 
 
+def _qualify_segment_observation(coordinator: GoveeBLECoordinator, profile: ModelProfile) -> None:
+    if profile.configured_string_counts:
+        coordinator._configured_strings_confirmed = True
+        coordinator._segment_query_generation = coordinator._profile_generation
+    elif profile.segment_count_ic_divisor is not None:
+        assert profile.physical_ic_count is not None
+        _consume_status(coordinator, _status(0x40, profile.physical_ic_count.to_bytes(2, "big")))
+
+
 def _bar_profile(command_operations: frozenset[str] | None) -> ModelProfile:
     return ModelProfile(
         "Synthetic bar profile",
@@ -661,9 +670,8 @@ def test_segment_pages_reach_observed_state(hass, model: str, profile: ModelProf
     """The same pages, end to end through the notification path across every segment-capable
     effective profile, including runtime-qualified ceiling and strip profiles."""
     coordinator = _qualified_coordinator(hass, model, profile)
-    if profile.configured_string_counts:
-        coordinator._configured_strings_confirmed = True
-        coordinator._segment_query_generation = coordinator._profile_generation
+    coordinator._client = MagicMock(is_connected=True)
+    _qualify_segment_observation(coordinator, profile)
     coordinator.segment_colors = [(255, 255, 255)] * profile.segment_count
     coordinator.segment_brightness = [100] * profile.segment_count
     for page in _segment_pages(profile):
@@ -803,9 +811,9 @@ def test_every_claimed_read_domain_is_consumed(hass, model: str, profile: ModelP
             coordinator._notify_started_monotonic = 0.0
         if domain is ReadDomain.LOW_BLUE_LIGHT:
             coordinator._confirmed_identity_fields.add("fw_version")
-        if profile.configured_string_counts:
-            coordinator._configured_strings_confirmed = True
-            coordinator._segment_query_generation = coordinator._profile_generation
+        if domain is ReadDomain.SEGMENTS:
+            _qualify_segment_observation(coordinator, profile)
+            coordinator._field_revisions.clear()
         coordinator.segment_colors = [(255, 255, 255)] * profile.segment_count
         coordinator.segment_brightness = [100] * profile.segment_count
         for frame in _status_frames_for_domain(domain, model, profile):

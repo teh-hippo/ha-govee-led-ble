@@ -931,7 +931,9 @@ def physical(hass, monkeypatch, request):
     refresh = coordinator.refresh_state
     segments = coordinator.async_refresh_segments
     monkeypatch.setattr(coordinator, "refresh_state", lambda request: refresh(replace(request, timeout=0.02)))
-    monkeypatch.setattr(coordinator, "async_refresh_segments", lambda: segments(timeout=0.02))
+    monkeypatch.setattr(
+        coordinator, "async_refresh_segments", lambda *, timeout=0.02: segments(timeout=min(timeout, 0.02))
+    )
     return coordinator, state
 
 

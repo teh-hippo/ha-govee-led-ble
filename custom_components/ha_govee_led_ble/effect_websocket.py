@@ -153,7 +153,7 @@ from .effect_websocket_schema import (
 )
 from .govee_encryption import GoveeCryptoError
 from .layered_scene import CatalogueRef
-from .music_commands import music_body_style
+from .music_commands import MusicGeometryNotReadyError, music_body_style
 from .music_protocol import MUSIC_MODE_CODES_BY_MODEL, music_code_for
 from .schema_compat import vol
 from .video_applicability import video_profile_control_states
@@ -236,7 +236,10 @@ async def ws_editor_device(
         try:
             item = EffectStudioApplication.new_authored_item(name="Draft", content=msg["content"])
             result = effect_compatibility_payload(
-                item, entry.runtime_data.model, entry.runtime_data.effect_authorization_profile
+                item,
+                entry.runtime_data.model,
+                entry.runtime_data.effect_authorization_profile,
+                entry.runtime_data.profile,
             )
         except ValueError as error:
             _send_error(hass, connection, msg, "invalid_format", error)
@@ -281,11 +284,15 @@ def _device_payload(
         profile=coordinator.profile,
     ).to_dict()
     device["show_experimental_feedback"] = entry.options.get(CONF_SHOW_EXPERIMENTAL_FEEDBACK, True)
+    authorized_profile = coordinator.effect_authorization_profile
     device["effect_compatibilities"] = backend.application.target_compatibilities(
-        coordinator.model, coordinator.effect_authorization_profile
+        coordinator.model,
+        authorized_profile,
+        coordinator.profile if authorized_profile.physical_ic_count is None else None,
     )
     device["compatibility_revision"] = (
         f"{getattr(coordinator, '_profile_generation', 0)}:{getattr(coordinator, '_authorization_generation', 0)}"
+        f":{authorized_profile.physical_ic_count}"
     )
     device["diy_destination_authority"] = diy_destination_authority(coordinator)
     device["hw_version"] = coordinator.hw_version
@@ -1687,6 +1694,7 @@ async def ws_apply(
                     diy_code=diy_code,
                     destination_consent=destination_consent,
                     intent=ControlIntent.BACKGROUND,
+                    qualify_music_geometry=not msg.get("live", False),
                 )
                 await backend.preview.async_supersede_device(entry.entry_id, reason="committed_apply")
                 apply_kwargs: dict[str, Any] = {
@@ -1714,6 +1722,9 @@ async def ws_apply(
         return
     except (GoveeCryptoError, ModeTransitionSupersededError) as exc:
         _send_error(hass, connection, msg, "apply_failed", exc)
+        return
+    except MusicGeometryNotReadyError as exc:
+        _send_error(hass, connection, msg, "geometry_not_ready", exc)
         return
     except ValueError as exc:
         _send_error(hass, connection, msg, "unsupported_model", exc)
@@ -1810,6 +1821,9 @@ async def ws_apply_snapshot(
         return
     except (GoveeCryptoError, ModeTransitionSupersededError) as exc:
         _send_error(hass, connection, msg, "apply_failed", exc)
+        return
+    except MusicGeometryNotReadyError as exc:
+        _send_error(hass, connection, msg, "geometry_not_ready", exc)
         return
     except ValueError as exc:
         _send_error(hass, connection, msg, "unsupported_model", exc)

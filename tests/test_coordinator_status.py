@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -297,9 +297,13 @@ async def test_reported_strip_layouts_grow_shrink_and_collect_only_installed_rec
     from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
 
     c = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", model, configuration_url=None)
+    client = MagicMock(is_connected=True, start_notify=AsyncMock(), disconnect=AsyncMock())
+    c._client = client
+    await c._start_notify()
+    receive = client.start_notify.await_args.args[1]
     for physical, sections in layouts:
         generation, previous = c._profile_generation, c.profile.segment_count
-        c._notify_callback(None, bytearray(_h6179_status(0x40, physical.to_bytes(2, "big"))))
+        receive(None, bytearray(_h6179_status(0x40, physical.to_bytes(2, "big"))))
         assert c.profile.segment_count == sections
         assert c.profile.physical_ic_count == physical
         assert c._profile_generation == generation + (previous != sections)
@@ -310,14 +314,15 @@ async def test_reported_strip_layouts_grow_shrink_and_collect_only_installed_rec
         for page in range(1, c.profile.segment_group_count + 1):
             installed = min(4, sections - (page - 1) * 4)
             records = bytes((37, 1, 2, 3)) * installed + bytes((251, 9, 8, 7)) * (4 - installed)
-            c._notify_callback(None, bytearray(_h6179_status(0xA5, bytes((page,)) + records)))
+            receive(None, bytearray(_h6179_status(0xA5, bytes((page,)) + records)))
         assert c.segment_state_source == "observed"
         assert c.segment_colors == [(1, 2, 3)] * sections
         assert c.segment_brightness == [37] * sections
         revision = c._field_revisions["segment_colors"]
         extra = bytes((c.profile.segment_group_count + 1,)) + bytes((37, 1, 2, 3)) * 4
-        c._notify_callback(None, bytearray(_h6179_status(0xA5, extra)))
+        receive(None, bytearray(_h6179_status(0xA5, extra)))
         assert c._field_revisions["segment_colors"] == revision
+    await c.disconnect()
 
 
 @pytest.mark.parametrize("invalid_count", [0, 112])

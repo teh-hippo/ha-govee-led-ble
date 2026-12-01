@@ -39,6 +39,7 @@ from .effect_compiler import (
     CompiledVideoProfile,
     bind_compiled_geometry,
     compile_application,
+    pending_music_geometry,
     validate_compiled_geometry,
 )
 from .effect_compiler import resolve_diy_code as resolve_diy_code
@@ -86,7 +87,12 @@ from .generated_protocol_adapter import (
     upload_ack_subtype,
     video_parameters_from_brightness,
 )
-from .music_commands import music_body_parameters, music_body_style, prepare_music_profile_writes
+from .music_commands import (
+    MusicGeometryNotReadyError,
+    music_body_parameters,
+    music_body_style,
+    prepare_music_profile_writes,
+)
 from .music_protocol import music_code_for
 from .music_semantics import capture_music_parameters, music_variant
 from .native_profile_controls import (
@@ -710,8 +716,20 @@ async def async_prepare_application(
     diy_code: int | None = None,
     destination_consent: DiyDestinationConsent | None = None,
     intent: ControlIntent = ControlIntent.APPLY,
+    qualify_music_geometry: bool = True,
 ) -> CompiledApplication:
     profile = await async_prepare_effect_profile(coordinator, intent=intent, content=item.content)
+    if (
+        qualify_music_geometry
+        and profile.physical_ic_count is None
+        and pending_music_geometry(item, coordinator.model, coordinator.profile)
+    ):
+        async with async_control_intent(coordinator, intent):
+            try:
+                async with coordinator.async_mask_transaction():
+                    profile = coordinator.effect_authorization_profile
+            except ValueError as error:
+                raise MusicGeometryNotReadyError from error
     resolved = resolve_diy_code(item, diy_code, model=coordinator.model, profile=profile)
     compiled = compile_application(item, coordinator.model, diy_code=resolved, profile=profile)
     compiled = bind_compiled_geometry(compiled, coordinator)
@@ -777,6 +795,7 @@ class EffectDeploymentEngine:
                 item,
                 diy_code=diy_code,
                 destination_consent=destination_consent,
+                qualify_music_geometry=purpose is not ModeTransitionPurpose.PREVIEW,
             )
         if (compiled.item_id, compiled.item_version, compiled.model) != (str(item.id), item.version, coordinator.model):
             raise ValueError("Prepared application does not match its item and device")

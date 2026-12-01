@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from bleak.exc import BleakError
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_govee_led_ble import coordinator as coordinator_module
@@ -30,6 +30,7 @@ from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
     build_strip_calibration_cancel,
     parse_command,
     require_profile_packet,
+    table_kelvin_rgb,
 )
 from custom_components.ha_govee_led_ble.govee_encryption.session import GoveeEncryptionSession
 from custom_components.ha_govee_led_ble.light import GoveeBLELight
@@ -329,6 +330,96 @@ async def test_configured_pages_complete_only_current_geometry(device, strings):
         task.cancel()
         with suppress(asyncio.CancelledError):
             await task
+
+
+@pytest.mark.parametrize("device", ["H612A"], indirect=True)
+@pytest.mark.parametrize(
+    ("installed", "operation"),
+    [
+        (12, "refresh"),
+        (20, "refresh"),
+        (12, "poll"),
+        (20, "unsolicited"),
+        (12, "recovery"),
+        (12, "missing"),
+        (12, "recovery_stall"),
+    ],
+)
+async def test_installed_geometry_qualifies_segment_readback(device, installed, operation, virtual_clock):
+    c, client, receive = device
+    c.pact_type, c.pact_code = 1, 2
+    c._confirmed_identity_fields.add("pact")
+    c._observe_identity_field("fw_version", "1.03.01")
+    c._observe_identity_field("hw_version", "3.05.00")
+    c._resolve_device_profile()
+    c._present = True
+    basics = {
+        build_power_query(): _packet(0xAA, 1, [1]),
+        build_brightness_query(): _packet(0xAA, 4, [15]),
+        build_colour_mode_query(c.model, profile=c.profile): _packet(0xAA, 5, [0x15, 0, 0x0F, 0xA0]),
+    }
+    rgb = table_kelvin_rgb(4000)
+
+    def palette(count):
+        return [
+            _packet(0xAA, 0xA5, [index // 4 + 1, *([37, *rgb] * min(4, count - index))]) for index in range(0, count, 4)
+        ]
+
+    replies = palette(installed // 2)
+    geometry_query = build_physical_ic_count_query(c.model, profile=c.profile)
+    queries = [build_segment_query(i, c.model, profile=c.profile) for i in range(1, 4)]
+    sent = []
+
+    async def write(_uuid, packet, **_kwargs):
+        sent.append(packet)
+        if packet in basics:
+            receive(None, bytearray(basics[packet]))
+        elif packet == geometry_query and operation in {"refresh", "recovery"}:
+            receive(None, bytearray(_packet(0xAA, 0x40, [0, installed])))
+        elif packet == geometry_query and operation == "recovery_stall":
+            await asyncio.sleep(60)
+        elif packet in queries[: len(replies)] and operation in {"refresh", "recovery"}:
+            receive(None, bytearray(replies[queries.index(packet)]))
+
+    client.write_gatt_char = AsyncMock(side_effect=write)
+    if operation == "poll":
+        async with c._control_arbiter.hold(ControlIntent.BACKGROUND):
+            assert await c.refresh_state(
+                RefreshRequest(refresh_all=True, required_domains=c.profile.setup_required_read_domains, timeout=0.1)
+            )
+        assert c.is_on and c.brightness_pct == 15
+        assert not c._segment_query_incomplete
+        assert not set(sent).intersection(queries)
+        assert await c._ensure_connected() is client
+    elif operation in {"refresh", "recovery"}:
+        if operation == "recovery":
+            async with c._control_arbiter.hold(ControlIntent.USER), c.async_mode_transition() as transition:
+                await c.async_admit_effect_selection()
+                assert transition.snapshot.segment_kelvin == (4000,) * 6
+                assert transition.snapshot.segment_colors == (rgb,) * 6
+        else:
+            assert await c.async_refresh_segments(timeout=0.1)
+        assert sent.index(geometry_query) < sent.index(queries[0])
+        assert [packet for packet in sent if packet in queries] == queries[: len(replies)]
+        assert c.segment_brightness == [37] * (installed // 2)
+        assert c.segment_state_source == "observed"
+    elif operation == "missing":
+        assert not await c.async_refresh_segments(timeout=0.1)
+        assert not set(sent).intersection(queries)
+        assert not c._segment_query_incomplete
+    elif operation == "recovery_stall":
+        started = asyncio.get_running_loop().time()
+        with pytest.raises(HomeAssistantError, match="recovery_not_ready"):
+            async with c._control_arbiter.hold(ControlIntent.USER), c.async_mode_transition():
+                await c.async_admit_effect_selection()
+        assert asyncio.get_running_loop().time() - started < 5
+        assert geometry_query in sent and not set(sent).intersection(queries)
+        assert not c._lock.locked() and c._control_arbiter.current_task_intent is None
+    else:
+        for reply in replies:
+            receive(None, bytearray(reply))
+        assert c.segment_state_source == "initial"
+        assert c._field_revisions.get("segment_colors", 0) == 0
 
 
 @pytest.mark.parametrize("device", ["H7020", "H705A"], indirect=True)
@@ -830,6 +921,7 @@ async def test_abandoned_batch_requires_new_connection_even_after_late_pages(
     # A late complete set is not permission to reuse the abandoned connection.
     receive(None, bytearray(old_pages[4]))
     assert c._segment_query_incomplete
+    assert c._field_revisions.get("segment_colors", 0) == 0
     attempts = client.write_gatt_char.await_count
     async with c._control_arbiter.hold(ControlIntent.USER):
         assert not await c._send_state_queries()
@@ -850,11 +942,10 @@ async def test_abandoned_batch_requires_new_connection_even_after_late_pages(
     assert not c.fresh_services_required and not c._segment_query_incomplete
     assert c._segment_query_colors is None and not c._segment_groups_observed
     # The old subscription cannot publish into a replacement connection.
-    revision = c._field_revisions["segment_colors"]
     c._client = MagicMock(is_connected=True, disconnect=AsyncMock())
     for reply in pages([100] * 15):
         receive(None, bytearray(reply))
-    assert c._field_revisions["segment_colors"] == revision
+    assert c._field_revisions.get("segment_colors", 0) == 0
 
 
 async def test_optional_segment_timeout_keeps_basic_poll_but_not_connection_reusable(device, virtual_clock):
@@ -929,6 +1020,8 @@ async def test_one_deadline_rejects_late_pages_even_before_timeout_waiter(device
     else:
         assert result is True
     assert c._segment_query_incomplete is (phase != "healthy")
+    assert (c.segment_state_source == "observed") is (phase == "healthy")
+    assert c._field_revisions.get("segment_colors", 0) == (1 if phase == "healthy" else 0)
     assert c.control_write_attempts == 0
     assert not c._lock.locked() and not c._control_arbiter.locked()
 

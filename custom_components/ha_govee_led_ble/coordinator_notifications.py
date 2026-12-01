@@ -335,6 +335,10 @@ class _NotificationMixin(_CoordinatorBase):
                         setattr(self, attr, value)
                         observed.append(attr)
         if parsed.mode is ParsedMode.COLOUR:
+            if parsed.segment_colors is not None and (
+                not self._segment_layout_confirmed() or self._segment_collection_expired()
+            ):
+                return tuple(observed)
             if parsed.left_bar_kelvin is not None and parsed.right_bar_kelvin is not None:
                 self.left_bar_kelvin, self.right_bar_kelvin = parsed.left_bar_kelvin, parsed.right_bar_kelvin
                 if parsed.left_bar_kelvin or parsed.right_bar_kelvin:
@@ -1034,7 +1038,8 @@ class _NotificationMixin(_CoordinatorBase):
         if decoded is not None and decoded.domain is ReadDomain.SEGMENTS:
             segment_authority = self._authorization_profile()
             if (
-                not segment_authority.can_read(ReadDomain.SEGMENTS)
+                not self._segment_layout_confirmed()
+                or not segment_authority.can_read(ReadDomain.SEGMENTS)
                 or segment_authority.status_grammar != self.profile.status_grammar
                 or segment_authority.segment_group_size != self.profile.segment_group_size
                 or segment_authority.segment_count != self.profile.segment_count

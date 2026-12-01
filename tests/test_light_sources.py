@@ -839,6 +839,31 @@ def test_inline_bar_readback_qualifies_complete_geometry_and_exact_mixed_intent(
     assert coordinator._domain_revisions[ReadDomain.SEGMENTS] == 1
 
 
+async def test_expired_inline_bar_query_only_observes_independent_mode(hass, virtual_clock):
+    c = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6053", configuration_url=None)
+    client = MagicMock(is_connected=True, start_notify=AsyncMock(), disconnect=AsyncMock())
+    c._client = client
+    await c._start_notify()
+    qualify_coordinator_identity(c, pact=(1, 1), firmware="1.00.11", hardware="1.00.00")
+    receive = client.start_notify.await_args.args[1]
+    payload = bytes.fromhex("aa050d1122330fa04455660fa0").ljust(19, b"\0")
+    assert c.profile.status_grammar == "H6053-legacy"
+    client.write_gatt_char = AsyncMock()
+    try:
+        assert not await c.async_refresh_segments(timeout=0.01)
+        assert c._segment_query_incomplete
+        receive(None, bytearray(payload + bytes((xor_checksum(payload),))))
+        assert c._field_revisions["color_mode"] == 1
+        assert (
+            not {"segment_colors", "left_bar_kelvin", "right_bar_kelvin", "color_temp_kelvin"}
+            & c._field_revisions.keys()
+        )
+        assert c.left_bar_kelvin is c.right_bar_kelvin is c.color_temp_kelvin is None
+        assert c.segment_state_source == "initial"
+    finally:
+        await c.disconnect()
+
+
 async def test_failed_source_colour_write_releases_source_expectations(hass):
     coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6046", configuration_url=None)
     coordinator.pact_type, coordinator.pact_code = 1, 1

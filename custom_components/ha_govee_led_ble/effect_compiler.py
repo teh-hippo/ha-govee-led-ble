@@ -94,6 +94,7 @@ class CompatibilityState(StrEnum):
     COMPATIBLE = "compatible"
     INCOMPATIBLE = "incompatible"
     UNKNOWN = "unknown"
+    GEOMETRY_PENDING = "geometry_pending"
 
 
 class ActivationMode(StrEnum):
@@ -486,6 +487,13 @@ def compatibility(item: LibraryItem, model: str, *, profile: ModelProfile | None
     return _target_compatibility(item, model, profile=profile)
 
 
+def pending_music_geometry(item: LibraryItem, model: str, profile: ModelProfile) -> CompatibilityResult | None:
+    if not isinstance(item.content, MusicProfile) or profile.segment_count_ic_divisor is None:
+        return None
+    result = compatibility(item, model, profile=replace(profile, physical_ic_count=None))
+    return result if result.state is CompatibilityState.GEOMETRY_PENDING else None
+
+
 def _target_compatibility(item: LibraryItem, model: str, *, profile: ModelProfile | None = None) -> CompatibilityResult:
     profile = get_profile(model) if profile is None else profile
     if isinstance(item.content, StaticRgbComposition):
@@ -511,7 +519,7 @@ def _target_compatibility(item: LibraryItem, model: str, *, profile: ModelProfil
                 (f"music profile targets {content.model}, not {model}",),
             )
         try:
-            from .music_commands import validate_music_profile_request
+            from .music_commands import MusicGeometryNotReadyError, validate_music_profile_request
 
             validate_music_profile_request(
                 model,
@@ -525,6 +533,8 @@ def _target_compatibility(item: LibraryItem, model: str, *, profile: ModelProfil
             )
             if content.zones is not None:
                 build_zoned_music_body(profile, content.mode, content.zones)
+        except MusicGeometryNotReadyError as error:
+            return CompatibilityResult(CompatibilityState.GEOMETRY_PENDING, (str(error),))
         except ValueError as error:
             return CompatibilityResult(CompatibilityState.INCOMPATIBLE, (str(error),))
         return CompatibilityResult(CompatibilityState.COMPATIBLE)

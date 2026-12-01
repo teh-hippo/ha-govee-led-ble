@@ -12,7 +12,7 @@ from uuid import UUID
 
 from .const import ModelProfile
 from .coordinator import GoveeBLECoordinator
-from .effect_compiler import compatibility
+from .effect_compiler import CompatibilityState, compatibility, pending_music_geometry
 from .effect_deployments import DeploymentRecord, EffectDeploymentRepository
 from .effect_domain import (
     EffectContent,
@@ -52,11 +52,19 @@ EDITOR_EXTENSION_KEY = "ha_govee_led_ble.editor"
 MAX_EDITOR_LAYER_LABEL = 0xFF
 
 
-def effect_compatibility_payload(item: LibraryItem, model: str, profile: ModelProfile) -> dict[str, Any]:
+def effect_compatibility_payload(
+    item: LibraryItem, model: str, profile: ModelProfile, presentation: ModelProfile | None = None
+) -> dict[str, Any]:
     from .effect_domain import BuiltinScene, PaletteScene
     from .scenes import resolve_scene_target
 
     result = compatibility(item, model, profile=profile)
+    if (
+        result.state is CompatibilityState.INCOMPATIBLE
+        and profile.physical_ic_count is None
+        and presentation is not None
+    ):
+        result = pending_music_geometry(item, model, presentation) or result
     payload: dict[str, Any] = {
         "version": item.version,
         "state": result.state.value,
@@ -82,7 +90,7 @@ class EffectStudioApplication:
     device_cache: EffectDeviceCache | None = None
     _library_condition: asyncio.Condition = field(default_factory=asyncio.Condition, init=False, repr=False)
     _applying_items: dict[UUID, int] = field(default_factory=dict, init=False, repr=False)
-    _target_cache: dict[str, tuple[int, ModelProfile, dict[str, Any]]] = field(
+    _target_cache: dict[str, tuple[tuple[int, ModelProfile, ModelProfile | None], dict[str, Any]]] = field(
         default_factory=dict, init=False, repr=False
     )
     _target_library: LibrarySnapshot | None = field(default=None, init=False, repr=False)
@@ -90,16 +98,21 @@ class EffectStudioApplication:
     def library_snapshot(self) -> LibrarySnapshot:
         return self.library.snapshot()
 
-    def target_compatibilities(self, model: str, profile: ModelProfile) -> dict[str, Any]:
+    def target_compatibilities(
+        self, model: str, profile: ModelProfile, presentation: ModelProfile | None = None
+    ) -> dict[str, Any]:
         generation = self.library.generation
+        key = generation, profile, presentation
         cached = self._target_cache.get(model)
-        if cached is not None and cached[0] == generation and cached[1] == profile:
-            return cached[2]
+        if cached is not None and cached[0] == key:
+            return cached[1]
         if self._target_library is None or self._target_library.generation != generation:
             self._target_library = self.library_snapshot()
         snapshot = self._target_library
-        results = {str(item.id): effect_compatibility_payload(item, model, profile) for item in snapshot.items}
-        self._target_cache[model] = (generation, profile, results)
+        results = {
+            str(item.id): effect_compatibility_payload(item, model, profile, presentation) for item in snapshot.items
+        }
+        self._target_cache[model] = (key, results)
         return results
 
     def subscribe_library(

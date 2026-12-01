@@ -297,7 +297,7 @@ export function decodeDevices(value: unknown): DeviceCapabilities[] {
 export function decodeEffectCompatibility(value: unknown): import("./types").EffectCompatibility {
   const result = objectValue(value, "effect compatibility");
   return {
-    state: enumString(result.state, ["compatible", "incompatible", "unknown"] as const, "compatibility state"),
+    state: enumString(result.state, ["compatible", "incompatible", "unknown", "geometry_pending"] as const, "compatibility state"),
     reasons: arrayValue(result.reasons, "compatibility reasons", MAX_JSON_COLLECTION_ITEMS).map(reason =>
       boundedString(reason, "compatibility reason", MAX_JSON_STRING_LENGTH)),
     ...(result.version === undefined ? {} : {version: integerValue(result.version, "compatibility version", 1, MAX_SAFE_REVISION)}),

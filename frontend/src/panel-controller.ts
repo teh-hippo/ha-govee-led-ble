@@ -1351,7 +1351,7 @@ export class PanelController {
       !api ||
       !device ||
       !this.model.canControlSelectedDevice ||
-      this.model.previewCapability !== "supported" ||
+      !this.model.canApplyCurrentContent ||
       this.model.liveApplyEnabled ||
       this.model.stateUpdatesUnavailable ||
       this.model.applying ||
