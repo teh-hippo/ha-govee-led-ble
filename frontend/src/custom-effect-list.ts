@@ -143,7 +143,7 @@ export function libraryItemAvailable(
   item: LibrarySummary,
 ): boolean {
   const resolved = context.compatibilities?.[item.id];
-  if (resolved?.version === item.version && resolved.state === "compatible") return true;
+  if (resolved?.version === item.version && (resolved.state === "compatible" || resolved.state === "geometry_pending")) return true;
   if (
     item.model !== undefined &&
     item.model !== context.model &&

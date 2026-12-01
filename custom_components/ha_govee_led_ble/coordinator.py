@@ -1098,6 +1098,7 @@ class GoveeBLECoordinator(
                 setattr(self, spec.key, None)
         self._configured_strings_confirmed = False
         self._segment_query_generation = None
+        self._segment_query_deadline = None
         if not preserve_state:
             self.boolean_control_state = {
                 key: value for key, value in self.boolean_control_state.items() if key in profile.boolean_controls
@@ -1572,6 +1573,7 @@ class GoveeBLECoordinator(
         self._authorization_generation += 1
         self._configured_strings_confirmed = False
         self._segment_query_generation = None
+        self._segment_query_deadline = None
         if self._encryption is not None:
             self._encryption.reset()
         if self._monitors_pact_identity:
@@ -2518,7 +2520,7 @@ class GoveeBLECoordinator(
         if (
             profile.can_read(ReadDomain.SEGMENTS)
             and profile.supports_segments
-            and (not self.profile.configured_string_counts or self._configured_strings_confirmed)
+            and self._segment_layout_confirmed()
             and (query_segments if query_segments is not None else full_query)
         ):
             queries.extend(
@@ -2618,6 +2620,19 @@ class GoveeBLECoordinator(
                 count_deadline = deadline if query_segments is True else (time.monotonic() + deadline) / 2
                 await self._read_configured_strings(client, deadline=count_deadline)
             if query_segments is True and not self._configured_strings_confirmed:
+                return False
+        if (
+            (query_segments is True or (required_domains is not None and ReadDomain.SEGMENTS in required_domains))
+            and self.profile.can_read(ReadDomain.SEGMENTS)
+            and not self._segment_layout_confirmed()
+        ):
+            if self.profile.configured_string_counts or self._has_mask_transaction() or time.monotonic() >= deadline:
+                return False
+            try:
+                await self._read_physical_ic_count(client, deadline=deadline)
+            except BleakError, TimeoutError, ValueError:
+                return False
+            if not self._segment_layout_confirmed():
                 return False
         self._reconcile_authorization()
         generation = self._profile_generation
@@ -2735,6 +2750,7 @@ class GoveeBLECoordinator(
                         self._segment_query_colors = list(self.segment_colors)
                         self._segment_query_brightness = list(self.segment_brightness)
                         self._segment_query_generation = generation
+                        self._segment_query_deadline = deadline
                     # A rejected transform has not started a batch. Once any page is
                     # attempted, later failures must leave the connection non-reusable.
                     self._segment_query_incomplete = True
@@ -2799,6 +2815,9 @@ class GoveeBLECoordinator(
             return authorization_generation == self._authorization_generation
         except BleakError:
             return False
+        finally:
+            if self._client is client and self._notification_token is token:
+                self._segment_query_deadline = None
 
     async def async_set_native_camera_control(
         self, control: str, value: int, *, timeout: float = STATE_QUERY_TIMEOUT
@@ -3098,6 +3117,13 @@ class GoveeBLECoordinator(
     def effect_authorization_profile(self) -> ModelProfile:
         return self._authorization_profile()
 
+    def _segment_layout_confirmed(self) -> bool:
+        if self.profile.configured_string_counts:
+            return self._configured_strings_confirmed
+        return self.profile.segment_count_ic_divisor is None or (
+            self._physical_ic_count_confirmed and self.profile.physical_ic_count is not None
+        )
+
     def _validate_authorized_packet(
         self, packet: bytes, validator: Callable[[bytes, ModelProfile], None] = require_profile_packet
     ) -> None:
@@ -3217,18 +3243,10 @@ class GoveeBLECoordinator(
                     if not self.profile.can_read(ReadDomain.PHYSICAL_IC_COUNT):
                         raise ValueError("Cannot confirm installed geometry; refresh and retry")
                     deadline = time.monotonic() + STATE_QUERY_TIMEOUT
-                    baseline = {"physical_ic_count": self._field_revisions.get("physical_ic_count", 0)}
-                    await self._async_write_packet(
-                        client,
-                        build_physical_ic_count_query(self.model, profile=self.profile),
-                        cleanup_deadline=deadline,
-                    )
-                    if (
-                        not await self._wait_for_revisions(baseline, {}, deadline)
-                        or not self._physical_ic_count_confirmed
-                        or self.profile.physical_ic_count is None
-                    ):
-                        raise ValueError("Cannot confirm installed geometry; refresh and retry")
+                    try:
+                        await self._read_physical_ic_count(client, deadline=deadline)
+                    except (TimeoutError, ValueError) as error:
+                        raise ValueError("Cannot confirm installed geometry; refresh and retry") from error
             self._mask_transaction = (asyncio.current_task(), self._notification_token, self._profile_generation)
             try:
                 yield
@@ -3254,15 +3272,21 @@ class GoveeBLECoordinator(
             if not await self._read_configured_strings(client, deadline=deadline):
                 raise ValueError("Device did not provide fresh configured string count")
             return
+        await self._read_physical_ic_count(client, deadline=deadline)
+
+    async def _read_physical_ic_count(self, client: BleakClient, *, deadline: float) -> None:
         baseline = {"physical_ic_count": self._field_revisions.get("physical_ic_count", 0)}
         token = self._notification_token
-        await self._async_write_packet(
-            client,
-            build_physical_ic_count_query(self.model, profile=self.profile),
-            cleanup_deadline=deadline,
-        )
+        async with asyncio.timeout_at(deadline):
+            await self._async_write_packet(
+                client,
+                build_physical_ic_count_query(self.model, profile=self.profile),
+                cleanup_deadline=deadline,
+            )
+            received = await self._wait_for_revisions(baseline, {}, deadline)
         if (
-            not await self._wait_for_revisions(baseline, {}, deadline)
+            not received
+            or not self._physical_ic_count_confirmed
             or self.profile.physical_ic_count is None
             or self._client is not client
             or not client.is_connected
@@ -5326,6 +5350,9 @@ class GoveeBLECoordinator(
 
     async def _disconnect_locked(self, *, clear_cache: bool = False, planned_release: bool = False) -> None:
         client = self._client
+        confirmed_ic_count = (
+            self.effect_authorization_profile.physical_ic_count if self._physical_ic_count_confirmed else None
+        )
         snapshot, partial = self._pre_mode_snapshot, self._incomplete_static_exit
         appearance = self.projector_appearance
         generation = self._profile_generation
@@ -5400,6 +5427,11 @@ class GoveeBLECoordinator(
                 self._client = client
             if self._intentional_disconnect_client is client:
                 self._intentional_disconnect_client = None
+            if (
+                confirmed_ic_count is not None
+                and self.effect_authorization_profile.physical_ic_count != confirmed_ic_count
+            ):
+                self.async_update_listeners()
 
 
 def clear_availability_log_state(hass: HomeAssistant, address: str) -> None:

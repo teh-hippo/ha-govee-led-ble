@@ -1274,6 +1274,48 @@ test("manual Apply writes the current built-in draft without saving it", async (
   expect(applySnapshot).not.toHaveBeenCalled();
 });
 
+test("pending music geometry permits explicit Apply without starting Live", async () => {
+  const selected = {
+    ...device("entry-a", "H612A"), effect_compatibilities: {}, compatibility_revision: "2:1:null",
+  };
+  const model = new PanelModel(() => undefined);
+  model.isAdmin = true;
+  model.liveApplyEnabled = false;
+  model.devices = [selected];
+  model.selectedDeviceId = selected.config_entry_id;
+  const { controller, editorController, preview } = panelControllerHarness(model);
+  editorController.openEditableTemplate(
+    "Piano Keys",
+    { kind: "music_profile", model: "H612A", mode: "piano_keys", sensitivity: 42, colour: null, calm: null, parameters: { key_count: 12 } },
+    "template:music:piano_keys",
+    { section: "custom", category: "music" },
+  );
+  const content = model.content;
+  const applySnapshot = vi.fn().mockResolvedValue(undefined);
+  const contentCompatibility = vi.fn()
+    .mockResolvedValueOnce({ state: "geometry_pending", reasons: ["Waiting for installed layout"] })
+    .mockResolvedValueOnce({ state: "compatible", reasons: [] })
+    .mockResolvedValue({ state: "geometry_pending", reasons: ["Waiting for installed layout"] });
+  const submit = vi.spyOn(preview, "submit");
+  controller.api = {
+    applySnapshot, contentCompatibility, device: vi.fn(async () => model.selectedDevice),
+  } as unknown as EffectStudioApi;
+  controller.refreshContentCompatibility();
+  await vi.waitFor(() => expect(model.previewCapability).toBe("unknown"));
+  expect(model.editorAction("apply")?.enabled).toBe(true);
+
+  model.devices = [{ ...selected, compatibility_revision: "2:1:20" }];
+  controller.refreshContentCompatibility();
+  await vi.waitFor(() => expect(model.previewCapability).toBe("supported"));
+  model.devices = [{ ...selected, compatibility_revision: "2:2:null" }];
+  controller.refreshContentCompatibility();
+  await vi.waitFor(() => expect(model.previewCapability).toBe("unknown"));
+  expect(model.content).toBe(content);
+  expect(submit).not.toHaveBeenCalled();
+  await expect(controller.applyCurrentDraft()).resolves.toBe(true);
+  expect(applySnapshot).toHaveBeenCalledOnce();
+});
+
 test("Auto Save persists a built-in default without applying when Live is off", async () => {
   const selected = device("entry-a", "H617A");
   const model = new PanelModel(() => undefined);

@@ -586,7 +586,7 @@ export class PanelModel {
         liveApplyEnabled: this.liveApplyEnabled,
         canApply:
           isEditableEffectContent(this.content) &&
-          this.previewCapability === "supported" &&
+          this.canApplyCurrentContent &&
           this.canControlSelectedDevice &&
           !this.stateUpdatesUnavailable &&
           (!this.diyDestinationRequired ||
@@ -626,6 +626,13 @@ export class PanelModel {
     );
   }
 
+  public get canApplyCurrentContent(): boolean {
+    const result = this.contentCompatibility;
+    return this.previewCapability === "supported" ||
+      (result !== undefined && result.deviceId === this.selectedDeviceId &&
+        result.content === this.content && result.result.state === "geometry_pending");
+  }
+
   public get previewCapability() {
     if (!isEditableEffectContent(this.content)) {
       return undefined;
@@ -637,7 +644,7 @@ export class PanelModel {
     if (device.effect_compatibilities !== undefined) {
       const result = this.contentCompatibility;
       if (result?.deviceId === device.config_entry_id && result.content === this.content) {
-        if (result.result.state !== "compatible") return result.result.state === "unknown" ? "unknown" : "unsupported";
+        if (result.result.state !== "compatible") return result.result.state === "incompatible" ? "unsupported" : "unknown";
         if (this.content.kind !== "video_profile") return "supported";
       } else {
         return undefined;

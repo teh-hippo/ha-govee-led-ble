@@ -7,7 +7,7 @@ from typing import Any, overload
 
 from kaitaistruct import KaitaiStructError
 
-from .const import ModelProfile, get_profile
+from .const import ModelProfile, ReadDomain, get_profile
 from .generated_protocol_adapter import build_music_mode, build_power
 from .music_protocol import H6046CommandWrite, music_code_for, music_codebook, music_mode_has_parameter_write
 from .music_semantics import (
@@ -31,6 +31,13 @@ from .protocol_music_params import (
     parse_music_parameters,
 )
 from .transport import fragment_a3
+
+
+class MusicGeometryNotReadyError(ValueError):
+    """This music request needs the installed IC count before compilation."""
+
+    def __init__(self) -> None:
+        super().__init__("The light must confirm its installed layout before applying these music settings.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,6 +252,21 @@ def validate_music_profile_request(
             raise ValueError("music mode does not support an authored palette")
         if not variant.palette_bounds[0] <= len(palette) <= variant.palette_bounds[1]:
             raise ValueError("Music palette is outside this device profile's bounds")
+    if (
+        variant is not None
+        and profile.physical_ic_count is None
+        and profile.segment_count_ic_divisor is not None
+        and profile.can_read(ReadDomain.PHYSICAL_IC_COUNT)
+        and (
+            variant.requires_physical_ic_count
+            or any(
+                spec.requires_physical_ic_count and (not spec.optional or spec.profile_key in parameters)
+                for spec in variant.parameters
+            )
+        )
+    ):
+        raise MusicGeometryNotReadyError
+    if palette is not None and variant is not None:
         if not music_parameters_available(profile, variant):
             raise ValueError("music parameters require known physical IC count")
     if (

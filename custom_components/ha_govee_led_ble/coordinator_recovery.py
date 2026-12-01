@@ -24,7 +24,7 @@ from .const import (
 from .control_arbiter import ControlIntent, async_control_intent
 from .coordinator_base import _CoordinatorBase
 from .coordinator_modes import ModeTransitionPurpose
-from .coordinator_refresh import STATIC_RECOVERY_SETTINGS, RefreshRequest
+from .coordinator_refresh import STATE_QUERY_TIMEOUT, STATIC_RECOVERY_SETTINGS, RefreshRequest
 from .coordinator_sources import (
     PreparedSourceValue,
     async_restore_source_flags,
@@ -616,6 +616,18 @@ class _RecoveryMixin(_CoordinatorBase):
         if self.color_mode is not ParsedMode.COLOUR and not retained_palette:
             baseline = self._pre_mode_snapshot
         else:
+            deadline = None
+            if (
+                profile.can_read(ReadDomain.SEGMENTS)
+                and profile.segment_count_ic_divisor is not None
+                and not self._segment_layout_confirmed()
+            ):
+                deadline = time.monotonic() + STATE_QUERY_TIMEOUT
+                try:
+                    async with asyncio.timeout_at(deadline), self.async_mask_transaction():
+                        profile = self.profile
+                except (BleakError, TimeoutError, ValueError) as error:
+                    raise self._static_recovery_error() from error
             fields = {
                 *(("is_on",) if profile.can_read(ReadDomain.POWER) else ()),
                 *(
@@ -636,12 +648,18 @@ class _RecoveryMixin(_CoordinatorBase):
             fields |= segment_fields
             missing = {field for field in fields if not fresh(field)}
             refreshed: bool | None
+            timeout = STATE_QUERY_TIMEOUT if deadline is None else max(0.0, deadline - time.monotonic())
             if missing and missing <= segment_fields:
-                refreshed = await self.async_refresh_segments()
+                refreshed = (
+                    await self.async_refresh_segments()
+                    if deadline is None
+                    else await self.async_refresh_segments(timeout=timeout)
+                )
             elif missing:
                 refreshed = await self.refresh_state(
                     RefreshRequest(
                         refresh_all=True,
+                        timeout=timeout,
                         query_native_settings=STATIC_RECOVERY_SETTINGS,
                         query_segments=profile.can_read(ReadDomain.SEGMENTS),
                         required_domains=profile.read_domains

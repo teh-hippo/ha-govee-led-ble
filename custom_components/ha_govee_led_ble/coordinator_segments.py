@@ -49,6 +49,7 @@ class _SegmentMixin(_CoordinatorBase):
         self._configured_strings_confirmed = False
         self._mask_transaction: tuple[asyncio.Task[Any] | None, object | None, int] | None = None
         self._segment_query_generation: int | None = None
+        self._segment_query_deadline: float | None = None
         self.segment_colors: list[tuple[int, int, int]] = [self.rgb_color] * self.profile.segment_count
         self.segment_brightness: list[int] = [100] * self.profile.segment_count
         self.segment_brightness_known = [False] * self.profile.segment_count
@@ -140,11 +141,18 @@ class _SegmentMixin(_CoordinatorBase):
         self._segment_query_colors = None
         self._segment_query_brightness = None
 
+    def _segment_collection_expired(self) -> bool:
+        return self._segment_query_incomplete and (
+            self._segment_query_deadline is None or time.monotonic() >= self._segment_query_deadline
+        )
+
     def _apply_segment_group(self, generated: Any) -> tuple[str, ...]:
         if self._bulk_mode_unqualified:
             return ()
         if self._segment_query_incomplete and self._segment_query_generation != self._profile_generation:
             raise ValueError("Segment collection belongs to an invalidated profile")
+        if self._segment_collection_expired():
+            raise ValueError("Segment collection is no longer current")
         if (
             self.profile.configured_string_counts
             and (not self._configured_strings_confirmed or self._segment_query_generation != self._profile_generation)

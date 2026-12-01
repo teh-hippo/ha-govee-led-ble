@@ -1324,7 +1324,7 @@ async def test_workspace_identity_agrees_between_device_payload_and_light_effect
         SimpleNamespace(
             application=SimpleNamespace(
                 library_snapshot=MagicMock(return_value=LibrarySnapshot((sena,))),
-                target_compatibilities=lambda model, _profile: {
+                target_compatibilities=lambda model, _profile, _presentation=None: {
                     str(sena.id): effect_compatibility_payload(sena, model, mock_coordinator.profile)
                 },
             ),

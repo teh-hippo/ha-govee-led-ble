@@ -599,8 +599,15 @@ async def test_native_white_recovery_requires_known_rgb_intent(hass, monkeypatch
     monkeypatch.setattr(c, "send_command", send)
     assert not await c.async_restore_effect_control_state(state, overwritten_diy_code=None)
     send.assert_not_awaited()
-    client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    client = MagicMock(is_connected=True, write_gatt_char=AsyncMock(), start_notify=AsyncMock())
     c._client = client
+    await c._start_notify()
+    receive = client.start_notify.await_args.args[1]
+    if c.profile.segment_count_ic_divisor is not None:
+        count = c.profile.physical_ic_count
+        assert count is not None
+        frame = (b"\xaa\x40" + count.to_bytes(2, "big")).ljust(19, b"\0")
+        receive(None, bytearray(frame + bytes([xor_checksum(frame)])))
     monkeypatch.setattr(c, "_ensure_connected", AsyncMock(return_value=client))
     monkeypatch.setattr(c, "_renew_foreground_lease", MagicMock())
     await c._async_write_packet(client, build_color_rgb(10, 20, 30, model), arm_expected=True)
@@ -610,7 +617,7 @@ async def test_native_white_recovery_requires_known_rgb_intent(hass, monkeypatch
         start = (page - 1) * 4
         frame += b"".join(bytes([100, 10, 20, 30]) for _ in range(start, min(start + 4, c.profile.segment_count)))
         frame = frame.ljust(19, b"\0")
-        c._notify_callback(None, bytearray(frame + bytes([xor_checksum(frame)])))
+        receive(None, bytearray(frame + bytes([xor_checksum(frame)])))
     captured = c.capture_effect_control_state()
     assert captured.static_rgb_known
     assert type(captured).from_dict(captured.to_dict()).static_rgb_known

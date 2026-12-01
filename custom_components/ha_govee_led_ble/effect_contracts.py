@@ -27,8 +27,8 @@ from .effect_limits import (
 )
 from .layered_scene_decoder import RETAINED_WORKSHOP_GRAMMARS
 
-EDITOR_API_VERSION: Final = 24
-EDITOR_ASSET_VERSION: Final = 52
+EDITOR_API_VERSION: Final = 25
+EDITOR_ASSET_VERSION: Final = 53
 EFFECT_COMPILER_VERSION: Final = 13
 RELEASE_CAPABILITY_SCHEMA_VERSION: Final = 1
 
