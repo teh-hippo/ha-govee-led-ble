@@ -3443,7 +3443,12 @@ class GoveeBLECoordinator(
     @asynccontextmanager
     async def async_mask_transaction(self) -> AsyncIterator[None]:
         """Bind mask-dependent requests to one installed layout and subscription."""
-        if not self.profile.configured_string_counts and self.profile.segment_count_ic_divisor is None:
+        declared = get_profile(self.model)
+        if (
+            not declared.configured_string_counts
+            and not self.profile.configured_string_counts
+            and self.profile.segment_count_ic_divisor is None
+        ):
             yield
             return
         if self._mask_transaction is not None and self._mask_transaction[0] is asyncio.current_task():
@@ -3455,7 +3460,7 @@ class GoveeBLECoordinator(
             async with self._lock:
                 with self._reserve_geometry_read():
                     client = self._client
-                    if self.profile.configured_string_counts or client is None or not client.is_connected:
+                    if declared.configured_string_counts or client is None or not client.is_connected:
                         client = await self._ensure_connected()
                     token = self._notification_token
                     if (
@@ -3504,6 +3509,10 @@ class GoveeBLECoordinator(
 
     async def _read_installation_geometry(self, client: BleakClient, *, deadline: float) -> None:
         if self.profile.configured_string_counts:
+            if get_profile(self.model).requires_marker_pact_confirmation:
+                await self._async_confirm_pact(client)
+                if not self.identity_fields_confirmed(frozenset({"pact"})):
+                    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
             if not await self._read_configured_strings(client, deadline=deadline):
                 raise ValueError("Device did not provide fresh configured string count")
             return
@@ -3653,7 +3662,19 @@ class GoveeBLECoordinator(
                         except Exception:
                             _LOGGER.debug("Installation reconciliation failed", exc_info=True)
                     raise
-            if not await self.async_refresh_segments():
+            segments_ok = (
+                await self._send_state_queries(
+                    query_power=False,
+                    query_brightness=False,
+                    query_color_mode=False,
+                    query_segments=True,
+                    required_domains=frozenset({ReadDomain.SEGMENTS}),
+                    deadline=time.monotonic() + STATE_QUERY_TIMEOUT,
+                )
+                if get_profile(self.model).requires_marker_pact_confirmation
+                else await self.async_refresh_segments()
+            )
+            if not segments_ok:
                 raise ValueError("Installation changed but segment state could not be read")
 
     def _preflight_bar_control(self, control: str, enabled: bool) -> None:
