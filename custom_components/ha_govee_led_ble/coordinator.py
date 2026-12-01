@@ -4778,6 +4778,10 @@ class GoveeBLECoordinator(
                         basic_only_poll = (
                             not expectations
                             and self._authorization_profile().basic_controls_only
+                            and all(
+                                self._domain_revisions.get(domain, 0) > baseline
+                                for domain, baseline in domain_baselines.items()
+                            )
                             and self._client is client
                             and client.is_connected
                             and self._notification_token is subscription
