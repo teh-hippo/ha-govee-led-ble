@@ -107,7 +107,7 @@ class _NotificationMixin(_CoordinatorBase):
         self._bootstrap_geometry_used_token: object | None = None
         self._bootstrap_geometry_marker_token: object | None = None
         self._bootstrap_geometry_pacts: set[tuple[int, int]] = set()
-        self._geometry_read_reservation: asyncio.Task[Any] | None = None
+        self._geometry_read_reservations: dict[asyncio.Task[Any], bool] = {}
         self._bulk_query_deadline: float | None = None
         self._bulk_mode_unqualified = False
         self._bulk_query_incomplete = False
