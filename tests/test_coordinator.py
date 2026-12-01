@@ -897,6 +897,77 @@ async def test_h7029_live_geometry_timeout_quarantines_late_reply(hass):
     assert coordinator._bootstrap_geometry_ambiguous_token is coordinator._notification_token
 
 
+async def test_h7029_live_advertisement_does_not_bootstrap_geometry(hass):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = time.monotonic()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="post-connect",
+            time=time.monotonic() + 0.1,
+            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
+        )
+    )
+
+    assert not await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1, optional=True)
+    client.write_gatt_char.assert_not_awaited()
+
+
+async def test_h7029_rejects_unmatched_second_geometry_reply(hass):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    coordinator.pact_type, coordinator.pact_code = 1, 1
+    coordinator._resolve_device_profile()
+    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = time.monotonic()
+    coordinator._pact_identity.marker_pact = (1, 1)
+    coordinator._confirmed_identity_fields.add("pact")
+    coordinator._async_confirm_pact = AsyncMock()
+    query = build_configured_strings_query(coordinator.profile)
+
+    async def write(_uuid, packet, **_kwargs):
+        if packet == query:
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [24])))
+
+    client.write_gatt_char.side_effect = write
+    assert await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
+    assert coordinator.configured_strings == coordinator.profile.segment_count == 16
+    assert any(packet["reason"] == "geometry_reply_unexpected" for packet in coordinator.packet_log)
+
+
+async def test_h7029_optional_colour_mode_identity_failure_preserves_basic_poll(hass):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    coordinator.pact_type, coordinator.pact_code = 1, 1
+    coordinator._resolve_device_profile()
+    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = time.monotonic()
+    coordinator._async_confirm_pact = AsyncMock(
+        side_effect=HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
+    )
+    sent = []
+
+    async def write(_uuid, packet, **_kwargs):
+        sent.append(packet)
+        if packet == build_power_query():
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x01, [1])))
+        elif packet == build_brightness_query():
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x04, [42])))
+
+    client.write_gatt_char.side_effect = write
+    assert await coordinator._send_state_queries(
+        full_query=False,
+        query_power=True,
+        query_brightness=True,
+        query_color_mode=True,
+    )
+    assert coordinator.is_on and coordinator.brightness_pct == 42
+    assert build_power_query() in sent and build_brightness_query() in sent
+    assert build_colour_mode_query("H7029", profile=coordinator.profile) not in sent
+
+
 async def test_h7029_scene_preparation_rechecks_pact_after_bootstrap(hass):
     coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
     advertised_at = time.monotonic()
