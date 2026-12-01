@@ -4,7 +4,7 @@
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Generator, Mapping
-from contextlib import contextmanager, nullcontext
+from contextlib import AsyncExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, replace
 from functools import partial
 from typing import Any
@@ -1391,40 +1391,48 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
         self, kwargs: Mapping[str, Any], *, clear_workspace: bool, native_write_guard: Callable[[], None] | None
     ) -> None:
         coordinator = self.coordinator
-        guard = await coordinator.async_preflight_static_off()
-        pct = (
-            max(1, round(brightness_to_value((1, 100), kwargs[ATTR_BRIGHTNESS]))) if ATTR_BRIGHTNESS in kwargs else None
-        )
-        async with (
-            async_control_intent(coordinator, ControlIntent.USER),
-            coordinator.async_mode_transition(purpose=ModeTransitionPurpose.RECOVERY),
-            coordinator.async_prepare_static_recovery(guard, brightness_pct=pct) as prepared,
-        ):
-            await self._async_supersede_preview()
-            if guard is not None:
-                guard()
-            if native_write_guard is not None:
-                native_write_guard()
-            if prepared is not None:
-                attempts = coordinator.control_write_attempts
-                try:
-                    await coordinator.async_restore_pre_mode(prepared)
-                except HomeAssistantError:
-                    raise
-                except Exception as error:
-                    if coordinator.control_write_attempts == attempts:
+        async with AsyncExitStack() as ownership:
+            if coordinator.profile.configured_string_counts or coordinator.profile.segment_count_ic_divisor:
+                ownership.enter_context(coordinator._reserve_geometry_read())
+                await ownership.enter_async_context(coordinator.async_mask_transaction())
+            guard = await coordinator.async_preflight_static_off()
+            pct = (
+                max(1, round(brightness_to_value((1, 100), kwargs[ATTR_BRIGHTNESS])))
+                if ATTR_BRIGHTNESS in kwargs
+                else None
+            )
+            async with (
+                async_control_intent(coordinator, ControlIntent.USER),
+                coordinator.async_mode_transition(purpose=ModeTransitionPurpose.RECOVERY),
+                coordinator.async_prepare_static_recovery(guard, brightness_pct=pct) as prepared,
+            ):
+                await self._async_supersede_preview()
+                if guard is not None:
+                    guard()
+                if native_write_guard is not None:
+                    native_write_guard()
+                if prepared is not None:
+                    attempts = coordinator.control_write_attempts
+                    try:
+                        await coordinator.async_restore_pre_mode(prepared)
+                    except HomeAssistantError:
                         raise
-                    raise HomeAssistantError(translation_domain=DOMAIN, translation_key="partial_command") from error
-                if clear_workspace:
-                    self._clear_active_workspace()
-                self._notify_state_changed()
-            elif len(kwargs) > 1:
-                await self._async_turn_on(
-                    clear_workspace_on_success=clear_workspace,
-                    effect_write_guard=guard,
-                    native_write_guard=native_write_guard,
-                    **kwargs,
-                )
+                    except Exception as error:
+                        if coordinator.control_write_attempts == attempts:
+                            raise
+                        raise HomeAssistantError(
+                            translation_domain=DOMAIN, translation_key="partial_command"
+                        ) from error
+                    if clear_workspace:
+                        self._clear_active_workspace()
+                    self._notify_state_changed()
+                elif len(kwargs) > 1:
+                    await self._async_turn_on(
+                        clear_workspace_on_success=clear_workspace,
+                        effect_write_guard=guard,
+                        native_write_guard=native_write_guard,
+                        **kwargs,
+                    )
 
     async def _async_apply_saved_item(
         self,

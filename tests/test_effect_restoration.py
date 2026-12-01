@@ -2914,12 +2914,13 @@ async def test_colour_recovery_qualifies_reconnect_before_preparing_static_write
 
 
 @pytest.mark.parametrize("physical", ["H7029"], indirect=True)
-async def test_effect_off_reuses_confirmed_geometry_before_capturing_recovery_guard(physical, monkeypatch):
+@pytest.mark.parametrize("cached_count", [8, 16])
+async def test_effect_off_owns_geometry_before_capturing_recovery_guard(physical, monkeypatch, cached_count):
     coordinator, _state = physical
     coordinator.pact_type = coordinator.pact_code = 1
     coordinator._resolve_device_profile()
-    coordinator._apply_configured_strings(16)
-    coordinator._configured_strings_confirmed = True
+    coordinator._apply_configured_strings(cached_count)
+    coordinator._configured_strings_confirmed = cached_count == 16
     coordinator._observe_pact(1, 1)
     coordinator._pact_identity.marker_pact = (1, 1)
     coordinator._pact_identity.marker_seen = True
@@ -2934,12 +2935,23 @@ async def test_effect_off_reuses_confirmed_geometry_before_capturing_recovery_gu
         segment_kelvin=(0,) * 16,
     )
     coordinator._pre_mode_snapshot = prior
-    coordinator._pre_mode_profile = coordinator.profile
+    coordinator._pre_mode_profile = replace(coordinator.profile, segment_count=16, physical_ic_count=16)
     coordinator._pre_mode_needs_qualification = True
     coordinator.color_mode = ParsedMode.SCENE
     coordinator._observed_color_mode = ParsedMode.SCENE
     token = coordinator._notification_token
     client = coordinator._client
+    packets = []
+    previous_transmit = client.write_gatt_char.side_effect
+
+    async def transmit(characteristic, packet, **kwargs):
+        packets.append(packet)
+        if packet[:2] == b"\xaa\x0f":
+            coordinator._notify_callback(None, reply(0x0F, [16]))
+            return
+        await previous_transmit(characteristic, packet, **kwargs)
+
+    client.write_gatt_char = AsyncMock(side_effect=transmit)
 
     async def refresh(_request):
         coordinator._field_revisions["color_mode"] = coordinator._field_revisions.get("color_mode", 0) + 1
@@ -2956,6 +2968,7 @@ async def test_effect_off_reuses_confirmed_geometry_before_capturing_recovery_gu
         assert prepared.captured is prior
         assert coordinator._pre_mode_snapshot is prior
         assert coordinator._notification_token is token
+        assert coordinator.profile.segment_count == 16
         return True
 
     monkeypatch.setattr(coordinator, "async_restore_effect_control_state", restore)
@@ -2973,6 +2986,70 @@ async def test_effect_off_reuses_confirmed_geometry_before_capturing_recovery_gu
     assert coordinator._notification_token is token
     assert coordinator._mask_transaction is None
     assert coordinator._pre_mode_snapshot is None
+    assert any(packet[:2] == b"\xaa\x0f" for packet in packets) is (cached_count == 8)
+
+
+@pytest.mark.parametrize("physical", ["H7029"], indirect=True)
+async def test_prior_off_recovery_qualifies_stale_layout_before_restoring(physical, monkeypatch):
+    coordinator, state = physical
+    coordinator.pact_type = coordinator.pact_code = 1
+    coordinator._resolve_device_profile()
+    coordinator._apply_configured_strings(8)
+    coordinator._configured_strings_confirmed = False
+    coordinator._pact_identity.marker_pact = (1, 1)
+    coordinator._pact_identity.marker_seen = True
+    coordinator._observe_pact(1, 1)
+    prior = PriorControlState(
+        mode="colour",
+        is_on=False,
+        brightness_pct=37,
+        rgb_color=(10, 20, 30),
+        static_rgb_known=True,
+        segment_colors=((10, 20, 30),) * 16,
+        segment_brightness=(37,) * 16,
+        segment_kelvin=(0,) * 16,
+    )
+    packets = []
+    previous_transmit = coordinator._client.write_gatt_char.side_effect
+
+    async def transmit(characteristic, packet, **kwargs):
+        packets.append(packet)
+        if packet[:2] == b"\xaa\x0f":
+            coordinator._notify_callback(None, reply(0x0F, [16]))
+            return
+        await previous_transmit(characteristic, packet, **kwargs)
+
+    coordinator._client.write_gatt_char = AsyncMock(side_effect=transmit)
+
+    async def confirm(_client):
+        coordinator._pact_identity.marker_pact = (1, 1)
+        coordinator._pact_identity.marker_seen = True
+        coordinator._observe_pact(1, 1)
+
+    restore_control = coordinator._async_restore_effect_control_state
+
+    async def restore_appearance(saved, *, overwritten_diy_code, prepared_colour):
+        if not saved.is_on:
+            return await restore_control(
+                saved,
+                overwritten_diy_code=overwritten_diy_code,
+                prepared_colour=prepared_colour,
+            )
+        assert saved == replace(prior, is_on=True)
+        assert prepared_colour is not None
+        assert len(prepared_colour.state.segment_colors or ()) == 16
+        prepared_colour.check(coordinator)
+        await coordinator.send_command(build_power(True, coordinator.model))
+        return True
+
+    monkeypatch.setattr(coordinator, "_async_confirm_pact", confirm)
+    monkeypatch.setattr(coordinator, "_async_restore_effect_control_state", restore_appearance)
+    assert await coordinator.async_restore_effect_control_state(prior, overwritten_diy_code=321)
+
+    assert coordinator.profile.segment_count == 16
+    assert any(packet[:2] == b"\xaa\x0f" for packet in packets)
+    assert any(packet == build_power(False, coordinator.model) for packet in packets)
+    assert not state["on"]
 
 
 @pytest.mark.parametrize("physical", ["H7029"], indirect=True)
