@@ -107,7 +107,8 @@ Download `ha_govee_led_ble.zip` from the [latest GitHub release][release-url], e
 
 ## Development
 
-Install [mise](https://mise.jdx.dev/getting-started.html) and run `make bootstrap`.
+Install [mise](https://mise.jdx.dev/getting-started.html), uv and the Node.js version in `.node-version`, then run `make bootstrap`.
+Install `typescript-language-server` on `PATH` only if your editor needs it.
 See [contributor guidance](CONTRIBUTING.md#development) for build, test and acceptance steps.
 
 ## License
