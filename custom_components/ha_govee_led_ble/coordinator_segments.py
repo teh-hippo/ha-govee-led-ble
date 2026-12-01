@@ -293,26 +293,27 @@ class _SegmentMixin(_CoordinatorBase):
             return False
         async with async_control_intent(self, ControlIntent.USER):
             async with self._lock:
-                token = self._notification_token
-                if (
-                    get_profile(self.model).requires_marker_pact_confirmation
-                    and token is not None
-                    and (
-                        self._bootstrap_geometry_used_token is token
-                        or self._bootstrap_geometry_ambiguous_token is token
+                with self._reserve_geometry_read():
+                    token = self._notification_token
+                    if (
+                        get_profile(self.model).requires_marker_pact_confirmation
+                        and token is not None
+                        and (
+                            self._bootstrap_geometry_used_token is token
+                            or self._bootstrap_geometry_ambiguous_token is token
+                        )
+                    ):
+                        await self._disconnect_locked()
+                    client = await self._ensure_connected()
+                    baseline = self._field_revisions.get("segment_colors", 0)
+                    ok = await self._send_state_queries(
+                        query_power=True,
+                        query_brightness=False,
+                        query_color_mode=False,
+                        query_segments=True,
+                        required_domains=frozenset({ReadDomain.SEGMENTS}),
+                        deadline=time.monotonic() + timeout,
                     )
-                ):
-                    await self._disconnect_locked()
-                client = await self._ensure_connected()
-                baseline = self._field_revisions.get("segment_colors", 0)
-                ok = await self._send_state_queries(
-                    query_power=True,
-                    query_brightness=False,
-                    query_color_mode=False,
-                    query_segments=True,
-                    required_domains=frozenset({ReadDomain.SEGMENTS}),
-                    deadline=time.monotonic() + timeout,
-                )
             return (
                 ok
                 and self._client is client
