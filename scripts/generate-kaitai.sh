@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 
 mode="${1:-runtime}"
 kaitai="tools/ble/kaitai"
-compiler_version="0.11"
+compiler_version="$(<.kaitai-version)"
 roots_file="scripts/kaitai-runtime-roots.txt"
 outputs_file="scripts/kaitai-runtime-outputs.txt"
 
@@ -14,10 +14,8 @@ resolve_compiler() {
     compiler=("$KAITAI_STRUCT_COMPILER")
   elif command -v kaitai-struct-compiler >/dev/null 2>&1; then
     compiler=(kaitai-struct-compiler)
-  elif command -v mise >/dev/null 2>&1; then
-    compiler=(mise exec "github:kaitai-io/kaitai_struct_compiler@$compiler_version" -- kaitai-struct-compiler)
   else
-    echo "kaitai-struct-compiler $compiler_version is required; install it directly or run: mise install github:kaitai-io/kaitai_struct_compiler" >&2
+    echo "kaitai-struct-compiler $compiler_version is required; install the official Debian package or set KAITAI_STRUCT_COMPILER" >&2
     exit 1
   fi
 

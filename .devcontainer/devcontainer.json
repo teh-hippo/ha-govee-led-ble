@@ -1,9 +1,11 @@
 {
   "name": "Govee LED BLE",
-  "image": "mcr.microsoft.com/devcontainers/python:3.15",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
   "features": {
-    "ghcr.io/devcontainers/features/github-cli:1": {},
-    "ghcr.io/devcontainers-extra/features/mise:1": {}
+    "ghcr.io/devcontainers/features/github-cli:1": {}
   },
   "postCreateCommand": "make bootstrap",
   "customizations": {

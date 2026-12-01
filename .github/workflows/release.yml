@@ -157,10 +157,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5
+      - uses: ./.github/actions/setup-kaitai
         if: ${{ steps.semantic_release.outputs.released == 'true' }}
-        with:
-          install_args: github:kaitai-io/kaitai_struct_compiler
 
       - name: Build and verify deterministic package
         if: ${{ steps.semantic_release.outputs.released == 'true' }}

@@ -244,7 +244,7 @@ The Makefile owns build orchestration:
 
 | Command | Purpose |
 | --- | --- |
-| `make bootstrap` | Install project-pinned tools and locked Python/frontend dependencies. |
+| `make bootstrap` | Verify required tools and install locked Python/frontend dependencies. |
 | `make protocol` | Generate protocol code for backend tests or scene refresh in a fresh checkout, and after `.ksy` changes. |
 | `make verify-protocol-fresh` | Audit-only: independently regenerate Kaitai output under `.build`, compare the ignored local runtime mirror, then run parser checks without modifying or importing that mirror. |
 | `make fixtures` | Generate frontend contract fixtures when required. |
@@ -257,8 +257,9 @@ CI requires exact-run contract fixtures, package reproducibility and a fail-clos
 Semantic-release commits use the lightweight path only after exact version-only diff verification and successful validation of their parent.
 
 - Start with `make bootstrap` in each native checkout, or use the optional dev container as a wrapper around the same target.
-  Native development is the default; OS prerequisites are Git, mise, uv, the Node.js version in `.node-version` and the C toolchain required by native Python dependencies.
-  GitHub provisions uv and Node.js with their dedicated setup actions; mise remains responsible only for the remaining project tools in `mise.toml`.
+  Native development is the default; OS prerequisites are Git, uv, `kaitai-struct-compiler` 0.11, the Node.js version in `.node-version` and the C toolchain required by native Python dependencies.
+  Install Kaitai from its [official Debian package](https://kaitai.io/#download-linux-deb); `make` verifies the repository-pinned version.
+  GitHub provisions Kaitai, uv and Node.js with dedicated setup steps.
   Install `typescript-language-server` manually on `PATH` for editor support; it is not a build dependency.
 - Prefer the narrowest loop while editing: a focused pytest target, frontend `typecheck`/`test:unit` or the affected generated-output target.
   The Vite fixture loop runs with `npm --prefix frontend run dev`; it does not require a Home Assistant restart or a release candidate.

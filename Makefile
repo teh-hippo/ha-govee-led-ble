@@ -3,7 +3,6 @@ SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := build
 
 PYTHON ?= python3
-MISE := $(shell command -v mise 2>/dev/null || true)
 NODE := node
 NPM := npm
 PYTEST_WORKERS ?= 4
@@ -18,7 +17,7 @@ PROTOCOL_ROOTS_FILE := scripts/kaitai-runtime-roots.txt
 PROTOCOL_OUTPUTS_FILE := scripts/kaitai-runtime-outputs.txt
 PROTOCOL_OUTPUT_NAMES := $(shell sed -e '/^[[:space:]]*$$/d' -e '/^[[:space:]]*#/d' $(PROTOCOL_OUTPUTS_FILE))
 PROTOCOL_OUTPUTS := $(addprefix $(PROTOCOL_DIR)/,$(PROTOCOL_OUTPUT_NAMES))
-PROTOCOL_INPUTS := $(sort $(shell find tools/ble/kaitai -type f -name '*.ksy' -print)) scripts/generate-kaitai.sh $(PROTOCOL_ROOTS_FILE) $(PROTOCOL_OUTPUTS_FILE) mise.toml Makefile
+PROTOCOL_INPUTS := $(sort $(shell find tools/ble/kaitai -type f -name '*.ksy' -print)) scripts/generate-kaitai.sh $(PROTOCOL_ROOTS_FILE) $(PROTOCOL_OUTPUTS_FILE) .kaitai-version Makefile
 
 FRONTEND_MANIFEST := $(FRONTEND_OUTPUT_DIR)/manifest.json
 FRONTEND_BOOTSTRAP := $(FRONTEND_OUTPUT_DIR)/effect-studio-bootstrap.js
@@ -64,8 +63,7 @@ PACKAGE_PATH := $(DIST_DIR)/ha_govee_led_ble.zip
 bootstrap:
 	@command -v uv >/dev/null 2>&1 || { echo "uv is required; install the version accepted by pyproject.toml" >&2; exit 1; }
 	$(MAKE) --no-print-directory verify-node
-	@[[ -n "$(MISE)" ]] || { echo "mise is required to install the remaining project tools" >&2; exit 1; }
-	$(MISE) install github:kaitai-io/kaitai_struct_compiler
+	$(MAKE) --no-print-directory verify-kaitai
 	uv sync --locked --all-groups
 	npm --prefix frontend ci --ignore-scripts
 
