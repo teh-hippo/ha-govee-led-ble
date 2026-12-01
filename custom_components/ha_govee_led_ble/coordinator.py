@@ -2711,11 +2711,15 @@ class GoveeBLECoordinator(
                 ):
                     # Missing optional geometry must leave time for topology-independent reads.
                     count_deadline = deadline if query_segments is True else (time.monotonic() + deadline) / 2
-                    await self._read_configured_strings(
-                        client,
-                        deadline=count_deadline,
-                        optional=query_segments is not True,
-                    )
+                    try:
+                        await self._read_configured_strings(
+                            client,
+                            deadline=count_deadline,
+                            optional=query_segments is not True,
+                        )
+                    except HomeAssistantError:
+                        if query_segments is True:
+                            raise
             if query_segments is True and not self._configured_strings_confirmed:
                 return False
         if (
