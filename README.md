@@ -82,6 +82,10 @@ It turns the projector on at full brightness, sets both aurora patterns blue and
 Aurora movement controls physical motion separately from pattern speed.
 Local sound playback pauses or resumes the selected sound; Local sound mode controls device-wide sound enablement.
 
+On H60A6, the ring has no independent hardware brightness control.
+Home Assistant still shows a brightness slider because every colour light mode includes one.
+Brightness requests report an explicit error instead of pretending to dim the ring.
+
 Choose **Canvas** to paint native logical segments and save complete colour compositions for recall.
 New canvases and **Clear all** set every segment Off (black), so you can paint only the segments you want lit and save the complete layout.
 Compositions store only RGB colours and their input scale.

@@ -7,7 +7,7 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from .const import DOMAIN, LightSource, ModelProfile, ReadDomain
 from .control_arbiter import ControlIntent, async_control_intent
@@ -483,8 +483,14 @@ class SourceTurnOnTransaction:
         segments = list(source.segments)
         brightness_packet = None
         if (brightness := values.brightness_pct) is not None:
-            if modes == {"onoff"}:
-                raise ValueError("This source does not support brightness")
+            if modes == {"onoff"} or (
+                not source.native_control and not source.master_brightness and not profile.supports_segment_brightness
+            ):
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="source_brightness_unsupported",
+                    translation_placeholders={"source": source.key.replace("_", " ")},
+                )
             if source.native_control:
                 build_source_value(source.key, "brightness", brightness, profile)
             elif source.master_brightness:

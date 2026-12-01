@@ -7,7 +7,7 @@ import pytest
 from bleak.exc import BleakGATTProtocolError
 from homeassistant.components.light import ColorMode
 from homeassistant.core import ServiceCall
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.ha_govee_led_ble.ble_connection import clear_stale_gatt_recovery
 from custom_components.ha_govee_led_ble.const import DOMAIN, MODEL_PROFILES, LightSource, ReadDomain, device_profile
@@ -416,8 +416,44 @@ async def test_h60a6_panel_brightness_does_not_invent_ring_brightness(source_coo
     assert packet[:3] == bytes.fromhex("330432")
     coordinator.async_set_segment_brightness.assert_not_awaited()
     coordinator.async_set_boolean_control.assert_not_awaited()
-    with pytest.raises(HomeAssistantError):
+    coordinator.send_command.reset_mock()
+    with pytest.raises(ServiceValidationError) as error:
         await ring.async_turn_on(brightness=128)
+    assert error.value.translation_key == "source_brightness_unsupported"
+    coordinator.send_command.assert_not_awaited()
+    coordinator.async_set_segment_brightness.assert_not_awaited()
+    coordinator._async_write_segment_batch.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("model", "pact", "firmware", "hardware", "key"),
+    [
+        ("H60A6", (1, 2), None, None, "ring"),
+        ("H6053", (1, 1), "1.00.11", "3.05.01", "left_bar"),
+    ],
+)
+async def test_colour_sources_without_brightness_reject_it_before_writes(
+    source_coordinator, model, pact, firmware, hardware, key
+):
+    coordinator = source_coordinator
+    coordinator.model = model
+    coordinator.profile = device_profile(model, *pact, firmware=firmware, hardware=hardware)
+    source = GoveeBLESourceLight(coordinator, key)
+    coordinator.send_command.reset_mock()
+    coordinator.async_set_segment_brightness.reset_mock()
+    coordinator._async_write_segment_batch.reset_mock()
+
+    with pytest.raises(ServiceValidationError) as error:
+        await source.async_turn_on(brightness=128, rgb_color=(10, 20, 30))
+
+    assert error.value.translation_key == "source_brightness_unsupported"
+    coordinator.send_command.assert_not_awaited()
+    coordinator.async_set_segment_brightness.assert_not_awaited()
+    coordinator._async_write_segment_batch.assert_not_awaited()
+
+    await source.async_turn_on(rgb_color=(10, 20, 30))
+    coordinator.async_set_segment_brightness.assert_not_awaited()
+    coordinator._async_write_segment_batch.assert_awaited_once()
 
 
 async def test_h60a6_failed_panel_brightness_is_unknown_until_a_new_write(hass):
