@@ -581,7 +581,7 @@ async def test_h7029_bootstrap_geometry_replies_require_a_new_connection(hass):
 
     next_client.write_gatt_char.side_effect = reply_on_new_connection
     assert await coordinator._read_configured_strings(next_client, deadline=time.monotonic() + 1)
-    assert [call.args[1] for call in next_client.write_gatt_char.await_args_list] == [query]
+    next_client.write_gatt_char.assert_not_awaited()
     assert coordinator.configured_strings == coordinator.profile.segment_count == 16
     assert coordinator._field_revisions["configured_strings"] == 1
 
@@ -1071,7 +1071,7 @@ async def test_h7029_scene_preparation_rechecks_pact_after_bootstrap(hass, monke
 
     assert profile.supports_scenes
     next_client.read_gatt_char.assert_awaited_once_with(marker_characteristic)
-    assert [call.args[1] for call in next_client.write_gatt_char.await_args_list] == [query]
+    next_client.write_gatt_char.assert_not_awaited()
 
 
 @pytest.fixture

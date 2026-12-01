@@ -1245,21 +1245,8 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
         if requires_turn_on_preparation and not (
             self.coordinator.profile.brightness_zero_turns_off and kwargs.get(ATTR_BRIGHTNESS) == 0
         ):
-            guard = None
             profile = self.coordinator.profile
             pending_identity = profile.basic_controls_only and bool(profile.profile_identity_fields)
-            if revision_dependent_requested and (
-                self.coordinator.identity_gated_controls
-                or get_profile(self.coordinator.model).static_identity_fields
-                or pending_identity
-            ):
-                self._validate_basic_request(
-                    kwargs,
-                    profile=get_profile(self.coordinator.model)
-                    if pending_identity
-                    else self.coordinator.native_presentation_profile,
-                )
-                guard = await self.coordinator.async_prepare_identity_gated_control()
             selected_scene_uses_geometry = False
             if selected_scene_requested and selected is not None:
                 if selected.source == "scene":
@@ -1280,8 +1267,35 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
             )
             if geometry_requested:
                 async with self.coordinator.async_mask_transaction():
+                    guard = None
+                    if revision_dependent_requested and (
+                        self.coordinator.identity_gated_controls
+                        or get_profile(self.coordinator.model).static_identity_fields
+                        or pending_identity
+                    ):
+                        profile = self.coordinator.profile
+                        self._validate_basic_request(
+                            kwargs,
+                            profile=get_profile(self.coordinator.model)
+                            if profile.basic_controls_only and bool(profile.profile_identity_fields)
+                            else self.coordinator.native_presentation_profile,
+                        )
+                        guard = await self.coordinator.async_prepare_identity_gated_control()
                     await self._async_prepare_turn_on(native_write_guard=guard, **kwargs)
             else:
+                guard = None
+                if revision_dependent_requested and (
+                    self.coordinator.identity_gated_controls
+                    or get_profile(self.coordinator.model).static_identity_fields
+                    or pending_identity
+                ):
+                    self._validate_basic_request(
+                        kwargs,
+                        profile=get_profile(self.coordinator.model)
+                        if pending_identity
+                        else self.coordinator.native_presentation_profile,
+                    )
+                    guard = await self.coordinator.async_prepare_identity_gated_control()
                 await self._async_prepare_turn_on(native_write_guard=guard, **kwargs)
         else:
             await self._async_prepare_turn_on(**kwargs)

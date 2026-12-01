@@ -525,7 +525,9 @@ async def async_prepare_effect_profile(
         if resolved := resolve_scene_target(coordinator.model, content.template):
             _, scene = resolved
         scene_required = scene is not None
-        geometry_required = bool(scene is not None and native_scene_uses_geometry(scene, coordinator.profile))
+        geometry_required = bool(
+            scene is not None and native_scene_uses_geometry(scene, get_profile(coordinator.model))
+        )
         scene_required = scene_required or geometry_required
     configured_geometry_required = bool(geometry_required and coordinator.profile.configured_string_scene_geometry)
     physical_geometry_pending = bool(
@@ -621,10 +623,11 @@ async def async_prepare_effect_profile(
                         or coordinator._bootstrap_geometry_ambiguous_token is token
                     )
                     and configured_geometry_required
+                    and not coordinator._configured_strings_confirmed
                 ):
                     await coordinator._disconnect_locked()
                 client = await coordinator._ensure_connected()
-                if configured_geometry_required:
+                if configured_geometry_required and not coordinator._configured_strings_confirmed:
                     if get_profile(coordinator.model).requires_marker_pact_confirmation:
                         await coordinator._async_confirm_pact(client)
                         if not coordinator.identity_fields_confirmed(frozenset({"pact"})):
@@ -633,6 +636,8 @@ async def async_prepare_effect_profile(
                         client, deadline=time.monotonic() + STATE_QUERY_TIMEOUT
                     ):
                         raise ValueError("Cannot confirm configured bulb layout; refresh and retry")
+                    if scene is not None and geometry_required:
+                        configured_geometry_required = bool(native_scene_uses_geometry(scene, coordinator.profile))
             if effect_identity_pending:
                 await coordinator._async_require_identity(client, effect_fields, ready=effect_identity_ready)
             elif coordinator._authorization_profile().basic_controls_only:
