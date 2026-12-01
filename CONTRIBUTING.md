@@ -130,6 +130,7 @@ The [shared evidence method](.github/skills/govee-shared.md) covers model invest
 - Ordinary effects require a complete executable static baseline before leading writes.
   Validate content, acquire readable fields under ownership and reuse that operation's observations.
   Capture intent before the first attempt; publish it at the physical mode transition.
+  When changing recovery or adding a model, qualify effect admission and restoration across materially distinct static starting states, including across re-observation, rather than testing controls in isolation.
   Models explicitly declaring retained static palette readback may acquire a cold baseline while a scene, DIY or music mode is active.
   Require fresh, complete independent colours and relative levels, plus current power and brightness, and use the declared palette restoration semantics.
   This recovers the retained static bank, not an animation frame or an unknown effect body.

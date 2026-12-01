@@ -1,8 +1,12 @@
 import base64
+from dataclasses import replace
+from unittest.mock import AsyncMock
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.ha_govee_led_ble.const import MODEL_PROFILES
+from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
 from custom_components.ha_govee_led_ble.coordinator_status import ParsedMode, parse_color_mode
 from custom_components.ha_govee_led_ble.effect_catalogue import MODEL_EFFECT_CATALOGUES
 from custom_components.ha_govee_led_ble.effect_commands import build_h617a_diy_single
@@ -10,6 +14,8 @@ from custom_components.ha_govee_led_ble.effect_compiler import compile_effect
 from custom_components.ha_govee_led_ble.effect_domain import LibraryItem
 from custom_components.ha_govee_led_ble.effect_scenes import scene_detail_payload
 from custom_components.ha_govee_led_ble.generated_protocol_adapter import parse_status_result
+from custom_components.ha_govee_led_ble.light import GoveeBLELight
+from custom_components.ha_govee_led_ble.light_commands import parse_static_write
 from custom_components.ha_govee_led_ble.music_commands import (
     edit_music_body,
     music_body_parameters,
@@ -30,6 +36,7 @@ from custom_components.ha_govee_led_ble.protocol_effect_bodies import (
 from custom_components.ha_govee_led_ble.protocol_parsing import parse_command_ack_result
 from custom_components.ha_govee_led_ble.scenes import SCENE_ENTRIES
 from custom_components.ha_govee_led_ble.transport import fragment_a3, reassemble_a3, xor_checksum
+from tests.coordinator_test_support import _c, _packet
 
 H6022_PALETTE = "07ff0000ff7f00ffff0000ff000000ff00ffff8b00ff"
 H6022_MUSIC_BODIES = {
@@ -70,6 +77,147 @@ def test_h6022_opaque_family_classification_is_exact_model_scoped():
 
     assert native_scene_body_is_opaque(scene, "H6022")
     assert not native_scene_body_is_opaque(scene, "H617A")
+
+
+@pytest.mark.parametrize(
+    ("device_white_enabled", "contradictory_palette"),
+    [(True, False), (False, False), (True, True)],
+)
+async def test_h6022_scene_round_trip_from_observed_kelvin(
+    hass, monkeypatch, virtual_clock, device_white_enabled, contradictory_palette
+):
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H6022", configuration_url=None)
+    coordinator.profile = replace(coordinator.profile, kelvin_renders_device_white=device_white_enabled)
+    monkeypatch.setattr(coordinator, "_authorization_profile", lambda: coordinator.profile)
+    monkeypatch.setattr(coordinator, "_reconcile_authorization", lambda: None)
+    monkeypatch.setattr(coordinator, "_renew_foreground_lease", lambda: None)
+    monkeypatch.setattr(coordinator, "async_prepare_identity_gated_control", AsyncMock(return_value=lambda: None))
+    light = GoveeBLELight(coordinator)
+    monkeypatch.setattr(light, "_notify_state_changed", lambda: None)
+    monkeypatch.setattr(light, "_async_supersede_preview", AsyncMock())
+    rendered = (255, 141, 11)
+    physical = {
+        "on": False,
+        "level": 100,
+        "kelvin": 0,
+        "colours": [(10, 20, 30)] * coordinator.profile.segment_count,
+        "scene": None,
+    }
+    events = []
+    kelvin_writes = []
+    scene_writes = []
+
+    def reply(domain, values):
+        coordinator._notify_callback(None, bytearray(_packet(0xAA, domain, values)))
+
+    async def radio(_uuid, packet, **_kwargs):
+        if packet[0] == 0xAA:
+            if packet[1] == 1:
+                reply(1, [int(physical["on"])])
+            elif packet[1] == 4:
+                reply(4, [physical["level"]])
+            elif packet[1] == 5:
+                events.append(("mode",))
+                values = (
+                    [4, 42, 0]
+                    if physical["scene"] is not None
+                    else [0x15, 0, physical["kelvin"] >> 8, physical["kelvin"] & 0xFF]
+                )
+                reply(5, values)
+            elif packet[1] == 0xA5:
+                group = packet[2]
+                events.append(("segments", group))
+                start = (group - 1) * coordinator.profile.segment_group_size
+                reply(
+                    0xA5,
+                    [
+                        group,
+                        *(
+                            value
+                            for rgb in physical["colours"][start : start + coordinator.profile.segment_group_size]
+                            for value in (100, *rgb)
+                        ),
+                    ],
+                )
+        elif packet[:2] == b"\x33\x01":
+            physical["on"] = bool(packet[2])
+        elif packet[:2] == b"\x33\x04":
+            physical["level"] = packet[2]
+        elif packet[:4] == bytes.fromhex("3305042a"):
+            scene_writes.append(packet)
+            events.append(("scene", 42))
+            physical["scene"] = 42
+            physical["colours"] = [(255, 0, 0)] * coordinator.profile.segment_count
+        elif (static := parse_static_write(packet, "H6022", profile=coordinator.profile)) is not None:
+            physical["scene"] = None
+            if static.kelvin is not None:
+                kelvin_writes.append(static.kelvin)
+                physical["kelvin"] = static.kelvin
+                physical["colours"] = [rendered] * coordinator.profile.segment_count
+
+    def new_client():
+        client = _c(write_gatt_char=AsyncMock(side_effect=radio))
+
+        async def disconnect():
+            client.is_connected = False
+
+        client.disconnect.side_effect = disconnect
+        return client
+
+    async def ensure_connected():
+        if coordinator._client is not None and coordinator._client.is_connected:
+            return coordinator._client
+        client = new_client()
+        coordinator._client = client
+        coordinator._notification_token = object()
+        coordinator._notify_started_monotonic = virtual_clock.virtual_time()
+        return client
+
+    monkeypatch.setattr(coordinator, "_ensure_connected", AsyncMock(side_effect=ensure_connected))
+
+    await light.async_turn_on(color_temp_kelvin=2700, brightness=51)
+    await coordinator._disconnect_locked(planned_release=True)
+    await light.async_turn_on(brightness=3)
+    await coordinator._disconnect_locked(planned_release=True)
+    if contradictory_palette:
+        physical["colours"] = [rendered] * 14 + [(255, 255, 0)]
+
+    if not device_white_enabled or contradictory_palette:
+        with pytest.raises(HomeAssistantError) as error:
+            await light.async_turn_on(effect="Rainbow")
+        assert error.value.translation_key == "recovery_not_ready"
+        assert scene_writes == []
+        return
+
+    await light.async_turn_on(effect="Rainbow")
+    assert scene_writes == [bytes.fromhex("3305042a00000000000000000000000000000018")]
+    assert events[-7:] == [
+        ("mode",),
+        ("segments", 1),
+        ("segments", 2),
+        ("segments", 3),
+        ("segments", 4),
+        ("segments", 5),
+        ("scene", 42),
+    ]
+    assert coordinator._pre_mode_snapshot is not None
+    assert coordinator._pre_mode_snapshot.color_temp_kelvin == 2700
+    assert coordinator._pre_mode_snapshot.brightness_pct == 1
+    assert coordinator._pre_mode_snapshot.segment_kelvin == (2700,) * 15
+
+    await coordinator._disconnect_locked(planned_release=True)
+    await light.async_turn_on(effect="off")
+
+    assert kelvin_writes[-1] == 2700
+    assert physical == {
+        "on": True,
+        "level": 1,
+        "kelvin": 2700,
+        "colours": [rendered] * 15,
+        "scene": None,
+    }
+    assert coordinator.color_mode is ParsedMode.COLOUR
+    assert coordinator._pre_mode_snapshot is None
 
 
 def test_h6022_opaque_scenes_round_trip_through_exact_upload_routes():

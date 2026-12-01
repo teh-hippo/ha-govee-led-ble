@@ -1698,6 +1698,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         native_effect_codec="h6022-opaque-scenes",
         music_grammar="H6022",
         colour_mode_query_selector=1,
+        kelvin_renders_device_white=True,
         static_readback_kelvin=True,
         static_readback_zero_kelvin_is_rgb=True,
         read_domains=frozenset(

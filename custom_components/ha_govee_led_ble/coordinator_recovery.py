@@ -218,6 +218,11 @@ def static_segment_kelvin(state: PriorControlState, profile: ModelProfile) -> tu
         if intent and (not profile.supports_color_temperature or not kelvin_rendering_matches(rgb, intent, profile)):
             return None
         result.append(intent)
+    if profile.kelvin_renders_device_white:
+        rendered_by_kelvin: dict[int, tuple[int, int, int]] = {}
+        for rgb, intent in zip(state.segment_colors, result, strict=True):
+            if intent and rendered_by_kelvin.setdefault(intent, rgb) != rgb:
+                return None
     return tuple(result)
 
 
@@ -2313,6 +2318,7 @@ class _RecoveryMixin(_CoordinatorBase):
                 )
                 and (not self._recovery_brightness_known(state) or self.brightness_pct == state.brightness_pct)
                 and len(self.segment_colors) == len(expected_colours)
+                and (prepared.strategy is not StaticRecoveryStrategy.WHOLE_KELVIN or len(set(self.segment_colors)) == 1)
                 and all(
                     segment_colour_matches(
                         self._as_coordinator,
