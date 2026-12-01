@@ -3376,6 +3376,7 @@ class GoveeBLECoordinator(
                 replace(
                     self.profile,
                     projector_control_revision=None,
+                    native_scene_requires_upload_ack=None,
                     boolean_controls=self.profile.boolean_controls - {"dreamview_laser"},
                     command_operations=(
                         self.profile.command_operations - {"projector"}

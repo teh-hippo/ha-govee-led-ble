@@ -790,6 +790,8 @@ class ModelProfile:
     native_diy_upload_subtype: int | None = None
     native_diy_selector: int | None = None
     diy_requires_upload_ack: bool = False
+    native_scene_requires_upload_ack: bool | None = None
+    scene_upload_ack_identity_fields: frozenset[str] = frozenset()
     effect_retry_after_upload: bool = True
     packet_write_delay: float = 0.0
     boolean_controls: frozenset[str] = frozenset()
@@ -810,6 +812,14 @@ class ModelProfile:
             self.command_operations is not None
             and bool(self.command_operations)
             and self.command_operations <= {"power", "brightness"}
+        )
+
+    @property
+    def scene_upload_ack_required(self) -> bool:
+        return (
+            self.diy_requires_upload_ack
+            if self.native_scene_requires_upload_ack is None
+            else self.native_scene_requires_upload_ack
         )
 
     def command_operation_supported(self, operation: str) -> bool:
@@ -1642,6 +1652,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         supports_advanced_effects=True,
         supports_multi_layered_effects=True,
         diy_requires_upload_ack=True,
+        scene_upload_ack_identity_fields=frozenset({"pact"}),
         effect_readback="diy_code_only",
         whole_device_mask_override=1,
         connection_idle_timeout=IDLE_TIMEOUT_BULB,
@@ -5404,7 +5415,13 @@ def _h6093_revision_policy(context: ModelRevisionContext) -> ModelProfile:
     profile = get_profile(context.model)
     sources = tuple(source for source in profile.light_sources if revision != 0 or source.key in {"aurora", "stars"})
     controls = profile.boolean_controls if pact == (2, 1) else profile.boolean_controls - {"dreamview_laser"}
-    return replace(profile, projector_control_revision=revision, light_sources=sources, boolean_controls=controls)
+    return replace(
+        profile,
+        projector_control_revision=revision,
+        light_sources=sources,
+        boolean_controls=controls,
+        native_scene_requires_upload_ack=False if pact == (2, 1) else None,
+    )
 
 
 def _h6139_revision_policy(context: ModelRevisionContext) -> ModelProfile:

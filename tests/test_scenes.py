@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from kaitaistruct import KaitaiStructError
 
-from custom_components.ha_govee_led_ble.const import EFFECT_CATEGORY_SCENES, get_profile
+from custom_components.ha_govee_led_ble.const import EFFECT_CATEGORY_SCENES, device_profile, get_profile
 from custom_components.ha_govee_led_ble.effect_compiler import require_native_scenes
 from custom_components.ha_govee_led_ble.effect_domain import (
     LibraryItem,
@@ -54,6 +54,9 @@ def _decode_layered(payload: bytes):
 
 def test_projector_catalogue_round_trips_native_optics_and_uses_its_own_scene_selectors():
     profile = get_profile("H6093")
+    assert not device_profile("H6093", 2, 1).scene_upload_ack_required
+    assert device_profile("H6093", 1, 1).scene_upload_ack_required
+    assert device_profile("H6093", 1, 2).scene_upload_ack_required
     for scene in SCENE_ENTRIES["H6093"]:
         if scene.param:
             raw = base64.b64decode(scene.param, validate=True)

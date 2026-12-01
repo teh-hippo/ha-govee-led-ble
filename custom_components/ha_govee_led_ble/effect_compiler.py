@@ -348,18 +348,24 @@ def validate_compiled_geometry(
             compiled.rgbic_scene_v0 != expected_rgbic_scene_v0
         ):
             raise ValueError("RGBIC scene format changed since compilation; refresh and retry")
-        if (
-            compiled.upload_packets
-            and profile.diy_requires_upload_ack
-            and DIY_ACK_EVIDENCE not in compiled.evidence_codes
-        ):
+        native_diy_contract = native_diy_template_contract(compiled.model, compiled.body_template_id)
+        requires_upload_ack = (
+            compiled.content_kind == "palette_diy"
+            or native_diy_contract is not None
+            or (
+                profile.scene_upload_ack_required
+                if compiled.scene_entry is not None
+                else profile.diy_requires_upload_ack
+            )
+        )
+        if compiled.upload_packets and requires_upload_ack != (DIY_ACK_EVIDENCE in compiled.evidence_codes):
             raise ValueError("Upload acknowledgement contract changed since compilation; refresh and retry")
         if configured_scene and compiled.physical_ic_count != profile.physical_ic_count:
             raise ValueError("Physical IC count changed since compilation; refresh and retry")
         if configured_scene and coordinator is not None:
             require_compiled_geometry_authority(compiled, coordinator)
         if compiled.body_template_id is not None:
-            contract = native_diy_template_contract(compiled.model, compiled.body_template_id)
+            contract = native_diy_contract
             if contract is None:
                 supported = (
                     profile.supports_custom_effects
@@ -1143,7 +1149,7 @@ def compile_scene_effect(
     else:
         raise ValueError("unsupported scene effect content")
 
-    if upload and profile.diy_requires_upload_ack:
+    if upload and profile.scene_upload_ack_required:
         evidence_codes.append(DIY_ACK_EVIDENCE)
     digest = sha256(b"".join((*upload, activation))).hexdigest()
     return CompiledEffect(
@@ -1260,7 +1266,7 @@ def compile_native_effect(
         artifact_sha256=sha256(b"".join((*upload, activation))).hexdigest(),
         evidence_codes=(
             (DIY_ACK_EVIDENCE, "effect_content_readback_unavailable")
-            if upload and profile.diy_requires_upload_ack
+            if upload and (profile.scene_upload_ack_required if entry is not None else profile.diy_requires_upload_ack)
             else ("effect_content_readback_unavailable",)
         ),
         upload_transport=route,

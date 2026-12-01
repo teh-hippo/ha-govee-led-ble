@@ -191,15 +191,9 @@ async def test_preview_rechecks_geometry_after_preflight_and_at_write(hass, monk
             if stage == "preflight":
                 coordinator.profile = replace(coordinator.profile, physical_ic_count=None)
 
-        async def connect():
-            if stage == "write":
-                coordinator.profile = replace(coordinator.profile, physical_ic_count=14)
-            return coordinator._client
-
         monkeypatch.setattr(coordinator, "async_preview_preflight", AsyncMock(side_effect=preflight))
         monkeypatch.setattr(coordinator, "async_observe_effect", AsyncMock(return_value=True))
-        coordinator._ensure_connected.side_effect = connect
-        if stage == "write" and kind == "music":
+        if stage == "write":
             original_write = coordinator.async_preview_write
 
             async def changed_write(*args, **kwargs):
