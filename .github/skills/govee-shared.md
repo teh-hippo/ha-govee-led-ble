@@ -21,13 +21,14 @@ Trace required observations back to the connection or preceding action.
 Trace coupled state transitions across materially distinct starting states within the audited contract, including across connection release and re-observation, not only controls in isolation.
 Check whether admission, observation reconciliation or recovery relies on an unverified device readback assumption inherited from a profile default.
 For a temporary safety refusal, check that the guard blocks the operation without its prerequisite, allows it once the prerequisite is met, and that the target revision actually has an evidenced source capable of satisfying that prerequisite on a real BLE connection (for example, do not assume connected advertisements, `ReadDomain.PACT`, or a Format-2 `2b12` marker without device evidence).
-Check registry precedence, overrides and fallback callers when they can select a different route.
+Check registry precedence, overrides, exact-SKU or product-type predicates inside shared family handlers, and fallback callers when they can select a different route or narrow segment versus whole-device scope.
+Treat the starting brief as navigation rather than proof of family parity; re-verify per-SKU branches for RGB, colour temperature, relative brightness and retained-bank readback independently.
 Use indexed routes to save navigation, and recheck their scope and freshness when the conclusion depends on them.
 Use symbol navigation when available; bounded search and file reads also work.
 
 For a whole device, classify discovery/identity, physical and logical geometry, ordinary controls, status, settings, scenes, music, DIY and other effects, and recovery.
 Include applicable entry points, revision boundaries, and evidenced missing or gated capabilities.
-Choose representative operations by the route they actually take, including different prerequisites or encodings behind the same control.
+Choose representative operations by the route they actually take, including different prerequisites or encodings behind the same control, and exercise stateful sequences across planned idle release and cold external mode entry rather than only single-step connected calls with preloaded recovery state.
 For a targeted report, follow the affected contract across equivalent callers and profiles.
 
 ## Maintain the evidence ledger

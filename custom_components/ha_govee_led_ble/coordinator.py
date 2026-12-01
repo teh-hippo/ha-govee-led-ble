@@ -1765,8 +1765,20 @@ class GoveeBLECoordinator(
         self._pact_subscription_sequence = None
         self._last_rx_monotonic = None
         self._reply_gate.reset()
+        if preserve_static_rgb and self.profile.can_read(ReadDomain.SEGMENTS):
+            from .coordinator_sources import segment_colour_matches
+
+            for index in range(len(self.segment_kelvin)):
+                expected = self._expected_state.get(f"segment_colour_{index}")
+                if expected is not None and (
+                    index >= len(self.segment_colors)
+                    or not segment_colour_matches(self, index, self.segment_colors[index], expected[0])
+                ):
+                    self.segment_kelvin[index] = None
+                    self._static_rgb_known = False
+        else:
+            self.segment_kelvin = [None] * self.profile.segment_count
         self._expected_state.clear()
-        self.segment_kelvin = [None] * self.profile.segment_count
         self.segment_brightness_known = [False] * self.profile.segment_count
         self._retire_brightness_authority()
         self._segment_query_incomplete = False
@@ -2434,6 +2446,19 @@ class GoveeBLECoordinator(
             and self._notification_token is token
         ):
             self._static_rgb_known = self.segment_colors == [intent.rgb] * self.profile.segment_count
+        elif (
+            arm_expected
+            and static is not None
+            and static.rgb is not None
+            and not static.whole_strip
+            and not self.profile.can_read(ReadDomain.SEGMENTS)
+            and self._client is client
+            and client.is_connected
+            and self._notification_token is token
+            and len(self.segment_kelvin) == self.profile.segment_count
+            and all(kelvin == 0 for kelvin in self.segment_kelvin)
+        ):
+            self._static_rgb_known = True
 
     def _setting_queries(
         self, profile: ModelProfile, scope: bool | frozenset[str] = True

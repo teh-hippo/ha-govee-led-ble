@@ -17,8 +17,10 @@ Use the [shared evidence method](../govee-shared.md).
    Record unknown revision fields explicitly and keep unlike revision tuples separate.
 2. Compare active paths with evidence and [shared boundaries](../../../CONTRIBUTING.md#shared-core-and-product-boundaries).
    Compare the evidenced operations with what Home Assistant actually offers on that revision.
-   Trace the reported choices, and a representative of each other in-scope route, from the public selector or service through admission, delivery and applicable recovery.
-   Trace effect admission, exit and recovery across materially distinct starting states within the audited scope, including across re-observation, rather than auditing controls in isolation.
+   Check every exact-SKU and product-type branch inside shared family handlers, builders and capability tables instead of inferring family parity from the starting brief.
+   Verify whole-device versus per-segment scope for RGB, colour temperature and relative brightness independently.
+   Trace the reported choices, a representative of each other in-scope route, and materially distinct starting states from the public selector or service through admission, delivery and applicable recovery.
+   Trace effect admission, exit and recovery across re-observation and stateful multi-step owner sequences, including the default `release` idle disconnect and cold external mode changes such as segment paint followed by idle release and effect entry, and cold effect or DIY observation followed by Apply or `effect: off`.
    When an active transition depends on an unverified readback assumption inherited from a profile default and lacks a proven software defect, record that transition and its missing observation as unchecked instead of passing it.
    In each ledger row, record the inspected public entry points, any route absence or blocking point, and, only when a route exists, its terminal proven handoff.
    Distinguish software reachability from acknowledgement, physical acceptance and readback.

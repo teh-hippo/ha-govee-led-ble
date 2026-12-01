@@ -160,6 +160,28 @@ def source_segment_kelvin(state: PriorControlState, profile: ModelProfile) -> tu
     return tuple(value for value in intents if value is not None)
 
 
+def _palette_recovered_intents(
+    colours: tuple[tuple[int, int, int], ...],
+    profile: ModelProfile,
+    *,
+    known_intents: tuple[int | None, ...] | None = None,
+) -> tuple[int, ...]:
+    recovered = tuple(
+        kelvin if kelvin is not None and normalize_kelvin(kelvin, profile) == kelvin else 0
+        for kelvin in (table_rgb_kelvin(rgb) for rgb in colours)
+    )
+    if profile.supports_segment_color_temperature:
+        return recovered
+    if (
+        profile.supports_color_temperature
+        and len(set(colours)) == 1
+        and recovered[0] > 0
+        and (known_intents is None or all(intent in (None, recovered[0]) for intent in known_intents))
+    ):
+        return recovered
+    return (0,) * len(colours)
+
+
 def static_segment_kelvin(state: PriorControlState, profile: ModelProfile) -> tuple[int, ...] | None:
     if has_segmented_sources(profile):
         return source_segment_kelvin(state, profile)
@@ -187,23 +209,23 @@ def static_segment_kelvin(state: PriorControlState, profile: ModelProfile) -> tu
     elif state.static_rgb_known:
         intents = (0,) * profile.segment_count
     elif profile.static_palette_recovery and state.static_colour_observed:
-        recovered = tuple(table_rgb_kelvin(rgb) for rgb in state.segment_colors)
-        intents = tuple(
-            kelvin if kelvin is not None and normalize_kelvin(kelvin, profile) == kelvin else 0 for kelvin in recovered
-        )
+        intents = _palette_recovered_intents(state.segment_colors, profile)
     elif not profile.segment_colour_mode_ambiguous:
         intents = (0,) * profile.segment_count
     else:
         return None
+    palette_fallback = (
+        _palette_recovered_intents(state.segment_colors, profile, known_intents=intents)
+        if profile.static_palette_recovery and state.static_colour_observed
+        else None
+    )
     result: list[int] = []
-    for rgb, raw_intent in zip(state.segment_colors, intents, strict=True):
+    for index, (rgb, raw_intent) in enumerate(zip(state.segment_colors, intents, strict=True)):
         if raw_intent is None:
             if state.static_rgb_known:
                 raw_intent = 0
-            elif profile.static_palette_recovery and state.static_colour_observed:
-                raw_intent = table_rgb_kelvin(rgb)
-                if raw_intent is not None and normalize_kelvin(raw_intent, profile) != raw_intent:
-                    raw_intent = 0
+            elif palette_fallback is not None:
+                raw_intent = palette_fallback[index]
             elif state.segment_kelvin is not None and (
                 profile.segment_colour_mode_ambiguous or state.color_temp_kelvin is not None
             ):
@@ -212,8 +234,6 @@ def static_segment_kelvin(state: PriorControlState, profile: ModelProfile) -> tu
                 raw_intent = fallback
             else:
                 return None
-        if raw_intent is None:
-            raw_intent = 0
         intent = normalize_kelvin(raw_intent, profile) if raw_intent else 0
         if intent and (not profile.supports_color_temperature or not kelvin_rendering_matches(rgb, intent, profile)):
             return None
@@ -285,7 +305,11 @@ class PreparedStaticRecovery:
         return self.strategy in {
             StaticRecoveryStrategy.WHOLE_KELVIN,
             StaticRecoveryStrategy.COMPOUND_KELVIN_RGB,
-        }
+        } or (
+            self.strategy is StaticRecoveryStrategy.PALETTE
+            and not self.profile.supports_segment_color_temperature
+            and self.state.color_temp_kelvin is not None
+        )
 
     def check(self, coordinator: _CoordinatorBase) -> None:
         transition = coordinator._mode_transition
@@ -2128,6 +2152,17 @@ class _RecoveryMixin(_CoordinatorBase):
         elif bar_restore:
             strategy = StaticRecoveryStrategy.BAR_WHITE
         elif self.profile.static_palette_recovery:
+            if (
+                positive
+                and not self.profile.supports_segment_color_temperature
+                and (
+                    len(positive) != 1
+                    or len(set(target_intents)) != 1
+                    or len(set(state.segment_colors)) != 1
+                    or not self.profile.supports_color_temperature
+                )
+            ):
+                return None
             strategy = StaticRecoveryStrategy.PALETTE
         elif not positive:
             strategy = StaticRecoveryStrategy.PURE_RGB
@@ -2163,13 +2198,22 @@ class _RecoveryMixin(_CoordinatorBase):
             assert left is not None and right is not None
             half = self.profile.segment_count // 2
             target_colours = [table_kelvin_rgb(left)] * half + [table_kelvin_rgb(right)] * half
-        whole = next(iter(positive)) if strategy is StaticRecoveryStrategy.WHOLE_KELVIN else state.color_temp_kelvin
-        if strategy is StaticRecoveryStrategy.COMPOUND_KELVIN_RGB:
-            whole = next(iter(positive))
-        if whole is not None and strategy in {
-            StaticRecoveryStrategy.WHOLE_KELVIN,
-            StaticRecoveryStrategy.COMPOUND_KELVIN_RGB,
-        }:
+        whole = (
+            next(iter(positive))
+            if strategy in {StaticRecoveryStrategy.WHOLE_KELVIN, StaticRecoveryStrategy.COMPOUND_KELVIN_RGB}
+            or (
+                strategy is StaticRecoveryStrategy.PALETTE
+                and not self.profile.supports_segment_color_temperature
+                and positive
+            )
+            else None
+            if strategy is StaticRecoveryStrategy.PALETTE and not self.profile.supports_segment_color_temperature
+            else state.color_temp_kelvin
+        )
+        if whole is not None and (
+            strategy in {StaticRecoveryStrategy.WHOLE_KELVIN, StaticRecoveryStrategy.COMPOUND_KELVIN_RGB}
+            or (strategy is StaticRecoveryStrategy.PALETTE and not self.profile.supports_segment_color_temperature)
+        ):
             whole = normalize_kelvin(whole, self.profile)
         state = replace(
             state,
@@ -2214,6 +2258,19 @@ class _RecoveryMixin(_CoordinatorBase):
             and len(set(target_intents)) == 1
         ):
             packets = [build_color_temp(next(iter(positive)), self.model, profile=self.profile)]
+        elif (
+            strategy is StaticRecoveryStrategy.PALETTE
+            and not self.profile.supports_segment_color_temperature
+            and positive
+        ):
+            packets = [
+                build_color_temp(
+                    next(iter(positive)),
+                    self.model,
+                    profile=self.profile,
+                    companion_rgb=state.segment_colors[0],
+                )
+            ]
         else:
             packets = []
             semantic_groups: dict[tuple[int, tuple[int, int, int]], list[int]] = {}
