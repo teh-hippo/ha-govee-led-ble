@@ -1,5 +1,3 @@
 [tools]
-actionlint = "1.7.12"
-zizmor = "1.33.1"
 # Official compiler used only to generate and verify committed Python protocol modules.
 "github:kaitai-io/kaitai_struct_compiler" = "0.11"

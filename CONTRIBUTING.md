@@ -249,7 +249,7 @@ The Makefile owns build orchestration:
 | `make verify-protocol-fresh` | Audit-only: independently regenerate Kaitai output under `.build`, compare the ignored local runtime mirror, then run parser checks without modifying or importing that mirror. |
 | `make fixtures` | Generate frontend contract fixtures when required. |
 | `make build` | Build protocol and frontend outputs. |
-| `make check-fast` | Run a broad non-hardware checkpoint: workflows, lint, generated outputs, fixtures and frontend/static contracts. |
+| `make check-fast` | Run a broad non-hardware checkpoint: lint, generated outputs, fixtures and frontend/static contracts. |
 | `make check` | Completion gate, including independent generated-output verification, full Python branch coverage and mobile WebKit. |
 | `make package` | Produce a requested distributable archive. |
 
