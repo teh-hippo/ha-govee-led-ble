@@ -60,7 +60,7 @@ from custom_components.ha_govee_led_ble.effect_domain import (
     VideoProfile,
 )
 from custom_components.ha_govee_led_ble.effect_identity import EffectDeviceCache
-from custom_components.ha_govee_led_ble.effect_runtime import EffectDeploymentEngine
+from custom_components.ha_govee_led_ble.effect_runtime import EffectDeploymentEngine, async_apply_compiled_profile
 from custom_components.ha_govee_led_ble.effect_scene_defaults import NativeSceneDefault
 from custom_components.ha_govee_led_ble.effect_selector import (
     effect_selector_entries,
@@ -230,6 +230,31 @@ def test_h8604_default_selectors_expose_scenes_music_and_video(prefix_effect_nam
         assert resolve_effect_selector(entries, label).source == source
     assert resolve_effect_selector(entries, "Movie").source == "video"
     assert resolve_effect_selector(entries, "Scene: Movie").source == "scene"
+
+    unavailable = effect_selector_entries(
+        model,
+        frozenset(default_effect_categories(model)),
+        (),
+        prefix_effect_names=prefix_effect_names,
+        native_categories=frozenset(default_effect_categories(model)),
+        profile=profile,
+        video_modes=(),
+    )
+
+    assert resolve_effect_selector(unavailable, "Movie") is None
+    scene_label = next(label for label, source in qualified_sources.items() if source == "scene")
+    assert resolve_effect_selector(unavailable, scene_label).source == "scene"
+
+    scene_only = effect_selector_entries(
+        model,
+        frozenset(default_effect_categories(model)),
+        (),
+        prefix_effect_names=prefix_effect_names,
+        native_categories=frozenset(default_effect_categories(model)) - {"video"},
+        profile=profile,
+        video_modes=(),
+    )
+    assert resolve_effect_selector(scene_only, "Movie").source == "scene"
 
 
 @pytest.mark.parametrize("remembered", [ColorMode.RGB, ColorMode.COLOR_TEMP])
@@ -410,6 +435,65 @@ async def test_video_firmware_preflight_preserves_prepared_effect_boundary(
     supersede.assert_not_awaited()
     control.assert_not_called()
     coordinator.send_command.assert_not_awaited()
+
+
+@pytest.mark.parametrize("firmware_ready", [False, True])
+async def test_h8604_bare_movie_does_not_fall_back_to_scene_while_video_is_unready(
+    hass, mock_coordinator, firmware_ready, monkeypatch
+):
+    mock_coordinator.model = "H8604"
+    mock_coordinator.profile = device_profile("H8604", 2, 1)
+    mock_coordinator.pact_type = 2
+    mock_coordinator.pact_code = 1
+    mock_coordinator.effect_families = frozenset({"scenes", "music", "video"})
+    mock_coordinator.effect_categories = frozenset(default_effect_categories("H8604"))
+    mock_coordinator.subordinate_20_version = "2.02.11" if firmware_ready else None
+    mock_coordinator.subordinate_21_version = "2.01.11" if firmware_ready else None
+    mock_coordinator.identity_fields_confirmed = MagicMock(return_value=firmware_ready)
+    backend = await EffectBackend.async_create(hass)
+    await backend.template_defaults.async_set(
+        CatalogueTemplateDefault(
+            config_entry_id="entry-a",
+            model="H8604",
+            template_id="template:video:movie",
+            content=VideoProfile(
+                "H8604",
+                "movie",
+                False,
+                50,
+                False,
+                50,
+                None,
+                None,
+                None,
+                color_calibration=(10, 20, 30, 40),
+            ),
+            updated_at="2026-12-01T00:00:00Z",
+        )
+    )
+    entity = GoveeBLELight(mock_coordinator, config_entry_id="entry-a", effect_backend=backend)
+    entity._async_supersede_preview = AsyncMock()
+    entity._async_turn_on = AsyncMock()
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.light.async_preflight_compiled_profile",
+        AsyncMock(return_value=SimpleNamespace(require_current=MagicMock())),
+    )
+
+    entries = entity._selector_entries()
+    assert resolve_effect_selector(entries, "Scene: Movie").source == "scene"
+    if firmware_ready:
+        await entity.async_turn_on(effect="Movie")
+        prepared = entity._async_turn_on.await_args.kwargs["prepared_effect"]
+        assert prepared.func is async_apply_compiled_profile
+        assert isinstance(prepared.args[1], CompiledVideoProfile)
+        entity._async_turn_on.assert_awaited_once()
+        mock_coordinator._async_apply_native_scene_locked.assert_not_awaited()
+    else:
+        with pytest.raises(ServiceValidationError) as exc:
+            await entity.async_turn_on(effect="Movie")
+        assert exc.value.translation_key == "unknown_effect"
+        entity._async_turn_on.assert_not_awaited()
+        mock_coordinator._async_apply_native_scene_locked.assert_not_awaited()
 
 
 async def test_h6076_exposes_scenes_and_legacy_music_before_firmware_identity(mock_h6076_coordinator):

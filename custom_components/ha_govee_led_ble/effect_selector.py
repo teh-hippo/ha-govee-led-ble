@@ -104,6 +104,8 @@ def effect_selector_entries(
     video_modes: tuple[str, ...] | None = None,
 ) -> tuple[EffectSelectorEntry, ...]:
     profile = get_profile(model) if profile is None else profile
+    native = categories if native_categories is None else native_categories
+    legacy_bare_aliases = _legacy_bare_aliases(model, native, profile)
     candidates = _selector_candidates(
         model,
         categories,
@@ -133,14 +135,19 @@ def effect_selector_entries(
             _project_candidate(
                 candidate,
                 use_prefix=use_prefixes,
-                collides=any(counts[name] > 1 for name in names),
+                collides=any(
+                    counts[name] > 1
+                    or name in legacy_bare_aliases
+                    and (candidate.source == "saved" or legacy_bare_aliases[name] != frozenset({candidate.category}))
+                    for name in names
+                ),
                 same_category_collides=any(category_counts[(name, candidate.category)] > 1 for name in names),
             )
             for candidate, names in zip(candidates, names_by_candidate, strict=True)
         ),
         use_prefix=use_prefixes,
     )
-    projected = _preserve_legacy_bare_aliases(projected, profile.legacy_effect_family_defaults)
+    projected = _preserve_legacy_bare_aliases(projected, legacy_bare_aliases)
     if use_prefixes:
         return tuple(
             sorted(
@@ -451,39 +458,48 @@ def _with_display_label(
     )
 
 
+def _legacy_bare_aliases(
+    model: str,
+    native_categories: frozenset[str],
+    profile: ModelProfile,
+) -> dict[str, frozenset[str]]:
+    aliases: dict[str, set[str]] = {}
+    for family in profile.legacy_effect_family_defaults:
+        category = _LEGACY_FAMILY_CATEGORIES[family]
+        if category not in native_categories:
+            continue
+        labels = (
+            MODEL_SCENE_LABELS.get(model, {}).values()
+            if category == EFFECT_CATEGORY_SCENES
+            else (
+                (mode.replace("_", " ").title() for mode in profile.music_modes)
+                if category == EFFECT_CATEGORY_REACTIVE
+                else (mode.replace("_", " ").title() for mode in profile.video_modes)
+            )
+        )
+        for label in labels:
+            aliases.setdefault(normalise_effect_name(label), set()).add(category)
+    return {alias: frozenset(categories) for alias, categories in aliases.items()}
+
+
 def _preserve_legacy_bare_aliases(
     entries: tuple[EffectSelectorEntry, ...],
-    legacy_families: frozenset[str],
+    legacy_bare_aliases: dict[str, frozenset[str]],
 ) -> tuple[EffectSelectorEntry, ...]:
-    if not legacy_families:
-        return entries
-    legacy_categories = frozenset(
-        _LEGACY_FAMILY_CATEGORIES[family] for family in legacy_families if family in _LEGACY_FAMILY_CATEGORIES
-    )
-    alias_matches: dict[str, list[int]] = {}
-    for index, entry in enumerate(entries):
-        for alias in entry.aliases:
-            alias_matches.setdefault(alias, []).append(index)
-    owners: dict[str, int] = {}
-    for alias, matches in alias_matches.items():
-        if len(matches) > 1:
-            eligible = tuple(
-                index
-                for index in matches
-                if entries[index].source != "saved"
-                and entries[index].category in legacy_categories
-                and normalise_effect_name(entries[index].base_label) == alias
-            )
-            if len(eligible) == 1:
-                owners[alias] = eligible[0]
-    if not owners:
+    if not legacy_bare_aliases:
         return entries
     return tuple(
         replace(
             entry,
-            aliases=frozenset(alias for alias in entry.aliases if alias not in owners or owners[alias] == index),
+            aliases=frozenset(
+                alias
+                for alias in entry.aliases
+                if alias not in legacy_bare_aliases
+                or entry.source != "saved"
+                and legacy_bare_aliases[alias] == frozenset({entry.category})
+            ),
         )
-        for index, entry in enumerate(entries)
+        for entry in entries
     )
 
 
