@@ -819,8 +819,11 @@ def test_every_claimed_read_domain_is_consumed(hass, model: str, profile: ModelP
             coordinator._notify_started_monotonic = 0.0
         if domain is ReadDomain.LOW_BLUE_LIGHT:
             coordinator._confirmed_identity_fields.add("fw_version")
-        if domain is ReadDomain.SEGMENTS:
+        if profile.configured_string_counts:
             _qualify_segment_observation(coordinator, profile)
+        elif domain is ReadDomain.SEGMENTS:
+            _qualify_segment_observation(coordinator, profile)
+        if domain is ReadDomain.SEGMENTS:
             coordinator._field_revisions.clear()
         coordinator.segment_colors = [(255, 255, 255)] * profile.segment_count
         coordinator.segment_brightness = [100] * profile.segment_count
