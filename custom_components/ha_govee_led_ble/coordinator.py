@@ -3479,6 +3479,7 @@ class GoveeBLECoordinator(
                             self._bootstrap_geometry_used_token is token
                             or self._bootstrap_geometry_ambiguous_token is token
                         )
+                        and not self._has_mask_transaction()
                     ):
                         await self._disconnect_locked()
                         client = await self._ensure_connected()
@@ -4819,6 +4820,7 @@ class GoveeBLECoordinator(
                         basic_only_poll = (
                             not expectations
                             and self._authorization_profile().basic_controls_only
+                            and same_control_profile(profile, self.profile)
                             and all(
                                 self._domain_revisions.get(domain, 0) > baseline
                                 for domain, baseline in domain_baselines.items()
@@ -4830,7 +4832,7 @@ class GoveeBLECoordinator(
                         return (
                             self._retain_verified_selector(expectations, generation, subscription)
                             if (
-                                generation == self._profile_generation
+                                (generation == self._profile_generation or basic_only_poll)
                                 and (authorization_generation == self._authorization_generation or basic_only_poll)
                                 and self._client is client
                                 and client.is_connected
@@ -4839,7 +4841,14 @@ class GoveeBLECoordinator(
                             else None
                         )
                     contradicted = True
-                if generation != self._profile_generation or authorization_generation != self._authorization_generation:
+                basic_downgrade = (
+                    not expectations
+                    and self._authorization_profile().basic_controls_only
+                    and same_control_profile(profile, self.profile)
+                )
+                if (
+                    generation != self._profile_generation or authorization_generation != self._authorization_generation
+                ) and not basic_downgrade:
                     return None
                 if time.monotonic() >= deadline:
                     break

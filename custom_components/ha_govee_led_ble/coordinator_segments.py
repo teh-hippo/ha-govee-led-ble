@@ -302,6 +302,7 @@ class _SegmentMixin(_CoordinatorBase):
                             self._bootstrap_geometry_used_token is token
                             or self._bootstrap_geometry_ambiguous_token is token
                         )
+                        and not self._has_mask_transaction()
                     ):
                         await self._disconnect_locked()
                     client = await self._ensure_connected()
