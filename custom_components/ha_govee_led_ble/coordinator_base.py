@@ -627,6 +627,11 @@ async def async_prepare_effect_profile(
                 ):
                     await coordinator._disconnect_locked()
                 client = await coordinator._ensure_connected()
+                if geometry_required and not coordinator.profile.supports_rgb:
+                    await coordinator._async_confirm_pact(client)
+                    configured_geometry_required = bool(
+                        scene is not None and native_scene_uses_geometry(scene, coordinator.profile)
+                    )
                 if configured_geometry_required and not coordinator._configured_strings_confirmed:
                     if get_profile(coordinator.model).requires_marker_pact_confirmation:
                         await coordinator._async_confirm_pact(client)

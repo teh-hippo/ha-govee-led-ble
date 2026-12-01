@@ -1246,8 +1246,6 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
         if requires_turn_on_preparation and not (
             self.coordinator.profile.brightness_zero_turns_off and kwargs.get(ATTR_BRIGHTNESS) == 0
         ):
-            profile = self.coordinator.profile
-            pending_identity = profile.basic_controls_only and bool(profile.profile_identity_fields)
             selected_scene_uses_geometry = False
             if selected_scene_requested and selected is not None:
                 if selected.source == "scene":
@@ -1269,6 +1267,8 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
             with self.coordinator._reserve_geometry_read() if geometry_requested else nullcontext():
                 if geometry_requested:
                     async with self.coordinator.async_mask_transaction():
+                        profile = self.coordinator.profile
+                        pending_identity = profile.basic_controls_only and bool(profile.profile_identity_fields)
                         guard = None
                         if revision_dependent_requested and (
                             self.coordinator.identity_gated_controls
@@ -1285,6 +1285,8 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
                             guard = await self.coordinator.async_prepare_identity_gated_control()
                         await self._async_prepare_turn_on(native_write_guard=guard, **kwargs)
                 else:
+                    profile = self.coordinator.profile
+                    pending_identity = profile.basic_controls_only and bool(profile.profile_identity_fields)
                     guard = None
                     if revision_dependent_requested and (
                         self.coordinator.identity_gated_controls
