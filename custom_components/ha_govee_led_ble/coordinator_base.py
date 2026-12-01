@@ -3,7 +3,7 @@
 import asyncio
 import time
 from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
-from contextlib import AbstractAsyncContextManager, contextmanager
+from contextlib import AbstractAsyncContextManager, AbstractContextManager, contextmanager
 from typing import TYPE_CHECKING, Any, cast
 
 from bleak import BleakClient
@@ -238,6 +238,8 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
     if TYPE_CHECKING:
         _bootstrap_geometry_used_token: object | None
         _bootstrap_geometry_ambiguous_token: object | None
+
+        def _reserve_geometry_read(self) -> AbstractContextManager[None]: ...
 
         async def _async_confirm_pact(self, client: BleakClient) -> None: ...
 
@@ -599,27 +601,28 @@ async def async_prepare_effect_profile(
         return coordinator.effect_authorization_profile
     async with async_control_intent(coordinator, intent):
         async with coordinator._lock:
-            token = coordinator._notification_token
-            if (
-                get_profile(coordinator.model).requires_marker_pact_confirmation
-                and token is not None
-                and (
-                    coordinator._bootstrap_geometry_used_token is token
-                    or coordinator._bootstrap_geometry_ambiguous_token is token
-                )
-                and configured_geometry_required
-            ):
-                await coordinator._disconnect_locked()
-            client = await coordinator._ensure_connected()
-            if configured_geometry_required:
-                if get_profile(coordinator.model).requires_marker_pact_confirmation:
-                    await coordinator._async_confirm_pact(client)
-                    if not coordinator.identity_fields_confirmed(frozenset({"pact"})):
-                        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
-                if not await coordinator._read_configured_strings(
-                    client, deadline=time.monotonic() + STATE_QUERY_TIMEOUT
+            with coordinator._reserve_geometry_read():
+                token = coordinator._notification_token
+                if (
+                    get_profile(coordinator.model).requires_marker_pact_confirmation
+                    and token is not None
+                    and (
+                        coordinator._bootstrap_geometry_used_token is token
+                        or coordinator._bootstrap_geometry_ambiguous_token is token
+                    )
+                    and configured_geometry_required
                 ):
-                    raise ValueError("Cannot confirm configured bulb layout; refresh and retry")
+                    await coordinator._disconnect_locked()
+                client = await coordinator._ensure_connected()
+                if configured_geometry_required:
+                    if get_profile(coordinator.model).requires_marker_pact_confirmation:
+                        await coordinator._async_confirm_pact(client)
+                        if not coordinator.identity_fields_confirmed(frozenset({"pact"})):
+                            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
+                    if not await coordinator._read_configured_strings(
+                        client, deadline=time.monotonic() + STATE_QUERY_TIMEOUT
+                    ):
+                        raise ValueError("Cannot confirm configured bulb layout; refresh and retry")
             if effect_identity_pending:
                 await coordinator._async_require_identity(client, effect_fields, ready=effect_identity_ready)
             elif coordinator._authorization_profile().basic_controls_only:
