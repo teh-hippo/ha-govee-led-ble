@@ -16,6 +16,8 @@ Keep private references in private notes; describe behaviour in original wording
 
 Trace the selected revision and operation from public control through profile, catalogue or codec to preparation, transport, observation and recovery as applicable.
 Trace required observations back to the connection or preceding action.
+Trace coupled state transitions across materially distinct starting states within the audited contract, including across connection release and re-observation, not only controls in isolation.
+Check whether admission, observation reconciliation or recovery relies on an unverified device readback assumption inherited from a profile default.
 For a temporary safety refusal, check that the guard blocks the operation without its prerequisite and allows it once the prerequisite is met.
 Check registry precedence, overrides and fallback callers when they can select a different route.
 Use indexed routes to save navigation, and recheck their scope and freshness when the conclusion depends on them.
@@ -88,6 +90,7 @@ A different transport's count alone does not establish missing BLE groups, even 
   A defect needs an established contract and a demonstrated divergence in the same context.
   The divergence needs a trigger from a public route or an evidenced device emission; internal disagreement alone is unchecked.
   Fields an exact profile leaves unset fall back to `ModelProfile` defaults, which are not product declarations.
+  When a material conclusion for a transition or recovery path depends on uncaptured device readback matching such a default rather than a proven public-route defect, record that conclusion and its missing observation as unchecked instead of confirmed or defective, without downgrading owner-confirmed Supported models.
   Missing support requires evidence of an in-scope device-side operation on the exact SKU and no usable integration route.
   A missing feature-level owner retest is not itself a finding and does not invalidate a model's Supported status.
   An offered control that rejects valid requests even when its prerequisites are met can be a software defect; that does not establish that the hardware supports the requested operation.

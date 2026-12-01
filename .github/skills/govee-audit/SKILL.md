@@ -18,6 +18,8 @@ Use the [shared evidence method](../govee-shared.md).
 2. Compare active paths with evidence and [shared boundaries](../../../CONTRIBUTING.md#shared-core-and-product-boundaries).
    Compare the evidenced operations with what Home Assistant actually offers on that revision.
    Trace the reported choices, and a representative of each other in-scope route, from the public selector or service through admission, delivery and applicable recovery.
+   Trace effect admission, exit and recovery across materially distinct starting states within the audited scope, including across re-observation, rather than auditing controls in isolation.
+   When an active transition depends on an unverified readback assumption inherited from a profile default and lacks a proven software defect, record that transition and its missing observation as unchecked instead of passing it.
    In each ledger row, record the inspected public entry points, any route absence or blocking point, and, only when a route exists, its terminal proven handoff.
    Distinguish software reachability from acknowledgement, physical acceptance and readback.
    Distinguish justified product facts and codecs from SKU-dependent decisions in shared execution, including indirect capability coupling.

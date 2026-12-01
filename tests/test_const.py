@@ -324,6 +324,7 @@ def test_h6022_is_an_exact_experimental_profile_with_its_own_catalogue_and_effec
     assert (profile.segment_count, profile.segment_group_size, profile.physical_ic_count) == (15, 3, 210)
     assert profile.scene_catalogue_sku == "H6022" and profile.scene_command_versions == frozenset({0})
     assert profile.supports_rgb and profile.supports_color_temperature
+    assert profile.kelvin_renders_device_white
     assert profile.supports_segment_writes and profile.supports_segment_brightness
     assert profile.supports_scenes and profile.supports_custom_effects and profile.supports_music_mode
     assert profile.music_modes == (

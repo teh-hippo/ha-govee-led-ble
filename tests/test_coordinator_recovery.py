@@ -15,7 +15,7 @@ from custom_components.ha_govee_led_ble.const import MODEL_PROFILES, MUSIC_MODE_
 from custom_components.ha_govee_led_ble.control_arbiter import ControlIntent, async_control_intent
 from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
 from custom_components.ha_govee_led_ble.coordinator_modes import ModeTransitionPurpose
-from custom_components.ha_govee_led_ble.coordinator_recovery import StaticRecoveryStrategy
+from custom_components.ha_govee_led_ble.coordinator_recovery import StaticRecoveryStrategy, static_segment_kelvin
 from custom_components.ha_govee_led_ble.coordinator_refresh import DEFAULT_REFRESH_REQUEST, RefreshRequest
 from custom_components.ha_govee_led_ble.coordinator_segments import SegmentPaintRequest
 from custom_components.ha_govee_led_ble.coordinator_status import ParsedMode, StatusDomain
@@ -1098,6 +1098,86 @@ def _qualify_compound_h6199(coordinator: GoveeBLECoordinator) -> None:
     coordinator.hw_version = "3.02.01"
     coordinator._confirmed_identity_fields.update({"pact", "fw_version", "hw_version"})
     coordinator._resolve_device_profile()
+
+
+@pytest.mark.parametrize(
+    ("model", "rendered"),
+    [("H617C", table_kelvin_rgb(2700)), ("H6022", (255, 141, 11))],
+)
+def test_whole_kelvin_recovery_rejects_unknown_or_contradictory_segments(model, rendered):
+    profile = MODEL_PROFILES[model]
+    state = PriorControlState(
+        "colour",
+        True,
+        1,
+        rendered,
+        color_temp_kelvin=2700,
+        segment_colors=(rendered,) * profile.segment_count,
+        segment_brightness=(100,) * profile.segment_count,
+        segment_brightness_observed=True,
+        segment_kelvin=(2700,) * profile.segment_count,
+        static_colour_observed=True,
+    )
+
+    assert static_segment_kelvin(state, profile) == (2700,) * profile.segment_count
+    assert static_segment_kelvin(replace(state, segment_kelvin=(None,) * profile.segment_count), profile) is None
+    assert (
+        static_segment_kelvin(replace(state, segment_kelvin=(None,) + (2700,) * (profile.segment_count - 1)), profile)
+        is None
+    )
+    if profile.kelvin_renders_device_white:
+        contradiction = (*state.segment_colors[:-1], (255, 255, 0))
+        assert static_segment_kelvin(replace(state, segment_colors=contradiction), profile) is None
+
+
+@pytest.mark.parametrize("nonuniform", [False, True])
+async def test_h6022_whole_kelvin_recovery_requires_uniform_readback(hass, monkeypatch, nonuniform):
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H6022", configuration_url=None)
+    coordinator._notification_token = object()
+    rendered = (255, 141, 11)
+    state = PriorControlState(
+        "colour",
+        True,
+        1,
+        rendered,
+        color_temp_kelvin=2700,
+        segment_colors=(rendered,) * coordinator.profile.segment_count,
+        segment_brightness=(100,) * coordinator.profile.segment_count,
+        segment_brightness_observed=True,
+        segment_kelvin=(2700,) * coordinator.profile.segment_count,
+        static_colour_observed=True,
+    )
+    prepared = coordinator._prepare_static_colour(state)
+    assert prepared is not None and prepared.strategy is StaticRecoveryStrategy.WHOLE_KELVIN
+    monkeypatch.setattr(coordinator, "_write_static_restore", AsyncMock(return_value=prepared.subscription))
+
+    async def refresh(_request):
+        coordinator.is_on = True
+        coordinator.brightness_pct = state.brightness_pct
+        coordinator.color_mode = ParsedMode.COLOUR
+        coordinator._observed_color_mode = ParsedMode.COLOUR
+        coordinator.color_temp_kelvin = state.color_temp_kelvin
+        coordinator.color_temp_kelvin_source = "observed"
+        coordinator.effect = coordinator.diy_code = None
+        coordinator._scene_code = None
+        coordinator.music_mode = coordinator.video_mode = "off"
+        coordinator._field_revisions["color_mode"] = coordinator._field_revisions.get("color_mode", 0) + 1
+        return True
+
+    async def segments():
+        coordinator.segment_colors = list(state.segment_colors)
+        if nonuniform:
+            coordinator.segment_colors[-1] = (255, 255, 0)
+        coordinator.segment_brightness = list(state.segment_brightness)
+        coordinator.segment_kelvin = list(state.segment_kelvin)
+        coordinator.segment_state_source = "observed"
+        coordinator.segment_brightness_readable = True
+        return True
+
+    monkeypatch.setattr(coordinator, "refresh_state", refresh)
+    monkeypatch.setattr(coordinator, "async_refresh_segments", segments)
+
+    assert await coordinator._restore_segmented_colour(state, True, prepared=prepared) is not nonuniform
 
 
 async def test_compound_recovery_preserves_packet_order_and_separate_static_intent(hass):
