@@ -95,6 +95,7 @@ The [shared evidence method](.github/skills/govee-shared.md) covers model invest
   Reconcile fresh markers, current-subscription advertisements and declared identity reads.
   Protocol authority lasts for its subscription, independently of scanner-cache expiry.
   Observed state retains its own lifetime.
+- Original pre-Pact controllers qualify through their declared `ihoment_<SKU>` advertisement observed on the live subscription, never through Pact absence alone.
 - Reconcile expiry at operation boundaries before capturing generations; capability getters are side-effect free.
   Re-query missing control identity before client reuse and qualify bootstrap profiles before effect compilation.
 - Prepare optional scene identity during scene admission.

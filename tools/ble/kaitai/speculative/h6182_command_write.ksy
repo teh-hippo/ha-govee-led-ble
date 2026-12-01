@@ -11,6 +11,8 @@ doc: |
   (Pact type >= 2 and code >= 1) use mode 0D with Kelvin BE16 instead
   of the flag. On reported legacy hardware, a mode 0D acknowledgement
   did not indicate an applied colour change.
+  The reported original controller advertises an ihoment_ local name with no
+  Pact record; later GBK_ controllers require Pact before command selection.
   Telink brightness uses a 20..254 register; other hardware uses percent.
   Legacy onboard music uses mode 03, fixed-colour flag, sensitivity 0..99
   and optional RGB. Later Pact controllers use mode 13 and may qualify

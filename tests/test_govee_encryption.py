@@ -17,6 +17,7 @@ from bleak.backends.service import BleakGATTService, BleakGATTServiceCollection
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from dbus_fast.constants import MessageType
 from habluetooth.wrappers import HaBleakClientWrapper
+from homeassistant.components import bluetooth
 from homeassistant.components.light import ColorMode
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -401,6 +402,7 @@ async def test_h607c_registers_supported_advertisement_callback(hass, monkeypatc
     else:
         assert register.call_count == 2
         assert register.call_args.args[2]["connectable"] is False
+    assert register.call_args.kwargs["replay"] is bluetooth.BluetoothCallbackReplay.DISABLED
 
 
 async def test_h607c_revocation_during_colour_turn_on_sends_no_user_write(hass, monkeypatch, caplog):
@@ -1406,7 +1408,8 @@ async def test_read_failure_has_no_raw_error_or_disconnected_fallback(error_type
 def test_advertisement_and_omissions(hass):
     positive = {0x8843: bytes.fromhex("ec010203")}
     assert parse_govee_advertisement(positive).supports_encryption
-    assert parse_govee_advertisement({0x8843: b"\xec"}) is None
+    incomplete = parse_govee_advertisement({0x8843: b"\xec"})
+    assert incomplete is not None and incomplete.incomplete_pact_seen
     coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H617A", configuration_url=None)
     coordinator._note_advertisement(SimpleNamespace(manufacturer_data={0x8801: bytes.fromhex("ec000101")}))
     assert coordinator._advertised_plaintext and not coordinator._advertised_encryption
@@ -1476,6 +1479,18 @@ async def test_h607c_newer_invalid_version_revokes_old_scanner_pact(hass):
     assert coordinator.pact_readiness == "missing"
     assert not coordinator._authorization_profile().supports_rgb
     assert coordinator._advertised_encryption and not coordinator._advertised_plaintext
+
+
+def test_h6181_incomplete_pact_record_revokes_original_identity(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    coordinator._note_advertisement(SimpleNamespace(name="ihoment_H6181", manufacturer_data={}))
+
+    coordinator._note_advertisement(
+        SimpleNamespace(name="ihoment_H6181", manufacturer_data={0x8843: bytes.fromhex("ec0101")})
+    )
+
+    assert coordinator._pact_identity.incomplete_pact_seen
+    assert coordinator._pact_identity.original_name_contradicted
 
 
 async def test_h607c_conflicting_valid_pacts_in_one_advertisement_fail_closed(hass):

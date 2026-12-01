@@ -580,6 +580,7 @@ class ModelRevisionContext:
     firmware: str | None = None
     firmware_source: DeviceIdentitySource | None = None
     hardware: str | None = None
+    original_controller: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -644,6 +645,7 @@ class ModelProfile:
     requires_qualified_identity: bool = False
     requires_pact_confirmation: bool = False
     requires_marker_pact_confirmation: bool = False
+    original_controller_name_prefix: str | None = None
     # Exact-product revision policy, independent of compatible wire grammars.
     video_revision_policy: VideoRevisionPolicy | None = None
     camera_control_policy: CameraControlPolicy | None = None
@@ -908,6 +910,10 @@ class ModelProfile:
             raise ValueError("Pact confirmation requires identity-qualified, Pact-dependent controls")
         if self.requires_marker_pact_confirmation and not self.requires_pact_confirmation:
             raise ValueError("Marker Pact confirmation requires Pact confirmation")
+        if self.original_controller_name_prefix is not None and (
+            not self.requires_pact_confirmation or self.original_controller_name_prefix != "ihoment_"
+        ):
+            raise ValueError("Original controller qualification requires the ihoment name prefix and Pact confirmation")
         if (self.video_revision_policy is None) != (self.video_control_state_resolver is None):
             raise ValueError("Video revision policy requires an exact video-control state resolver")
         if (
@@ -3765,6 +3771,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         profile_pact_dependent=True,
         requires_qualified_identity=True,
         requires_pact_confirmation=True,
+        original_controller_name_prefix="ihoment_",
         colour_mode_query_selector=1,
         read_domains=frozenset(
             {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.FIRMWARE, ReadDomain.HARDWARE}
@@ -3821,6 +3828,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         profile_pact_dependent=True,
         requires_qualified_identity=True,
         requires_pact_confirmation=True,
+        original_controller_name_prefix="ihoment_",
         colour_mode_query_selector=1,
         read_domains=frozenset(
             {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.FIRMWARE, ReadDomain.HARDWARE}
@@ -3876,6 +3884,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         profile_pact_dependent=True,
         requires_qualified_identity=True,
         requires_pact_confirmation=True,
+        original_controller_name_prefix="ihoment_",
         colour_mode_query_selector=1,
         read_domains=frozenset(
             {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.FIRMWARE, ReadDomain.HARDWARE}
@@ -4106,6 +4115,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         profile_pact_dependent=True,
         requires_qualified_identity=True,
         requires_pact_confirmation=True,
+        original_controller_name_prefix="ihoment_",
         read_domains=frozenset(
             {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.FIRMWARE, ReadDomain.HARDWARE}
         ),
@@ -4155,6 +4165,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         profile_pact_dependent=True,
         requires_qualified_identity=True,
         requires_pact_confirmation=True,
+        original_controller_name_prefix="ihoment_",
         colour_mode_query_selector=1,
         read_domains=frozenset(
             {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.FIRMWARE, ReadDomain.HARDWARE}
@@ -5261,6 +5272,7 @@ def _basic_revision_profile(profile: ModelProfile) -> ModelProfile:
         requires_qualified_identity=profile.requires_qualified_identity,
         requires_pact_confirmation=profile.requires_pact_confirmation,
         requires_marker_pact_confirmation=profile.requires_marker_pact_confirmation,
+        original_controller_name_prefix=profile.original_controller_name_prefix,
         revision_policy=profile.revision_policy,
         read_domains=domains & profile.read_domains,
         setup_required_read_domains=domains & profile.setup_required_read_domains,
@@ -5399,7 +5411,9 @@ def _h6139_revision_policy(context: ModelRevisionContext) -> ModelProfile:
     from .protocol_transforms import whole_rgb_outbound_transform
 
     profile = get_profile(context.model)
-    if context.pact_type is None or context.pact_code is None:
+    if (context.pact_type is None or context.pact_code is None) and not (
+        context.pact_type is None and context.pact_code is None and context.original_controller
+    ):
         return power_only_pact_revision_profile(profile)
     fw, hw = FirmwareVersion.parse(context.firmware), FirmwareVersion.parse(context.hardware)
     later = (
@@ -5458,7 +5472,9 @@ def _h6159_revision_policy(context: ModelRevisionContext) -> ModelProfile:
     from .protocol_transforms import whole_rgb_outbound_transform
 
     profile = get_profile(context.model)
-    if context.pact_type is None or context.pact_code is None:
+    if (context.pact_type is None or context.pact_code is None) and not (
+        context.pact_type is None and context.pact_code is None and context.original_controller
+    ):
         return power_only_pact_revision_profile(profile)
     fw, hw = FirmwareVersion.parse(context.firmware), FirmwareVersion.parse(context.hardware)
     later = (
@@ -5518,7 +5534,9 @@ def _h6182_revision_policy(context: ModelRevisionContext) -> ModelProfile:
     from .protocol_transforms import whole_rgb_outbound_transform
 
     profile = get_profile(context.model)
-    if context.pact_type is None or context.pact_code is None:
+    if (context.pact_type is None or context.pact_code is None) and not (
+        context.pact_type is None and context.pact_code is None and context.original_controller
+    ):
         return power_only_pact_revision_profile(profile)
     fw, hw = FirmwareVersion.parse(context.firmware), FirmwareVersion.parse(context.hardware)
     later = (
@@ -5591,7 +5609,9 @@ def _h6182_revision_policy(context: ModelRevisionContext) -> ModelProfile:
 
 def _h6181_revision_policy(context: ModelRevisionContext) -> ModelProfile:
     profile = get_profile(context.model)
-    if context.pact_type is None or context.pact_code is None:
+    if (context.pact_type is None or context.pact_code is None) and not (
+        context.pact_type is None and context.pact_code is None and context.original_controller
+    ):
         return power_only_pact_revision_profile(profile)
     assert profile.effect_workflows is not None
     later = (
@@ -6039,6 +6059,7 @@ def device_profile(
     firmware: str | None = None,
     firmware_source: DeviceIdentitySource | None = None,
     hardware: str | None = None,
+    original_controller: bool = False,
 ) -> ModelProfile:
     """Resolve exact-product capabilities from its declared revision policy."""
     profile = get_profile(model)
@@ -6055,6 +6076,7 @@ def device_profile(
             firmware=firmware,
             firmware_source=firmware_source,
             hardware=hardware,
+            original_controller=original_controller,
         )
     )
 
