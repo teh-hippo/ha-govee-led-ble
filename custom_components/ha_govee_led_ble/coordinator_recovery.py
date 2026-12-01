@@ -1213,6 +1213,12 @@ class _RecoveryMixin(_CoordinatorBase):
                 if inherited is not None and inherited.captured == target
                 else self._prepare_static_colour(target)
             )
+            deferred_geometry_recovery = (
+                not target.is_on
+                and target.mode == "colour"
+                and prepared_candidate is None
+                and self._static_recovery_geometry_matches(target)
+            )
             geometry_transaction = (
                 target.is_on
                 and target.mode == "colour"
@@ -1229,7 +1235,7 @@ class _RecoveryMixin(_CoordinatorBase):
                     )
                     if prepared is not None:
                         prepared.check(self)
-                    elif target.mode == "colour":
+                    elif target.mode == "colour" and not deferred_geometry_recovery:
                         if target.video_restore_controls:
                             await self._restore_video_controls(target)
                         if not target.is_on:
@@ -1435,8 +1441,9 @@ class _RecoveryMixin(_CoordinatorBase):
         try:
             with self._reserve_geometry_read() if geometry_transaction else nullcontext():
                 async with self.async_mask_transaction() if geometry_transaction else nullcontext():
-                    if prepared_colour is not None and (
-                        prepared_colour.subscription is not self._notification_token
+                    if geometry_transaction and (
+                        prepared_colour is None
+                        or prepared_colour.subscription is not self._notification_token
                         or prepared_colour.generation != self._profile_generation
                     ):
                         prepared_colour = self._prepare_static_colour(state)
