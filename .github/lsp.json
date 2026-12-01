@@ -1,8 +1,8 @@
 {
   "lspServers": {
     "typescript": {
-      "command": "mise",
-      "args": ["exec", "--", "typescript-language-server", "--stdio"],
+      "command": "typescript-language-server",
+      "args": ["--stdio"],
       "cwd": "frontend",
       "fileExtensions": {
         ".ts": "typescript",

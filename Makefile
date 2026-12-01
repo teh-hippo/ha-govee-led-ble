@@ -47,7 +47,7 @@ FRONTEND_CONTRACTS := \
 	$(INTEGRATION_DIR)/effect_websocket_payloads.py \
 	$(INTEGRATION_DIR)/scenes.py \
 	$(wildcard $(INTEGRATION_DIR)/scene_catalogues/*.json)
-FRONTEND_INPUTS := $(sort $(FRONTEND_SOURCE) $(FRONTEND_CONFIG) $(FRONTEND_CONTRACTS) scripts/generate-frontend.sh .node-version mise.toml Makefile)
+FRONTEND_INPUTS := $(sort $(FRONTEND_SOURCE) $(FRONTEND_CONFIG) $(FRONTEND_CONTRACTS) scripts/generate-frontend.sh .node-version Makefile)
 FRONTEND_FIXTURE := frontend/tests/fixtures/backend-contracts.json
 FRONTEND_FIXTURE_INPUTS := \
 	$(shell find $(INTEGRATION_DIR) -type f -name '*.py' ! -path '$(INTEGRATION_DIR)/generated_protocol/*' -print | LC_ALL=C sort) \
@@ -62,23 +62,12 @@ PACKAGE_PATH := $(DIST_DIR)/ha_govee_led_ble.zip
 	package clean verify-node verify-kaitai verify-protocol verify-protocol-fresh verify-frontend verify-generated
 
 bootstrap:
-	@if [[ -n "$(MISE)" ]]; then \
-		$(MISE) install \
-			uv@0.13.9 \
-			node@26.13.1 \
-			actionlint@1.7.12 \
-			zizmor@1.32.0 \
-			npm:typescript-language-server@6.1.0 \
-			github:kaitai-io/kaitai_struct_compiler@0.11; \
-		$(MISE) exec -- uv sync --locked --all-groups; \
-		$(MISE) exec -- npm --prefix frontend ci --ignore-scripts; \
-	else \
-		expected="$$(cat .node-version)"; actual="$$(node --version)"; \
-		[[ "$$actual" == "v$$expected" ]] || \
-			{ echo "Node.js $$expected is required; found $$actual" >&2; exit 1; }; \
-		uv sync --locked --all-groups; \
-		npm --prefix frontend ci --ignore-scripts; \
-	fi
+	@command -v uv >/dev/null 2>&1 || { echo "uv is required; install the version accepted by pyproject.toml" >&2; exit 1; }
+	$(MAKE) --no-print-directory verify-node
+	@[[ -n "$(MISE)" ]] || { echo "mise is required to install the remaining project tools" >&2; exit 1; }
+	$(MISE) install actionlint zizmor github:kaitai-io/kaitai_struct_compiler
+	uv sync --locked --all-groups
+	npm --prefix frontend ci --ignore-scripts
 
 verify-node:
 	@expected="$$(cat .node-version)"; actual="$$($(NODE) --version)"; \

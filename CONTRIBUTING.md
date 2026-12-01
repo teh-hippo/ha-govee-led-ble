@@ -257,7 +257,9 @@ CI requires exact-run contract fixtures, package reproducibility and a fail-clos
 Semantic-release commits use the lightweight path only after exact version-only diff verification and successful validation of their parent.
 
 - Start with `make bootstrap` in each native checkout, or use the optional dev container as a wrapper around the same target.
-  Native development is the default; OS prerequisites are limited to Git, mise and the C toolchain required by native Python dependencies.
+  Native development is the default; OS prerequisites are Git, mise, uv, the Node.js version in `.node-version` and the C toolchain required by native Python dependencies.
+  GitHub provisions uv and Node.js with their dedicated setup actions; mise remains responsible only for the remaining project tools in `mise.toml`.
+  Install `typescript-language-server` manually on `PATH` for editor support; it is not a build dependency.
 - Prefer the narrowest loop while editing: a focused pytest target, frontend `typecheck`/`test:unit` or the affected generated-output target.
   The Vite fixture loop runs with `npm --prefix frontend run dev`; it does not require a Home Assistant restart or a release candidate.
 - Keep packaged Studio JavaScript compatible with Safari 15.6, including lazy chunks.
