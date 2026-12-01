@@ -1072,6 +1072,12 @@ async def test_h7029_scene_preparation_rechecks_pact_after_bootstrap(hass, monke
     assert profile.supports_scenes
     next_client.read_gatt_char.assert_awaited_once_with(marker_characteristic)
     next_client.write_gatt_char.assert_not_awaited()
+    assert coordinator._mask_transaction is None
+
+    coordinator._clear_client_state(next_client)
+    async with coordinator.async_mask_transaction():
+        assert coordinator._configured_strings_confirmed
+    assert coordinator._mask_transaction is None
 
 
 @pytest.fixture
