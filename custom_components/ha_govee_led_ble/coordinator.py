@@ -975,6 +975,15 @@ class GoveeBLECoordinator(
             self._refresh_pact_advertisements()
         async with async_control_intent(self, ControlIntent.BACKGROUND):
             async with self._lock:
+                if (
+                    get_profile(self.model).requires_marker_pact_confirmation
+                    and self._notification_token is not None
+                    and (
+                        self._bootstrap_geometry_used_token is self._notification_token
+                        or self._bootstrap_geometry_ambiguous_token is self._notification_token
+                    )
+                ):
+                    await self._disconnect_locked()
                 client = await self._ensure_connected()
                 fields |= self.profile.static_identity_fields
                 await self._async_require_identity(client, fields)
@@ -1438,6 +1447,15 @@ class GoveeBLECoordinator(
                 self._bootstrap_geometry_marker_token = (
                     self._notification_token if self._pact_identity.marker_pact is not None else None
                 )
+                self._bootstrap_geometry_pacts = {
+                    pact
+                    for observed_at, pacts in self._pact_identity.advertisement_observations.values()
+                    if self._notify_started_monotonic is not None
+                    and observed_at < self._notify_started_monotonic
+                    for pact in pacts
+                }
+                if self._pact_identity.marker_pact is not None:
+                    self._bootstrap_geometry_pacts.add(self._pact_identity.marker_pact)
                 same_marker = (
                     self._pact_identity.marker_pact is not None
                     and self._pact_identity.marker_pact == self._pact_identity.last_marker_pact
@@ -1602,6 +1620,7 @@ class GoveeBLECoordinator(
         self._bootstrap_geometry_ambiguous_token = None
         self._bootstrap_geometry_used_token = None
         self._bootstrap_geometry_marker_token = None
+        self._bootstrap_geometry_pacts.clear()
         self._authorization_generation += 1
         self._configured_strings_confirmed = False
         self._segment_query_generation = None
@@ -2792,13 +2811,13 @@ class GoveeBLECoordinator(
                         self._expire_optional_observations(baselines)
                     continue
 
-                def before_segment_write() -> None:
+                def before_segment_write(query_generation: int = generation) -> None:
                     if not segment_baseline:
                         segment_baseline["segment_colors"] = self._field_revisions.get("segment_colors", 0)
                         self._segment_groups_observed.clear()
                         self._segment_query_colors = list(self.segment_colors)
                         self._segment_query_brightness = list(self.segment_brightness)
-                        self._segment_query_generation = generation
+                        self._segment_query_generation = query_generation
                         self._segment_query_deadline = deadline
                     # A rejected transform has not started a batch. Once any page is
                     # attempted, later failures must leave the connection non-reusable.
@@ -2833,6 +2852,8 @@ class GoveeBLECoordinator(
                             domain.value,
                             self.address,
                         )
+                        generation = self._profile_generation
+                        authorization_generation = self._authorization_generation
                         continue
                     raise
                 if domain is ReadDomain.SEGMENTS:
@@ -3180,7 +3201,6 @@ class GoveeBLECoordinator(
 
     def _allows_bootstrap_geometry_query(self, packet: bytes) -> bool:
         token = self._notification_token
-        subscription = self._notify_started_monotonic
         return (
             get_profile(self.model).requires_pact_confirmation
             and bool(self.profile.configured_string_counts)
@@ -3193,11 +3213,7 @@ class GoveeBLECoordinator(
                     self._bootstrap_geometry_marker_token is token
                     and self._pact_identity.last_marker_pact == (self.pact_type, self.pact_code)
                 )
-                or any(
-                    (self.pact_type, self.pact_code) in pacts
-                    for observed_at, pacts in self._pact_identity.advertisement_observations.values()
-                    if subscription is None or observed_at < subscription
-                )
+                or (self.pact_type, self.pact_code) in self._bootstrap_geometry_pacts
             )
         )
 
@@ -3303,6 +3319,12 @@ class GoveeBLECoordinator(
         field = "physical_ic_count" if self.profile.configured_string_ic_count else "configured_strings"
         baseline = {field: self._field_revisions.get(field, 0)}
         token = self._notification_token
+        if (
+            token is not None
+            and get_profile(self.model).requires_marker_pact_confirmation
+            and self._bootstrap_geometry_used_token is token
+        ):
+            raise BleakError("Configured geometry read requires a new connection")
         if token is not None and self._bootstrap_geometry_ambiguous_token is token:
             raise BleakError("Configured geometry reply requires a new connection")
         packet = build_configured_strings_query(self.profile)
@@ -3318,10 +3340,11 @@ class GoveeBLECoordinator(
         authority: tuple[BleakClient, object, int, float] | None = None
         received = False
         self._pending_bootstrap_geometry_authority = None
+        bind_geometry_reply = get_profile(self.model).requires_marker_pact_confirmation
 
         def arm_geometry_reply() -> None:
             nonlocal authority
-            if self._client is client and self._notification_token is token:
+            if bind_geometry_reply and self._client is client and self._notification_token is token:
                 authority = (client, token, self._profile_generation, deadline)
                 self._pending_bootstrap_geometry_authority = authority
 
@@ -3331,7 +3354,7 @@ class GoveeBLECoordinator(
                     client,
                     packet,
                     cleanup_deadline=deadline,
-                    on_write=arm_geometry_reply,
+                    on_write=arm_geometry_reply if bind_geometry_reply else None,
                 )
                 received = await self._wait_for_revisions(baseline, {}, deadline)
         except TimeoutError:
@@ -3463,6 +3486,16 @@ class GoveeBLECoordinator(
         async with async_control_intent(self, ControlIntent.USER):
             await self._async_supersede_effect_preview()
             async with self._lock:
+                current_token = self._notification_token
+                if (
+                    get_profile(self.model).requires_marker_pact_confirmation
+                    and current_token is not None
+                    and (
+                        self._bootstrap_geometry_used_token is current_token
+                        or self._bootstrap_geometry_ambiguous_token is current_token
+                    )
+                ):
+                    await self._disconnect_locked()
                 client = await self._ensure_connected()
                 token = self._notification_token
                 if token is not None and self._bootstrap_geometry_ambiguous_token is token:

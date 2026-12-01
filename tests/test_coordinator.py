@@ -477,6 +477,7 @@ async def test_h7029_bootstrap_pact_only_authorizes_geometry_before_live_pact(ha
     coordinator._encryption.ready = True
     coordinator._notification_token = object()
     coordinator._notify_started_monotonic = advertised_at + 1
+    coordinator._bootstrap_geometry_pacts = {(1, 1)}
     coordinator._resolve_pact_identity()
     coordinator._note_advertisement(
         SimpleNamespace(
@@ -549,6 +550,7 @@ async def test_h7029_bootstrap_geometry_replies_require_a_new_connection(hass):
     coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
     coordinator._notification_token = object()
     coordinator._notify_started_monotonic = advertised_at + 1
+    coordinator._bootstrap_geometry_pacts = {(1, 1)}
     coordinator._resolve_pact_identity()
 
     query = build_configured_strings_query(coordinator.profile)
@@ -569,6 +571,7 @@ async def test_h7029_bootstrap_geometry_replies_require_a_new_connection(hass):
     coordinator._client = next_client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
     coordinator._notification_token = object()
     coordinator._notify_started_monotonic = time.monotonic()
+    coordinator._bootstrap_geometry_pacts = {(1, 1)}
     coordinator._resolve_pact_identity()
 
     async def reply_on_new_connection(_uuid, packet, **_kwargs):
@@ -596,6 +599,7 @@ async def test_h7029_cancelled_bootstrap_geometry_query_requires_new_connection(
     coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
     coordinator._notification_token = object()
     coordinator._notify_started_monotonic = advertised_at + 1
+    coordinator._bootstrap_geometry_pacts = {(1, 1)}
     coordinator._resolve_pact_identity()
     write_started = asyncio.Event()
 
@@ -703,6 +707,7 @@ async def test_h7029_installation_change_rechecks_live_pact_marker(hass):
     coordinator._encryption.ready = True
     coordinator._notification_token = object()
     coordinator._notify_started_monotonic = time.monotonic()
+    coordinator._bootstrap_geometry_pacts = {(1, 1)}
 
     with pytest.raises(HomeAssistantError) as error:
         await coordinator.async_set_configured_strings(16)
@@ -858,6 +863,7 @@ async def test_h7029_expired_bootstrap_reply_cannot_change_layout(hass):
     coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
     coordinator._notification_token = object()
     coordinator._notify_started_monotonic = advertised_at + 1
+    coordinator._bootstrap_geometry_pacts = {(1, 1)}
     coordinator._resolve_pact_identity()
 
     async def write(*_args, **_kwargs):
@@ -884,7 +890,6 @@ async def test_h7029_live_geometry_timeout_quarantines_late_reply(hass):
     coordinator._notify_started_monotonic = time.monotonic()
     coordinator._pact_identity.marker_pact = (1, 1)
     coordinator._confirmed_identity_fields.add("pact")
-    coordinator._bootstrap_geometry_used_token = coordinator._notification_token
     coordinator._async_confirm_pact = AsyncMock()
 
     async def write(*_args, **_kwargs):
@@ -914,6 +919,36 @@ async def test_h7029_live_advertisement_does_not_bootstrap_geometry(hass):
     client.write_gatt_char.assert_not_awaited()
 
 
+async def test_h7029_bootstrap_advertisement_snapshot_survives_same_scanner_refresh(hass):
+    coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
+    advertised_at = time.monotonic()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="connectable",
+            time=advertised_at,
+            manufacturer_data={34818: bytes((0xEC, 0, 1, 1, 0))},
+        )
+    )
+    coordinator._client = client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = advertised_at + 1
+    coordinator._bootstrap_geometry_pacts = {(1, 1)}
+    coordinator._resolve_pact_identity()
+    coordinator._pact_identity.advertisement_observations["connectable"] = (
+        time.monotonic() + 2,
+        frozenset({(1, 1)}),
+    )
+    query = build_configured_strings_query(coordinator.profile)
+
+    async def write(_uuid, packet, **_kwargs):
+        if packet == query:
+            coordinator._notify_callback(None, bytearray(_packet(0xAA, 0x0F, [16])))
+
+    client.write_gatt_char.side_effect = write
+    assert await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
+    client.write_gatt_char.assert_awaited_once()
+
+
 async def test_h7029_rejects_unmatched_second_geometry_reply(hass):
     coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
     coordinator.pact_type, coordinator.pact_code = 1, 1
@@ -935,6 +970,8 @@ async def test_h7029_rejects_unmatched_second_geometry_reply(hass):
     assert await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
     assert coordinator.configured_strings == coordinator.profile.segment_count == 16
     assert any(packet["reason"] == "geometry_reply_unexpected" for packet in coordinator.packet_log)
+    with pytest.raises(BleakError, match="new connection"):
+        await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
 
 
 async def test_h7029_optional_colour_mode_identity_failure_preserves_basic_poll(hass):
@@ -968,7 +1005,7 @@ async def test_h7029_optional_colour_mode_identity_failure_preserves_basic_poll(
     assert build_colour_mode_query("H7029", profile=coordinator.profile) not in sent
 
 
-async def test_h7029_scene_preparation_rechecks_pact_after_bootstrap(hass):
+async def test_h7029_scene_preparation_rechecks_pact_after_bootstrap(hass, monkeypatch):
     coordinator = GoveeBLECoordinator(hass, "22:33:44:55:66:77", "H7029", configuration_url=None)
     advertised_at = time.monotonic()
     coordinator._note_advertisement(
@@ -994,6 +1031,7 @@ async def test_h7029_scene_preparation_rechecks_pact_after_bootstrap(hass):
     coordinator._encryption.ready = True
     coordinator._notification_token = object()
     coordinator._notify_started_monotonic = advertised_at + 1
+    coordinator._bootstrap_geometry_pacts = {(1, 1)}
     coordinator._resolve_pact_identity()
     query = build_configured_strings_query(coordinator.profile)
 
@@ -1003,6 +1041,27 @@ async def test_h7029_scene_preparation_rechecks_pact_after_bootstrap(hass):
 
     client.write_gatt_char.side_effect = write
     assert await coordinator._read_configured_strings(client, deadline=time.monotonic() + 1)
+    next_client = MagicMock(
+        is_connected=True,
+        services=[SimpleNamespace(uuid=LIGHT_SERVICE_UUID, characteristics=[marker_characteristic])],
+        read_gatt_char=AsyncMock(return_value=b"\x02\0\0\0\x01\x01"),
+        write_gatt_char=AsyncMock(side_effect=write),
+        disconnect=AsyncMock(),
+    )
+
+    async def disconnect():
+        coordinator._clear_client_state(coordinator._client)
+
+    async def reconnect():
+        coordinator._client = next_client
+        coordinator._encryption.ready = True
+        coordinator._notification_token = object()
+        coordinator._notify_started_monotonic = time.monotonic()
+        coordinator._bootstrap_geometry_pacts = {(1, 1)}
+        return next_client
+
+    monkeypatch.setattr(coordinator, "_disconnect_locked", disconnect)
+    monkeypatch.setattr(coordinator, "_ensure_connected", reconnect)
     entry = SCENE_ENTRIES["H7029"][0]
     profile = await async_prepare_effect_profile(
         coordinator,
@@ -1011,9 +1070,8 @@ async def test_h7029_scene_preparation_rechecks_pact_after_bootstrap(hass):
     )
 
     assert profile.supports_scenes
-    assert client.read_gatt_char.await_count == 2
-    client.read_gatt_char.assert_awaited_with(marker_characteristic)
-    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [query, query]
+    next_client.read_gatt_char.assert_awaited_once_with(marker_characteristic)
+    assert [call.args[1] for call in next_client.write_gatt_char.await_args_list] == [query]
 
 
 @pytest.fixture
