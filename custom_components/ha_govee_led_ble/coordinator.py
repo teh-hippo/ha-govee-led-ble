@@ -1450,8 +1450,7 @@ class GoveeBLECoordinator(
                 self._bootstrap_geometry_pacts = {
                     pact
                     for observed_at, pacts in self._pact_identity.advertisement_observations.values()
-                    if self._notify_started_monotonic is not None
-                    and observed_at < self._notify_started_monotonic
+                    if self._notify_started_monotonic is not None and observed_at < self._notify_started_monotonic
                     for pact in pacts
                 }
                 if self._pact_identity.marker_pact is not None:
