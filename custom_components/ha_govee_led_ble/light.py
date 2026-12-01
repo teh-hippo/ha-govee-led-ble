@@ -524,7 +524,7 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
 
     @property
     def extra_restore_state_data(self) -> ExtraStoredData | None:
-        if self.coordinator.control_state_uncertain("color", "color_mode"):
+        if self.coordinator.control_state_uncertain("color", "color_mode") or self._dynamic_effect_active():
             return None
         if self.color_mode is ColorMode.COLOR_TEMP and self.coordinator.color_temp_kelvin is not None:
             return _StaticColorRestoreData(

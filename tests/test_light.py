@@ -307,6 +307,18 @@ def test_confirmed_dynamic_readback_preserves_brightness_after_static_write_fail
     assert light.rgb_color is None and light.color_temp_kelvin is None
 
 
+def test_unnamed_dynamic_readback_does_not_persist_static_colour(light, mock_coordinator):
+    mock_coordinator.color_mode = ParsedMode.SCENE
+    mock_coordinator.effect = None
+    mock_coordinator.scene_code = 999
+    mock_coordinator.rgb_color = (12, 34, 56)
+    mock_coordinator.rgb_color_source = "retained"
+    light._attr_color_mode = ColorMode.RGB
+
+    assert light.rgb_color is None
+    assert light.extra_restore_state_data is None
+
+
 @pytest.mark.parametrize("source", ["saved", "unknown", "template", "stale_saved"])
 async def test_effect_preflight_precedes_light_side_effects(hass, mock_coordinator, monkeypatch, source):
     backend = await EffectBackend.async_create(hass)
