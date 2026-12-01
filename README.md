@@ -82,9 +82,12 @@ It turns the projector on at full brightness, sets both aurora patterns blue and
 Aurora movement controls physical motion separately from pattern speed.
 Local sound playback pauses or resumes the selected sound; Local sound mode controls device-wide sound enablement.
 
-On H60A6, the ring has no independent hardware brightness control.
-Home Assistant still shows a brightness slider because every colour light mode includes one.
-Brightness requests report an explicit error instead of pretending to dim the ring.
+On H60A6, the ring has no independent brightness control in the effective profile.
+On H6053 Pact 1/1 with firmware 1.00.11 and hardware 3.05.01, the left and right bar entities also reject independent brightness requests before any BLE write.
+Shared or master brightness remains available from the primary light on both models; the H60A6 panel uses that shared master level rather than a separate ring level.
+Home Assistant still shows a brightness slider on colour-only source lights because every colour light mode includes one.
+Unsupported source-brightness requests report an explicit error instead of pretending to dim that source.
+The H6053 statement describes current integration behaviour for the evidenced revision, not an established hardware limitation for other or unverified H6053 revisions.
 
 Choose **Canvas** to paint native logical segments and save complete colour compositions for recall.
 New canvases and **Clear all** set every segment Off (black), so you can paint only the segments you want lit and save the complete layout.

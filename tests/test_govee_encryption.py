@@ -1481,9 +1481,46 @@ async def test_h607c_newer_invalid_version_revokes_old_scanner_pact(hass):
     assert coordinator._advertised_encryption and not coordinator._advertised_plaintext
 
 
+def test_h607c_short_pact_header_does_not_replace_newer_valid_observation(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H607C", configuration_url=None)
+    now = time.monotonic()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="Govee_H607C",
+            source="scanner",
+            time=now,
+            manufacturer_data={0x8843: bytes.fromhex("ec00010100")},
+        )
+    )
+    coordinator._prune_pact_advertisements()
+    assert (coordinator.pact_type, coordinator.pact_code) == (1, 1)
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name="Govee_H607C",
+            source="scanner",
+            time=now + 0.001,
+            manufacturer_data={0x8843: b"\xec\x01"},
+        )
+    )
+    coordinator._prune_pact_advertisements()
+
+    assert coordinator._pact_identity.incomplete_pact_seen
+    assert coordinator._pact_identity.advertisement_observations["scanner"] == (now, frozenset({(1, 1)}))
+    assert (coordinator.pact_type, coordinator.pact_code) == (1, 1)
+    assert coordinator.pact_readiness == "ready"
+
+
 def test_h6181_incomplete_pact_record_revokes_original_identity(hass):
     coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
-    coordinator._note_advertisement(SimpleNamespace(name="ihoment_H6181", manufacturer_data={}))
+    name = b"ihoment_H6181"
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            name=name.decode(),
+            manufacturer_data={},
+            raw=bytes((len(name) + 1, 0x09)) + name,
+        )
+    )
 
     coordinator._note_advertisement(
         SimpleNamespace(name="ihoment_H6181", manufacturer_data={0x8843: bytes.fromhex("ec0101")})

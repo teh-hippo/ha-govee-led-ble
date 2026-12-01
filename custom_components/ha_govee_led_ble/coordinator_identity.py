@@ -8,6 +8,13 @@ type PactIdentity = tuple[int, int]
 
 
 @dataclass(frozen=True, slots=True)
+class OriginalControllerRevision:
+    firmware: str
+    hardware: str
+    requires_plaintext_marker: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class InitialDeviceIdentity:
     firmware: str | None = None
     firmware_source: DeviceIdentitySource | None = None
@@ -62,7 +69,6 @@ class PactIdentityState:
     conflict: bool = False
     invalid_version_seen: bool = False
     incomplete_pact_seen: bool = False
-    original_name_observed: bool = False
     original_name_contradicted: bool = False
     original_name_subscription: object | None = None
     original_name_pending_subscription: bool = False

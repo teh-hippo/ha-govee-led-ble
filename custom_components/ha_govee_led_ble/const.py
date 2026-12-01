@@ -7,7 +7,7 @@ from enum import StrEnum
 from math import ceil
 from typing import Any
 
-from .coordinator_identity import DeviceIdentitySource
+from .coordinator_identity import DeviceIdentitySource, OriginalControllerRevision
 from .effect_content_ids import (
     MULTI_EFFECT_CONTENT_KIND,
     PAINTED_EFFECT_CONTENT_KIND,
@@ -648,6 +648,7 @@ class ModelProfile:
     requires_pact_confirmation: bool = False
     requires_marker_pact_confirmation: bool = False
     original_controller_name_prefix: str | None = None
+    original_controller_revision: OriginalControllerRevision | None = None
     # Exact-product revision policy, independent of compatible wire grammars.
     video_revision_policy: VideoRevisionPolicy | None = None
     camera_control_policy: CameraControlPolicy | None = None
@@ -926,6 +927,8 @@ class ModelProfile:
             not self.requires_pact_confirmation or self.original_controller_name_prefix != "ihoment_"
         ):
             raise ValueError("Original controller qualification requires the ihoment name prefix and Pact confirmation")
+        if self.original_controller_revision is not None and self.original_controller_name_prefix is None:
+            raise ValueError("Original controller revision requires a declared original controller route")
         if (self.video_revision_policy is None) != (self.video_control_state_resolver is None):
             raise ValueError("Video revision policy requires an exact video-control state resolver")
         if (
@@ -3786,6 +3789,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         requires_qualified_identity=True,
         requires_pact_confirmation=True,
         original_controller_name_prefix="ihoment_",
+        original_controller_revision=OriginalControllerRevision("1.07.02", "1.00.01"),
         colour_mode_query_selector=1,
         read_domains=frozenset(
             {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.FIRMWARE, ReadDomain.HARDWARE}
@@ -3843,6 +3847,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         requires_qualified_identity=True,
         requires_pact_confirmation=True,
         original_controller_name_prefix="ihoment_",
+        original_controller_revision=OriginalControllerRevision("1.07.02", "1.00.01"),
         colour_mode_query_selector=1,
         read_domains=frozenset(
             {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.FIRMWARE, ReadDomain.HARDWARE}
@@ -3899,6 +3904,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         requires_qualified_identity=True,
         requires_pact_confirmation=True,
         original_controller_name_prefix="ihoment_",
+        original_controller_revision=OriginalControllerRevision("1.07.02", "1.00.02"),
         colour_mode_query_selector=1,
         read_domains=frozenset(
             {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.FIRMWARE, ReadDomain.HARDWARE}
@@ -4130,6 +4136,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         requires_qualified_identity=True,
         requires_pact_confirmation=True,
         original_controller_name_prefix="ihoment_",
+        original_controller_revision=OriginalControllerRevision("1.03.00", "1.00.03", requires_plaintext_marker=True),
         read_domains=frozenset(
             {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.FIRMWARE, ReadDomain.HARDWARE}
         ),
@@ -4180,6 +4187,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         requires_qualified_identity=True,
         requires_pact_confirmation=True,
         original_controller_name_prefix="ihoment_",
+        original_controller_revision=OriginalControllerRevision("1.02.16", "1.00.01"),
         colour_mode_query_selector=1,
         read_domains=frozenset(
             {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.FIRMWARE, ReadDomain.HARDWARE}
