@@ -509,11 +509,14 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
             attrs["unknown_scene_code"] = scene_code
         if self.coordinator.profile.supports_segments:
             attrs["segment_colors"] = (
-                None if "color" in uncertain else [list(color) for color in self.coordinator.segment_colors]
+                None
+                if "color" in uncertain or self._dynamic_effect_active()
+                else [list(color) for color in self.coordinator.segment_colors]
             )
             attrs["segment_brightness"] = (
                 list(self.coordinator.segment_brightness)
                 if "color" not in uncertain
+                and not self._dynamic_effect_active()
                 and (
                     self.coordinator.profile.supports_segment_brightness or self.coordinator.segment_brightness_readable
                 )
@@ -797,7 +800,7 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
         count = coordinator.profile.segment_count
         if not count or coordinator.segment_state_source != "initial":
             return
-        if not self._can_restore_static_color:
+        if not self._can_restore_static_color or self._dynamic_effect_active():
             return
         mode_revision = coordinator._field_revisions.get("color_mode", 0)
         if (last_state := await self.async_get_last_state()) is None:
