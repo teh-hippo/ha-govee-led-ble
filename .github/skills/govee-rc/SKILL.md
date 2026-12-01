@@ -7,6 +7,10 @@ license: MIT
 
 # govee-rc
 
+Use this workflow only when the operator explicitly invokes `/govee-rc` or requests this exact release action.
+Never continue into this workflow from `govee-add`, `govee-fix`, a merge, a review or a validated `master`.
+An explicit invocation must still obtain the publication approval required below.
+
 Argument: an optional exact master candidate tag.
 Use the [release-candidate guide](../../../docs/release-candidates.md) and [govee-resolve](../govee-resolve/SKILL.md).
 
