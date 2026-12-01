@@ -1262,7 +1262,11 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
                 else:
                     selected_scene_uses_geometry = True
             geometry_requested = bool(
-                kwargs.keys() & {ATTR_RGB_COLOR, ATTR_COLOR_TEMP_KELVIN} or selected_scene_uses_geometry
+                kwargs.keys() & {ATTR_RGB_COLOR, ATTR_COLOR_TEMP_KELVIN}
+                or selected_scene_uses_geometry
+                or self.coordinator.profile.configured_string_counts
+                and ATTR_EFFECT in kwargs
+                and normalise_effect_name(str(kwargs[ATTR_EFFECT])) == EFFECT_OFF
             )
             with self.coordinator._reserve_geometry_read() if geometry_requested else nullcontext():
                 if geometry_requested:

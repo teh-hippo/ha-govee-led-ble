@@ -2990,6 +2990,44 @@ async def test_effect_off_owns_geometry_before_capturing_recovery_guard(physical
 
 
 @pytest.mark.parametrize("physical", ["H7029"], indirect=True)
+async def test_public_effect_off_owns_geometry_before_identity_preparation(physical, monkeypatch):
+    coordinator, _state = physical
+    coordinator.pact_type = coordinator.pact_code = 1
+    coordinator._resolve_device_profile()
+    coordinator._apply_configured_strings(16)
+    coordinator._configured_strings_confirmed = True
+    coordinator._observe_pact(1, 1)
+    coordinator._pact_identity.marker_pact = (1, 1)
+    coordinator._pact_identity.marker_seen = True
+    coordinator.effect = "Rainbow"
+    client = coordinator._client
+    token = coordinator._notification_token
+    disconnect = coordinator._disconnect_locked
+
+    async def reject_early_disconnect(*, planned_release=False, **_kwargs):
+        assert coordinator._geometry_read_reserved()
+        assert planned_release
+        await disconnect(planned_release=planned_release)
+
+    async def prepare_identity():
+        assert coordinator._geometry_read_reserved()
+        assert coordinator._mask_transaction is not None
+        return lambda: None
+
+    monkeypatch.setattr(coordinator, "_disconnect_locked", reject_early_disconnect)
+    monkeypatch.setattr(coordinator, "async_prepare_identity_gated_control", prepare_identity)
+    light = GoveeBLELight(coordinator)
+    light._async_prepare_turn_on = AsyncMock()
+
+    await light.async_turn_on(effect="off")
+
+    light._async_prepare_turn_on.assert_awaited_once()
+    assert coordinator._client is client
+    assert coordinator._notification_token is token
+    assert coordinator._mask_transaction is None
+
+
+@pytest.mark.parametrize("physical", ["H7029"], indirect=True)
 async def test_prior_off_recovery_qualifies_stale_layout_before_restoring(physical, monkeypatch):
     coordinator, state = physical
     coordinator.pact_type = coordinator.pact_code = 1
