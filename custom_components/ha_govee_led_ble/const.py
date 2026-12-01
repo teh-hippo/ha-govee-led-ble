@@ -797,6 +797,7 @@ class ModelProfile:
     supports_power_on_behaviour: bool = False
     supports_ripple_speed: bool = False
     default_effect_families_override: frozenset[str] | None = None
+    legacy_effect_family_defaults: frozenset[str] = frozenset()
     effect_readback: str = "none"
     legacy_effect_selector_domains: tuple[tuple[str, LegacyEffectSelectorDomain], ...] = ()
     legacy_custom_to_scene_signatures: tuple[tuple[str, int], ...] = ()
@@ -864,6 +865,12 @@ class ModelProfile:
         return operations if self.command_operations is None else operations & self.command_operations
 
     def __post_init__(self) -> None:
+        if not self.legacy_effect_family_defaults <= {
+            EFFECT_FAMILY_SCENES,
+            EFFECT_FAMILY_MUSIC,
+            EFFECT_FAMILY_VIDEO,
+        }:
+            raise ValueError("Legacy effect family defaults must name supported families")
         if not self.music_readback_fields <= {"sensitivity", "color", "style"}:
             raise ValueError("Music readback fields must be sensitivity, color or style")
         selector_routes = [route for route, _domain in self.legacy_effect_selector_domains]
@@ -2739,6 +2746,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         supports_segment_brightness=True,
         supports_segment_color_temperature=True,
         boolean_controls=frozenset({"gradual", "left_bar_enabled", "middle_enabled", "right_bar_enabled"}),
+        legacy_effect_family_defaults=frozenset({EFFECT_FAMILY_VIDEO}),
         effect_readback="diy_code_only",
     ),
     "H1A42": ModelProfile(

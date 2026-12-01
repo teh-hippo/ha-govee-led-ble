@@ -203,14 +203,15 @@ def test_basic_and_color_props(light, mock_coordinator):
     assert light.rgb_color is None and light.color_temp_kelvin == 4000
 
 
-def test_h8604_default_selectors_expose_scenes_music_and_video():
+@pytest.mark.parametrize("prefix_effect_names", [False, True])
+def test_h8604_default_selectors_expose_scenes_music_and_video(prefix_effect_names):
     model = "H8604"
     profile = device_profile(model, 1, 1)
     entries = effect_selector_entries(
         model,
         frozenset(default_effect_categories(model)),
         (),
-        prefix_effect_names=False,
+        prefix_effect_names=prefix_effect_names,
         native_categories=frozenset(default_effect_categories(model)),
         profile=profile,
     )
@@ -219,6 +220,16 @@ def test_h8604_default_selectors_expose_scenes_music_and_video():
     assert {entry.value for entry in entries if entry.source == "scene"} == set(MODEL_SCENES[model])
     assert {entry.value for entry in entries if entry.source == "music"} == set(profile.music_modes)
     assert {entry.value for entry in entries if entry.source == "video"} == {"movie"}
+    qualified_sources = (
+        {"Scene: Movie": "scene", "Video: Movie": "video"}
+        if prefix_effect_names
+        else {"Movie [Scene]": "scene", "Movie [Video]": "video"}
+    )
+    assert qualified_sources.keys() <= {entry.display_label for entry in entries}
+    for label, source in qualified_sources.items():
+        assert resolve_effect_selector(entries, label).source == source
+    assert resolve_effect_selector(entries, "Movie").source == "video"
+    assert resolve_effect_selector(entries, "Scene: Movie").source == "scene"
 
 
 @pytest.mark.parametrize("remembered", [ColorMode.RGB, ColorMode.COLOR_TEMP])

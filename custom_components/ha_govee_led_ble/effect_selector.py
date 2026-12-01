@@ -17,6 +17,9 @@ from .const import (
     EFFECT_CATEGORY_REACTIVE,
     EFFECT_CATEGORY_SCENES,
     EFFECT_CATEGORY_VIDEO,
+    EFFECT_FAMILY_MUSIC,
+    EFFECT_FAMILY_SCENES,
+    EFFECT_FAMILY_VIDEO,
     ModelProfile,
     effect_category_for_content_kind,
     get_profile,
@@ -41,6 +44,11 @@ _CATEGORY_LABELS = {
     EFFECT_CATEGORY_ADVANCED: "Advanced",
 }
 _CATEGORY_ORDER = {category: index for index, category in enumerate(EFFECT_CATEGORIES)}
+_LEGACY_FAMILY_CATEGORIES = {
+    EFFECT_FAMILY_SCENES: EFFECT_CATEGORY_SCENES,
+    EFFECT_FAMILY_MUSIC: EFFECT_CATEGORY_REACTIVE,
+    EFFECT_FAMILY_VIDEO: EFFECT_CATEGORY_VIDEO,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +103,7 @@ def effect_selector_entries(
     profile: ModelProfile | None = None,
     video_modes: tuple[str, ...] | None = None,
 ) -> tuple[EffectSelectorEntry, ...]:
+    profile = get_profile(model) if profile is None else profile
     candidates = _selector_candidates(
         model,
         categories,
@@ -131,6 +140,7 @@ def effect_selector_entries(
         ),
         use_prefix=use_prefixes,
     )
+    projected = _preserve_legacy_bare_aliases(projected, profile.legacy_effect_family_defaults)
     if use_prefixes:
         return tuple(
             sorted(
@@ -438,6 +448,42 @@ def _with_display_label(
         entry,
         display_label=display_label,
         aliases=entry.aliases | {normalise_effect_name(display_label)},
+    )
+
+
+def _preserve_legacy_bare_aliases(
+    entries: tuple[EffectSelectorEntry, ...],
+    legacy_families: frozenset[str],
+) -> tuple[EffectSelectorEntry, ...]:
+    if not legacy_families:
+        return entries
+    legacy_categories = frozenset(
+        _LEGACY_FAMILY_CATEGORIES[family] for family in legacy_families if family in _LEGACY_FAMILY_CATEGORIES
+    )
+    alias_matches: dict[str, list[int]] = {}
+    for index, entry in enumerate(entries):
+        for alias in entry.aliases:
+            alias_matches.setdefault(alias, []).append(index)
+    owners: dict[str, int] = {}
+    for alias, matches in alias_matches.items():
+        if len(matches) > 1:
+            eligible = tuple(
+                index
+                for index in matches
+                if entries[index].source != "saved"
+                and entries[index].category in legacy_categories
+                and normalise_effect_name(entries[index].base_label) == alias
+            )
+            if len(eligible) == 1:
+                owners[alias] = eligible[0]
+    if not owners:
+        return entries
+    return tuple(
+        replace(
+            entry,
+            aliases=frozenset(alias for alias in entry.aliases if alias not in owners or owners[alias] == index),
+        )
+        for index, entry in enumerate(entries)
     )
 
 

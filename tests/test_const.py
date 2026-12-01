@@ -245,6 +245,11 @@ def test_legacy_effect_selector_routes_are_unambiguous():
         ModelProfile("x", legacy_effect_selector_domains=(route, route))
 
 
+def test_legacy_effect_family_defaults_are_known():
+    with pytest.raises(ValueError, match="supported families"):
+        ModelProfile("x", legacy_effect_family_defaults=frozenset({"unknown"}))
+
+
 @pytest.mark.parametrize(
     ("model", "command_grammar", "status_grammar"),
     [
