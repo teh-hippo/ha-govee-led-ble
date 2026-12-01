@@ -194,13 +194,13 @@ async def test_preview_rechecks_geometry_after_preflight_and_at_write(hass, monk
         monkeypatch.setattr(coordinator, "async_preview_preflight", AsyncMock(side_effect=preflight))
         monkeypatch.setattr(coordinator, "async_observe_effect", AsyncMock(return_value=True))
         if stage == "write":
-            original_write = coordinator.async_preview_write
+            original_write = coordinator._async_write_packet
 
             async def changed_write(*args, **kwargs):
                 coordinator.profile = replace(coordinator.profile, physical_ic_count=14)
                 await original_write(*args, **kwargs)
 
-            monkeypatch.setattr(coordinator, "async_preview_write", changed_write)
+            monkeypatch.setattr(coordinator, "_async_write_packet", changed_write)
         await manager.async_queue_snapshot(
             session_id=session,
             owner=owner,

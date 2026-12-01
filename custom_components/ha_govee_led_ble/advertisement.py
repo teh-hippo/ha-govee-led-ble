@@ -3,6 +3,8 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from bluetooth_data_tools import parse_advertisement_data_bytes
+
 from .govee_encryption import GoveeCryptoError, parse_wire
 
 
@@ -13,6 +15,10 @@ class GoveeAdvertisement:
     supports_plaintext: bool
     invalid_version_seen: bool
     incomplete_pact_seen: bool
+
+
+def parse_advertisement_packet_local_name(raw: object) -> str | None:
+    return parse_advertisement_data_bytes(raw)[0] if isinstance(raw, bytes) else None
 
 
 def parse_govee_advertisement(manufacturer_data: Mapping[int, bytes]) -> GoveeAdvertisement | None:

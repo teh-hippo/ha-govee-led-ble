@@ -17,7 +17,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.ha_govee_led_ble.const import DOMAIN, EFFECT_FAMILY_SCENES, get_profile
+from custom_components.ha_govee_led_ble.const import DOMAIN, EFFECT_FAMILY_SCENES, device_profile, get_profile
 from custom_components.ha_govee_led_ble.control_arbiter import BLEControlArbiter, ControlIntent, async_control_intent
 from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
 from custom_components.ha_govee_led_ble.coordinator_refresh import DEFAULT_REFRESH_REQUEST, RefreshRequest
@@ -30,6 +30,7 @@ from custom_components.ha_govee_led_ble.effect_catalogue import (
     resolve_catalogue_template,
 )
 from custom_components.ha_govee_led_ble.effect_compiler import (
+    DIY_ACK_EVIDENCE,
     CompiledEffect,
     CompiledMusicProfile,
     CompiledVideoProfile,
@@ -43,6 +44,7 @@ from custom_components.ha_govee_led_ble.effect_diagnostics import EffectDiagnost
 from custom_components.ha_govee_led_ble.effect_domain import (
     BuiltinScene,
     CatalogueRef,
+    EffectContent,
     LibraryItem,
     MusicProfile,
     NativeEffect,
@@ -89,6 +91,7 @@ from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
 )
 from custom_components.ha_govee_led_ble.layered_scene_decoder import decode_catalogue_layered_scene
 from custom_components.ha_govee_led_ble.native_scenes import encode_authored_scene_body, resolve_native_scene_body
+from custom_components.ha_govee_led_ble.palette_scene_decoder import decode_catalogue_palette_scene
 from custom_components.ha_govee_led_ble.protocol_core import MusicBody
 from custom_components.ha_govee_led_ble.scenes import SCENE_ENTRIES, SceneEntry, scene_selector_code
 from custom_components.ha_govee_led_ble.transport import reassemble_a3, xor_checksum
@@ -1968,6 +1971,120 @@ async def test_workshop_preview_verifies_evidenced_selector(
         workspace.observable_signature
         == f"{'custom' if kind in {'basic', 'palette'} else 'scene-code'}:{compiled.diy_code}"
     )
+    await manager.async_shutdown()
+
+
+@pytest.mark.parametrize("model", ["H1A42", "H66A0", "H6099", "H6053", "H6199", "H6179"])
+async def test_no_ack_live_upload_preserves_coordinator_retry_route(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+    model: str,
+) -> None:
+    coordinator = _coordinator(model=model)
+    coordinator.is_on = True
+    content: EffectContent
+    if model == "H6199":
+        content = next(
+            palette_scene
+            for scene in SCENE_ENTRIES[model]
+            if (palette_scene := decode_catalogue_palette_scene(model, scene)) is not None
+        )
+        diy_code = None
+    elif model == "H6179":
+        content = _h6179_item().content
+        diy_code = 24
+    else:
+        content = _item("No ACK").content
+        diy_code = 24
+    item = LibraryItem.new("No ACK", content)
+    coordinator.diy_code = diy_code
+    compiled = compile_application(item, model, diy_code=diy_code, profile=coordinator.profile)
+    assert isinstance(compiled, CompiledEffect)
+    assert compiled.upload_packets
+    assert DIY_ACK_EVIDENCE not in compiled.evidence_codes
+    consent = (
+        approve_diy_destination_operation(coordinator, "entry-a", diy_code) if model in {"H6053", "H6179"} else None
+    )
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    owner = object()
+    session_id = _open(manager, owner, [])
+
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-12-02T00:00:00Z",
+        item=item,
+        diy_code=diy_code,
+        destination_consent=consent,
+    )
+    await manager.async_wait_idle("entry-a")
+
+    coordinator.async_write_effect_sequence.assert_awaited_once()
+    call = coordinator.async_write_effect_sequence.await_args
+    assert "writer" not in call.kwargs
+    assert "require_upload_ack" not in call.kwargs
+    assert callable(call.kwargs["write_guard"])
+    if model in {"H6053", "H6199", "H6179"}:
+        assert call.args[0] == list(compiled.upload_packets)
+        assert call.kwargs["final_packet"] == compiled.activation_packet
+        assert callable(call.kwargs["before_final"])
+    else:
+        assert call.args[0] == list(compiled.packets)
+        assert "final_packet" not in call.kwargs
+    assert manager._devices["entry-a"].recovery_write_started
+    await manager.async_shutdown()
+
+
+async def test_h6093_pact21_no_ack_scene_preserves_connection_bound_writer(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import base64
+
+    from custom_components.ha_govee_led_ble.native_effect_codecs import native_effect_codec_for_target
+
+    model = "H6093"
+    profile = device_profile(model, 2, 1)
+    scene = next(entry for entry in SCENE_ENTRIES[model] if "Milky" in entry.name)
+    codec = native_effect_codec_for_target(model)
+    assert codec is not None and scene.param and scene.diy_effect_codes
+    content = codec.decode_scene_content(
+        CatalogueRef(model, scene.scene_id, scene.effect_id),
+        base64.b64decode(scene.param, validate=True),
+        scene.diy_effect_codes[0],
+    )
+    item = LibraryItem.new("Milky Way", content)
+    coordinator = _coordinator(model=model)
+    coordinator.profile = profile
+    coordinator.is_on = True
+    compiled = compile_application(item, model, profile=profile)
+    assert isinstance(compiled, CompiledEffect)
+    assert compiled.upload_packets
+    assert DIY_ACK_EVIDENCE not in compiled.evidence_codes
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    owner = object()
+    session_id = _open(manager, owner, [])
+
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-12-02T00:00:01Z",
+        item=item,
+    )
+    await manager.async_wait_idle("entry-a")
+
+    coordinator.async_write_effect_sequence.assert_awaited_once()
+    call = coordinator.async_write_effect_sequence.await_args
+    assert call.args[0] == list(compiled.packets)
+    assert call.kwargs["writer"] is not None
+    assert "require_upload_ack" not in call.kwargs
+    assert "final_packet" not in call.kwargs
+    assert callable(call.kwargs["write_guard"])
+    assert manager._devices["entry-a"].recovery_write_started
     await manager.async_shutdown()
 
 

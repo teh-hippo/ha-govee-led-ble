@@ -22,7 +22,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from . import coordinator_sources
-from .advertisement import parse_govee_advertisement
+from .advertisement import parse_advertisement_packet_local_name, parse_govee_advertisement
 from .ble_connection import (
     CONNECTION_SETUP_TIMEOUT,
     RETRY_BACKOFF_SECONDS,
@@ -469,6 +469,7 @@ class GoveeBLECoordinator(
     @callback
     def _observe_identity_field(self, field: str, value: str | None) -> bool:
         """Cache a valid identity observation and confirm it for this notification session."""
+        was_original = self._original_controller_qualified
         confirmed = field in self._confirmed_identity_fields
         parseable = identity_version(value) is not None
         current_connection = self._client is not None and self._client.is_connected
@@ -479,21 +480,23 @@ class GoveeBLECoordinator(
                 self._confirmed_identity_fields.discard(field)
         if field in self._control_identity_fields() and confirmed != (field in self._confirmed_identity_fields):
             self._authorization_generation += 1
-        if not parseable or value is None:
-            if field in self.profile.scene_identity_fields | self.profile.effect_identity_fields:
-                self._revalidate_upload_ack()
-            return False
         previous = getattr(self, field)
-        if field == "fw_version":
-            self._note_identity(fw_version=value)
-        elif field == "hw_version":
-            self._note_identity(hw_version=value)
-        elif previous != value:
-            setattr(self, field, value)
-            if field in self._control_identity_fields():
-                self._authorization_generation += 1
+        if parseable and value is not None:
+            if field == "fw_version":
+                self._note_identity(fw_version=value)
+            elif field == "hw_version":
+                self._note_identity(hw_version=value)
+            elif previous != value:
+                setattr(self, field, value)
+                if field in self._control_identity_fields():
+                    self._authorization_generation += 1
+        if was_original != self._original_controller_qualified:
+            self._authorization_generation += 1
+            self._resolve_device_profile(preserve_state=True, identity_changed=True)
         if field in self.profile.scene_identity_fields | self.profile.effect_identity_fields:
             self._revalidate_upload_ack()
+        if not parseable or value is None:
+            return False
         if (
             self.profile.supports_compound_static_recovery
             and self._tracks_pact_identity
@@ -517,19 +520,34 @@ class GoveeBLECoordinator(
     @property
     def _original_controller_qualified(self) -> bool:
         profile = get_profile(self.model)
-        return (
+        identity = self._pact_identity
+        if not (
             profile.original_controller_name_prefix is not None
-            and self._pact_identity.original_name_observed
-            and not self._pact_identity.original_name_contradicted
+            and not identity.original_name_contradicted
             and self._notification_subscription_ready
             and self._notification_token is not None
-            and self._pact_identity.original_name_subscription is self._notification_token
             and self.pact_type is None
             and self.pact_code is None
-            and not self._pact_identity.conflict
-            and not self._pact_identity.advertised_pacts
-            and self._pact_identity.marker_pact is None
-            and not self._pact_identity.connection_pacts
+            and not identity.conflict
+            and not identity.advertised_pacts
+            and not identity.invalid_version_seen
+            and not identity.incomplete_pact_seen
+            and identity.marker_pact is None
+            and not identity.connection_pacts
+        ):
+            return False
+        if identity.original_name_subscription is self._notification_token:
+            return True
+        revision = profile.original_controller_revision
+        return (
+            revision is not None
+            and (self.fw_version, self.hw_version) == (revision.firmware, revision.hardware)
+            and {"fw_version", "hw_version"} <= self._confirmed_identity_fields
+            and (
+                not revision.requires_plaintext_marker
+                or self._encryption is not None
+                and self._encryption.last_result == "plaintext_profile_marker"
+            )
         )
 
     def _is_original_controller_name(self, name: str) -> bool:
@@ -646,45 +664,39 @@ class GoveeBLECoordinator(
     def _note_advertisement_name(
         self, service_info: bluetooth.BluetoothServiceInfoBleak, *, cached: bool = False
     ) -> None:
-        advertisement = getattr(service_info, "advertisement", None)
-        name = (
-            getattr(service_info, "name", None) if advertisement is None else getattr(advertisement, "local_name", None)
-        )
+        # habluetooth may synthesise local_name from cross-scanner cached state.
+        name = parse_advertisement_packet_local_name(getattr(service_info, "raw", None))
         if not isinstance(name, str):
             return
         qualified = self._original_controller_qualified
         source = str(getattr(service_info, "source", "direct"))
         timestamp = getattr(service_info, "time", None)
         previous_timestamp = self._pact_identity.advertisement_name_times.get(source)
+        observation_at = float(timestamp) if isinstance(timestamp, int | float) else time.monotonic()
+        fresh = observation_at >= time.monotonic() - bluetooth.FALLBACK_MAXIMUM_STALE_ADVERTISEMENT_SECONDS and (
+            self._original_name_authority_floor is None or observation_at >= self._original_name_authority_floor
+        )
         fresh_cached = (
-            cached
-            and isinstance(timestamp, int | float)
-            and previous_timestamp is not None
-            and timestamp > previous_timestamp
-            and timestamp >= time.monotonic() - bluetooth.FALLBACK_MAXIMUM_STALE_ADVERTISEMENT_SECONDS
-            and (self._original_name_authority_floor is None or timestamp >= self._original_name_authority_floor)
+            isinstance(timestamp, int | float) and previous_timestamp is not None and timestamp > previous_timestamp
         )
         if isinstance(timestamp, int | float):
             self._pact_identity.advertisement_name_times[source] = max(
                 float(timestamp), previous_timestamp or float(timestamp)
             )
-        live_name_observation = not cached or fresh_cached
+        live_name_observation = fresh and (not cached or fresh_cached)
         if live_name_observation and isinstance(service_info.manufacturer_data, Mapping):
             advertisement = parse_govee_advertisement(service_info.manufacturer_data)
             if advertisement is not None and (
                 advertisement.pacts or advertisement.invalid_version_seen or advertisement.incomplete_pact_seen
             ):
+                self._revoke_original_controller_qualification()
                 self._pact_identity.invalid_version_seen |= advertisement.invalid_version_seen
                 self._pact_identity.incomplete_pact_seen |= advertisement.incomplete_pact_seen
-                self._revoke_original_controller_qualification()
                 return
         if live_name_observation and self._is_original_controller_name(name):
-            self._pact_identity.original_name_observed = True
             if self._notification_token is None or not self._notification_subscription_ready:
                 self._pact_identity.original_name_pending_subscription = True
-                self._pact_identity.original_name_pending_at = (
-                    float(timestamp) if cached and isinstance(timestamp, int | float) else time.monotonic()
-                )
+                self._pact_identity.original_name_pending_at = observation_at
             else:
                 self._pact_identity.original_name_subscription = self._notification_token
                 self._pact_identity.original_name_pending_subscription = False
@@ -706,6 +718,12 @@ class GoveeBLECoordinator(
         if service_info is None:
             return
         name = getattr(service_info, "name", None)
+        if (
+            isinstance(name, str)
+            and get_profile(self.model).original_controller_name_prefix is not None
+            and name.startswith(f"GBK_{self.model}_")
+        ):
+            self._revoke_original_controller_qualification()
         advertised_model = model_from_ble_name(name) if isinstance(name, str) else None
         if advertised_model is not None and advertised_model != self.model:
             self._revoke_original_controller_qualification()
@@ -726,6 +744,14 @@ class GoveeBLECoordinator(
                 if self._tracks_pact_identity or self._monitors_recovery_pact:
                     self._pact_identity.invalid_version_seen |= advertisement.invalid_version_seen
                     self._pact_identity.incomplete_pact_seen |= advertisement.incomplete_pact_seen
+                    if (
+                        advertisement.incomplete_pact_seen
+                        and not advertisement.pacts
+                        and not advertisement.invalid_version_seen
+                    ):
+                        if self._tracks_pact_identity:
+                            self._resolve_pact_identity()
+                        return
                     source = getattr(service_info, "source", "direct")
                     timestamp = getattr(service_info, "time", None)
                     if timestamp is None:
@@ -1065,7 +1091,7 @@ class GoveeBLECoordinator(
             self.identity_gated_controls
             and self.pact_type is None
             and not self._pact_identity.conflict
-            and not (self._pact_identity.original_name_observed and not self._pact_identity.original_name_contradicted)
+            and not (self.profile.original_controller_name_prefix is not None and self.profile.supports_rgb)
         ):
             return get_profile(self.model)
         return self.profile
@@ -3172,6 +3198,11 @@ class GoveeBLECoordinator(
         query_all_missing = required_fields is None
         if required_fields is None:
             required_fields = self._control_identity_fields()
+            if (
+                get_profile(self.model).original_controller_revision is not None
+                and not self._original_controller_qualified
+            ):
+                required_fields |= {"fw_version", "hw_version"}
         identity_baselines = {
             domain: self._domain_revisions.get(domain, 0)
             for domain, field in (
@@ -3203,6 +3234,12 @@ class GoveeBLECoordinator(
         if "pact" in fields:
             await self._async_confirm_pact(client)
         remaining = fields - {"pact"}
+        if (
+            "pact" in fields
+            and get_profile(self.model).original_controller_revision is not None
+            and not self.identity_fields_confirmed(frozenset({"pact"}))
+        ):
+            remaining |= {"fw_version", "hw_version"}
         if remaining and not self.identity_fields_confirmed(remaining):
             if ready is None:
                 await self._async_read_identity(remaining)
@@ -3333,9 +3370,12 @@ class GoveeBLECoordinator(
         return value is None
 
     def _authorization_identity_fields(self) -> frozenset[str]:
-        return (
+        fields = (
             self._control_identity_fields() | self.profile.scene_identity_fields | self.profile.effect_identity_fields
         )
+        if get_profile(self.model).original_controller_revision is not None:
+            fields |= {"fw_version", "hw_version"}
+        return fields
 
     def _control_identity_fields(self) -> frozenset[str]:
         return self.profile.profile_identity_fields | frozenset(video_identity_fields(self.profile))
