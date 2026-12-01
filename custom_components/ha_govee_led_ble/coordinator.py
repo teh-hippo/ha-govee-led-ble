@@ -3192,12 +3192,7 @@ class GoveeBLECoordinator(
 
     def _requires_current_marker_packet(self, packet: bytes, validator: Callable[[bytes, ModelProfile], None]) -> bool:
         declared = get_profile(self.model)
-        if (
-            not declared.requires_marker_pact_confirmation
-            or packet[:1] == b"\xaa"
-            and not (self.profile.configured_string_counts and packet == build_configured_strings_query(self.profile))
-            or self._allows_bootstrap_geometry_query(packet)
-        ):
+        if not declared.requires_marker_pact_confirmation or self._allows_bootstrap_geometry_query(packet):
             return False
         operation_profile = replace(
             declared,
@@ -3313,9 +3308,9 @@ class GoveeBLECoordinator(
         received = False
         self._pending_bootstrap_geometry_authority = None
 
-        def arm_bootstrap_reply() -> None:
+        def arm_geometry_reply() -> None:
             nonlocal authority
-            if bootstrap and self._client is client and self._notification_token is token:
+            if self._client is client and self._notification_token is token:
                 authority = (client, token, self._profile_generation, deadline)
                 self._pending_bootstrap_geometry_authority = authority
 
@@ -3325,7 +3320,7 @@ class GoveeBLECoordinator(
                     client,
                     packet,
                     cleanup_deadline=deadline,
-                    on_write=arm_bootstrap_reply if bootstrap else None,
+                    on_write=arm_geometry_reply,
                 )
                 received = await self._wait_for_revisions(baseline, {}, deadline)
         except TimeoutError:
