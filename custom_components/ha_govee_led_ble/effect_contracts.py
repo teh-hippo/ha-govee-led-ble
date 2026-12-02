@@ -28,7 +28,7 @@ from .effect_limits import (
 from .layered_scene_decoder import RETAINED_WORKSHOP_GRAMMARS
 
 EDITOR_API_VERSION: Final = 26
-EDITOR_ASSET_VERSION: Final = 54
+EDITOR_ASSET_VERSION: Final = 55
 EFFECT_COMPILER_VERSION: Final = 13
 RELEASE_CAPABILITY_SCHEMA_VERSION: Final = 1
 
@@ -1036,22 +1036,6 @@ RELEASE_CAPABILITY_CONTRACT: Final = (
         _R.HOME_ASSISTANT_CONTROL,
         _S.COORDINATOR_WRITER,
         _V.SELECTION_ONLY,
-    ),
-    *(
-        _capability(
-            "H1A43",
-            workflow,
-            label,
-            kind,
-            _R.HOME_ASSISTANT_CONTROL,
-            _S.A3_EFFECT_UPLOAD,
-            _V.UNVERIFIED,
-        )
-        for workflow, label, kind in (
-            (_W.PAINTED, "Graffiti", PAINTED_EFFECT_CONTENT_KIND),
-            (_W.SINGLE, "Basic", SINGLE_EFFECT_CONTENT_KIND),
-            (_W.MULTI, "Mixed", MULTI_EFFECT_CONTENT_KIND),
-        )
     ),
     _capability(
         "H1A43",

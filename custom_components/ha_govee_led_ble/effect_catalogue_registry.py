@@ -408,24 +408,11 @@ MODEL_EFFECT_CATALOGUES: Final = {
     ),
     "H1A43": ModelEffectCatalogue(
         sku="H1A43",
-        painted_addressing="physical_ic",
-        painted_effects=tuple(
-            {"id": name, "label": name.replace("_", " ").capitalize()}
-            for name in ("clockwise", "counter_clockwise", "cycle", "gradient", "twinkle", "breathe")
-        ),
-        effects=H1A42_DIY_FAMILIES,
+        painted_effects=(),
+        effects=(),
         music_modes=_native_music_modes("H1A43"),
         video_modes=(),
-        templates=(
-            CatalogueTemplate(
-                "template:paint",
-                "Graffiti",
-                "single-layer",
-                PaintedEffect("clockwise", 50, 100, (None,), addressing="physical_ic"),
-            ),
-            *(_single_template("H1A43", family) for family in H1A42_DIY_FAMILIES),
-            *(_music_template("H1A43", mode) for mode in _native_music_modes("H1A43")),
-        ),
+        templates=tuple(_music_template("H1A43", mode) for mode in _native_music_modes("H1A43")),
         workshop_templates=(),
         advanced_create=False,
     ),

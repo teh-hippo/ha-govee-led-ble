@@ -52,10 +52,12 @@ def test_h1a42_exact_music_roster_selector_and_body(mode: str, code: int, body: 
         assert uploads == tuple(fragment_a3(0x41, expected_body))
 
 
+@pytest.mark.parametrize("model", ["H1A42", "H1A43"])
 @pytest.mark.parametrize(("mode", "code", "_body"), H1A42_CONTRACT)
-def test_h1a42_exact_music_readback(mode: str, code: int, _body: str | None) -> None:
-    result = parse_status_result(frame(f"aa0513{code:02x}2a"), "H1A42", profile=MODEL_PROFILES["H1A42"])
-    parsed = parse_color_mode(result.parsed, "H1A42", profile=MODEL_PROFILES["H1A42"])
+def test_h1a4x_exact_music_readback(model: str, mode: str, code: int, _body: str | None) -> None:
+    profile = MODEL_PROFILES[model]
+    result = parse_status_result(frame(f"aa0513{code:02x}2a"), model, profile=profile)
+    parsed = parse_color_mode(result.parsed, model, profile=profile)
 
     assert result.rejection is None
     assert parsed.mode is ParsedMode.MUSIC

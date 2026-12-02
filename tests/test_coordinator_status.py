@@ -163,14 +163,14 @@ def test_h1a42_exact_status_root_covers_declared_reads_and_wide_kelvin():
     assert build_color_temp(10000, "H1A42")[7:9] == (10000).to_bytes(2, "big")
 
 
-def test_h1a43_exact_status_root_decodes_fifteen_segments_from_captured_frames():
+async def test_h1a43_exact_status_root_collects_fifteen_segment_records(hass):
     from custom_components.ha_govee_led_ble.light_commands import build_color_temp
 
     page = "64fb00ff" * 4
     frames = (
         _h6179_status(1, b"\x01"),
         _h6179_status(4, b"\x64"),
-        _h6179_status(5, H("15")),
+        _h6179_status(5, H("15012710")),
         _h6179_status(6, b"1.01.07\0"),
         _h6179_status(7, b"\x033.08.01\0"),
         _h6179_status(0x20, b"1.07.00\0"),
@@ -189,7 +189,19 @@ def test_h1a43_exact_status_root_decodes_fifteen_segments_from_captured_frames()
     assert decoded[7].parsed.generated.body.count == MODEL_PROFILES["H1A43"].physical_ic_count == 20
     pages = [result.parsed.generated.body for result in decoded[8:]]
     assert [len(page.segments) for page in pages] == [4, 4, 4, 3]
-    assert MODEL_PROFILES["H1A43"].segment_count == 15
+    c = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H1A43", configuration_url=None)
+    c._client = MagicMock(is_connected=True)
+    for frame in frames[:-1]:
+        c._notify_callback(None, bytearray(frame))
+    assert c.color_temp_kelvin == 10000 and c.static_gradual
+    c._notify_callback(None, bytearray(_h6179_status(0xA3, b"\x01")))
+    assert c.boolean_control_state["gradual"] is True
+    c._notify_callback(None, bytearray(_h6179_status(0xA5, b"\x05")))
+    assert c.segment_state_source == "initial"
+    c._notify_callback(None, bytearray(frames[-1]))
+    assert c.segment_state_source == "observed"
+    assert c.segment_colors == [(251, 0, 255)] * 15
+    assert c.segment_brightness == [100] * 15
     assert build_color_temp(1000, "H1A43")[7:9] == (1000).to_bytes(2, "big")
     assert build_color_temp(10000, "H1A43")[7:9] == (10000).to_bytes(2, "big")
 

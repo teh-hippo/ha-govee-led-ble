@@ -599,8 +599,8 @@ def source_recovery_wire(hass, monkeypatch, model):
     from tests.test_h60a_protocol import bulk_frames
 
     coord = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", model, configuration_url=_CONFIGURATION_URL)
-    coord.profile = device_profile(model, 1, 2 if model == "H60A6" else 1)
-    coord.pact_type, coord.pact_code = 1, 2 if model == "H60A6" else 1
+    coord.pact_type, coord.pact_code = 1, {"H60A6": 2, "H1A43": 3}.get(model, 1)
+    coord.profile = device_profile(model, coord.pact_type, coord.pact_code)
     coord._confirmed_identity_fields.add("pact")
     if model == "H607C":
         coord._pact_identity.marker_seen = True
@@ -623,6 +623,7 @@ def source_recovery_wire(hass, monkeypatch, model):
         "master": 50,
         "powered": True,
         "gradual": False,
+        "kelvin": 0,
         "scene": None,
         "fail_colour": False,
         "colours": colours,
@@ -642,11 +643,15 @@ def source_recovery_wire(hass, monkeypatch, model):
                 physical["scene"] = list(packet[3:5])
             elif model == "H1771" and packet[1] == 0x36:
                 source_flags[packet[2]] = bool(packet[3])
-            elif model == "H1771" and packet[1] == 0xA3:
+            elif model in {"H1771", "H1A43"} and packet[1] == 0xA3:
                 physical["gradual"] = bool(packet[2])
             static = parse_static_write(packet, model, profile=coord.profile)
             if static is not None:
                 physical["scene"] = None
+                if static.whole_strip and static.kelvin is not None:
+                    physical["kelvin"] = static.kelvin
+                elif static.rgb is not None:
+                    physical["kelvin"] = 0
                 if physical["fail_colour"] and static.rgb == (2, 20, 40):
                     raise RuntimeError("Injected delivery failure")
                 mask = static.segment_mask if static.segment_mask is not None else coord.profile.whole_device_mask
@@ -689,7 +694,13 @@ def source_recovery_wire(hass, monkeypatch, model):
             body = (
                 [0x04, *physical["scene"]]
                 if physical["scene"] is not None
-                else [0x0D if model == "H1771" else 0x15, int(model == "H607C"), 0, 0, 0, 0]
+                else [
+                    0x0D if model == "H1771" else 0x15,
+                    int(physical["gradual"] if model == "H1A43" else model == "H607C"),
+                    *physical["kelvin"].to_bytes(2, "big"),
+                    0,
+                    0,
+                ]
             )
             response = _packet(0xAA, command, body)
         elif command == 0x01:
@@ -703,7 +714,7 @@ def source_recovery_wire(hass, monkeypatch, model):
         elif command == 0x07:
             response = _packet(0xAA, command, [8, 37, 7])
         elif command == 0xA3:
-            response = _packet(0xAA, command, [1])
+            response = _packet(0xAA, command, [int(physical["gradual"]) if model == "H1A43" else 1])
         elif command == 0x41:
             response = _packet(0xAA, command, [1, 2])
         else:
@@ -712,6 +723,34 @@ def source_recovery_wire(hass, monkeypatch, model):
 
     client.write_gatt_char.side_effect = radio
     return coord, physical
+
+
+@pytest.mark.parametrize("kelvin", [None, 10000])
+async def test_h1a43_successive_scenes_restore_first_static_appearance(hass, monkeypatch, virtual_clock, kelvin):
+    coord, physical = source_recovery_wire(hass, monkeypatch, "H1A43")
+    light = GoveeBLELight(coord)
+    monkeypatch.setattr(light, "_notify_state_changed", lambda: None)
+    await coord.async_set_boolean_control("gradual", True)
+    if kelvin is None:
+        await light.async_turn_on(rgb_color=(1, 2, 4))
+        await coord.async_paint_segments(SegmentPaintRequest([([15], (1, 2, 3))]))
+    else:
+        await light.async_turn_on(color_temp_kelvin=kelvin)
+    await coord.async_set_segment_brightness([15], 17)
+    colours, levels = list(physical["colours"]), list(physical["levels"])
+    for name in ("rainbow", "snow flake"):
+        await light.async_turn_on(effect=name)
+        assert coord._scene_code == MODEL_SCENES["H1A43"][name].code
+    physical["colours"][:] = [(255, 0, 0)] * 15
+    physical["levels"][:] = [100] * 15
+    physical["kelvin"] = 0
+    physical["gradual"] = False
+    await light.async_turn_on(effect="off")
+    assert light.effect == "off" and physical["scene"] is None
+    assert physical["colours"] == colours
+    assert physical["levels"] == levels
+    assert physical["gradual"] is True
+    assert coord.color_temp_kelvin == kelvin
 
 
 @pytest.mark.parametrize(

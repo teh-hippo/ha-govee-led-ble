@@ -1446,6 +1446,7 @@ async def test_h617e_extended_music_requires_positive_verdict_before_selector(se
         ("H6099", "hopping", None),
         ("H66A0", "hopping", None),
         ("H1A42", "splash", None),
+        ("H1A43", "splash", None),
         ("H61E5", "hopping", (1, 1)),
         ("H61F5", "hopping", (3, 1)),
         ("H617E", "hopping", None),

@@ -582,6 +582,18 @@ def test_native_template_identity_does_not_replace_its_activation_selector(templ
     validate_compiled_geometry(generic, profile)
 
 
+def test_h1a43_catalogue_exposes_native_music_without_unqualified_diy() -> None:
+    catalogue = MODEL_EFFECT_CATALOGUES["H1A43"]
+    assert not (catalogue.painted_effects or catalogue.effects or catalogue.workshop_templates)
+    assert {effect_content_workflow(template.content) for template in catalogue.templates} == {
+        CapabilityWorkflow.NATIVE_MUSIC
+    }
+    assert {capability.workflow for capability in release_capabilities_for_model("H1A43")} == {
+        CapabilityWorkflow.NATIVE_SCENES,
+        CapabilityWorkflow.NATIVE_MUSIC,
+    }
+
+
 def test_model_aware_catalogue_includes_supported_models_and_legacy_h617a_view() -> None:
     catalogue = custom_effect_catalogue_payload()
 
