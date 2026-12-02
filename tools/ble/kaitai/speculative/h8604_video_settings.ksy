@@ -27,7 +27,7 @@ types:
       - id: length
         type: u1
         valid:
-          any-of: [1, 2, 3, 4, 6]
+          any-of: [1, 2, 3, 4]
       - id: payload
         size: length
         type:
@@ -90,13 +90,7 @@ types:
         type: u1
         valid:
           any-of: [0, 1]
-      - id: detection
-        type: u1
-        valid:
-          any-of: [1, 2]
-      - id: low_brightness_duration_seconds
-        type: u2
-      - id: same_tone_duration_seconds
+      - id: duration_seconds
         type: u2
   query:
     seq:
@@ -114,6 +108,6 @@ enums:
     0x01: sensitivity
     0x03: hdmi_input
     0x05: colour_calibration
-    0x0a: blank_screen
+    0x0c: blank_screen
     0x0b: black_border
     0x0e: saturation

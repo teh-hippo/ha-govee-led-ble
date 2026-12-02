@@ -1061,6 +1061,8 @@ def build_blank_screen_query(model: str, *, profile: ModelProfile | None = None)
     profile = profile or get_profile(model)
     if not profile.supports_blank_screen:
         raise ValueError(f"{model} does not support blank-screen detection")
+    if profile.blank_screen_representation == "hdmi":
+        return _build_h8604_video_setting_query(H8604VideoSettings.Setting.blank_screen)
     if (grammar := _video_command_grammar(model, profile)) in VIDEO_GRAMMARS:
         return _build_status_query("display_setting", grammar, display_setting="blank_screen")
     raise ValueError(f"{model} has no generated blank-screen query grammar")
@@ -1176,6 +1178,23 @@ def build_video_sensitivity(
     if type(value) is not int or not profile.video_sensitivity_min <= value <= profile.video_sensitivity_max:
         raise ValueError("Video sensitivity is outside the model limits")
     return _build_h8604_video_setting(H8604VideoSettings.Setting.sensitivity, (value,), model, profile=profile)
+
+
+def build_video_saturation(
+    value: int | None,
+    model: str,
+    *,
+    profile: ModelProfile | None = None,
+) -> bytes:
+    profile = profile or get_profile(model)
+    if not profile.supports_video_saturation or not any(
+        condition.control == "saturation_register" for condition in profile.video_firmware_conditions
+    ):
+        raise ValueError(f"{model} does not support the independent video-saturation register")
+    if value is None:
+        return _build_h8604_video_setting_query(H8604VideoSettings.Setting.saturation)
+    profile.validate_video_saturation(value)
+    return _build_h8604_video_setting(H8604VideoSettings.Setting.saturation, (value,), model, profile=profile)
 
 
 def build_hdmi_input(
