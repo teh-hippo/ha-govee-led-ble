@@ -5,6 +5,7 @@ meta:
   imports:
     - ../govee_segment_page
     - ../govee_shared
+    - h607c_control
     - h6102_status_reply
 doc: |
   H7025.
@@ -21,8 +22,9 @@ doc: |
   confirmed 2700 K on firmware 1.03.13 / hardware 3.05.00, while 6500 K remains
   a provisional upper bound rather than an owner-tested endpoint.  H7025 uses
   command version 0 and Kelvin type 1, emitting RGB with a two-byte mask and
-  direct white RGB plus table-derived companion RGB for Kelvin.  No H7025
-  power-on/power-off-memory setting is attributed by this schema.
+  direct white RGB plus table-derived companion RGB for Kelvin.  Three-state
+  power-on behaviour queries AA 41 00, writes 33 41 02 <state> and replies
+  AA 41 <open_flag> <state> (candidate; not yet hardware-confirmed).
   Common payload imports do not inherit H6102's product capabilities.
   Unknown modes, suffixes, and other domains stay opaque.  No full palette
   readback is claimed by this candidate.
@@ -48,6 +50,7 @@ seq:
         'aa_domain::colormode': colormode_body
         'aa_domain::fw_version': h6102_status_reply::version_body
         'aa_domain::hw_version': h6102_status_reply::hw_version_body
+        'aa_domain::power_on_behaviour': h607c_control::power_on_state
         'aa_domain::segments': govee_segment_page(15, 4, false)
   - id: checksum
     type: u1
@@ -58,6 +61,7 @@ enums:
     0x05: colormode
     0x06: fw_version
     0x07: hw_version
+    0x41: power_on_behaviour
     0xa5: segments
   color_mode:
     0x04: scene

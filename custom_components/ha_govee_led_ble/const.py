@@ -4529,6 +4529,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         confirmation_issue=451,
         command_grammar="H617A",
         status_grammar="H7025",
+        setting_grammar="H7025",
         effect_grammar="H617A",
         native_effect_codec="h7025-a3-0x58",
         music_grammar="H7025",
@@ -4583,6 +4584,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         music_retry_after_upload=False,
         music_params_require_activation=True,
         supports_music_color=True,
+        supports_power_on_behaviour=True,
     ),
 }
 
