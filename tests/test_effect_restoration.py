@@ -18,7 +18,9 @@ from custom_components.ha_govee_led_ble import coordinator as coordinator_module
 from custom_components.ha_govee_led_ble.const import ReadDomain, device_profile, get_profile
 from custom_components.ha_govee_led_ble.control_arbiter import ControlIntent, async_control_intent
 from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
+from custom_components.ha_govee_led_ble.coordinator_base import EffectRecoveryOutcome, RetainedSceneBody
 from custom_components.ha_govee_led_ble.coordinator_modes import ModeTransitionSupersededError
+from custom_components.ha_govee_led_ble.coordinator_recovery import source_segment_kelvin
 from custom_components.ha_govee_led_ble.coordinator_refresh import RefreshRequest
 from custom_components.ha_govee_led_ble.coordinator_status import ParsedMode
 from custom_components.ha_govee_led_ble.coordinator_upload import UploadAckTimeoutError
@@ -60,6 +62,7 @@ from custom_components.ha_govee_led_ble.light_commands import parse_static_write
 from custom_components.ha_govee_led_ble.light_source import GoveeBLESourceLight
 from custom_components.ha_govee_led_ble.music_commands import edit_music_body
 from custom_components.ha_govee_led_ble.music_semantics import music_variant
+from custom_components.ha_govee_led_ble.native_scenes import build_native_scene_packets, resolve_native_scene_body
 from custom_components.ha_govee_led_ble.projector import ProjectorAppearance, ProjectorControl, ProjectorStars
 from custom_components.ha_govee_led_ble.projector_protocol import decode_appearance
 from custom_components.ha_govee_led_ble.projector_runtime import (
@@ -71,7 +74,7 @@ from custom_components.ha_govee_led_ble.projector_runtime import (
     source_request,
 )
 from custom_components.ha_govee_led_ble.protocol_core import H6093Projector
-from custom_components.ha_govee_led_ble.scenes import SCENE_ENTRIES
+from custom_components.ha_govee_led_ble.scenes import SCENE_ENTRIES, canonical_scene_key, scene_selector_code
 from custom_components.ha_govee_led_ble.switch import GoveeBLEControlSwitch
 from custom_components.ha_govee_led_ble.transport import fragment_a3, reassemble_a3, xor_checksum
 from tests.coordinator_test_support import _packet, frame, qualify_coordinator_identity
@@ -81,6 +84,174 @@ from tests.storage_test_double import InMemoryVersionedDocumentStore
 def reply(domain, body):
     payload = bytes([0xAA, domain, *body]).ljust(19, b"\0")
     return bytearray(payload + bytes([xor_checksum(payload)]))
+
+
+def _h6053_static_state(
+    *,
+    colours: tuple[tuple[int, int, int], ...],
+    segment_kelvin: tuple[int | None, ...] | None,
+    left_bar_kelvin: int | None = None,
+    right_bar_kelvin: int | None = None,
+) -> PriorControlState:
+    return PriorControlState(
+        mode="colour",
+        is_on=True,
+        brightness_pct=72,
+        rgb_color=(1, 2, 3),
+        left_bar_enabled=True,
+        right_bar_enabled=True,
+        left_bar_kelvin=left_bar_kelvin,
+        right_bar_kelvin=right_bar_kelvin,
+        segment_colors=colours,
+        segment_brightness=(72,) * 12,
+        segment_brightness_observed=True,
+        segment_kelvin=segment_kelvin,
+        static_colour_observed=True,
+        brightness_pct_known=True,
+    )
+
+
+def test_h6053_paired_bar_partial_intent_extends_once_per_bar(hass):
+    profile = device_profile("H6053", 2, 1, firmware="1.08.05", hardware="1.00.00")
+    white = table_kelvin_rgb(5100)
+    colours = (white,) * 6 + ((4, 5, 6),) * 6
+    partial = _h6053_static_state(
+        colours=colours,
+        segment_kelvin=(5100,) + (None,) * 5 + (0,) + (None,) * 5,
+    )
+
+    assert source_segment_kelvin(partial, profile) == (5100,) * 6 + (0,) * 6
+    conflicting = replace(partial, segment_kelvin=(5100, 2700) + (None,) * 10)
+    assert source_segment_kelvin(conflicting, profile) is None
+
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H6053", configuration_url=None)
+    coordinator.profile = profile
+    explicit = replace(
+        partial,
+        left_bar_kelvin=5100,
+        right_bar_kelvin=0,
+        segment_colors=((9, 8, 7),) * 6 + ((4, 5, 6),) * 6,
+        segment_kelvin=(5100,) * 6 + (0,) * 6,
+    )
+    assert coordinator._same_static_appearance(
+        explicit,
+        replace(explicit, segment_colors=((1, 2, 3),) * 6 + ((4, 5, 6),) * 6),
+    )
+
+    cold = replace(partial, segment_kelvin=None, segment_colors=colours)
+    assert not coordinator._same_static_appearance(
+        cold,
+        replace(cold, segment_colors=((1, 2, 3),) * 12),
+    )
+
+
+def test_h6053_incomplete_cold_restore_rechecks_rgb_against_captured_bar_provenance(hass):
+    profile = device_profile("H6053", 2, 1, firmware="1.08.05", hardware="1.00.00")
+    white = table_kelvin_rgb(5100)
+    cold = _h6053_static_state(colours=(white,) * 12, segment_kelvin=None)
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H6053", configuration_url=None)
+    coordinator.profile = profile
+    prepared = coordinator._prepare_static_colour(cold)
+    assert prepared is not None
+    assert prepared.state.left_bar_kelvin == prepared.state.right_bar_kelvin == 5100
+    coordinator._incomplete_static_exit = prepared.state
+    coordinator._incomplete_static_recovery = prepared
+
+    blue = _h6053_static_state(
+        colours=((0, 0, 255),) * 12,
+        segment_kelvin=(5100,) * 12,
+        left_bar_kelvin=5100,
+        right_bar_kelvin=5100,
+    )
+    assert not coordinator._same_static_appearance(prepared.state, blue)
+    reprepared = coordinator._prepare_static_colour(coordinator._incomplete_static_exit)
+    assert reprepared is not None
+    assert reprepared.verification.left_bar_kelvin is None
+    assert reprepared.verification.right_bar_kelvin is None
+    assert not coordinator._same_static_appearance(prepared.state, blue, prepared=reprepared)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("explicit_kelvin", [False, True])
+async def test_h6053_restore_only_skips_rgb_for_explicit_bar_kelvin(hass, monkeypatch, explicit_kelvin):
+    profile = device_profile("H6053", 2, 1, firmware="1.08.05", hardware="1.00.00")
+    blue = (0, 0, 255)
+    target_colours = (table_kelvin_rgb(5100),) * 12 if not explicit_kelvin else ((1, 2, 3),) * 6 + (blue,) * 6
+    state = _h6053_static_state(
+        colours=target_colours,
+        segment_kelvin=(5100,) * 6 + (0,) * 6 if explicit_kelvin else None,
+        left_bar_kelvin=5100 if explicit_kelvin else None,
+        right_bar_kelvin=0 if explicit_kelvin else None,
+    )
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H6053", configuration_url=None)
+    coordinator.profile = profile
+    coordinator._notification_token = token = object()
+    coordinator.is_on = True
+    coordinator.color_mode = ParsedMode.COLOUR
+    coordinator.effect = coordinator.music_mode = coordinator.video_mode = None
+    coordinator._scene_code = coordinator.diy_code = None
+    coordinator.brightness_pct = state.brightness_pct
+    coordinator.left_bar_enabled = coordinator.right_bar_enabled = True
+    coordinator.left_bar_kelvin = 5100
+    coordinator.right_bar_kelvin = 0 if explicit_kelvin else 5100
+    coordinator.segment_colors = (blue,) * 12
+    coordinator.segment_brightness = state.segment_brightness
+    coordinator.segment_kelvin = (5100,) * 6 + (0,) * 6 if explicit_kelvin else (5100,) * 12
+    coordinator.segment_state_source = "observed"
+    coordinator._field_revisions["color_mode"] = 1
+    prepared = coordinator._prepare_static_colour(state)
+    assert prepared is not None
+    assert prepared.verification.left_bar_kelvin == (5100 if explicit_kelvin else None)
+    assert prepared.verification.right_bar_kelvin == (0 if explicit_kelvin else None)
+    monkeypatch.setattr(coordinator, "source_field_fresh", lambda _field: True)
+    monkeypatch.setattr(coordinator, "_write_static_restore", AsyncMock(return_value=token))
+    monkeypatch.setattr(
+        coordinator,
+        "refresh_state",
+        AsyncMock(
+            side_effect=lambda *_args, **_kwargs: coordinator._field_revisions.__setitem__("color_mode", 2) or True
+        ),
+    )
+    monkeypatch.setattr(coordinator, "async_refresh_segments", AsyncMock(return_value=True))
+    monkeypatch.setattr(
+        coordinator,
+        "_confirm_static_appearance",
+        lambda _prepared, _subscription, _request, matches_layout: matches_layout(),
+    )
+
+    assert await coordinator._restore_segmented_colour(state, True, prepared=prepared) is explicit_kelvin
+
+
+@pytest.mark.parametrize("physical", ["H1771"], indirect=True)
+async def test_h1771_tranquility_selector_only_rollback_verifies_without_retained_body(physical, monkeypatch):
+    coordinator, device_state = physical
+    scene = next(entry for entry in SCENE_ENTRIES["H1771"] if entry.name == "Tranquility")
+    selector = scene_selector_code("H1771", scene, profile=coordinator.profile)
+    state = replace(
+        coordinator.capture_effect_control_state(),
+        is_on=True,
+        mode="scene",
+        scene_code=selector,
+        effect=canonical_scene_key("H1771", "Tranquility"),
+        source_0_enabled=True,
+        source_1_enabled=True,
+        video_restore_controls=(),
+    )
+    assert len(build_native_scene_packets("H1771", scene, profile=coordinator.profile)) == 1
+    assert coordinator.preview_recovery_target_available(state)
+    monkeypatch.setattr(coordinator, "refresh_state", AsyncMock(return_value=True))
+    device_state["packets"].clear()
+
+    outcome = await coordinator.async_restore_effect_control_state_outcome(
+        state,
+        overwritten_diy_code=None,
+        require_complete_scene_body=True,
+    )
+    assert outcome is EffectRecoveryOutcome.VERIFIED
+    assert (
+        build_scene_activation("H1771", selector, scene.music_code, profile=coordinator.profile)
+        in device_state["packets"]
+    )
 
 
 @pytest.fixture
@@ -664,6 +835,125 @@ async def test_h6053_cold_scene_recovers_retained_static_bank_and_restores_bars(
         assert prepared is not None
         assert prepared.state.segment_kelvin == (0,) * 12
         assert (prepared.state.left_bar_kelvin, prepared.state.right_bar_kelvin) == (0, 0)
+
+
+async def test_h6053_retained_scene_body_restores_selector_confirmed_without_verifying_body(hass, monkeypatch):
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H6053", configuration_url=None)
+    profile = device_profile("H6053", 2, 1, firmware="1.08.05", hardware="1.00.00")
+    coordinator.profile = profile
+    coordinator._authorization_profile = lambda: profile
+    token = object()
+    coordinator._notification_token = token
+    scene = next(entry for entry in SCENE_ENTRIES["H6053"] if entry.name == "Deep sea")
+    selector = scene_selector_code("H6053", scene, profile=profile)
+    canonical_body, speed_index = resolve_native_scene_body(scene, target="H6053")
+    packets = tuple(build_native_scene_packets("H6053", scene, profile=profile))
+    retained = RetainedSceneBody(
+        selector=selector,
+        scene_key=canonical_scene_key("H6053", "Deep sea"),
+        scene_id=scene.scene_id,
+        effect_id=scene.effect_id,
+        canonical_body=canonical_body,
+        speed_index=speed_index,
+        authored_palette=False,
+        packets=packets,
+        subscription=token,
+        profile_generation=coordinator._profile_generation,
+        route_signature=(
+            profile.command_grammar,
+            profile.effect_grammar,
+            profile.selector_only_scene_bits,
+            None,
+        ),
+        physical_ic_count=profile.physical_ic_count,
+        rgbic_scene_v0=profile.rgbic_scene_v0,
+    )
+    coordinator.color_mode = ParsedMode.SCENE
+    coordinator._scene_code = selector
+    coordinator._retained_scene_body = retained
+    state = PriorControlState(
+        mode="scene",
+        is_on=True,
+        brightness_pct=72,
+        rgb_color=(1, 2, 3),
+        left_bar_enabled=True,
+        right_bar_enabled=True,
+        effect="Deep sea",
+        scene_code=selector,
+    )
+    assert coordinator.scene_body is retained
+    assert retained.subscription is coordinator._notification_token
+    assert retained.profile_generation == coordinator._profile_generation
+    assert retained.physical_ic_count == profile.physical_ic_count
+    assert retained.rgbic_scene_v0 == profile.rgbic_scene_v0
+    assert retained.route_signature == (
+        profile.command_grammar,
+        profile.effect_grammar,
+        profile.selector_only_scene_bits,
+        None,
+    )
+    assert (
+        tuple(
+            build_native_scene_packets(
+                "H6053",
+                scene,
+                speed_index=retained.speed_index,
+                canonical_body=retained.canonical_body,
+                profile=profile,
+            )
+        )
+        == retained.packets
+    )
+    assert coordinator._prepare_retained_scene_restore(state, retained) is not None
+    assert coordinator.preview_recovery_target_available(state)
+
+    coordinator.color_mode = ParsedMode.SCENE
+    coordinator._scene_code = selector + 1
+    coordinator.send_command = AsyncMock()
+    coordinator.async_write_effect_sequence = AsyncMock()
+
+    async def refresh(_request):
+        coordinator.is_on = True
+        coordinator.color_mode = ParsedMode.SCENE
+        coordinator._scene_code = selector
+        return True
+
+    coordinator.refresh_state = AsyncMock(side_effect=refresh)
+
+    async def restore_scene(
+        saved,
+        *,
+        overwritten_diy_code,
+        prepared_colour=None,
+        prepared_scene=None,
+    ):
+        assert prepared_scene is not None
+        return await coordinator._restore_scene(saved, overwritten_diy_code, True, prepared_scene)
+
+    monkeypatch.setattr(coordinator, "_async_restore_prior_control_state", restore_scene)
+    outcome = await coordinator.async_restore_effect_control_state_outcome(
+        state,
+        overwritten_diy_code=None,
+        retained_scene_body=retained,
+    )
+    assert outcome is EffectRecoveryOutcome.DELIVERED_SELECTOR_CONFIRMED
+    assert coordinator.async_write_effect_sequence.await_args.args[0] == packets
+    assert not await coordinator.async_restore_effect_control_state(
+        state,
+        overwritten_diy_code=None,
+        retained_scene_body=retained,
+    )
+
+    coordinator._notification_token = object()
+    assert not coordinator.preview_recovery_target_available(state)
+    assert (
+        await coordinator.async_restore_effect_control_state_outcome(
+            state,
+            overwritten_diy_code=None,
+            retained_scene_body=retained,
+        )
+        is EffectRecoveryOutcome.FAILED
+    )
 
 
 def report_scene(coordinator, virtual_clock, code):

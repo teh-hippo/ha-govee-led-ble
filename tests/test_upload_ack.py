@@ -12,7 +12,12 @@ from custom_components.ha_govee_led_ble import coordinator as coordinator_module
 from custom_components.ha_govee_led_ble.const import MODEL_PROFILES, ModelProfile, device_profile
 from custom_components.ha_govee_led_ble.control_arbiter import ControlIntent
 from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
-from custom_components.ha_govee_led_ble.coordinator_modes import ModeTransitionSupersededError
+from custom_components.ha_govee_led_ble.coordinator_modes import (
+    ModeTransitionSupersededError,
+    SceneVerificationEvidence,
+    scene_verification_retry_packets,
+)
+from custom_components.ha_govee_led_ble.coordinator_status import ParsedMode
 from custom_components.ha_govee_led_ble.coordinator_upload import PendingUploadAck
 from custom_components.ha_govee_led_ble.effect_backend import EffectBackend
 from custom_components.ha_govee_led_ble.effect_catalogue import WORKSHOP_PROTOCOL_FIXTURES, resolve_catalogue_template
@@ -769,6 +774,140 @@ async def test_h6053_effect_uploads_pace_frames_before_activation(selection_read
 
 
 @pytest.mark.parametrize("connected", [("H6053", 1)], indirect=True)
+async def test_h6053_scene_contradiction_replays_full_paced_sequence_once(selection_ready, monkeypatch):
+    c, client = selection_ready
+    c.is_on = True
+    events: list[tuple[str, object]] = []
+    real_sleep = asyncio.sleep
+
+    async def record_sleep(delay):
+        events.append(("sleep", delay))
+        await real_sleep(0)
+
+    async def record_write(_uuid, packet, **_kwargs):
+        events.append(("write", packet))
+
+    observations = 0
+
+    async def observe(_expectations, *, timeout=4.0):
+        nonlocal observations
+        observations += 1
+        c.color_mode = ParsedMode.SCENE
+        c._scene_code = 1 if observations == 1 else 0x8168
+        c._field_revisions["color_mode"] = c._field_revisions.get("color_mode", 0) + 1
+        c._field_revisions["scene_code"] = c._field_revisions.get("scene_code", 0) + 1
+        return observations > 1
+
+    sequence_options: list[dict[str, object]] = []
+    write_sequence = c.async_write_effect_sequence
+
+    async def track_sequence(*args, **kwargs):
+        sequence_options.append(kwargs)
+        await write_sequence(*args, **kwargs)
+
+    monkeypatch.setattr(coordinator_module.asyncio, "sleep", record_sleep)
+    monkeypatch.setattr(c, "async_observe_effect", observe)
+    monkeypatch.setattr(c, "async_write_effect_sequence", track_sequence)
+    client.write_gatt_char.side_effect = record_write
+    scene = next(entry for entry in SCENE_ENTRIES["H6053"] if entry.name == "Action")
+    compiled = compile_application(
+        LibraryItem.new("Action", BuiltinScene(CatalogueRef("H6053", scene.scene_id, scene.effect_id))),
+        "H6053",
+        profile=c.profile,
+    )
+
+    await c.async_apply_native_scene(scene.display_name, scene_entry=scene)
+
+    assert [payload for kind, payload in events if kind == "write"] == [*compiled.packets, *compiled.packets]
+    assert [payload for kind, payload in events if kind == "sleep"] == [0.1] * 2 * (len(compiled.packets) - 1)
+    assert len(sequence_options) == 2
+    assert sequence_options[1]["retry_allowed"]() is False
+    assert c.scene_body is not None
+
+
+@pytest.mark.parametrize("connected", [("H6053", 1)], indirect=True)
+async def test_h6053_pacing_guard_blocks_after_profile_invalidation(selection_ready, monkeypatch):
+    c, client = selection_ready
+    c.is_on = True
+    scene = next(entry for entry in SCENE_ENTRIES["H6053"] if entry.name == "Action")
+    compiled = compile_application(
+        LibraryItem.new("Action", BuiltinScene(CatalogueRef("H6053", scene.scene_id, scene.effect_id))),
+        "H6053",
+        profile=c.profile,
+    )
+    sleeps = 0
+
+    async def invalidate(_delay):
+        nonlocal sleeps
+        sleeps += 1
+        if sleeps == 1:
+            c._advance_profile_generation()
+
+    monkeypatch.setattr(coordinator_module.asyncio, "sleep", invalidate)
+    with pytest.raises(ValueError, match="profile changed"):
+        await c.async_write_effect_sequence(compiled.packets, intent=ControlIntent.APPLY)
+
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [compiled.packets[0]]
+
+
+@pytest.mark.parametrize("connected", [("H6053", 1), "H6179"], indirect=True)
+def test_scene_verification_retry_policy_is_explicitly_gated(connected):
+    c, _client = connected
+    upload = (b"a3-first", b"a3-last")
+    activation = b"selector"
+    c.color_mode = ParsedMode.SCENE
+    c._scene_code = 123
+    arguments = {
+        "observed": False,
+        "selector": 123,
+        "upload_packets": upload,
+        "activation_packet": activation,
+        "upload_transport": "a3",
+        "selector_kind": "scene",
+        "upload_acknowledged": False,
+        "catalogue_scene": True,
+    }
+
+    assert scene_verification_retry_packets(c, **arguments) == ()
+    c._scene_code = 124
+    evidence = SceneVerificationEvidence.capture(c)
+    c._field_revisions["scene_code"] = evidence.field_revisions["scene_code"] + 1
+    expected = (*upload, activation) if c.profile.scene_retry_uploads_on_mismatch else ()
+    arguments["verification_evidence"] = evidence
+    assert scene_verification_retry_packets(c, **arguments) == expected
+    assert (
+        scene_verification_retry_packets(
+            c,
+            **(
+                arguments
+                | {
+                    "verification_evidence": replace(
+                        evidence,
+                        client=object(),
+                    )
+                }
+            ),
+        )
+        == ()
+    )
+    for attribute, replacement in (
+        ("_client", object()),
+        ("_notification_token", object()),
+        ("_profile_generation", c._profile_generation + 1),
+        ("_authorization_generation", c._authorization_generation + 1),
+    ):
+        original = getattr(c, attribute)
+        setattr(c, attribute, replacement)
+        with pytest.raises(ValueError, match="verification authority changed"):
+            evidence.require_current(c)
+        setattr(c, attribute, original)
+    assert scene_verification_retry_packets(c, **(arguments | {"observed": None})) == ()
+    assert scene_verification_retry_packets(c, **(arguments | {"upload_transport": "a1_02"})) == ()
+    assert scene_verification_retry_packets(c, **(arguments | {"catalogue_scene": False})) == ()
+    assert scene_verification_retry_packets(c, **(arguments | {"upload_acknowledged": True})) == (activation,)
+
+
+@pytest.mark.parametrize("connected", [("H6053", 1)], indirect=True)
 async def test_h6053_a1_upload_timeout_does_not_replay_or_activate(selection_ready, monkeypatch):
     c, client = selection_ready
     item = LibraryItem.new("DIY", SingleEffect(0, 0, 50, ((1, 2, 3),)))
@@ -871,7 +1010,7 @@ async def test_diy_upload_requires_result_without_uncertain_replay(connected, fa
 
 
 @pytest.mark.parametrize("connected", ["H6097", "H600A", "H617A", "H617C", "H617E", "H617F"], indirect=True)
-@pytest.mark.parametrize("observations", [(None,), (False, False), (False, True)])
+@pytest.mark.parametrize("observations", [(None,), (False, False), (False, None), (False, True)])
 async def test_scene_verification_does_not_repeat_accepted_upload(selection_ready, monkeypatch, observations):
     c, client = selection_ready
     c.is_on = True
@@ -887,7 +1026,7 @@ async def test_scene_verification_does_not_repeat_accepted_upload(selection_read
             receive(client, frame(f"a3{subtype:02x}00"))
 
     client.write_gatt_char.side_effect = write
-    if observations[-1] is False:
+    if observations[0] is False and observations[-1] is not True:
         with pytest.raises(RuntimeError, match="Failed to confirm scene"):
             await c.async_apply_native_scene(scene.display_name, scene_entry=scene)
     else:

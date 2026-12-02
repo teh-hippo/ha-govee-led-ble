@@ -37,7 +37,12 @@ from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
 from custom_components.ha_govee_led_ble.light import GoveeBLELight
 from custom_components.ha_govee_led_ble.light_commands import build_color_rgb, normalize_kelvin, parse_static_write
 from custom_components.ha_govee_led_ble.light_source import GoveeBLESourceLight
-from custom_components.ha_govee_led_ble.scenes import MODEL_SCENES, SCENE_ENTRIES, scene_selector_code
+from custom_components.ha_govee_led_ble.scenes import (
+    MODEL_SCENES,
+    SCENE_ENTRIES,
+    scene_selector_code,
+    scene_supported,
+)
 from custom_components.ha_govee_led_ble.transport import WRITE_UUID
 from custom_components.ha_govee_led_ble.video_applicability import video_identity_fields
 from tests.coordinator_test_support import _CONFIGURATION_URL, _c, _packet, frame
@@ -1676,11 +1681,6 @@ async def test_restore_effect_control_state_reapplies_model_scene(coord, h6199):
             rgb_color=(1, 2, 3),
             effect=effect,
         )
-        expected = [
-            build_power(True, coordinator.model),
-            build_brightness(72, coordinator.model),
-            build_scene_activation(coordinator.model, scene.code, scene.music_code),
-        ]
 
         with (
             patch.object(coordinator, "send_command", new_callable=AsyncMock) as send,
@@ -1692,8 +1692,13 @@ async def test_restore_effect_control_state_reapplies_model_scene(coord, h6199):
             )
 
         assert recovered is False  # original authored body/speed is unknown
-        assert send.await_args_list == [call(packet) for packet in expected]
-        refresh.assert_awaited_once_with(RefreshRequest(on=True, brightness=72, scene_code=scene.code))
+        selector = scene_selector_code(coordinator.model, scene, profile=coordinator.profile)
+        assert [entry.args[0] for entry in send.await_args_list] == [
+            build_power(True, coordinator.model),
+            build_brightness(72, coordinator.model, profile=coordinator.profile),
+            build_scene_activation(coordinator.model, selector, scene.music_code),
+        ]
+        refresh.assert_awaited_once_with(RefreshRequest(on=True, brightness=72, scene_code=selector))
 
 
 @pytest.mark.parametrize("with_code", [False, True])
@@ -1987,6 +1992,7 @@ async def test_restore_effect_control_state_reapplies_h6199_scene(h6199):
         effect="forest",
     )
     scene = MODEL_SCENES["H6199"]["forest"]
+    assert scene.param
 
     with (
         patch.object(h6199, "send_command", new_callable=AsyncMock) as send,
@@ -1997,13 +2003,23 @@ async def test_restore_effect_control_state_reapplies_h6199_scene(h6199):
             overwritten_diy_code=None,
         )
 
-    assert recovered is (not bool(scene.param))
-    assert send.await_args_list == [
-        call(build_power(True, "H6199")),
-        call(build_brightness(72, "H6199")),
-        call(build_scene_activation("H6199", scene.code, scene.music_code)),
+    assert recovered is False
+    assert [entry.args[0] for entry in send.await_args_list] == [
+        build_power(True, "H6199"),
+        build_brightness(72, "H6199"),
+        build_scene_activation("H6199", scene_selector_code("H6199", scene), scene.music_code),
     ]
-    refresh.assert_awaited_once_with(RefreshRequest(on=True, brightness=72, scene_code=scene.code))
+    refresh.assert_awaited_once()
+    send.reset_mock()
+    refresh.reset_mock()
+    recovered = await h6199.async_restore_effect_control_state(
+        state,
+        overwritten_diy_code=None,
+        require_complete_scene_body=True,
+    )
+    assert recovered is False
+    send.assert_not_awaited()
+    refresh.assert_not_awaited()
 
 
 async def test_restore_h6179_scene_converts_legacy_catalogue_code_to_wire_selector(hass):
@@ -2015,6 +2031,7 @@ async def test_restore_h6179_scene_converts_legacy_catalogue_code_to_wire_select
     )
     scene = MODEL_SCENES["H6179"]["karst cave"]
     selector = scene_selector_code("H6179", scene)
+    assert selector != scene.code
     state = PriorControlState(
         mode="scene",
         is_on=True,
@@ -2030,11 +2047,11 @@ async def test_restore_h6179_scene_converts_legacy_catalogue_code_to_wire_select
     ):
         recovered = await coordinator.async_restore_effect_control_state(state, overwritten_diy_code=None)
 
-    assert recovered is False
-    assert send.await_args_list == [
-        call(build_power(True, "H6179")),
-        call(build_brightness(72, "H6179")),
-        call(build_scene_activation("H6179", selector, scene.music_code)),
+    assert recovered is True
+    assert [entry.args[0] for entry in send.await_args_list] == [
+        build_power(True, "H6179"),
+        build_brightness(72, "H6179"),
+        build_scene_activation("H6179", selector, scene.music_code),
     ]
     refresh.assert_awaited_once_with(RefreshRequest(on=True, brightness=72, scene_code=selector))
 
@@ -2186,12 +2203,13 @@ async def test_restore_effect_control_state_maps_h617e_legacy_scene_name(hass):
             not bool(scene.param)
         )
 
-    assert send.await_args_list == [
-        call(build_power(True, "H617E")),
-        call(build_brightness(72, "H617E")),
-        call(build_scene_activation("H617E", scene.code, scene.music_code)),
+    selector = scene_selector_code("H617E", scene, profile=coordinator.profile)
+    assert [entry.args[0] for entry in send.await_args_list] == [
+        build_power(True, "H617E"),
+        build_brightness(72, "H617E", profile=coordinator.profile),
+        build_scene_activation("H617E", selector, scene.music_code),
     ]
-    refresh.assert_awaited_once_with(RefreshRequest(on=True, brightness=72, scene_code=scene.code))
+    refresh.assert_awaited_once_with(RefreshRequest(on=True, brightness=72, scene_code=selector))
 
 
 @pytest.mark.parametrize("model", ["H617C", "H617E", "H617F"])
@@ -2231,13 +2249,15 @@ async def test_goods_type_70_scene_recovery_tracks_revision_admission(hass, mode
     ):
         assert await coordinator.async_restore_effect_control_state(state, overwritten_diy_code=None) is False
 
+    assert scene_supported(scene, coordinator.profile) is (model in restored_models)
     if model in restored_models:
-        assert send.await_args_list == [
-            call(build_power(True, model)),
-            call(build_brightness(72, model)),
-            call(build_scene_activation(model, scene.code, scene.music_code)),
+        selector = scene_selector_code(model, scene, profile=coordinator.profile)
+        assert [entry.args[0] for entry in send.await_args_list] == [
+            build_power(True, model),
+            build_brightness(72, model, profile=coordinator.profile),
+            build_scene_activation(model, selector, scene.music_code),
         ]
-        refresh.assert_awaited_once_with(RefreshRequest(on=True, brightness=72, scene_code=scene.code))
+        refresh.assert_awaited_once_with(RefreshRequest(on=True, brightness=72, scene_code=selector))
     else:
         send.assert_not_awaited()
         refresh.assert_not_awaited()
@@ -2270,12 +2290,13 @@ async def test_restore_effect_control_state_preserves_h617e_raw_legacy_scene(has
             not bool(legacy.param)
         )
 
-    assert send.await_args_list == [
-        call(build_power(True, "H617E")),
-        call(build_brightness(state.brightness_pct, "H617E")),
-        call(build_scene_activation("H617E", legacy.code, legacy.music_code)),
+    selector = scene_selector_code("H617E", legacy, profile=coordinator.profile)
+    assert [entry.args[0] for entry in send.await_args_list] == [
+        build_power(True, "H617E"),
+        build_brightness(100, "H617E", profile=coordinator.profile),
+        build_scene_activation("H617E", selector, legacy.music_code),
     ]
-    refresh.assert_awaited_once_with(RefreshRequest(on=True, brightness=state.brightness_pct, scene_code=legacy.code))
+    refresh.assert_awaited_once_with(RefreshRequest(on=True, brightness=100, scene_code=selector))
 
 
 async def test_restore_effect_control_state_uses_legacy_identity_to_disambiguate_scene_code(hass):
@@ -2303,10 +2324,11 @@ async def test_restore_effect_control_state_uses_legacy_identity_to_disambiguate
             not bool(legacy.param)
         )
 
-    assert send.await_args_list == [
-        call(build_power(True, "H617E")),
-        call(build_brightness(72, "H617E")),
-        call(build_scene_activation("H617E", legacy.code, legacy.music_code)),
+    selector = scene_selector_code("H617E", legacy, profile=coordinator.profile)
+    assert [entry.args[0] for entry in send.await_args_list] == [
+        build_power(True, "H617E"),
+        build_brightness(72, "H617E", profile=coordinator.profile),
+        build_scene_activation("H617E", selector, legacy.music_code),
     ]
 
 

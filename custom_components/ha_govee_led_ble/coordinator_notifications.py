@@ -191,6 +191,8 @@ class _NotificationMixin(_CoordinatorBase):
         return False
 
     def _select_color_mode(self, parsed: ParsedColorModeResponse, *, scene_effect: str | None = None) -> None:
+        if parsed.mode is not ParsedMode.SCENE or parsed.scene_code != self._scene_code:
+            self._clear_retained_scene_body()
         self._scene_code = parsed.scene_code if parsed.mode is ParsedMode.SCENE else None
         self.effect = scene_effect if parsed.mode is ParsedMode.SCENE else None
         self.diy_code = parsed.diy_code if parsed.mode is ParsedMode.DIY else None

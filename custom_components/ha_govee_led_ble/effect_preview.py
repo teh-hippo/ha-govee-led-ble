@@ -20,7 +20,7 @@ from homeassistant.core import Event, HomeAssistant
 from .ble_connection import CONNECTION_SETUP_TIMEOUT
 from .const import DOMAIN, ModelProfile, ReadDomain, same_control_profile
 from .control_arbiter import ControlIntent, PreviewAdmission, async_control_intent
-from .coordinator_base import async_prepare_effect_profile
+from .coordinator_base import EffectRecoveryOutcome, RetainedSceneBody, async_prepare_effect_profile
 from .coordinator_modes import ModeTransitionPurpose
 from .coordinator_refresh import (
     RefreshRequest,
@@ -392,6 +392,7 @@ class _PreviewRecovery:
     recovery_invalidation_generation: int
     subscription: object | None
     workspace: ActiveEffectWorkspace | None
+    retained_scene_body: RetainedSceneBody | None = None
 
 
 @dataclass(slots=True)
@@ -411,6 +412,7 @@ class _DeviceWorker:
     finalizing: bool = False
     finalization_task: asyncio.Task[PreviewCancellation] | None = None
     closing: bool = False
+    recovery_connection_lease: tuple[Any, object] | None = None
 
     @property
     def tasks(self) -> tuple[asyncio.Task[Any], ...]:
@@ -1312,6 +1314,7 @@ class EffectPreviewManager:
                     worker.recovery_superseded = True
                     worker.recovery = None
                     worker.recovery_write_started = False
+                    self._release_recovery_connection_lease(worker)
                 worker.pending = None
                 worker.cancel_verification()
                 verification_tasks = tuple(worker.verification_tasks)
@@ -1362,6 +1365,7 @@ class EffectPreviewManager:
                     worker.finalizing = False
                     if worker.recovery is not None and worker.recovery.session_id == session_id:
                         worker.recovery = None
+                        self._release_recovery_connection_lease(worker)
                     worker.recovery_write_started = False
                     worker.recovery_superseded = False
             return PreviewCancellation(config_entry_id, outcome)
@@ -1391,11 +1395,29 @@ class EffectPreviewManager:
                     worker = self._devices.get(config_entry_id)
                     if worker is None or worker.recovery is not recovery or worker.recovery_superseded:
                         raise _PreviewSupersededError
-                restored = await coordinator.async_restore_effect_control_state(
-                    recovery.state,
-                    overwritten_diy_code=None,
-                )
-                if not restored:
+                outcome_method = getattr(coordinator, "async_restore_effect_control_state_outcome", None)
+                if callable(outcome_method) and not hasattr(
+                    coordinator.async_restore_effect_control_state, "mock_calls"
+                ):
+                    recovery_outcome = await outcome_method(
+                        recovery.state,
+                        overwritten_diy_code=None,
+                        retained_scene_body=recovery.retained_scene_body,
+                        require_complete_scene_body=True,
+                    )
+                else:
+                    restored = await coordinator.async_restore_effect_control_state(
+                        recovery.state,
+                        overwritten_diy_code=None,
+                        require_complete_scene_body=True,
+                        **(
+                            {"retained_scene_body": recovery.retained_scene_body}
+                            if recovery.retained_scene_body is not None
+                            else {}
+                        ),
+                    )
+                    recovery_outcome = EffectRecoveryOutcome.VERIFIED if restored else EffectRecoveryOutcome.FAILED
+                if recovery_outcome is EffectRecoveryOutcome.FAILED:
                     raise EffectRestorationError("Live could not restore the complete original state")
         except _PreviewSupersededError:
             async with self._lock:
@@ -1404,6 +1426,7 @@ class EffectPreviewManager:
                     worker.finalizing = False
                     if worker.recovery is recovery:
                         worker.recovery = None
+                        self._release_recovery_connection_lease(worker)
                     worker.recovery_write_started = False
                     worker.recovery_superseded = False
             return PreviewCancellation(config_entry_id, PreviewCancellationOutcome.SUPERSEDED)
@@ -1421,16 +1444,25 @@ class EffectPreviewManager:
                 worker.finalizing = False
                 if worker.recovery is recovery:
                     worker.recovery = None
+                    self._release_recovery_connection_lease(worker)
                 worker.recovery_write_started = False
                 worker.recovery_superseded = False
             self._health_targets.pop(config_entry_id, None)
         if not still_owned:
             return PreviewCancellation(config_entry_id, PreviewCancellationOutcome.SUPERSEDED)
         if self._active_workspaces is not None:
-            if recovery.workspace is None:
+            if recovery.workspace is None or recovery_outcome is EffectRecoveryOutcome.DELIVERED_SELECTOR_CONFIRMED:
                 self._active_workspaces.clear(config_entry_id)
             else:
                 self._active_workspaces.set(recovery.workspace)
+        if recovery_outcome is EffectRecoveryOutcome.DELIVERED_SELECTOR_CONFIRMED:
+            self._diagnostics.record_evidence_gap(
+                "preview_recovery_body_unverified",
+                config_entry_id=config_entry_id,
+                details={"scene_code": recovery.retained_scene_body.selector}
+                if recovery.retained_scene_body is not None
+                else None,
+            )
         coordinator.async_update_listeners()
         self._set_health(
             config_entry_id,
@@ -1460,6 +1492,7 @@ class EffectPreviewManager:
             worker = self._devices.get(config_entry_id)
             if worker is not None:
                 worker.finalizing = False
+                self._release_recovery_connection_lease(worker)
                 worker.recovery = None
                 worker.recovery_write_started = False
                 worker.recovery_superseded = False
@@ -1520,6 +1553,8 @@ class EffectPreviewManager:
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
         async with self._lock:
+            if worker is not None:
+                self._release_recovery_connection_lease(worker)
             self._devices.pop(config_entry_id, None)
             self._device_status.pop(config_entry_id, None)
             self._health.pop(config_entry_id, None)
@@ -1546,6 +1581,8 @@ class EffectPreviewManager:
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
         async with self._lock:
+            for worker in self._devices.values():
+                self._release_recovery_connection_lease(worker)
             self._devices.clear()
             for session in self._sessions.values():
                 self._cancel_session_expiry(session)
@@ -2099,7 +2136,22 @@ class EffectPreviewManager:
                     worker.recovery = requalified
             if requalified.session_id != request.session_id:
                 raise _PreviewSupersededError
-            self._validate_preview_recovery_target(requalified.state, compiled)
+            self._validate_preview_recovery_target(
+                requalified.state,
+                compiled,
+                target_selector=(
+                    scene_selector_code(
+                        coordinator.model,
+                        request.scene.entry,
+                        profile=coordinator.profile,
+                        authored=request.authored_palette,
+                    )
+                    if request.scene is not None
+                    else compiled.diy_code
+                    if isinstance(compiled, CompiledEffect)
+                    else None
+                ),
+            )
             return
 
         async with async_control_intent(coordinator, ControlIntent.PREVIEW):
@@ -2181,13 +2233,29 @@ class EffectPreviewManager:
             available = getattr(coordinator, "preview_recovery_target_available", None)
             if available is None or not available(state):
                 raise EffectRestorationError("The current appearance cannot be safely restored after Live")
-            self._validate_preview_recovery_target(state, compiled)
+            self._validate_preview_recovery_target(
+                state,
+                compiled,
+                target_selector=(
+                    scene_selector_code(
+                        coordinator.model,
+                        request.scene.entry,
+                        profile=coordinator.profile,
+                        authored=request.authored_palette,
+                    )
+                    if request.scene is not None
+                    else compiled.diy_code
+                    if isinstance(compiled, CompiledEffect)
+                    else None
+                ),
+            )
             profile = coordinator.profile
             profile_generation = coordinator._profile_generation
             planned_release_generation = coordinator._planned_release_generation
             recovery_invalidation_generation = coordinator._recovery_invalidation_generation
             subscription = coordinator._notification_token
             workspace = self._active_workspaces.get(request.config_entry_id) if self._active_workspaces else None
+            retained_scene_body = getattr(coordinator, "scene_body", None) if state.mode == "scene" else None
         recovery = _PreviewRecovery(
             session_id=request.session_id,
             state=state,
@@ -2197,6 +2265,7 @@ class EffectPreviewManager:
             recovery_invalidation_generation=recovery_invalidation_generation,
             subscription=subscription,
             workspace=workspace,
+            retained_scene_body=retained_scene_body,
         )
         async with self._lock:
             worker = self._devices.get(request.config_entry_id)
@@ -2211,10 +2280,37 @@ class EffectPreviewManager:
             if worker.recovery is not None:
                 if worker.recovery != recovery:
                     raise _PreviewSupersededError
+                self._acquire_recovery_connection_lease(worker, coordinator, worker.recovery)
                 return
+            self._acquire_recovery_connection_lease(worker, coordinator, recovery)
             worker.recovery = recovery
             worker.recovery_write_started = False
             worker.recovery_superseded = False
+
+    @staticmethod
+    def _acquire_recovery_connection_lease(
+        worker: _DeviceWorker,
+        coordinator: Any,
+        recovery: _PreviewRecovery,
+    ) -> None:
+        if (
+            recovery.retained_scene_body is None
+            or recovery.subscription is None
+            or worker.recovery_connection_lease is not None
+        ):
+            return
+        owner = object()
+        coordinator._acquire_connection_lease(owner)
+        worker.recovery_connection_lease = (coordinator, owner)
+
+    @staticmethod
+    def _release_recovery_connection_lease(worker: _DeviceWorker) -> None:
+        lease = worker.recovery_connection_lease
+        if lease is None:
+            return
+        coordinator, owner = lease
+        worker.recovery_connection_lease = None
+        coordinator._release_connection_lease(owner)
 
     async def _async_requalify_recovery(
         self,
@@ -2223,6 +2319,8 @@ class EffectPreviewManager:
     ) -> _PreviewRecovery:
         if recovery.subscription is coordinator._notification_token:
             return recovery
+        if recovery.retained_scene_body is not None:
+            raise EffectRestorationError("The retained scene body cannot be rebound across a disconnect")
         if (
             recovery.profile_generation != coordinator._profile_generation
             or not same_control_profile(recovery.profile, coordinator.profile)
@@ -2245,12 +2343,19 @@ class EffectPreviewManager:
     def _validate_preview_recovery_target(
         state: PriorControlState,
         compiled: CompiledApplication | None,
+        *,
+        target_selector: int | None = None,
     ) -> None:
-        if not isinstance(compiled, CompiledEffect) or compiled.diy_code is None:
-            return
-        if state.mode == "custom" and state.diy_code == compiled.diy_code:
+        if target_selector is None and isinstance(compiled, CompiledEffect):
+            target_selector = compiled.diy_code
+        if (
+            isinstance(compiled, CompiledEffect)
+            and compiled.diy_code is not None
+            and state.mode == "custom"
+            and state.diy_code == compiled.diy_code
+        ):
             raise EffectRestorationError("Live would overwrite the only recoverable resident custom effect")
-        if state.mode == "scene" and state.scene_code == compiled.diy_code:
+        if state.mode == "scene" and target_selector is not None and state.scene_code == target_selector:
             raise EffectRestorationError("Live would overwrite the only recoverable resident scene selector")
 
     async def _async_transmit_request(

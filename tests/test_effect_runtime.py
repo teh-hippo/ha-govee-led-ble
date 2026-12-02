@@ -73,6 +73,7 @@ from custom_components.ha_govee_led_ble.effect_identity import (
 from custom_components.ha_govee_led_ble.effect_runtime import (
     EffectDeploymentEngine,
     _activation_matches,
+    _DeploymentTransaction,
     _record_signature,
     async_apply_compiled_profile,
     async_preflight_compiled_profile,
@@ -793,7 +794,7 @@ def _profile_coordinator(model: str):
 
 @pytest.mark.parametrize(
     ("model", "name", "code"),
-    [("H7020", "Twilight", 2070), ("H6179", "Sunrise", 0)],
+    [("H7020", "Twilight", 2070), ("H6179", "Sunrise", 0), ("H6053", "Deep sea", 33104)],
 )
 async def test_scene_snapshot_does_not_require_disposable_diy_slot(model: str, name: str, code: int) -> None:
     coordinator = _profile_coordinator(model)
@@ -819,6 +820,10 @@ async def test_scene_snapshot_does_not_require_disposable_diy_slot(model: str, n
 
     assert result.phase is DeploymentPhase.CONFIRMED
     assert coordinator.send_command.await_count == len(compiled.packets)
+    if model == "H6053":
+        retained = coordinator._retained_scene_body
+        assert retained is not None
+        assert retained.packets == compiled.packets
 
 
 @pytest.mark.parametrize("source", ["saved", "snapshot"])
@@ -1459,6 +1464,56 @@ async def test_verification_retry_only_repeats_safe_activation(
         call(compiled.activation_packet, write_guard=ANY),
     ]
     assert coordinator.refresh_state.await_count == 3
+
+
+async def test_h6053_builtin_scene_verification_replays_full_upload_once(hass: HomeAssistant) -> None:
+    repository, cache = await _repositories(hass)
+    coordinator = _coordinator(model="H6053")
+    coordinator._field_revisions = {}
+    coordinator._notification_token = object()
+    coordinator._retained_scene_body = None
+    coordinator.color_mode = ParsedMode.COLOUR
+    coordinator._scene_code = None
+    entry = next(scene for scene in SCENE_ENTRIES["H6053"] if scene.name == "Deep sea")
+    item = LibraryItem.new(
+        "Deep sea",
+        BuiltinScene(CatalogueRef("H6053", entry.scene_id, entry.effect_id)),
+    )
+    compiled = compile_application(item, "H6053", profile=coordinator.profile)
+    assert isinstance(compiled, CompiledEffect)
+    engine = EffectDeploymentEngine(repository, cache)
+    record = engine._new_record(
+        compiled,
+        config_entry_id="entry-a",
+        updated_at="2026-12-02T00:00:00Z",
+        operation_id=uuid4(),
+        source_item=item,
+        source_kind="saved_effect",
+    )
+    transaction = _DeploymentTransaction(repository, record, len(compiled.upload_packets))
+    observations = 0
+
+    async def observe(_expectations, *, timeout=4.0):
+        nonlocal observations
+        observations += 1
+        coordinator.color_mode = ParsedMode.SCENE
+        coordinator._scene_code = compiled.diy_code if observations > 1 else 123
+        coordinator.is_on = True
+        coordinator._field_revisions["color_mode"] = coordinator._field_revisions.get("color_mode", 0) + 1
+        coordinator._field_revisions["scene_code"] = coordinator._field_revisions.get("scene_code", 0) + 1
+        return observations > 1
+
+    coordinator.async_observe_effect = AsyncMock(side_effect=observe)
+
+    assert await engine._async_verify(
+        coordinator,
+        compiled,
+        transaction,
+        lambda: True,
+    ) == (True, ObservationConfidence.ACTIVATION_MATCH)
+    assert coordinator.async_write_effect_sequence.await_count == 1
+    assert coordinator.async_write_effect_sequence.await_args.args[0] == compiled.packets
+    assert coordinator.async_write_effect_sequence.await_args.kwargs["retry_allowed"]() is False
 
 
 async def test_non_transport_sequence_failure_is_not_retried(

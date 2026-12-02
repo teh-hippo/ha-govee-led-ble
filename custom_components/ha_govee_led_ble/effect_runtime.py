@@ -18,8 +18,8 @@ from homeassistant.exceptions import HomeAssistantError
 from .const import ModelProfile, ReadDomain, get_profile
 from .control_arbiter import ControlIntent, async_control_intent
 from .coordinator import GoveeBLECoordinator
-from .coordinator_base import async_prepare_effect_profile
-from .coordinator_modes import ModeTransitionPurpose
+from .coordinator_base import RetainedSceneBody, SceneRouteSignature, async_prepare_effect_profile
+from .coordinator_modes import ModeTransitionPurpose, SceneVerificationEvidence, scene_verification_retry_packets
 from .coordinator_recovery import video_restore_target_available
 from .coordinator_refresh import (
     STATIC_RECOVERY_SETTINGS,
@@ -149,6 +149,14 @@ def _clear_active_origin_with_guard(
 
 
 type _PriorEffectOrigin = tuple[ObservedDeviceState | None, ActiveEffectWorkspace | None]
+
+
+def _clear_retained_scene_body(coordinator: GoveeBLECoordinator) -> None:
+    clear = getattr(coordinator, "_clear_retained_scene_body", None)
+    if clear is not None:
+        clear()
+    else:
+        coordinator._retained_scene_body = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1141,10 +1149,15 @@ class EffectDeploymentEngine:
             ):
                 await transaction.store(record)
                 try:
+
+                    def clear_static_origin() -> None:
+                        _clear_retained_scene_body(coordinator)
+                        self.clear_active_origin(record.config_entry_id)
+
                     await async_apply_compiled_profile(
                         coordinator,
                         compiled,
-                        on_write=lambda: self.clear_active_origin(record.config_entry_id),
+                        on_write=clear_static_origin,
                     )
                 except BaseException:
                     try:
@@ -1221,6 +1234,54 @@ class EffectDeploymentEngine:
                         config_entry_id=record.config_entry_id,
                     )
                     validate_compiled_geometry(compiled, coordinator.effect_authorization_profile, coordinator)
+                    retained_scene_candidate: RetainedSceneBody | None = None
+                    if isinstance(compiled, CompiledEffect):
+                        profile = coordinator.profile
+                        shared_selectors = {
+                            selector
+                            for _name, _subtype, selector in (
+                                *profile.shared_scene_carriers,
+                                *profile.workshop_carriers,
+                            )
+                        }
+                        if (
+                            compiled.content_kind == "scene_builtin"
+                            and compiled.upload_packets
+                            and compiled.scene_entry is not None
+                            and compiled.diy_code is not None
+                            and compiled.expected_effect is not None
+                            and not scene_code_is_ambiguous(compiled.model, compiled.diy_code, profile=profile)
+                            and compiled.diy_code not in shared_selectors
+                            and coordinator._notification_token is not None
+                        ):
+                            from .native_scenes import resolve_native_scene_body
+
+                            canonical_body, resolved_speed = resolve_native_scene_body(
+                                compiled.scene_entry,
+                                speed_index=compiled.scene_speed_index,
+                                target=compiled.model,
+                            )
+                            route_signature: SceneRouteSignature = (
+                                profile.command_grammar,
+                                profile.effect_grammar,
+                                profile.selector_only_scene_bits,
+                                None,
+                            )
+                            retained_scene_candidate = RetainedSceneBody(
+                                selector=compiled.diy_code,
+                                scene_key=compiled.expected_effect,
+                                scene_id=compiled.scene_entry.scene_id,
+                                effect_id=compiled.scene_entry.effect_id,
+                                canonical_body=canonical_body,
+                                speed_index=resolved_speed,
+                                authored_palette=False,
+                                packets=compiled.packets,
+                                subscription=coordinator._notification_token,
+                                profile_generation=coordinator._profile_generation,
+                                route_signature=route_signature,
+                                physical_ic_count=profile.physical_ic_count,
+                                rgbic_scene_v0=profile.rgbic_scene_v0,
+                            )
                     await coordinator.async_admit_effect_selection()
                     self._reconcile_observation(
                         coordinator,
@@ -1324,12 +1385,17 @@ class EffectDeploymentEngine:
                                 ):
                                     self.clear_active_origin(record.config_entry_id)
 
+                        def effect_packet_guard(index: int) -> None:
+                            if index == 0:
+                                _clear_retained_scene_body(coordinator)
+
                         await coordinator.async_write_effect_sequence(
                             compiled.upload_packets if a1_activation is not None else compiled.packets,
                             intent=ControlIntent.APPLY,
                             attempt_started=transaction.attempt_started,
                             progress=transaction.sequence_progress,
                             write_guard=validate_effect_write,
+                            packet_write_guard=effect_packet_guard,
                             packet_on_write=upload_started,
                             **ack_options,
                         )
@@ -1404,6 +1470,8 @@ class EffectDeploymentEngine:
                             )
                             self._publish_coordinator_state(coordinator)
                             return uncertain, False
+                    if retained_scene_candidate is not None:
+                        coordinator._retained_scene_body = retained_scene_candidate
                     completed = replace(
                         transaction.current,
                         phase=DeploymentPhase.CONFIRMED if confirmed else DeploymentPhase.APPLIED,
@@ -1526,15 +1594,18 @@ class EffectDeploymentEngine:
             nonlocal written_policy
             written_policy = policy
 
+        def clear_profile_origin() -> None:
+            _clear_retained_scene_body(coordinator)
+            _clear_active_origin_with_guard(
+                partial(self.clear_active_origin, transaction.current.config_entry_id),
+                write_guard,
+            )
+
         await async_apply_compiled_profile(
             coordinator,
             compiled,
             progress=transaction.profile_progress,
-            on_write=partial(
-                _clear_active_origin_with_guard,
-                partial(self.clear_active_origin, transaction.current.config_entry_id),
-                write_guard,
-            ),
+            on_write=clear_profile_origin,
             verify=verify,
             defer_confirmation=defer_confirmation,
             on_blank_screen_write=capture_blank_screen_policy if bind_blank_screen_policy else None,
@@ -1573,24 +1644,57 @@ class EffectDeploymentEngine:
             )
         if compiled.activation_packet is None:
             raise RuntimeError("compiled activation verification has no activation packet")
+        refreshed = None
         for attempt in range(VERIFICATION_ATTEMPTS):
             # Suppressed or missing readback does not spend an activation retry.
-            refreshed = None
+            verification_evidence = None
             for observation in range(VERIFICATION_ATTEMPTS):
                 try:
-                    refreshed = await coordinator.async_observe_effect(expectations, timeout=4.0)
+                    verification_evidence = SceneVerificationEvidence.capture(coordinator)
+                    candidate = await coordinator.async_observe_effect(expectations, timeout=4.0)
                 except Exception:
                     if observation + 1 == VERIFICATION_ATTEMPTS:
                         raise
                     continue
-                if refreshed is not None:
+                if candidate is not None:
+                    refreshed = candidate
                     break
             if refreshed is True:
                 return True, confidence
             if refreshed is not False or attempt + 1 == VERIFICATION_ATTEMPTS or not current():
                 break
             await transaction.store(replace(transaction.current, phase=DeploymentPhase.ACTIVATING))
-            await self._async_activate(coordinator, compiled, write_guard)
+            retry_packets = scene_verification_retry_packets(
+                coordinator,
+                observed=refreshed,
+                selector=compiled.diy_code or 0,
+                upload_packets=compiled.upload_packets,
+                activation_packet=compiled.activation_packet,
+                upload_transport=compiled.upload_transport,
+                selector_kind=compiled.selector_kind,
+                upload_acknowledged=DIY_ACK_EVIDENCE in compiled.evidence_codes,
+                catalogue_scene=compiled.content_kind == "scene_builtin",
+                verification_evidence=verification_evidence,
+            )
+            if len(retry_packets) == 1:
+                await self._async_activate(coordinator, compiled, write_guard)
+            elif retry_packets:
+                assert verification_evidence is not None
+
+                def replay_guard(evidence: SceneVerificationEvidence = verification_evidence) -> None:
+                    if write_guard is not None:
+                        write_guard()
+                    evidence.require_current(coordinator)
+
+                await coordinator.async_write_effect_sequence(
+                    retry_packets,
+                    intent=ControlIntent.APPLY,
+                    write_guard=replay_guard,
+                    retry_allowed=lambda: False,
+                    packet_write_guard=lambda _index: _clear_retained_scene_body(coordinator),
+                )
+            else:
+                break
             await transaction.store(replace(transaction.current, phase=DeploymentPhase.VERIFYING))
         return refreshed, ObservationConfidence.UNKNOWN
 
