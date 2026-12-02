@@ -309,6 +309,8 @@ class GoveeBLECoordinator(
         self.latest_requests = LatestRequests()
         self._cancel_disconnect: CALLBACK_TYPE | None = None
         self._disconnect_generation = 0
+        self._connection_lease_holders: set[object] = set()
+        self._connection_lease_subscriptions: dict[object, object | None] = {}
         self._intentional_disconnect_client: BleakClient | None = None
         self._client_release_tasks: set[asyncio.Task[None]] = set()
         self.fresh_service_discovery_forced = False
@@ -1266,6 +1268,7 @@ class GoveeBLECoordinator(
             and not qualified_readback_change
             and same_control_profile(profile, self.profile)
         )
+        self._clear_retained_scene_body()
         self.profile = profile
         if optional_effect_change:
             self._revalidate_upload_ack()
@@ -1364,6 +1367,7 @@ class GoveeBLECoordinator(
     def _handle_hass_stop(self, _event: Event) -> None:
         self._cancel_hass_stop = None
         self._stop_keep_alive()
+        self._clear_connection_leases()
         if self._cancel_disconnect:
             self._cancel_disconnect()
             self._cancel_disconnect = None
@@ -1375,6 +1379,7 @@ class GoveeBLECoordinator(
             self._cancel_hass_stop()
             self._cancel_hass_stop = None
         self._stop_keep_alive()
+        self._clear_connection_leases()
         if self._cancel_disconnect is not None:
             self._cancel_disconnect()
             self._cancel_disconnect = None
@@ -1663,8 +1668,41 @@ class GoveeBLECoordinator(
         ):
             self._reset_disconnect_timer()
 
+    def _acquire_connection_lease(self, owner: object) -> None:
+        if owner in self._connection_lease_holders:
+            return
+        self._connection_lease_holders.add(owner)
+        self._connection_lease_subscriptions[owner] = self._notification_token
+        self._disconnect_generation += 1
+        if self._cancel_disconnect:
+            self._cancel_disconnect()
+            self._cancel_disconnect = None
+
+    def _release_connection_lease(self, owner: object) -> None:
+        if owner not in self._connection_lease_holders:
+            return
+        self._connection_lease_holders.remove(owner)
+        self._connection_lease_subscriptions.pop(owner, None)
+        if not self._has_active_connection_lease() and self._client is not None and self._client.is_connected:
+            self._reset_disconnect_timer()
+
+    def _clear_connection_leases(self) -> None:
+        self._connection_lease_holders.clear()
+        self._connection_lease_subscriptions.clear()
+
+    def _has_active_connection_lease(self) -> bool:
+        stale = {
+            owner
+            for owner in self._connection_lease_holders
+            if self._connection_lease_subscriptions.get(owner) is not self._notification_token
+        }
+        self._connection_lease_holders.difference_update(stale)
+        for owner in stale:
+            self._connection_lease_subscriptions.pop(owner, None)
+        return bool(self._connection_lease_holders)
+
     def _reset_disconnect_timer(self) -> None:
-        if self.connection_mode == CONNECTION_MODE_HOLD:
+        if self.connection_mode == CONNECTION_MODE_HOLD or self._has_active_connection_lease():
             if self._cancel_disconnect:
                 self._cancel_disconnect()
                 self._cancel_disconnect = None
@@ -1686,7 +1724,11 @@ class GoveeBLECoordinator(
         )
 
     async def _async_disconnect_on_timeout(self, generation: int) -> None:
-        if self.connection_mode == CONNECTION_MODE_HOLD or generation != self._disconnect_generation:
+        if (
+            self.connection_mode == CONNECTION_MODE_HOLD
+            or self._has_active_connection_lease()
+            or generation != self._disconnect_generation
+        ):
             return
         async with async_control_intent(self, ControlIntent.BACKGROUND, wait=False) as acquired:
             if not acquired:
@@ -1747,7 +1789,9 @@ class GoveeBLECoordinator(
             # A clean planned release leaves the lamp exactly as written; the segment readback after
             # the next connect still revokes the proof when the rendered colours no longer match.
             self._static_rgb_known = False
+        self._clear_retained_scene_body()
         self._music_palette = self._music_body = None
+        self._clear_connection_leases()
         self._notification_token = None
         self._notification_subscription_ready = False
         self._pact_identity.original_name_subscription = None
@@ -2360,6 +2404,7 @@ class GoveeBLECoordinator(
 
         if pre_mode_snapshot is not None:
             self._incomplete_static_exit = None
+            self._incomplete_static_recovery = None
             if pre_mode_snapshot is not self._pre_mode_snapshot:
                 self._pre_mode_profile = self.profile
                 self._pre_mode_needs_qualification = False
@@ -5113,6 +5158,7 @@ class GoveeBLECoordinator(
     def _advance_profile_generation(self, *, preserve_static_baseline: bool = False) -> None:
         from .projector_runtime import invalidate_appearance
 
+        self._clear_retained_scene_body()
         invalidate_appearance(self, retain=preserve_static_baseline)
         self._profile_generation += 1
         if not preserve_static_baseline:
@@ -5832,8 +5878,10 @@ class GoveeBLECoordinator(
         if not planned_release:
             self._static_rgb_known = False
         # Invalidate callbacks and keys before disconnect can yield or be cancelled.
+        self._clear_retained_scene_body()
         self._music_palette = self._music_body = None
         self.video_parameters = None
+        self._clear_connection_leases()
         self._notification_token = None
         self._notification_subscription_ready = False
         if self._monitors_pact_identity:

@@ -20,6 +20,7 @@ from homeassistant.exceptions import HomeAssistantError
 from custom_components.ha_govee_led_ble.const import DOMAIN, EFFECT_FAMILY_SCENES, get_profile
 from custom_components.ha_govee_led_ble.control_arbiter import BLEControlArbiter, ControlIntent, async_control_intent
 from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
+from custom_components.ha_govee_led_ble.coordinator_base import EffectRecoveryOutcome, RetainedSceneBody
 from custom_components.ha_govee_led_ble.coordinator_refresh import DEFAULT_REFRESH_REQUEST, RefreshRequest
 from custom_components.ha_govee_led_ble.effect_active_workspace import (
     ActiveEffectWorkspaceRepository,
@@ -150,6 +151,12 @@ class _EffectCoordinator(SimpleNamespace):
     def _authorization_profile(self):
         return self.profile
 
+    def _acquire_connection_lease(self, owner):
+        self._connection_lease_holders.add(owner)
+
+    def _release_connection_lease(self, owner):
+        self._connection_lease_holders.discard(owner)
+
     @property
     def effect_authorization_profile(self):
         return self.profile
@@ -181,6 +188,7 @@ def _coordinator(*, model: str = "H617A", readable: bool = False) -> SimpleNames
         _notification_token=object(),
         _planned_release_generation=0,
         _recovery_invalidation_generation=0,
+        _connection_lease_holders=set(),
         _pre_mode_snapshot=None,
         _physical_ic_count_confirmed=True,
     )
@@ -278,7 +286,11 @@ async def _manager(
         channel_idle_timeout=timing.get("channel_idle_timeout", 300),
     )
     if not strict_recovery:
-        monkeypatch.setattr(manager, "_validate_preview_recovery_target", lambda _state, _compiled: None)
+        monkeypatch.setattr(
+            manager,
+            "_validate_preview_recovery_target",
+            lambda _state, _compiled, **_kwargs: None,
+        )
     entry = SimpleNamespace(
         entry_id="entry-a",
         domain=DOMAIN,
@@ -2875,7 +2887,144 @@ async def test_completed_static_previews_share_one_recovery_epoch_and_restore_on
     coordinator.async_restore_effect_control_state.assert_awaited_once_with(
         replace(baseline, video_restore_controls=()),
         overwritten_diy_code=None,
+        require_complete_scene_body=True,
     )
+    await manager.async_shutdown()
+
+
+async def test_selector_confirmed_scene_recovery_clears_workspace_and_records_evidence_gap(hass, monkeypatch):
+    from custom_components.ha_govee_led_ble.effect_active_workspace import ActiveEffectWorkspace
+    from custom_components.ha_govee_led_ble.effect_domain import Origin
+
+    coordinator = _coordinator(readable=True)
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    owner = object()
+    session_id = _open(manager, owner, [])
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:01Z",
+        item=_item("Preview"),
+    )
+    await manager.async_wait_idle("entry-a")
+    worker = manager._devices["entry-a"]
+    assert worker.recovery is not None
+    workspace = ActiveEffectWorkspace(
+        config_entry_id="entry-a",
+        model=coordinator.model,
+        selector_label="Original",
+        content=_item("Original").content,
+        origin=Origin(),
+        observable_signature="scene-code:321",
+        updated_at="2026-08-17T00:00:00Z",
+        generation=1,
+        confidence=ObservationConfidence.ACTIVATION_MATCH,
+    )
+    retained = RetainedSceneBody(
+        selector=321,
+        scene_key="original",
+        scene_id=1,
+        effect_id=2,
+        canonical_body=b"body",
+        speed_index=None,
+        authored_palette=False,
+        packets=(b"upload", b"activation"),
+        subscription=coordinator._notification_token,
+        profile_generation=coordinator._profile_generation,
+        route_signature=(
+            coordinator.profile.command_grammar,
+            coordinator.profile.effect_grammar,
+            coordinator.profile.selector_only_scene_bits,
+            None,
+        ),
+        physical_ic_count=coordinator.profile.physical_ic_count,
+        rgbic_scene_v0=coordinator.profile.rgbic_scene_v0,
+    )
+    worker.recovery = replace(
+        worker.recovery,
+        workspace=workspace,
+        retained_scene_body=retained,
+    )
+    assert manager._active_workspaces is not None
+    manager._active_workspaces.set(workspace)
+
+    async def legacy_restore(*_args, **_kwargs):
+        raise AssertionError("typed recovery outcome should be used")
+
+    coordinator.async_restore_effect_control_state = legacy_restore
+    coordinator.async_restore_effect_control_state_outcome = AsyncMock(
+        return_value=EffectRecoveryOutcome.DELIVERED_SELECTOR_CONFIRMED
+    )
+
+    outcomes = await manager.async_cancel(session_id=session_id, owner=owner, config_entry_id="entry-a")
+
+    assert outcomes[0].outcome is PreviewCancellationOutcome.RESTORED
+    assert manager._active_workspaces.get("entry-a") is None
+    assert any(
+        event["code"] == "preview_recovery_body_unverified"
+        for event in manager._diagnostics.snapshot(config_entry_id="entry-a")["events"]
+    )
+    await manager.async_shutdown()
+
+
+@pytest.mark.parametrize("finish", ["cancel", "close", "supersede", "unload", "shutdown"])
+async def test_subscription_bound_scene_recovery_holds_and_releases_connection_lease(hass, monkeypatch, finish):
+    coordinator = _coordinator(readable=True)
+    baseline = replace(
+        coordinator.capture_effect_control_state.return_value,
+        mode="scene",
+        scene_code=321,
+        effect="Original",
+    )
+    coordinator.capture_effect_control_state.return_value = baseline
+    coordinator.scene_body = RetainedSceneBody(
+        selector=321,
+        scene_key="original",
+        scene_id=1,
+        effect_id=2,
+        canonical_body=b"body",
+        speed_index=None,
+        authored_palette=False,
+        packets=(b"upload", b"activation"),
+        subscription=coordinator._notification_token,
+        profile_generation=coordinator._profile_generation,
+        route_signature=(
+            coordinator.profile.command_grammar,
+            coordinator.profile.effect_grammar,
+            coordinator.profile.selector_only_scene_bits,
+            None,
+        ),
+        physical_ic_count=coordinator.profile.physical_ic_count,
+        rgbic_scene_v0=coordinator.profile.rgbic_scene_v0,
+    )
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    owner = object()
+    session_id = _open(manager, owner, [])
+    await manager.async_queue_snapshot(
+        session_id=session_id,
+        owner=owner,
+        config_entry_id="entry-a",
+        sequence=1,
+        updated_at="2026-08-17T00:00:00Z",
+        item=_item("Preview"),
+    )
+    await manager.async_wait_idle("entry-a")
+    assert coordinator._connection_lease_holders
+
+    if finish == "cancel":
+        await manager.async_cancel(session_id=session_id, owner=owner, config_entry_id="entry-a")
+    elif finish == "close":
+        await manager.async_close_session(session_id, owner)
+    elif finish == "supersede":
+        await manager.async_supersede_device("entry-a")
+    elif finish == "unload":
+        await manager.async_unload_device("entry-a")
+    else:
+        await manager.async_shutdown()
+
+    assert not coordinator._connection_lease_holders
     await manager.async_shutdown()
 
 
@@ -4196,6 +4345,24 @@ def test_preview_rejects_only_recoverable_resident_diy_destination(mode: str) ->
 
     with pytest.raises(EffectRestorationError, match="only recoverable resident"):
         EffectPreviewManager._validate_preview_recovery_target(state, compiled)
+
+
+def test_native_scene_live_rejects_same_selector_without_compiled_effect() -> None:
+    scene = next(entry for entry in SCENE_ENTRIES["H6053"] if entry.name == "Deep sea")
+    selector = scene_selector_code("H6053", scene, profile=get_profile("H6053"))
+
+    with pytest.raises(EffectRestorationError, match="only recoverable resident scene selector"):
+        EffectPreviewManager._validate_preview_recovery_target(
+            PriorControlState(
+                "scene",
+                True,
+                50,
+                (1, 2, 3),
+                scene_code=selector,
+            ),
+            None,
+            target_selector=selector,
+        )
 
 
 @pytest.mark.parametrize("failure", ["changed_active", "authority"])

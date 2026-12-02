@@ -22,7 +22,7 @@ from .const import (
     same_control_profile,
 )
 from .control_arbiter import ControlIntent, async_control_intent
-from .coordinator_base import _CoordinatorBase
+from .coordinator_base import EffectRecoveryOutcome, RetainedSceneBody, _CoordinatorBase
 from .coordinator_modes import ModeTransitionPurpose
 from .coordinator_refresh import (
     STATE_QUERY_TIMEOUT,
@@ -88,8 +88,11 @@ from .native_profile_controls import (
 )
 from .scenes import (
     MODEL_SCENES,
+    SceneEntry,
     canonical_scene_key,
     resolve_scene_code,
+    scene_code_is_ambiguous,
+    scene_for_profile,
     scene_selector_code,
     scene_supported,
 )
@@ -166,18 +169,58 @@ def source_segment_kelvin(state: PriorControlState, profile: ModelProfile) -> tu
             continue
         native = getattr(state, f"{source.key}_kelvin", None)
         legacy = (state.source_static_intents or {}).get(source.key)
+        source_indices = [position - 1 for position in source.segments if position - 1 < len(intents)]
+        if len(source_indices) != len(source.segments):
+            return None
+        if paired_bar:
+            known: list[int] = []
+            for index in source_indices:
+                intent = intents[index]
+                if state.segment_kelvin is None and legacy is not None:
+                    if isinstance(legacy, tuple) and state.segment_colors[index] != legacy:
+                        return None
+                    intent = legacy if type(legacy) is int else 0
+                if intent is not None:
+                    known.append(intent)
+            known_values = {normalize_kelvin(intent, profile) if intent else 0 for intent in known}
+            if len(known_values) > 1:
+                return None
+            if native is not None:
+                bar_intent = normalize_kelvin(native, profile) if native else 0
+                if known_values and known_values != {bar_intent}:
+                    return None
+            elif known_values:
+                bar_intent = next(iter(known_values))
+            elif palette_fallback is not None:
+                bar_intent = (
+                    palette_fallback[source_indices[0]]
+                    if len({state.segment_colors[index] for index in source_indices}) == 1
+                    else 0
+                )
+            elif state.static_rgb_known or source.palette_restore or not profile.supports_color_temperature:
+                bar_intent = 0
+            else:
+                return None
+            if (
+                bar_intent
+                and native is None
+                and any(
+                    not kelvin_rendering_matches(
+                        state.segment_colors[index],
+                        normalize_kelvin(bar_intent, profile),
+                        profile,
+                    )
+                    for index in source_indices
+                )
+            ):
+                return None
+            covered.update(source_indices)
+            for index in source_indices:
+                intents[index] = normalize_kelvin(bar_intent, profile) if bar_intent else 0
+            continue
         source_palette: dict[int, int] | None = None
         if palette_fallback is not None:
-            source_indices = [position - 1 for position in source.segments if position - 1 < len(intents)]
-            if len(source_indices) == len(source.segments):
-                if paired_bar:
-                    bar_colours = {state.segment_colors[index] for index in source_indices}
-                    bar_kelvin = palette_fallback[source_indices[0]] if len(bar_colours) == 1 else 0
-                    if bar_kelvin and any(intents[index] not in (None, bar_kelvin) for index in source_indices):
-                        bar_kelvin = 0
-                    source_palette = dict.fromkeys(source_indices, bar_kelvin)
-                else:
-                    source_palette = {index: palette_fallback[index] for index in source_indices}
+            source_palette = {index: palette_fallback[index] for index in source_indices}
         for position in source.segments:
             index = position - 1
             if index >= len(intents):
@@ -348,6 +391,8 @@ class StaticRecoveryVerification:
     segment_colors: tuple[tuple[int, int, int], ...] | None = None
     segment_brightness: tuple[int, ...] | None = None
     segment_kelvin: tuple[int, ...] | None = None
+    left_bar_kelvin: int | None = None
+    right_bar_kelvin: int | None = None
     rgb_color: tuple[int, int, int] | None = None
     color_temp_kelvin: int | None = None
     independently_observed: bool = False
@@ -401,6 +446,13 @@ class PreparedStaticRecovery:
             raise ValueError("The colour restoration transition changed")
         if self.off_guard is not None:
             self.off_guard()
+
+
+@dataclass(frozen=True, slots=True)
+class _PreparedRetainedSceneRestore:
+    body: RetainedSceneBody
+    scene: SceneEntry
+    packets: tuple[bytes, ...]
 
 
 class _RecoveryMixin(_CoordinatorBase):
@@ -950,7 +1002,15 @@ class _RecoveryMixin(_CoordinatorBase):
         prepared: PreparedStaticRecovery | None = None,
     ) -> bool:
         profile = self.profile
-        target_plan = prepared or self._prepare_static_colour(target)
+        target_plan = (
+            prepared
+            or (
+                self._incomplete_static_recovery
+                if target is self._incomplete_static_exit and self._incomplete_static_recovery is not None
+                else None
+            )
+            or self._prepare_static_colour(target)
+        )
         current_plan = self._prepare_static_colour(current)
         if target_plan is None or current_plan is None:
             return False
@@ -982,14 +1042,21 @@ class _RecoveryMixin(_CoordinatorBase):
             == len(target_verification.segment_colors)
             == len(target_verification.segment_kelvin)
             and all(
-                not (profile.static_palette_recovery and table_rgb_kelvin(expected) == intent)
+                bool(
+                    target_plan.captured.left_bar_kelvin
+                    if index < profile.segment_count // 2
+                    else target_plan.captured.right_bar_kelvin
+                )
+                or not (profile.static_palette_recovery and table_rgb_kelvin(expected) == intent)
                 and intent > 0
                 or actual == expected
-                for actual, expected, intent in zip(
-                    current_verification.segment_colors,
-                    target_verification.segment_colors,
-                    target_verification.segment_kelvin,
-                    strict=True,
+                for index, (actual, expected, intent) in enumerate(
+                    zip(
+                        current_verification.segment_colors,
+                        target_verification.segment_colors,
+                        target_verification.segment_kelvin,
+                        strict=True,
+                    )
                 )
             )
         )
@@ -1295,12 +1362,16 @@ class _RecoveryMixin(_CoordinatorBase):
                 scene = MODEL_SCENES.get(self.model, {}).get(canonical_scene_key(self.model, state.effect))
             else:
                 _scene_name, scene = resolved
-            return (
-                scene is not None
-                and not scene.param
-                and scene_supported(scene, profile)
-                and (not strict or authorization.supports_scenes)
-            )
+            if scene is None or not scene_supported(scene, profile) or (strict and not authorization.supports_scenes):
+                return False
+            try:
+                requires_upload = self._scene_requires_upload(scene, profile=profile)
+            except ValueError:
+                return False
+            if not requires_upload:
+                return True
+            retained = self.scene_body
+            return retained is not None and self._prepare_retained_scene_restore(state, retained) is not None
         if state.mode == "music":
             return (not strict or state.music_mode in authorization.music_modes) and self._prepare_music_restore(
                 state
@@ -1327,15 +1398,166 @@ class _RecoveryMixin(_CoordinatorBase):
             )
         return False
 
+    def _prepare_retained_scene_restore(
+        self,
+        state: PriorControlState,
+        retained: RetainedSceneBody,
+    ) -> _PreparedRetainedSceneRestore | None:
+        from .effect_catalogue import scene_activated_native_diy_selectors
+        from .native_scenes import build_native_scene_packets
+
+        profile = self.profile
+        if (
+            state.mode != "scene"
+            or state.scene_code is None
+            or state.scene_code != retained.selector
+            or retained.subscription is not self._notification_token
+            or retained.profile_generation != self._profile_generation
+            or retained.route_signature
+            != (
+                profile.command_grammar,
+                profile.effect_grammar,
+                profile.selector_only_scene_bits,
+                profile.authored_palette_scene_selector if retained.authored_palette else None,
+            )
+            or retained.physical_ic_count != profile.physical_ic_count
+            or retained.rgbic_scene_v0 != profile.rgbic_scene_v0
+            or not profile.supports_scenes
+            or scene_code_is_ambiguous(self.model, retained.selector, profile=profile)
+        ):
+            return None
+        authorization = self._authorization_profile()
+        if get_profile(self.model).requires_pact_confirmation and not authorization.supports_scenes:
+            return None
+        shared_selectors = set(scene_activated_native_diy_selectors(self.model, profile=profile))
+        if profile.advanced_diy_selector is not None and profile.supports_advanced_effects:
+            shared_selectors.add(profile.advanced_diy_selector)
+        if profile.authored_palette_scene_selector is not None:
+            shared_selectors.add(profile.authored_palette_scene_selector)
+        shared_selectors.update(selector for _name, _subtype, selector in profile.shared_scene_carriers)
+        shared_selectors.update(selector for _name, _subtype, selector in profile.workshop_carriers)
+        if retained.selector in shared_selectors:
+            return None
+        catalogue = MODEL_SCENES.get(self.model, {})
+        scene = catalogue.get(retained.scene_key)
+        if scene is None:
+            scene = next(
+                (
+                    entry
+                    for entry in catalogue.values()
+                    if entry.scene_id == retained.scene_id and entry.effect_id == retained.effect_id
+                ),
+                None,
+            )
+        if (
+            scene is None
+            or scene.scene_id != retained.scene_id
+            or scene.effect_id != retained.effect_id
+            or not scene.param
+            or not scene_supported(scene, profile)
+        ):
+            return None
+        scene = scene_for_profile(scene, profile)
+        try:
+            if (
+                scene_selector_code(
+                    self.model,
+                    scene,
+                    profile=profile,
+                    authored=retained.authored_palette,
+                )
+                != retained.selector
+            ):
+                return None
+            packets = tuple(
+                build_native_scene_packets(
+                    self.model,
+                    scene,
+                    speed_index=retained.speed_index,
+                    canonical_body=retained.canonical_body,
+                    profile=profile,
+                    authored_palette=retained.authored_palette,
+                )
+            )
+        except ValueError:
+            return None
+        if packets != retained.packets:
+            return None
+        return _PreparedRetainedSceneRestore(retained, scene, packets)
+
+    def _scene_requires_upload(
+        self,
+        scene: SceneEntry,
+        *,
+        profile: ModelProfile | None = None,
+    ) -> bool:
+        from .native_scenes import build_native_scene_packets
+
+        effective_profile = self.profile if profile is None else profile
+        return len(build_native_scene_packets(self.model, scene, profile=effective_profile)) > 1
+
+    def _cold_scene_restore_body_missing(self, state: PriorControlState) -> bool:
+        if state.mode != "scene":
+            return False
+        resolved = (
+            resolve_scene_code(
+                self.model,
+                state.scene_code,
+                preferred_key=state.effect,
+                profile=self.profile,
+            )
+            if state.scene_code is not None
+            else None
+        )
+        scene = None if resolved is None else resolved[1]
+        if scene is None and state.effect is not None:
+            scene = MODEL_SCENES.get(self.model, {}).get(canonical_scene_key(self.model, state.effect))
+        if scene is None:
+            return False
+        try:
+            return self._scene_requires_upload(scene)
+        except ValueError:
+            return True
+
     async def async_restore_effect_control_state(
         self,
         state: PriorControlState | PreparedStaticRecovery,
         *,
         overwritten_diy_code: int | None,
+        retained_scene_body: RetainedSceneBody | None = None,
+        require_complete_scene_body: bool = False,
     ) -> bool:
+        outcome = await self.async_restore_effect_control_state_outcome(
+            state,
+            overwritten_diy_code=overwritten_diy_code,
+            retained_scene_body=retained_scene_body,
+            require_complete_scene_body=require_complete_scene_body,
+        )
+        return outcome is EffectRecoveryOutcome.VERIFIED
+
+    async def async_restore_effect_control_state_outcome(
+        self,
+        state: PriorControlState | PreparedStaticRecovery,
+        *,
+        overwritten_diy_code: int | None,
+        retained_scene_body: RetainedSceneBody | None = None,
+        require_complete_scene_body: bool = False,
+    ) -> EffectRecoveryOutcome:
         target = state.state if isinstance(state, PreparedStaticRecovery) else state
         if not video_restore_target_available(self.profile, target):
-            return False
+            return EffectRecoveryOutcome.FAILED
+        prepared_scene: _PreparedRetainedSceneRestore | None = None
+        if target.mode == "scene":
+            if (
+                require_complete_scene_body
+                and retained_scene_body is None
+                and self._cold_scene_restore_body_missing(target)
+            ):
+                return EffectRecoveryOutcome.FAILED
+            if retained_scene_body is not None:
+                prepared_scene = self._prepare_retained_scene_restore(target, retained_scene_body)
+                if prepared_scene is None:
+                    return EffectRecoveryOutcome.FAILED
         intent = self._control_arbiter.current_task_intent or ControlIntent.USER
         async with (
             async_control_intent(self, intent),
@@ -1343,7 +1565,7 @@ class _RecoveryMixin(_CoordinatorBase):
         ):
             transition = self._mode_transition
             if transition is not None and not transition.current():
-                return False
+                return EffectRecoveryOutcome.FAILED
             if target.mode == "colour" and get_profile(self.model).static_identity_fields:
                 await self._as_coordinator.async_prepare_identity_gated_control()
             inherited = transition.static_recovery if transition is not None else None
@@ -1382,15 +1604,24 @@ class _RecoveryMixin(_CoordinatorBase):
                         if not target.is_on:
                             await self.send_command(build_power(False, self.model), state_values={"is_on": False})
                             await self.refresh_state(RefreshRequest(on=False))
-                        return False
+                        return EffectRecoveryOutcome.FAILED
                     attempts = self.control_write_attempts
                     snapshot = self._pre_mode_snapshot
                     restored = False
                     try:
                         restored = await self._async_restore_prior_control_state(
-                            target, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared
+                            target,
+                            overwritten_diy_code=overwritten_diy_code,
+                            prepared_colour=prepared,
+                            prepared_scene=prepared_scene,
                         ) and (transition is None or transition.current())
-                        return restored
+                        if not restored:
+                            return EffectRecoveryOutcome.FAILED
+                        return (
+                            EffectRecoveryOutcome.DELIVERED_SELECTOR_CONFIRMED
+                            if prepared_scene is not None
+                            else EffectRecoveryOutcome.VERIFIED
+                        )
                     finally:
                         if (
                             prepared is not None
@@ -1399,7 +1630,12 @@ class _RecoveryMixin(_CoordinatorBase):
                             and prepared.generation == self._profile_generation
                             and (prepared.subscription is None or prepared.subscription is self._notification_token)
                         ):
-                            self._incomplete_static_exit = None if restored else prepared.state
+                            if restored:
+                                self._incomplete_static_exit = None
+                                self._incomplete_static_recovery = None
+                            else:
+                                self._incomplete_static_exit = prepared.state
+                                self._incomplete_static_recovery = prepared
 
     async def _async_restore_prior_control_state(
         self,
@@ -1407,6 +1643,7 @@ class _RecoveryMixin(_CoordinatorBase):
         *,
         overwritten_diy_code: int | None,
         prepared_colour: PreparedStaticRecovery | None = None,
+        prepared_scene: _PreparedRetainedSceneRestore | None = None,
     ) -> bool:
         if state.mode == "custom" and self.profile.diy_upload_transport == "single":
             return False
@@ -1444,7 +1681,10 @@ class _RecoveryMixin(_CoordinatorBase):
                 write, write_guard=(lambda: prepared_colour.check(self)) if prepared_colour is not None else None
             )
         restored = await self._async_restore_effect_appearance(
-            state, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared_colour
+            state,
+            overwritten_diy_code=overwritten_diy_code,
+            prepared_colour=prepared_colour,
+            prepared_scene=prepared_scene,
         )
         if prepared_colour is not None:
             prepared_colour.check(self)
@@ -1499,13 +1739,20 @@ class _RecoveryMixin(_CoordinatorBase):
         *,
         overwritten_diy_code: int | None,
         prepared_colour: PreparedStaticRecovery | None = None,
+        prepared_scene: _PreparedRetainedSceneRestore | None = None,
     ) -> bool:
         if not state.is_on:
             return await self._async_restore_effect_control_state(
-                state, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared_colour
+                state,
+                overwritten_diy_code=overwritten_diy_code,
+                prepared_colour=prepared_colour,
+                **({"prepared_scene": prepared_scene} if prepared_scene is not None else {}),
             )
         result = await self._async_restore_effect_control_state(
-            state, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared_colour
+            state,
+            overwritten_diy_code=overwritten_diy_code,
+            prepared_colour=prepared_colour,
+            **({"prepared_scene": prepared_scene} if prepared_scene is not None else {}),
         )
         if result and self._pre_mode_snapshot is state:
             self._pre_mode_profile = self.profile
@@ -1517,10 +1764,14 @@ class _RecoveryMixin(_CoordinatorBase):
         *,
         overwritten_diy_code: int | None,
         prepared_colour: PreparedStaticRecovery | None = None,
+        prepared_scene: _PreparedRetainedSceneRestore | None = None,
     ) -> bool:
         if not state.is_on:
             return await self._restore_effect_while_off(
-                state, overwritten_diy_code=overwritten_diy_code, prepared_colour=prepared_colour
+                state,
+                overwritten_diy_code=overwritten_diy_code,
+                prepared_colour=prepared_colour,
+                prepared_scene=prepared_scene,
             )
         if state.mode == "video" and self.profile.supports_video_mode:
             # A legacy snapshot cannot reconstruct values overwritten since it was captured.
@@ -1547,7 +1798,7 @@ class _RecoveryMixin(_CoordinatorBase):
             and (not strictly_authorized or authorization.supports_scenes)
             and (state.effect is not None or state.scene_code is not None)
         ):
-            return await self._restore_scene(state, overwritten_diy_code, complete)
+            return await self._restore_scene(state, overwritten_diy_code, complete, prepared_scene)
         if state.mode == "music" and (not strictly_authorized or state.music_mode in authorization.music_modes):
             return await self._restore_music(state, variant, music_writes, physical_ic_count, complete)
         if (
@@ -1568,6 +1819,7 @@ class _RecoveryMixin(_CoordinatorBase):
         *,
         overwritten_diy_code: int | None,
         prepared_colour: PreparedStaticRecovery | None = None,
+        prepared_scene: _PreparedRetainedSceneRestore | None = None,
     ) -> bool:
         attempts = self.control_write_attempts
         transition = self._mode_transition
@@ -1594,6 +1846,7 @@ class _RecoveryMixin(_CoordinatorBase):
                         replace(state, is_on=True),
                         overwritten_diy_code=overwritten_diy_code,
                         prepared_colour=prepared_colour,
+                        prepared_scene=prepared_scene,
                     )
         except BaseException:
             if self.is_on or self.control_write_attempts != attempts:
@@ -1947,9 +2200,64 @@ class _RecoveryMixin(_CoordinatorBase):
             and complete
         )
 
-    async def _restore_scene(self, state: PriorControlState, overwritten_diy_code: int | None, complete: bool) -> bool:
+    async def _restore_scene(
+        self,
+        state: PriorControlState,
+        overwritten_diy_code: int | None,
+        complete: bool,
+        prepared_retained: _PreparedRetainedSceneRestore | None = None,
+    ) -> bool:
         from .effect_catalogue import scene_activated_native_diy_selectors
         from .generated_protocol_adapter import build_scene_activation
+
+        if prepared_retained is not None:
+            retained = prepared_retained.body
+
+            def retained_guard() -> None:
+                if self._prepare_retained_scene_restore(state, retained) is None:
+                    raise ValueError("Retained scene recovery authority changed; refresh and retry")
+
+            cleared = False
+
+            def retained_packet_guard(_index: int) -> None:
+                nonlocal cleared
+                if not cleared:
+                    retained_guard()
+                    self._clear_retained_scene_body()
+                    cleared = True
+
+            await self.send_command(build_power(True, self.model), write_guard=retained_guard)
+            if self._recovery_brightness_known(state):
+                await self.send_command(
+                    build_brightness(state.brightness_pct, self.model),
+                    write_guard=retained_guard,
+                )
+            require_ack = self.profile.requires_scene_upload_ack
+            await self.async_write_effect_sequence(
+                prepared_retained.packets,
+                intent=ControlIntent.APPLY,
+                write_guard=retained_guard,
+                packet_write_guard=retained_packet_guard,
+                require_upload_ack=require_ack,
+                upload_ack_index=len(prepared_retained.packets) - 2 if require_ack else None,
+            )
+            restored = (
+                await self.refresh_state(
+                    RefreshRequest(
+                        on=True,
+                        brightness=state.brightness_pct if self._recovery_brightness_known(state) else None,
+                        scene_code=retained.selector,
+                    )
+                )
+                is True
+                and self.is_on
+                and self.color_mode is ParsedMode.SCENE
+                and self._scene_code == retained.selector
+                and complete
+            )
+            if restored and self._notification_token is retained.subscription:
+                self._retained_scene_body = retained
+            return restored
 
         native_selectors = set(scene_activated_native_diy_selectors(self.model, profile=self.profile))
         if self.profile.supports_advanced_effects and self.profile.advanced_diy_selector is not None:
@@ -1996,6 +2304,10 @@ class _RecoveryMixin(_CoordinatorBase):
             scene = candidate
         else:
             return False
+        try:
+            requires_upload = self._scene_requires_upload(scene)
+        except ValueError:
+            return False
         selector = scene_selector_code(self.model, scene, profile=self.profile)
         await self.send_command(build_power(True, self.model))
         if self._recovery_brightness_known(state):
@@ -2011,7 +2323,7 @@ class _RecoveryMixin(_CoordinatorBase):
                 )
             )
             is True
-            and not scene.param
+            and not requires_upload
             and complete
         )
 
@@ -2168,6 +2480,16 @@ class _RecoveryMixin(_CoordinatorBase):
         if state.mode != "colour":
             return None
         captured = state
+        if (
+            state is self._incomplete_static_exit
+            and self._incomplete_static_recovery is not None
+            and self._incomplete_static_recovery.state is state
+        ):
+            captured = replace(
+                captured,
+                left_bar_kelvin=self._incomplete_static_recovery.captured.left_bar_kelvin,
+                right_bar_kelvin=self._incomplete_static_recovery.captured.right_bar_kelvin,
+            )
         if self.profile.projector_grammar is not None:
             if state.projector_appearance is None:
                 return None
@@ -2361,6 +2683,8 @@ class _RecoveryMixin(_CoordinatorBase):
                     right_intents = set(target_intents[half:])
                     if len(right_intents) == 1:
                         right = next(iter(right_intents))
+                if left is None or right is None:
+                    return None
             left = normalize_kelvin(left, self.profile) if left else left
             right = normalize_kelvin(right, self.profile) if right else right
         if bar_restore:
@@ -2493,6 +2817,8 @@ class _RecoveryMixin(_CoordinatorBase):
                 segment_colors=state.segment_colors,
                 segment_brightness=state.segment_brightness,
                 segment_kelvin=target_intents,
+                left_bar_kelvin=captured.left_bar_kelvin,
+                right_bar_kelvin=captured.right_bar_kelvin,
                 independently_observed=state.static_colour_observed
                 and (
                     not self.profile.supports_segment_brightness
@@ -2570,7 +2896,13 @@ class _RecoveryMixin(_CoordinatorBase):
                             self._as_coordinator,
                             index,
                             actual,
-                            expected
+                            intent
+                            if (
+                                verification.left_bar_kelvin
+                                if index < self.profile.segment_count // 2
+                                else verification.right_bar_kelvin
+                            )
+                            else expected
                             if self.profile.static_palette_recovery and table_rgb_kelvin(expected) == intent
                             else intent or expected,
                         )

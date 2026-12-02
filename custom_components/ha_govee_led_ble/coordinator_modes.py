@@ -1,7 +1,7 @@
 """Active-mode derivation and mode-switching for the Govee BLE coordinator."""
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
@@ -11,7 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .const import DOMAIN, NATIVE_ZONE_CONTROLS, ModelProfile, ReadDomain, same_control_profile
 from .control_arbiter import ControlIntent, async_control_intent
-from .coordinator_base import _CoordinatorBase, async_prepare_effect_profile
+from .coordinator_base import RetainedSceneBody, SceneRouteSignature, _CoordinatorBase, async_prepare_effect_profile
 from .coordinator_refresh import RefreshRequest
 from .coordinator_sources import has_segmented_sources, native_source_fields, source_kelvin_hint_fields
 from .coordinator_status import ParsedMode
@@ -90,6 +90,83 @@ class _ModeTransition:
             raise ModeTransitionSupersededError("The observed device state changed during the mode transition")
 
 
+@dataclass(frozen=True, slots=True)
+class SceneVerificationEvidence:
+    client: object | None
+    subscription: object | None
+    profile_generation: int
+    authorization_generation: int
+    field_revisions: Mapping[str, int]
+
+    @classmethod
+    def capture(cls, coordinator: _CoordinatorBase) -> SceneVerificationEvidence:
+        field_revisions = getattr(coordinator, "_field_revisions", {})
+        return cls(
+            getattr(coordinator, "_client", None),
+            getattr(coordinator, "_notification_token", None),
+            getattr(coordinator, "_profile_generation", 0),
+            getattr(coordinator, "_authorization_generation", 0),
+            {field: field_revisions.get(field, 0) for field in ("color_mode", "scene_code")},
+        )
+
+    def require_current(self, coordinator: _CoordinatorBase) -> None:
+        if (
+            getattr(coordinator, "_client", None) is not self.client
+            or getattr(coordinator, "_notification_token", None) is not self.subscription
+            or getattr(coordinator, "_profile_generation", 0) != self.profile_generation
+            or getattr(coordinator, "_authorization_generation", 0) != self.authorization_generation
+        ):
+            raise ValueError("Scene verification authority changed during upload replay")
+
+    def fresh_scene_contradiction(self, coordinator: _CoordinatorBase, selector: int) -> bool:
+        if (
+            getattr(coordinator, "_client", None) is not self.client
+            or getattr(coordinator, "_notification_token", None) is not self.subscription
+            or getattr(coordinator, "_profile_generation", 0) != self.profile_generation
+            or getattr(coordinator, "_authorization_generation", 0) != self.authorization_generation
+        ):
+            return False
+        actual = {
+            "color_mode": ParsedMode.SCENE,
+            "scene_code": selector,
+        }
+        return any(
+            getattr(coordinator, "_field_revisions", {}).get(field, 0) > baseline
+            and getattr(coordinator, field if field != "scene_code" else "_scene_code", None) != expected
+            for field, baseline in self.field_revisions.items()
+            for expected in (actual[field],)
+        )
+
+
+def scene_verification_retry_packets(
+    coordinator: _CoordinatorBase,
+    *,
+    observed: bool | None,
+    selector: int,
+    upload_packets: Sequence[bytes],
+    activation_packet: bytes,
+    upload_transport: str,
+    selector_kind: str,
+    upload_acknowledged: bool,
+    catalogue_scene: bool,
+    verification_evidence: SceneVerificationEvidence | None = None,
+) -> tuple[bytes, ...]:
+    if observed is not False:
+        return ()
+    if not upload_packets or upload_acknowledged:
+        return (activation_packet,)
+    if (
+        verification_evidence is not None
+        and verification_evidence.fresh_scene_contradiction(coordinator, selector)
+        and coordinator.profile.scene_retry_uploads_on_mismatch
+        and catalogue_scene
+        and selector_kind == "scene"
+        and upload_transport == "a3"
+    ):
+        return (*upload_packets, activation_packet)
+    return ()
+
+
 class _ActiveModeMixin(_CoordinatorBase):
     """Derives the coarse operating mode and routes music-mode entry/exit."""
 
@@ -116,9 +193,11 @@ class _ActiveModeMixin(_CoordinatorBase):
         self._observed_power_profile_generation = -1
         self._source_power_observation_generation: dict[str, tuple[int, int]] = {}
         self._scene_code = None
+        self._retained_scene_body = None
         self._pre_mode_snapshot: PriorControlState | None = None
         self._static_history_invalidated = False
         self._incomplete_static_exit: PriorControlState | None = None
+        self._incomplete_static_recovery: PreparedStaticRecovery | None = None
         self._pre_mode_profile: ModelProfile | None = None
         self._pre_mode_needs_qualification = False
         self._mode_transition: _ModeTransition | None = None
@@ -156,6 +235,7 @@ class _ActiveModeMixin(_CoordinatorBase):
         if keep_incomplete_exit and self._incomplete_static_exit is not None:
             return
         self._incomplete_static_exit = None
+        self._incomplete_static_recovery = None
         self._pre_mode_profile = None
         self._pre_mode_needs_qualification = False
 
@@ -221,6 +301,22 @@ class _ActiveModeMixin(_CoordinatorBase):
         if self._music_body is not None and self._music_body[0] == self.music_mode:
             return self._music_body[1]
         return None
+
+    @property
+    def scene_body(self) -> RetainedSceneBody | None:
+        retained = self._retained_scene_body
+        if (
+            retained is not None
+            and self.color_mode is ParsedMode.SCENE
+            and self._scene_code == retained.selector
+            and self._notification_token is retained.subscription
+            and self._profile_generation == retained.profile_generation
+        ):
+            return retained
+        return None
+
+    def _clear_retained_scene_body(self) -> None:
+        self._retained_scene_body = None
 
     @property
     def music_palette(self) -> tuple[tuple[int, int, int], ...] | None:
@@ -447,7 +543,7 @@ class _ActiveModeMixin(_CoordinatorBase):
         from .effect_compiler import require_native_scenes
         from .effect_domain import BuiltinScene, EffectContent
         from .layered_scene import CatalogueRef
-        from .native_scenes import native_scene_uses_geometry
+        from .native_scenes import native_scene_upload_route, native_scene_uses_geometry, resolve_native_scene_body
 
         if scene_entry is None:
             scene_name = canonical_scene_key(self.model, scene_name)
@@ -456,6 +552,7 @@ class _ActiveModeMixin(_CoordinatorBase):
             scene = scene_entry
         if scene is None:
             raise ValueError(f"unknown native scene {scene_name!r}")
+        scene_name = canonical_scene_key(self.model, scene_name)
         template = CatalogueRef(self.model, scene.scene_id, scene.effect_id)
         content: EffectContent
         if authored_palette:
@@ -513,6 +610,20 @@ class _ActiveModeMixin(_CoordinatorBase):
             authored_palette=authored_palette,
         )
         upload_count = len(packets) - 1
+        upload_packets = tuple(packets[-upload_count - 1 : -1]) if upload_count else ()
+        native_upload_route = native_scene_upload_route(scene, profile)
+        resolved_body, resolved_speed = resolve_native_scene_body(
+            scene,
+            speed_index=speed_index,
+            canonical_body=canonical_body,
+            target=self.model,
+        )
+        scene_route: SceneRouteSignature = (
+            profile.command_grammar,
+            profile.effect_grammar,
+            profile.selector_only_scene_bits,
+            profile.authored_palette_scene_selector if authored_palette else None,
+        )
         async with self.async_mode_transition(purpose=ModeTransitionPurpose.SELECTION) as transition:
             power_in_sequence = False
             if not self.is_on:
@@ -541,6 +652,14 @@ class _ActiveModeMixin(_CoordinatorBase):
                     origin_cleared = True
                     on_write()
 
+            cleared = False
+
+            def packet_guard(index: int) -> None:
+                nonlocal cleared
+                if not cleared and index == 0:
+                    self._clear_retained_scene_body()
+                    cleared = True
+
             await self.async_write_effect_sequence(
                 packets,
                 intent=intent,
@@ -549,16 +668,47 @@ class _ActiveModeMixin(_CoordinatorBase):
                 write_guard=qualified,
                 require_upload_ack=require_ack,
                 upload_ack_index=upload_count - 1 + int(power_in_sequence) if require_ack else None,
+                packet_write_guard=packet_guard,
                 packet_on_write=packet_written if on_write is not None else None,
             )
             qualified()
             if power_in_sequence:
                 self.is_on = True
             if verify and self.profile.supports_color_mode_readback:
+                verification_evidence = SceneVerificationEvidence.capture(self)
                 observed = await self.async_observe_effect({"scene_code": selector})
                 if observed is False:
-                    await self.send_command(packets[-1], write_guard=qualified)
-                    observed = await self.async_observe_effect({"scene_code": selector})
+                    retry_packets = scene_verification_retry_packets(
+                        self,
+                        observed=observed,
+                        selector=selector,
+                        upload_packets=upload_packets,
+                        activation_packet=packets[-1],
+                        upload_transport=native_upload_route[0] if native_upload_route is not None else "a3",
+                        selector_kind="scene",
+                        upload_acknowledged=require_ack,
+                        catalogue_scene=True,
+                        verification_evidence=verification_evidence,
+                    )
+                    if len(retry_packets) == 1:
+                        await self.send_command(retry_packets[0], write_guard=qualified)
+                    elif retry_packets:
+
+                        def replay_guard() -> None:
+                            qualified()
+                            verification_evidence.require_current(self)
+
+                        await self.async_write_effect_sequence(
+                            retry_packets,
+                            intent=intent,
+                            write_guard=replay_guard,
+                            retry_allowed=lambda: False,
+                            packet_write_guard=lambda _index: replay_guard(),
+                        )
+                    if retry_packets:
+                        reobserved = await self.async_observe_effect({"scene_code": selector})
+                        if reobserved is True:
+                            observed = True
                 if observed is False:
                     raise RuntimeError(f"Failed to confirm scene {scene_name!r}")
             transition.require_current()
@@ -573,6 +723,27 @@ class _ActiveModeMixin(_CoordinatorBase):
             self._scene_code = selector
             self.diy_code = None
             self.music_mode = self.video_mode = "off"
+            if (
+                intent is not ControlIntent.PREVIEW
+                and upload_count
+                and self._notification_token is not None
+                and scene.param
+            ):
+                self._retained_scene_body = RetainedSceneBody(
+                    selector=selector,
+                    scene_key=scene_name,
+                    scene_id=scene.scene_id,
+                    effect_id=scene.effect_id,
+                    canonical_body=resolved_body,
+                    speed_index=resolved_speed,
+                    authored_palette=authored_palette,
+                    packets=tuple(packets[-upload_count - 1 :]),
+                    subscription=self._notification_token,
+                    profile_generation=self._profile_generation,
+                    route_signature=scene_route,
+                    physical_ic_count=profile.physical_ic_count,
+                    rgbic_scene_v0=profile.rgbic_scene_v0,
+                )
             self.async_set_updated_data(self.data or {})
 
     def _capture_static_state(self) -> PriorControlState:
@@ -587,6 +758,7 @@ class _ActiveModeMixin(_CoordinatorBase):
             ModeTransitionPurpose.PREVIEW,
         ):
             self._discard_static_baseline()
+        self._clear_retained_scene_body()
         self.color_mode = ParsedMode.COLOUR
         self._scene_code = None
         self.effect = None
@@ -730,6 +902,7 @@ class _ActiveModeMixin(_CoordinatorBase):
                     packet_state_values=states,
                     write_guard=guard,
                     writer=writer,
+                    packet_write_guard=lambda _index: setattr(self, "_retained_scene_body", None),
                     **sequence_options,
                     packet_on_write=commit,
                 )

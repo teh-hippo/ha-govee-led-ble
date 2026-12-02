@@ -4,6 +4,8 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, AbstractContextManager, contextmanager
+from dataclasses import dataclass
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any, cast
 
 from bleak import BleakClient
@@ -32,6 +34,32 @@ if TYPE_CHECKING:
     from .native_profile_controls import ProfileWriter
     from .projector import ProjectorAppearance
     from .reply_pacing import ReplyGate
+
+
+type SceneRouteSignature = tuple[str | None, str | None, int | None, int | None]
+
+
+@dataclass(frozen=True, slots=True)
+class RetainedSceneBody:
+    selector: int
+    scene_key: str
+    scene_id: int
+    effect_id: int
+    canonical_body: bytes
+    speed_index: int | None
+    authored_palette: bool
+    packets: tuple[bytes, ...]
+    subscription: object
+    profile_generation: int
+    route_signature: SceneRouteSignature
+    physical_ic_count: int | None
+    rgbic_scene_v0: bool | None
+
+
+class EffectRecoveryOutcome(StrEnum):
+    VERIFIED = "verified"
+    DELIVERED_SELECTOR_CONFIRMED = "delivered_selector_confirmed"
+    FAILED = "failed"
 
 
 @contextmanager
@@ -137,6 +165,7 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
     blank_screen_duration_seconds: int | None
     diy_code: int | None
     diy_companion: int | None
+    _scene_code: int | None
     power_on_open_flag: int | None
     color_mode: ParsedMode | None
     _observed_color_mode: ParsedMode | None
@@ -176,8 +205,10 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
     _pre_mode_snapshot: PriorControlState | None
     _static_history_invalidated: bool
     _incomplete_static_exit: PriorControlState | None
+    _incomplete_static_recovery: PreparedStaticRecovery | None
     _pre_mode_profile: ModelProfile | None
     _pre_mode_needs_qualification: bool
+    _retained_scene_body: RetainedSceneBody | None
     segment_colors: list[tuple[int, int, int]]
     segment_brightness: list[int]
     segment_brightness_readable: bool
@@ -261,11 +292,26 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
         def capture_effect_control_state(self) -> PriorControlState: ...
 
         async def async_restore_effect_control_state(
-            self, state: PriorControlState | PreparedStaticRecovery, *, overwritten_diy_code: int | None
+            self,
+            state: PriorControlState | PreparedStaticRecovery,
+            *,
+            overwritten_diy_code: int | None,
+            retained_scene_body: RetainedSceneBody | None = None,
+            require_complete_scene_body: bool = False,
         ) -> bool: ...
+
+        async def async_restore_effect_control_state_outcome(
+            self,
+            state: PriorControlState | PreparedStaticRecovery,
+            *,
+            overwritten_diy_code: int | None,
+            retained_scene_body: RetainedSceneBody | None = None,
+            require_complete_scene_body: bool = False,
+        ) -> EffectRecoveryOutcome: ...
 
         def require_static_baseline(self) -> PriorControlState: ...
         def _discard_static_baseline(self, *, keep_incomplete_exit: bool = False, restored: bool = False) -> None: ...
+        def _clear_retained_scene_body(self) -> None: ...
         def _static_history_profile_current(self, *, require_identity: bool = True) -> bool: ...
         def _recovery_brightness_supported(self) -> bool: ...
         def _prepare_static_colour(self, state: PriorControlState) -> PreparedStaticRecovery | None: ...
@@ -281,6 +327,8 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
         def effect_authorization_profile(self) -> ModelProfile: ...
 
         def _renew_foreground_lease(self) -> None: ...
+        def _acquire_connection_lease(self, owner: object) -> None: ...
+        def _release_connection_lease(self, owner: object) -> None: ...
 
         async def _disconnect_locked(self, *, clear_cache: bool = False, planned_release: bool = False) -> None: ...
 
@@ -492,6 +540,9 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
 
         @property
         def music_body(self) -> bytes | None: ...
+
+        @property
+        def scene_body(self) -> RetainedSceneBody | None: ...
 
         @property
         def scene_name_set(self) -> frozenset[str]: ...

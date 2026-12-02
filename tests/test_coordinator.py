@@ -162,6 +162,47 @@ def test_h6199_retains_default_idle_release_and_polling(h6199):
     assert call_later.call_args.args[1] == 15
 
 
+async def test_idle_release_waits_for_connection_lease(coord):
+    coord._client = MagicMock(is_connected=True)
+    coord._disconnect_locked = AsyncMock()
+    owner = object()
+    coord._acquire_connection_lease(owner)
+    generation = coord._disconnect_generation
+
+    await coord._async_disconnect_on_timeout(generation)
+    coord._disconnect_locked.assert_not_awaited()
+
+    with patch.object(coord, "_reset_disconnect_timer") as reset:
+        coord._release_connection_lease(owner)
+    reset.assert_called_once_with()
+
+    await coord._async_disconnect_on_timeout(coord._disconnect_generation)
+    coord._disconnect_locked.assert_awaited_once_with(planned_release=True)
+
+
+def test_reconnect_ignores_live_lease_from_ended_subscription(coord):
+    old_client = MagicMock(is_connected=True)
+    old_token = object()
+    owner = object()
+    coord._client = old_client
+    coord._notification_token = old_token
+    coord._acquire_connection_lease(owner)
+    assert owner in coord._connection_lease_holders
+
+    coord._clear_client_state(old_client)
+    assert owner not in coord._connection_lease_holders
+
+    coord._client = replacement = MagicMock(is_connected=True)
+    coord._notification_token = object()
+    with patch(f"{M}.async_call_later") as call_later:
+        coord._reset_disconnect_timer()
+
+    assert replacement.is_connected
+    call_later.assert_called_once()
+    coord._release_connection_lease(owner)
+    call_later.assert_called_once()
+
+
 @pytest.fixture
 def h6125(hass):
     return GoveeBLECoordinator(

@@ -803,6 +803,7 @@ class ModelProfile:
     diy_requires_upload_ack: bool = False
     scene_requires_upload_ack: bool | None = None
     effect_retry_after_upload: bool = True
+    scene_retry_uploads_on_mismatch: bool = False
     packet_write_delay: float = 0.0
     boolean_controls: frozenset[str] = frozenset()
     local_sound_options: tuple[str, ...] = ()
@@ -1982,6 +1983,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         shared_scene_carriers=(("rgb", 1, 199), ("rgbic_v1", 2, 401)),
         diy_upload_transport="a3",
         effect_retry_after_upload=False,
+        scene_retry_uploads_on_mismatch=True,
         packet_write_delay=0.1,
         effect_readback="diy_code_only",
         boolean_controls=frozenset({"left_bar_enabled", "right_bar_enabled"}),
