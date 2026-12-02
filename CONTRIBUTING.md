@@ -2,8 +2,10 @@
 
 ## Requesting support or suggesting fixes
 
-Use one issue per exact SKU for support requests, implementation and owner verification.
-Include the SKU in its title and description; point `confirmation_issue` and the README Experimental link there.
+Use one issue per exact SKU for support requests, bug reports, implementation and owner verification.
+Open separate issues for multiple models even when symptoms appear related; omit a SKU only for model-independent integration bugs.
+Use a [model support request](.github/ISSUE_TEMPLATE/model-support.md) for unregistered SKUs, keep Experimental qualification results and failures on that model's linked support request (cross-linking any separate bug report from it), and use a [bug report](.github/ISSUE_TEMPLATE/bug-report.md) for Supported models or model-independent bugs.
+Include the SKU in the title and description; point `confirmation_issue` and the README Experimental link to the model's support request.
 Name affected models in issue and PR descriptions.
 
 When consolidating existing threads, retain active owner discussion; otherwise prefer the original request.

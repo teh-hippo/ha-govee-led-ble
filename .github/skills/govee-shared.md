@@ -28,7 +28,8 @@ Do not interchange authorities.
 Generated protocol output remains derivative of fresh Kaitai input, and speculation is not authority.
 Wire structure, software reachability, acknowledgement, physical acceptance and readback are distinct claims.
 
-Resolve the effective profile for the target revision, or every distinct revision partition in whole-device work (unresolved bootstrap, original controller, and each Pact, hardware, firmware or configured-identity branch that changes capabilities, grammar, acknowledgement or readback).
+For model-specific work, resolve the effective profile for the target revision, or every distinct revision partition in whole-device work (unresolved bootstrap, original controller, and each Pact, hardware, firmware or configured-identity branch that changes capabilities, grammar, acknowledgement or readback).
+For model-independent shared-core issues (for example config flow, discovery or Effect Studio UI failures), trace the failing public entry point directly instead of resolving a model profile.
 Derive the relevant route plan from active declarations and callers, and judge each partition against its declared identity-qualification tier rather than assuming stricter tiers apply everywhere.
 For a whole-device audit, enumerate offered or gated capabilities; otherwise trace the reported case and one representative of each materially distinct route class.
 Route classes differ when their public entry, profile predicates, grammar or codec, prerequisite, scope or recovery semantics differ.
