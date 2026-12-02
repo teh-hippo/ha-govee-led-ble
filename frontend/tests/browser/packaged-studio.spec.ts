@@ -13,19 +13,40 @@ const manifest = JSON.parse(await readFile(resolve(assets, "manifest.json"), "ut
   asset_version: number;
 };
 
-test("packaged bootstrap and lazy chunks avoid class static blocks unsupported by Safari 15", async () => {
-  for (const filename of [manifest.bootstrap, ...manifest.chunks]) {
-    const source = await readFile(resolve(assets, filename), "utf8");
-    const blocks: number[] = [];
-    new Visitor({ StaticBlock(node) { blocks.push(node.start); } }).visit(parseAst(source));
-    expect(blocks, filename).toEqual([]);
-  }
+test("packaged bootstrap is a single Safari 15-compatible bundle", async () => {
+  expect(manifest.chunks).toEqual([]);
+  const source = await readFile(resolve(assets, manifest.bootstrap), "utf8");
+  const blocks: number[] = [];
+  const imports: number[] = [];
+  const moduleReferences: number[] = [];
+  new Visitor({
+    StaticBlock(node) { blocks.push(node.start); },
+    ImportExpression(node) { imports.push(node.start); },
+    ImportDeclaration(node) { moduleReferences.push(node.start); },
+    ExportAllDeclaration(node) { moduleReferences.push(node.start); },
+    ExportNamedDeclaration(node) {
+      if (node.source) moduleReferences.push(node.start);
+    },
+  }).visit(parseAst(source));
+  expect(blocks, manifest.bootstrap).toEqual([]);
+  expect(imports, manifest.bootstrap).toEqual([]);
+  expect(moduleReferences, manifest.bootstrap).toEqual([]);
 });
 
 for (const legacyCss of [false, true]) {
   test(`packaged Studio loads and edits Canvas with ${legacyCss ? "fallback" : "modern"} CSS`, async ({ page }) => {
     const errors: string[] = [];
+    const scriptRequests: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
+    page.on("request", request => {
+      const url = new URL(request.url());
+      if (
+        url.pathname.startsWith("/packaged-studio/") &&
+        url.pathname.endsWith(".js")
+      ) {
+        scriptRequests.push(url.pathname);
+      }
+    });
     await page.setViewportSize({ width: 375, height: 667 });
     await page.route("**/packaged-studio/**", async route => {
       const filename = basename(new URL(route.request().url()).pathname);
@@ -55,26 +76,67 @@ for (const legacyCss of [false, true]) {
       localStorage.setItem("ha_govee_led_ble/effect_studio/live_apply", "false");
       const modulePath = `/packaged-studio/editor-loader.js?asset_version=${assetVersion}`;
       await import(modulePath);
-      const device = contracts.responses.devices.find((item: { model: string }) => item.model === "H617A");
+      for (const name of [
+        "govee-advanced-effect-editor",
+        "govee-custom-effect-browser",
+        "govee-custom-effect-editor",
+        "govee-info-control",
+        "govee-music-profile-editor",
+        "govee-painted-segment-editor",
+        "govee-scene-browser",
+        "govee-single-colour-field",
+        "govee-slider-control",
+        "govee-video-profile-editor",
+      ]) {
+        if (!customElements.get(name)) {
+          throw new Error(`Effect Studio control ${name} was not registered by the bootstrap`);
+        }
+      }
+      const firstDevice = contracts.responses.devices.find((item: { model: string }) => item.model === "H617A");
+      const secondDevice = {
+        ...firstDevice,
+        config_entry_id: `${firstDevice.config_entry_id}-second`,
+        display_name: "Second test light",
+        light_entity_id: `${firstDevice.light_entity_id}_second`,
+      };
+      const devices = [firstDevice, secondDevice];
       const userState = {
-        owner_id: "test-owner", recent_colours: [], selected_config_entry_id: device.config_entry_id,
+        owner_id: "test-owner", recent_colours: [], selected_config_entry_id: firstDevice.config_entry_id,
         navigation: { section: "custom", custom_category: "single-layer", auto_save: false },
       };
       const responses: Record<string, unknown> = {
         info: contracts.responses.editor_info,
-        devices: { devices: [device] },
-        device: { device },
+        devices: { devices },
         "library/list": { generation: 0, items: [] },
         "custom/catalogue": { catalogue: contracts.responses.custom_catalogue },
         "user_state/get": { user_state: userState },
-        "user_state/update": { user_state: userState },
         "preview/cancel": { cancelled: true, devices: [] },
       };
       const panel = document.createElement("ha-govee-led-ble-editor") as GoveeLedEffectStudio;
+      const sceneRequests: string[] = [];
       panel.hass = {
         user: { is_admin: true },
         async callWS<T>(message: Record<string, unknown>): Promise<T> {
           const type = String(message.type).replace("ha_govee_led_ble/editor/", "");
+          if (type === "device") {
+            const selected = devices.find(device => device.config_entry_id === message.config_entry_id);
+            if (!selected) throw new Error(`Unknown test device ${String(message.config_entry_id)}`);
+            return { device: selected } as T;
+          }
+          if (type === "scene/catalogue/list") {
+            const configEntryId = String(message.config_entry_id);
+            sceneRequests.push(configEntryId);
+            panel.dataset.sceneRequests = JSON.stringify(sceneRequests);
+            return { catalogue: contracts.responses.scene_catalogues.H617A } as T;
+          }
+          if (type === "user_state/update") {
+            return {
+              user_state: {
+                ...userState,
+                selected_config_entry_id: String(message.config_entry_id ?? userState.selected_config_entry_id),
+              },
+            } as T;
+          }
           if (!(type in responses)) throw new Error(`Unexpected WebSocket call: ${type}`);
           return structuredClone(responses[type]) as T;
         },
@@ -90,6 +152,28 @@ for (const legacyCss of [false, true]) {
       return ["--studio-blue-soft", "--studio-switch-track-off", "--studio-switch-track-on", "--studio-switch-thumb-off"]
         .every(token => CSS.supports("color", style.getPropertyValue(token).trim()));
     })).toBe(true);
+    await expect.poll(async () => panel.getAttribute("data-scene-requests")).toBeNull();
+    await panel.getByRole("button", { name: "Scenes", exact: true }).tap();
+    await expect(panel.getByRole("button", { name: "Sunrise", exact: true })).toBeVisible();
+    await expect.poll(async () =>
+      JSON.parse((await panel.getAttribute("data-scene-requests")) ?? "[]").length
+    ).toBe(1);
+    await panel.getByRole("button", { name: "Canvas", exact: true }).tap();
+    const sceneRequests = JSON.parse((await panel.getAttribute("data-scene-requests")) ?? "[]") as string[];
+    const secondDevice = await panel.getByRole("combobox", { name: "Light" })
+      .locator("option")
+      .nth(1)
+      .getAttribute("value");
+    if (!secondDevice) throw new Error("Second packaged Studio device was not available");
+    await panel.getByRole("combobox", { name: "Light" }).selectOption(secondDevice);
+    await expect.poll(async () =>
+      JSON.parse((await panel.getAttribute("data-scene-requests")) ?? "[]")
+    ).toEqual(sceneRequests);
+    await panel.getByRole("button", { name: "Scenes", exact: true }).tap();
+    await expect(panel.getByRole("button", { name: "Sunrise", exact: true })).toBeVisible();
+    await expect.poll(async () =>
+      JSON.parse((await panel.getAttribute("data-scene-requests")) ?? "[]")
+    ).toEqual([...sceneRequests, secondDevice]);
     await panel.getByRole("button", { name: "Canvas", exact: true }).tap();
     await panel.getByRole("button", { name: "New", exact: true }).tap();
     await expect(panel.locator("govee-painted-segment-editor button")).toHaveCount(15);
@@ -100,6 +184,9 @@ for (const legacyCss of [false, true]) {
     await expect(panel.getByRole("button", { name: /^Segment \d+, #000000$/ })).toHaveCount(15);
     await expect(panel.locator("govee-painted-segment-editor button").first()).toHaveCSS("border-top-style", "solid");
     expect(await panel.locator(".editor-surface").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    expect(scriptRequests.sort()).toEqual(
+      ["/packaged-studio/editor-loader.js", `/packaged-studio/${manifest.bootstrap}`].sort(),
+    );
     expect(errors).toEqual([]);
   });
 }

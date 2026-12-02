@@ -350,6 +350,31 @@ def test_build_is_incremental_and_rebuilds_missing_outputs(build_repo: tuple[Pat
         assert manifest.stat().st_mtime_ns > manifest_mtime, filename
 
 
+def test_frontend_build_prunes_legacy_chunks(
+    build_repo: tuple[Path, dict[str, str]],
+) -> None:
+    root, env = build_repo
+    frontend = root / "custom_components/ha_govee_led_ble/frontend"
+    legacy_chunk = "effect-studio-shell-legacy.js"
+    (frontend / legacy_chunk).write_text("export const legacy = true;\n", encoding="utf-8")
+    (frontend / "manifest.json").write_text(
+        json.dumps(
+            {
+                "bootstrap": "effect-studio-bootstrap.js",
+                "chunks": [legacy_chunk],
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    _make(root, env, "frontend")
+
+    assert not (frontend / legacy_chunk).exists()
+    assert json.loads((frontend / "manifest.json").read_text(encoding="utf-8"))["chunks"] == []
+
+
 def test_verify_kaitai_rejects_the_wrong_compiler_version(build_repo: tuple[Path, dict[str, str]]) -> None:
     root, env = build_repo
     compiler = root / "test-bin/kaitai-struct-compiler"

@@ -92,9 +92,12 @@ async function loadEditor() {
   }
   const manifest = await response.json();
   const bootstrap = manifest?.bootstrap;
+  const chunks = manifest?.chunks;
   if (
     bootstrap !== "effect-studio-bootstrap.js" ||
-    manifest?.asset_version !== expectedAssetVersion
+    manifest?.asset_version !== expectedAssetVersion ||
+    !Array.isArray(chunks) ||
+    chunks.length !== 0
   ) {
     throw new Error("Effect Studio manifest contains an invalid asset contract");
   }

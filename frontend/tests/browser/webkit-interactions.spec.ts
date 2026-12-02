@@ -88,6 +88,62 @@ async function mountFeedbackPanel(page: Page, model = "H705A", showFeedback = tr
   }, { model, showFeedback });
 }
 
+test("video-only startup never mounts a hidden scene browser", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.evaluate(async () => {
+    const modulePath = "/src/panel.ts";
+    const { GoveeLedEffectStudio } = await import(modulePath);
+    const contracts = await fetch("/tests/fixtures/backend-contracts.json").then(response => response.json());
+    const source = contracts.responses.devices.find((item: { model: string }) => item.model === "H605C");
+    const device = {
+      ...source,
+      effect_categories: ["video"],
+      static_composition: false,
+    };
+    const sceneRequests: string[] = [];
+    const panel = new GoveeLedEffectStudio() as GoveeLedEffectStudio;
+    const userState = {
+      owner_id: "video-owner",
+      recent_colours: [],
+      selected_config_entry_id: device.config_entry_id,
+      navigation: { section: "video", auto_save: false },
+    };
+    const responses: Record<string, unknown> = {
+      info: contracts.responses.editor_info,
+      devices: { devices: [device] },
+      device: { device },
+      "library/list": { generation: 0, items: [] },
+      "custom/catalogue": { catalogue: contracts.responses.custom_catalogue },
+      "user_state/get": { user_state: userState },
+      "user_state/update": { user_state: userState },
+      "preview/cancel": { cancelled: true, devices: [] },
+    };
+    panel.dataset.sceneRequests = JSON.stringify(sceneRequests);
+    panel.hass = {
+      user: { is_admin: true },
+      async callWS<T>(message: Record<string, unknown>): Promise<T> {
+        const type = String(message.type).replace("ha_govee_led_ble/editor/", "");
+        if (type === "scene/catalogue/list") {
+          sceneRequests.push(String(message.config_entry_id));
+          panel.dataset.sceneRequests = JSON.stringify(sceneRequests);
+          return { catalogue: contracts.responses.scene_catalogues.H605C } as T;
+        }
+        if (!(type in responses)) throw new Error(`Unexpected WebSocket call: ${type}`);
+        return structuredClone(responses[type]) as T;
+      },
+      async callService() { throw new Error("Startup smoke testing must not control a light"); },
+      connection: { async subscribeMessage() { return () => undefined; } },
+    } as HomeAssistant;
+    document.body.replaceChildren(panel);
+  });
+  const panel = page.locator("ha-govee-led-ble-editor");
+  await expect(panel.getByRole("button", { name: "Video", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(panel.locator("govee-scene-browser")).toHaveCount(0);
+  expect(await panel.getAttribute("data-scene-requests")).toBe("[]");
+  expect(errors).toEqual([]);
+});
+
 for (const width of [320, 1280]) {
   test(`Canvas saves and recalls in the normal workspace at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

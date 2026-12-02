@@ -343,9 +343,13 @@ def test_manifest_selects_stable_advanced_asset() -> None:
     module_url = urlparse(EDITOR_LOADER_MODULE_URL)
 
     assert filename == "effect-studio-bootstrap.js"
-    assert manifest["chunks"]
-    assert all(filename.startswith("effect-studio-") and filename.endswith(".js") for filename in manifest["chunks"])
-    assert all((_EDITOR_STATIC_PATH / filename).is_file() for filename in manifest["chunks"])
+    assert manifest["chunks"] == []
+    assert {path.name for path in _EDITOR_STATIC_PATH.iterdir()} == {
+        "editor-loader.js",
+        "editor.js",
+        "effect-studio-bootstrap.js",
+        "manifest.json",
+    }
     assert manifest["asset_version"] == EDITOR_ASSET_VERSION
     assert manifest["api_version"] == EDITOR_API_VERSION
     assert manifest["effect_schema_version"] == EFFECT_SCHEMA_VERSION
@@ -362,6 +366,7 @@ def test_loader_uses_deterministic_version_guard_before_bootstrap() -> None:
     assert "Date.now" not in source
     assert "__HA_GOVEE_LED_BLE_EDITOR_LOADED_ASSET_VERSION__" in source
     assert "manifest?.asset_version !== expectedAssetVersion" in source
+    assert "chunks.length !== 0" in source
     assert "loadedAssetVersion === undefined && customElements.get(editorElementName)" in source
     assert "else if (loadedAssetVersion === undefined)" in source
     assert "globalThis[loadedAssetVersionKey] = expectedAssetVersion" in source
@@ -393,6 +398,31 @@ def test_hashed_bootstrap_manifest_falls_back_to_stable_editor(
         json.dumps(
             {
                 "bootstrap": "effect-studio-bootstrap.legacy.js",
+                "asset_version": EDITOR_ASSET_VERSION,
+                "api_version": EDITOR_API_VERSION,
+                "effect_schema_version": EFFECT_SCHEMA_VERSION,
+                "compiler_version": EFFECT_COMPILER_VERSION,
+            }
+        )
+    )
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.editor._EDITOR_MANIFEST",
+        manifest,
+    )
+
+    assert _load_packaged_editor_module_url() == EDITOR_FALLBACK_MODULE_URL
+
+
+def test_manifest_with_chunks_falls_back_to_stable_editor(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "bootstrap": "effect-studio-bootstrap.js",
+                "chunks": ["effect-studio-shell-legacy.js"],
                 "asset_version": EDITOR_ASSET_VERSION,
                 "api_version": EDITOR_API_VERSION,
                 "effect_schema_version": EFFECT_SCHEMA_VERSION,

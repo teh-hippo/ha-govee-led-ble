@@ -293,6 +293,7 @@ export class PanelController {
       previewStatus: undefined,
       previewNotice: undefined,
       notice: undefined,
+      sceneWorkDirty: false,
     });
     this.openRootCreateView();
     const rootEpoch = this.model.editorTransitionEpoch;
