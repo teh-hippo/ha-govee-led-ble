@@ -353,6 +353,12 @@ export interface VideoControls {
     minimum: number;
     maximum: number;
   };
+  blank_screen: {
+    representation: "camera" | "hdmi";
+    duration_min: number;
+    duration_max: number;
+    duration_default: number;
+  };
   brightness_zones: (keyof RelativeBrightness)[];
 }
 
@@ -379,6 +385,7 @@ export interface VideoProfileContent {
   black_border?: boolean;
   hdr_enabled?: boolean;
   hdr_contrast?: number;
+  blank_screen_duration_seconds?: number;
   blank_screen_detection?: number;
   blank_screen_low_brightness_duration_seconds?: number;
   blank_screen_same_tone_duration_seconds?: number;
