@@ -154,12 +154,30 @@ def source_segment_kelvin(state: PriorControlState, profile: ModelProfile) -> tu
         if state.segment_kelvin is not None
         else ((0 if state.static_rgb_known else None),) * profile.segment_count
     )
+    paired_bar = profile.setting_grammar_has("paired_bar_settings")
+    palette_fallback = (
+        _palette_recovered_intents(state.segment_colors, profile, known_intents=tuple(intents))
+        if profile.static_palette_recovery and state.static_colour_observed
+        else None
+    )
     covered: set[int] = set()
     for source in profile.light_sources:
         if not source.segments:
             continue
         native = getattr(state, f"{source.key}_kelvin", None)
         legacy = (state.source_static_intents or {}).get(source.key)
+        source_palette: dict[int, int] | None = None
+        if palette_fallback is not None:
+            source_indices = [position - 1 for position in source.segments if position - 1 < len(intents)]
+            if len(source_indices) == len(source.segments):
+                if paired_bar:
+                    bar_colours = {state.segment_colors[index] for index in source_indices}
+                    bar_kelvin = palette_fallback[source_indices[0]] if len(bar_colours) == 1 else 0
+                    if bar_kelvin and any(intents[index] not in (None, bar_kelvin) for index in source_indices):
+                        bar_kelvin = 0
+                    source_palette = dict.fromkeys(source_indices, bar_kelvin)
+                else:
+                    source_palette = {index: palette_fallback[index] for index in source_indices}
         for position in source.segments:
             index = position - 1
             if index >= len(intents):
@@ -179,6 +197,8 @@ def source_segment_kelvin(state: PriorControlState, profile: ModelProfile) -> tu
                 and state.color_temp_kelvin is not None
             ):
                 intent = state.color_temp_kelvin
+            if intent is None and source_palette is not None:
+                intent = source_palette[index]
             if intent is None and (
                 state.static_rgb_known or source.palette_restore or not profile.supports_color_temperature
             ):
@@ -804,6 +824,15 @@ class _RecoveryMixin(_CoordinatorBase):
 
     def _capture_retained_static_palette(self) -> PriorControlState | None:
         profile = self.profile
+        zones = profile.boolean_controls.intersection(NATIVE_ZONE_CONTROLS)
+        required_fields = (
+            "is_on",
+            *(("brightness_pct",) if self._recovery_brightness_supported() else ()),
+            "color_mode",
+            "segment_colors",
+            "segment_brightness",
+            *(f"boolean_{name}" for name in zones),
+        )
         if (
             not profile.static_palette_readback_in_effects
             or not profile.static_palette_recovery
@@ -817,22 +846,25 @@ class _RecoveryMixin(_CoordinatorBase):
             or any(
                 not self.source_field_fresh(field)
                 or self._field_received_at.get(field, -1) < self._notify_started_monotonic
-                for field in ("is_on", "brightness_pct", "color_mode", "segment_colors", "segment_brightness")
+                for field in required_fields
             )
         ):
             return None
         state = self.capture_effect_control_state()
         if (
             not self._power_known
-            or not self._recovery_brightness_known(state)
+            or (self._recovery_brightness_supported() and not self._recovery_brightness_known(state))
             or state.segment_colors is None
             or not state.segment_brightness_observed
+            or any(getattr(state, name) is None for name in zones)
         ):
             return None
         return replace(
             state,
             mode="colour",
             color_temp_kelvin=None,
+            left_bar_kelvin=None,
+            right_bar_kelvin=None,
             static_rgb_known=False,
             static_colour_observed=True,
             segment_kelvin=None,
@@ -950,7 +982,9 @@ class _RecoveryMixin(_CoordinatorBase):
             == len(target_verification.segment_colors)
             == len(target_verification.segment_kelvin)
             and all(
-                not profile.static_palette_recovery and intent > 0 or actual == expected
+                not (profile.static_palette_recovery and table_rgb_kelvin(expected) == intent)
+                and intent > 0
+                or actual == expected
                 for actual, expected, intent in zip(
                     current_verification.segment_colors,
                     target_verification.segment_colors,
@@ -961,7 +995,7 @@ class _RecoveryMixin(_CoordinatorBase):
         )
         return (
             current.mode == target.mode == "colour"
-            and all(getattr(current, field) == getattr(target, field) for field in fields)
+            and all(getattr(current_plan.state, field) == getattr(target_plan.state, field) for field in fields)
             and (target.static_gradual is None or current.static_gradual == target.static_gradual)
             and (
                 matching_palette and current_verification.segment_brightness == target_verification.segment_brightness
@@ -2317,6 +2351,16 @@ class _RecoveryMixin(_CoordinatorBase):
                     target_colours[index] = table_kelvin_rgb(kelvin)
         left, right = state.left_bar_kelvin, state.right_bar_kelvin
         if source_restore or bar_restore:
+            if self.profile.setting_grammar_has("paired_bar_settings"):
+                half = self.profile.segment_count // 2
+                if left is None and half:
+                    left_intents = set(target_intents[:half])
+                    if len(left_intents) == 1:
+                        left = next(iter(left_intents))
+                if right is None and half:
+                    right_intents = set(target_intents[half:])
+                    if len(right_intents) == 1:
+                        right = next(iter(right_intents))
             left = normalize_kelvin(left, self.profile) if left else left
             right = normalize_kelvin(right, self.profile) if right else right
         if bar_restore:
@@ -2419,7 +2463,11 @@ class _RecoveryMixin(_CoordinatorBase):
                             intent,
                             self.model,
                             profile=self.profile,
-                            companion_rgb=rgb if self.profile.static_palette_recovery else None,
+                            companion_rgb=(
+                                rgb
+                                if self.profile.static_palette_recovery and table_rgb_kelvin(rgb) == intent
+                                else None
+                            ),
                         )
                     )
                 else:
@@ -2522,7 +2570,9 @@ class _RecoveryMixin(_CoordinatorBase):
                             self._as_coordinator,
                             index,
                             actual,
-                            expected if self.profile.static_palette_recovery else intent or expected,
+                            expected
+                            if self.profile.static_palette_recovery and table_rgb_kelvin(expected) == intent
+                            else intent or expected,
                         )
                         for index, (actual, expected, intent) in enumerate(
                             zip(self.segment_colors, expected_colours, target_intents, strict=True)

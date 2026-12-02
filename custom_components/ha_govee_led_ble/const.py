@@ -1971,6 +1971,8 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         supports_advanced_effects=True,
         static_readback_kelvin=True,
         static_readback_zero_kelvin_is_rgb=True,
+        static_palette_recovery=True,
+        static_palette_readback_in_effects=True,
         segment_count=12,
         segment_group_size=4,
         scene_catalogue_sku="H6053",
@@ -1980,6 +1982,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         shared_scene_carriers=(("rgb", 1, 199), ("rgbic_v1", 2, 401)),
         diy_upload_transport="a3",
         effect_retry_after_upload=False,
+        packet_write_delay=0.1,
         effect_readback="diy_code_only",
         boolean_controls=frozenset({"left_bar_enabled", "right_bar_enabled"}),
         light_sources=(
@@ -5420,6 +5423,8 @@ def _h6053_revision_policy(context: ModelRevisionContext) -> ModelProfile:
     profile = replace(
         profile,
         status_grammar="H6053" if modern_static else "H6053-legacy",
+        static_palette_recovery=modern_static,
+        static_palette_readback_in_effects=modern_static,
         supports_segment_brightness=modern_static,
         segment_count=12 if modern_static else 2,
         segment_group_size=4 if modern_static else 2,

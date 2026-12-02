@@ -501,6 +501,171 @@ async def test_h6053_scene_recovery_preserves_unauthorized_master_brightness(has
     assert not coordinator._brightness_pct_known
 
 
+@pytest.mark.parametrize(
+    ("palette_kind", "expected_bars"),
+    [
+        ("both_kelvin", (5100, 5100)),
+        ("split_kelvin_rgb", (5100, 0)),
+        ("mixed_in_bar", (0, 0)),
+    ],
+)
+async def test_h6053_cold_scene_recovers_retained_static_bank_and_restores_bars(
+    hass, monkeypatch, palette_kind, expected_bars
+):
+    from custom_components.ha_govee_led_ble.effect_runtime import async_prepare_effect_control_state
+
+    legacy = device_profile("H6053", 1, 1, firmware="1.00.11", hardware="1.00.00")
+    assert legacy.packet_write_delay == 0.1
+    assert not legacy.static_palette_recovery and not legacy.static_palette_readback_in_effects
+
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6053", configuration_url=None)
+    kelvin_rgb = table_kelvin_rgb(5100)
+    if palette_kind == "both_kelvin":
+        colours = [kelvin_rgb] * 12
+    elif palette_kind == "split_kelvin_rgb":
+        colours = [kelvin_rgb] * 6 + [(0, 0, 255)] * 6
+    else:
+        colours = [kelvin_rgb] * 3 + [(255, 0, 0)] * 3 + [(0, 255, 0)] * 6
+    relative = [100] * 12
+    state: dict[str, object] = {
+        "on": True,
+        "brightness": 254,
+        "bar_mask": 0x11,
+        "mode_body": [0x04, 0x18, 0x00],
+        "bar_kelvin": [0, 0],
+        "colours": list(colours),
+        "relative": list(relative),
+    }
+
+    async def transmit(_uuid, packet, **_kwargs):
+        if packet[0] == 0xAA:
+            domain = packet[1]
+            if domain == 0x01:
+                coordinator._notify_callback(None, reply(0x01, [int(state["on"])]))
+            elif domain == 0x04:
+                coordinator._notify_callback(None, reply(0x04, [state["brightness"]]))
+            elif domain == 0x05:
+                body = (
+                    state["mode_body"]
+                    if state["mode_body"] is not None
+                    else [
+                        0x15,
+                        0x00,
+                        *state["bar_kelvin"][0].to_bytes(2, "big"),
+                        *state["bar_kelvin"][1].to_bytes(2, "big"),
+                    ]
+                )
+                coordinator._notify_callback(None, reply(0x05, body))
+            elif domain == 0x33:
+                coordinator._notify_callback(None, reply(0x33, [state["bar_mask"]]))
+            elif domain == 0xA5:
+                page = packet[2]
+                start = (page - 1) * 4
+                payload = [page]
+                for idx in range(start, start + 4):
+                    payload.extend([state["relative"][idx], *state["colours"][idx]])
+                coordinator._notify_callback(None, reply(0xA5, payload))
+            return
+        if packet[:2] == b"\x33\x01":
+            state["on"] = bool(packet[2])
+        elif packet[:2] == b"\x33\x04":
+            state["brightness"] = packet[2]
+        elif packet[:3] == b"\x33\x05\x04":
+            state["mode_body"] = [0x04, packet[3], packet[4]]
+        elif packet[:4] == b"\x33\x05\x15\x01":
+            state["mode_body"] = None
+            mask = int.from_bytes(packet[12:14], "little")
+            rgb = (packet[4], packet[5], packet[6])
+            kelvin = int.from_bytes(packet[7:9], "big")
+            companion = (packet[9], packet[10], packet[11])
+            for idx in range(12):
+                if mask & (1 << idx):
+                    state["colours"][idx] = companion if kelvin else rgb
+            if mask & 0x003F:
+                state["bar_kelvin"][0] = kelvin
+            if mask & 0x0FC0:
+                state["bar_kelvin"][1] = kelvin
+        elif packet[:4] == b"\x33\x05\x15\x02":
+            mask = int.from_bytes(packet[5:7], "little")
+            for idx in range(12):
+                if mask & (1 << idx):
+                    state["relative"][idx] = packet[4]
+        elif packet[:2] == b"\x33\x33":
+            state["bar_mask"] = packet[2]
+        if packet[0] == 0x33:
+            coordinator._notify_callback(None, frame(f"33{packet[1]:02x}00"))
+
+    client = MagicMock(
+        is_connected=True,
+        write_gatt_char=AsyncMock(side_effect=transmit),
+        disconnect=AsyncMock(),
+    )
+    client.disconnect.side_effect = lambda: setattr(client, "is_connected", False)
+    coordinator._client = client
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = time.monotonic() - 1
+    coordinator._observe_pact(1, 1)
+    coordinator._observe_identity_field("fw_version", "1.08.05")
+    coordinator._observe_identity_field("hw_version", "1.00.00")
+    assert coordinator.profile.static_palette_recovery and coordinator.profile.static_palette_readback_in_effects
+
+    monkeypatch.setattr(coordinator, "_ensure_connected", AsyncMock(return_value=client))
+    monkeypatch.setattr(coordinator, "_renew_foreground_lease", MagicMock())
+    monkeypatch.setattr(coordinator, "_refresh_pact_advertisements", MagicMock())
+
+    # Without bar enable readback, cold retained palette capture refuses.
+    coordinator._notify_callback(None, reply(0x01, [1]))
+    coordinator._notify_callback(None, reply(0x04, [254]))
+    coordinator._notify_callback(None, reply(0x05, [0x04, 0x18, 0x00]))
+    for page in range(1, 4):
+        start = (page - 1) * 4
+        payload = [page]
+        for idx in range(start, start + 4):
+            payload.extend([relative[idx], *colours[idx]])
+        coordinator._notify_callback(None, reply(0xA5, payload))
+    assert coordinator._capture_retained_static_palette() is None
+
+    # Public Live preparation reads AA 33 + AA A5 and admits recovery from selector-only scene.
+    assert await async_prepare_effect_control_state(coordinator, require_restorable_static=True)
+    prior_scene = coordinator.capture_effect_control_state()
+    assert prior_scene.mode == "scene" and prior_scene.scene_code == 24
+    assert coordinator.preview_recovery_target_available(prior_scene)
+
+    light = GoveeBLELight(coordinator)
+    light.hass = hass
+    light.async_write_ha_state = MagicMock()
+    await light.async_turn_on(effect="Christmas")
+    baseline = coordinator.require_static_baseline()
+    assert baseline.mode == "colour" and baseline.static_colour_observed
+    assert baseline.segment_colors == tuple(colours)
+    assert baseline.segment_brightness == tuple(relative)
+    assert baseline.left_bar_enabled is True and baseline.right_bar_enabled is True
+
+    await light.async_turn_on(effect="off")
+    assert state["mode_body"] is None
+    assert tuple(state["bar_kelvin"]) == expected_bars
+    assert state["colours"] == colours
+    assert state["relative"] == relative
+    assert coordinator._same_static_appearance(baseline, coordinator.capture_effect_control_state())
+
+    if palette_kind == "both_kelvin":
+        # Explicit static RGB readback (0 K) must keep RGB intent even when RGB equals a Kelvin table colour.
+        coordinator._expected_state.clear()
+        state["bar_kelvin"] = [0, 0]
+        coordinator._notify_callback(None, reply(0x05, [0x15, 0x00, 0x00, 0x00, 0x00, 0x00]))
+        for page in range(1, 4):
+            start = (page - 1) * 4
+            payload = [page]
+            for idx in range(start, start + 4):
+                payload.extend([relative[idx], *colours[idx]])
+            coordinator._notify_callback(None, reply(0xA5, payload))
+        static_rgb = coordinator.capture_effect_control_state()
+        prepared = coordinator._prepare_static_colour(static_rgb)
+        assert prepared is not None
+        assert prepared.state.segment_kelvin == (0,) * 12
+        assert (prepared.state.left_bar_kelvin, prepared.state.right_bar_kelvin) == (0, 0)
+
+
 def report_scene(coordinator, virtual_clock, code):
     for field in ("color_mode", "effect", "scene_code", "unknown_scene_code"):
         if field in coordinator._expected_state:
