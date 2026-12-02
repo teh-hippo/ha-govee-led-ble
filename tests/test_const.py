@@ -470,6 +470,7 @@ def test_support_quality_has_only_supported_and_experimental_states():
         "H66A0",
         "H7020",
         "H7025",
+        "H7029",
     }
     assert {
         model for model, profile in MODEL_PROFILES.items() if profile.support_quality is SupportQuality.EXPERIMENTAL
@@ -481,7 +482,6 @@ def test_support_quality_has_only_supported_and_experimental_states():
         "H6139",
         "H6179",
         "H61E5",
-        "H7029",
         "H705A",
         "H70C2",
         "H8604",
@@ -907,7 +907,7 @@ def test_h7020_candidate_is_qualified_by_pact_not_guessed_firmware():
 
 def test_h7029_uses_exact_pact_and_explicit_bulb_geometry():
     profile = MODEL_PROFILES["H7029"]
-    assert profile.support_quality is SupportQuality.EXPERIMENTAL
+    assert profile.support_quality is SupportQuality.SUPPORTED
     assert profile.confirmation_issue == 777
     assert device_profile("H7029", 1, 1) is profile
     assert profile.command_grammar == profile.status_grammar == "H7020"
