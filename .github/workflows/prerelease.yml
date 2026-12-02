@@ -173,7 +173,7 @@ jobs:
           print(f"manifest_version={manifest_version}")
           print(f"artifact_name=prerelease-ha_govee_led_ble-{version}-{sha}")
           PY
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
