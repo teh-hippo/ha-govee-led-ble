@@ -636,9 +636,30 @@ def test_pact_revision_families_keep_explicit_legacy_and_modern_routes(model, pa
 
     assert profile.requires_qualified_identity
     assert profile.requires_pact_confirmation
+    assert profile.confirms_pact_from_advertisement is (model == "H6199")
     assert profile.supports_rgb
     assert profile.command_operation_supported("brightness")
     assert profile.command_operation_supported("power")
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {},
+        {"requires_pact_confirmation": True, "reconciles_marker_pact": True},
+        {"requires_pact_confirmation": True, "read_domains": frozenset({ReadDomain.PACT})},
+    ],
+)
+def test_advertisement_pact_confirmation_requires_an_exclusive_strict_route(invalid):
+    capabilities = {
+        "requires_qualified_identity": True,
+        "profile_pact_dependent": True,
+        "confirms_pact_from_advertisement": True,
+        **invalid,
+    }
+
+    with pytest.raises(ValueError, match="Advertisement Pact confirmation"):
+        ModelProfile("x", **capabilities)
 
 
 @pytest.mark.parametrize(("model", "capacity"), [("H1A42", 12), ("H1AB2", 50)])

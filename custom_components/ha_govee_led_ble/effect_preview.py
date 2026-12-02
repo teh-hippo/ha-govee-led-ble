@@ -16,6 +16,7 @@ from uuid import uuid4
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 
 from .ble_connection import CONNECTION_SETUP_TIMEOUT
 from .const import DOMAIN, ModelProfile, ReadDomain, same_control_profile
@@ -1718,6 +1719,11 @@ class EffectPreviewManager:
             if request.control_guard is not None:
                 request.control_guard()
             await coordinator.async_preview_preflight(timeout=self._connect_timeout)
+            authorization = coordinator._authorization_profile()
+            if bool(getattr(coordinator, "identity_gated_controls", False)) and (
+                authorization.basic_controls_only or authorization.command_operations == frozenset()
+            ):
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
             async with (
                 async_control_intent(coordinator, ControlIntent.PREVIEW),
                 coordinator.async_mode_transition(purpose=ModeTransitionPurpose.PREVIEW) as transition,
@@ -1762,9 +1768,12 @@ class EffectPreviewManager:
             )
             return
         except Exception as exc:
-            preparation_error = isinstance(exc, EffectStateReadError | EffectRestorationError)
+            identity_error = isinstance(exc, HomeAssistantError) and exc.translation_key == "identity_not_ready"
+            preparation_error = identity_error or isinstance(exc, EffectStateReadError | EffectRestorationError)
             error_code = (
-                "state_unavailable"
+                "identity_not_ready"
+                if identity_error
+                else "state_unavailable"
                 if isinstance(exc, EffectStateReadError)
                 else "state_not_restorable"
                 if isinstance(exc, EffectRestorationError)

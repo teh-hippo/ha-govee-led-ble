@@ -76,7 +76,11 @@ from custom_components.ha_govee_led_ble.effect_preview import (
     PreviewWriteDisposition,
     _live_video_recovery_updates,
 )
-from custom_components.ha_govee_led_ble.effect_runtime import EffectRestorationError, resolve_diy_code
+from custom_components.ha_govee_led_ble.effect_runtime import (
+    EffectRestorationError,
+    async_prepare_effect_control_state,
+    resolve_diy_code,
+)
 from custom_components.ha_govee_led_ble.effect_scene_defaults import (
     NativeSceneDefault,
     NativeSceneDefaultRepository,
@@ -1734,10 +1738,16 @@ async def test_failed_preflight_cannot_install_a_health_target_for_an_unwritten_
     await manager.async_shutdown()
 
 
-async def test_live_restoration_rejection_keeps_the_event_and_device_health_readable(hass, monkeypatch):
+@pytest.mark.parametrize(
+    ("translation_key", "expected_code"),
+    [("recovery_not_ready", "state_not_restorable"), ("identity_not_ready", "identity_not_ready")],
+)
+async def test_live_restoration_rejection_keeps_the_event_and_device_health_readable(
+    hass, monkeypatch, translation_key, expected_code
+):
     coordinator = _coordinator(readable=True)
     coordinator.async_admit_effect_selection = AsyncMock(
-        side_effect=HomeAssistantError(translation_domain=DOMAIN, translation_key="recovery_not_ready")
+        side_effect=HomeAssistantError(translation_domain=DOMAIN, translation_key=translation_key)
     )
     manager, _cache = await _manager(hass, monkeypatch, coordinator)
     owner = object()
@@ -1755,7 +1765,7 @@ async def test_live_restoration_rejection_keeps_the_event_and_device_health_read
         await manager.async_wait_idle("entry-a")
         status = events[-1]
         assert status.phase is PreviewPhase.FAILED
-        assert status.error_code == "state_not_restorable"
+        assert status.error_code == expected_code
         assert status.write_disposition is PreviewWriteDisposition.NOT_STARTED
         assert status.error_message and len(status.error_message) <= MAX_EFFECT_NAME_LENGTH
         coordinator.async_preview_write.assert_not_awaited()
@@ -1768,6 +1778,56 @@ async def test_live_restoration_rejection_keeps_the_event_and_device_health_read
             status.error_message,
             status.write_disposition,
         )
+    finally:
+        await manager.async_shutdown()
+
+
+async def test_live_preview_preserves_identity_not_ready():
+    coordinator = _coordinator(readable=True)
+    coordinator.async_admit_effect_selection = AsyncMock(
+        side_effect=HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
+    )
+
+    with pytest.raises(HomeAssistantError) as error:
+        await async_prepare_effect_control_state(coordinator, require_restorable_static=True)
+
+    assert error.value.translation_key == "identity_not_ready"
+
+
+@pytest.mark.parametrize("conflict", [False, True])
+async def test_live_worker_rejects_authority_lost_during_preflight(hass, monkeypatch, conflict):
+    from custom_components.ha_govee_led_ble.const import power_only_pact_revision_profile
+
+    coordinator = _coordinator(model="H6199", readable=True)
+    coordinator.identity_gated_controls = True
+
+    async def revoke_identity(*, timeout):
+        coordinator.profile = (
+            replace(get_profile("H6199"), command_operations=frozenset())
+            if conflict
+            else power_only_pact_revision_profile(get_profile("H6199"))
+        )
+
+    coordinator.async_preview_preflight = AsyncMock(side_effect=revoke_identity)
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    owner = object()
+    events: list[PreviewStatus] = []
+    session_id = _open(manager, owner, events)
+    try:
+        await manager.async_queue_snapshot(
+            session_id=session_id,
+            owner=owner,
+            config_entry_id="entry-a",
+            sequence=1,
+            updated_at="2026-08-17T00:00:00Z",
+            item=LibraryItem.new("Live", MusicProfile("H6199", "rhythm", 50)),
+        )
+        await manager.async_wait_idle("entry-a")
+        status = events[-1]
+        assert status.phase is PreviewPhase.FAILED
+        assert status.error_code == "identity_not_ready"
+        assert status.write_disposition is PreviewWriteDisposition.NOT_STARTED
+        coordinator.async_preview_write.assert_not_awaited()
     finally:
         await manager.async_shutdown()
 

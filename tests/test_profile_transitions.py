@@ -445,7 +445,7 @@ async def test_setup_rebuilds_after_narrowing_during_power_query(device):
     assert c.profile == device_profile(c.model, 1, 1, firmware=c.fw_version, hardware=c.hw_version)
     assert c.is_on and c.available
     packets = [call.args[1] for call in client.write_gatt_char.await_args_list]
-    assert packets.count(power_query) == 3
+    assert packets.count(power_query) == 2
     assert set(packets) == {power_query, *PACT1_STATE_REPLIES}
     assert c._client is client and not c._lock.locked() and not c._control_arbiter.locked()
 

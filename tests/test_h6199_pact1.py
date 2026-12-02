@@ -60,9 +60,21 @@ from tests.test_h6199_capabilities import lifecycle as pact_lifecycle  # noqa: F
 
 def advertise(c, pact):
     c._test_live_pact = pact
+    timestamp = max(
+        time.monotonic(),
+        max(
+            (observed_at for observed_at, _pacts in c._pact_identity.live_advertisement_observations.values()),
+            default=0.0,
+        )
+        + 1,
+    )
+    source = c._pact_identity.subscription_advertised_source or "test-subscription"
+    if source != "test-subscription":
+        c._pact_identity.live_advertisement_observations.pop("test-subscription", None)
     c._note_advertisement(
         SimpleNamespace(
-            source="test-subscription",
+            source=source,
+            time=timestamp,
             manufacturer_data={34818: bytes((0xEC, 0, pact, 1, 0))},
         )
     )

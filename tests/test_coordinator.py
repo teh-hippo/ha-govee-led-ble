@@ -2220,6 +2220,40 @@ async def test_hold_keeps_connection_and_refreshes_basic_state_without_segments(
     client.disconnect.assert_not_awaited()
 
 
+async def test_h705a_hold_poll_does_not_require_setup_only_geometry(hass, monkeypatch):
+    from custom_components.ha_govee_led_ble.const import CONNECTION_MODE_HOLD
+
+    coord = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:99", "H705A", configuration_url=None)
+    coord.connection_mode = CONNECTION_MODE_HOLD
+    client = MagicMock(is_connected=True, disconnect=AsyncMock())
+    coord._client = client
+    refresh_connected = AsyncMock(return_value=True)
+    monkeypatch.setattr(coord, "_refresh_connected_state", refresh_connected)
+    monkeypatch.setattr(coord, "_send_state_queries", AsyncMock(return_value=True))
+    monkeypatch.setattr(coord, "_send_identity_queries", AsyncMock())
+    monkeypatch.setattr(coord, "_receive_is_stale", lambda: False)
+    sleeps = 0
+
+    async def sleep(_seconds):
+        nonlocal sleeps
+        sleeps += 1
+        if sleeps == 4:
+            client.is_connected = False
+
+    monkeypatch.setattr(f"{M}.asyncio.sleep", sleep)
+    await coord._keep_alive_loop()
+
+    refresh_connected.assert_awaited_once_with(
+        RefreshRequest(
+            refresh_all=True,
+            query_segments=False,
+            required_domains=frozenset({ReadDomain.POWER}),
+            query_native_settings=True,
+        )
+    )
+    client.disconnect.assert_not_awaited()
+
+
 async def test_h66a0_setup_survives_identity_replies_inside_the_refresh(hass, monkeypatch, virtual_clock):
     coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H66A0", configuration_url="test")
 

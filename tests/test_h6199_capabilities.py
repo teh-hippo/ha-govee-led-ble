@@ -779,3 +779,293 @@ async def test_optional_setup_readback_remains_required_when_requested(lifecycle
     assert not await c.refresh_state(
         RefreshRequest(refresh_all=True, required_domains=frozenset({ReadDomain(domain)}), query_segments=False),
     )
+
+
+async def test_h6199_hold_mode_qualifies_from_preconnect_advertisement_past_cache_expiry(lifecycle, virtual_clock):
+    from homeassistant.components import bluetooth
+
+    from custom_components.ha_govee_led_ble.const import CONNECTION_MODE_HOLD
+    from custom_components.ha_govee_led_ble.light import GoveeBLELight
+
+    c, replies, clients, packets = lifecycle
+    c._test_live_pact = None
+    c.connection_mode = CONNECTION_MODE_HOLD
+    replies[build_power_query("H6199")] = frame("aa0100")
+    replies[build_brightness_query("H6199")] = frame("aa0414")
+    replies[build_colour_mode_query("H6199")] = frame("aa051500")
+    for group in range(1, c.profile.segment_group_count + 1):
+        replies[build_segment_query(group, "H6199")] = frame("aaa5" + bytes([group, *([100, 255, 0, 0] * 4)]).hex())
+
+    await c._async_update_data()
+    assert c.pact_readiness == "ready"
+    assert (c.pact_type, c.pact_code) == (2, 1)
+    assert c.color_mode is ParsedMode.COLOUR
+
+    light = GoveeBLELight(c)
+    light.async_write_ha_state = MagicMock()
+    replies[build_power_query("H6199")] = frame("aa0101")
+    await light.async_turn_on(rgb_color=(255, 0, 0), brightness=51)
+    assert c.color_mode is ParsedMode.COLOUR
+    assert c.segment_colors == [(255, 0, 0)] * c.profile.segment_count
+
+    before = len(packets)
+    assert (
+        await c.refresh_state(
+            RefreshRequest(
+                query_segments=False,
+                query_native_settings=False,
+                required_domains=frozenset({ReadDomain.BRIGHTNESS}),
+            )
+        )
+        is True
+    )
+    assert build_brightness_query("H6199") in packets[before:]
+    before = len(packets)
+    assert (
+        await c.refresh_state(
+            RefreshRequest(
+                query_segments=False,
+                query_native_settings=False,
+                required_domains=frozenset({ReadDomain.FIRMWARE}),
+            )
+        )
+        is None
+    )
+    assert build_firmware_query("H6199") not in packets[before:]
+
+    # Simulate scanner cache expiring while H6199 stays connected in hold mode with no further advertisements.
+    c._pact_identity.advertisement_observations["test"] = (
+        time.monotonic() - bluetooth.FALLBACK_MAXIMUM_STALE_ADVERTISEMENT_SECONDS - 60,
+        frozenset({(2, 1)}),
+    )
+    c._prune_pact_advertisements()
+    assert c.pact_readiness == "ready"
+    assert (c.pact_type, c.pact_code) == (2, 1)
+
+    before = len(packets)
+    await light.async_turn_on(brightness=51, effect="Game")
+    assert c.is_on and c.brightness_pct == 20 and c.video_mode == "game"
+    assert any(packet[:2] == b"\x33\x05" for packet in packets[before:])
+    assert any(packet[:2] == b"\xaa\x05" for packet in packets[before:])
+    transmit = clients[-1].write_gatt_char.side_effect
+
+    async def transmit_restore(_uuid, packet, **kwargs):
+        result = await transmit(_uuid, packet, **kwargs)
+        if packet[:3] == b"\x33\x05\x15":
+            replies[build_colour_mode_query("H6199")] = frame("aa051500")
+        return result
+
+    clients[-1].write_gatt_char.side_effect = transmit_restore
+    await light.async_turn_on(effect="off")
+    assert c.is_on and c.brightness_pct == 20 and c.color_mode is ParsedMode.COLOUR
+    assert c.segment_colors == [(255, 0, 0)] * c.profile.segment_count
+
+
+async def test_h6199_unknown_pact_fails_closed_with_identity_not_ready(lifecycle):
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.ha_govee_led_ble.const import CONNECTION_MODE_HOLD
+    from custom_components.ha_govee_led_ble.light import GoveeBLELight
+
+    c, _replies, _clients, _packets = lifecycle
+    c._test_live_pact = None
+    c.connection_mode = CONNECTION_MODE_HOLD
+    c._pact_identity.advertisement_observations.clear()
+    c._pact_identity.advertisement_sequences.clear()
+    c._pact_identity.advertised_pacts.clear()
+    c.pact_type, c.pact_code = 2, 1
+    c._resolve_pact_identity()
+
+    await c._async_update_data()
+    assert c._authorization_profile().basic_controls_only
+    assert c.pact_readiness == "stale"
+    assert (
+        await c.refresh_state(
+            RefreshRequest(
+                query_segments=False,
+                query_native_settings=False,
+                required_domains=frozenset({ReadDomain.POWER, ReadDomain.COLOUR_MODE}),
+            )
+        )
+        is None
+    )
+    assert (
+        await c.refresh_state(
+            RefreshRequest(
+                query_segments=False,
+                query_native_settings=False,
+                required_domains=frozenset({ReadDomain.SEGMENTS}),
+            )
+        )
+        is None
+    )
+    assert (
+        await c.refresh_state(
+            RefreshRequest(query_segments=True, query_native_settings=False, required_domains=frozenset())
+        )
+        is None
+    )
+
+    light = GoveeBLELight(c)
+    light.async_write_ha_state = MagicMock()
+    for attributes in ({"brightness": 51, "effect": "Game"}, {"rgb_color": (255, 0, 0), "brightness": 51}):
+        with pytest.raises(HomeAssistantError) as error:
+            await light.async_turn_on(**attributes)
+        assert error.value.translation_key == "identity_not_ready"
+    assert (
+        await c.refresh_state(
+            RefreshRequest(
+                refresh_all=True,
+                query_segments=False,
+                required_domains=c._authorization_profile().setup_required_read_domains,
+                query_native_settings=False,
+            )
+        )
+        is True
+    )
+
+
+async def test_h6199_pact_conflict_preserves_video_selector_identity_error(lifecycle):
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.ha_govee_led_ble.light import GoveeBLELight
+
+    c, _replies, _clients, _packets = lifecycle
+    c._pact_identity.conflict = True
+    c._authorization_generation += 1
+    c._client = MagicMock(is_connected=True, disconnect=AsyncMock())
+    light = GoveeBLELight(c)
+    light.async_write_ha_state = MagicMock()
+    assert c._authorization_profile().command_operations == frozenset()
+
+    with pytest.raises(HomeAssistantError) as error:
+        await light.async_turn_on(effect="Game")
+
+    assert error.value.translation_key == "identity_not_ready"
+
+
+async def test_h6199_saved_music_preserves_pending_identity_error(hass, monkeypatch):
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.ha_govee_led_ble import light as light_platform
+    from custom_components.ha_govee_led_ble.const import power_only_pact_revision_profile
+    from custom_components.ha_govee_led_ble.effect_domain import MusicProfile
+    from custom_components.ha_govee_led_ble.effect_storage import LibrarySnapshot
+    from custom_components.ha_govee_led_ble.light import GoveeBLELight
+
+    c = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    item = LibraryItem.new("Saved music", MusicProfile("H6199", "rhythm", 50))
+    monkeypatch.setattr(
+        light_platform,
+        "async_prepare_effect_profile",
+        AsyncMock(return_value=power_only_pact_revision_profile(get_profile("H6199"))),
+    )
+    entity = GoveeBLELight(
+        c,
+        config_entry_id="entry",
+        effect_backend=SimpleNamespace(
+            application=SimpleNamespace(library_snapshot=MagicMock(return_value=LibrarySnapshot(())))
+        ),
+    )
+
+    with pytest.raises(HomeAssistantError) as error:
+        await entity._async_apply_saved_item(item)
+
+    assert error.value.translation_key == "identity_not_ready"
+
+
+async def test_h6199_pending_identity_precedes_retained_history_qualification(hass, monkeypatch):
+    from homeassistant.exceptions import HomeAssistantError
+
+    c = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    c.pact_type, c.pact_code = 2, 1
+    c._resolve_device_profile()
+    c._client = MagicMock(is_connected=True)
+    c._pre_mode_snapshot = c.capture_effect_control_state()
+    c._pre_mode_needs_qualification = True
+    history = Mock(side_effect=AssertionError("retained history must not run before identity"))
+    monkeypatch.setattr(c, "_async_qualified_static_history", history)
+
+    with pytest.raises(HomeAssistantError) as error:
+        await c.async_prepare_static_baseline()
+
+    assert error.value.translation_key == "identity_not_ready"
+    assert c._pre_mode_snapshot is not None and c._pre_mode_needs_qualification
+    history.assert_not_called()
+
+
+@pytest.mark.parametrize("lifecycle", [("H6139", 10)], indirect=True)
+async def test_release_music_reconnects_before_rechecking_pending_pact(lifecycle, monkeypatch):
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.ha_govee_led_ble.light import GoveeBLELight
+
+    c, _replies, clients, _packets = lifecycle
+    c.fw_version, c.hw_version = "2.04.00", "2.01.01"
+    c.pact_type = c.pact_code = None
+    c._confirmed_identity_fields.clear()
+    c._resolve_device_profile()
+    apply_music = AsyncMock()
+    monkeypatch.setattr(c, "async_select_music_slug", apply_music)
+    light = GoveeBLELight(c)
+    light.async_write_ha_state = MagicMock()
+    assert "Bloom" in light.effect_list
+    await light.async_turn_on(effect="Bloom")
+
+    assert len(clients) == 1
+    assert c.pact_readiness == "ready"
+    apply_music.assert_awaited_once()
+
+    await c.disconnect()
+    c._test_live_pact = None
+    c._pact_identity.advertisement_observations.clear()
+    c._pact_identity.advertisement_sequences.clear()
+    c._pact_identity.advertised_pacts.clear()
+    c._pact_identity.subscription_advertised_pact = None
+    c._pact_identity.marker_pact = None
+    c.pact_type = c.pact_code = None
+    c._confirmed_identity_fields.clear()
+    c._resolve_device_profile()
+    connections = len(clients)
+    with pytest.raises(HomeAssistantError) as error:
+        await light.async_turn_on(effect="Bloom")
+    assert error.value.translation_key == "identity_not_ready"
+    assert len(clients) == connections + 1
+    assert apply_music.await_count == 1
+
+
+async def test_unconfirmed_pact_model_rejects_colour_mode_refresh_and_music_effect(hass, monkeypatch, virtual_clock):
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.ha_govee_led_ble.light import GoveeBLELight
+
+    c = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6139", configuration_url=None)
+    c.pact_type, c.pact_code = 10, 1
+    c.fw_version, c.hw_version = "2.04.00", "2.01.01"
+    c._resolve_device_profile()
+    c._confirmed_identity_fields.update({"fw_version", "hw_version"})
+    client = MagicMock(is_connected=True, write_gatt_char=AsyncMock(), disconnect=AsyncMock())
+    c._client = client
+    c._notification_token = object()
+    c._notify_started_monotonic = time.monotonic()
+    monkeypatch.setattr(c, "_ensure_connected", AsyncMock(return_value=client))
+    monkeypatch.setattr(c, "_refresh_pact_advertisements", MagicMock())
+    monkeypatch.setattr(c, "_disconnect_if_current_locked", AsyncMock())
+
+    assert (
+        await c.refresh_state(
+            RefreshRequest(
+                query_segments=False,
+                query_native_settings=False,
+                required_domains=frozenset({ReadDomain.POWER, ReadDomain.COLOUR_MODE}),
+            )
+        )
+        is None
+    )
+    client.write_gatt_char.assert_not_awaited()
+
+    light = GoveeBLELight(c)
+    light.async_write_ha_state = MagicMock()
+    with pytest.raises(HomeAssistantError) as error:
+        await light.async_turn_on(brightness=51, effect="Energetic")
+    assert error.value.translation_key == "identity_not_ready"

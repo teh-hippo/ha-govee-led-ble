@@ -2610,6 +2610,8 @@ async def async_prepare_effect_control_state(
             try:
                 await coordinator.async_admit_effect_selection()
             except HomeAssistantError as error:
+                if error.translation_key == "identity_not_ready":
+                    raise
                 if error.translation_key == "recovery_read_failed":
                     raise EffectStateReadError("Could not read the current source state before Live") from error
                 raise EffectRestorationError(

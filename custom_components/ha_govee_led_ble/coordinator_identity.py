@@ -60,10 +60,15 @@ class PactIdentityState:
     advertised_pacts: set[PactIdentity] = field(default_factory=set)
     advertisement_observations: dict[str, tuple[float, frozenset[PactIdentity]]] = field(default_factory=dict)
     advertisement_sequences: dict[str, int] = field(default_factory=dict)
+    advertisement_empty_pacts: dict[str, float] = field(default_factory=dict)
+    live_advertisement_observations: dict[str, tuple[float, frozenset[PactIdentity]]] = field(default_factory=dict)
     marker_pact: PactIdentity | None = None
     last_marker_pact: PactIdentity | None = None
     connection_pacts: set[PactIdentity] = field(default_factory=set)
     subscription_advertised_pact: PactIdentity | None = None
+    subscription_advertised_source: str | None = None
+    subscription_pact_established: bool = False
+    subscription_advertisement_floor: float | None = None
     query_result: str | None = None
     marker_seen: bool = False
     conflict: bool = False
