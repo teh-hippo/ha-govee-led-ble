@@ -76,6 +76,7 @@ H605cVideoCommand = load_generated_class("h605c_video_command", "H605cVideoComma
 H605cVideoSettings = load_generated_class("h605c_video_settings", "H605cVideoSettings")
 H6097StatusReply = load_generated_class("h6097_status_reply", "H6097StatusReply")
 H6097Control = load_generated_class("h6097_control", "H6097Control")
+H7025Control = load_generated_class("h7025_control", "H7025Control")
 H6097MusicWrite = load_generated_class("h6097_music_write", "H6097MusicWrite")
 
 

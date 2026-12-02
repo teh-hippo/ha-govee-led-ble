@@ -33,6 +33,7 @@ from .protocol_core import (
     H6099CommandWrite,
     H6179CommandWrite,
     H7020CommandWrite,
+    H7025Control,
     H8604Settings,
     H8604VideoSettings,
     ProtocolParseRejection,
@@ -54,11 +55,13 @@ _ORDINARY_SETTING_ROOTS = {
     "H6097": ("h6097_control", H6097Control),
     "H1AB2": ("h1ab2_settings", H1ab2Settings),
     "H612A": ("h612a_settings", H612aSettings),
+    "H7025": ("h7025_control", H7025Control),
 }
 _POWER_ON_QUERY_ROOTS = {
     "H6097": ("h6097_control.query", H6097Control.Query),
     "H1AB2": ("h1ab2_settings.power_on_query", H1ab2Settings.PowerOnQuery),
     "H612A": ("h612a_settings.power_on_query", H612aSettings.PowerOnQuery),
+    "H7025": ("h7025_control.power_on_query", H7025Control.PowerOnQuery),
 }
 
 

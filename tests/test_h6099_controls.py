@@ -80,7 +80,10 @@ async def test_power_on_setting_requires_fresh_ordinary_readback(hass, monkeypat
     assert c.power_on_behaviour is None
 
 
-@pytest.mark.parametrize("model,query_hex", [("H6097", "aa4102"), ("H1AB2", "aa4100"), ("H8604", "aa4102")])
+@pytest.mark.parametrize(
+    "model,query_hex",
+    [("H6097", "aa4102"), ("H1AB2", "aa4100"), ("H8604", "aa4102"), ("H7025", "aa4100")],
+)
 def test_power_on_setting_packet_contract_uses_each_profiles_query(model, query_hex):
     profile = device_profile(model, 2, 1)
     for value, code in (("previous", 0), ("on", 1), ("off", 2)):
@@ -113,6 +116,60 @@ def test_native_power_on_reply_contract_preserves_availability_and_unknown_state
 
     assert coordinator.power_on_behaviour == expected
     assert coordinator._field_revisions.get("power_on_behaviour", 0) == int(expected is not None)
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected_state", "expected_open_flag"),
+    [
+        ("aa410000", "previous", 0),
+        ("aa410001", "on", 0),
+        ("aa410002", "off", 0),
+        ("aa410100", "previous", 1),
+        ("aa410102", "off", 1),
+        ("aa4101ff", None, None),
+    ],
+)
+def test_h7025_power_on_reply_keeps_open_flag_separate_from_state(hass, reply, expected_state, expected_open_flag):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H7025", configuration_url=None)
+    coordinator._notify_callback(None, bytearray(frame(reply)))
+    assert coordinator.power_on_behaviour == expected_state
+    assert coordinator.power_on_open_flag == expected_open_flag
+    assert coordinator._field_revisions.get("power_on_behaviour", 0) == int(expected_state is not None)
+
+
+async def test_h7025_power_on_select_entity_round_trips_ordinary_register(hass, monkeypatch):
+    from types import SimpleNamespace
+
+    from custom_components.ha_govee_led_ble.select import GoveeBLEPowerOnBehaviourSelect
+
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H7025", configuration_url=None)
+    coordinator._notify_started_monotonic = time.monotonic()
+    client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    coordinator._client = client
+    monkeypatch.setattr(coordinator, "_ensure_connected", AsyncMock(return_value=client))
+    monkeypatch.setattr(coordinator, "_renew_foreground_lease", lambda: None)
+    entity = GoveeBLEPowerOnBehaviourSelect(SimpleNamespace(runtime_data=coordinator))
+    entity.hass = hass
+    entity.async_write_ha_state = MagicMock()
+
+    state_code = 0
+
+    async def respond(_uuid, packet, **_kwargs):
+        nonlocal state_code
+        if packet[:3] == b"\x33\x41\x02":
+            state_code = packet[3]
+            coordinator._notify_callback(None, bytearray(frame("334100")))
+        elif packet[:3] == b"\xaa\x41\x00":
+            # Reply carries open_flag=0 independent of state_code.
+            coordinator._notify_callback(None, bytearray(frame(f"aa4100{state_code:02x}")))
+
+    client.write_gatt_char.side_effect = respond
+    for option, code in (("on", 1), ("off", 2), ("previous", 0)):
+        await entity.async_select_option(option)
+        assert entity.current_option == option
+        assert coordinator.power_on_open_flag == 0
+        assert client.write_gatt_char.await_args_list[-2].args[1] == frame(f"334102{code:02x}")
+        assert client.write_gatt_char.await_args_list[-1].args[1] == frame("aa4100")
 
 
 def test_exact_builders_and_generic_status_root() -> None:
