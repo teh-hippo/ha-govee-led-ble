@@ -4322,6 +4322,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
     "H619A": ModelProfile(
         "H619A RGBIC Pro Strip",
         color_temp_range=KELVIN_RANGE_2000_9000,
+        support_quality=SupportQuality.SUPPORTED,
         confirmation_issue=567,
         command_grammar="H617A",
         command_ack_grammar="H617A",
