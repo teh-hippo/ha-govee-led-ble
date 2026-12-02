@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
-from .const import ReadDomain, VideoRevisionPolicy
+from .const import ModelProfile, ReadDomain, VideoRevisionPolicy
 from .control_arbiter import ControlIntent, async_control_intent
 from .coordinator_control import async_send_guarded_command
 from .coordinator_refresh import (
@@ -232,6 +232,49 @@ async def async_require_video_saturation_route(
     return route
 
 
+def _observed_on_subscription(coordinator: GoveeBLECoordinator, field: str) -> bool:
+    started = coordinator._notify_started_monotonic
+    received = coordinator._field_received_at.get(field)
+    return received is not None and (started is None or received >= started)
+
+
+def confirmed_non_video_entry(coordinator: GoveeBLECoordinator) -> bool:
+    return (
+        coordinator.profile.video_mode_saturation_entry_byte is not None
+        and coordinator._observed_color_mode not in (None, ParsedMode.VIDEO)
+        and _observed_on_subscription(coordinator, "color_mode")
+    )
+
+
+def _current_inline_saturation(coordinator: GoveeBLECoordinator) -> int | None:
+    value = coordinator.video_mode_saturation_byte
+    if value is None or not _observed_on_subscription(coordinator, "video_mode_saturation_byte"):
+        return None
+    return value
+
+
+def _resolve_retained_inline_saturation(coordinator: GoveeBLECoordinator) -> int | None:
+    current = _current_inline_saturation(coordinator)
+    if current is not None:
+        return current
+    if confirmed_non_video_entry(coordinator):
+        return coordinator.profile.video_mode_saturation_entry_byte
+    return None
+
+
+def inline_video_restore_controls(profile: ModelProfile, coordinator: GoveeBLECoordinator) -> frozenset[str]:
+    controls: set[str] = set()
+    if profile.supports_video_capture_region:
+        controls.add("capture_region")
+    if profile.supports_video_sound_effects:
+        controls.add("sound_effects")
+    if profile.video_embeds_relative_brightness:
+        controls.add("inline_relative_brightness")
+    if profile.supports_video_saturation and video_saturation_route(profile, coordinator) is VideoSaturationRoute.MODE:
+        controls.add("saturation")
+    return frozenset(controls)
+
+
 def prepare_video_mode(
     coordinator: GoveeBLECoordinator,
     *,
@@ -239,6 +282,7 @@ def prepare_video_mode(
     requested_values: Mapping[str, Any],
     parameters: Mapping[str, Any] | None = None,
     relative_brightness: tuple[int, ...] | None = None,
+    inline_saturation_byte: int | None = None,
 ) -> tuple[bytes, dict[str, Any], frozenset[str], Callable[[], None], bytes | None]:
     """Compile the complete mode before any control side effect, then guard retention."""
     require_video_mode(coordinator.profile, coordinator)
@@ -266,14 +310,8 @@ def prepare_video_mode(
         if field not in requested_values and supported and (field != "saturation" or route is VideoSaturationRoute.MODE)
     }
     if coordinator.profile.supports_video_saturation and route is VideoSaturationRoute.REGISTER:
-        observed_inline_saturation = coordinator.video_mode_saturation_byte
-        if (
-            observed_inline_saturation is None
-            and coordinator.profile.video_mode_saturation_entry_byte is not None
-            and coordinator._observed_color_mode is not ParsedMode.VIDEO
-        ):
-            observed_inline_saturation = coordinator.profile.video_mode_saturation_entry_byte
-        retained["saturation"] = observed_inline_saturation
+        if inline_saturation_byte is None:
+            retained["saturation"] = _resolve_retained_inline_saturation(coordinator)
         controls |= {"saturation"}
     control_by_field = {
         "full_screen": "capture_region",
@@ -315,16 +353,8 @@ def prepare_video_mode(
         coordinator.profile.validate_video_saturation(values["saturation"])
         for field, value in retained.items():
             if field == "saturation" and route is VideoSaturationRoute.REGISTER:
-                current_inline = coordinator.video_mode_saturation_byte
-                if (
-                    current_inline is not None
-                    and current_inline != value
-                    or current_inline is None
-                    and value is None
-                    or current_inline is None
-                    and value is not None
-                    and coordinator._observed_color_mode is ParsedMode.VIDEO
-                ):
+                current_inline = _resolve_retained_inline_saturation(coordinator)
+                if current_inline is None or current_inline != value:
                     raise ValueError("Retained video settings changed before write; refresh and retry")
             elif getattr(coordinator, f"video_{field}") != value:
                 raise ValueError("Retained video settings changed before write; refresh and retry")
@@ -342,7 +372,9 @@ def prepare_video_mode(
         for field in ("full_screen", "sound_effects", "sound_effects_softness")
     }
     values["saturation"] = (
-        retained["saturation"]
+        inline_saturation_byte
+        if route is VideoSaturationRoute.REGISTER and inline_saturation_byte is not None
+        else retained["saturation"]
         if route is VideoSaturationRoute.REGISTER
         else requested_values.get("saturation", coordinator.video_saturation)
     )
@@ -384,6 +416,7 @@ async def async_prepare_video_mode(
     parameters: Mapping[str, Any] | None = None,
     relative_brightness: tuple[int, ...] | None = None,
     require_current_retained: bool = False,
+    inline_saturation_byte: int | None = None,
 ) -> tuple[bytes, dict[str, Any], frozenset[str], Callable[[], None], bytes | None]:
     """Recover independently readable inline settings before compiling the first write."""
     if "saturation" in requested_values:
@@ -412,11 +445,6 @@ async def async_prepare_video_mode(
             async with coordinator._lock:
                 await coordinator._ensure_connected()
         require_video_controls(coordinator.profile, coordinator, controls)
-    started = coordinator._notify_started_monotonic
-
-    def observed_on_subscription(field: str) -> bool:
-        received = coordinator._field_received_at.get(field)
-        return received is not None and (started is None or received >= started)
 
     omitted = tuple(
         "video_mode_saturation_byte"
@@ -429,7 +457,17 @@ async def async_prepare_video_mode(
             ("sound_effects_softness", coordinator.profile.supports_video_sound_effects),
         )
         if supported
-        and (field not in requested_values or field == "saturation" and route is VideoSaturationRoute.REGISTER)
+        and (
+            field != "saturation"
+            and field not in requested_values
+            or field == "saturation"
+            and (
+                route is VideoSaturationRoute.REGISTER
+                and inline_saturation_byte is None
+                or route is not VideoSaturationRoute.REGISTER
+                and field not in requested_values
+            )
+        )
     )
     freshness_fields = omitted
     if not require_current_retained and video_parameter_read_domain(coordinator.profile.video_grammar) is None:
@@ -441,7 +479,7 @@ async def async_prepare_video_mode(
             if coordinator.profile.supports_video_saturation_register
             else ()
         )
-    if any(not observed_on_subscription(field) for field in freshness_fields):
+    if any(not _observed_on_subscription(coordinator, field) for field in freshness_fields):
         baselines = {field: coordinator._field_revisions.get(field, 0) for field in freshness_fields}
         if not await coordinator.refresh_state(
             RefreshRequest(
@@ -457,8 +495,7 @@ async def async_prepare_video_mode(
             entry_byte_covers_missing = (
                 len(missing) == 1
                 and missing[0] == "video_mode_saturation_byte"
-                and coordinator.profile.video_mode_saturation_entry_byte is not None
-                and coordinator._observed_color_mode is not ParsedMode.VIDEO
+                and confirmed_non_video_entry(coordinator)
             )
             if not entry_byte_covers_missing:
                 raise ValueError("Cannot preserve omitted video settings; use a complete typed video profile")
@@ -466,7 +503,10 @@ async def async_prepare_video_mode(
         video_parameter_read_domain(coordinator.profile.video_grammar) is ReadDomain.RELATIVE_BRIGHTNESS
         and relative_brightness is None
         and parameters is None
-        and (getattr(coordinator, "video_parameters", None) is None or not observed_on_subscription("video_parameters"))
+        and (
+            getattr(coordinator, "video_parameters", None) is None
+            or not _observed_on_subscription(coordinator, "video_parameters")
+        )
     ):
         if not await coordinator.async_read_video_setting("video_parameters"):
             raise ValueError("Cannot preserve video edge brightness without readback or a complete typed request")
@@ -476,6 +516,7 @@ async def async_prepare_video_mode(
         requested_values=requested_values,
         parameters=parameters,
         relative_brightness=relative_brightness,
+        inline_saturation_byte=inline_saturation_byte,
     )
 
 

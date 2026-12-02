@@ -120,6 +120,8 @@ from .native_profile_controls import (
     async_prepare_video_mode,
     async_require_video_controls,
     async_require_video_saturation_route,
+    confirmed_non_video_entry,
+    inline_video_restore_controls,
 )
 from .scenes import canonical_scene_key, resolve_scene_identity, scene_code_is_ambiguous, scene_selector_code
 from .video_applicability import (
@@ -302,10 +304,7 @@ async def async_preflight_compiled_profile(
             field for field, baseline in baselines.items() if coordinator._field_revisions.get(field, 0) <= baseline
         )
         entry_byte_covers_missing = (
-            len(missing) == 1
-            and missing[0] == "video_mode_saturation_byte"
-            and profile.video_mode_saturation_entry_byte is not None
-            and coordinator._observed_color_mode is not ParsedMode.VIDEO
+            len(missing) == 1 and missing[0] == "video_mode_saturation_byte" and confirmed_non_video_entry(coordinator)
         )
         if not refreshed or missing and not entry_byte_covers_missing:
             raise ValueError(f"Cannot preserve omitted video settings without fresh readback: {missing}")
@@ -1260,7 +1259,14 @@ class EffectDeploymentEngine:
                             ),
                         )
                     else:
-                        prior_state = replace(prior_state, video_restore_controls=())
+                        prior_state = replace(
+                            prior_state,
+                            video_restore_controls=(
+                                tuple(sorted(inline_video_restore_controls(coordinator.profile, coordinator)))
+                                if prior_state.mode == "video"
+                                else ()
+                            ),
+                        )
                     if not video_restore_target_available(coordinator.profile, prior_state):
                         raise EffectRestorationError("Video recovery target has an invalid retained softness")
                     await transaction.store(replace(transaction.current, prior_state=prior_state))

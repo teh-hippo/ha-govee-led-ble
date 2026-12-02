@@ -88,7 +88,11 @@ from .effect_template_defaults import CatalogueTemplateDefault, CatalogueTemplat
 from .generated_protocol_adapter import build_power
 from .govee_encryption import GoveeCryptoError
 from .layered_scene import CatalogueRef
-from .native_profile_controls import async_require_video_controls
+from .native_profile_controls import (
+    async_require_video_controls,
+    async_require_video_saturation_route,
+    inline_video_restore_controls,
+)
 from .native_scenes import build_native_scene_packets, encode_authored_scene_body, resolve_native_scene_body
 from .palette_scene_decoder import decode_palette_scene
 from .scenes import canonical_scene_key, scene_code_is_ambiguous, scene_selector_code
@@ -1903,9 +1907,9 @@ class EffectPreviewManager:
         coordinator: Any,
         controls: frozenset[str],
         *,
-        include_mode_fields: bool,
+        capture_inline_saturation_byte: bool = False,
     ) -> PriorControlState:
-        if not controls:
+        if not controls and not capture_inline_saturation_byte:
             state = coordinator.capture_effect_control_state()
             if not isinstance(state, PriorControlState):
                 raise TypeError("coordinator returned an invalid prior control state")
@@ -1920,10 +1924,10 @@ class EffectPreviewManager:
             mode_fields.add("video_full_screen")
         if "sound_effects" in controls:
             mode_fields.update(("video_sound_effects", "video_sound_effects_softness"))
+        if capture_inline_saturation_byte:
+            mode_fields.add("video_mode_saturation_byte")
         if "saturation" in controls:
             if route is VideoSaturationRoute.REGISTER:
-                if include_mode_fields:
-                    mode_fields.add("video_mode_saturation_byte")
                 display_settings.add("saturation")
             elif route is VideoSaturationRoute.MODE:
                 mode_fields.add("video_saturation")
@@ -2022,19 +2026,41 @@ class EffectPreviewManager:
             ):
                 raise _PreviewSupersededError
             requalified = await self._async_requalify_recovery(coordinator, existing)
-            touched = self._live_video_recovery_controls(
-                coordinator,
-                requalified.state,
-                self._live_video_restore_controls(request, compiled),
+            if (
+                requalified.state.mode == "video"
+                and not isinstance(compiled, CompiledVideoProfile)
+                and coordinator.profile.supports_video_saturation_register
+                and video_saturation_route(coordinator.profile, coordinator) is VideoSaturationRoute.UNKNOWN
+            ):
+                try:
+                    await async_require_video_saturation_route(coordinator)
+                except ValueError as exc:
+                    raise EffectRestorationError("The current appearance cannot be safely restored after Live") from exc
+            touched = (
+                self._live_video_recovery_controls(
+                    coordinator,
+                    requalified.state,
+                    self._live_video_restore_controls(request, compiled),
+                )
+                if isinstance(compiled, CompiledVideoProfile)
+                else inline_video_restore_controls(coordinator.profile, coordinator)
+                if requalified.state.mode == "video"
+                else frozenset()
             )
             previous_controls = set(requalified.state.video_restore_controls or ())
             new_controls = touched - previous_controls
-            if new_controls:
+            need_inline_saturation = (
+                requalified.state.mode == "video"
+                and coordinator.profile.supports_video_saturation
+                and video_saturation_route(coordinator.profile, coordinator) is VideoSaturationRoute.REGISTER
+                and requalified.state.video_mode_saturation_byte is None
+            )
+            if new_controls or need_inline_saturation:
                 fresh = await self._async_capture_live_video_recovery(
                     request,
                     coordinator,
                     frozenset(new_controls),
-                    include_mode_fields=requalified.state.mode == "video",
+                    capture_inline_saturation_byte=need_inline_saturation,
                 )
                 updates = _live_video_recovery_updates(
                     requalified.state,
@@ -2048,6 +2074,8 @@ class EffectPreviewManager:
                     updates.update(
                         {field: getattr(fresh, field) for field in blank_screen_policy_fields(coordinator.profile)}
                     )
+                if need_inline_saturation and fresh.video_mode_saturation_byte is not None:
+                    updates["video_mode_saturation_byte"] = fresh.video_mode_saturation_byte
                 requalified = replace(
                     requalified,
                     state=replace(
@@ -2096,17 +2124,36 @@ class EffectPreviewManager:
                     blank_screen_same_tone_duration_seconds=state.blank_screen_same_tone_duration_seconds,
                     blank_screen_duration_seconds=state.blank_screen_duration_seconds,
                 )
-            if isinstance(compiled, CompiledVideoProfile):
-                touched = self._live_video_recovery_controls(
-                    coordinator,
-                    state,
-                    self._live_video_restore_controls(request, compiled),
+            if (
+                state.mode == "video"
+                and not isinstance(compiled, CompiledVideoProfile)
+                and coordinator.profile.supports_video_saturation_register
+                and video_saturation_route(coordinator.profile, coordinator) is VideoSaturationRoute.UNKNOWN
+            ):
+                try:
+                    await async_require_video_saturation_route(coordinator)
+                except ValueError as exc:
+                    raise EffectRestorationError("The current appearance cannot be safely restored after Live") from exc
+            if isinstance(compiled, CompiledVideoProfile) or state.mode == "video":
+                touched = (
+                    self._live_video_recovery_controls(
+                        coordinator,
+                        state,
+                        self._live_video_restore_controls(request, compiled),
+                    )
+                    if isinstance(compiled, CompiledVideoProfile)
+                    else inline_video_restore_controls(coordinator.profile, coordinator)
+                )
+                capture_inline_saturation = (
+                    state.mode == "video"
+                    and coordinator.profile.supports_video_saturation
+                    and video_saturation_route(coordinator.profile, coordinator) is VideoSaturationRoute.REGISTER
                 )
                 fresh = await self._async_capture_live_video_recovery(
                     request,
                     coordinator,
                     touched,
-                    include_mode_fields=state.mode == "video",
+                    capture_inline_saturation_byte=capture_inline_saturation,
                 )
                 updates = _live_video_recovery_updates(state, fresh, set(), set(touched))
                 if "saturation" in touched:
@@ -2115,6 +2162,8 @@ class EffectPreviewManager:
                     updates.update(
                         {field: getattr(fresh, field) for field in blank_screen_policy_fields(coordinator.profile)}
                     )
+                if capture_inline_saturation and fresh.video_mode_saturation_byte is not None:
+                    updates["video_mode_saturation_byte"] = fresh.video_mode_saturation_byte
                 state = replace(
                     state,
                     **updates,

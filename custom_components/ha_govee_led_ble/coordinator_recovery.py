@@ -1161,6 +1161,15 @@ class _RecoveryMixin(_CoordinatorBase):
             music_color=music_colour,
             video_full_screen=self.video_full_screen,
             video_saturation=self.video_saturation,
+            video_mode_saturation_byte=(
+                self.video_mode_saturation_byte
+                if mode == "video"
+                and (
+                    self._notify_started_monotonic is None
+                    or self._field_received_at.get("video_mode_saturation_byte", -1) >= self._notify_started_monotonic
+                )
+                else None
+            ),
             video_sound_effects=self.video_sound_effects,
             video_sound_effects_softness=self.video_sound_effects_softness,
             video_sensitivity=self.video_sensitivity,
@@ -2069,6 +2078,7 @@ class _RecoveryMixin(_CoordinatorBase):
             requested_values={name: getattr(state, attr) for name, attr in restored},
             parameters=state.video_parameters,
             require_current_retained=True,
+            inline_saturation_byte=state.video_mode_saturation_byte,
         )
         prepared = PreparedVideoModeState(*prepared_tuple)
         await self.send_command(build_power(True, self.model))

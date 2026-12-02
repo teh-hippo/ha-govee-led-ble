@@ -638,7 +638,7 @@ async def test_h8604_register_route_enters_video_from_static_colour(
     device.video_mode = "off"
 
     async def refresh(_request=None):
-        device._field_revisions["color_mode"] = device._field_revisions.get("color_mode", 0) + 1
+        device._notify_callback(None, bytearray(frame("aa0502ff0000")))
         return True
 
     monkeypatch.setattr(device, "refresh_state", AsyncMock(side_effect=refresh))
@@ -736,6 +736,40 @@ async def test_h8604_unknown_route_is_acquired_before_preparation(hass, monkeypa
 
     assert events == ["identity", "mode"]
     assert prepared.mode_values["saturation"] == 40
+
+
+async def test_h8604_video_entry_ignores_stale_inline_saturation_from_prior_subscription(hass, monkeypatch) -> None:
+    device = qualified_h8604(hass)
+    device._notify_started_monotonic = 1.0
+    device._notify_callback(None, bytearray(frame("aa0500000828000200")))
+    assert device.video_mode_saturation_byte == 40
+    device._field_received_at["video_mode_saturation_byte"] = 1.0
+
+    device._notification_token = object()
+    device._notify_started_monotonic = 2.0
+
+    async def refresh(_request=None):
+        device._notify_callback(None, bytearray(frame("aa0502ff0000")))
+        return True
+
+    monkeypatch.setattr(device, "refresh_state", AsyncMock(side_effect=refresh))
+    compiled = compile_video_profile(
+        LibraryItem.new(
+            "HDR entry",
+            VideoProfile("H8604", "movie", True, 55, False, 50, None, None, None),
+        ),
+        "H8604",
+        profile=device.profile,
+    )
+
+    prepared = await async_preflight_compiled_profile(device, compiled)
+
+    assert prepared.mode_values["saturation"] == 100
+    assert prepared.mode_packet == build_video_mode("movie", True, 100, False, 50, "H8604", profile=device.profile)
+    prepared.mode_guard()
+    device._notify_callback(None, bytearray(frame("aa0500000828000200")))
+    with pytest.raises(ValueError, match="Retained video settings changed"):
+        prepared.mode_guard()
 
 
 async def test_h8604_register_packet_is_admitted_before_any_video_write(hass, monkeypatch) -> None:
