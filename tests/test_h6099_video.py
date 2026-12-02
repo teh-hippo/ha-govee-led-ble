@@ -638,7 +638,7 @@ async def test_h8604_register_route_enters_video_from_static_colour(
     device.video_mode = "off"
 
     async def refresh(_request=None):
-        device._notify_callback(None, bytearray(frame("aa0502ff0000")))
+        device._notify_callback(None, bytearray(frame("aa05150107d0")))
         return True
 
     monkeypatch.setattr(device, "refresh_state", AsyncMock(side_effect=refresh))
@@ -749,7 +749,7 @@ async def test_h8604_video_entry_ignores_stale_inline_saturation_from_prior_subs
     device._notify_started_monotonic = 2.0
 
     async def refresh(_request=None):
-        device._notify_callback(None, bytearray(frame("aa0502ff0000")))
+        device._notify_callback(None, bytearray(frame("aa05150107d0")))
         return True
 
     monkeypatch.setattr(device, "refresh_state", AsyncMock(side_effect=refresh))
@@ -770,6 +770,111 @@ async def test_h8604_video_entry_ignores_stale_inline_saturation_from_prior_subs
     device._notify_callback(None, bytearray(frame("aa0500000828000200")))
     with pytest.raises(ValueError, match="Retained video settings changed"):
         prepared.mode_guard()
+
+
+async def test_h8604_unknown_mode_reply_does_not_authorize_default_video_entry_byte(hass, monkeypatch) -> None:
+    device = qualified_h8604(hass)
+    device._notify_started_monotonic = 1.0
+
+    async def refresh(_request=None):
+        # Video status frame with an unrecognised video source resolves to ParsedMode.UNKNOWN.
+        device._notify_callback(None, bytearray(frame("aa050000ff28000200")))
+        return True
+
+    monkeypatch.setattr(device, "refresh_state", AsyncMock(side_effect=refresh))
+    compiled = compile_video_profile(
+        LibraryItem.new(
+            "HDR entry",
+            VideoProfile("H8604", "movie", True, 55, False, 50, None, None, None),
+        ),
+        "H8604",
+        profile=device.profile,
+    )
+
+    with pytest.raises(ValueError, match="Cannot preserve omitted video settings"):
+        await async_preflight_compiled_profile(device, compiled)
+    assert device._observed_color_mode is ParsedMode.UNKNOWN
+
+
+async def test_h8604_non_video_apply_confirms_video_route_before_capturing_rollback(hass, monkeypatch) -> None:
+    from custom_components.ha_govee_led_ble.effect_deployments import (
+        DeploymentPhase,
+        EffectDeploymentRepository,
+    )
+    from custom_components.ha_govee_led_ble.effect_domain import MusicProfile
+    from custom_components.ha_govee_led_ble.effect_runtime import EffectDeploymentEngine
+
+    device = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H8604", configuration_url=None)
+    device.pact_type, device.pact_code = 2, 1
+    device._resolve_device_profile()
+    client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    device._client = client
+    device._notification_token = object()
+    device._notification_subscription_ready = True
+    device._notify_started_monotonic = 1.0
+    # Video reply arrives before firmware identity confirms inline vs register saturation route.
+    device._notify_callback(None, bytearray(frame("aa0101")))
+    device._notify_callback(None, bytearray(frame("aa0432")))
+    device._notify_callback(None, bytearray(frame("aa0500000928000202")))
+    assert device.video_mode == "movie"
+    assert not device._confirmed_identity_fields
+
+    current_mode_reply = frame("aa0500000928000202")
+
+    async def acquire(_client, fields):
+        device._notify_callback(None, bytearray(frame("aa20312e30302e3030")))
+        device._notify_callback(None, bytearray(frame("aa21312e30302e3030")))
+        assert fields <= device._confirmed_identity_fields
+
+    async def refresh(_request=None):
+        device._notify_callback(None, bytearray(frame("aa0101")))
+        device._notify_callback(None, bytearray(frame("aa0432")))
+        device._notify_callback(None, bytearray(current_mode_reply))
+        return True
+
+    async def write_char(_uuid, packet, **_kwargs):
+        nonlocal current_mode_reply
+        if packet[:3] == bytes.fromhex("330500"):
+            body = bytearray(packet)
+            body[0] = 0xAA
+            current_mode_reply = frame(body[:19].hex())
+            device._notify_callback(None, bytearray(current_mode_reply))
+
+    client.write_gatt_char.side_effect = write_char
+    monkeypatch.setattr(device, "_ensure_connected", AsyncMock(return_value=client))
+    monkeypatch.setattr(device, "_async_require_identity", AsyncMock(side_effect=acquire))
+    monkeypatch.setattr(device, "refresh_state", AsyncMock(side_effect=refresh))
+    monkeypatch.setattr(device, "async_admit_effect_selection", AsyncMock())
+
+    async def fail_music(*_args, on_write=None, **_kwargs):
+        nonlocal current_mode_reply
+        if on_write is not None:
+            on_write()
+        device.control_write_attempts += 1
+        current_mode_reply = frame("aa0513033200")
+        device._notify_callback(None, bytearray(current_mode_reply))
+        raise RuntimeError("music write failed")
+
+    monkeypatch.setattr(device, "async_write_music_sequence", AsyncMock(side_effect=fail_music))
+    repository = EffectDeploymentRepository(hass)
+    await repository.async_load()
+    engine = EffectDeploymentEngine(repository)
+
+    with pytest.raises(RuntimeError, match="music write failed"):
+        await engine.async_apply_snapshot(
+            device,
+            LibraryItem.new("Rhythm", MusicProfile("H8604", "rhythm", 50, None, False)),
+            config_entry_id="entry-a",
+            updated_at="2026-09-15T00:00:00Z",
+        )
+
+    result = repository.snapshot().records[0]
+    assert result.phase is DeploymentPhase.FAILED
+    assert result.prior_state is not None
+    assert "saturation" in (result.prior_state.video_restore_controls or ())
+    assert result.prior_state.video_saturation == 40
+    writes = [call.args[1] for call in client.write_gatt_char.await_args_list]
+    assert build_video_mode("movie", True, 40, False, 2, "H8604", profile=device.profile) in writes
 
 
 async def test_h8604_register_packet_is_admitted_before_any_video_write(hass, monkeypatch) -> None:
