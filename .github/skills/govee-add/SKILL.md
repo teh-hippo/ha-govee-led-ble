@@ -12,7 +12,10 @@ Use the [shared evidence method](../govee-shared.md).
 Invocation authorises local implementation and validation.
 Obtain approval before creating or consolidating issues, pushing, publishing a PR or taking any other public action.
 
-1. Use one exact-SKU support request for implementation and owner verification.
+1. Check `MODEL_PROFILES` in `custom_components/ha_govee_led_ble/const.py` on the target base branch (`master`) first.
+   If the exact SKU is already registered there for a completed addition, stop and hand off to `govee-fix` for a defect or `govee-audit` for a behaviour or capability review.
+   If the profile exists only in an in-progress change or a just-merged PR awaiting exact-master validation for the same support request, resume at the first incomplete step.
+   Otherwise use one exact-SKU support request for implementation and owner verification.
    Reuse or consolidate existing threads under [contributor policy](../../../CONTRIBUTING.md#requesting-support-or-suggesting-fixes); use the [request template](../../ISSUE_TEMPLATE/model-support.md) when none exists.
 2. Build a revision-aware brief, classify the whole device and map every evidenced in-scope capability to its owning declaration, codec or shared operation.
    Keep conflicting routes and owner checks explicit.

@@ -1,11 +1,13 @@
 ---
 name: Model support request
-about: Request support for a Govee model
+about: Request support for one Govee model (one exact SKU per issue)
 labels: []
 ---
 
-Include the exact SKU (for example `H617A`) in the title and details.
-Keep Bluetooth addresses, serial numbers and account details private.
+Request one exact SKU per issue (for example `H6XXX`).
+Open a separate issue for each model, even if several models are from the same family or share behaviour.
+Check the [Device support table](https://github.com/teh-hippo/ha-govee-led-ble#device-support) first: if your SKU is already listed as **Supported**, open a **Bug report** instead; if it is listed as **Experimental**, post test results on its linked support request thread.
+Include the exact SKU in the title and details, and keep Bluetooth addresses, serial numbers and account details private.
 
 ## Device details
 
@@ -28,7 +30,7 @@ Enter `unknown` for unavailable values and identify each version number's source
 
 ## Additional evidence, if available
 
-- BLE local-name prefix without the unique suffix (for example `Govee_H617A_`):
+- BLE local-name prefix without the unique suffix (for example `Govee_H6XXX_`):
 - Controller protocol, if shown in diagnostics (`pact_type` / `pact_code`; otherwise `unknown`):
 - Sanitised integration diagnostics or debug logs:
 

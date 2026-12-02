@@ -10,7 +10,8 @@ license: MIT
 Argument: a scope, one or more SKUs, an issue or a concern.
 Use the [shared evidence method](../govee-shared.md).
 
-1. Set the narrowest useful scope.
+1. Set the narrowest useful scope and check mentioned SKUs against `MODEL_PROFILES` in `custom_components/ha_govee_led_ble/const.py`.
+   `govee-audit` audits delivered behaviour on registered SKUs; classify any unregistered SKU upfront as `missing support` and redirect it to `govee-add` rather than auditing it alongside registered models.
    Whole-device scope requires an explicit whole-device request, a new or weakly evidenced model, or uncertainty in identity, profile resolution, geometry or shared recovery that can affect multiple domains.
    Otherwise start from the reported operation and revision.
 2. Resolve the effective profile (or every distinct revision partition for whole-device scope) and derive route classes from active declarations and callers.
