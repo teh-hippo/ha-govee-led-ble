@@ -301,7 +301,13 @@ async def async_preflight_compiled_profile(
         missing = tuple(
             field for field, baseline in baselines.items() if coordinator._field_revisions.get(field, 0) <= baseline
         )
-        if not refreshed or missing:
+        entry_byte_covers_missing = (
+            len(missing) == 1
+            and missing[0] == "video_mode_saturation_byte"
+            and profile.video_mode_saturation_entry_byte is not None
+            and coordinator._observed_color_mode is not ParsedMode.VIDEO
+        )
+        if not refreshed or missing and not entry_byte_covers_missing:
             raise ValueError(f"Cannot preserve omitted video settings without fresh readback: {missing}")
         await async_require_video_controls(coordinator, requested_video_controls(compiled))
     refresh_display_settings = frozenset(
