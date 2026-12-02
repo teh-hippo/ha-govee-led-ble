@@ -34,6 +34,9 @@ Route classes differ when their public entry, profile predicates, grammar or cod
 Keep exact identifiers and values in evidence rows, not in this method.
 
 Follow a route from its public control through selection, preparation, transport, observation and recovery.
+For each evidenced operation on the effective revision, exercise a declared boundary and an omitted value through each applicable stage; report a defect only when a public request or evidenced reply diverges from that contract.
+For each offered control, identify its own prerequisite and the fresh observation that satisfies it; a profile default, optimistic state, unrelated register or earlier subscription is not proof for a retained wire field.
+Exercise separately enabled controls independently, test matching and contradictory packet-derived readback, and follow sequential edits to confirm the first captured recovery baseline survives until exit.
 If a route is absent or blocked, record that point and do not invent a terminal handoff.
 Name the last proven handoff for an executable route.
 Expand to affected route classes on divergence or uncertainty.
