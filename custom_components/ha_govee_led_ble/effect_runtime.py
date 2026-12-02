@@ -20,7 +20,14 @@ from .control_arbiter import ControlIntent, async_control_intent
 from .coordinator import GoveeBLECoordinator
 from .coordinator_base import async_prepare_effect_profile
 from .coordinator_modes import ModeTransitionPurpose
-from .coordinator_refresh import STATIC_RECOVERY_SETTINGS, RefreshRequest
+from .coordinator_refresh import (
+    STATIC_RECOVERY_SETTINGS,
+    BlankScreenPolicy,
+    RefreshRequest,
+    blank_screen_policy_expectations,
+    blank_screen_policy_fields,
+    blank_screen_policy_from_state,
+)
 from .coordinator_segments import SegmentPaintRequest
 from .coordinator_status import ParsedMode
 from .coordinator_upload import UploadAckTimeoutError, UploadCancelledError, UploadOutcome
@@ -113,7 +120,13 @@ from .native_profile_controls import (
     async_require_video_controls,
 )
 from .scenes import canonical_scene_key, resolve_scene_identity, scene_code_is_ambiguous, scene_selector_code
-from .video_applicability import requested_video_controls, require_video_controls, require_video_mode
+from .video_applicability import (
+    VideoSaturationRoute,
+    requested_video_controls,
+    require_video_controls,
+    require_video_mode,
+    video_saturation_route,
+)
 
 ACTIVATION_ATTEMPTS = 2
 VERIFICATION_ATTEMPTS = 2
@@ -135,7 +148,7 @@ type _PriorEffectOrigin = tuple[ObservedDeviceState | None, ActiveEffectWorkspac
 
 @dataclass(frozen=True, slots=True)
 class _PreparedBlankScreenPolicy:
-    policy: tuple[int, int, int]
+    policy: BlankScreenPolicy
     notification_revision: int
     client: object
     subscription: object
@@ -146,7 +159,7 @@ class _PreparedBlankScreenPolicy:
     def capture(
         cls,
         coordinator: GoveeBLECoordinator,
-        policy: tuple[int, int, int],
+        policy: BlankScreenPolicy,
     ) -> _PreparedBlankScreenPolicy:
         if coordinator._blank_screen_policy_revision != coordinator._blank_screen_notification_revision:
             raise ValueError("The current blank-screen policy was invalidated; refresh and retry")
@@ -167,12 +180,7 @@ class _PreparedBlankScreenPolicy:
             or coordinator._authorization_generation != self.authorization_generation
             or coordinator._blank_screen_notification_revision != self.notification_revision
             or coordinator._blank_screen_policy_revision != self.notification_revision
-            or (
-                coordinator.blank_screen_detection,
-                coordinator.blank_screen_low_brightness_duration_seconds,
-                coordinator.blank_screen_same_tone_duration_seconds,
-            )
-            != self.policy
+            or blank_screen_policy_from_state(coordinator.profile, coordinator) != self.policy
         ):
             raise ValueError("Blank-screen policy changed after preparation; refresh and retry")
 
@@ -278,6 +286,11 @@ async def async_preflight_compiled_profile(
             ("hdmi_input", compiled.hdmi_input is not None),
             ("hdmi_box_light", compiled.hdmi_box_light is not None),
             ("color_calibration", compiled.color_calibration is not None),
+            (
+                "saturation",
+                compiled.saturation is not None
+                and video_saturation_route(profile, coordinator) is VideoSaturationRoute.REGISTER,
+            ),
             ("blank_screen", compiled.blank_screen is not None),
             ("black_border", compiled.black_border is not None),
             ("hdr_contrast", compiled.hdr is not None),
@@ -302,14 +315,8 @@ async def async_preflight_compiled_profile(
         and prepared_blank_screen is None
         and not prepare_complete_state
     ):
-        baselines = {
-            field: coordinator._field_revisions.get(field, 0)
-            for field in (
-                "blank_screen_detection",
-                "blank_screen_low_brightness_duration_seconds",
-                "blank_screen_same_tone_duration_seconds",
-            )
-        }
+        policy_fields = blank_screen_policy_fields(profile)
+        baselines = {field: coordinator._field_revisions.get(field, 0) for field in policy_fields}
         if not await coordinator.refresh_state(RefreshRequest(display_settings=frozenset({"blank_screen"}))) or any(
             coordinator._field_revisions.get(field, 0) <= revision for field, revision in baselines.items()
         ):
@@ -340,13 +347,16 @@ async def async_preflight_compiled_profile(
         required.extend(getattr(coordinator, f"relative_brightness_{zone}") for zone in profile.video_brightness_zones)
     if compiled.relative_brightness_inline:
         required.append(getattr(coordinator, "video_parameters", None))
+    if (
+        compiled.saturation is not None
+        and video_saturation_route(profile, coordinator) is VideoSaturationRoute.REGISTER
+    ):
+        required.append(coordinator.video_saturation)
     if compiled.blank_screen is not None:
         required.extend(
             (
                 coordinator.blank_screen,
-                coordinator.blank_screen_detection,
-                coordinator.blank_screen_low_brightness_duration_seconds,
-                coordinator.blank_screen_same_tone_duration_seconds,
+                *(getattr(coordinator, field) for field in blank_screen_policy_fields(profile)),
             )
         )
     # Validate every packet before changing state or sending the first command.
@@ -400,21 +410,19 @@ async def async_preflight_compiled_profile(
             profile,
         )
     if compiled.blank_screen is not None:
-        detection, low_duration, same_duration = (
+        policy = (
             compiled.blank_screen_policy
             if compiled.blank_screen_policy is not None
-            else (
-                coordinator.blank_screen_detection,
-                coordinator.blank_screen_low_brightness_duration_seconds,
-                coordinator.blank_screen_same_tone_duration_seconds,
-            )
+            else blank_screen_policy_from_state(profile, coordinator)
         )
-        if detection is None or low_duration is None or same_duration is None:
+        if policy is None:
             raise ValueError("Blank-screen policy state has not been read; refresh the device first")
-        require_profile_packet(
-            build_blank_screen(compiled.blank_screen, coordinator.model, detection, low_duration, same_duration),
-            profile,
+        packet = (
+            build_blank_screen(compiled.blank_screen, coordinator.model, duration_seconds=policy)
+            if isinstance(policy, int)
+            else build_blank_screen(compiled.blank_screen, coordinator.model, *policy)
         )
+        require_profile_packet(packet, profile)
     if compiled.black_border is not None:
         require_profile_packet(build_black_border(compiled.black_border, coordinator.model), profile)
     if compiled.hdr is not None:
@@ -431,10 +439,9 @@ async def async_preflight_compiled_profile(
         if prepared_blank_screen is not None
         else _PreparedBlankScreenPolicy.capture(
             coordinator,
-            (
-                cast(int, coordinator.blank_screen_detection),
-                cast(int, coordinator.blank_screen_low_brightness_duration_seconds),
-                cast(int, coordinator.blank_screen_same_tone_duration_seconds),
+            cast(
+                BlankScreenPolicy,
+                blank_screen_policy_from_state(profile, coordinator),
             ),
         )
         if compiled.blank_screen is not None and compiled.blank_screen_policy is None
@@ -459,7 +466,7 @@ async def async_apply_compiled_profile(
     on_write: Callable[[], None] | None = None,
     intent: ControlIntent = ControlIntent.APPLY,
     defer_confirmation: bool = False,
-    on_blank_screen_write: Callable[[tuple[int, int, int]], None] | None = None,
+    on_blank_screen_write: Callable[[BlankScreenPolicy], None] | None = None,
     prepared_blank_screen: _PreparedBlankScreenPolicy | None = None,
     prepared_video: _PreparedVideoState | None = None,
 ) -> None:
@@ -535,11 +542,7 @@ async def async_apply_compiled_profile(
             for field in state_values:
                 expected_state.pop(field, None)
             if "blank_screen" in state_values:
-                for field in (
-                    "blank_screen_detection",
-                    "blank_screen_low_brightness_duration_seconds",
-                    "blank_screen_same_tone_duration_seconds",
-                ):
+                for field in blank_screen_policy_fields(coordinator.profile):
                     expected_state.pop(field, None)
         await _send_video_setting(
             coordinator,
@@ -1216,7 +1219,7 @@ class EffectDeploymentEngine:
                         prior_state = replace(prior_state, video_restore_controls=())
                     await transaction.store(replace(transaction.current, prior_state=prior_state))
                     await transaction.store(replace(transaction.current, phase=DeploymentPhase.UPLOADING))
-                    written_blank_screen_policy: tuple[int, int, int] | None = None
+                    written_blank_screen_policy: BlankScreenPolicy | None = None
                     if isinstance(compiled, CompiledEffect):
                         if compiled.activation_packet is None:
                             raise RuntimeError("compiled activation verification has no activation packet")
@@ -1452,12 +1455,12 @@ class EffectDeploymentEngine:
         bind_blank_screen_policy: bool = False,
         prepared_blank_screen: _PreparedBlankScreenPolicy | None = None,
         prepared_video: _PreparedVideoState | None = None,
-    ) -> tuple[int, int, int] | None:
-        written_policy: tuple[int, int, int] | None = None
+    ) -> BlankScreenPolicy | None:
+        written_policy: BlankScreenPolicy | None = None
         if write_guard is not None:
             write_guard()
 
-        def capture_blank_screen_policy(policy: tuple[int, int, int]) -> None:
+        def capture_blank_screen_policy(policy: BlankScreenPolicy) -> None:
             nonlocal written_policy
             written_policy = policy
 
@@ -1485,7 +1488,7 @@ class EffectDeploymentEngine:
         transaction: _DeploymentTransaction,
         current: Callable[[], bool],
         *,
-        written_blank_screen_policy: tuple[int, int, int] | None = None,
+        written_blank_screen_policy: BlankScreenPolicy | None = None,
         prepared_blank_screen: _PreparedBlankScreenPolicy | None = None,
         prepared_video: _PreparedVideoState | None = None,
         write_guard: Callable[[], None] | None = None,
@@ -1536,7 +1539,7 @@ class EffectDeploymentEngine:
         transaction: _DeploymentTransaction,
         current: Callable[[], bool],
         *,
-        written_blank_screen_policy: tuple[int, int, int] | None = None,
+        written_blank_screen_policy: BlankScreenPolicy | None = None,
         prepared_blank_screen: _PreparedBlankScreenPolicy | None = None,
         prepared_video: _PreparedVideoState | None = None,
         write_guard: Callable[[], None] | None = None,
@@ -1548,29 +1551,9 @@ class EffectDeploymentEngine:
         for attempt in range(VERIFICATION_ATTEMPTS):
             expectations = dict(base_expectations)
             if prepared_blank_screen is not None:
-                expectations.update(
-                    zip(
-                        (
-                            "blank_screen_detection",
-                            "blank_screen_low_brightness_duration_seconds",
-                            "blank_screen_same_tone_duration_seconds",
-                        ),
-                        prepared_blank_screen.policy,
-                        strict=True,
-                    )
-                )
+                expectations.update(blank_screen_policy_expectations(prepared_blank_screen.policy))
             if written_blank_screen_policy is not None:
-                expectations.update(
-                    zip(
-                        (
-                            "blank_screen_detection",
-                            "blank_screen_low_brightness_duration_seconds",
-                            "blank_screen_same_tone_duration_seconds",
-                        ),
-                        written_blank_screen_policy,
-                        strict=True,
-                    )
-                )
+                expectations.update(blank_screen_policy_expectations(written_blank_screen_policy))
             refreshed = await coordinator.async_observe_effect(expectations, timeout=4.0)
             if refreshed is True:
                 return True, confidence
@@ -1864,6 +1847,11 @@ class EffectDeploymentEngine:
                 ("hdmi_box_light", compiled.hdmi_box_light is not None),
                 ("color_calibration", compiled.color_calibration is not None),
                 (
+                    "saturation",
+                    compiled.saturation is not None
+                    and video_saturation_route(profile, coordinator) is VideoSaturationRoute.REGISTER,
+                ),
+                (
                     "color_calibration_red",
                     compiled.color_calibration is not None and len(compiled.color_calibration) == 4,
                 ),
@@ -1932,13 +1920,16 @@ class EffectDeploymentEngine:
             )
         if compiled.relative_brightness_inline:
             required.append(coordinator.video_parameters)
+        if (
+            compiled.saturation is not None
+            and video_saturation_route(profile, coordinator) is VideoSaturationRoute.REGISTER
+        ):
+            required.append(coordinator.video_saturation)
         if compiled.blank_screen is not None:
             required.extend(
                 (
                     coordinator.blank_screen,
-                    coordinator.blank_screen_detection,
-                    coordinator.blank_screen_low_brightness_duration_seconds,
-                    coordinator.blank_screen_same_tone_duration_seconds,
+                    *(getattr(coordinator, field) for field in blank_screen_policy_fields(profile)),
                 )
             )
         if any(value is None for value in required):
@@ -1951,15 +1942,10 @@ class EffectDeploymentEngine:
             raise RuntimeError("The current white-balance mode cannot be safely restored")
         prepared_blank_screen = None
         if compiled.blank_screen is not None and compiled.blank_screen_policy is None:
-            detection = coordinator.blank_screen_detection
-            low_duration = coordinator.blank_screen_low_brightness_duration_seconds
-            same_duration = coordinator.blank_screen_same_tone_duration_seconds
-            if detection is None or low_duration is None or same_duration is None:
+            policy = blank_screen_policy_from_state(profile, coordinator)
+            if policy is None:
                 raise RuntimeError("The current blank-screen policy is incomplete")
-            prepared_blank_screen = _PreparedBlankScreenPolicy.capture(
-                coordinator,
-                (detection, low_duration, same_duration),
-            )
+            prepared_blank_screen = _PreparedBlankScreenPolicy.capture(coordinator, policy)
         return True, prepared_blank_screen
 
     def _capture_prior_state(
@@ -2023,7 +2009,11 @@ class EffectDeploymentEngine:
             video_full_screen=getattr(coordinator, "video_full_screen", True),
             video_saturation=getattr(coordinator, "video_saturation", 100),
             video_sound_effects=getattr(coordinator, "video_sound_effects", False),
-            video_sound_effects_softness=getattr(coordinator, "video_sound_effects_softness", 100),
+            video_sound_effects_softness=getattr(
+                coordinator,
+                "video_sound_effects_softness",
+                min(100, coordinator.profile.video_softness_max),
+            ),
             video_sensitivity=getattr(coordinator, "video_sensitivity", None),
             video_hdmi_input=getattr(coordinator, "video_hdmi_input", None),
             hdmi_box_light=getattr(coordinator, "hdmi_box_light", None),
@@ -2061,6 +2051,7 @@ class EffectDeploymentEngine:
                 "blank_screen_same_tone_duration_seconds",
                 None,
             ),
+            blank_screen_duration_seconds=getattr(coordinator, "blank_screen_duration_seconds", None),
         )
 
     def _reconcile_observation(
@@ -2625,17 +2616,7 @@ def compiled_observation(
             if profile.can_read(ReadDomain.DISPLAY_SETTING):
                 expectations["blank_screen"] = compiled.blank_screen
                 if compiled.blank_screen_policy is not None:
-                    expectations.update(
-                        zip(
-                            (
-                                "blank_screen_detection",
-                                "blank_screen_low_brightness_duration_seconds",
-                                "blank_screen_same_tone_duration_seconds",
-                            ),
-                            compiled.blank_screen_policy,
-                            strict=True,
-                        )
-                    )
+                    expectations.update(blank_screen_policy_expectations(compiled.blank_screen_policy))
             else:
                 complete = False
         if compiled.black_border is not None:

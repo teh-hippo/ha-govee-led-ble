@@ -197,7 +197,7 @@ class CompiledVideoProfile:
     white_balance_wire: tuple[int, ...] | None = None
     black_border: bool | None = None
     hdr: tuple[bool, int] | None = None
-    blank_screen_policy: tuple[int, int, int] | None = None
+    blank_screen_policy: tuple[int, int, int] | int | None = None
     whole_relative_brightness: int | None = None
     video_sensitivity: int | None = None
     hdmi_input: int | None = None
@@ -1608,9 +1608,13 @@ def compile_video_profile(
         **({"black_border": content.black_border} if content.black_border is not None else {}),
         **({"hdr": hdr} if hdr is not None else {}),
     }
-    policy = None
-    if (
-        content.blank_screen_detection is not None
+    policy: tuple[int, int, int] | int | None = None
+    if profile.blank_screen_representation == "hdmi" and content.blank_screen_duration_seconds is not None:
+        policy = content.blank_screen_duration_seconds
+        payload["blank_screen_policy"] = policy
+    elif (
+        profile.blank_screen_representation == "camera"
+        and content.blank_screen_detection is not None
         and content.blank_screen_low_brightness_duration_seconds is not None
         and content.blank_screen_same_tone_duration_seconds is not None
     ):

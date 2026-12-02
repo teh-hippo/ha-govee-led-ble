@@ -573,6 +573,9 @@ async def test_partial_observation_does_not_confirm_or_repeat_activation(
     coordinator = _coordinator()
     coordinator.model = model
     coordinator.profile = get_profile(model)
+    if model == "H8604":
+        coordinator.subordinate_20_version = "1.00.00"
+        coordinator.subordinate_21_version = "1.00.00"
     coordinator.diy_code = diy_code if model == "H6199" or collision else 24
     coordinator.scene_code = None
     coordinator.async_observe_effect = AsyncMock(return_value=None)
@@ -721,6 +724,9 @@ def _profile_coordinator(model: str):
     coordinator._field_received_at = {}
     coordinator.model = model
     coordinator.profile = get_profile(model)
+    if model == "H8604":
+        coordinator.subordinate_20_version = "1.00.00"
+        coordinator.subordinate_21_version = "1.00.00"
     if model == "H7020":
         coordinator.profile = replace(coordinator.profile, segment_count=15, physical_ic_count=15)
         coordinator.configured_strings = 1
@@ -3569,6 +3575,9 @@ async def test_h8604_deferred_hdmi_readback_accepts_fresh_contradiction_and_retr
     coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H8604", configuration_url=None)
     coordinator.pact_type, coordinator.pact_code = 2, 1
     coordinator._resolve_device_profile()
+    coordinator.subordinate_20_version = "1.00.00"
+    coordinator.subordinate_21_version = "1.00.00"
+    coordinator._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
     coordinator.is_on = True
     coordinator.video_full_screen = True
     coordinator.video_saturation = 50
@@ -3654,6 +3663,9 @@ async def test_h8604_toggle_reuses_prepared_policy_and_retries_after_register_mi
     coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H8604", configuration_url=None)
     coordinator.pact_type, coordinator.pact_code = 1, 1
     coordinator._resolve_device_profile()
+    coordinator.subordinate_20_version = "1.00.00"
+    coordinator.subordinate_21_version = "1.00.00"
+    coordinator._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
     coordinator.is_on = True
     coordinator.video_full_screen = True
     coordinator.video_saturation = 50
@@ -3669,7 +3681,7 @@ async def test_h8604_toggle_reuses_prepared_policy_and_retries_after_register_mi
         packets.append(packet)
         if packet == blank_query:
             queries["blank"] += 1
-            coordinator._notify_callback(None, bytearray(frame("aaa90a0600020a007800")))
+            coordinator._notify_callback(None, bytearray(frame("aaa90c03007800")))
         elif packet == hdmi_query:
             queries["hdmi"] += 1
             value = 1 if queries["hdmi"] == 1 else 2
@@ -3742,7 +3754,7 @@ async def test_h8604_toggle_reuses_prepared_policy_and_retries_after_register_mi
 
     assert result[0] is False
     assert queries["blank"] == 4
-    assert packets.count(build_blank_screen(False, "H8604", 2, 10, 120)) == 2
+    assert packets.count(build_blank_screen(False, "H8604", duration_seconds=120)) == 2
     assert packets.count(build_hdmi_input(1, "H8604", profile=coordinator.profile)) == 2
     assert "video_hdmi_input" not in coordinator._expected_state
 

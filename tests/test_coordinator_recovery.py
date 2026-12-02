@@ -1620,6 +1620,7 @@ def test_capture_effect_control_state(coord):
         brightness_pct=72,
         rgb_color=(1, 2, 3),
         music_sensitivity=50,
+        video_sound_effects_softness=100,
     )
 
 
@@ -1936,7 +1937,7 @@ async def test_blank_screen_recovery_preserves_live_policy(h6199, enabled, polic
                 if enabled
                 else [
                     call(RefreshRequest(display_settings=frozenset({"blank_screen"}))),
-                    call(RefreshRequest(blank_screen=True)),
+                    call(RefreshRequest(blank_screen=True, blank_screen_policy=policy)),
                 ]
             ) + [call(RefreshRequest(on=True, brightness=state.brightness_pct, scene_code=scene.code))]
             assert h6199.blank_screen is True

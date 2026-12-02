@@ -340,6 +340,12 @@ class ModelEffectCatalogue:
                     "minimum": profile.video_hdr_contrast_min,
                     "maximum": profile.video_hdr_contrast_max,
                 },
+                "blank_screen": {
+                    "representation": profile.blank_screen_representation,
+                    "duration_min": profile.blank_screen_duration_min,
+                    "duration_max": profile.blank_screen_duration_max,
+                    "duration_default": profile.blank_screen_duration_default,
+                },
                 "brightness_zones": list(profile.video_brightness_zones),
             },
             "templates": [

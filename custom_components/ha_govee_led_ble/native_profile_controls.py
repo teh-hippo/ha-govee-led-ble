@@ -9,7 +9,13 @@ from typing import TYPE_CHECKING, Any, Protocol
 from .const import ReadDomain, VideoRevisionPolicy
 from .control_arbiter import ControlIntent, async_control_intent
 from .coordinator_control import async_send_guarded_command
-from .coordinator_refresh import RefreshRequest
+from .coordinator_refresh import (
+    BlankScreenPolicy,
+    RefreshRequest,
+    blank_screen_policy_expectations,
+    blank_screen_policy_fields,
+    blank_screen_policy_from_state,
+)
 from .coordinator_status import ParsedMode
 from .generated_protocol_adapter import (
     build_black_border,
@@ -21,6 +27,7 @@ from .generated_protocol_adapter import (
     build_relative_brightness,
     build_video_color_calibration,
     build_video_mode,
+    build_video_saturation,
     build_video_sensitivity,
     build_white_balance,
     build_whole_relative_brightness,
@@ -28,11 +35,13 @@ from .generated_protocol_adapter import (
     video_parameters_from_brightness,
 )
 from .video_applicability import (
+    VideoSaturationRoute,
     require_video_controls,
     require_video_mode,
     video_control_states,
     video_identity_fields,
     video_mode_controls,
+    video_saturation_route,
 )
 
 
@@ -174,7 +183,11 @@ async def async_require_video_controls(
         )
         if identity_fields and not coordinator.identity_fields_confirmed(identity_fields):
             async with coordinator._lock:
-                await coordinator._ensure_connected()
+                client = await coordinator._ensure_connected()
+                if "saturation" in requested and any(
+                    condition.control == "saturation_register" for condition in profile.video_firmware_conditions
+                ):
+                    await coordinator._async_require_identity(client, identity_fields)
         require_video_controls(coordinator.profile, coordinator, requested)
 
 
@@ -196,6 +209,11 @@ def prepare_video_mode(
         "capture_region" if field == "full_screen" else "sound_effects" if field == "sound_effects_softness" else field
         for field in requested_values
     )
+    if "saturation" in requested_values:
+        controls |= {"saturation"}
+    route = video_saturation_route(coordinator.profile, coordinator)
+    if "saturation" in requested_values and route is VideoSaturationRoute.UNKNOWN:
+        raise ValueError("video saturation identity is not confirmed on the current BLE connection")
     retained = {
         field: getattr(coordinator, f"video_{field}")
         for field, supported in (
@@ -204,7 +222,7 @@ def prepare_video_mode(
             ("sound_effects", coordinator.profile.supports_video_sound_effects),
             ("sound_effects_softness", coordinator.profile.supports_video_sound_effects),
         )
-        if field not in requested_values and supported
+        if field not in requested_values and supported and (field != "saturation" or route is VideoSaturationRoute.MODE)
     }
     control_by_field = {
         "full_screen": "capture_region",
@@ -234,6 +252,8 @@ def prepare_video_mode(
     def check_retained() -> None:
         require_video_mode(coordinator.profile, coordinator)
         require_video_controls(coordinator.profile, coordinator, controls)
+        if video_saturation_route(coordinator.profile, coordinator) is not route:
+            raise ValueError("Video saturation route changed before write; refresh and retry")
         if coordinator.profile != profile:
             raise ValueError("Video profile changed before write; refresh and retry")
         if (
@@ -287,6 +307,11 @@ async def async_prepare_video_mode(
     if "saturation" in requested_values:
         coordinator.profile.validate_video_saturation(requested_values["saturation"])
     controls = video_mode_controls(coordinator.profile)
+    if "saturation" in requested_values or (
+        coordinator.profile.supports_video_saturation
+        and video_saturation_route(coordinator.profile, coordinator) is VideoSaturationRoute.MODE
+    ):
+        controls |= {"saturation"}
     if relative_brightness is not None:
         controls |= {
             "inline_relative_brightness"
@@ -315,7 +340,12 @@ async def async_prepare_video_mode(
             ("sound_effects", coordinator.profile.supports_video_sound_effects),
             ("sound_effects_softness", coordinator.profile.supports_video_sound_effects),
         )
-        if supported and field not in requested_values
+        if supported
+        and field not in requested_values
+        and (
+            field != "saturation"
+            or video_saturation_route(coordinator.profile, coordinator) is VideoSaturationRoute.MODE
+        )
     )
     if video_parameter_read_domain(coordinator.profile.video_grammar) is not None and any(
         not observed_on_subscription(field) for field in omitted
@@ -374,13 +404,22 @@ async def apply_active_video_mode(
         controls = prepared.mode_controls
         check_retained = prepared.mode_guard
     state_values = {f"video_{field}": value for field, value in values.items()}
+    route = video_saturation_route(coordinator.profile, coordinator)
+    explicit_saturation = requested_values.get("saturation")
+    if route is not VideoSaturationRoute.MODE:
+        state_values.pop("video_saturation", None)
     state_values.update(video_mode=mode, effect=None, music_mode="off", diy_code=None)
     observable = video_control_states(coordinator.profile, coordinator)
     request = RefreshRequest(
         on=True,
         video_mode=mode,
         video_full_screen=values["full_screen"] if observable["capture_region"] == "supported" else None,
-        video_saturation=values["saturation"] if observable["saturation"] == "supported" else None,
+        video_saturation=(
+            values["saturation"]
+            if (route is VideoSaturationRoute.MODE or explicit_saturation is not None)
+            and observable["saturation"] == "supported"
+            else None
+        ),
         video_sound_effects=values["sound_effects"] if observable["sound_effects"] == "supported" else None,
         video_sound_effects_softness=values["sound_effects_softness"]
         if observable["sound_effects"] == "supported"
@@ -418,11 +457,55 @@ async def apply_active_video_mode(
                 state_values=state_values,
                 on_write=on_write,
             )
+            if explicit_saturation is not None and route is VideoSaturationRoute.REGISTER:
+                saturation_packet = build_video_saturation(
+                    explicit_saturation,
+                    coordinator.model,
+                    profile=coordinator.profile,
+                )
+                await _send_video_setting(
+                    coordinator,
+                    saturation_packet,
+                    frozenset({"saturation"}),
+                    writer=writer,
+                    write_guard=check_write,
+                    state_values={"video_saturation": explicit_saturation},
+                    expected_values={"video_saturation": explicit_saturation} if verify else None,
+                )
             if not verify:
                 return True
-            if await coordinator.refresh_state(request) is not False:
+            confirmed = await coordinator.refresh_state(request)
+            if confirmed is True or (route is not VideoSaturationRoute.REGISTER and confirmed is not False):
                 return True
     raise RuntimeError("Video-mode write was not confirmed by the device")
+
+
+async def apply_video_saturation(
+    coordinator: GoveeBLECoordinator,
+    expected: int,
+    *,
+    writer: ProfileWriter | None = None,
+    verify: bool = True,
+) -> bool:
+    await async_require_video_controls(coordinator, ("saturation",))
+    if video_saturation_route(coordinator.profile, coordinator) is not VideoSaturationRoute.REGISTER:
+        raise ValueError("Video saturation does not use an independent register on this device")
+    packet = build_video_saturation(expected, coordinator.model, profile=coordinator.profile)
+    fields = {"video_saturation": expected}
+    for _ in range(2 if verify else 1):
+        await _send_video_setting(
+            coordinator,
+            packet,
+            frozenset({"saturation"}),
+            writer=writer,
+            state_values=fields,
+            expected_values=fields if verify else None,
+        )
+        if not verify:
+            return True
+        if await coordinator.refresh_state(RefreshRequest(video_saturation=expected)) is True:
+            return True
+    raise RuntimeError("Video-saturation write was not confirmed by the device")
 
 
 async def apply_whole_relative_brightness(
@@ -698,22 +781,17 @@ async def apply_blank_screen(
     coordinator: GoveeBLECoordinator,
     expected: bool,
     *,
-    policy: tuple[int, int, int] | None = None,
+    policy: BlankScreenPolicy | None = None,
     writer: ProfileWriter | None = None,
     verify: bool = True,
     write_guard: Callable[[], None] | None = None,
-    on_write: Callable[[tuple[int, int, int]], None] | None = None,
+    on_write: Callable[[BlankScreenPolicy], None] | None = None,
 ) -> bool:
-    if policy is None:
+    explicit_policy = policy is not None
+    if not explicit_policy:
         await async_require_video_controls(coordinator, ("blank_screen",))
-        baselines = {
-            field: coordinator._field_revisions.get(field, 0)
-            for field in (
-                "blank_screen_detection",
-                "blank_screen_low_brightness_duration_seconds",
-                "blank_screen_same_tone_duration_seconds",
-            )
-        }
+        policy_fields = blank_screen_policy_fields(coordinator.profile)
+        baselines = {field: coordinator._field_revisions.get(field, 0) for field in policy_fields}
         # Refresh owns its transport lock and inherits the caller's control intent.
         # Never refresh inside the synchronous physical-write guard.
         if not await coordinator.refresh_state(RefreshRequest(display_settings=frozenset({"blank_screen"}))) or any(
@@ -722,42 +800,33 @@ async def apply_blank_screen(
             raise ValueError("Blank-screen policy state has not been read freshly; refresh the device first")
         policy_revision = coordinator._blank_screen_notification_revision
         client, token = coordinator._client, coordinator._notification_token
-    detection, low_duration, same_duration = (
-        policy
-        if policy is not None
-        else (
-            coordinator.blank_screen_detection,
-            coordinator.blank_screen_low_brightness_duration_seconds,
-            coordinator.blank_screen_same_tone_duration_seconds,
-        )
-    )
-    if detection is None or low_duration is None or same_duration is None:
+        policy = blank_screen_policy_from_state(coordinator.profile, coordinator)
+    if policy is None:
         raise ValueError("Blank-screen policy state has not been read; refresh the device first")
 
     def check_policy() -> None:
         if write_guard is not None:
             write_guard()
-        if policy is None and (
+        if not explicit_policy and (
             coordinator._blank_screen_notification_revision != policy_revision
             or coordinator._client is not client
             or coordinator._notification_token is not token
-            or (
-                coordinator.blank_screen_detection,
-                coordinator.blank_screen_low_brightness_duration_seconds,
-                coordinator.blank_screen_same_tone_duration_seconds,
-            )
-            != (detection, low_duration, same_duration)
+            or blank_screen_policy_from_state(coordinator.profile, coordinator) != policy
         ):
             raise ValueError("Blank-screen policy changed before write; refresh and retry")
 
-    packet = build_blank_screen(expected, coordinator.model, detection, low_duration, same_duration)
+    packet = (
+        build_blank_screen(expected, coordinator.model, duration_seconds=policy)
+        if coordinator.profile.blank_screen_representation == "hdmi" and isinstance(policy, int)
+        else build_blank_screen(expected, coordinator.model, *policy)
+        if isinstance(policy, tuple)
+        else None
+    )
+    if packet is None:
+        raise ValueError("Blank-screen policy does not match the profile representation")
     fields: dict[str, Any] = {"blank_screen": expected}
-    if policy is not None:
-        fields.update(
-            blank_screen_detection=detection,
-            blank_screen_low_brightness_duration_seconds=low_duration,
-            blank_screen_same_tone_duration_seconds=same_duration,
-        )
+    if explicit_policy:
+        fields.update(blank_screen_policy_expectations(policy))
     for _ in range(2 if verify else 1):
         await _send_video_setting(
             coordinator,
@@ -767,7 +836,7 @@ async def apply_blank_screen(
             write_guard=check_policy,
             state_values=fields,
             expected_values=fields if verify else None,
-            on_write=(None if on_write is None else lambda: on_write((detection, low_duration, same_duration))),
+            on_write=(None if on_write is None else lambda: on_write(policy)),
         )
         if not verify:
             return True

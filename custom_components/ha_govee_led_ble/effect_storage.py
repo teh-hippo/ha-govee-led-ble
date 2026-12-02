@@ -22,8 +22,9 @@ from .effect_domain import (
     SourceKind,
     StaticRgbComposition,
     TargetHint,
-    effect_content_from_dict,
     effect_content_hash,
+    effect_content_to_dict,
+    migrate_persisted_effect_content,
 )
 from .effect_limits import (
     MAX_LIBRARY_ITEMS,
@@ -44,7 +45,7 @@ from .effect_schema_migration import LegacyEffectMigrationError, migrate_effect_
 from .effect_store import HomeAssistantVersionedDocumentStore, VersionedDocumentStore
 
 LIBRARY_STORE_VERSION: Final = 2
-LIBRARY_STORE_MINOR_VERSION: Final = 3
+LIBRARY_STORE_MINOR_VERSION: Final = 4
 LIBRARY_STORE_KEY: Final = f"{DOMAIN}.effect_library"
 
 _LOGGER = logging.getLogger(__name__)
@@ -198,8 +199,8 @@ async def _async_migrate_library(
         return old_data
     if old_major_version == LIBRARY_STORE_VERSION:
         without_retired_items = _remove_retired_library_items(old_data)
-        if old_minor_version in {1, 2}:
-            return {**without_retired_items, "generation": 0}
+        if old_minor_version in {1, 2, 3}:
+            return {**_migrate_current_blank_screen_policies(without_retired_items), "generation": 0}
         if old_minor_version == 0:
             return {**_migrate_current_library(without_retired_items), "generation": 0}
         raise EffectStorageError(f"cannot migrate effect store version {old_major_version}.{old_minor_version}")
@@ -231,7 +232,7 @@ def _migrate_legacy_item(raw: Mapping[str, Any], *, version: int, updated_at: st
     try:
         item_id = UUID(str(raw["id"]))
         name = str(raw["name"])
-        content = effect_content_from_dict(
+        content, _ = migrate_persisted_effect_content(
             migrate_effect_content_v1(as_persisted_mapping(raw.get("content"), "legacy effect content"))
         )
         provenance = as_persisted_mapping(raw.get("provenance"), "legacy effect provenance")
@@ -289,12 +290,34 @@ def _migrate_current_library(old_data: object) -> dict[str, Any]:
             content_document = migrate_effect_content_v1(
                 as_persisted_mapping(raw.get("content"), f"effect {key} content")
             )
-            content = effect_content_from_dict(content_document)
+            content, migrated = migrate_persisted_effect_content(content_document)
         except (EffectValidationError, LegacyEffectMigrationError) as exc:
             raise EffectStorageError(f"effect {key} is invalid: {exc}") from exc
         raw["schema_version"] = EFFECT_SCHEMA_VERSION
-        raw["content"] = content_document
+        raw["content"] = effect_content_to_dict(content) if migrated else content_document
         raw["content_hash"] = effect_content_hash(content)
+        item = LibraryItem.from_dict(raw)
+        if str(item.id) != str(key):
+            raise EffectStorageError(f"effect {key} has mismatched identity")
+        items[str(item.id)] = item.to_dict()
+    return {"items": items}
+
+
+def _migrate_current_blank_screen_policies(old_data: object) -> dict[str, Any]:
+    root = as_persisted_mapping(old_data, "effect library root")
+    items_raw = as_persisted_mapping(root.get("items"), "effect library items")
+    items: dict[str, Any] = {}
+    for key, value in items_raw.items():
+        raw = dict(as_persisted_mapping(value, f"effect {key}"))
+        try:
+            content, migrated = migrate_persisted_effect_content(
+                as_persisted_mapping(raw.get("content"), f"effect {key} content")
+            )
+        except EffectValidationError as exc:
+            raise EffectStorageError(f"effect {key} is invalid: {exc}") from exc
+        if migrated:
+            raw["content"] = effect_content_to_dict(content)
+            raw["content_hash"] = effect_content_hash(content)
         item = LibraryItem.from_dict(raw)
         if str(item.id) != str(key):
             raise EffectStorageError(f"effect {key} has mismatched identity")

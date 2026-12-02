@@ -15,7 +15,13 @@ from uuid import UUID
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN, KELVIN_RANGE_1000_10000, MODEL_PROFILES, NATIVE_ZONE_CONTROLS, ModelProfile
-from .effect_domain import LibraryItem, MusicProfile, SourceKind, effect_content_from_dict, effect_content_hash
+from .effect_domain import (
+    LibraryItem,
+    MusicProfile,
+    SourceKind,
+    effect_content_hash,
+    migrate_persisted_effect_content,
+)
 from .effect_limits import (
     MAX_DEPLOYMENT_RECORDS,
     MAX_DEPLOYMENT_STORE_BYTES,
@@ -176,7 +182,7 @@ class PriorControlState:
     video_full_screen: bool = True
     video_saturation: int = 100
     video_sound_effects: bool = False
-    video_sound_effects_softness: int = 100
+    video_sound_effects_softness: int | None = None
     video_sensitivity: int | None = None
     video_hdmi_input: int | None = None
     hdmi_box_light: bool | None = None
@@ -207,6 +213,7 @@ class PriorControlState:
     blank_screen_detection: int | None = None
     blank_screen_low_brightness_duration_seconds: int | None = None
     blank_screen_same_tone_duration_seconds: int | None = None
+    blank_screen_duration_seconds: int | None = None
     video_restore_controls: tuple[str, ...] | None = None
     # Missing legacy/unobserved layouts cannot be reconstructed from aggregate RGB.
     segment_colors: tuple[tuple[int, int, int], ...] | None = None
@@ -418,12 +425,6 @@ class PriorControlState:
     def _validate_tunable_values(self) -> None:
         numeric_values: tuple[tuple[int, str, int, int], ...] = (
             (self.video_saturation, "prior video saturation", 0, 100),
-            (
-                self.video_sound_effects_softness,
-                "prior video sound-effects softness",
-                0 if self.video_parameters else 1,
-                100,
-            ),
             (self.music_separation_point, "prior separation point", 0, 255),
             (self.music_hopping_brightness, "prior hopping brightness", 0, 255),
             (self.music_piano_key_count, "prior piano key count", 0, 255),
@@ -437,6 +438,12 @@ class PriorControlState:
                 or not minimum <= numeric_value <= maximum
             ):
                 raise EffectStorageError(f"{numeric_name} must be from {minimum} to {maximum}")
+        if self.video_sound_effects_softness is not None and (
+            not isinstance(self.video_sound_effects_softness, int)
+            or isinstance(self.video_sound_effects_softness, bool)
+            or not 0 <= self.video_sound_effects_softness <= 100
+        ):
+            raise EffectStorageError("prior video sound-effects softness must be from 0 to 100")
         boolean_values: tuple[tuple[bool, str], ...] = (
             (self.video_full_screen, "prior video capture area"),
             (self.video_sound_effects, "prior video sound effects"),
@@ -499,6 +506,7 @@ class PriorControlState:
                 0,
                 65535,
             ),
+            (self.blank_screen_duration_seconds, "prior HDMI blank-screen duration", 0, 65535),
             (self.hdr_contrast, "prior HDR contrast", 1, 4),
         )
         for optional_value, optional_name, minimum, maximum in optional_numeric_values:
@@ -617,7 +625,11 @@ class PriorControlState:
             "video_full_screen": self.video_full_screen,
             "video_saturation": self.video_saturation,
             "video_sound_effects": self.video_sound_effects,
-            "video_sound_effects_softness": self.video_sound_effects_softness,
+            **(
+                {"video_sound_effects_softness": self.video_sound_effects_softness}
+                if self.video_sound_effects_softness is not None
+                else {}
+            ),
             **({"video_sensitivity": self.video_sensitivity} if self.video_sensitivity is not None else {}),
             **({"video_hdmi_input": self.video_hdmi_input} if self.video_hdmi_input is not None else {}),
             **({"hdmi_box_light": self.hdmi_box_light} if self.hdmi_box_light is not None else {}),
@@ -661,6 +673,11 @@ class PriorControlState:
             "blank_screen_detection": self.blank_screen_detection,
             "blank_screen_low_brightness_duration_seconds": self.blank_screen_low_brightness_duration_seconds,
             "blank_screen_same_tone_duration_seconds": self.blank_screen_same_tone_duration_seconds,
+            **(
+                {"blank_screen_duration_seconds": self.blank_screen_duration_seconds}
+                if self.blank_screen_duration_seconds is not None
+                else {}
+            ),
         }
 
     @classmethod
@@ -794,7 +811,7 @@ class PriorControlState:
             video_full_screen=_optional_bool(raw, "video_full_screen", default=True),
             video_saturation=_optional_int(raw, "video_saturation", default=100),
             video_sound_effects=_optional_bool(raw, "video_sound_effects", default=False),
-            video_sound_effects_softness=_optional_int(raw, "video_sound_effects_softness", default=100),
+            video_sound_effects_softness=_optional_int(raw, "video_sound_effects_softness"),
             video_sensitivity=_optional_int(raw, "video_sensitivity"),
             video_hdmi_input=_optional_int(raw, "video_hdmi_input"),
             hdmi_box_light=_optional_bool(raw, "hdmi_box_light"),
@@ -830,6 +847,7 @@ class PriorControlState:
                 raw,
                 "blank_screen_same_tone_duration_seconds",
             ),
+            blank_screen_duration_seconds=_optional_int(raw, "blank_screen_duration_seconds"),
         )
 
 
@@ -1529,7 +1547,9 @@ def _migrate_legacy_deployment_record(raw: Mapping[str, Any]) -> dict[str, Any]:
         item_version = _optional_int(raw, "item_revision")
     elif isinstance(snapshot, Mapping):
         try:
-            content = effect_content_from_dict(migrate_effect_content_v1(_required_mapping(snapshot, "content")))
+            content, _ = migrate_persisted_effect_content(
+                migrate_effect_content_v1(_required_mapping(snapshot, "content"))
+            )
         except (LegacyEffectMigrationError, ValueError) as exc:
             raise EffectStorageError(f"legacy deployment snapshot content is invalid: {exc}") from exc
         provenance = _required_mapping(snapshot, "provenance")

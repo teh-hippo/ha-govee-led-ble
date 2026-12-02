@@ -32,6 +32,8 @@ from custom_components.ha_govee_led_ble.effect_domain import (
     SingleEffect,
     SourceKind,
     StaticRgbComposition,
+    VideoProfile,
+    effect_content_hash,
 )
 from custom_components.ha_govee_led_ble.effect_migration import (
     LEGACY_DRAFT_STORE_KEY,
@@ -410,7 +412,7 @@ async def test_current_library_migrates_legacy_painted_content(
     assert migrated.content_hash != "0" * 64
 
 
-@pytest.mark.parametrize("minor_version", [0, 1, 2])
+@pytest.mark.parametrize("minor_version", [0, 1, 2, 3])
 async def test_current_library_migrations_delete_retired_special_diy_before_decoding(
     hass: HomeAssistant,
     minor_version: int,
@@ -453,6 +455,47 @@ async def test_current_library_migrations_delete_retired_special_diy_before_deco
         "items": {str(retained.id): retained.to_dict()},
         "generation": 0,
     }
+
+
+async def test_current_library_migrates_legacy_h8604_blank_screen_policy(hass: HomeAssistant) -> None:
+    item = LibraryItem.new(
+        "Legacy H8604 video",
+        VideoProfile(
+            "H6099",
+            "movie",
+            True,
+            100,
+            False,
+            50,
+            None,
+            None,
+            True,
+            blank_screen_detection=2,
+            blank_screen_low_brightness_duration_seconds=10,
+            blank_screen_same_tone_duration_seconds=120,
+        ),
+    )
+    document = cast(dict[str, Any], item.to_dict())
+    document["content"]["model"] = "H8604"
+    await Store[dict[str, Any]](
+        hass,
+        LIBRARY_STORE_VERSION,
+        LIBRARY_STORE_KEY,
+        private=True,
+        atomic_writes=True,
+        minor_version=3,
+    ).async_save({"items": {str(item.id): document}})
+
+    (migrated,) = (await EffectLibraryRepository(hass).async_load()).items
+
+    assert isinstance(migrated.content, VideoProfile)
+    assert migrated.content.model == "H8604"
+    assert migrated.content.blank_screen is True
+    assert migrated.content.blank_screen_detection is None
+    migrated_content = migrated.to_dict()["content"]
+    assert isinstance(migrated_content, dict)
+    assert "blank_screen_detection" not in migrated_content
+    assert migrated.content_hash == effect_content_hash(migrated.content)
 
 
 async def test_current_library_rejects_overlapping_legacy_paint_groups(hass: HomeAssistant) -> None:

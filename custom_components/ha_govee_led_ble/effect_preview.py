@@ -35,7 +35,7 @@ from .effect_compiler import (
     require_native_scenes,
     validate_compiled_geometry,
 )
-from .effect_contracts import CapabilityWorkflow, require_effect_route
+from .effect_contracts import CapabilityState, CapabilityWorkflow, require_effect_route
 from .effect_deployments import ObservationConfidence, PriorControlState
 from .effect_diagnostics import DiagnosticOutcome, DiagnosticStage, EffectDiagnosticHistory
 from .effect_diy_destination import (
@@ -86,7 +86,12 @@ from .native_profile_controls import async_require_video_controls
 from .native_scenes import build_native_scene_packets, encode_authored_scene_body, resolve_native_scene_body
 from .palette_scene_decoder import decode_palette_scene
 from .scenes import canonical_scene_key, scene_code_is_ambiguous, scene_selector_code
-from .video_applicability import requested_video_controls, require_video_mode, validate_video_request
+from .video_applicability import (
+    requested_video_controls,
+    require_video_mode,
+    validate_video_request,
+    video_control_states,
+)
 
 PREVIEW_VERIFY_DELAY = 0.75
 PREVIEW_VERIFY_TIMEOUT = 4.0
@@ -1807,6 +1812,31 @@ class EffectPreviewManager:
             ):
                 raise _PreviewSupersededError
             requalified = await self._async_requalify_recovery(coordinator, existing)
+            if (
+                isinstance(compiled, CompiledVideoProfile)
+                and compiled.saturation is not None
+                and (
+                    requalified.state.video_restore_controls is None
+                    or "saturation" not in requalified.state.video_restore_controls
+                )
+            ):
+                controls = (
+                    tuple(
+                        control
+                        for control, state in video_control_states(coordinator.profile, coordinator).items()
+                        if state is CapabilityState.SUPPORTED
+                    )
+                    if requalified.state.video_restore_controls is None
+                    else requalified.state.video_restore_controls
+                )
+                requalified = replace(
+                    requalified,
+                    state=replace(
+                        requalified.state,
+                        video_saturation=coordinator.video_saturation,
+                        video_restore_controls=tuple(sorted((*controls, "saturation"))),
+                    ),
+                )
             if requalified is not existing:
                 async with self._lock:
                     worker = self._devices.get(request.config_entry_id)
@@ -1838,6 +1868,7 @@ class EffectPreviewManager:
                     blank_screen_detection=state.blank_screen_detection,
                     blank_screen_low_brightness_duration_seconds=state.blank_screen_low_brightness_duration_seconds,
                     blank_screen_same_tone_duration_seconds=state.blank_screen_same_tone_duration_seconds,
+                    blank_screen_duration_seconds=state.blank_screen_duration_seconds,
                 )
             if isinstance(compiled, CompiledVideoProfile):
                 state = replace(
