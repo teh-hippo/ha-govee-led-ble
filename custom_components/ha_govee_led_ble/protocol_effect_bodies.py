@@ -141,11 +141,7 @@ def _complete_a3_upload(
 ) -> tuple[int, bytes]:
     active_profile = profile or get_profile(model)
     ack_grammar = active_profile.command_ack_grammar or active_profile.command_grammar
-    if (
-        active_profile.command_grammar not in {"H1AB2", "H600A", "H6046", "H607C", "H60B0", "H617A", "H6181", "H7020"}
-        and ack_grammar not in {"H6099", "H617A"}
-        and not (ack_grammar == "H6199" and active_profile.effect_grammar == "H6199")
-    ):
+    if ack_grammar not in _COMMAND_ACK_ROOTS or (ack_grammar == "H6199" and active_profile.effect_grammar != "H6199"):
         raise ValueError("Upload ACK semantics are not qualified for this command grammar")
     grammar, roots = _a3_upload_parser(active_profile.command_grammar)
     for start in range(index, -1, -1):
@@ -156,11 +152,8 @@ def _complete_a3_upload(
             envelope = reassemble_a3(packets[start : index + 1])
             if ack_grammar == "H6199":
                 upload = parse_a3_effect_envelope(envelope, model, profile=active_profile)
-                if upload.kind == H6199EffectUpload.BodyKind.diy:
-                    if upload.chunk_count != upload.diy_chunk_count:
-                        raise ValueError("H6199 palette DIY upload is incomplete")
-                elif int(upload.kind) not in (active_profile.scene_upload_subtypes or frozenset()):
-                    raise ValueError("A3 upload ACK is outside profile capabilities")
+                if upload.kind != H6199EffectUpload.BodyKind.diy or upload.chunk_count != upload.diy_chunk_count:
+                    raise ValueError("Upload ACK is qualified only for the H6199 palette DIY body")
             return int(frame.body.subtype), envelope
     raise ValueError("Upload ACK index must end a complete A3 upload")
 

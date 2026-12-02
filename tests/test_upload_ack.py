@@ -1063,7 +1063,7 @@ async def test_h600a_connection_failure_before_upload_can_retry(connected):
     assert [call.args[1] for call in client.write_gatt_char.await_args_list] == list(compiled.packets)
 
 
-@pytest.mark.parametrize("connected", ["H6022", "H6139", "H6159", "H6097", "H7025", "H6046"], indirect=True)
+@pytest.mark.parametrize("connected", ["H6022", "H6139", "H6159", "H6097", "H7025", "H6046", "H705A"], indirect=True)
 @pytest.mark.parametrize("accepted", [False, True])
 async def test_h7025_music_waits_for_positive_upload_result(selection_ready, accepted):
     c, client = selection_ready
@@ -1075,7 +1075,7 @@ async def test_h7025_music_waits_for_positive_upload_result(selection_ready, acc
         if c.model in {"H6139", "H6159"}
         else ("torch", "50")
         if c.model in {"H6046", "H6053"}
-        else ("hopping", "48")
+        else ("hopping", "00" if c.model == "H705A" else "48")
     )
     expected = prepare_music_request(c.model, mode, 42, None, c.model == "H6022", {}, profile=c.profile)
     selector = c.profile.outbound_transform(expected[-1]) if c.profile.outbound_transform else expected[-1]
@@ -1271,7 +1271,7 @@ async def test_fleet_extended_music_activates_only_after_positive_upload_verdict
     assert c._upload_ack is None
 
 
-@pytest.mark.parametrize("connected", ["H61E5", "H61F5", "H617E", "H617F"], indirect=True)
+@pytest.mark.parametrize("connected", ["H61E5", "H61F5", "H617E", "H617F", "H705A"], indirect=True)
 @pytest.mark.parametrize("accepted", [False, True])
 async def test_fleet_authored_uploads_activate_only_after_positive_verdict(selection_ready, accepted):
     c, client = selection_ready
@@ -2066,6 +2066,77 @@ def test_palette_ack_boundary_requires_complete_generated_diy(fault):
     else:
         with pytest.raises(ValueError):
             upload_ack_subtype(packets, index, "H6199")
+
+
+@pytest.mark.parametrize(
+    ("model", "profile"),
+    [
+        ("H6179", device_profile("H6179", 10, 1)),
+        ("H6199", replace(MODEL_PROFILES["H6199"], effect_grammar=None)),
+        ("H617A", replace(MODEL_PROFILES["H617A"], command_ack_grammar="UNKNOWN")),
+    ],
+    ids=["h6179", "h6199-no-effect-grammar", "unknown-ack-grammar"],
+)
+def test_upload_ack_subtype_rejects_unqualified_ack_grammars(model, profile):
+    packets = tuple(fragment_a3(0x04, bytes(18)))
+    with pytest.raises(ValueError, match="Upload ACK semantics are not qualified"):
+        upload_ack_subtype(packets, len(packets) - 1, model, profile=profile)
+
+
+@pytest.mark.parametrize("connected", ["H705A"], indirect=True)
+@pytest.mark.parametrize("route", ["scene", "native_template"])
+@pytest.mark.parametrize("verdict", ["accepted", "rejected", "missing"])
+async def test_h705a_uploaded_scene_and_native_template_require_positive_ack(
+    selection_ready, monkeypatch, route, verdict
+):
+    c, client = selection_ready
+    c.is_on = True
+    if route == "scene":
+        scene = next(entry for entry in SCENE_ENTRIES["H705A"] if entry.scene_type == 2 and entry.param)
+        compiled = compile_effect(
+            LibraryItem.new("H705A scene", BuiltinScene(CatalogueRef("H705A", scene.scene_id, scene.effect_id))),
+            "H705A",
+            profile=c.profile,
+        )
+    else:
+        content = resolve_catalogue_template("H705A", "template:native-diy:17", profile=c.profile).content
+        item = LibraryItem.new("H705A Spin", content)
+        compiled = compile_application(item, "H705A", profile=c.profile)
+        assert compiled.upload_subtype == 0x02
+        assert compiled.activation_packet[:5] == bytes.fromhex("330504fc01")
+
+    async def write(_uuid, packet, **_kwargs):
+        if packet == compiled.upload_packets[-1] and verdict != "missing":
+            receive(client, DIY_OK if verdict == "accepted" else DIY_NO)
+
+    client.write_gatt_char.side_effect = write
+    if route == "scene":
+        operation = c.async_apply_native_scene(scene.display_name, scene_entry=scene, verify=False)
+        if verdict == "accepted":
+            await operation
+        else:
+            with pytest.raises(TimeoutError if verdict == "missing" else RuntimeError):
+                await operation
+    else:
+        repository = EffectDeploymentRepository(InMemoryVersionedDocumentStore())
+        await repository.async_load()
+        engine = EffectDeploymentEngine(repository)
+        monkeypatch.setattr(engine, "_async_prepare_prior_state", AsyncMock(return_value=(False, None)))
+        monkeypatch.setattr(c, "async_restore_effect_control_state", AsyncMock(return_value=False))
+        monkeypatch.setattr(c, "refresh_state", AsyncMock(return_value=False))
+        monkeypatch.setattr(c, "async_observe_effect", AsyncMock(return_value=True))
+        if verdict == "accepted":
+            result = await engine.async_apply_saved(
+                c, item, config_entry_id="entry-a", updated_at="2026-12-02T00:00:00Z"
+            )
+            assert result.phase is DeploymentPhase.CONFIRMED
+        else:
+            with pytest.raises(TimeoutError if verdict == "missing" else RuntimeError):
+                await engine.async_apply_saved(c, item, config_entry_id="entry-a", updated_at="2026-12-02T00:00:00Z")
+            assert repository.snapshot().records[-1].phase is DeploymentPhase.UNCERTAIN
+    sent = [call.args[1] for call in client.write_gatt_char.await_args_list]
+    assert sent == list(compiled.packets if verdict == "accepted" else compiled.upload_packets)
+    assert c._upload_ack is None
 
 
 @pytest.mark.parametrize("connected", ["H617F"], indirect=True)
