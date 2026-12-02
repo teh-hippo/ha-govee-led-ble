@@ -371,6 +371,8 @@ async def test_h66a0_segment_kelvin_confirms_device_rendered_rgb_and_mode_kelvin
         ("H66A0", False, [8, 9], 3000, None, None, 0),
         ("H66A0", False, list(range(1, 15)), 3000, None, None, 0),
         ("H1A42", False, [4], 3000, None, None, 0),
+        ("H1A43", False, [15], 10000, None, None, 0),
+        ("H1A43", True, None, 1000, None, None, 0),
         ("H61F5", True, None, 3000, None, 21, 0),
         ("H61F5", False, [4], 3000, None, 21, 0),
         ("H61F5", True, None, 3050, None, 21, 0),
@@ -433,7 +435,7 @@ async def test_issue_429_six_operations_settle_without_replaying_kelvin(
             reply(0x40, (physical_count or c.profile.physical_ic_count).to_bytes(2, "big"))
             return
         if packet[1] == 5:
-            kelvin = actual_kelvin if model in {"H66A0", "H1A42"} and len(selected) == count else 0
+            kelvin = actual_kelvin if model in {"H66A0", "H1A42", "H1A43"} and len(selected) == count else 0
             reply(5, [0x15, 0, *kelvin.to_bytes(2, "big")])
         elif packet[1] == 0xA5:
             page = packet[2]
@@ -587,7 +589,7 @@ async def test_h6076_whole_kelvin_confirms_device_render_without_aa05_kelvin(
         assert c.segment_colors == [(10, 20, 30)] * count
 
 
-@pytest.mark.parametrize("model", ["H66A0", "H1A42", "H61F5", "H6076"])
+@pytest.mark.parametrize("model", ["H66A0", "H1A42", "H1A43", "H61F5", "H6076"])
 async def test_native_white_recovery_requires_known_rgb_intent(hass, monkeypatch, model):
     c = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", model, configuration_url=None)
     c.is_on = True

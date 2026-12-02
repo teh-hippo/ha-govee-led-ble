@@ -162,6 +162,7 @@ async def test_bluetooth_discovery_unsupported_aborts(hass: HomeAssistant):
 @pytest.mark.parametrize(
     ("name", "expected_model"),
     [
+        ("Govee_H1A43_ABCD", "H1A43"),
         ("Govee_H6099_ABCD", "H6099"),
         ("Govee_H6097_ABCD", "H6097"),
         ("GVH6097_ABCD", "H6097"),

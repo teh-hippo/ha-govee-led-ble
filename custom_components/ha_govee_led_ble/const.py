@@ -2925,7 +2925,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
     "H1A43": ModelProfile(
         "H1A43 LED Strip Light 2",
         support_quality=SupportQuality.EXPERIMENTAL,
-        confirmation_issue=836,
+        confirmation_issue=835,
         command_grammar="H617A",
         status_grammar="H1A43",
         effect_grammar="H617A",
@@ -2958,9 +2958,8 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         supports_rgb=True,
         supports_color_temperature=True,
         color_temp_range=KELVIN_RANGE_1000_10000,
-        supports_custom_effects=True,
         supports_scenes=True,
-        effect_workflows=frozenset({"native_scenes", "painted", "single", "multi", "native_music"}),
+        effect_workflows=frozenset({"native_scenes", "native_music"}),
         music_modes=(
             "energetic",
             "rhythm",
@@ -2993,7 +2992,6 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         supports_segment_color_temperature=True,
         scene_catalogue_sku="H1A43",
         excluded_scene_codes=frozenset({42, 43}),
-        effect_readback="diy_code_only",
         boolean_controls=frozenset({"gradual"}),
     ),
     "H1AB2": ModelProfile(

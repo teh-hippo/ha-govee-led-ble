@@ -205,7 +205,13 @@ def test_h1a4x_excludes_device_rejected_scene_selectors(model):
 
     assert set(rejected) == {"White Light", "Illumination"}
     assert all(not scene_supported(entry, profile) for entry in rejected.values())
-    assert sum(scene_supported(entry, profile) for entry in catalogue) == 159
+    admitted = [entry for entry in catalogue if scene_supported(entry, profile)]
+    assert len(admitted) == 159
+    for entry in admitted:
+        packets = build_native_scene_packets(model, entry, profile=profile)
+        assert packets[-1] == build_scene_activation(model, entry.code, profile=profile)
+        for packet in packets:
+            require_profile_packet(packet, profile)
 
     selectors = effect_selector_entries(
         model,
