@@ -13,16 +13,20 @@ Use the [shared evidence method](../govee-shared.md).
 1. Set the narrowest useful scope.
    Whole-device scope requires an explicit whole-device request, a new or weakly evidenced model, or uncertainty in identity, profile resolution, geometry or shared recovery that can affect multiple domains.
    Otherwise start from the reported operation and revision.
-2. Resolve the effective profile and derive route classes from active declarations and callers.
+2. Resolve the effective profile (or every distinct revision partition for whole-device scope) and derive route classes from active declarations and callers.
    Trace the reported route and one representative of each distinct entry, predicate, codec, prerequisite, scope or recovery class.
    Exercise declared boundaries, omitted values, independent prerequisites, packet readback and multi-edit recovery where applicable.
    Expand only when a representative diverges, conflicts or leaves a material claim unresolved.
    Trace special treatment to a product declaration, wire format, distinct semantic or shared defect.
 3. Run the smallest checks that establish the route and ownership boundary.
+   Prepare only the generated outputs required by the selected checks.
+   Report setup blockers once per affected environment and name the checks they prevented.
    Expand for shared callers or uncovered risks.
    Use a concise evidence trace for targeted work; use the detailed ledger from the shared method only for whole-device, multiple independent evidence-source or conflicting-evidence work.
    Keep live BLE qualification separate from software audit.
-4. Start the report with exactly one result:
+4. For fleet audits, reconcile verdicts against the same contract and route conditions before reporting.
+   Report each shared cause once with its established scope; retain unresolved conflicts.
+5. Start the report with exactly one result:
    - `Result: PASS` when every capability in scope was established;
    - `Result: FAIL` when the requested scenario or required route is broken;
    - `Result: MIXED` when part of the scope passes and a material issue remains;
@@ -31,5 +35,5 @@ Use the [shared evidence method](../govee-shared.md).
    Use a table only when it improves scanning; do not use required glyphs or generic method caveats.
    State the next discriminating check only for an unresolved conflict or blocked result.
 
-Standalone audits are read-only.
+Standalone audits may generate ignored prerequisites but must not change tracked files.
 In `govee-add`, resolve and recheck coupled implementation findings before acceptance.
