@@ -4050,6 +4050,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
     ),
     "H7029": ModelProfile(
         "H7029 LED Bulb String Lights",
+        support_quality=SupportQuality.SUPPORTED,
         confirmation_issue=777,
         resolve_profile_before_state_init=True,
         profile_pact_dependent=True,
