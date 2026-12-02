@@ -15,6 +15,7 @@ Use the [shared evidence method](../govee-shared.md).
    Otherwise start from the reported operation and revision.
 2. Resolve the effective profile and derive route classes from active declarations and callers.
    Trace the reported route and one representative of each distinct entry, predicate, codec, prerequisite, scope or recovery class.
+   Exercise declared boundaries, omitted values, independent prerequisites, packet readback and multi-edit recovery where applicable.
    Expand only when a representative diverges, conflicts or leaves a material claim unresolved.
    Trace special treatment to a product declaration, wire format, distinct semantic or shared defect.
 3. Run the smallest checks that establish the route and ownership boundary.
