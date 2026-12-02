@@ -276,6 +276,7 @@ H1a42MusicWrite = load_generated_class("h1a42_music_write", "H1a42MusicWrite")
 
 
 H1a42StatusReply = load_generated_class("h1a42_status_reply", "H1a42StatusReply")
+H1a43StatusReply = load_generated_class("h1a43_status_reply", "H1a43StatusReply")
 
 
 H61f5MusicWrite = load_generated_class("h61f5_music_write", "H61f5MusicWrite")
@@ -536,6 +537,7 @@ _STATUS_ROOTS = {
     "H6097": ("h6097_status_reply", H6097StatusReply),
     "H66A0": ("h66a0_status_reply", H66a0StatusReply),
     "H1A42": ("h1a42_status_reply", H1a42StatusReply),
+    "H1A43": ("h1a43_status_reply", H1a43StatusReply),
     "H1AB2": ("h1ab2_status_reply", H1ab2StatusReply),
     "H61F5": ("h61f5_status_reply", H61f5StatusReply),
     "H617A": ("status_reply", StatusReply),

@@ -20,6 +20,7 @@ test("canonical backend catalogue decodes through the production catalogue valid
   expect(Object.keys(decoded.models)).toEqual([
     "H1771",
     "H1A42",
+    "H1A43",
     "H1AB2",
     "H600A",
     "H601C",
