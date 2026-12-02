@@ -118,6 +118,7 @@ from .native_profile_controls import (
     apply_white_balance,
     apply_whole_relative_brightness,
     async_prepare_video_mode,
+    async_prepare_video_rollback_state,
     async_require_video_controls,
     async_require_video_saturation_route,
     confirmed_non_video_entry,
@@ -1259,6 +1260,15 @@ class EffectDeploymentEngine:
                             ),
                         )
                     else:
+                        if prior_state.mode == "video":
+                            try:
+                                await async_prepare_video_rollback_state(coordinator)
+                            except ValueError as exc:
+                                raise EffectRestorationError(str(exc)) from exc
+                            prior_state = self._capture_prior_state(
+                                coordinator,
+                                config_entry_id=transaction.current.config_entry_id,
+                            )
                         prior_state = replace(
                             prior_state,
                             video_restore_controls=(

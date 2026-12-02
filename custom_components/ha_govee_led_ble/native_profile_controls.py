@@ -241,7 +241,7 @@ def _observed_on_subscription(coordinator: GoveeBLECoordinator, field: str) -> b
 def confirmed_non_video_entry(coordinator: GoveeBLECoordinator) -> bool:
     return (
         coordinator.profile.video_mode_saturation_entry_byte is not None
-        and coordinator._observed_color_mode not in (None, ParsedMode.VIDEO)
+        and coordinator._observed_color_mode in (ParsedMode.COLOUR, ParsedMode.SCENE, ParsedMode.DIY, ParsedMode.MUSIC)
         and _observed_on_subscription(coordinator, "color_mode")
     )
 
@@ -273,6 +273,44 @@ def inline_video_restore_controls(profile: ModelProfile, coordinator: GoveeBLECo
     if profile.supports_video_saturation and video_saturation_route(profile, coordinator) is VideoSaturationRoute.MODE:
         controls.add("saturation")
     return frozenset(controls)
+
+
+async def async_prepare_video_rollback_state(coordinator: GoveeBLECoordinator) -> None:
+    """Confirm the saturation route and fresh inline Video fields before leaving Video mode."""
+    profile = coordinator.profile
+    if (
+        profile.supports_video_saturation_register
+        and video_saturation_route(profile, coordinator) is VideoSaturationRoute.UNKNOWN
+    ):
+        await async_require_video_saturation_route(coordinator)
+    route = video_saturation_route(profile, coordinator)
+    inline_fields = tuple(
+        "video_mode_saturation_byte"
+        if field == "saturation" and route is VideoSaturationRoute.REGISTER
+        else f"video_{field}"
+        for field, supported in (
+            ("full_screen", profile.supports_video_capture_region),
+            ("saturation", profile.supports_video_saturation),
+            ("sound_effects", profile.supports_video_sound_effects),
+            ("sound_effects_softness", profile.supports_video_sound_effects),
+        )
+        if supported
+    )
+    if inline_fields and any(not _observed_on_subscription(coordinator, field) for field in inline_fields):
+        baselines = {field: coordinator._field_revisions.get(field, 0) for field in inline_fields}
+        refreshed = await coordinator.refresh_state(
+            RefreshRequest(
+                refresh_all=True,
+                query_native_settings=False,
+                query_segments=False,
+                required_domains=profile.read_domains & {ReadDomain.COLOUR_MODE, ReadDomain.MODE},
+            )
+        )
+        if refreshed is not True or (
+            coordinator.color_mode is ParsedMode.VIDEO
+            and any(coordinator._field_revisions.get(field, 0) <= baseline for field, baseline in baselines.items())
+        ):
+            raise ValueError("Inline video settings could not be confirmed before leaving Video mode")
 
 
 def prepare_video_mode(

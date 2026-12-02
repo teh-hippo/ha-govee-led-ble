@@ -3461,7 +3461,7 @@ async def test_h8604_live_video_to_non_video_restores_after_reconnect(hass, monk
     async def apply_static(_coordinator, _compiled, *, writer, **_kwargs):
         nonlocal current_mode_reply
         await writer(b"static-preview")
-        current_mode_reply = frame("aa0502112233")
+        current_mode_reply = frame("aa05150107d0")
         coordinator._notify_callback(None, bytearray(current_mode_reply))
 
     monkeypatch.setattr(effect_preview, "async_apply_compiled_profile", AsyncMock(side_effect=apply_static))
@@ -3492,7 +3492,7 @@ async def test_h8604_live_video_to_non_video_restores_after_reconnect(hass, monk
         coordinator._observe_pact(2, 1)
         coordinator._notify_callback(None, bytearray(frame("aa20322e30322e3131")))
         coordinator._notify_callback(None, bytearray(frame("aa21322e30312e3131")))
-        coordinator._notify_callback(None, bytearray(frame("aa0502112233")))
+        coordinator._notify_callback(None, bytearray(frame("aa05150107d0")))
         assert coordinator.identity_fields_confirmed(frozenset({"subordinate_20_version", "subordinate_21_version"}))
 
         outcomes = await manager.async_cancel(session_id=session_id, owner=owner, config_entry_id="entry-a")
