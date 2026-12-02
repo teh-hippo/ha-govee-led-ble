@@ -538,6 +538,7 @@ class VideoFirmwareCondition:
         if self.control not in {
             "capture_region",
             "saturation",
+            "saturation_register",
             "sound_effects",
             "white_balance",
             "video_sensitivity",
@@ -705,6 +706,10 @@ class ModelProfile:
     # HA brightness 0 means off on devices whose brightness register has no zero.
     brightness_zero_turns_off: bool = False
     supports_blank_screen: bool = False
+    blank_screen_representation: str = "camera"
+    blank_screen_duration_min: int = 0
+    blank_screen_duration_max: int = 65535
+    blank_screen_duration_default: int = 30
     supports_black_border: bool = False
     supports_hdr_contrast: bool = False
     video_hdr_contrast_min: int = 1
@@ -1105,6 +1110,18 @@ class ModelProfile:
             raise ValueError("HDMI input support requires at least one input")
         if self.supports_hdmi_box_light and self.hdmi_box_effect_max < 0:
             raise ValueError("HDMI box light effect maximum must be non-negative")
+        if self.blank_screen_representation not in {"camera", "hdmi"}:
+            raise ValueError("blank-screen representation must be camera or hdmi")
+        if (
+            type(self.blank_screen_duration_min) is not int
+            or type(self.blank_screen_duration_max) is not int
+            or type(self.blank_screen_duration_default) is not int
+            or not 0 <= self.blank_screen_duration_min <= self.blank_screen_duration_max <= 65535
+            or not self.blank_screen_duration_min
+            <= self.blank_screen_duration_default
+            <= self.blank_screen_duration_max
+        ):
+            raise ValueError("invalid blank-screen duration range")
         if not 0 <= self.video_softness_min <= self.video_softness_max <= 100:
             raise ValueError("invalid video softness range")
         if (
@@ -2710,6 +2727,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         supports_color_temperature=True,
         color_temp_range=KELVIN_RANGE_2000_9000,
         static_readback_kelvin=True,
+        static_readback_zero_kelvin_is_rgb=True,
         static_readback_gradual=True,
         supports_scenes=True,
         supports_custom_effects=True,
@@ -2745,12 +2763,17 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         video_firmware_conditions=(
             VideoFirmwareCondition("color_calibration_red", "subordinate_20_version", "2.02.11"),
             VideoFirmwareCondition("color_calibration_red", "subordinate_21_version", "2.01.11", "2.01.11"),
+            VideoFirmwareCondition("saturation_register", "subordinate_20_version", "2.02.11"),
+            VideoFirmwareCondition("saturation_register", "subordinate_21_version", "2.01.11", "2.01.11"),
         ),
         video_softness_min=0,
         video_softness_max=99,
         video_brightness_zones=("left", "top", "right", "bottom"),
         supports_relative_brightness=True,
         supports_blank_screen=True,
+        blank_screen_representation="hdmi",
+        blank_screen_duration_min=15,
+        blank_screen_duration_max=300,
         supports_black_border=True,
         physical_ic_count=90,
         segment_count=14,
@@ -2758,7 +2781,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         supports_segment_writes=True,
         supports_segment_brightness=True,
         supports_segment_color_temperature=True,
-        boolean_controls=frozenset({"gradual", "left_bar_enabled", "middle_enabled", "right_bar_enabled"}),
+        boolean_controls=frozenset({"gradual"}),
         legacy_effect_family_defaults=frozenset({EFFECT_FAMILY_VIDEO}),
         effect_readback="diy_code_only",
     ),

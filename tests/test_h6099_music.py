@@ -8,6 +8,7 @@ from bleak import BleakError
 
 from custom_components.ha_govee_led_ble.const import MODEL_PROFILES, MUSIC_MODE_SLUGS, get_profile
 from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
+from custom_components.ha_govee_led_ble.coordinator_expectations import expectations_from_packet
 from custom_components.ha_govee_led_ble.coordinator_status import ParsedMode, parse_color_mode
 from custom_components.ha_govee_led_ble.effect_compiler import compile_music_profile
 from custom_components.ha_govee_led_ble.effect_domain import LibraryItem, MusicProfile
@@ -80,6 +81,13 @@ def test_h8604_music_selector_and_readback_preserve_v4_reserved_byte():
     assert state.music_mode == "rhythm" and state.music_sensitivity == 42
     assert state.music_calm and state.music_color == (1, 2, 3)
     assert build_music_mode(5, 42, None, False, "H8604") == frame("330513052a")
+
+
+@pytest.mark.parametrize("calm", [False, True])
+def test_h8604_music_selector_arms_calm_expectation(calm):
+    packet = build_music_mode(3, 42, (1, 2, 3), calm, "H8604")
+
+    assert expectations_from_packet(packet, "H8604")["music_calm"] is calm
 
 
 @pytest.mark.parametrize("mode", [3, 4, 5, 6, 0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x37])

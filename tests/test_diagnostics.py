@@ -459,6 +459,7 @@ async def test_surfaces_core_state(mock_h6199_coordinator):
         "detection": 2,
         "low_brightness_duration_seconds": 10,
         "same_tone_duration_seconds": 120,
+        "duration_seconds": None,
     }
 
 

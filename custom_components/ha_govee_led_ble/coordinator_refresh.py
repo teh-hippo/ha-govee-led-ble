@@ -9,11 +9,37 @@ from typing import Any
 from .const import NATIVE_ZONE_CONTROLS, ModelProfile, ReadDomain
 from .coordinator_status import ParsedMode
 
-BLANK_SCREEN_POLICY_FIELDS = (
+CAMERA_BLANK_SCREEN_POLICY_FIELDS = (
     "blank_screen_detection",
     "blank_screen_low_brightness_duration_seconds",
     "blank_screen_same_tone_duration_seconds",
 )
+HDMI_BLANK_SCREEN_POLICY_FIELDS = ("blank_screen_duration_seconds",)
+BlankScreenPolicy = tuple[int, int, int] | int
+
+
+def blank_screen_policy_fields(profile: ModelProfile) -> tuple[str, ...]:
+    return (
+        HDMI_BLANK_SCREEN_POLICY_FIELDS
+        if profile.blank_screen_representation == "hdmi"
+        else CAMERA_BLANK_SCREEN_POLICY_FIELDS
+    )
+
+
+def blank_screen_policy_expectations(policy: BlankScreenPolicy) -> dict[str, int]:
+    if isinstance(policy, int):
+        return {HDMI_BLANK_SCREEN_POLICY_FIELDS[0]: policy}
+    return dict(zip(CAMERA_BLANK_SCREEN_POLICY_FIELDS, policy, strict=True))
+
+
+def blank_screen_policy_from_state(profile: ModelProfile, state: Any) -> BlankScreenPolicy | None:
+    fields = blank_screen_policy_fields(profile)
+    values = tuple(getattr(state, field) for field in fields)
+    if any(value is None for value in values):
+        return None
+    return values[0] if len(values) == 1 else (values[0], values[1], values[2])
+
+
 STATE_QUERY_TIMEOUT = 2.0
 STATIC_RECOVERY_SETTINGS = frozenset((*NATIVE_ZONE_CONTROLS, "gradual"))
 
@@ -48,7 +74,7 @@ class RefreshRequest:
     white_balance: tuple[int, ...] | None = None
     white_balance_flag: int | None = None
     blank_screen: bool | None = None
-    blank_screen_policy: tuple[int, int, int] | None = None
+    blank_screen_policy: BlankScreenPolicy | None = None
     black_border: bool | None = None
     hdr: tuple[bool, int] | None = None
     relative_brightness: tuple[int, ...] | None = None
@@ -86,7 +112,6 @@ class RefreshRequest:
             self.video_mode,
             self.video_parameters,
             self.video_full_screen,
-            self.video_saturation,
             self.video_sound_effects,
             self.video_sound_effects_softness,
             self.white_brightness,
@@ -183,7 +208,7 @@ class RefreshRequest:
         if self.blank_screen is not None:
             expectations["blank_screen"] = self.blank_screen
         if self.blank_screen_policy is not None:
-            expectations.update(zip(BLANK_SCREEN_POLICY_FIELDS, self.blank_screen_policy, strict=True))
+            expectations.update(blank_screen_policy_expectations(self.blank_screen_policy))
         if self.black_border is not None:
             expectations["black_border"] = self.black_border
         if self.hdr is not None:

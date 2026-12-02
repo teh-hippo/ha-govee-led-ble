@@ -149,7 +149,14 @@ async def _async_cleanup_legacy_entities(hass: HomeAssistant, entry: GoveeBLECon
         if candidate.camera_control_policy is not None:
             camera_suffixes.update(candidate.camera_control_policy.entity_suffixes)
     if profile is not None:
-        for control in {"gradual", "limit", "power_off_memory"} - profile.boolean_controls:
+        for control in {
+            "gradual",
+            "limit",
+            "power_off_memory",
+            "left_bar_enabled",
+            "middle_enabled",
+            "right_bar_enabled",
+        } - profile.boolean_controls:
             unsupported.add(f"_{control}")
         if not profile.configured_string_counts:
             unsupported.add("_configured_strings")
