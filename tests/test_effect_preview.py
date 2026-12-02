@@ -2175,7 +2175,7 @@ async def test_snapshot_profile_previews_use_preview_transport(
     monkeypatch.setattr(
         manager,
         "_async_capture_live_video_recovery",
-        AsyncMock(side_effect=lambda _request, device, _controls: device.capture_effect_control_state()),
+        AsyncMock(side_effect=lambda _request, device, _controls, **_kwargs: device.capture_effect_control_state()),
     )
     owner = object()
     events: list[PreviewStatus] = []
@@ -3278,12 +3278,13 @@ async def test_toggle_only_live_preview_uses_fresh_external_policy(hass, monkeyp
 
 async def test_h8604_live_cancel_restores_policy_when_toggle_unchanged(hass, monkeypatch):
     coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H8604", configuration_url="test")
-    coordinator.pact_type, coordinator.pact_code = 1, 1
+    coordinator.pact_type, coordinator.pact_code = 2, 1
     coordinator._resolve_device_profile()
-    coordinator.subordinate_20_version = "1.00.00"
-    coordinator.subordinate_21_version = "1.00.00"
+    coordinator.subordinate_20_version = "2.02.11"
+    coordinator.subordinate_21_version = "2.01.11"
     coordinator._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
     coordinator._notify_callback(None, bytearray(frame("aaa90c03007800")))
+    coordinator._notify_callback(None, bytearray(frame("aaa90e0146")))
     coordinator.is_on = True
     monkeypatch.setattr(
         coordinator, "async_prepare_static_baseline", AsyncMock(return_value=_known_static_baseline(coordinator))
@@ -3309,7 +3310,9 @@ async def test_h8604_live_cancel_restores_policy_when_toggle_unchanged(hass, mon
             queries += 1
             coordinator._notify_callback(None, bytearray(frame("aaa90c03007800")))
         elif packet[:3] == bytes.fromhex("aa0501"):
-            coordinator._notify_callback(None, bytearray(frame("aa0500000832000228")))
+            coordinator._notify_callback(None, bytearray(frame("aa05150107d0")))
+        elif packet[:3] == bytes.fromhex("aaa90e"):
+            coordinator._notify_callback(None, bytearray(frame("aaa90e0146")))
 
     client.write_gatt_char.side_effect = transmit
     manager, _cache = await _manager(hass, monkeypatch, coordinator)
@@ -3320,10 +3323,10 @@ async def test_h8604_live_cancel_restores_policy_when_toggle_unchanged(hass, mon
         VideoProfile(
             "H8604",
             "movie",
-            None,
-            None,
-            None,
-            None,
+            True,
+            55,
+            False,
+            50,
             None,
             None,
             False,
@@ -3350,6 +3353,8 @@ async def test_h8604_live_cancel_restores_policy_when_toggle_unchanged(hass, mon
         )
         assert coordinator.async_restore_effect_control_state.await_args.args[0].blank_screen_duration_seconds == 120
         writes = [call.args[1] for call in client.write_gatt_char.await_args_list]
+        assert frame("33a90e0137") in writes
+        assert frame("33a90e0146") in writes
         assert build_blank_screen(False, "H8604", duration_seconds=300) in writes
         assert build_blank_screen(False, "H8604", duration_seconds=120) in writes
         assert coordinator.blank_screen_duration_seconds == 120
