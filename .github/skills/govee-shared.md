@@ -17,19 +17,22 @@ Keep private references in private notes; describe behaviour in original wording
 Trace the selected revision and operation from public control through profile, catalogue or codec to preparation, transport, observation and recovery as applicable.
 Trace vendor routes from the exact product's registered user entry point to the emitted controller.
 A controller or builder named for the SKU proves only that some caller uses it; confirm which feature registers that caller before adopting its wire format.
-Trace required observations back to the connection or preceding action.
-Trace coupled state transitions across materially distinct starting states within the audited contract, including across connection release and re-observation, not only controls in isolation.
-Check whether admission, observation reconciliation or recovery relies on an unverified device readback assumption inherited from a profile default.
-For a temporary safety refusal, check that the guard blocks the operation without its prerequisite, allows it once the prerequisite is met, and that the target revision actually has an evidenced source capable of satisfying that prerequisite on a real BLE connection (for example, do not assume connected advertisements, `ReadDomain.PACT`, or a Format-2 `2b12` marker without device evidence).
-Check registry precedence, overrides, exact-SKU or product-type predicates inside shared family handlers, and fallback callers when they can select a different route or narrow segment versus whole-device scope.
-Treat the starting brief as navigation rather than proof of family parity; re-verify per-SKU branches for RGB, colour temperature, relative brightness and retained-bank readback independently.
+Trace required observations back to the connection, setup refresh or preceding action.
+Replay stateful transitions under the reporter's effective options (including default `release` mode) and across reconnects that re-resolve profile or identity, never only in `hold` mode or preloaded connected state.
+Cover materially distinct starting states within the audited contract (cold RGB, cold Kelvin, nonuniform per-segment states, and cold external effects or DIY) across planned release, reconnect, `effect: off` recovery and second-effect re-entry on segmented-source, flat-segment and write-only segmented paths.
+Verify the behavioural assumption classes governing each active transition (authoritative reply field per mode, write-verification invariants, upload/activation pairing, and retained-bank vs rendered readback) across both inherited profile defaults and explicitly set profile flags.
+For a temporary safety refusal, check that the guard blocks the operation without its prerequisite, allows it once the prerequisite is met, still allows re-entry after recovery and a clean planned BLE release, and that the target revision has an evidenced, reachable live source for every required runtime prerequisite (identity confirmation without assuming connected advertisements, Pact queries or a Format-2 marker without evidence, plus required read domains, segment geometry, query/reply schemas and post-connect setup refresh policy).
+Check user-facing mode labels against exact-SKU evidence and inspect the built Home Assistant `effect_list` for missing modes or unintended `[Scene]`/`[Reactive]` selector collisions.
+Check registry precedence, overrides, exact-SKU or product-type predicates inside shared family handlers, and fallback callers when they can select a different route or narrow whole-device, per-segment or per-source scope.
+Treat the starting brief as navigation rather than proof of family parity; re-verify per-SKU branches for RGB, colour temperature, relative brightness, retained-bank readback and upload/selector pairing independently.
+Keep simulated test replies faithful to hardware evidence (such as nonuniform palettes, retained banks or independent reply flags) rather than mutating mock state to satisfy the hypothesis under test, and diff test edits during change acceptance so removed assertions are caught before merge.
 Use indexed routes to save navigation, and recheck their scope and freshness when the conclusion depends on them.
 Use symbol navigation when available; bounded search and file reads also work.
 
 For a whole device, classify discovery/identity, physical and logical geometry, ordinary controls, status, settings, scenes, music, DIY and other effects, and recovery.
 Include applicable entry points, revision boundaries, and evidenced missing or gated capabilities.
-Choose representative operations by the route they actually take, including different prerequisites or encodings behind the same control, and exercise stateful sequences across planned idle release and cold external mode entry rather than only single-step connected calls with preloaded recovery state.
-For a targeted report, follow the affected contract across equivalent callers and profiles.
+Choose representative operations by the route they actually take, including different prerequisites or encodings behind the same control, and exercise stateful sequences across planned idle release, reconnect, recovery and cold external mode entry rather than only single-step connected calls with preloaded recovery state.
+For a targeted report, follow the affected contract across coupled prerequisites, equivalent callers and sibling profiles.
 
 ## Maintain the evidence ledger
 
@@ -52,6 +55,7 @@ Use exactly one of these authority classes for the evidentiary source:
 
 - **exact owner observation:** the owner reports a result for the stated SKU and complete revision;
 - **capture:** independently inspectable bytes or diagnostics attributable to that revision;
+- **vendor client analysis:** maintainer-provided analysis of registered vendor-client sender or parser logic for that SKU, establishing client behaviour only and never physical acceptance;
 - **independent public reference:** a publicly reachable source not authored by this integration;
 - **profile declaration:** a repository product claim or capability declaration;
 - **KSY structural authority:** a supported Kaitai schema's field layout or codec structure;
