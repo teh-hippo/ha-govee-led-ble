@@ -185,6 +185,8 @@ H6102StatusReply = load_generated_class("h6102_status_reply", "H6102StatusReply"
 
 H617cStatusReply = load_generated_class("h617c_status_reply", "H617cStatusReply")
 H6022StatusReply = load_generated_class("h6022_status_reply", "H6022StatusReply")
+H6020StatusReply = load_generated_class("h6020_status_reply", "H6020StatusReply")
+H6020SceneBody = load_generated_class("h6020_scene_body", "H6020SceneBody")
 H6022SceneBody = load_generated_class("h6022_scene_body", "H6022SceneBody")
 H6022EffectUpload = load_generated_class("h6022_effect_upload", "H6022EffectUpload")
 
@@ -538,6 +540,7 @@ _STATUS_ROOTS = {
     "H61F5": ("h61f5_status_reply", H61f5StatusReply),
     "H617A": ("status_reply", StatusReply),
     "H617C": ("h617c_status_reply", H617cStatusReply),
+    "H6020": ("h6020_status_reply", H6020StatusReply),
     "H6022": ("h6022_status_reply", H6022StatusReply),
     "H7025": ("h7025_status_reply", H7025StatusReply),
     "H6179": ("h6179_status_reply", H6179StatusReply),

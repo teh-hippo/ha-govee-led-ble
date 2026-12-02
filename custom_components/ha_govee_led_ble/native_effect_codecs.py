@@ -3,7 +3,7 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
-from typing import Any
+from typing import Any, Never, cast
 
 from kaitaistruct import KaitaiStructError
 
@@ -55,12 +55,14 @@ from .protocol_core import (
     H607cSceneBody,
     H1771DiyBody,
     H1771EffectUpload,
+    H6020SceneBody,
     H6022EffectUpload,
     H6022SceneBody,
     H6093Projector,
     H7025DiyBody,
     SceneBody,
     SceneType1Body,
+    _write,
 )
 from .protocol_imports import load_generated_class
 from .scenes import SceneEntry
@@ -448,6 +450,29 @@ def _parse_h6022_scene(payload: bytes, family: int) -> Any:
     if root.marker != (0x41 if professional else 0):
         raise ValueError("H6022 native scene marker does not match its body family")
     return root
+
+
+def _parse_h6020_scene(payload: bytes, family: int) -> Any:
+    root = H6020SceneBody.from_bytes(payload)
+    root._read()
+    if (root.wire.effect.kind == 0x16) != (family == 770):
+        raise ValueError("H6020 stock scene body does not match its catalogue family")
+    return root
+
+
+def _prepare_h6020_scene_payload(_payload: bytes, family: int, parsed: Any) -> bytes:
+    if family != 770:
+        return cast(bytes, parsed._raw_wire)
+    animation = parsed.wire.effect.body
+    for group in (animation.top, animation.middle, animation.bottom):
+        for ordinal, layer in enumerate(group.layers, 1):
+            layer.record.ordinal = ordinal
+            layer.record._check()
+    return _write(parsed.wire, len(parsed._raw_wire))
+
+
+def _stock_scene_only(*_args: Any) -> Never:
+    raise ValueError("H6020 stock scenes require catalogue identity")
 
 
 def _validate_h6093_tree(tree: Any, profile: ModelProfile) -> None:
@@ -994,6 +1019,24 @@ NATIVE_EFFECT_CODECS: tuple[NativeEffectCodec, ...] = (
             NativeUploadRoute(NativeEffectCarrier.A3, 3, NativeUploadPurpose.PAINT, DiyType03),
             NativeUploadRoute(NativeEffectCarrier.A3, 4, NativeUploadPurpose.CUSTOM, DiyType04),
         ),
+    ),
+    NativeEffectCodec(
+        codec_id="h6020-stock-scenes",
+        effect_grammar="H6020",
+        canonical_target="H6020",
+        validate_structure=_stock_scene_only,
+        encode=_stock_scene_only,
+        decode=_stock_scene_only,
+        routes=(
+            NativeUploadRoute(
+                NativeEffectCarrier.A3, 0x58, NativeUploadPurpose.SCENE, H6020SceneBody.A3Envelope, frozenset({764})
+            ),
+            NativeUploadRoute(NativeEffectCarrier.A4, 0x58, NativeUploadPurpose.SCENE, families=frozenset({770})),
+        ),
+        parse_scene_body=_parse_h6020_scene,
+        prepare_scene_payload=_prepare_h6020_scene_payload,
+        opaque_scene_families=frozenset({764, 770}),
+        a4_frame_type=H60a6EffectFrame,
     ),
     NativeEffectCodec(
         codec_id="h6022-opaque-scenes",

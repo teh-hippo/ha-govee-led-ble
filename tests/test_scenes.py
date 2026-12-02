@@ -1,5 +1,6 @@
 import base64
 from collections import Counter
+from dataclasses import replace
 from typing import cast
 from uuid import uuid4
 
@@ -19,6 +20,7 @@ from custom_components.ha_govee_led_ble.generated_protocol.scene_body import Sce
 from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
     build_h617a_scene,
     build_scene_activation,
+    parse_a3_effect_envelope,
     parse_scene_body_param,
     parse_scene_type1_body_param,
     require_profile_packet,
@@ -45,11 +47,55 @@ from custom_components.ha_govee_led_ble.scenes import (
     scene_selector_code,
     scene_supported,
 )
-from custom_components.ha_govee_led_ble.transport import fragment_a3, reassemble_a3
+from custom_components.ha_govee_led_ble.transport import fragment_a3, reassemble_a3, reassemble_a4
 
 
 def _decode_layered(payload: bytes):
     return decode_layered_scene(CatalogueRef("H617A", 0, 0), payload)
+
+
+def test_h6020_stock_scenes_use_their_own_carriers_and_selectors():
+    model = "H6020"
+    profile = get_profile(model)
+    representatives = {"Rainbow": (42, None), "Sunrise": (18750, 0xA4), "Fireworks": (19024, 0xA3)}
+    for scene in SCENE_ENTRIES[model]:
+        packets = build_native_scene_packets(model, scene, profile=profile)
+        for packet in packets:
+            require_profile_packet(packet, profile)
+        assert packets[-1][:7] == b"\x33\x05\x04" + scene.code.to_bytes(2, "little") + b"\x00\x00"
+        carrier = packets[0][0] if scene.param else None
+        if scene.name in representatives:
+            assert (scene.code, carrier) == representatives.pop(scene.name)
+        if scene.scene_type == 0:
+            assert len(packets) == 1
+            continue
+        raw = base64.b64decode(scene.param, validate=True)
+        if scene.diy_effect_codes == (770,):
+            assert carrier == 0xA4
+            subtype, body = reassemble_a4(packets[:-1])
+            assert subtype == 0x58
+            expected = bytearray(raw[1:])
+            offset = 8
+            for _ in range(3):
+                count = expected[offset]
+                offset += 1
+                for ordinal in range(1, count + 1):
+                    size = int.from_bytes(expected[offset : offset + 2], "little")
+                    offset += 2 + size
+                    expected[offset - 5] = ordinal
+            assert offset == len(expected) and body == expected
+        else:
+            assert scene.diy_effect_codes == (764,) and carrier == 0xA3
+            envelope = reassemble_a3(packets[:-1])
+            assert envelope[2:] == (b"\x58" + raw[1:]).ljust(len(envelope) - 2, b"\x00")
+            parse_a3_effect_envelope(envelope, model, profile=profile)
+    assert not representatives
+
+    sunrise = MODEL_SCENES[model]["sunrise"]
+    with pytest.raises(ValueError, match="catalogue family"):
+        build_native_scene_packets(model, replace(sunrise, diy_effect_codes=(764,)), profile=profile)
+    with pytest.raises(ValueError, match="Invalid native scene body"):
+        build_native_scene_packets(model, sunrise, profile=profile, canonical_body=base64.b64decode(sunrise.param)[:-1])
 
 
 def test_projector_catalogue_round_trips_native_optics_and_uses_its_own_scene_selectors():
