@@ -387,6 +387,24 @@ def test_live_red_calibration_preserves_first_three_channel_baseline() -> None:
     assert updates["video_color_calibration"] == (20, 30, 40, 50)
 
 
+def test_live_static_recovery_does_not_require_movie_only_fields(hass) -> None:
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H8604", configuration_url=None)
+    coordinator.pact_type, coordinator.pact_code = 2, 1
+    coordinator._resolve_device_profile()
+    coordinator.subordinate_20_version = "2.02.11"
+    coordinator.subordinate_21_version = "2.01.11"
+    coordinator._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
+    state = PriorControlState("colour", True, 50, (1, 2, 3))
+
+    controls = EffectPreviewManager._live_video_recovery_controls(
+        coordinator,
+        state,
+        frozenset({"capture_region", "saturation", "sound_effects", "blank_screen_policy"}),
+    )
+
+    assert controls == {"saturation", "blank_screen_policy"}
+
+
 @pytest.mark.parametrize("fresh_mode", [False, True])
 async def test_inline_profile_preview_uses_fresh_mode_before_independent_recovery(hass, monkeypatch, fresh_mode):
     coordinator = _coordinator(model="H605C", readable=True)
@@ -3222,6 +3240,8 @@ async def test_toggle_only_live_preview_uses_fresh_external_policy(hass, monkeyp
 
     client.write_gatt_char.side_effect = transmit
     manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    verify = AsyncMock()
+    monkeypatch.setattr(manager, "_async_verify", verify)
     owner, events = object(), []
     session_id = _open(manager, owner, events)
     try:
@@ -3246,6 +3266,10 @@ async def test_toggle_only_live_preview_uses_fresh_external_policy(hass, monkeyp
                 "blank_screen_low_brightness_duration_seconds": 30,
                 "blank_screen_same_tone_duration_seconds": 240,
             }
+            verify.assert_awaited_once()
+            assert verify.await_args is not None
+            assert verify.await_args.args[2]["blank_screen_low_brightness_duration_seconds"] == 30
+            assert verify.await_args.args[2]["blank_screen_same_tone_duration_seconds"] == 240
         assert any(event.phase is (PreviewPhase.WRITTEN if fresh else PreviewPhase.FAILED) for event in events)
         assert not coordinator._lock.locked() and not coordinator._control_arbiter.locked()
     finally:

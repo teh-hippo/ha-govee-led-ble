@@ -1817,11 +1817,13 @@ class EffectPreviewManager:
             ):
                 return
             if expectations is not None:
+                health_target = self._health_targets.get(request.config_entry_id)
+                verification_expectations = health_target.expectations if health_target is not None else expectations
                 worker.verification_task = self._hass.async_create_task(
                     self._async_verify(
                         request,
                         coordinator,
-                        expectations,
+                        verification_expectations,
                         _confirmed_confidence(request, compiled, coordinator),
                     ),
                     name=f"{DOMAIN} preview verify {request.config_entry_id}",
@@ -1878,6 +1880,22 @@ class EffectPreviewManager:
         if compiled.color_calibration is not None and len(compiled.color_calibration) == 4:
             controls.add("color_calibration_red")
         return frozenset(controls)
+
+    @staticmethod
+    def _live_video_recovery_controls(
+        coordinator: Any,
+        state: PriorControlState,
+        controls: frozenset[str],
+    ) -> frozenset[str]:
+        if state.mode == "video":
+            return controls
+        persistent = set(controls)
+        persistent.discard("capture_region")
+        persistent.discard("sound_effects")
+        persistent.discard("inline_relative_brightness")
+        if video_saturation_route(coordinator.profile, coordinator) is not VideoSaturationRoute.REGISTER:
+            persistent.discard("saturation")
+        return frozenset(persistent)
 
     async def _async_capture_live_video_recovery(
         self,
@@ -2001,7 +2019,11 @@ class EffectPreviewManager:
             ):
                 raise _PreviewSupersededError
             requalified = await self._async_requalify_recovery(coordinator, existing)
-            touched = self._live_video_restore_controls(request, compiled)
+            touched = self._live_video_recovery_controls(
+                coordinator,
+                requalified.state,
+                self._live_video_restore_controls(request, compiled),
+            )
             previous_controls = set(requalified.state.video_restore_controls or ())
             new_controls = touched - previous_controls
             if new_controls:
@@ -2067,7 +2089,11 @@ class EffectPreviewManager:
                     blank_screen_duration_seconds=state.blank_screen_duration_seconds,
                 )
             if isinstance(compiled, CompiledVideoProfile):
-                touched = self._live_video_restore_controls(request, compiled)
+                touched = self._live_video_recovery_controls(
+                    coordinator,
+                    state,
+                    self._live_video_restore_controls(request, compiled),
+                )
                 fresh = await self._async_capture_live_video_recovery(request, coordinator, touched)
                 updates = _live_video_recovery_updates(state, fresh, set(), set(touched))
                 if "saturation" in touched:
