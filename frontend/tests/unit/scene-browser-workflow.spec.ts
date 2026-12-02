@@ -135,6 +135,25 @@ function harness(api: EffectStudioApi) {
 }
 
 describe("SceneBrowserWorkflow", () => {
+  test("disconnect invalidates pending initial-scene completion", async () => {
+    const pending = deferred<SceneDetail>();
+    const sceneDetail = vi.fn(() => pending.promise);
+    const api = {
+      sceneCatalogue: vi.fn().mockResolvedValue(catalogue),
+      sceneDetail,
+    } as unknown as EffectStudioApi;
+    const { workflow, initialSelectionFinished } = harness(api);
+    workflow.setInitialSelection({ kind: "native", effect: firstScene.name });
+
+    const loading = workflow.loadCatalogue();
+    await vi.waitFor(() => expect(sceneDetail).toHaveBeenCalledOnce());
+    workflow.disconnect();
+    pending.resolve(detail(firstScene));
+    await loading;
+
+    expect(initialSelectionFinished).not.toHaveBeenCalled();
+  });
+
   test("portable saved scenes apply with target IDs while rename and reload preserve their source reference", async () => {
     const candle: SceneSummary = {
       ...firstScene, scene_id: 153, effect_id: 135, name: "Candlelight", display_name: "Candlelight", scene_type: 0, speed: null,

@@ -196,6 +196,11 @@ export class GoveeSceneBrowser extends LitElement {
     return false;
   }
 
+  public disconnectedCallback(): void {
+    this.workflow.disconnect();
+    super.disconnectedCallback();
+  }
+
   protected willUpdate(changed: Map<PropertyKey, unknown>): void {
     const previousDevice = changed.get("device") as
       | DeviceCapabilities

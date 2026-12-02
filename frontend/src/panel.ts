@@ -1,5 +1,15 @@
 import { LitElement, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
+import "./advanced-effect-editor";
+import "./custom-effect-browser";
+import "./custom-effect-editor";
+import "./info-control";
+import "./music-profile-editor";
+import "./painted-segment-editor";
+import "./scene-browser";
+import "./single-colour-field";
+import "./slider-control";
+import "./video-profile-editor";
 import { renderRippleEditor } from "./ripple-editor";
 
 import type {
@@ -70,27 +80,6 @@ import {
 
 const FEEDBACK_SESSION_STORAGE_KEY = "ha_govee_led_ble/effect_studio/hidden_feedback";
 
-const componentLoaders = {
-  shell: () =>
-    Promise.all([
-      import("./custom-effect-browser"),
-      import("./info-control"),
-    ]),
-  scenes: () => import("./scene-browser"),
-  video: () => import("./video-profile-editor"),
-  music: () => import("./music-profile-editor"),
-  advanced: () => import("./advanced-effect-editor"),
-  painted: () =>
-    Promise.all([
-      import("./painted-segment-editor"),
-      import("./single-colour-field"),
-      import("./slider-control"),
-    ]),
-  custom: () => import("./custom-effect-editor"),
-} as const;
-
-type ComponentGroup = keyof typeof componentLoaders;
-
 export class GoveeLedEffectStudio extends LitElement {
   @property({ attribute: false })
   public hass?: HomeAssistant;
@@ -106,7 +95,6 @@ export class GoveeLedEffectStudio extends LitElement {
 
   private readonly model = new PanelModel(() => {
     this.controller?.refreshContentCompatibility();
-    this.loadComponentsForCurrentView();
     this.syncUnloadProtection();
     this.modelRevision += 1;
   });
@@ -118,7 +106,7 @@ export class GoveeLedEffectStudio extends LitElement {
   });
   private readonly editor: PanelEditorController;
   private readonly controller: PanelController;
-  private readonly requestedComponentGroups = new Set<ComponentGroup>();
+  private sceneBrowserDeviceId?: string;
   private visibleVideoSelection?: string;
   private unloadListenerRegistered = false;
   private redispatchingNavigation = false;
@@ -184,7 +172,6 @@ export class GoveeLedEffectStudio extends LitElement {
     this.addEventListener("keydown", this.keyDown);
     window.addEventListener("click", this.navigationClick, true);
     this.syncUnloadProtection();
-    this.loadComponentsForCurrentView();
     this.model.syncAdmin(this.hass);
     if (this.hass && !this.controller.api) {
       void this.controller.load(this.hass, this.isAdmin);
@@ -196,9 +183,32 @@ export class GoveeLedEffectStudio extends LitElement {
     window.removeEventListener("click", this.navigationClick, true);
     this.setUnloadListener(false);
     this.modal.releaseScrollLock();
+    this.sceneBrowserDeviceId = undefined;
     super.disconnectedCallback();
     this.editor.beginTransition();
     this.controller.disconnect();
+  }
+
+  protected willUpdate(): void {
+    const deviceId = this.model.selectedDeviceId;
+    if (
+      !this.isConnected ||
+      this.model.loading ||
+      deviceId === undefined ||
+      !this.model.scenesAvailable
+    ) {
+      this.sceneBrowserDeviceId = undefined;
+      return;
+    }
+    if (
+      this.sceneBrowserDeviceId !== undefined &&
+      this.sceneBrowserDeviceId !== deviceId
+    ) {
+      this.sceneBrowserDeviceId = undefined;
+    }
+    if (this.section === "scenes") {
+      this.sceneBrowserDeviceId = deviceId;
+    }
   }
 
   protected shouldUpdate(changed: Map<PropertyKey, unknown>): boolean {
@@ -224,60 +234,6 @@ export class GoveeLedEffectStudio extends LitElement {
       this.syncSingleEffectSelects();
       this.syncVideoSelectionVisibility();
     }
-  }
-
-  private loadComponentsForCurrentView(): void {
-    this.requestComponentGroup("shell");
-    if (this.model.section === "scenes") {
-      this.requestComponentGroup("scenes");
-    }
-    if (this.model.section === "video") {
-      this.requestComponentGroup("video");
-    }
-    if (!this.model.editorOwnedByActiveView) {
-      return;
-    }
-    const editor = customEffectEditorForKind(this.model.content.kind);
-    if (editor === "painted") {
-      this.requestComponentGroup("painted");
-      return;
-    }
-    if (editor === "palette") {
-      this.requestComponentGroup("custom");
-      return;
-    }
-    switch (this.model.content.kind) {
-      case "advanced":
-      case "scene_layered":
-      case "workshop":
-      case "workshop_rgbic_v2":
-      case "shared_scene_rgbic_v1":
-        this.requestComponentGroup("advanced");
-        break;
-      case "music_profile":
-        this.requestComponentGroup("music");
-        break;
-      case "video_profile":
-        this.requestComponentGroup("video");
-        break;
-    }
-  }
-
-  private requestComponentGroup(group: ComponentGroup): void {
-    if (this.requestedComponentGroups.has(group)) {
-      return;
-    }
-    this.requestedComponentGroups.add(group);
-    void componentLoaders[group]().catch((error: unknown) => {
-      console.error(`Effect Studio could not load the ${group} controls.`, error);
-      this.modal.showError(
-        "Effect Studio could not load all controls. Reload the page to try again.",
-        {
-          title: "Controls unavailable",
-          key: `component-load:${group}`,
-        },
-      );
-    });
   }
 
   protected render() {
@@ -402,60 +358,66 @@ export class GoveeLedEffectStudio extends LitElement {
           ).map((item) => this.navButton(item))}
         </nav>
 
-        <govee-scene-browser
-          ?hidden=${this.section !== "scenes"}
-          .externalEditActive=${this.model.sceneEditorOpen}
-          .editorTransitionEpoch=${this.model.editorTransitionEpoch}
-          .api=${this.controller.api}
-          .device=${this.model.selectedDevice}
-          .library=${this.model.library}
-          .previewStatus=${this.model.previewStatus}
-          .previewDefaultStatus=${this.model.previewDefaultStatus}
-          .previewSnapshotRevision=${this.model.previewSnapshotRevision}
-          .stateUpdatesAvailable=${!this.model.stateUpdatesUnavailable}
-          .isAdmin=${this.canMutate}
-          .canControl=${this.canControl}
-          .autoSaveEnabled=${this.model.autoSaveEnabled}
-          .autoSaveFailed=${this.model.autoSaveFailed}
-          .liveApplyEnabled=${this.model.liveApplyEnabled}
-          .savedSceneSelection=${this.model.savedSceneSelection}
-          .initialSelection=${this.model.sceneInitialSelection}
-          .requestTransition=${(
-            transition: () => void | Promise<void>,
-            returnFocus: HTMLElement,
-            save?: () => Promise<boolean>,
-          ) =>
-            this.controller.selectScene(
-              transition,
-              returnFocus,
-              save,
-            )}
-          @library-item-saved=${this.sceneLibraryItemSaved}
-          @library-item-delete-requested=${this.sceneLibraryItemDeleteRequested}
-          @scene-edit-selected=${this.sceneTemplateSelected}
-          @scene-preview-requested=${(
-            event: CustomEvent<ScenePreviewRequest>,
-          ) => this.preview.scheduleScene(event.detail)}
-          @scene-external-edit-cancelled=${this.cancelSceneEdit}
-          @scene-initial-selection-opened=${this.sceneInitialSelectionOpened}
-          @scene-initial-selection-failed=${this.sceneInitialSelectionFailed}
-          @studio-error=${(
-            event: CustomEvent<{
-              message: string;
-              title?: string;
-              key?: string;
-            }>,
-          ) =>
-            this.modal.showError(event.detail.message, event.detail)}
-          @scene-work-state-changed=${(
-            event: CustomEvent<{ dirty: boolean }>,
-          ) =>
-            this.model.patch({
-              sceneWorkDirty: this.model.sceneEditorOpen
-                ? false
-                : event.detail.dirty,
-            })}
-        ></govee-scene-browser>
+        ${this.model.scenesAvailable &&
+        this.model.selectedDeviceId !== undefined &&
+        this.sceneBrowserDeviceId === this.model.selectedDeviceId
+          ? html`
+              <govee-scene-browser
+                ?hidden=${this.section !== "scenes"}
+                .externalEditActive=${this.model.sceneEditorOpen}
+                .editorTransitionEpoch=${this.model.editorTransitionEpoch}
+                .api=${this.controller.api}
+                .device=${this.model.selectedDevice}
+                .library=${this.model.library}
+                .previewStatus=${this.model.previewStatus}
+                .previewDefaultStatus=${this.model.previewDefaultStatus}
+                .previewSnapshotRevision=${this.model.previewSnapshotRevision}
+                .stateUpdatesAvailable=${!this.model.stateUpdatesUnavailable}
+                .isAdmin=${this.canMutate}
+                .canControl=${this.canControl}
+                .autoSaveEnabled=${this.model.autoSaveEnabled}
+                .autoSaveFailed=${this.model.autoSaveFailed}
+                .liveApplyEnabled=${this.model.liveApplyEnabled}
+                .savedSceneSelection=${this.model.savedSceneSelection}
+                .initialSelection=${this.model.sceneInitialSelection}
+                .requestTransition=${(
+                  transition: () => void | Promise<void>,
+                  returnFocus: HTMLElement,
+                  save?: () => Promise<boolean>,
+                ) =>
+                  this.controller.selectScene(
+                    transition,
+                    returnFocus,
+                    save,
+                  )}
+                @library-item-saved=${this.sceneLibraryItemSaved}
+                @library-item-delete-requested=${this.sceneLibraryItemDeleteRequested}
+                @scene-edit-selected=${this.sceneTemplateSelected}
+                @scene-preview-requested=${(
+                  event: CustomEvent<ScenePreviewRequest>,
+                ) => this.preview.scheduleScene(event.detail)}
+                @scene-external-edit-cancelled=${this.cancelSceneEdit}
+                @scene-initial-selection-opened=${this.sceneInitialSelectionOpened}
+                @scene-initial-selection-failed=${this.sceneInitialSelectionFailed}
+                @studio-error=${(
+                  event: CustomEvent<{
+                    message: string;
+                    title?: string;
+                    key?: string;
+                  }>,
+                ) =>
+                  this.modal.showError(event.detail.message, event.detail)}
+                @scene-work-state-changed=${(
+                  event: CustomEvent<{ dirty: boolean }>,
+                ) =>
+                  this.model.patch({
+                    sceneWorkDirty: this.model.sceneEditorOpen
+                      ? false
+                      : event.detail.dirty,
+                  })}
+              ></govee-scene-browser>
+            `
+          : nothing}
         ${this.section === "scenes" && this.model.sceneEditorOpen
           ? html`
               <section class="editor-surface editor">

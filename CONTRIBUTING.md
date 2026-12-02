@@ -265,7 +265,7 @@ Semantic-release commits use the lightweight path only after exact version-only 
   Install `typescript-language-server` manually on `PATH` for editor support; it is not a build dependency.
 - Prefer the narrowest loop while editing: a focused pytest target, frontend `typecheck`/`test:unit` or the affected generated-output target.
   The Vite fixture loop runs with `npm --prefix frontend run dev`; it does not require a Home Assistant restart or a release candidate.
-- Keep packaged Studio JavaScript compatible with Safari 15.6, including lazy chunks.
+- Keep the single packaged Studio JavaScript bundle compatible with Safari 15.6.
   Supply usable CSS fallbacks for newer features; current Playwright WebKit does not reproduce an older iOS engine.
 - Use `make check-fast` after broader local changes.
   It is a checkpoint, not permission to push source-bearing work.

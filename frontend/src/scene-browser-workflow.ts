@@ -310,6 +310,11 @@ export class SceneBrowserWorkflow {
     });
   }
 
+  public disconnect(): void {
+    this.initialSelection = undefined;
+    this.configure(undefined, undefined);
+  }
+
   public setInitialSelection(selection: SceneInitialSelection | undefined): void {
     this.initialSelection = selection;
     this.openedInitialSelection = undefined;

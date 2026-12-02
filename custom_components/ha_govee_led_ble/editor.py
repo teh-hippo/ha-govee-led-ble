@@ -49,6 +49,7 @@ def _load_packaged_editor_module_url() -> str:
         or manifest.get("api_version") != EDITOR_API_VERSION
         or manifest.get("effect_schema_version") != EFFECT_SCHEMA_VERSION
         or manifest.get("compiler_version") != EFFECT_COMPILER_VERSION
+        or manifest.get("chunks") != []
         or filename != EDITOR_BOOTSTRAP_FILENAME
         or not (_EDITOR_STATIC_PATH / filename).is_file()
         or not _EDITOR_LOADER.is_file()

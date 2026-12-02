@@ -27,14 +27,8 @@ manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 if manifest.get("bootstrap") != "effect-studio-bootstrap.js":
     raise SystemExit("frontend manifest contains an invalid bootstrap filename")
 chunks = manifest.get("chunks")
-if not isinstance(chunks, list) or not all(
-    isinstance(chunk, str)
-    and re.fullmatch(r"effect-studio-[a-zA-Z0-9_-]+-[a-zA-Z0-9_-]+\.js", chunk)
-    for chunk in chunks
-):
-    raise SystemExit("frontend manifest contains invalid chunk filenames")
-if len(chunks) != len(set(chunks)):
-    raise SystemExit("frontend manifest contains duplicate chunk filenames")
+if chunks != []:
+    raise SystemExit("frontend manifest must not contain secondary chunks")
 for filename in sorted(["effect-studio-bootstrap.js", *chunks, "manifest.json"]):
     print(filename)
 PY
@@ -46,7 +40,7 @@ PY
 }
 
 mapfile -t generated < <(
-  find "$stage" -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort
+  find "$stage" -mindepth 1 -printf '%P\n' | LC_ALL=C sort
 )
 if ! diff -u <(printf '%s\n' "${expected[@]}") <(printf '%s\n' "${generated[@]}"); then
   echo "frontend build output does not match its manifest" >&2
@@ -73,6 +67,10 @@ PY
     rm -f "$output/$filename"
   done
 fi
+
+for filename in "$output"/effect-studio-*-*.js; do
+  [[ -f "$filename" ]] && rm -f "$filename"
+done
 
 for filename in "${expected[@]}"; do
   temporary="$output/.$filename.new-${BASHPID}"
