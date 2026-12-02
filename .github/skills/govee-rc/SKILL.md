@@ -1,7 +1,7 @@
 ---
 name: govee-rc
 description: >-
-  Publish a verified Govee master RC and identify impacted issues for qualification or resolution.
+  Publish a verified Govee master RC, identify impacted issues and post operator-approved candidate comments.
 license: MIT
 ---
 
@@ -21,10 +21,11 @@ Use [release publication](../../../docs/release-publication.md) for exceptional 
 2. Find the impact range from the preceding published candidate.
    Inspect commits, PRs, release notes, issue references and exact-SKU `confirmation_issue` links.
    Trace shared changes to affected models and operations; a missing text reference is not proof of no impact.
-3. Classify each impacted issue for handoff:
-   - `Needs qualification`: identify the tag, affected controls and result to report;
-   - `Ready for resolution`: identify the contained fix or promotion and existing verification;
-   - `Remaining gap`: state what is partial, conflicting or missing;
-   - `No action`: record closed or unrelated items.
-4. Present the impact list and proposed handoffs.
-   Do not comment, react, close or change issues here; `govee-resolve` owns approved issue-state changes.
+3. Classify each impacted issue and draft comments for every open issue shipped in the candidate:
+   - `Needs qualification`: draft a short candidate comment with the exact tag, HACS installation and restart steps, the affected controls and the result to report;
+   - `Ready for resolution`: draft a short candidate comment if the issue is still open, identify the contained fix or promotion and existing verification, and hand off closure or promotion to `govee-resolve`;
+   - `Remaining gap`: draft a short candidate comment stating what shipped in the tag and what remains partial, conflicting or missing;
+   - `No action`: record closed or unrelated items and take no public action.
+4. Present the impact list, proposed handoffs and every drafted issue comment to the operator for approval before posting.
+   After approval, post only the approved comments.
+   Do not close issues, add reactions or change issue state here; `govee-resolve` owns promotions and closures.
