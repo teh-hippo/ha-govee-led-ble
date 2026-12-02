@@ -14,7 +14,8 @@ doc: |
   establish black output or Kelvin. Hardware identity is optional and may be
   unanswered. Source power is separate from master power and colour pages.
   Unknown modes and suffixes remain opaque.
-  Music readback uses 0x0f independently of the 0x13 write selector.
+  Firmware 1.00.07 reports onboard music under AA 05 13 with the style
+  and sensitivity. Preserve the existing 0x0f form and leave the suffix opaque.
 seq:
   - id: header
     contents: [0xaa]
@@ -52,6 +53,7 @@ enums:
     0x04: scene
     0x0a: diy
     0x0f: music
+    0x13: modern_music
     0x15: static
 types:
   brightness_body:
@@ -74,6 +76,7 @@ types:
             'color_mode::scene': h6102_status_reply::cm_scene
             'color_mode::diy': h6102_status_reply::cm_diy
             'color_mode::music': music_selector
+            'color_mode::modern_music': music_selector
   music_selector:
     seq:
       - id: mode
