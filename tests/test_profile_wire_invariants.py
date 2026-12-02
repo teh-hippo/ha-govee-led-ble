@@ -1714,3 +1714,277 @@ def test_declared_boolean_controls_round_trip(hass, model: str, profile: ModelPr
         coordinator._notify_callback(None, bytearray(bad_reply))
         assert coordinator.packet_log[-1]["reason"] in {"schema_rejected", "semantic_rejected"}
         assert coordinator.boolean_control_state[control] is True
+
+
+def test_supports_music_color_matches_declared_music_variants() -> None:
+    """Profile-level music colour flag must agree with declared per-mode colour capability."""
+    for case_id, _model, profile in _EFFECTIVE_PROFILES:
+        if not profile.music_variants:
+            continue
+        expected = any(variant.supports_fixed_colour for variant in profile.music_variants)
+        assert profile.supports_music_color is expected, case_id
+
+
+def _ack_frame(
+    protocol: int,
+    subtype: int,
+    *,
+    success: bool,
+    profile: ModelProfile,
+    mode: int | None = None,
+) -> bytes:
+    ack_grammar = profile.command_ack_grammar or profile.command_grammar
+    status = 0 if success else 1
+    if protocol == 0xA3 and mode is not None:
+        prefix = bytes((protocol, subtype, mode, status))
+    elif protocol == 0xA3 and (
+        subtype == 0x41
+        or (ack_grammar == "H60A6" and subtype == 0x58)
+        or (profile.music_grammar == "H1771" and subtype == 0x58)
+    ):
+        prefix = bytes((protocol, subtype, int(success), status))
+    else:
+        prefix = bytes((protocol, subtype, status))
+    return _xor(prefix.ljust(19, b"\x00"))
+
+
+def test_every_acknowledged_upload_route_resolves_and_parses_ack() -> None:
+    """Every effective route awaiting an upload ACK must qualify its upload and parse its ACK."""
+    from custom_components.ha_govee_led_ble.effect_catalogue import MODEL_EFFECT_CATALOGUES
+    from custom_components.ha_govee_led_ble.effect_compiler import (
+        DIY_ACK_EVIDENCE,
+        CompiledEffect,
+        compile_application,
+        compile_effect,
+    )
+    from custom_components.ha_govee_led_ble.effect_domain import (
+        LibraryItem,
+        NativeEffect,
+        PaletteDiyEffect,
+        SingleEffect,
+    )
+    from custom_components.ha_govee_led_ble.projector import ProjectorAppearance, ProjectorStars
+    from custom_components.ha_govee_led_ble.projector_protocol import build_appearance
+
+    tested_routes: set[tuple[str, str, int, int]] = set()
+    mode_echo_grammars: set[str] = set()
+    echo_music_grammars = {"H6076", "H6072", "H6046", "H607C", "H60B0"}
+
+    def _verify(
+        case_id: str,
+        model: str,
+        profile: ModelProfile,
+        route: str,
+        packets: tuple[bytes, ...],
+        ack_index: int,
+        *,
+        expected_music_mode: int | None = None,
+    ) -> None:
+        protocol = packets[ack_index][0]
+        subtype = a.upload_ack_subtype(packets, ack_index, model, profile=profile)
+        mode = a.upload_ack_mode(packets, ack_index, model, profile=profile)
+        if expected_music_mode is not None and profile.music_grammar in echo_music_grammars:
+            assert mode == expected_music_mode, (
+                f"{case_id} {route} expected mode {expected_music_mode:#x}, got {mode!r}"
+            )
+            reply_mode: int | None = expected_music_mode
+        else:
+            assert mode is None, f"{case_id} {route} unexpected mode echo {mode!r}"
+            reply_mode = None
+        tested_routes.add((case_id, route, protocol, subtype))
+        for success in (True, False):
+            ack = _ack_frame(protocol, subtype, success=success, profile=profile, mode=reply_mode)
+            parsed = a.parse_command_ack_result(ack, model, profile=profile)
+            assert parsed.parsed is not None, f"{case_id} {route} {protocol:#x}/{subtype:#x}"
+            assert a.upload_ack_success(parsed.parsed, subtype, mode, protocol=protocol) is success, (
+                f"{case_id} {route} {protocol:#x}/{subtype:#x} success={success}"
+            )
+        if reply_mode is not None:
+            assert profile.music_grammar is not None
+            mode_echo_grammars.add(profile.music_grammar)
+            other_mode = next(
+                candidate
+                for candidate in (music_code_for(model, slug, profile=profile) for slug in profile.music_modes)
+                if candidate != reply_mode
+            )
+            wrong = _ack_frame(protocol, subtype, success=True, profile=profile, mode=other_mode)
+            parsed_wrong = a.parse_command_ack_result(wrong, model, profile=profile)
+            assert parsed_wrong.parsed is not None, f"{case_id} {route} wrong-mode parse"
+            assert a.upload_ack_success(parsed_wrong.parsed, subtype, mode, protocol=protocol) is None, (
+                f"{case_id} {route} wrong-mode ignored"
+            )
+
+    for case_id, model, profile in _EFFECTIVE_PROFILES:
+        if profile.requires_scene_upload_ack and profile.supports_scenes and model in MODEL_SCENES:
+            scene_profile = (
+                replace(
+                    profile,
+                    physical_ic_count=profile.configured_string_counts[0]
+                    * (profile.configured_string_ic_count or profile.bulbs_per_string or 1),
+                )
+                if profile.configured_string_scene_geometry
+                and profile.physical_ic_count is None
+                and profile.configured_string_counts
+                else profile
+            )
+            seen_scene_uploads: set[tuple[int, int]] = set()
+            for entry in MODEL_SCENES[model].values():
+                if not entry.param or not scene_supported(entry, scene_profile):
+                    continue
+                packets = tuple(build_native_scene_packets(model, entry, profile=scene_profile))
+                if len(packets) > 1 and packets[-2][0] in {0xA3, 0xA4}:
+                    upload_key = (packets[-2][0], packets[0][4] if packets[0][0] == 0xA3 else packets[0][3])
+                    if upload_key in seen_scene_uploads:
+                        continue
+                    seen_scene_uploads.add(upload_key)
+                    _verify(case_id, model, scene_profile, "scene", packets, len(packets) - 2)
+
+        if profile.supports_custom_effects and model in MODEL_EFFECT_CATALOGUES:
+            catalogue = MODEL_EFFECT_CATALOGUES[model]
+            seen_diy: set[tuple[int, int | None]] = set()
+            candidates: list[tuple[str, CompiledEffect]] = []
+            if profile.effect_workflows is None or "palette_diy" in profile.effect_workflows:
+                try:
+                    candidates.append(
+                        (
+                            "palette_diy",
+                            compile_effect(
+                                LibraryItem.new(
+                                    "Invariant palette DIY",
+                                    PaletteDiyEffect(model, 0, 0, 20, ((30, 0, 0), (0, 30, 0))),
+                                ),
+                                model,
+                                diy_code=73,
+                                profile=profile,
+                            ),
+                        )
+                    )
+                except ValueError:
+                    pass
+            if profile.effect_workflows is None or "single" in profile.effect_workflows:
+                single_item = LibraryItem.new("Invariant DIY", SingleEffect(0, 0, 50, ((1, 2, 3),)))
+                for diy_code in (None, profile.a1_diy_selector or 1):
+                    try:
+                        candidates.append(
+                            (
+                                "diy",
+                                compile_effect(single_item, model, diy_code=diy_code, profile=profile),
+                            )
+                        )
+                        break
+                    except ValueError:
+                        continue
+            for template in catalogue.templates:
+                if template.id.startswith("template:native-diy:"):
+                    try:
+                        compiled = compile_application(
+                            LibraryItem.new(template.label, template.content),
+                            model,
+                            profile=profile,
+                        )
+                    except ValueError:
+                        continue
+                    if isinstance(compiled, CompiledEffect):
+                        candidates.append(("native_template", compiled))
+                elif isinstance(template.content, NativeEffect):
+                    try:
+                        compiled = compile_application(
+                            LibraryItem.new(template.label, template.content),
+                            model,
+                            profile=profile,
+                        )
+                    except ValueError:
+                        try:
+                            compiled = compile_application(
+                                LibraryItem.new(template.label, template.content),
+                                model,
+                                diy_code=1,
+                                profile=profile,
+                            )
+                        except ValueError:
+                            continue
+                    if isinstance(compiled, CompiledEffect):
+                        candidates.append(("diy", compiled))
+            for route, compiled in candidates:
+                if not compiled.upload_packets or DIY_ACK_EVIDENCE not in compiled.evidence_codes:
+                    continue
+                key = (compiled.upload_packets[-1][0], compiled.upload_subtype)
+                if key in seen_diy and route != "native_template":
+                    continue
+                seen_diy.add(key)
+                _verify(case_id, model, profile, route, compiled.upload_packets, len(compiled.upload_packets) - 1)
+
+        if profile.music_requires_upload_ack and profile.music_modes:
+            for slug in profile.music_modes:
+                mode_code = music_code_for(model, slug, profile=profile)
+                variant = music_variant(profile, mode_code)
+                if not (
+                    music_mode_has_parameter_write(model, slug, profile=profile)
+                    or (variant is not None and variant.template)
+                ):
+                    continue
+                if variant is not None and variant.requires_physical_ic_count and profile.physical_ic_count is None:
+                    continue
+                writes = tuple(
+                    prepare_music_request(
+                        model,
+                        slug,
+                        42,
+                        None,
+                        bool(variant and variant.calm_default),
+                        {},
+                        profile=profile,
+                    )
+                )
+                a3_indices = [index for index, packet in enumerate(writes) if packet[0] == 0xA3]
+                if a3_indices:
+                    _verify(
+                        case_id,
+                        model,
+                        profile,
+                        "music",
+                        writes,
+                        a3_indices[-1],
+                        expected_music_mode=mode_code,
+                    )
+                    break
+
+        if profile.projector_grammar == "H6093" and profile.projector_control_revision is not None:
+            appearance = ProjectorAppearance(
+                stars=ProjectorStars(True, 50, False, 0, False, 0),
+                enabled=True,
+                movement_speed=50,
+                brightness=50,
+                pattern=0,
+                effect_speed=50,
+                coarse=((1, 2, 3),),
+            )
+            packets = build_appearance(appearance, profile)
+            _verify(case_id, model, profile, "projector", packets, len(packets) - 2)
+
+        if model == "H60B0" and profile.native_effect_revision:
+            rgbic_scene = tuple(fragment_a3(0x0A, bytes(18)))
+            _verify(case_id, model, profile, "scene_0a", rgbic_scene, len(rgbic_scene) - 1)
+
+    expected_routes = {
+        ("H705A", "scene", 0xA3, 0x02),
+        ("H705A", "diy", 0xA3, 0x04),
+        ("H705A", "native_template", 0xA3, 0x02),
+        ("H705A", "music", 0xA3, 0x41),
+        ("H6199-pact1", "palette_diy", 0xA1, 0x02),
+        ("H6199", "palette_diy", 0xA3, 0x04),
+        ("H6093-original", "projector", 0xA3, 0x0C),
+        ("H6093-expanded-pact1", "projector", 0xA3, 0x0C),
+        ("H60B0-pact1", "scene", 0xA3, 0x5A),
+        ("H60B0-pact1", "scene_0a", 0xA3, 0x0A),
+        ("H60B0-pact1", "diy", 0xA3, 0x58),
+        ("H60B0-pact1", "diy", 0xA3, 0x5A),
+        ("H60B0-pact1", "music", 0xA3, 0x41),
+        ("H6139-rgb-scenes", "diy", 0xA1, 0x02),
+        ("H6159-owner-revision", "diy", 0xA1, 0x02),
+        ("H6159-rgb-scenes", "diy", 0xA1, 0x02),
+        ("H60A6", "diy", 0xA3, 0x58),
+        ("H60A6", "diy", 0xA4, 0x58),
+    }
+    assert expected_routes <= tested_routes
+    assert echo_music_grammars <= mode_echo_grammars

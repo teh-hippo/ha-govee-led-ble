@@ -532,7 +532,7 @@ class _ActiveModeMixin(_CoordinatorBase):
                     await self.send_command(power, write_guard=qualified)
                     if await self.refresh_state(RefreshRequest(on=True)) is False:
                         raise RuntimeError(f"Failed to confirm power-on before selecting scene {scene_name!r}")
-            require_ack = bool(upload_count and self.profile.diy_requires_upload_ack)
+            require_ack = bool(upload_count and self.profile.requires_scene_upload_ack)
             origin_cleared = False
 
             def packet_written(_index: int) -> None:

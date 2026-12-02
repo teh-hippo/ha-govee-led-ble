@@ -348,11 +348,12 @@ def validate_compiled_geometry(
             compiled.rgbic_scene_v0 != expected_rgbic_scene_v0
         ):
             raise ValueError("RGBIC scene format changed since compilation; refresh and retry")
-        if (
-            compiled.upload_packets
-            and profile.diy_requires_upload_ack
-            and DIY_ACK_EVIDENCE not in compiled.evidence_codes
-        ):
+        requires_ack = (
+            profile.requires_scene_upload_ack
+            if compiled.selector_kind == "scene"
+            else (profile.diy_requires_upload_ack or compiled.content_kind == "palette_diy")
+        )
+        if compiled.upload_packets and requires_ack and DIY_ACK_EVIDENCE not in compiled.evidence_codes:
             raise ValueError("Upload acknowledgement contract changed since compilation; refresh and retry")
         if configured_scene and compiled.physical_ic_count != profile.physical_ic_count:
             raise ValueError("Physical IC count changed since compilation; refresh and retry")
@@ -999,7 +1000,7 @@ def _compile_retained_scene(
         artifact_sha256=sha256(b"".join(packets)).hexdigest(),
         evidence_codes=(
             "effect_content_readback_unavailable",
-            *((DIY_ACK_EVIDENCE,) if profile.diy_requires_upload_ack else ()),
+            *((DIY_ACK_EVIDENCE,) if profile.requires_scene_upload_ack else ()),
         ),
         upload_subtype=body_kind,
         retained_scene=(content.application, content.carrier),
@@ -1056,7 +1057,7 @@ def compile_scene_effect(
             activation_packet=activation,
             artifact_sha256=sha256(b"".join((*upload, activation))).hexdigest(),
             evidence_codes=(
-                *((DIY_ACK_EVIDENCE,) if contract is not None or profile.diy_requires_upload_ack else ()),
+                *((DIY_ACK_EVIDENCE,) if contract is not None or profile.requires_scene_upload_ack else ()),
                 "effect_content_readback_unavailable",
                 "native_diy_rendering_unqualified",
             ),
@@ -1143,7 +1144,7 @@ def compile_scene_effect(
     else:
         raise ValueError("unsupported scene effect content")
 
-    if upload and profile.diy_requires_upload_ack:
+    if upload and profile.requires_scene_upload_ack:
         evidence_codes.append(DIY_ACK_EVIDENCE)
     digest = sha256(b"".join((*upload, activation))).hexdigest()
     return CompiledEffect(

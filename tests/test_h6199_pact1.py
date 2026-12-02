@@ -552,3 +552,41 @@ async def test_pact_change_after_encoding_rejects_before_optimism(hass, packet):
     client.write_gatt_char.assert_not_awaited()
     assert c.control_write_attempts == 0 and not c._expected_state
     assert c.brightness_pct == 100 and c.rgb_color_source == "initial"
+
+
+@pytest.mark.parametrize(("scene_type", "selector"), [(1, 199), (2, 401)])
+async def test_pact1_uploaded_scenes_activate_without_unqualified_a3_ack(hass, monkeypatch, scene_type, selector):
+    from custom_components.ha_govee_led_ble.effect_domain import BuiltinScene
+    from custom_components.ha_govee_led_ble.layered_scene import CatalogueRef
+    from custom_components.ha_govee_led_ble.scenes import SCENE_ENTRIES
+
+    c = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    client = MagicMock(is_connected=True, start_notify=AsyncMock(), write_gatt_char=AsyncMock())
+    c._client = client
+    await c._start_notify()
+    c._observe_pact(1, 1)
+    c._observe_identity_field("fw_version", "1.07.02")
+    c._observe_identity_field("hw_version", "3.02.01")
+    c.is_on = True
+    baseline = PriorControlState(
+        mode="colour",
+        is_on=True,
+        brightness_pct=50,
+        rgb_color=(32, 96, 160),
+        static_rgb_known=True,
+        segment_colors=((32, 96, 160),) * c.profile.segment_count,
+    )
+    monkeypatch.setattr(c, "_ensure_connected", AsyncMock(return_value=client))
+    monkeypatch.setattr(c, "_renew_foreground_lease", MagicMock())
+    monkeypatch.setattr(c, "async_prepare_static_baseline", AsyncMock(return_value=baseline))
+    scene = next(entry for entry in SCENE_ENTRIES["H6199"] if entry.scene_type == scene_type and entry.param)
+    compiled = compile_application(
+        LibraryItem.new("Pact 1 scene", BuiltinScene(CatalogueRef("H6199", scene.scene_id, scene.effect_id))),
+        "H6199",
+        profile=c.profile,
+    )
+    await c.async_apply_native_scene(scene.display_name, scene_entry=scene, verify=False)
+    sent = [call.args[1] for call in client.write_gatt_char.await_args_list]
+    assert sent == list(compiled.packets)
+    assert int.from_bytes(sent[-1][3:5], "little") == selector
+    assert c._upload_ack is None

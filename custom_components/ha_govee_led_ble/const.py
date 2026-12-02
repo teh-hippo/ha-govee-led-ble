@@ -801,6 +801,7 @@ class ModelProfile:
     native_diy_upload_subtype: int | None = None
     native_diy_selector: int | None = None
     diy_requires_upload_ack: bool = False
+    scene_requires_upload_ack: bool | None = None
     effect_retry_after_upload: bool = True
     packet_write_delay: float = 0.0
     boolean_controls: frozenset[str] = frozenset()
@@ -1280,6 +1281,12 @@ class ModelProfile:
         if not self.supports_segments or self.segment_group_size <= 0:
             return 0
         return (self.segment_count + self.segment_group_size - 1) // self.segment_group_size
+
+    @property
+    def requires_scene_upload_ack(self) -> bool:
+        return (
+            self.diy_requires_upload_ack if self.scene_requires_upload_ack is None else self.scene_requires_upload_ack
+        )
 
     @property
     def supports_music_mode(self) -> bool:
@@ -1782,7 +1789,6 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         music_upload_before_selector=True,
         music_requires_upload_ack=True,
         music_params_require_activation=True,
-        supports_music_color=True,
         diy_requires_upload_ack=True,
         effect_readback="diy_code_only",
     ),
@@ -4783,6 +4789,7 @@ H6199_PACT1_PROFILE = ModelProfile(
     diy_upload_transport="a1_02",
     a1_diy_prefix=0xFE,
     diy_requires_upload_ack=True,
+    scene_requires_upload_ack=False,
     effect_readback="diy_code_only",
     brightness_wire_range=(20, 254),
     outbound_transform=_h6199_pact1_wire,

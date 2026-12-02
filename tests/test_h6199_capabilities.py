@@ -13,8 +13,12 @@ from custom_components.ha_govee_led_ble.control_arbiter import ControlIntent
 from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
 from custom_components.ha_govee_led_ble.coordinator_refresh import RefreshRequest
 from custom_components.ha_govee_led_ble.coordinator_status import ParsedMode, parse_color_mode
-from custom_components.ha_govee_led_ble.effect_catalogue import MODEL_EFFECT_CATALOGUES
-from custom_components.ha_govee_led_ble.effect_compiler import compile_effect
+from custom_components.ha_govee_led_ble.effect_catalogue import MODEL_EFFECT_CATALOGUES, diy_destination_route
+from custom_components.ha_govee_led_ble.effect_compiler import (
+    DIY_ACK_EVIDENCE,
+    compile_effect,
+    validate_compiled_geometry,
+)
 from custom_components.ha_govee_led_ble.effect_contracts import CapabilityState
 from custom_components.ha_govee_led_ble.effect_domain import BuiltinScene, LibraryItem, PaletteDiyEffect
 from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
@@ -130,6 +134,11 @@ def test_pact1_uses_qualified_old_controller_upload_route(firmware, hardware, up
     assert profile.supports_custom_effects
     assert "palette_diy" in profile.effect_workflows
     compiled = compile_effect(item, "H6199", diy_code=73, profile=profile)
+    assert DIY_ACK_EVIDENCE in compiled.evidence_codes
+    assert diy_destination_route("H6199", profile) == "H6199:H6199:a1_02:ack"
+    assert diy_destination_route("H6199", MODEL_PROFILES["H6199"]) == "H6199:H6199:default:activation-only"
+    with pytest.raises(ValueError, match="Upload acknowledgement contract changed"):
+        validate_compiled_geometry(replace(compiled, evidence_codes=()), profile)
     assert compiled.upload_transport == "a1_02"
     assert compiled.upload_packets == tuple(
         bytes.fromhex(packet)
@@ -165,16 +174,15 @@ def test_pact1_uses_qualified_old_controller_upload_route(firmware, hardware, up
                 profile=profile,
             )
             assert compiled_scene.upload_packets
+            assert DIY_ACK_EVIDENCE not in compiled_scene.evidence_codes
             assert int.from_bytes(compiled_scene.activation_packet[3:5], "little") == selector
-            assert (
+            with pytest.raises(ValueError, match="palette DIY"):
                 upload_ack_subtype(
                     compiled_scene.upload_packets,
                     len(compiled_scene.upload_packets) - 1,
                     "H6199",
                     profile=profile,
                 )
-                == scene_type
-            )
             transformed = tuple(profile.outbound_transform(packet) for packet in compiled_scene.packets)
             assert transformed == compiled_scene.packets
             assert scene_code_is_ambiguous("H6199", selector, profile=profile)
