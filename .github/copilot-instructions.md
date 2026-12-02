@@ -10,7 +10,8 @@ Record contributor-wide lessons there and agent-only lessons here.
 ## Build, lint, and test commands
 
 Use the [Makefile targets in CONTRIBUTING](../CONTRIBUTING.md#development) for setup and validation.
-Source-only investigations do not require generated outputs; state any checks that need unavailable prerequisites.
+Source-only investigations do not require generated outputs.
+Prepare the outputs required by any executable checks; state any checks that need unavailable prerequisites.
 
 Read the relevant local guidance before editing:
 
