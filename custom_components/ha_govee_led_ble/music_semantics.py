@@ -268,8 +268,8 @@ H60B2_MUSIC_VARIANTS = tuple(
 
 _H60B0_PALETTE = "07ff0000ff7f00ffff0000ff000000ff00ffff8b00ff"
 H60B0_ZONE_MUSIC_MODES = (
-    ("side", ("spectrum", "hopping", "flow", "firefly", "vortex", "bloom", "rhythm", "shiny", "disabled")),
-    ("ripple", ("bloom", "rhythm", "shiny", "spectrum", "disabled")),
+    ("side", ("stippling", "hopping", "flowing_light", "luminous", "vortex", "bloom", "rhythm", "shiny", "disabled")),
+    ("ripple", ("bloom", "rhythm", "shiny", "stippling", "disabled")),
 )
 H60B0_MUSIC_VARIANTS = (
     MusicVariant(
@@ -1561,12 +1561,12 @@ def h607c_music_variants(main_ic_count: int, base_ic_count: int) -> tuple[MusicV
             supports_fixed_colour=False,
         )
         for code, bounds, unknown in (
-            (mode.native_115, (2, 8), b"\x01"),
+            (mode.touching, (2, 8), b"\x01"),
             (mode.rhythm, (2, 8), b"\x00\x01\x00"),
             (mode.fusion, (2, 8), b""),
-            (mode.shiny, (4, 8), b"\x03\x00"),
-            (mode.magic, (1, 8), b""),
-            (mode.colour_dots, (1, 8), b""),
+            (mode.luminous, (4, 8), b"\x03\x00"),
+            (mode.fantasy, (1, 8), b""),
+            (mode.stippling, (1, 8), b""),
             (mode.splash, (1, 8), b""),
             (mode.spring, (2, 8), b""),
         )

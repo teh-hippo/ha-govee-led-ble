@@ -3,14 +3,16 @@ meta:
   title: H607C candidate ordinary and native-setting replies
   endian: le
   imports:
+    - ../govee_segment_page
     - h6102_status_reply
     - h607c_control
     - h607c_music_write
 doc: |
   H607C.
-  Compatibility hypothesis: basic and identity fields share the common
-  layouts. Device-info 07/08 carries brightness before native flags;
-  asynchronous EE/30 uses the separate h607c_control notification root.
+  Compatibility hypothesis: basic, identity and thirteen-segment A5 replies
+  (four segments per page across pages 1..4) share the common layouts.
+  Device-info 07/08 carries brightness before native flags; asynchronous EE/30
+  uses the separate h607c_control notification root.
   Static mode replies retain a mode flag and native Kelvin but do not
   establish complete RGB or thirteen-segment state.
   Unknown bytes, native-white authority and revision timing remain unqualified.
@@ -32,6 +34,7 @@ seq:
         'aa_domain::hw_version': hardware_body
         'aa_domain::power_on_behaviour': h607c_control::power_on_state
         'aa_domain::multi_effect': h607c_control::gradual_state
+        'aa_domain::segments': govee_segment_page(13, 4, false)
   - id: checksum
     type: u1
 enums:
@@ -43,6 +46,7 @@ enums:
     0x07: hw_version
     0x41: power_on_behaviour
     0xa3: multi_effect
+    0xa5: segments
   hardware_selector:
     3: version
     8: device_info

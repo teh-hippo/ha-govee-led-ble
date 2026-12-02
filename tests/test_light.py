@@ -257,6 +257,121 @@ def test_h8604_default_selectors_expose_scenes_music_and_video(prefix_effect_nam
     assert resolve_effect_selector(scene_only, "Movie").source == "scene"
 
 
+def test_h60b2_music_selector_labels_do_not_collide_with_firefly_scene():
+    profile = device_profile("H60B2", 1, 1)
+    entries = effect_selector_entries(
+        "H60B2",
+        frozenset(default_effect_categories("H60B2")),
+        (),
+        prefix_effect_names=False,
+        native_categories=frozenset(default_effect_categories("H60B2")),
+        profile=profile,
+    )
+    labels = [entry.display_label.casefold() for entry in entries]
+    assert len(labels) == len(set(labels))
+    assert not any("[Scene]" in entry.display_label or "[Reactive]" in entry.display_label for entry in entries)
+    for label, expected_value in (
+        ("Stippling", "stippling"),
+        ("Spectrum", "stippling"),
+        ("Colourful", "colourful"),
+        ("Energetic", "colourful"),
+        ("Luminous", "luminous"),
+        ("Firefly [Reactive]", "luminous"),
+    ):
+        resolved = resolve_effect_selector(entries, label)
+        assert resolved is not None
+        assert resolved.source == "music"
+        assert resolved.value == expected_value
+    firefly = resolve_effect_selector(entries, "Firefly")
+    assert firefly is not None
+    assert firefly.source == "scene"
+    assert firefly.value == "firefly"
+
+
+@pytest.mark.parametrize(
+    ("model", "music_checks", "scene_checks"),
+    [
+        (
+            "H60B0",
+            (
+                ("Stippling", "stippling"),
+                ("Spectrum", "stippling"),
+                ("Flowing Light", "flowing_light"),
+                ("Flow [Reactive]", "flowing_light"),
+                ("Luminous", "luminous"),
+                ("Firefly [Reactive]", "luminous"),
+                ("Shiny", "shiny"),
+            ),
+            (("Flow", "flow"), ("Firefly", "firefly")),
+        ),
+        (
+            "H607C",
+            (
+                ("Touching", "touching"),
+                ("Native 115", "touching"),
+                ("Luminous", "luminous"),
+                ("Shiny", "luminous"),
+                ("Fantasy", "fantasy"),
+                ("Magic", "fantasy"),
+                ("Stippling", "stippling"),
+                ("Colour Dots", "stippling"),
+                ("Paired", "paired"),
+            ),
+            (),
+        ),
+    ],
+)
+def test_h60b0_and_h607c_music_selector_labels_avoid_scene_collisions_and_keep_aliases(
+    model, music_checks, scene_checks
+):
+    profile = device_profile(model, 1, 1)
+    entries = effect_selector_entries(
+        model,
+        frozenset(default_effect_categories(model)),
+        (),
+        prefix_effect_names=False,
+        native_categories=frozenset(default_effect_categories(model)),
+        profile=profile,
+    )
+    labels = [entry.display_label.casefold() for entry in entries]
+    assert len(labels) == len(set(labels))
+    assert not any("[Scene]" in entry.display_label or "[Reactive]" in entry.display_label for entry in entries)
+    for label, expected_value in music_checks:
+        resolved = resolve_effect_selector(entries, label)
+        assert resolved is not None
+        assert resolved.source == "music"
+        assert resolved.value == expected_value
+    for label, expected_value in scene_checks:
+        resolved = resolve_effect_selector(entries, label)
+        assert resolved is not None
+        assert resolved.source == "scene"
+        assert resolved.value == expected_value
+
+
+@pytest.mark.parametrize(
+    ("model", "label", "expected_value"),
+    [
+        ("H60B2", "Firefly", "luminous"),
+        ("H60B0", "Flow", "flowing_light"),
+        ("H60B0", "Firefly", "luminous"),
+    ],
+)
+def test_reactive_only_config_retains_bare_legacy_music_aliases_without_scenes(model, label, expected_value):
+    profile = device_profile(model, 1, 1)
+    entries = effect_selector_entries(
+        model,
+        frozenset({"reactive"}),
+        (),
+        prefix_effect_names=False,
+        native_categories=frozenset({"reactive"}),
+        profile=profile,
+    )
+    resolved = resolve_effect_selector(entries, label)
+    assert resolved is not None
+    assert resolved.source == "music"
+    assert resolved.value == expected_value
+
+
 @pytest.mark.parametrize("remembered", [ColorMode.RGB, ColorMode.COLOR_TEMP])
 def test_active_effect_reports_brightness_and_keeps_remembered_colour(light, mock_coordinator, remembered):
     mock_coordinator.is_on = True

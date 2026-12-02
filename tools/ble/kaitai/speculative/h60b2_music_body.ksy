@@ -28,11 +28,11 @@ seq:
     type: music_tail(mode)
 enums:
   music_mode:
-    131: spectrum
+    131: stippling
     75: rhythm
     72: hopping
-    99: energetic
-    81: firefly
+    99: colourful
+    81: luminous
     73: rolling
     67: bloom
   style:

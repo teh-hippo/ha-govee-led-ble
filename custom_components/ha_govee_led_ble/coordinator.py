@@ -270,6 +270,7 @@ class GoveeBLECoordinator(
         )
         self.address, self.model, self.profile = address, model, profile
         self._profile_generation = 0
+        self._last_refresh_start_generations: tuple[int, int] | None = None
         self._configuration_url = configuration_url
         self.effect_families = default_effect_families(model) if effect_families is None else effect_families
         self.effect_categories = (
@@ -320,6 +321,7 @@ class GoveeBLECoordinator(
         self.rgb_color: tuple[int, int, int] = (255, 255, 255)
         self.color_temp_kelvin: int | None = None
         self._pending_kelvin: int | None = None
+        self._pending_kelvin_exit = False
         self._kelvin_observed_segment_revision = 0
         self._static_rgb_known = False
         self._static_colour_known = False
@@ -1274,13 +1276,13 @@ class GoveeBLECoordinator(
         if not profile.supports_low_blue_light:
             self.low_blue_light = None
         has_static_history = self._pre_mode_snapshot is not None or self._incomplete_static_exit is not None
-        if has_static_history:
+        if has_static_history and not (self._pre_mode_needs_qualification and self._client is None):
             self._static_history_profile_current()
         preserve_static_baseline = not context_changed and (
             self._pre_mode_snapshot is not None or self._incomplete_static_exit is not None
         )
         self._advance_profile_generation(preserve_static_baseline=preserve_static_baseline)
-        if self._pre_mode_needs_qualification:
+        if self._pre_mode_needs_qualification and self._client is not None:
             self._static_history_profile_current()
         self._expected_state.clear()
         self.segment_kelvin = [None] * self.profile.segment_count
@@ -1416,6 +1418,7 @@ class GoveeBLECoordinator(
                         for _ in range(max(2, profile_sources + 1)):
                             generation = self._profile_generation
                             authorization_generation = self._authorization_generation
+                            self._last_refresh_start_generations = None
                             refreshed = await self.refresh_state(
                                 RefreshRequest(
                                     refresh_all=True,
@@ -1423,8 +1426,12 @@ class GoveeBLECoordinator(
                                     query_native_settings=not self.profile.setting_grammar_has(
                                         "deferred_native_settings"
                                     ),
+                                    setup_policy=True,
                                 ),
                             )
+                            start_generations = self._consume_refresh_start_generations()
+                            if start_generations is not None:
+                                generation, authorization_generation = start_generations
                             if refreshed and self.profile.basic_controls_only and self.model in PACT_WIRE_ROUTE_MODELS:
                                 break
                             if self._client is None:
@@ -2038,6 +2045,16 @@ class GoveeBLECoordinator(
                 if mask & (1 << index):
                     self.segment_brightness_known[index] = False
         if static.rgb is not None or static.kelvin is not None:
+            ignores_segment_rgb = self.profile.kelvin_readback_ignores_segment_rgb
+            if static.rgb is not None and ignores_segment_rgb and not self.profile.supports_segment_color_temperature:
+                if not static.whole_strip:
+                    self.color_temp_kelvin = None
+                    self.color_temp_kelvin_source = "initial"
+                    if self.profile.static_readback_kelvin and self.profile.static_readback_zero_kelvin_is_rgb:
+                        self._arm_expected_values({"color_temp_kelvin": None})
+                for index, intent in enumerate(self.segment_kelvin):
+                    if intent is not None and intent > 0 and not (mask & (1 << index)):
+                        self.segment_kelvin[index] = None
             for index in range(self.profile.segment_count):
                 if mask & (1 << index):
                     self.segment_kelvin[index] = (
@@ -2045,9 +2062,12 @@ class GoveeBLECoordinator(
                         if self.profile.can_read(ReadDomain.SEGMENTS)
                         else None
                     )
-                    self._arm_expected_values(
-                        {f"segment_colour_{index}": static.kelvin if static.kelvin is not None else static.rgb}
-                    )
+                    if ignores_segment_rgb and static.kelvin is not None:
+                        self._expected_state.pop(f"segment_colour_{index}", None)
+                    else:
+                        self._arm_expected_values(
+                            {f"segment_colour_{index}": static.kelvin if static.kelvin is not None else static.rgb}
+                        )
         sources: set[str] = set()
         for source in self.profile.light_sources:
             source_mask = sum(1 << (segment - 1) for segment in source.segments)
@@ -2064,11 +2084,14 @@ class GoveeBLECoordinator(
             self._static_rgb_known = False
             rgb_intent = static.rgb
         rgb = static.rgb or static.kelvin_companion_rgb
-        if static.whole_strip and rgb is not None:
+        if static.whole_strip and (rgb is not None or static.kelvin is not None):
             self.install_static_color(rgb=static.rgb, kelvin=static.kelvin)
         if static.segment_mask is not None or rgb is not None:
+            preserve_rgb = self.profile.kelvin_readback_ignores_segment_rgb and static.kelvin is not None
             self.mark_segment_state_optimistic(
-                colours=[
+                colours=None
+                if preserve_rgb
+                else [
                     rgb if rgb is not None and mask & (1 << index) else colour
                     for index, colour in enumerate(self.segment_colors)
                 ],
@@ -4578,10 +4601,21 @@ class GoveeBLECoordinator(
         queried_domains.update(required_domains & profile.read_domains & _OPTIONAL_CONTROL_DOMAINS)
         return queried_domains & required_domains
 
+    def _consume_refresh_start_generations(self) -> tuple[int, int] | None:
+        generations = self._last_refresh_start_generations
+        self._last_refresh_start_generations = None
+        return generations
+
     async def _refresh_connected_state(self, request: RefreshRequest = DEFAULT_REFRESH_REQUEST) -> bool | None:
         self._reconcile_authorization()
         if not self.profile.state_readable:
             return None
+        if request.setup_policy:
+            request = replace(
+                request,
+                required_domains=self.profile.setup_required_read_domains,
+                query_native_settings=not self.profile.setting_grammar_has("deferred_native_settings"),
+            )
         generation = self._profile_generation
         expected = request
         if expected.unsupported_static_readback(self.profile):
@@ -4663,6 +4697,7 @@ class GoveeBLECoordinator(
             if client is None or not client.is_connected or generation != self._profile_generation:
                 return None
             authorization_generation = self._authorization_generation
+            self._last_refresh_start_generations = (generation, authorization_generation)
             profile = self._authorization_profile()
             states = video_control_states(self.profile, self)
             subscription = self._notification_token

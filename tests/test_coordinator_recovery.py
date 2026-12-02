@@ -649,6 +649,8 @@ def source_recovery_wire(hass, monkeypatch, model):
                     if mask & (1 << index):
                         if static.rgb is not None:
                             colours[index] = static.rgb
+                        elif static.kelvin is not None and static.kelvin_companion_rgb is not None:
+                            colours[index] = static.kelvin_companion_rgb
                         if static.brightness_pct is not None:
                             levels[index] = static.brightness_pct
             return
@@ -729,7 +731,10 @@ async def test_source_scene_stop_preserves_authored_layout_over_actual_read_doma
             await coord.async_paint_segments(
                 SegmentPaintRequest([([index], rgb) for index, rgb in enumerate(authored, 1)])
             )
-        assert coord.capture_effect_control_state().segment_colors is None
+        if coord.profile.can_read(ReadDomain.SEGMENTS):
+            assert coord.capture_effect_control_state().segment_colors == tuple(colours)
+        else:
+            assert coord.capture_effect_control_state().segment_colors is None
         physical["fail_colour"] = False
     await coord.async_paint_segments(SegmentPaintRequest([([index], rgb) for index, rgb in enumerate(authored, 1)]))
     if not coord.profile.can_read(ReadDomain.SEGMENTS):
@@ -2273,3 +2278,100 @@ async def test_restore_effect_control_state_uses_legacy_identity_to_disambiguate
         call(build_brightness(72, "H617E")),
         call(build_scene_activation("H617E", legacy.code, legacy.music_code)),
     ]
+
+
+@pytest.mark.parametrize(
+    ("authored", "uniform"),
+    [
+        ([(255, 0, 0), (255, 0, 0), (255, 0, 0)], True),
+        ([(255, 0, 0), (0, 255, 0), (0, 0, 255)], False),
+    ],
+)
+async def test_h60b2_second_effect_after_planned_idle_disconnect_preserves_recovery(
+    hass, monkeypatch, virtual_clock, authored, uniform
+):
+    from custom_components.ha_govee_led_ble.effect_runtime import async_prepare_effect_control_state
+
+    coord, physical = source_recovery_wire(hass, monkeypatch, "H60B2")
+    client = coord._client
+    client.disconnect = AsyncMock(side_effect=lambda: setattr(client, "is_connected", False))
+
+    async def reconnect():
+        if coord._client is None:
+            client.is_connected = True
+            coord._client = client
+            coord._notification_token = object()
+            coord._notify_started_monotonic = time.monotonic() - 1
+        return client
+
+    monkeypatch.setattr(coord, "_ensure_connected", AsyncMock(side_effect=reconnect))
+
+    await coord.send_command(build_brightness(60, "H60B2", profile=coord.profile))
+    if uniform:
+        await coord.send_command(build_color_rgb(*authored[0], "H60B2", profile=coord.profile))
+    else:
+        await coord.async_paint_segments(SegmentPaintRequest([([index], rgb) for index, rgb in enumerate(authored, 1)]))
+    assert await coord.refresh_state(RefreshRequest(refresh_all=True, query_segments=True))
+
+    assert await async_prepare_effect_control_state(coord, require_restorable_static=True)
+    await coord.send_command(build_scene_activation("H60B2", 1, profile=coord.profile))
+    physical["colours"][:] = [(10, 20, 30)] * 3
+    await coord.async_restore_pre_mode()
+    assert physical["colours"] == authored
+
+    await coord._disconnect_locked(planned_release=True)
+
+    # Second cycle on a fresh connection must admit effect preparation and restore static RGB.
+    assert await async_prepare_effect_control_state(coord, require_restorable_static=True)
+    second_baseline = coord.capture_effect_control_state()
+    assert second_baseline.static_rgb_known
+    assert second_baseline.static_segment_kelvin(coord.profile) == (0, 0, 0)
+    await coord.send_command(build_scene_activation("H60B2", 1, profile=coord.profile))
+    physical["colours"][:] = [(40, 50, 60)] * 3
+    await coord.async_restore_pre_mode()
+    assert physical["colours"] == authored
+
+
+async def test_h60b2_kelvin_recovery_survives_planned_idle_disconnect(hass, monkeypatch, virtual_clock):
+    from custom_components.ha_govee_led_ble.effect_runtime import async_prepare_effect_control_state
+    from custom_components.ha_govee_led_ble.generated_protocol_adapter import table_kelvin_rgb
+    from custom_components.ha_govee_led_ble.light_commands import build_color_temp
+
+    coord, physical = source_recovery_wire(hass, monkeypatch, "H60B2")
+    client = coord._client
+    client.disconnect = AsyncMock(side_effect=lambda: setattr(client, "is_connected", False))
+
+    async def reconnect():
+        if coord._client is None:
+            client.is_connected = True
+            coord._client = client
+            coord._notification_token = object()
+            coord._notify_started_monotonic = time.monotonic() - 1
+        return client
+
+    monkeypatch.setattr(coord, "_ensure_connected", AsyncMock(side_effect=reconnect))
+
+    await coord.send_command(build_brightness(60, "H60B2", profile=coord.profile))
+    kelvin_rgb = table_kelvin_rgb(4000)
+    await coord.send_command(build_color_temp(4000, "H60B2", profile=coord.profile))
+    physical["colours"][:] = [kelvin_rgb] * 3
+    assert await coord.refresh_state(RefreshRequest(refresh_all=True, query_segments=True))
+
+    assert await async_prepare_effect_control_state(coord, require_restorable_static=True)
+    await coord.send_command(build_scene_activation("H60B2", 1, profile=coord.profile))
+    await coord._disconnect_locked(planned_release=True)
+
+    physical["colours"][:] = [(10, 20, 30)] * 3
+    await coord.async_restore_pre_mode()
+    assert physical["colours"] == [kelvin_rgb] * 3
+
+    await coord._disconnect_locked(planned_release=True)
+    # Re-entering after planned release on restored Kelvin must re-qualify and restore cleanly.
+    await coord.send_command(build_color_temp(4000, "H60B2", profile=coord.profile))
+    physical["colours"][:] = [kelvin_rgb] * 3
+    assert await coord.refresh_state(RefreshRequest(refresh_all=True, query_segments=True))
+    assert await async_prepare_effect_control_state(coord, require_restorable_static=True)
+    await coord.send_command(build_scene_activation("H60B2", 1, profile=coord.profile))
+    physical["colours"][:] = [(40, 50, 60)] * 3
+    await coord.async_restore_pre_mode()
+    assert physical["colours"] == [kelvin_rgb] * 3

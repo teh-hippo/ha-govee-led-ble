@@ -763,6 +763,8 @@ class ModelProfile:
     supports_segment_color_temperature: bool = False
     # The lamp shows its own warm white rather than the companion colour, so any warm white confirms a Kelvin write.
     kelvin_renders_device_white: bool = False
+    # Whole-lamp Kelvin is carried by static status while segment RGB retains prior colours.
+    kelvin_readback_ignores_segment_rgb: bool = False
     connection_idle_timeout: float | None = None
     scene_catalogue_sku: str | None = None
     legacy_scene_catalogue_sku: str | None = None
@@ -2069,10 +2071,11 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         diy_requires_upload_ack=True,
         workshop_scene_selector=402,
         advanced_diy_selector=402,
-        music_modes=("spectrum", "rhythm", "hopping", "energetic", "firefly", "rolling", "bloom"),
+        music_modes=("stippling", "rhythm", "hopping", "colourful", "luminous", "rolling", "bloom"),
         music_variants=H60B2_MUSIC_VARIANTS,
         music_upload_before_selector=True,
         music_requires_upload_ack=True,
+        music_params_require_activation=True,
         effect_readback="diy_code_only",
     ),
     "H60B0": ModelProfile(
@@ -2138,7 +2141,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         diy_upload_transport="a3",
         diy_requires_upload_ack=True,
         effect_readback="diy_code_only",
-        music_modes=("spectrum", "hopping", "flow", "firefly", "bloom", "rhythm", "shiny", "combined"),
+        music_modes=("stippling", "hopping", "flowing_light", "luminous", "bloom", "rhythm", "shiny", "combined"),
         music_variants=H60B0_MUSIC_VARIANTS,
         music_upload_before_selector=True,
         music_requires_upload_ack=True,
@@ -3348,15 +3351,26 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         profile_pact_dependent=True,
         requires_qualified_identity=True,
         read_domains=frozenset(
-            {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.FIRMWARE, ReadDomain.HARDWARE}
+            {
+                ReadDomain.POWER,
+                ReadDomain.BRIGHTNESS,
+                ReadDomain.COLOUR_MODE,
+                ReadDomain.SEGMENTS,
+                ReadDomain.FIRMWARE,
+                ReadDomain.HARDWARE,
+            }
         ),
         setup_required_read_domains=frozenset({ReadDomain.POWER, ReadDomain.BRIGHTNESS}),
         brightness_zero_turns_off=True,
         supports_rgb=True,
         supports_color_temperature=True,
         color_temp_range=KELVIN_RANGE_2200_6500,
+        static_readback_kelvin=True,
+        static_readback_zero_kelvin_is_rgb=True,
         kelvin_verification_reads_colour_mode=True,
+        kelvin_readback_ignores_segment_rgb=True,
         segment_count=13,
+        segment_group_size=4,
         native_zones=H607C_NATIVE_ZONES,
         physical_ic_count=H607C_NATIVE_ZONES[0][2],
         supports_segment_writes=True,
@@ -3372,14 +3386,14 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         effect_readback="diy_code_only",
         music_grammar="H607C",
         music_modes=(
-            "native_115",
+            "touching",
             "rhythm",
             "hopping",
             "fusion",
-            "shiny",
-            "magic",
+            "luminous",
+            "fantasy",
             "paired",
-            "colour_dots",
+            "stippling",
             "splash",
             "spring",
         ),

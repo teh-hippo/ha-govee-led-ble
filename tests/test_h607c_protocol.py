@@ -584,12 +584,260 @@ def test_paired_music_rejects_unqualified_zone_requests_before_compilation(probl
     invalid = {
         "nested": replace(zones[1], mode="paired", body=None),
         "identity": replace(zones[1], id="pole"),
-        "palette": replace(zones[1], mode="shiny", body=None, palette=((1, 2, 3),)),
+        "palette": replace(zones[1], mode="luminous", body=None, palette=((1, 2, 3),)),
         "rate": replace(zones[1], mode="hopping", body=None, parameters={"relative_brightness": 51}),
         "length": replace(zones[1], body=zones[1].body + b"\xff" * 255),
     }[problem]
     with pytest.raises(ValueError):
         build_zoned_music_body(profile, "paired", (zones[0], invalid))
+
+
+def test_h607c_legacy_music_slugs_normalise_for_top_level_and_paired_zones():
+    from custom_components.ha_govee_led_ble.effect_domain import effect_content_from_dict
+
+    profile = get_profile("H607C")
+    for legacy, canonical in (
+        ("native_115", "touching"),
+        ("shiny", "luminous"),
+        ("magic", "fantasy"),
+        ("colour_dots", "stippling"),
+    ):
+        content = effect_content_from_dict(
+            {
+                "kind": "music_profile",
+                "model": "H607C",
+                "mode": legacy,
+                "sensitivity": 50,
+                "colour": None,
+                "calm": None,
+                "parameters": {},
+            }
+        )
+        assert content.mode == canonical
+        assert compile_music_profile(LibraryItem.new("Legacy", content), "H607C", profile=profile).packets
+
+    paired = effect_content_from_dict(
+        {
+            "kind": "music_profile",
+            "model": "H607C",
+            "mode": "paired",
+            "sensitivity": 50,
+            "colour": None,
+            "calm": None,
+            "parameters": {},
+            "zones": [
+                {"id": "pole", "mode": "native_115", "parameters": {}},
+                {"id": "base", "mode": "colour_dots", "parameters": {}},
+            ],
+        }
+    )
+    assert tuple(zone.mode for zone in paired.zones) == ("touching", "stippling")
+    assert compile_music_profile(LibraryItem.new("Legacy Paired", paired), "H607C", profile=profile).packets
+
+
+async def test_pre_upgrade_music_stores_load_with_legacy_hashes_and_template_ids():
+    import hashlib
+    import json
+    from uuid import uuid4
+
+    from custom_components.ha_govee_led_ble.effect_active_workspace import ActiveEffectWorkspace
+    from custom_components.ha_govee_led_ble.effect_domain import EffectValidationError
+    from custom_components.ha_govee_led_ble.effect_template_defaults import CatalogueTemplateDefaultRepository
+
+    def canonical_hash(doc: dict) -> str:
+        return hashlib.sha256(
+            json.dumps(doc, allow_nan=False, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()
+        ).hexdigest()
+
+    # 1) Saved LibraryItem documents with pre-upgrade hashes load cleanly (and tampered hashes still fail).
+    for model, legacy_doc, expected_mode in (
+        (
+            "H60B2",
+            {
+                "kind": "music_profile",
+                "model": "H60B2",
+                "mode": "spectrum",
+                "sensitivity": 50,
+                "colour": None,
+                "calm": None,
+                "parameters": {},
+            },
+            "stippling",
+        ),
+        (
+            "H60B0",
+            {
+                "kind": "music_profile",
+                "model": "H60B0",
+                "mode": "flow",
+                "sensitivity": 50,
+                "colour": None,
+                "calm": None,
+                "parameters": {},
+            },
+            "flowing_light",
+        ),
+        (
+            "H607C",
+            {
+                "kind": "music_profile",
+                "model": "H607C",
+                "mode": "shiny",
+                "sensitivity": 50,
+                "colour": None,
+                "calm": None,
+                "parameters": {},
+            },
+            "luminous",
+        ),
+    ):
+        legacy_hash = canonical_hash(legacy_doc)
+        raw_item = {
+            "id": str(uuid4()),
+            "version": 1,
+            "updated_at": "2026-01-01T00:00:00+00:00",
+            "name": "Pre-upgrade",
+            "content": legacy_doc,
+            "content_hash": legacy_hash,
+            "origin": {"kind": "catalogue_template", "source_id": f"template:music:{legacy_doc['mode']}"},
+            "target_hint": {"model": model, "segment_count": None},
+            "extensions": {},
+            "schema_version": 2,
+        }
+        restored = LibraryItem.from_dict(raw_item)
+        assert restored.content.mode == expected_mode
+        assert restored.origin.source_id == f"template:music:{expected_mode}"
+        with pytest.raises(EffectValidationError, match="hash"):
+            LibraryItem.from_dict({**raw_item, "content_hash": "0" * 64})
+
+    # 2) Pre-upgrade template-default store keyed by template:music:shiny migrates to template:music:luminous.
+    h607c_legacy = {
+        "kind": "music_profile",
+        "model": "H607C",
+        "mode": "shiny",
+        "sensitivity": 75,
+        "colour": None,
+        "calm": None,
+        "parameters": {},
+    }
+    stored_defaults = {
+        "devices": {
+            "entry-1": {
+                "template:music:shiny": {
+                    "config_entry_id": "entry-1",
+                    "model": "H607C",
+                    "template_id": "template:music:shiny",
+                    "updated_at": "2026-01-01T00:00:00+00:00",
+                    "content": h607c_legacy,
+                    "content_hash": canonical_hash(h607c_legacy),
+                }
+            }
+        }
+    }
+
+    class _MemStore:
+        async def async_load(self):
+            return stored_defaults
+
+        async def async_save(self, data):
+            pass
+
+        def async_delay_save(self, data_func, delay):
+            pass
+
+    repo = CatalogueTemplateDefaultRepository(_MemStore())
+    loaded = await repo.async_load()
+    assert len(loaded) == 1
+    assert loaded[0].template_id == "template:music:luminous"
+    assert loaded[0].content.mode == "luminous"
+    resolved = repo.get("entry-1", "template:music:luminous")
+    assert resolved is not None and resolved.content.mode == "luminous"
+
+    # 3) Pre-upgrade ActiveEffectWorkspace migrates mode, hash, template origin, and signature.
+    ws = ActiveEffectWorkspace.from_dict(
+        {
+            "config_entry_id": "entry-1",
+            "model": "H607C",
+            "selector_label": "Shiny",
+            "content": h607c_legacy,
+            "content_hash": canonical_hash(h607c_legacy),
+            "origin": {"kind": "catalogue_template", "source_id": "template:music:shiny"},
+            "observable_signature": "music:shiny",
+            "updated_at": "2026-01-01T00:00:00+00:00",
+            "generation": 1,
+            "confidence": "write_completed",
+        }
+    )
+    assert ws.content.mode == "luminous"
+    assert ws.origin.source_id == "template:music:luminous"
+    assert ws.observable_signature == "music:luminous"
+
+    # 4) Pre-upgrade EffectDeviceCache active_effect hint reconciles signature, hash, and origin with saved item.
+    from custom_components.ha_govee_led_ble.effect_identity import EffectDeviceCache
+
+    saved_id = uuid4()
+    saved_item = LibraryItem.from_dict(
+        {
+            "id": str(saved_id),
+            "version": 1,
+            "updated_at": "2026-01-01T00:00:00+00:00",
+            "name": "My Shiny",
+            "content": h607c_legacy,
+            "content_hash": canonical_hash(h607c_legacy),
+            "origin": {"kind": "catalogue_template", "source_id": "template:music:shiny"},
+            "target_hint": {"model": "H607C", "segment_count": None},
+            "extensions": {},
+            "schema_version": 2,
+        }
+    )
+    stored_cache = {
+        "devices": {
+            "entry-1": {
+                "config_entry_id": "entry-1",
+                "mode": "music",
+                "observed_at": "2026-01-01T00:00:00+00:00",
+                "confidence": "mode_match",
+                "diy_code": None,
+                "effect": None,
+                "native_mode": "shiny",
+                "matched_operation_id": None,
+                "active_effect": {
+                    "source_kind": "saved_effect",
+                    "selector_label": "My Shiny",
+                    "content_hash": canonical_hash(h607c_legacy),
+                    "origin": {"kind": "catalogue_template", "source_id": "template:music:shiny"},
+                    "observable_signature": "music:shiny",
+                    "confidence": "mode_match",
+                    "item_id": str(saved_id),
+                    "item_version": 1,
+                },
+            }
+        }
+    }
+
+    class _CacheStore:
+        def __init__(self):
+            self.saved = None
+
+        async def async_load(self):
+            return stored_cache
+
+        async def async_save(self, data):
+            self.saved = data
+
+        def async_delay_save(self, data_func, delay):
+            pass
+
+    cache_store = _CacheStore()
+    cache_repo = EffectDeviceCache(cache_store)
+    await cache_repo.async_load()
+    await cache_repo.async_reconcile_library_hashes((saved_item,))
+    reconciled = cache_repo.get("entry-1")
+    assert reconciled is not None
+    assert reconciled.active_effect is not None
+    assert reconciled.active_effect.observable_signature == "music:luminous"
+    assert reconciled.active_effect.content_hash == saved_item.content_hash
+    assert reconciled.active_effect.origin_id == "template:music:luminous"
 
 
 def test_native_paint_rejects_duplicate_positions_inside_one_group():
@@ -708,13 +956,26 @@ async def test_h607c_gradual_ack_does_not_confirm_a_missing_register_reply(hass,
 
 async def test_h607c_saved_effect_guard_prevents_kelvin_retry_on_new_connection(hass, monkeypatch):
     c = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H607C", configuration_url=None)
-    c.pact_type, c.pact_code = 1, 1
-    c._resolve_device_profile()
+    c._pact_identity.advertised_pacts = {(1, 1)}
+    c._resolve_pact_identity()
     c.is_on = True
-    first = MagicMock(is_connected=True, disconnect=AsyncMock(), write_gatt_char=AsyncMock(side_effect=BleakError()))
+
+    async def first_write(_uuid, packet, **_kwargs):
+        if packet[0] == 0xAA and packet[1] in (1, 0xA5):
+            if packet[1] == 1:
+                reply = frame("aa0101")
+            else:
+                count = 4 if packet[2] < 4 else 1
+                reply = frame(f"aaa5{packet[2]:02x}" + ("64ffffff" * count))
+            c._notify_callback(None, bytearray(reply))
+            return
+        raise BleakError()
+
+    first = MagicMock(is_connected=True, disconnect=AsyncMock(), write_gatt_char=AsyncMock(side_effect=first_write))
     second = MagicMock(is_connected=True, disconnect=AsyncMock(), write_gatt_char=AsyncMock())
     c._client = first
     c._notification_token = object()
+    c._notify_started_monotonic = time.monotonic()
 
     async def ensure_connected():
         if c._client is None:
@@ -726,6 +987,7 @@ async def test_h607c_saved_effect_guard_prevents_kelvin_retry_on_new_connection(
         if c._client is not first:
             raise HomeAssistantError("saved effect context changed")
 
+    monkeypatch.setattr(c, "_refresh_pact_advertisements", lambda: None)
     monkeypatch.setattr(c, "_ensure_connected", ensure_connected)
     monkeypatch.setattr(c, "_renew_foreground_lease", lambda: None)
     light = GoveeBLELight(c)
@@ -734,8 +996,8 @@ async def test_h607c_saved_effect_guard_prevents_kelvin_retry_on_new_connection(
     with pytest.raises(HomeAssistantError) as error:
         await light._async_turn_on(color_temp_kelvin=3200, effect_write_guard=saved_effect_guard)
     assert error.value.translation_key == "partial_command"
-    first.write_gatt_char.assert_awaited_once()
-    second.write_gatt_char.assert_not_awaited()
+    assert sum(1 for call in first.write_gatt_char.await_args_list if call.args[1][0] == 0x33) == 1
+    assert not any(call.args[1][0] == 0x33 for call in second.write_gatt_char.await_args_list)
 
 
 def test_native_paint_keeps_exact_model_identity_through_library_and_compilation():

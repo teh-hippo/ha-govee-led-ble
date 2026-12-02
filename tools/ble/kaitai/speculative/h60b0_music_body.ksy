@@ -96,11 +96,11 @@ enums:
     49: shiny
     51: hopping
     80: vortex
-    81: firefly
-    83: flow
+    81: luminous
+    83: flowing_light
     114: rhythm
     130: combined
-    131: spectrum
+    131: stippling
   style:
     0: dynamic
     1: calm

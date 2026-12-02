@@ -119,6 +119,12 @@ def restorable_bar_white(state: PriorControlState, profile: ModelProfile) -> boo
 def source_segment_kelvin(state: PriorControlState, profile: ModelProfile) -> tuple[int, ...] | None:
     if state.segment_colors is None or len(state.segment_colors) != profile.segment_count:
         return None
+    whole_kelvin_override = (
+        profile.kelvin_readback_ignores_segment_rgb
+        and not profile.supports_segment_color_temperature
+        and profile.supports_color_temperature
+        and not any(source.native_control or source.kelvin_hint_source is not None for source in profile.light_sources)
+    )
     intents = list(
         state.segment_kelvin
         if state.segment_kelvin is not None
@@ -142,11 +148,25 @@ def source_segment_kelvin(state: PriorControlState, profile: ModelProfile) -> tu
                 intent = legacy if type(legacy) is int else 0
             if intent is None:
                 intent = native
-            if intent is None and (source.palette_restore or not profile.supports_color_temperature):
+            if (
+                intent is None
+                and whole_kelvin_override
+                and state.static_colour_observed
+                and state.color_temp_kelvin is not None
+            ):
+                intent = state.color_temp_kelvin
+            if intent is None and (
+                state.static_rgb_known or source.palette_restore or not profile.supports_color_temperature
+            ):
                 intent = 0
             if intent is None or native is not None and native != intent:
                 return None
-            if (
+            if whole_kelvin_override and intent:
+                if state.color_temp_kelvin is None or normalize_kelvin(
+                    state.color_temp_kelvin, profile
+                ) != normalize_kelvin(intent, profile):
+                    return None
+            elif (
                 intent
                 and native != intent
                 and not kelvin_rendering_matches(
@@ -156,6 +176,8 @@ def source_segment_kelvin(state: PriorControlState, profile: ModelProfile) -> tu
                 return None
             intents[index] = normalize_kelvin(intent, profile) if intent else 0
     if covered != set(range(profile.segment_count)) or any(value is None for value in intents):
+        return None
+    if whole_kelvin_override and any(intents) and len(set(intents)) != 1:
         return None
     return tuple(value for value in intents if value is not None)
 
@@ -306,7 +328,7 @@ class PreparedStaticRecovery:
             StaticRecoveryStrategy.WHOLE_KELVIN,
             StaticRecoveryStrategy.COMPOUND_KELVIN_RGB,
         } or (
-            self.strategy is StaticRecoveryStrategy.PALETTE
+            self.strategy in {StaticRecoveryStrategy.PALETTE, StaticRecoveryStrategy.NATIVE_SOURCE}
             and not self.profile.supports_segment_color_temperature
             and self.state.color_temp_kelvin is not None
         )
@@ -475,6 +497,7 @@ class _RecoveryMixin(_CoordinatorBase):
             and profile.static_readback_echoes_color == current.static_readback_echoes_color
             and profile.static_readback_kelvin == current.static_readback_kelvin
             and profile.static_readback_zero_kelvin_is_rgb == current.static_readback_zero_kelvin_is_rgb
+            and profile.kelvin_readback_ignores_segment_rgb == current.kelvin_readback_ignores_segment_rgb
             and profile.static_palette_recovery == current.static_palette_recovery
             and profile.supports_compound_static_recovery == current.supports_compound_static_recovery
             and profile.supports_color_temperature == current.supports_color_temperature
@@ -674,6 +697,11 @@ class _RecoveryMixin(_CoordinatorBase):
                     else ()
                 ),
                 *(("color_mode",) if profile.supports_color_mode_readback else ()),
+                *(
+                    ("color_temp_kelvin",)
+                    if profile.kelvin_readback_ignores_segment_rgb and profile.static_readback_kelvin
+                    else ()
+                ),
                 *(f"boolean_{name}" for name in profile.boolean_controls.intersection(NATIVE_ZONE_CONTROLS)),
                 *native_source_fields(profile),
                 *source_kelvin_hint_fields(profile),
@@ -736,6 +764,9 @@ class _RecoveryMixin(_CoordinatorBase):
                     not self._power_known
                     or self._recovery_brightness_supported()
                     and not self._brightness_pct_known
+                    or profile.kelvin_readback_ignores_segment_rgb
+                    and profile.static_readback_kelvin
+                    and (self.color_temp_kelvin_source != "observed" or not fresh("color_temp_kelvin"))
                     or not profile.supports_segments
                     and (not self._static_colour_known or scalar_field is not None and not fresh(scalar_field))
                 ):
@@ -993,6 +1024,13 @@ class _RecoveryMixin(_CoordinatorBase):
                 and not self._as_coordinator.source_field_fresh("music_color")
             ):
                 music_colour = None
+        kelvin_readback_fresh = not (
+            self.profile.kelvin_readback_ignores_segment_rgb and self.profile.static_readback_kelvin
+        ) or (
+            self.color_temp_kelvin_source == "observed"
+            and self.source_field_fresh("color_mode")
+            and self.source_field_fresh("color_temp_kelvin")
+        )
         return PriorControlState(
             mode=mode,
             is_on=self.is_on,
@@ -1011,7 +1049,7 @@ class _RecoveryMixin(_CoordinatorBase):
                 and self._projector_generation == self._profile_generation
                 else None
             ),
-            color_temp_kelvin=self.color_temp_kelvin,
+            color_temp_kelvin=self.color_temp_kelvin if kelvin_readback_fresh else None,
             static_rgb_known=self._static_rgb_known
             and (self.segment_state_source == "observed" or delivered_segments)
             or not self.profile.supports_segments
@@ -1024,6 +1062,7 @@ class _RecoveryMixin(_CoordinatorBase):
                 self.projector_appearance_observed
                 and self.source_field_fresh("projector_appearance")
                 or observed_segments
+                and kelvin_readback_fresh
                 and self.profile.can_read(ReadDomain.SEGMENTS)
                 or not self.profile.supports_segments
                 and not self.projector_mode_active
@@ -1056,6 +1095,7 @@ class _RecoveryMixin(_CoordinatorBase):
                 for index, value in enumerate(self.segment_kelvin)
             )
             if known_segments
+            and kelvin_readback_fresh
             and self.color_mode is ParsedMode.COLOUR
             and len(self.segment_kelvin) == self.profile.segment_count
             else None,
@@ -2186,7 +2226,11 @@ class _RecoveryMixin(_CoordinatorBase):
         else:
             return None
         target_colours = list(state.segment_colors)
-        if not (self.profile.kelvin_renders_device_white or self.profile.static_palette_recovery):
+        if not (
+            self.profile.kelvin_renders_device_white
+            or self.profile.kelvin_readback_ignores_segment_rgb
+            or self.profile.static_palette_recovery
+        ):
             for index, kelvin in enumerate(target_intents):
                 if kelvin:
                     target_colours[index] = table_kelvin_rgb(kelvin)
@@ -2198,20 +2242,30 @@ class _RecoveryMixin(_CoordinatorBase):
             assert left is not None and right is not None
             half = self.profile.segment_count // 2
             target_colours = [table_kelvin_rgb(left)] * half + [table_kelvin_rgb(right)] * half
+        native_whole_kelvin = (
+            strategy is StaticRecoveryStrategy.NATIVE_SOURCE
+            and not self.profile.supports_segment_color_temperature
+            and self.profile.supports_color_temperature
+            and len(positive) == 1
+            and len(set(target_intents)) == 1
+        )
         whole = (
             next(iter(positive))
             if strategy in {StaticRecoveryStrategy.WHOLE_KELVIN, StaticRecoveryStrategy.COMPOUND_KELVIN_RGB}
+            or native_whole_kelvin
             or (
                 strategy is StaticRecoveryStrategy.PALETTE
                 and not self.profile.supports_segment_color_temperature
                 and positive
             )
             else None
-            if strategy is StaticRecoveryStrategy.PALETTE and not self.profile.supports_segment_color_temperature
+            if strategy in {StaticRecoveryStrategy.PALETTE, StaticRecoveryStrategy.NATIVE_SOURCE}
+            and not self.profile.supports_segment_color_temperature
             else state.color_temp_kelvin
         )
         if whole is not None and (
             strategy in {StaticRecoveryStrategy.WHOLE_KELVIN, StaticRecoveryStrategy.COMPOUND_KELVIN_RGB}
+            or native_whole_kelvin
             or (strategy is StaticRecoveryStrategy.PALETTE and not self.profile.supports_segment_color_temperature)
         ):
             whole = normalize_kelvin(whole, self.profile)
@@ -2356,15 +2410,16 @@ class _RecoveryMixin(_CoordinatorBase):
             ),
             zero_kelvin=(
                 self.profile.static_readback_zero_kelvin_is_rgb
-                and not source_restore
                 and not kelvin_restore
                 and not bar_restore
+                and (not source_restore or self.profile.kelvin_readback_ignores_segment_rgb)
             ),
         )
         basic_matches = await self.refresh_state(request)
         segments_match = await self.async_refresh_segments() if self.profile.can_read(ReadDomain.SEGMENTS) else True
 
         verify_gradual = False
+        ignores_kelvin_rgb = kelvin_restore and self.profile.kelvin_readback_ignores_segment_rgb
 
         def matches_layout() -> bool:
             return (
@@ -2376,15 +2431,21 @@ class _RecoveryMixin(_CoordinatorBase):
                 and (not self._recovery_brightness_known(state) or self.brightness_pct == state.brightness_pct)
                 and len(self.segment_colors) == len(expected_colours)
                 and (prepared.strategy is not StaticRecoveryStrategy.WHOLE_KELVIN or len(set(self.segment_colors)) == 1)
-                and all(
-                    segment_colour_matches(
-                        self._as_coordinator,
-                        index,
-                        actual,
-                        expected if self.profile.static_palette_recovery else intent or expected,
-                    )
-                    for index, (actual, expected, intent) in enumerate(
-                        zip(self.segment_colors, expected_colours, target_intents, strict=True)
+                and (
+                    ignores_kelvin_rgb
+                    and self.color_temp_kelvin_source == "observed"
+                    and self.color_temp_kelvin == state.color_temp_kelvin
+                    or not ignores_kelvin_rgb
+                    and all(
+                        segment_colour_matches(
+                            self._as_coordinator,
+                            index,
+                            actual,
+                            expected if self.profile.static_palette_recovery else intent or expected,
+                        )
+                        for index, (actual, expected, intent) in enumerate(
+                            zip(self.segment_colors, expected_colours, target_intents, strict=True)
+                        )
                     )
                 )
                 and (expected_brightness is None or tuple(self.segment_brightness) == expected_brightness)
@@ -2398,6 +2459,7 @@ class _RecoveryMixin(_CoordinatorBase):
                     and (
                         bar_restore
                         or source_restore
+                        and not self.profile.kelvin_readback_ignores_segment_rgb
                         and all(
                             getattr(self, f"{source.key}_kelvin", None) in (None, intent)
                             for source in self.profile.light_sources

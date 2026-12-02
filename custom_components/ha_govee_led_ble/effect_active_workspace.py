@@ -13,11 +13,13 @@ from .const import DOMAIN
 from .effect_deployments import ObservationConfidence
 from .effect_domain import (
     EffectContent,
+    MusicProfile,
     Origin,
     SourceKind,
     effect_content_from_dict,
     effect_content_hash,
     effect_content_to_dict,
+    resolve_normalised_content_hash,
 )
 from .effect_identity import migrate_legacy_workspace_effect_signature
 from .effect_limits import (
@@ -40,6 +42,7 @@ from .effect_persistence_validation import (
     required_persisted_string,
 )
 from .effect_store import HomeAssistantVersionedDocumentStore, VersionedDocumentStore
+from .music_protocol import canonical_music_template_id
 
 ACTIVE_WORKSPACE_STORE_VERSION: Final = 1
 ACTIVE_WORKSPACE_STORE_MINOR_VERSION: Final = 0
@@ -109,18 +112,25 @@ class ActiveEffectWorkspace:
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> ActiveEffectWorkspace:
         origin_raw = required_persisted_mapping(raw, "origin")
+        content_raw = required_persisted_mapping(raw, "content")
         try:
             origin = Origin(
                 SourceKind(required_persisted_string(origin_raw, "kind")),
                 optional_persisted_string(origin_raw, "source_id"),
             )
             confidence = ObservationConfidence(required_persisted_string(raw, "confidence"))
-            content = effect_content_from_dict(required_persisted_mapping(raw, "content"))
+            content = effect_content_from_dict(content_raw)
         except ValueError as exc:
             raise EffectStorageError("active workspace is invalid") from exc
         signature = required_persisted_string(raw, "observable_signature")
         model = required_persisted_string(raw, "model")
         signature = migrate_legacy_workspace_effect_signature(model, content, signature)
+        if (
+            origin.kind is SourceKind.CATALOGUE_TEMPLATE
+            and origin.source_id is not None
+            and isinstance(content, MusicProfile)
+        ):
+            origin = Origin(origin.kind, canonical_music_template_id(model, origin.source_id))
         value = cls(
             config_entry_id=required_persisted_string(raw, "config_entry_id"),
             model=model,
@@ -132,7 +142,10 @@ class ActiveEffectWorkspace:
             generation=required_persisted_integer(raw, "generation"),
             confidence=confidence,
         )
-        if required_persisted_string(raw, "content_hash") != value.content_hash:
+        content_hash = resolve_normalised_content_hash(
+            content, content_raw, required_persisted_string(raw, "content_hash")
+        )
+        if content_hash != value.content_hash:
             raise EffectStorageError("active-workspace content hash does not match content")
         return value
 

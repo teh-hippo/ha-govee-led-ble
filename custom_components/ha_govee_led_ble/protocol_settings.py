@@ -251,7 +251,9 @@ def _build_status_query(
             if "segment_query_legacy" in grammar_traits(grammar)
             else StatusQuery.SegmentQueryBody
             if "special_static" in grammar_traits(grammar)
-            else root_type.SegmentQueryBody,
+            else root_type.SegmentQueryBody
+            if hasattr(root_type, "SegmentQueryBody")
+            else body_types.SegmentQueryBody,
             root,
         )
         body.group = segment_group
@@ -1266,10 +1268,15 @@ def build_segment_query(group: int, model: str = "H617A", *, profile: ModelProfi
             raise ValueError("Legacy source colours have exactly one complete observation")
         return build_colour_mode_query(model, profile=profile)
     resolved = profile.command_grammar
-    if resolved not in _STATUS_QUERY_ROOTS or (
-        "segment_query_legacy" not in grammar_traits(resolved)
-        and "special_static" not in grammar_traits(resolved)
-        and not hasattr(_STATUS_QUERY_ROOTS[resolved][1], "SegmentQueryBody")
+    if resolved not in _STATUS_QUERY_ROOTS:
+        raise ValueError(f"{model} has no generated segment-query grammar")
+    root_type = _STATUS_QUERY_ROOTS[resolved][1]
+    domain = "legacy_segments" if profile.status_grammar_has("legacy_segments") else "segments"
+    if not (
+        "segment_query_legacy" in grammar_traits(resolved)
+        or "special_static" in grammar_traits(resolved)
+        or hasattr(root_type, "SegmentQueryBody")
+        or ("common_static" in grammar_traits(resolved) and hasattr(getattr(root_type, "QueryDomain", None), domain))
     ):
         raise ValueError(f"{model} has no generated segment-query grammar")
     if type(group) is not int:

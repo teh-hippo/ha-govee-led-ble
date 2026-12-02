@@ -402,7 +402,7 @@ async def test_explicit_native_refresh_qualifies_sources_without_full_or_segment
     assert all(coordinator._field_revisions[field] > baseline for field, baseline in baselines.items())
     assert coordinator.control_write_attempts == 0
     if model == "H607C":
-        assert not coordinator.profile.can_read(ReadDomain.SEGMENTS)
+        assert coordinator.profile.can_read(ReadDomain.SEGMENTS)
 
 
 @pytest.mark.parametrize("model", ["H60A6", "H1771"])

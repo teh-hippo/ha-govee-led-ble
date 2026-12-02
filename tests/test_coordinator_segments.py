@@ -193,6 +193,11 @@ async def test_native_write_only_controls_do_not_require_unavailable_segment_rep
     c = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H607C", configuration_url=_CONFIGURATION_URL)
     c.pact_type, c.pact_code = 1, 1
     c._resolve_device_profile()
+    c.profile = replace(
+        c.profile,
+        read_domains=c.profile.read_domains - {ReadDomain.SEGMENTS},
+        segment_group_size=0,
+    )
     c.is_on = True
     client = SimpleNamespace(is_connected=True, write_gatt_char=AsyncMock())
     c._client = client

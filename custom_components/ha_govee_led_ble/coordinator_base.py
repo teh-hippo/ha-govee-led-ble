@@ -85,6 +85,7 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
     color_temp_kelvin_source: str
     color_temp_unknown: bool
     _pending_kelvin: int | None
+    _pending_kelvin_exit: bool
     _kelvin_observed_segment_revision: int
     _static_rgb_known: bool
     white_brightness: int

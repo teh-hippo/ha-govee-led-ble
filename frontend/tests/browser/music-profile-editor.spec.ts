@@ -32,11 +32,11 @@ test("paired music edits isolate zones and do not bubble child mode changes to t
   await expect(page.getByRole("slider", {name: "Sensitivity", exact: true})).toHaveCount(1);
   await expect(children.getByLabel("Reactive effect").locator("option[value='paired']")).toHaveCount(0);
   const original = await editor.evaluate(el => (el as GoveeMusicProfileEditor).content);
-  await children.nth(1).getByLabel("Reactive effect").selectOption("shiny");
+  await children.nth(1).getByLabel("Reactive effect").selectOption("luminous");
   const changed = await editor.evaluate(el => (el as GoveeMusicProfileEditor).content!);
   expect(changed.mode).toBe("paired");
   expect(changed.zones![0]).toEqual(original!.zones![0]);
-  expect(changed.zones![1]).toEqual({id: "base", mode: "shiny", parameters: {}});
+  expect(changed.zones![1]).toEqual({id: "base", mode: "luminous", parameters: {}});
   await expect(children.nth(1).locator("govee-palette-editor")).toBeVisible();
   await children.nth(0).getByRole("slider", {name: "Relative brightness", exact: true}).evaluate(el => {
     (el as HTMLInputElement).value = "31";

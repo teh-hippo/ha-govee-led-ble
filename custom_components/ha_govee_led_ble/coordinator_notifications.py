@@ -412,13 +412,32 @@ class _NotificationMixin(_CoordinatorBase):
                 if static_values.get("color_temp_kelvin") is not None:
                     self._static_rgb_known = False
                     self._kelvin_observed_segment_revision = self._field_revisions.get("segment_colors", 0)
-                    if self.profile.supports_segments and not any(
-                        source.segments for source in self.profile.light_sources
-                    ):
+                    if self.profile.kelvin_readback_ignores_segment_rgb:
+                        for index in range(self.profile.segment_count):
+                            self._expected_state.pop(f"segment_colour_{index}", None)
+                    whole_kelvin_segments = not any(source.segments for source in self.profile.light_sources) or (
+                        self.profile.kelvin_readback_ignores_segment_rgb
+                        and not self.profile.supports_segment_color_temperature
+                        and not any(
+                            source.native_control or source.kelvin_hint_source is not None
+                            for source in self.profile.light_sources
+                        )
+                    )
+                    if self.profile.supports_segments and whole_kelvin_segments:
                         if not self.profile.supports_segment_color_temperature:
                             self.segment_kelvin = [static_values["color_temp_kelvin"]] * self.profile.segment_count
                         elif len(self.segment_kelvin) == self.profile.segment_count:
                             self.segment_kelvin = [None if intent == 0 else intent for intent in self.segment_kelvin]
+                elif (
+                    "color_temp_kelvin" in static_values
+                    and static_values["color_temp_kelvin"] is None
+                    and self.profile.static_readback_zero_kelvin_is_rgb
+                    and self.profile.kelvin_readback_ignores_segment_rgb
+                    and self.profile.supports_segments
+                    and not self.profile.supports_segment_color_temperature
+                ):
+                    self.segment_kelvin = [0] * self.profile.segment_count
+                    self._pending_kelvin_exit = False
                 if (
                     static_values.get("color_temp_kelvin") is not None
                     and "rgb_color" not in static_values
