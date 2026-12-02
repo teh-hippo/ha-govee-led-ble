@@ -2310,6 +2310,69 @@ async def test_restore_effect_control_state_uses_legacy_identity_to_disambiguate
     ]
 
 
+async def test_h60b2_music_readback_and_off_after_successive_selections(hass, monkeypatch, virtual_clock):
+    coord, physical = source_recovery_wire(hass, monkeypatch, "H60B2")
+    client = coord._client
+    ordinary_radio = client.write_gatt_char.side_effect
+    selected = None
+    upload_mode = None
+
+    async def reconnect():
+        if coord._client is None:
+            coord._client = client
+            client.is_connected = True
+            coord._notification_token = object()
+            coord._notify_started_monotonic = virtual_clock.virtual_time()
+        return client
+
+    client.disconnect.side_effect = lambda: setattr(client, "is_connected", False)
+    monkeypatch.setattr(coord, "_ensure_connected", reconnect)
+    monkeypatch.delattr(coord, "_renew_foreground_lease")
+
+    async def radio(uuid, packet, **kwargs):
+        nonlocal selected, upload_mode
+        if packet[:2] == b"\xa3\x00":
+            upload_mode = packet[5]
+        elif packet[:2] == b"\xa3\xff":
+            coord._notify_callback(None, bytearray(frame(f"a341{upload_mode:02x}00")))
+        elif packet[:3] == b"\x33\x05\x13":
+            selected = packet[3]
+        elif packet[:2] == b"\xaa\x05" and selected is not None:
+            coord._notify_callback(None, bytearray(frame(f"aa0513{selected:02x}630001ff0000")))
+        else:
+            if packet[:3] == b"\x33\x05\x15":
+                selected = None
+            await ordinary_radio(uuid, packet, **kwargs)
+
+    client.write_gatt_char.side_effect = radio
+    light = GoveeBLELight(coord)
+    monkeypatch.setattr(light, "_notify_state_changed", lambda: None)
+    await light.async_turn_on(rgb_color=(128, 0, 255), brightness=153)
+    for label, code in (
+        ("Bloom", 0x43),
+        ("Rhythm", 0x4B),
+        ("Stippling", 0x83),
+        ("Colourful", 0x63),
+        ("Luminous", 0x51),
+    ):
+        await light.async_turn_on(effect=label)
+        assert selected == code
+        token = coord._notification_token
+        await asyncio.sleep(30)
+        assert coord._client is None
+        assert await coord.refresh_state(RefreshRequest(refresh_all=True, query_segments=True))
+        assert coord._notification_token is not token
+        assert light.effect == label
+    assert coord.require_static_baseline().segment_colors == ((128, 0, 255),) * 3
+    await light.async_turn_on(effect="off")
+    assert light.effect == "off" and selected is None
+    assert physical["colours"] == [(128, 0, 255)] * 3 and physical["master"] == 60
+    selected = 0x83
+    await asyncio.sleep(30)
+    assert await coord.refresh_state(RefreshRequest(refresh_all=True, query_segments=True))
+    assert light.effect == "Stippling"
+
+
 @pytest.mark.parametrize(
     ("authored", "uniform"),
     [
