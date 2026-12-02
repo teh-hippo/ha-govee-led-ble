@@ -378,6 +378,15 @@ _RGBIC_WORKFLOW_DECLARATIONS: Final = (
 
 
 _RELEASE_CAPABILITY_BASE: Final = (
+    _capability(
+        "H6020",
+        _W.NATIVE_SCENES,
+        "Scenes",
+        "scene_builtin",
+        _R.STUDIO_SCENE_APPLY,
+        _S.NATIVE_EFFECT_SELECTION,
+        _V.SELECTION_ONLY,
+    ),
     *(
         _capability(
             "H6022",

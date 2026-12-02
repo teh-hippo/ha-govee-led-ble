@@ -150,6 +150,8 @@ speculative/h6097_status_reply
 speculative/h617a_command_ack
 speculative/h617a_control_payload
 speculative/h617c_status_reply
+h6020_status_reply
+h6020_scene_body
 speculative/h6022_status_reply
 speculative/h6022_scene_body
 speculative/h6022_effect_upload

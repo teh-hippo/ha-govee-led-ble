@@ -86,6 +86,90 @@ def reply(domain, body):
     return bytearray(payload + bytes([xor_checksum(payload)]))
 
 
+@pytest.mark.parametrize("kelvin", [0, 2200])
+async def test_h6020_stock_scene_changes_preserve_the_first_static_appearance(hass, monkeypatch, virtual_clock, kelvin):
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H6020", configuration_url=None)
+    light = GoveeBLELight(coordinator)
+    monkeypatch.setattr(light, "_notify_state_changed", lambda: None)
+    monkeypatch.setattr(light, "_async_supersede_preview", AsyncMock())
+    original_colours = [(5, 12, 21 + i) for i in range(6)]
+    original_levels = [80, 80, 65, 75, 50, 80]
+    colours = [table_kelvin_rgb(kelvin)] * 6 if kelvin else original_colours.copy()
+    levels = original_levels.copy()
+    active_kelvin, scene, brightness = kelvin, None, 63
+    upload_acks, scene_writes, groups = [], [], []
+
+    def notify(prefix, opcode, body):
+        coordinator._notify_callback(None, bytearray(_packet(prefix, opcode, body)))
+
+    async def radio(_uuid, packet, **_kwargs):
+        nonlocal active_kelvin, scene, brightness
+        prefix, opcode = packet[:2]
+        if prefix == 0xAA:
+            if opcode == 5:
+                assert packet[2] == 1
+                mode = (
+                    bytes((4,)) + scene.to_bytes(2, "little")
+                    if scene is not None
+                    else bytes((0x15, 0)) + active_kelvin.to_bytes(2, "big")
+                )
+                notify(prefix, opcode, mode)
+            elif opcode == 0xA5:
+                group = packet[2]
+                groups.append(group)
+                start = (group - 1) * 3
+                notify(prefix, opcode, [group, *(b for i in range(start, start + 3) for b in (levels[i], *colours[i]))])
+            else:
+                notify(prefix, opcode, {1: [1], 4: [brightness]}[opcode])
+        elif prefix in (0xA3, 0xA4):
+            if packet[1 : 2 if prefix == 0xA3 else 3] == (b"\xff" if prefix == 0xA3 else b"\xff\xff"):
+                upload_acks.append(prefix)
+                notify(prefix, 0x58, [1, 0] if prefix == 0xA3 else [0, 1])
+        elif packet[:3] == b"\x33\x05\x04":
+            scene = int.from_bytes(packet[3:5], "little")
+            scene_writes.append(scene)
+            colours[:] = original_colours if active_kelvin else [(9, 8, 7)] * 6
+            levels[:] = [100] * 6
+        elif packet[:4] == b"\x33\x05\x15\x01":
+            scene = None
+            active_kelvin = int.from_bytes(packet[7:9], "big")
+            mask = int.from_bytes(packet[12:14], "little")
+            for i in range(6):
+                if not active_kelvin and mask & (1 << i):
+                    colours[i] = tuple(packet[4:7])
+        elif packet[:4] == b"\x33\x05\x15\x02":
+            mask = int.from_bytes(packet[5:7], "little")
+            for i in range(6):
+                if mask & (1 << i):
+                    levels[i] = packet[4]
+        elif prefix == 0x33 and opcode == 4:
+            brightness = packet[2]
+
+    async def ensure_connected():
+        if coordinator._client is not None:
+            return coordinator._client
+        client = MagicMock(is_connected=True, write_gatt_char=AsyncMock(side_effect=radio))
+        client.disconnect = AsyncMock(side_effect=lambda: setattr(client, "is_connected", False))
+        coordinator._client = client
+        coordinator._notification_token = object()
+        coordinator._notify_started_monotonic = virtual_clock.virtual_time()
+        return coordinator._client
+
+    monkeypatch.setattr(coordinator, "_ensure_connected", ensure_connected)
+    for label in ("Rainbow", "Sunrise", "Fireworks"):
+        await light.async_turn_on(effect=label)
+        assert light.effect == label
+    assert scene_writes == [42, 18750, 19024]
+    assert upload_acks == [0xA4, 0xA3]
+    assert set(groups) == {1, 2}
+
+    await coordinator._disconnect_locked(planned_release=True)
+    await light.async_turn_on(effect="off")
+    assert light.effect == "off"
+    assert scene is None and (active_kelvin, brightness) == (kelvin, 63)
+    assert colours == original_colours and levels == original_levels
+
+
 def _h6053_static_state(
     *,
     colours: tuple[tuple[int, int, int], ...],

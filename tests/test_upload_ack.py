@@ -55,6 +55,7 @@ from custom_components.ha_govee_led_ble.layered_scene import CatalogueRef
 from custom_components.ha_govee_led_ble.layered_scene_decoder import decode_workshop_effect
 from custom_components.ha_govee_led_ble.light import GoveeBLELight
 from custom_components.ha_govee_led_ble.music_commands import prepare_music_request
+from custom_components.ha_govee_led_ble.native_scenes import build_native_scene_packets
 from custom_components.ha_govee_led_ble.palette_scene_decoder import decode_catalogue_palette_scene
 from custom_components.ha_govee_led_ble.protocol_effect_bodies import A3Sequence
 from custom_components.ha_govee_led_ble.scenes import SCENE_ENTRIES
@@ -162,6 +163,30 @@ def selection_ready(connected, monkeypatch):
 
 def receive(client, data):
     client.start_notify.call_args.args[1](None, bytearray(data))
+
+
+@pytest.mark.parametrize("connected", ["H6020"], indirect=True)
+@pytest.mark.parametrize(("label", "ack"), [("Sunrise", "a4580100"), ("Fireworks", "a3580001")])
+async def test_h6020_stock_scene_waits_for_its_carrier_specific_verdict(connected, label, ack):
+    coordinator, client = connected
+    entry = next(scene for scene in SCENE_ENTRIES[coordinator.model] if scene.name == label)
+    packets = build_native_scene_packets(coordinator.model, entry, profile=coordinator.profile)
+    final_upload = packets[-2]
+
+    async def write(_uuid, packet, **_kwargs):
+        if packet == final_upload:
+            receive(client, frame(ack))
+
+    client.write_gatt_char.side_effect = write
+    with pytest.raises(RuntimeError, match="rejected"):
+        await coordinator.async_write_effect_sequence(
+            packets,
+            intent=ControlIntent.APPLY,
+            require_upload_ack=True,
+            upload_ack_index=len(packets) - 2,
+            retry_allowed=lambda: False,
+        )
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == packets[:-1]
 
 
 @pytest.mark.parametrize("connected", ["H6102"], indirect=True)

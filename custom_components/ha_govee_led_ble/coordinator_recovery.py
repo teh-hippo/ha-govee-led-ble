@@ -2896,7 +2896,11 @@ class _RecoveryMixin(_CoordinatorBase):
                 )
                 and (not self._recovery_brightness_known(state) or self.brightness_pct == state.brightness_pct)
                 and len(self.segment_colors) == len(expected_colours)
-                and (prepared.strategy is not StaticRecoveryStrategy.WHOLE_KELVIN or len(set(self.segment_colors)) == 1)
+                and (
+                    ignores_kelvin_rgb
+                    or prepared.strategy is not StaticRecoveryStrategy.WHOLE_KELVIN
+                    or len(set(self.segment_colors)) == 1
+                )
                 and (
                     ignores_kelvin_rgb
                     and self.color_temp_kelvin_source == "observed"
