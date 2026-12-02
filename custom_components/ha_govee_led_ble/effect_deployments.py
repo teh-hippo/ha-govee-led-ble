@@ -182,6 +182,7 @@ class PriorControlState:
     video_full_screen: bool = True
     video_saturation: int = 100
     video_saturation_register: int | None = None
+    video_mode_saturation_byte: int | None = None
     video_sound_effects: bool = False
     video_sound_effects_softness: int | None = None
     video_sensitivity: int | None = None
@@ -451,6 +452,12 @@ class PriorControlState:
             or not 0 <= self.video_saturation_register <= 100
         ):
             raise EffectStorageError("prior video saturation register must be from 0 to 100")
+        if self.video_mode_saturation_byte is not None and (
+            not isinstance(self.video_mode_saturation_byte, int)
+            or isinstance(self.video_mode_saturation_byte, bool)
+            or not 0 <= self.video_mode_saturation_byte <= 100
+        ):
+            raise EffectStorageError("prior video mode saturation byte must be from 0 to 100")
         boolean_values: tuple[tuple[bool, str], ...] = (
             (self.video_full_screen, "prior video capture area"),
             (self.video_sound_effects, "prior video sound effects"),
@@ -634,6 +641,11 @@ class PriorControlState:
             **(
                 {"video_saturation_register": self.video_saturation_register}
                 if self.video_saturation_register is not None
+                else {}
+            ),
+            **(
+                {"video_mode_saturation_byte": self.video_mode_saturation_byte}
+                if self.video_mode_saturation_byte is not None
                 else {}
             ),
             "video_sound_effects": self.video_sound_effects,
@@ -823,6 +835,7 @@ class PriorControlState:
             video_full_screen=_optional_bool(raw, "video_full_screen", default=True),
             video_saturation=_optional_int(raw, "video_saturation", default=100),
             video_saturation_register=_optional_int(raw, "video_saturation_register"),
+            video_mode_saturation_byte=_optional_int(raw, "video_mode_saturation_byte"),
             video_sound_effects=_optional_bool(raw, "video_sound_effects", default=False),
             video_sound_effects_softness=_optional_int(raw, "video_sound_effects_softness"),
             video_sensitivity=_optional_int(raw, "video_sensitivity"),

@@ -3410,6 +3410,103 @@ async def test_h8604_live_deferred_hdmi_contradiction_updates_verification(hass,
         await manager.async_shutdown()
 
 
+async def test_h8604_live_video_to_non_video_restores_after_reconnect(hass, monkeypatch):
+    from custom_components.ha_govee_led_ble import effect_preview
+    from custom_components.ha_govee_led_ble.generated_protocol_adapter import build_video_mode, build_video_saturation
+
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H8604", configuration_url="test")
+    coordinator.pact_type, coordinator.pact_code = 2, 1
+    coordinator._resolve_device_profile()
+    coordinator.subordinate_20_version = "2.02.11"
+    coordinator.subordinate_21_version = "2.01.11"
+    coordinator._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
+
+    async def write_char(_uuid, packet, **_kwargs):
+        nonlocal current_mode_reply
+        if packet[:3] == bytes.fromhex("330500"):
+            body = bytearray(packet)
+            body[0] = 0xAA
+            current_mode_reply = frame(body[:19].hex())
+            coordinator._notify_callback(None, bytearray(current_mode_reply))
+
+    client = MagicMock(is_connected=True, write_gatt_char=AsyncMock(side_effect=write_char), disconnect=AsyncMock())
+    coordinator._client = client
+    coordinator._notification_token = object()
+    coordinator._notification_subscription_ready = True
+    coordinator._notify_started_monotonic = 1.0
+    coordinator._notify_callback(None, bytearray(frame("aa20322e30322e3131")))
+    coordinator._notify_callback(None, bytearray(frame("aa21322e30312e3131")))
+    coordinator._notify_callback(None, bytearray(frame("aa0101")))
+    coordinator._notify_callback(None, bytearray(frame("aa0432")))
+    coordinator._notify_callback(None, bytearray(frame("aa0500000928000202")))
+    assert coordinator.video_mode == "movie"
+    assert coordinator.video_mode_saturation_byte == 40
+    assert coordinator.video_sound_effects_softness == 2
+
+    current_mode_reply = frame("aa0500000928000202")
+
+    async def refresh(_request=None):
+        coordinator._notify_callback(None, bytearray(frame("aa0101")))
+        coordinator._notify_callback(None, bytearray(frame("aa0432")))
+        coordinator._notify_callback(None, bytearray(current_mode_reply))
+        return True
+
+    monkeypatch.setattr(coordinator, "_ensure_connected", AsyncMock(return_value=client))
+    monkeypatch.setattr(coordinator, "_renew_foreground_lease", lambda: None)
+    monkeypatch.setattr(coordinator, "async_preview_preflight", AsyncMock())
+    monkeypatch.setattr(coordinator, "async_observe_effect", AsyncMock(return_value=True))
+    monkeypatch.setattr(coordinator, "async_admit_effect_selection", AsyncMock())
+    monkeypatch.setattr(coordinator, "refresh_state", AsyncMock(side_effect=refresh))
+
+    async def apply_static(_coordinator, _compiled, *, writer, **_kwargs):
+        nonlocal current_mode_reply
+        await writer(b"static-preview")
+        current_mode_reply = frame("aa0502112233")
+        coordinator._notify_callback(None, bytearray(current_mode_reply))
+
+    monkeypatch.setattr(effect_preview, "async_apply_compiled_profile", AsyncMock(side_effect=apply_static))
+    manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    owner, events = object(), []
+    session_id = _open(manager, owner, events)
+    try:
+        content = StaticRgbComposition(((17, 34, 51),) * coordinator.profile.segment_count)
+        await manager.async_queue_snapshot(
+            session_id=session_id,
+            owner=owner,
+            config_entry_id="entry-a",
+            sequence=1,
+            updated_at="2026-09-15T00:00:00Z",
+            item=LibraryItem.new("Static preview", content),
+        )
+        await manager.async_wait_idle("entry-a")
+
+        # Planned idle reconnect while the device is still in the previewed static mode.
+        for field in list(coordinator._field_received_at):
+            coordinator._field_received_at[field] = 1.0
+        coordinator._client = client
+        coordinator._notification_token = object()
+        coordinator._notification_subscription_ready = True
+        coordinator._notify_started_monotonic = 2.0
+        coordinator._planned_release_generation += 1
+        coordinator._confirmed_identity_fields.clear()
+        coordinator._observe_pact(2, 1)
+        coordinator._notify_callback(None, bytearray(frame("aa20322e30322e3131")))
+        coordinator._notify_callback(None, bytearray(frame("aa21322e30312e3131")))
+        coordinator._notify_callback(None, bytearray(frame("aa0502112233")))
+        assert coordinator.identity_fields_confirmed(frozenset({"subordinate_20_version", "subordinate_21_version"}))
+
+        outcomes = await manager.async_cancel(session_id=session_id, owner=owner, config_entry_id="entry-a")
+        await manager.async_wait_idle("entry-a")
+
+        assert [outcome.outcome for outcome in outcomes] == [PreviewCancellationOutcome.RESTORED]
+        writes = [call.args[1] for call in client.write_gatt_char.await_args_list]
+        assert build_video_mode("movie", True, 40, False, 2, "H8604", profile=coordinator.profile) in writes
+        register_prefix = build_video_saturation(40, "H8604", profile=coordinator.profile)[:3]
+        assert not any(packet[:3] == register_prefix for packet in writes)
+    finally:
+        await manager.async_shutdown()
+
+
 async def test_preview_acceptance_rejects_stale_unloading_and_incompatible_requests(
     hass: HomeAssistant,
     monkeypatch: pytest.MonkeyPatch,

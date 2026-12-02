@@ -25,6 +25,7 @@ from .effect_domain import (
     effect_content_hash,
     effect_content_to_dict,
     migrate_persisted_effect_content,
+    resolve_normalised_content_hash,
 )
 from .effect_limits import (
     MAX_LIBRARY_ITEMS,
@@ -40,6 +41,7 @@ from .effect_persistence_validation import (
     EffectStorageError,
     EffectVersionConflictError,
     as_persisted_mapping,
+    required_persisted_string,
 )
 from .effect_schema_migration import LegacyEffectMigrationError, migrate_effect_content_v1
 from .effect_store import HomeAssistantVersionedDocumentStore, VersionedDocumentStore
@@ -312,15 +314,18 @@ def _migrate_current_blank_screen_policies(old_data: object) -> dict[str, Any]:
     items: dict[str, Any] = {}
     for key, value in items_raw.items():
         raw = dict(as_persisted_mapping(value, f"effect {key}"))
+        content_raw = as_persisted_mapping(raw.get("content"), f"effect {key} content")
         try:
-            content, migrated = migrate_persisted_effect_content(
-                as_persisted_mapping(raw.get("content"), f"effect {key} content")
-            )
+            content, migrated = migrate_persisted_effect_content(content_raw)
         except EffectValidationError as exc:
             raise EffectStorageError(f"effect {key} is invalid: {exc}") from exc
         if migrated:
+            stored_hash = required_persisted_string(raw, "content_hash")
+            resolved_hash = resolve_normalised_content_hash(content, content_raw, stored_hash)
+            if not resolved_hash or resolved_hash != effect_content_hash(content):
+                raise EffectStorageError(f"effect {key} content hash does not match content")
             raw["content"] = effect_content_to_dict(content)
-            raw["content_hash"] = effect_content_hash(content)
+            raw["content_hash"] = resolved_hash
         item = LibraryItem.from_dict(raw)
         if str(item.id) != str(key):
             raise EffectStorageError(f"effect {key} has mismatched identity")

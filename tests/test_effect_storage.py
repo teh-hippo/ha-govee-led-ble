@@ -458,6 +458,8 @@ async def test_current_library_migrations_delete_retired_special_diy_before_deco
 
 
 async def test_current_library_migrates_legacy_h8604_blank_screen_policy(hass: HomeAssistant) -> None:
+    from custom_components.ha_govee_led_ble.effect_domain import _canonical_json_sha256
+
     item = LibraryItem.new(
         "Legacy H8604 video",
         VideoProfile(
@@ -477,6 +479,7 @@ async def test_current_library_migrates_legacy_h8604_blank_screen_policy(hass: H
     )
     document = cast(dict[str, Any], item.to_dict())
     document["content"]["model"] = "H8604"
+    document["content_hash"] = _canonical_json_sha256(document["content"])
     await Store[dict[str, Any]](
         hass,
         LIBRARY_STORE_VERSION,
@@ -499,6 +502,81 @@ async def test_current_library_migrates_legacy_h8604_blank_screen_policy(hass: H
     assert isinstance(migrated_content, dict)
     assert "blank_screen_detection" not in migrated_content
     assert migrated.content_hash == effect_content_hash(migrated.content)
+
+
+async def test_legacy_h8604_blank_screen_migration_verifies_stored_content_hash(hass: HomeAssistant) -> None:
+    from custom_components.ha_govee_led_ble.effect_active_workspace import ActiveEffectWorkspace
+    from custom_components.ha_govee_led_ble.effect_domain import _canonical_json_sha256
+    from custom_components.ha_govee_led_ble.effect_template_defaults import CatalogueTemplateDefault
+
+    item = LibraryItem.new(
+        "Legacy H8604 video",
+        VideoProfile(
+            "H6099",
+            "movie",
+            True,
+            50,
+            False,
+            50,
+            None,
+            None,
+            True,
+            blank_screen_detection=2,
+            blank_screen_low_brightness_duration_seconds=10,
+            blank_screen_same_tone_duration_seconds=120,
+        ),
+    )
+    document = cast(dict[str, Any], item.to_dict())
+    legacy_content = dict(document["content"])
+    legacy_content["model"] = "H8604"
+    legacy_hash = _canonical_json_sha256(legacy_content)
+    tampered_content = {**legacy_content, "saturation": 51}
+
+    document["content"] = tampered_content
+    document["content_hash"] = legacy_hash
+    await Store[dict[str, Any]](
+        hass,
+        LIBRARY_STORE_VERSION,
+        LIBRARY_STORE_KEY,
+        private=True,
+        atomic_writes=True,
+        minor_version=3,
+    ).async_save({"items": {str(item.id): document}, "generation": 7})
+    with pytest.raises(EffectStorageError, match="content hash"):
+        await EffectLibraryRepository(hass).async_load()
+
+    workspace_raw = {
+        "config_entry_id": "entry-a",
+        "model": "H8604",
+        "selector_label": "Video: Movie",
+        "content": legacy_content,
+        "content_hash": legacy_hash,
+        "origin": {"kind": "authored", "source_id": None},
+        "observable_signature": "video:movie",
+        "updated_at": TIMESTAMP,
+        "generation": 1,
+        "confidence": "write_completed",
+    }
+    migrated_ws = ActiveEffectWorkspace.from_dict(workspace_raw)
+    assert isinstance(migrated_ws.content, VideoProfile) and migrated_ws.content.blank_screen_detection is None
+    with pytest.raises(EffectStorageError, match="content hash"):
+        ActiveEffectWorkspace.from_dict({**workspace_raw, "content": tampered_content})
+
+    default_raw = {
+        "config_entry_id": "entry-a",
+        "model": "H8604",
+        "template_id": "template:video:movie",
+        "updated_at": TIMESTAMP,
+        "content": legacy_content,
+        "content_hash": legacy_hash,
+    }
+    migrated_default = CatalogueTemplateDefault.from_dict(default_raw)
+    assert isinstance(migrated_default.content, VideoProfile)
+    assert migrated_default.content.blank_screen_detection is None
+    with pytest.raises(EffectStorageError, match="content hash"):
+        CatalogueTemplateDefault.from_dict({**default_raw, "content": tampered_content})
+    with pytest.raises(EffectStorageError, match="content hash"):
+        CatalogueTemplateDefault.from_dict({**default_raw, "content_hash": ""})
 
 
 async def test_current_library_rejects_overlapping_legacy_paint_groups(hass: HomeAssistant) -> None:

@@ -790,21 +790,25 @@ def effect_content_from_dict(raw: Mapping[str, Any]) -> EffectContent:
     return _content_from_dict(raw)
 
 
-def migrate_persisted_effect_content(raw: Mapping[str, Any]) -> tuple[EffectContent, bool]:
-    model = raw.get("model")
-    profile = MODEL_PROFILES.get(model) if isinstance(model, str) else None
-    legacy_camera_fields = {
+_LEGACY_HDMI_CAMERA_FIELDS = frozenset(
+    {
         "blank_screen_detection",
         "blank_screen_low_brightness_duration_seconds",
         "blank_screen_same_tone_duration_seconds",
     }
+)
+
+
+def migrate_persisted_effect_content(raw: Mapping[str, Any]) -> tuple[EffectContent, bool]:
+    model = raw.get("model")
+    profile = MODEL_PROFILES.get(model) if isinstance(model, str) else None
     if (
         raw.get("kind") == "video_profile"
         and profile is not None
         and profile.blank_screen_representation == "hdmi"
-        and legacy_camera_fields & raw.keys()
+        and _LEGACY_HDMI_CAMERA_FIELDS & raw.keys()
     ):
-        migrated = {key: value for key, value in raw.items() if key not in legacy_camera_fields}
+        migrated = {key: value for key, value in raw.items() if key not in _LEGACY_HDMI_CAMERA_FIELDS}
         return _content_from_dict(migrated), True
     return _content_from_dict(raw), False
 
@@ -1485,6 +1489,23 @@ def resolve_normalised_content_hash(
                         changed = True
         if changed and content_hash == _canonical_json_sha256(legacy):
             return resolved
+    if isinstance(content, VideoProfile):
+        profile = MODEL_PROFILES.get(content.model)
+        if (
+            profile is not None
+            and profile.blank_screen_representation == "hdmi"
+            and _LEGACY_HDMI_CAMERA_FIELDS & content_raw.keys()
+        ):
+            legacy = _content_to_dict(content)
+            for key in _LEGACY_HDMI_CAMERA_FIELDS:
+                if key in content_raw:
+                    raw_value = content_raw[key]
+                    if raw_value is None or isinstance(raw_value, int) and not isinstance(raw_value, bool):
+                        legacy[key] = raw_value
+                    else:
+                        return content_hash
+            if content_hash == _canonical_json_sha256(legacy):
+                return resolved
     return content_hash
 
 

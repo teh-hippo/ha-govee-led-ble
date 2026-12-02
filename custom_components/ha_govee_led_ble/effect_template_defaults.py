@@ -91,16 +91,15 @@ class CatalogueTemplateDefault:
     def from_dict(cls, raw: Mapping[str, Any]) -> CatalogueTemplateDefault:
         content_raw = as_persisted_mapping(raw.get("content"), "template-default content")
         try:
-            content, migrated = migrate_persisted_effect_content(content_raw)
+            content, _ = migrate_persisted_effect_content(content_raw)
         except EffectValidationError as exc:
             raise EffectStorageError(f"template-default content is invalid: {exc}") from exc
         model = required_persisted_string(raw, "model")
         template_id = canonical_music_template_id(model, required_persisted_string(raw, "template_id"))
-        content_hash = (
-            ""
-            if migrated
-            else resolve_normalised_content_hash(content, content_raw, required_persisted_string(raw, "content_hash"))
-        )
+        stored_hash = required_persisted_string(raw, "content_hash")
+        content_hash = resolve_normalised_content_hash(content, content_raw, stored_hash)
+        if not content_hash or content_hash != effect_content_hash(content):
+            raise EffectStorageError("template-default content hash does not match content")
         return cls(
             config_entry_id=required_persisted_string(raw, "config_entry_id"),
             model=model,
