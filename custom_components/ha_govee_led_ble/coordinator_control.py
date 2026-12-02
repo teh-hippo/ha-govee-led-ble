@@ -29,6 +29,7 @@ _CONTROL_STATE_FIELDS = (
     "color_temp_kelvin",
     "effect",
     "video_saturation",
+    "video_mode_saturation_byte",
     "rgb_color_source",
     "color_temp_kelvin_source",
     "color_temp_unknown",

@@ -1805,6 +1805,7 @@ async def test_restore_effect_control_state_reapplies_complete_music_profile(coo
 
 
 async def test_restore_effect_control_state_reapplies_complete_video_profile(h6199):
+    from custom_components.ha_govee_led_ble.native_profile_controls import PreparedVideoModeState
     from tests.test_h6199_capabilities import set_qualified_identity
 
     set_qualified_identity(h6199)
@@ -1831,6 +1832,18 @@ async def test_restore_effect_control_state_reapplies_complete_video_profile(h61
         blank_screen_low_brightness_duration_seconds=10,
         blank_screen_same_tone_duration_seconds=120,
     )
+    prepared = PreparedVideoModeState(
+        b"\x33",
+        {
+            "full_screen": False,
+            "saturation": 63,
+            "sound_effects": True,
+            "sound_effects_softness": 27,
+        },
+        frozenset(),
+        MagicMock(),
+        None,
+    )
 
     with (
         patch(f"{M}_recovery.apply_white_balance", new_callable=AsyncMock, return_value=True) as white_balance,
@@ -1839,6 +1852,17 @@ async def test_restore_effect_control_state_reapplies_complete_video_profile(h61
         ) as relative_brightness,
         patch(f"{M}_recovery.apply_blank_screen", new_callable=AsyncMock, return_value=True) as blank_screen,
         patch(f"{M}_recovery.apply_active_video_mode", new_callable=AsyncMock, return_value=True) as video_mode,
+        patch(
+            f"{M}_recovery.async_prepare_video_mode",
+            new_callable=AsyncMock,
+            return_value=(
+                prepared.mode_packet,
+                prepared.mode_values,
+                prepared.mode_controls,
+                prepared.mode_guard,
+                prepared.saturation_packet,
+            ),
+        ),
         patch.object(h6199, "send_command", new=AsyncMock()),
         patch.object(h6199, "refresh_state", new=AsyncMock(return_value=True)),
     ):
@@ -1851,12 +1875,17 @@ async def test_restore_effect_control_state_reapplies_complete_video_profile(h61
     white_balance.assert_awaited_once_with(h6199, (21, 5), flag=1)
     relative_brightness.assert_awaited_once_with(h6199, (20, 30, 40, 50))
     blank_screen.assert_awaited_once_with(h6199, True)
-    video_mode.assert_awaited_once_with(
-        h6199,
-        parameters=None,
-        mode="game",
-        requested_values={"full_screen": False, "saturation": 63, "sound_effects": True, "sound_effects_softness": 27},
-    )
+    video_mode.assert_awaited_once()
+    assert video_mode.await_args.args == (h6199,)
+    assert video_mode.await_args.kwargs["parameters"] is None
+    assert video_mode.await_args.kwargs["mode"] == "game"
+    assert video_mode.await_args.kwargs["requested_values"] == {
+        "full_screen": False,
+        "saturation": 63,
+        "sound_effects": True,
+        "sound_effects_softness": 27,
+    }
+    assert video_mode.await_args.kwargs["prepared"].mode_values == prepared.mode_values
     assert h6199.capture_effect_control_state() == initial
 
 

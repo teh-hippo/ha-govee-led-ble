@@ -162,6 +162,7 @@ async def async_get_config_entry_diagnostics(
         "diy_code": coordinator.diy_code,
         "color_mode": coordinator.color_mode.name.lower() if coordinator.color_mode is not None else None,
         "video_saturation": coordinator.video_saturation,
+        "video_mode_saturation_byte": coordinator.video_mode_saturation_byte,
         "video_sound_effects": coordinator.video_sound_effects,
         "video_sound_effects_softness": coordinator.video_sound_effects_softness,
         "video_sensitivity": coordinator.video_sensitivity,

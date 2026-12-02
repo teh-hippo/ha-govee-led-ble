@@ -504,6 +504,8 @@ class GoveeBLECoordinator(
         if saturation_route is not video_saturation_route(self.profile, self):
             self._field_received_at.pop("video_saturation", None)
             self._expected_state.pop("video_saturation", None)
+            self._field_received_at.pop("video_mode_saturation_byte", None)
+            self._expected_state.pop("video_mode_saturation_byte", None)
         if not parseable or value is None:
             return False
         if (

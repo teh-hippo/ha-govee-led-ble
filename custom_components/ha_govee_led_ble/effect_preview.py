@@ -22,6 +22,7 @@ from .const import DOMAIN, ModelProfile, ReadDomain, same_control_profile
 from .control_arbiter import ControlIntent, PreviewAdmission, async_control_intent
 from .coordinator_base import async_prepare_effect_profile
 from .coordinator_modes import ModeTransitionPurpose
+from .coordinator_refresh import RefreshRequest, blank_screen_policy_fields
 from .coordinator_status import ParsedMode
 from .effect_active_workspace import ActiveEffectWorkspace, ActiveEffectWorkspaceRepository
 from .effect_catalogue import requires_diy_destination_consent, validate_catalogue_template_identity
@@ -35,7 +36,7 @@ from .effect_compiler import (
     require_native_scenes,
     validate_compiled_geometry,
 )
-from .effect_contracts import CapabilityState, CapabilityWorkflow, require_effect_route
+from .effect_contracts import CapabilityWorkflow, require_effect_route
 from .effect_deployments import ObservationConfidence, PriorControlState
 from .effect_diagnostics import DiagnosticOutcome, DiagnosticStage, EffectDiagnosticHistory
 from .effect_diy_destination import (
@@ -87,10 +88,11 @@ from .native_scenes import build_native_scene_packets, encode_authored_scene_bod
 from .palette_scene_decoder import decode_palette_scene
 from .scenes import canonical_scene_key, scene_code_is_ambiguous, scene_selector_code
 from .video_applicability import (
+    VideoSaturationRoute,
     requested_video_controls,
     require_video_mode,
     validate_video_request,
-    video_control_states,
+    video_saturation_route,
 )
 
 PREVIEW_VERIFY_DELAY = 0.75
@@ -99,6 +101,40 @@ PREVIEW_CONNECT_TIMEOUT = 2 * CONNECTION_SETUP_TIMEOUT
 PREVIEW_CHANNEL_IDLE_TIMEOUT = 300.0
 
 _LOGGER = logging.getLogger(__name__)
+
+_LIVE_VIDEO_CONTROL_FIELDS = {
+    "capture_region": ("video_full_screen",),
+    "sound_effects": ("video_sound_effects", "video_sound_effects_softness"),
+    "white_balance": (
+        "white_balance_scalar",
+        "white_balance_flag",
+        "white_balance_red",
+        "white_balance_blue",
+    ),
+    "inline_relative_brightness": ("video_parameters",),
+    "relative_brightness": (
+        "relative_brightness_left",
+        "relative_brightness_top",
+        "relative_brightness_right",
+        "relative_brightness_bottom",
+        "relative_brightness_strip_left",
+        "relative_brightness_strip_right",
+    ),
+    "whole_relative_brightness": ("whole_relative_brightness",),
+    "video_sensitivity": ("video_sensitivity",),
+    "hdmi_input": ("video_hdmi_input",),
+    "hdmi_box_light": (
+        "hdmi_box_light",
+        "hdmi_box_brightness",
+        "hdmi_box_automatic",
+        "hdmi_box_effect",
+    ),
+    "color_calibration": ("video_color_calibration",),
+    "color_calibration_red": ("video_color_calibration",),
+    "blank_screen": ("blank_screen",),
+    "black_border": ("black_border",),
+    "hdr_contrast": ("hdr_enabled", "hdr_contrast"),
+}
 
 
 class PreviewError(ValueError):
@@ -304,6 +340,7 @@ class _PreviewRequest:
     control_guard: Callable[[], None] | None = None
     default_guard: Callable[[], None] | None = None
     prepared_video: list[Any] = field(default_factory=list)
+    recovery_revision_baseline: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1771,6 +1808,8 @@ class EffectPreviewManager:
         coordinator: Any,
         compiled: CompiledApplication | None,
     ) -> None:
+        request.recovery_revision_baseline.clear()
+        request.recovery_revision_baseline.update(getattr(coordinator, "_field_revisions", {}))
         inline_brightness = (
             isinstance(compiled, CompiledVideoProfile)
             and compiled.relative_brightness_inline
@@ -1797,6 +1836,127 @@ class EffectPreviewManager:
         ):
             request.prepared_video[:] = [await async_preflight_compiled_profile(coordinator, compiled)]
 
+    @staticmethod
+    def _live_video_restore_controls(
+        request: _PreviewRequest,
+        compiled: CompiledApplication | None,
+    ) -> frozenset[str]:
+        if not isinstance(compiled, CompiledVideoProfile):
+            return frozenset()
+        controls = set(requested_video_controls(compiled))
+        if compiled.blank_screen_policy is not None or request.prepared_video and compiled.blank_screen is not None:
+            controls.add("blank_screen_policy")
+        if compiled.color_calibration is not None and len(compiled.color_calibration) == 4:
+            controls.add("color_calibration_red")
+        return frozenset(controls)
+
+    async def _async_capture_live_video_recovery(
+        self,
+        request: _PreviewRequest,
+        coordinator: Any,
+        controls: frozenset[str],
+    ) -> PriorControlState:
+        if not controls:
+            state = coordinator.capture_effect_control_state()
+            if not isinstance(state, PriorControlState):
+                raise TypeError("coordinator returned an invalid prior control state")
+            return state
+        profile = coordinator.profile
+        route = video_saturation_route(profile, coordinator)
+        mode_fields: set[str] = set()
+        display_settings: set[str] = set()
+        direct_reads: set[str] = set()
+        refresh_relative_brightness = False
+        if "capture_region" in controls:
+            mode_fields.add("video_full_screen")
+        if "sound_effects" in controls:
+            mode_fields.update(("video_sound_effects", "video_sound_effects_softness"))
+        if "saturation" in controls:
+            if route is VideoSaturationRoute.REGISTER:
+                mode_fields.add("video_mode_saturation_byte")
+                display_settings.add("saturation")
+            elif route is VideoSaturationRoute.MODE:
+                mode_fields.add("video_saturation")
+            else:
+                raise PreviewError("Video saturation identity is not confirmed before Live write")
+        display_by_control = {
+            "white_balance": "white_balance",
+            "video_sensitivity": "video_sensitivity",
+            "hdmi_input": "hdmi_input",
+            "hdmi_box_light": "hdmi_box_light",
+            "color_calibration": "color_calibration",
+            "color_calibration_red": "color_calibration",
+            "blank_screen": "blank_screen",
+            "blank_screen_policy": "blank_screen",
+            "black_border": "black_border",
+            "hdr_contrast": "hdr_contrast",
+        }
+        display_settings.update(display_by_control[control] for control in controls if control in display_by_control)
+        if "relative_brightness" in controls:
+            refresh_relative_brightness = True
+        if "inline_relative_brightness" in controls:
+            direct_reads.add("video_parameters")
+        if "whole_relative_brightness" in controls:
+            direct_reads.add("whole_relative_brightness")
+        expected_fields = set(mode_fields)
+        for control in controls:
+            expected_fields.update(_LIVE_VIDEO_CONTROL_FIELDS.get(control, ()))
+        if "white_balance" in controls:
+            expected_fields.difference_update(_LIVE_VIDEO_CONTROL_FIELDS["white_balance"])
+            expected_fields.update(
+                ("white_balance_scalar",)
+                if profile.video_white_balance_representation == "scalar"
+                else ("white_balance_flag", "white_balance_red", "white_balance_blue")
+            )
+        if "relative_brightness" in controls:
+            expected_fields.difference_update(_LIVE_VIDEO_CONTROL_FIELDS["relative_brightness"])
+            expected_fields.update(f"relative_brightness_{zone}" for zone in profile.video_brightness_zones)
+        if "blank_screen_policy" in controls:
+            expected_fields.update(blank_screen_policy_fields(profile))
+        if "saturation" in controls:
+            expected_fields.add("video_saturation")
+        baselines = {field: request.recovery_revision_baseline.get(field, 0) for field in expected_fields}
+        pending_mode = {
+            field for field in mode_fields if coordinator._field_revisions.get(field, 0) <= baselines[field]
+        }
+        pending_display = display_settings and any(
+            field in expected_fields and coordinator._field_revisions.get(field, 0) <= baselines[field]
+            for field in expected_fields
+            if field not in mode_fields
+        )
+        pending_relative = refresh_relative_brightness and any(
+            coordinator._field_revisions.get(field, 0) <= baselines[field]
+            for field in expected_fields
+            if field.startswith("relative_brightness_")
+        )
+        if pending_mode or pending_display or pending_relative:
+            refreshed = await coordinator.refresh_state(
+                RefreshRequest(
+                    display_settings=frozenset(display_settings),
+                    refresh_relative_brightness=refresh_relative_brightness,
+                    query_native_settings=frozenset({"mode"}) if mode_fields else True,
+                    query_segments=False,
+                    required_domains=frozenset({ReadDomain.COLOUR_MODE}) if mode_fields else None,
+                )
+            )
+            if refreshed is not True:
+                raise EffectStateReadError("Fresh Live recovery observations could not be acquired")
+        for setting in direct_reads:
+            fields = ("video_parameters",) if setting == "video_parameters" else ("whole_relative_brightness",)
+            if fields and all(coordinator._field_revisions.get(field, 0) > baselines[field] for field in fields):
+                continue
+            if not await coordinator.async_read_video_setting(setting):
+                raise EffectStateReadError("Fresh Live recovery observations could not be acquired")
+        if any(coordinator._field_revisions.get(field, 0) <= revision for field, revision in baselines.items()):
+            missing = tuple(
+                field for field, revision in baselines.items() if coordinator._field_revisions.get(field, 0) <= revision
+            )
+            raise EffectStateReadError(f"Fresh Live recovery observations did not qualify {missing}")
+        state = coordinator.capture_effect_control_state()
+        if not isinstance(state, PriorControlState):
+            raise TypeError("coordinator returned an invalid prior control state")
+        return state
+
     async def _async_prepare_recovery(
         self,
         request: _PreviewRequest,
@@ -1812,29 +1972,35 @@ class EffectPreviewManager:
             ):
                 raise _PreviewSupersededError
             requalified = await self._async_requalify_recovery(coordinator, existing)
-            if (
-                isinstance(compiled, CompiledVideoProfile)
-                and compiled.saturation is not None
-                and (
-                    requalified.state.video_restore_controls is None
-                    or "saturation" not in requalified.state.video_restore_controls
-                )
-            ):
-                controls = (
-                    tuple(
-                        control
-                        for control, state in video_control_states(coordinator.profile, coordinator).items()
-                        if state is CapabilityState.SUPPORTED
+            touched = self._live_video_restore_controls(request, compiled)
+            previous_controls = set(requalified.state.video_restore_controls or ())
+            new_controls = touched - previous_controls
+            if new_controls:
+                fresh = await self._async_capture_live_video_recovery(request, coordinator, frozenset(new_controls))
+                updates = {
+                    field: getattr(fresh, field)
+                    for control in new_controls
+                    for field in _LIVE_VIDEO_CONTROL_FIELDS.get(control, ())
+                }
+                if "saturation" in new_controls:
+                    updates["video_saturation"] = fresh.video_saturation
+                if "blank_screen_policy" in new_controls:
+                    updates.update(
+                        {field: getattr(fresh, field) for field in blank_screen_policy_fields(coordinator.profile)}
                     )
-                    if requalified.state.video_restore_controls is None
-                    else requalified.state.video_restore_controls
-                )
                 requalified = replace(
                     requalified,
                     state=replace(
                         requalified.state,
-                        video_saturation=coordinator.video_saturation,
-                        video_restore_controls=tuple(sorted((*controls, "saturation"))),
+                        **updates,
+                        video_saturation_register=(
+                            coordinator.video_saturation
+                            if request.prepared_video
+                            and request.prepared_video[0].saturation_packet is not None
+                            and "saturation" in new_controls
+                            else requalified.state.video_saturation_register
+                        ),
+                        video_restore_controls=tuple(sorted(previous_controls | new_controls)),
                     ),
                 )
             if requalified is not existing:
@@ -1871,26 +2037,33 @@ class EffectPreviewManager:
                     blank_screen_duration_seconds=state.blank_screen_duration_seconds,
                 )
             if isinstance(compiled, CompiledVideoProfile):
+                touched = self._live_video_restore_controls(request, compiled)
+                fresh = await self._async_capture_live_video_recovery(request, coordinator, touched)
+                updates = {
+                    field: getattr(fresh, field)
+                    for control in touched
+                    for field in _LIVE_VIDEO_CONTROL_FIELDS.get(control, ())
+                }
+                if "saturation" in touched:
+                    updates["video_saturation"] = fresh.video_saturation
+                if "blank_screen_policy" in touched:
+                    updates.update(
+                        {field: getattr(fresh, field) for field in blank_screen_policy_fields(coordinator.profile)}
+                    )
                 state = replace(
                     state,
-                    video_restore_controls=tuple(
-                        sorted(
-                            requested_video_controls(compiled)
-                            | (
-                                {"blank_screen_policy"}
-                                if compiled.blank_screen_policy is not None
-                                or request.prepared_video
-                                and compiled.blank_screen is not None
-                                else set()
-                            )
-                            | (
-                                {"color_calibration_red"}
-                                if compiled.color_calibration is not None and len(compiled.color_calibration) == 4
-                                else set()
-                            )
-                        )
+                    **updates,
+                    video_saturation_register=(
+                        coordinator.video_saturation
+                        if request.prepared_video
+                        and request.prepared_video[0].saturation_packet is not None
+                        and "saturation" in touched
+                        else state.video_saturation_register
                     ),
+                    video_restore_controls=tuple(sorted(touched)),
                 )
+            else:
+                state = replace(state, video_restore_controls=())
             available = getattr(coordinator, "preview_recovery_target_available", None)
             if available is None or not available(state):
                 raise EffectRestorationError("The current appearance cannot be safely restored after Live")

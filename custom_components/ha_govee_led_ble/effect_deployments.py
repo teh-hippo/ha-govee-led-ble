@@ -181,6 +181,7 @@ class PriorControlState:
     music_daynight_gradient: bool = False
     video_full_screen: bool = True
     video_saturation: int = 100
+    video_saturation_register: int | None = None
     video_sound_effects: bool = False
     video_sound_effects_softness: int | None = None
     video_sensitivity: int | None = None
@@ -444,6 +445,12 @@ class PriorControlState:
             or not 0 <= self.video_sound_effects_softness <= 100
         ):
             raise EffectStorageError("prior video sound-effects softness must be from 0 to 100")
+        if self.video_saturation_register is not None and (
+            not isinstance(self.video_saturation_register, int)
+            or isinstance(self.video_saturation_register, bool)
+            or not 0 <= self.video_saturation_register <= 100
+        ):
+            raise EffectStorageError("prior video saturation register must be from 0 to 100")
         boolean_values: tuple[tuple[bool, str], ...] = (
             (self.video_full_screen, "prior video capture area"),
             (self.video_sound_effects, "prior video sound effects"),
@@ -624,6 +631,11 @@ class PriorControlState:
             **({name: getattr(self, name) for name in _LEGACY_MUSIC_FIELDS} if self.music_parameters is None else {}),
             "video_full_screen": self.video_full_screen,
             "video_saturation": self.video_saturation,
+            **(
+                {"video_saturation_register": self.video_saturation_register}
+                if self.video_saturation_register is not None
+                else {}
+            ),
             "video_sound_effects": self.video_sound_effects,
             **(
                 {"video_sound_effects_softness": self.video_sound_effects_softness}
@@ -810,6 +822,7 @@ class PriorControlState:
             music_daynight_gradient=_optional_bool(raw, "music_daynight_gradient", default=False),
             video_full_screen=_optional_bool(raw, "video_full_screen", default=True),
             video_saturation=_optional_int(raw, "video_saturation", default=100),
+            video_saturation_register=_optional_int(raw, "video_saturation_register"),
             video_sound_effects=_optional_bool(raw, "video_sound_effects", default=False),
             video_sound_effects_softness=_optional_int(raw, "video_sound_effects_softness"),
             video_sensitivity=_optional_int(raw, "video_sensitivity"),

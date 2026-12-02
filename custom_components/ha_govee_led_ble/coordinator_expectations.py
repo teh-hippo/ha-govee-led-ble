@@ -56,10 +56,12 @@ def expectations_from_packet(
             "video_mode": detail.source.name,
             "video_parameters": video_parameters_from_detail(detail, profile.video_grammar),
         }
-        if profile.supports_video_saturation and (
-            identity is None or video_saturation_route(profile, identity) is VideoSaturationRoute.MODE
-        ):
-            expectations["video_saturation"] = int(detail.saturation)
+        if profile.supports_video_saturation:
+            route = VideoSaturationRoute.MODE if identity is None else video_saturation_route(profile, identity)
+            if route is VideoSaturationRoute.MODE:
+                expectations["video_saturation"] = int(detail.saturation)
+            elif route is VideoSaturationRoute.REGISTER:
+                expectations["video_mode_saturation_byte"] = int(detail.saturation)
         if profile.supports_video_capture_region:
             expectations["video_full_screen"] = detail.region.name == "all"
         if profile.supports_video_sound_effects:
@@ -89,6 +91,8 @@ def expectations_from_packet(
                 "blank_screen": bool(payload.is_enabled),
                 "blank_screen_duration_seconds": int(payload.duration_seconds),
             }
+        if name == "black_border" and payload is not None:
+            return {"black_border": bool(payload.value)}
     if parsed.static is not None and parsed.static.kind == "projector":
         return {"color_mode": (ParsedMode.COLOUR, None)}
     if hasattr(generated, "selector"):
@@ -166,10 +170,12 @@ def expectations_from_packet(
             expectations["video_mode"] = detail.source.name
             if profile.supports_video_capture_region:
                 expectations["video_full_screen"] = detail.region.name == "all"
-            if profile.supports_video_saturation and (
-                identity is None or video_saturation_route(profile, identity) is VideoSaturationRoute.MODE
-            ):
-                expectations["video_saturation"] = int(detail.saturation)
+            if profile.supports_video_saturation:
+                route = VideoSaturationRoute.MODE if identity is None else video_saturation_route(profile, identity)
+                if route is VideoSaturationRoute.MODE:
+                    expectations["video_saturation"] = int(detail.saturation)
+                elif route is VideoSaturationRoute.REGISTER:
+                    expectations["video_mode_saturation_byte"] = int(detail.saturation)
             if profile.supports_video_sound_effects:
                 expectations["video_sound_effects"] = bool(detail.sound_effects)
                 expectations["video_sound_effects_softness"] = int(detail.softness)

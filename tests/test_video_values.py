@@ -152,7 +152,7 @@ def test_effective_profile_and_reconnect_guard(device):
     profile = replace(device.profile, video_saturation_min=70)
     with pytest.raises(ValueError, match="saturation"):
         build_video_mode("movie", True, 62, True, 55, device.model, values=device.video_parameters, profile=profile)
-    _, _, _, guard = prepare_video_mode(device, mode="movie", requested_values={})
+    _, _, _, guard, _ = prepare_video_mode(device, mode="movie", requested_values={})
     device._notification_token = object()
     with pytest.raises(ValueError, match="connection changed"):
         guard()

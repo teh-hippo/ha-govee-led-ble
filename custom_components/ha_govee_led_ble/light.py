@@ -1076,7 +1076,7 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
                     on_write=self._clear_active_effect_origin,
                     prepared_video=prepared_video,
                 )
-            _, _, _, check_retained = await async_prepare_video_mode(
+            _, _, _, check_retained, _ = await async_prepare_video_mode(
                 coordinator, mode=selected.value, requested_values={}
             )
             if resident_video is not None:

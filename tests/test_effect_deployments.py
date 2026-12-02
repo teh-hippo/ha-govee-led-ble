@@ -513,7 +513,9 @@ def test_prior_state_legacy_missing_fields_stay_unknown():
     assert not {"music_body", "segment_colors", "segment_brightness"} & prior.to_dict().keys()
     assert prior.brightness_pct_known is None and "brightness_pct_known" not in prior.to_dict()
     assert prior.video_sound_effects_softness is None
+    assert prior.video_saturation_register is None
     assert "video_sound_effects_softness" not in prior.to_dict()
+    assert "video_saturation_register" not in prior.to_dict()
 
 
 @pytest.mark.parametrize("softness", [0, 100])
@@ -527,6 +529,22 @@ def test_prior_state_preserves_bounded_video_softness(softness):
     )
 
     assert PriorControlState.from_dict(prior.to_dict()).video_sound_effects_softness == softness
+
+
+@pytest.mark.parametrize("value", [0, 100])
+def test_prior_state_preserves_observed_video_saturation_register(value):
+    prior = PriorControlState(
+        mode="video",
+        is_on=True,
+        brightness_pct=50,
+        rgb_color=(1, 2, 3),
+        video_saturation_register=value,
+    )
+
+    restored = PriorControlState.from_dict(prior.to_dict())
+
+    assert restored.video_saturation_register == value
+    assert restored.to_dict()["video_saturation_register"] == value
 
 
 def test_prior_state_preserves_unknown_brightness_authority():
