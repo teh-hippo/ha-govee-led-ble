@@ -727,9 +727,19 @@ class _RecoveryMixin(_CoordinatorBase):
             and transition.purpose is ModeTransitionPurpose.SELECTION
             and self.color_mode is not ParsedMode.COLOUR
         )
+        authorization = self._authorization_profile()
+        controls_unavailable = authorization.basic_controls_only or authorization.command_operations == frozenset()
+        if controls_unavailable and (self._client is None or not self._client.is_connected):
+            async with self._lock:
+                await self._ensure_connected()
+        authorization = self._authorization_profile()
+        if authorization.basic_controls_only or authorization.command_operations == frozenset():
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
         if self._pre_mode_needs_qualification:
             async with self._async_qualified_static_history(require_identity=not allow_suspended_history):
                 pass
+        if self._authorization_profile().basic_controls_only:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
         profile = self.profile
         transition = self._mode_transition
         baselines = transition.field_baselines if transition is not None else dict(self._field_revisions)
@@ -2855,7 +2865,8 @@ class _RecoveryMixin(_CoordinatorBase):
             brightness=state.brightness_pct
             if self.profile.can_read(ReadDomain.BRIGHTNESS) and self._recovery_brightness_known(state)
             else None,
-            refresh_all=True,
+            required_domains=self.profile.read_domains
+            & {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.MODE},
             query_native_settings=False,
             query_segments=False,
             color_temp_kelvin=(

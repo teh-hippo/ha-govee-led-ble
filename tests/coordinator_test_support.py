@@ -47,8 +47,12 @@ def qualify_coordinator_identity(
     coordinator._confirmed_identity_fields.update(
         {"fw_version", "hw_version", "subordinate_20_version", "subordinate_21_version"}
     )
-    if get_profile(coordinator.model).requires_pact_confirmation and pact is not None:
+    declared = get_profile(coordinator.model)
+    if declared.profile_pact_dependent and pact is not None:
         coordinator.pact_type, coordinator.pact_code = pact
+    if (
+        declared.requires_pact_confirmation or "pact" in (declared.static_recovery_identity_fields or frozenset())
+    ) and pact is not None:
         coordinator._confirmed_identity_fields.add("pact")
     coordinator._resolve_device_profile(preserve_state=True)
 

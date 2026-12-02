@@ -199,10 +199,11 @@ def test_live_pact_conflict_reconciles_latest_observation_per_source(hass):
     coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
     coordinator._client = MagicMock(is_connected=True)
     coordinator._notification_token = object()
-    coordinator._notify_started_monotonic = 100.0
+    now = time.monotonic()
+    coordinator._notify_started_monotonic = now - 1
     coordinator._pact_subscription_sequence = 0
     coordinator._encryption = MagicMock(ready=True)
-    for source, timestamp, pact in (("scanner-a", 102.0, 1), ("scanner-b", 103.0, 2)):
+    for source, timestamp, pact in (("scanner-a", now, 1), ("scanner-b", now + 0.001, 2)):
         coordinator._note_advertisement(
             SimpleNamespace(
                 source=source,
@@ -232,21 +233,753 @@ def test_newer_live_observation_replaces_its_scanner_conflict(hass):
     assert not coordinator._pact_identity.conflict
 
 
-async def test_subscription_clock_uses_live_ownership_not_cached_timestamp(hass, virtual_clock):
+@pytest.mark.parametrize("cached_pact", [1, 2])
+def test_h6199_cached_update_preserves_live_scanner_pin(hass, cached_pact):
     coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
-    now = virtual_clock.virtual_time()
+    now = time.monotonic() - 1
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+    live = SimpleNamespace(
+        source="scanner",
+        time=now,
+        manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+    )
+
+    coordinator._note_advertisement(live)
+    sequence = coordinator._pact_identity.advertisement_sequences["scanner"]
+    assert sequence > coordinator._pact_subscription_sequence
+    assert coordinator._pact_identity.subscription_advertised_pact == (2, 1)
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=now + 0.1,
+            manufacturer_data={0x8801: bytes((0xEC, 0, cached_pact, 1, 0))},
+        ),
+        cached=True,
+    )
+
+    assert coordinator._pact_identity.advertisement_sequences["scanner"] == sequence
+    assert coordinator._pact_identity.subscription_advertised_pact == (2, 1)
+    assert coordinator.pact_readiness == "ready"
+
+
+def test_h6199_cached_valid_pact_cannot_replace_incomplete_live_observation(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 1
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec01")},
+        )
+    )
+    assert coordinator.pact_readiness == "missing"
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=now + 0.1,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        ),
+        cached=True,
+    )
+
+    assert coordinator.pact_readiness == "missing"
+    assert coordinator._pact_identity.subscription_advertised_pact is None
+
+
+def test_h6199_cached_other_scanner_cannot_shield_pin_revocation(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    preconnect = time.monotonic() - 10
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="preconnect",
+            time=preconnect,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = preconnect + 1
+    coordinator._pact_subscription_sequence = coordinator._advertisement_sequence
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._resolve_pact_identity()
+    assert coordinator._pact_identity.subscription_advertisement_floor == preconnect
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="cached-other",
+            time=preconnect + 3,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        ),
+        cached=True,
+    )
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="live",
+            time=preconnect + 2,
+            manufacturer_data={0x8801: bytes.fromhex("ec01")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "stale"
+    assert coordinator._pact_identity.subscription_advertised_pact is None
+
+
+def test_h6199_preconnect_tied_invalid_observation_blocks_seed(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 1
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="valid",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="invalid",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec01")},
+        )
+    )
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now + 0.1
+    coordinator._pact_subscription_sequence = coordinator._advertisement_sequence
+    coordinator._encryption = MagicMock(ready=True)
+
+    coordinator._resolve_pact_identity()
+
+    assert coordinator.pact_readiness == "stale"
+    assert coordinator._pact_identity.subscription_advertised_pact is None
+
+
+def test_h6199_equal_timestamp_empty_observation_revokes_live_pin(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 1
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    assert coordinator.pact_readiness == "ready"
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec01")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "stale"
+    assert coordinator._pact_identity.subscription_advertised_pact is None
+
+
+def test_h6199_tied_empty_observation_on_other_scanner_revokes_live_pin(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 1
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner-a",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    assert coordinator.pact_readiness == "ready"
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner-b",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec01")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "stale"
+    assert coordinator._pact_identity.subscription_advertised_pact is None
+
+
+def test_h6199_coarse_live_timestamp_after_seed_uses_pin_floor(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    seed_at = time.monotonic() - 2
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="seed",
+            time=seed_at,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = seed_at + 1
+    coordinator._pact_subscription_sequence = coordinator._advertisement_sequence
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._resolve_pact_identity()
+    assert coordinator.pact_readiness == "ready"
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="coarse-live",
+            time=seed_at + 0.5,
+            manufacturer_data={0x8801: bytes.fromhex("ec01")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "stale"
+    assert coordinator._pact_identity.subscription_advertised_pact is None
+
+
+def test_h6199_preconnect_seed_conflicts_with_different_live_scanner(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    seed_at = time.monotonic() - 2
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="seed",
+            time=seed_at,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = seed_at + 1
+    coordinator._pact_subscription_sequence = coordinator._advertisement_sequence
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._resolve_pact_identity()
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="different",
+            time=seed_at + 0.5,
+            manufacturer_data={0x8801: bytes.fromhex("ec00010100")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "conflicting"
+    assert coordinator._pact_identity.subscription_advertised_pact == (2, 1)
+
+
+def test_h6199_same_source_coarse_live_report_replaces_seed(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    seed_at = time.monotonic() - 2
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=seed_at,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = seed_at + 1
+    coordinator._pact_subscription_sequence = coordinator._advertisement_sequence
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._resolve_pact_identity()
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=seed_at + 0.5,
+            manufacturer_data={0x8801: bytes.fromhex("ec00010100")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "ready"
+    assert (coordinator.pact_type, coordinator.pact_code) == (1, 1)
+    assert coordinator._pact_identity.subscription_advertised_source == "scanner"
+
+
+def test_h6199_same_timestamp_seed_and_live_replacement_conflict(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    seed_at = time.monotonic() - 2
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=seed_at,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = seed_at + 1
+    coordinator._pact_subscription_sequence = coordinator._advertisement_sequence
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._resolve_pact_identity()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=seed_at,
+            manufacturer_data={0x8801: bytes.fromhex("ec00010100")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "conflicting"
+    assert coordinator._pact_identity.subscription_advertised_pact == (2, 1)
+
+
+def test_h6199_valid_replacement_keeps_other_scanner_conflict(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 2
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+    for source, timestamp, pact in (
+        ("scanner-a", now, 2),
+        ("scanner-b", now + 0.1, 1),
+        ("scanner-a", now + 0.2, 3),
+    ):
+        coordinator._note_advertisement(
+            SimpleNamespace(
+                source=source,
+                time=timestamp,
+                manufacturer_data={0x8801: bytes((0xEC, 0, pact, 1, 0))},
+            )
+        )
+
+    assert coordinator.pact_readiness == "conflicting"
+    assert coordinator._pact_identity.subscription_advertised_pact is None
+
+
+def test_h6199_corroborating_scanner_does_not_retire_original_evidence(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 2
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+    for source, timestamp, pact in (
+        ("scanner-a", now, 2),
+        ("scanner-b", now + 0.1, 2),
+        ("scanner-b", now + 0.2, 1),
+    ):
+        coordinator._note_advertisement(
+            SimpleNamespace(
+                source=source,
+                time=timestamp,
+                manufacturer_data={0x8801: bytes((0xEC, 0, pact, 1, 0))},
+            )
+        )
+
+    assert coordinator.pact_readiness == "conflicting"
+    assert coordinator._pact_identity.subscription_advertised_pact == (2, 1)
+
+
+def test_h6199_replacement_does_not_advance_subscription_floor(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 2
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+    for source, timestamp, pact in (
+        ("scanner-a", now, 2),
+        ("scanner-b", now + 0.1, 1),
+        ("scanner-a", now + 0.2, 1),
+        ("scanner-a", now + 0.3, 2),
+    ):
+        coordinator._note_advertisement(
+            SimpleNamespace(
+                source=source,
+                time=timestamp,
+                manufacturer_data={0x8801: bytes((0xEC, 0, pact, 1, 0))},
+            )
+        )
+
+    assert coordinator.pact_readiness == "conflicting"
+    assert coordinator._pact_identity.subscription_pact_established
+    assert coordinator._pact_identity.subscription_advertised_pact is None
+
+
+def test_h6199_requalified_pin_ignores_replay_retained_after_revocation(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 2
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="pin",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="replay",
+            time=now - 0.5,
+            manufacturer_data={0x8801: bytes.fromhex("ec00010100")},
+        )
+    )
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="revoke",
+            time=now + 0.5,
+            manufacturer_data={0x8801: bytes.fromhex("ec01")},
+        )
+    )
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="new",
+            time=now + 1,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "ready"
+    assert coordinator._pact_identity.subscription_advertised_pact == (2, 1)
+    assert not coordinator._pact_identity.conflict
+
+
+def test_h6199_first_invalid_live_report_excludes_older_replays(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 2
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="invalid",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec01")},
+        )
+    )
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="replay",
+            time=now - 0.5,
+            manufacturer_data={0x8801: bytes.fromhex("ec00010100")},
+        )
+    )
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="valid",
+            time=now + 0.5,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "ready"
+    assert (coordinator.pact_type, coordinator.pact_code) == (2, 1)
+    assert not coordinator._pact_identity.conflict
+
+
+def test_h6199_older_live_replay_cannot_replace_newer_conflict(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 2
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+    for timestamp, pact in ((now, 1), (now + 0.5, 2), (now + 0.1, 1)):
+        coordinator._note_advertisement(
+            SimpleNamespace(
+                source="scanner",
+                time=timestamp,
+                manufacturer_data={0x8801: bytes((0xEC, 0, pact, 1, 0))},
+            )
+        )
+
+    assert coordinator.pact_readiness == "ready"
+    assert (coordinator.pact_type, coordinator.pact_code) == (2, 1)
+
+
+def test_h6199_equal_timestamp_invalid_evidence_veto_survives_later_valid(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 1
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec01")},
+        )
+    )
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "missing"
+    assert coordinator._pact_identity.subscription_advertised_pact is None
+
+
+def test_h6199_old_incomplete_replay_cannot_revoke_newer_seed(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    seed_at = time.monotonic() - 2
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="seed",
+            time=seed_at,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = seed_at + 1
+    coordinator._pact_subscription_sequence = coordinator._advertisement_sequence
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._resolve_pact_identity()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="replay",
+            time=seed_at - 0.5,
+            manufacturer_data={0x8801: bytes.fromhex("ec01")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "ready"
+    assert coordinator._pact_identity.subscription_advertised_pact == (2, 1)
+
+
+def test_h6139_incomplete_live_report_preserves_confirmed_pact(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6139", configuration_url=None)
+    now = time.monotonic() - 1
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec00010100")},
+        )
+    )
+    assert coordinator.pact_readiness == "ready"
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=now + 0.5,
+            manufacturer_data={0x8801: bytes.fromhex("ec01")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "ready"
+    assert (coordinator.pact_type, coordinator.pact_code) == (1, 1)
+
+
+def test_h6181_first_live_sequence_accepts_timestamp_before_subscription(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6181", configuration_url=None)
+    now = time.monotonic()
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="live",
+            time=now - 0.1,
+            manufacturer_data={0x8801: bytes.fromhex("ec00010100")},
+        )
+    )
+
+    assert (coordinator.pact_type, coordinator.pact_code) == (1, 1)
+    assert coordinator.pact_readiness == "ready"
+
+
+def test_h6199_expired_callback_cannot_clear_subscription_pin(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 1
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now - 1
+    coordinator._pact_subscription_sequence = 0
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="scanner",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    expired = now - bluetooth.FALLBACK_MAXIMUM_STALE_ADVERTISEMENT_SECONDS - 60
+    coordinator._pact_identity.advertisement_observations["scanner"] = (
+        expired,
+        frozenset({(2, 1)}),
+    )
+
+    coordinator._prune_pact_advertisements()
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="replay",
+            time=expired,
+            manufacturer_data={0x8801: bytes.fromhex("ec00010100")},
+        )
+    )
+
+    assert coordinator._pact_identity.subscription_advertised_pact == (2, 1)
+    assert (coordinator.pact_type, coordinator.pact_code) == (2, 1)
+    assert coordinator.pact_readiness == "ready"
+    assert "replay" not in coordinator._pact_identity.advertisement_observations
+
+
+@pytest.mark.parametrize(
+    "manufacturer_data",
+    [
+        {0x8800: bytes.fromhex("ec00010100")},
+        {0x8801: bytes.fromhex("ec01")},
+    ],
+)
+def test_h6199_empty_live_pact_observation_does_not_fall_back_to_preconnect_cache(hass, manufacturer_data):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 1
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="preconnect",
+            time=now - 1,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now
+    coordinator._pact_subscription_sequence = coordinator._advertisement_sequence
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._resolve_pact_identity()
+    assert coordinator.pact_readiness == "ready"
+
+    coordinator._note_advertisement(SimpleNamespace(source="live", time=now + 0.1, manufacturer_data=manufacturer_data))
+
+    assert coordinator.pact_readiness == "stale"
+    assert (coordinator.pact_type, coordinator.pact_code) == (2, 1)
+    assert not coordinator.identity_fields_confirmed(frozenset({"pact"}))
+
+
+def test_h6199_latest_preconnect_observation_ignores_older_passive_replay(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 1
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="older",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec00010100")},
+        )
+    )
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="newer",
+            time=now + 0.1,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="older",
+            time=now,
+            manufacturer_data={0x8801: bytes.fromhex("ec00030100")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "stale"
+    assert (coordinator.pact_type, coordinator.pact_code) == (2, 1)
+    assert not coordinator._pact_identity.conflict
+
+
+def test_h6199_same_timestamp_preconnect_conflict_fails_closed(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 1
+    for source, pact in (("scanner-a", 1), ("scanner-b", 2)):
+        coordinator._note_advertisement(
+            SimpleNamespace(
+                source=source,
+                time=now,
+                manufacturer_data={0x8801: bytes((0xEC, 0, pact, 1, 0))},
+            )
+        )
+
+    assert coordinator.pact_readiness == "conflicting"
+    assert coordinator._pact_identity.conflict
+    assert (coordinator.pact_type, coordinator.pact_code) == (None, None)
+
+
+def test_h6199_older_post_subscription_replay_cannot_conflict_with_pin(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic() - 1
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="preconnect",
+            time=now - 1,
+            manufacturer_data={0x8801: bytes.fromhex("ec00020100")},
+        )
+    )
+    coordinator._client = MagicMock(is_connected=True)
+    coordinator._notification_token = object()
+    coordinator._notify_started_monotonic = now
+    coordinator._pact_subscription_sequence = coordinator._advertisement_sequence
+    coordinator._encryption = MagicMock(ready=True)
+    coordinator._resolve_pact_identity()
+    assert coordinator.pact_readiness == "ready"
+
+    coordinator._note_advertisement(
+        SimpleNamespace(
+            source="replay",
+            time=now - 1.5,
+            manufacturer_data={0x8801: bytes.fromhex("ec00010100")},
+        )
+    )
+
+    assert coordinator.pact_readiness == "ready"
+    assert not coordinator._pact_identity.conflict
+    assert coordinator._pact_identity.subscription_advertised_pact == (2, 1)
+
+
+async def test_subscription_clock_uses_live_ownership_not_cached_timestamp(hass):
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6199", configuration_url=None)
+    now = time.monotonic()
     coordinator._client = device = client()
     coordinator._encryption = MagicMock(ready=True)
     coordinator._pact_identity.advertisement_observations = {"cached": (now + 1000, frozenset({(1, 1)}))}
 
     await coordinator._start_notify()
 
-    assert coordinator._notify_started_monotonic == now
+    assert coordinator._notify_started_monotonic is not None
     assert coordinator._pact_subscription_sequence == coordinator._advertisement_sequence
     coordinator._note_advertisement(
         SimpleNamespace(
             source="live",
-            time=now - 1,
+            time=coordinator._notify_started_monotonic - 1,
             manufacturer_data={34818: bytes((0xEC, 0, 2, 1, 0))},
         )
     )

@@ -933,6 +933,7 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
         key = normalise_effect_name(effect_name)
         coordinator = self.coordinator
         profile = coordinator.profile
+        authorization = coordinator._authorization_profile()
         try:
             selected = resolve_effect_selector(self._selector_entries(), effect_name)
             if selected is None and (
@@ -945,6 +946,15 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
                     )
                     if candidate is not None and candidate.source == "scene":
                         selected = candidate
+            authorization = coordinator._authorization_profile()
+            if selected is None and (
+                authorization.basic_controls_only or authorization.command_operations == frozenset()
+            ):
+                candidate = resolve_effect_selector(
+                    self._selector_entries(profile=get_profile(coordinator.model)), effect_name
+                )
+                if candidate is not None and candidate.source in {"video", "music"}:
+                    selected = candidate
         except EffectValidationError as exc:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
@@ -1039,6 +1049,26 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
                 verify=False,
                 intent=ControlIntent.USER,
             )
+        if (
+            selected is not None
+            and selected.source in {"video", "music"}
+            and coordinator.identity_gated_controls
+            and (authorization.basic_controls_only or authorization.command_operations == frozenset())
+        ):
+            if coordinator._client is None or not coordinator._client.is_connected:
+                async with async_control_intent(coordinator, ControlIntent.BACKGROUND):
+                    async with coordinator._lock:
+                        await coordinator._ensure_connected()
+            authorization = coordinator._authorization_profile()
+            if authorization.basic_controls_only or authorization.command_operations == frozenset():
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
+            selected = resolve_effect_selector(self._selector_entries(profile=coordinator.profile), effect_name)
+            if selected is None:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="unknown_effect",
+                    translation_placeholders={"effect": effect_name},
+                )
         if selected is not None and selected.source == "video":
             compiled = self._compile_template_default(f"template:video:{selected.value}")
             controls = video_mode_controls(coordinator.profile)
@@ -1460,6 +1490,10 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
             profile = await async_prepare_effect_profile(
                 self.coordinator, intent=ControlIntent.BACKGROUND, content=item.content
             )
+            if (
+                profile.basic_controls_only or profile.command_operations == frozenset()
+            ) and self.coordinator.identity_gated_controls:
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="identity_not_ready")
             async with self._effect_backend.application.saved_effect_for_apply(
                 str(item.id),
                 expected_version=item.version,

@@ -725,6 +725,11 @@ class GoveeBLECoordinator(
             self._authorization_generation += 1
             self._resolve_device_profile(identity_changed=True)
 
+    def _effective_advertisement_pacts(
+        self, source: str, timestamp: float, pacts: frozenset[tuple[int, int]]
+    ) -> frozenset[tuple[int, int]]:
+        return frozenset() if self._pact_identity.advertisement_empty_pacts.get(source) == timestamp else pacts
+
     def _note_advertisement(
         self, service_info: bluetooth.BluetoothServiceInfoBleak | None, *, cached: bool = False
     ) -> None:
@@ -752,6 +757,59 @@ class GoveeBLECoordinator(
         if isinstance(service_info.manufacturer_data, Mapping):
             advertisement = parse_govee_advertisement(service_info.manufacturer_data)
             if advertisement is not None:
+                source = str(getattr(service_info, "source", "direct"))
+                timestamp = getattr(service_info, "time", None)
+                if timestamp is None:
+                    timestamp = time.monotonic()
+                timestamp = float(timestamp)
+                if timestamp < time.monotonic() - bluetooth.FALLBACK_MAXIMUM_STALE_ADVERTISEMENT_SECONDS:
+                    return
+                previous = self._pact_identity.advertisement_observations.get(source)
+                live_sequence = self._pact_identity.advertisement_sequences.get(source)
+                if (
+                    cached
+                    and previous is not None
+                    and self._pact_subscription_sequence is not None
+                    and live_sequence is not None
+                    and live_sequence > self._pact_subscription_sequence
+                ):
+                    return
+                declared = get_profile(self.model)
+                ignored_incomplete = (
+                    getattr(advertisement, "incomplete_pact_seen", False)
+                    and not advertisement.pacts
+                    and not getattr(advertisement, "invalid_version_seen", False)
+                    and not declared.confirms_pact_from_advertisement
+                )
+                live_callback = not cached and self._pact_subscription_sequence is not None and not ignored_incomplete
+                accepted_live_pacts: frozenset[tuple[int, int]] | None = None
+                if live_callback:
+                    self._advertisement_sequence += 1
+                    live_previous = self._pact_identity.live_advertisement_observations.get(source)
+                    floor = self._pact_identity.subscription_advertisement_floor
+                    if floor is not None and timestamp < floor:
+                        accepted_live_pacts = None
+                    elif live_previous is None or timestamp > live_previous[0]:
+                        accepted_live_pacts = advertisement.pacts
+                    elif timestamp == live_previous[0]:
+                        accepted_live_pacts = (
+                            frozenset()
+                            if not live_previous[1] or not advertisement.pacts
+                            else live_previous[1] | advertisement.pacts
+                        )
+                    if accepted_live_pacts is not None:
+                        self._pact_identity.advertisement_sequences[source] = self._advertisement_sequence
+                        self._pact_identity.live_advertisement_observations[source] = (
+                            timestamp,
+                            accepted_live_pacts,
+                        )
+                    if accepted_live_pacts == frozenset():
+                        self._pact_identity.subscription_advertisement_floor = max(
+                            self._pact_identity.subscription_advertisement_floor or timestamp,
+                            timestamp,
+                        )
+                        self._pact_identity.subscription_advertised_pact = None
+                        self._pact_identity.subscription_advertised_source = None
                 if advertisement.pacts or advertisement.invalid_version_seen or advertisement.incomplete_pact_seen:
                     self._revoke_original_controller_qualification()
                 if self._tracks_pact_identity or self._monitors_recovery_pact:
@@ -761,51 +819,67 @@ class GoveeBLECoordinator(
                         advertisement.incomplete_pact_seen
                         and not advertisement.pacts
                         and not advertisement.invalid_version_seen
+                        and (cached or not get_profile(self.model).confirms_pact_from_advertisement)
                     ):
                         if self._tracks_pact_identity:
                             self._resolve_pact_identity()
                         return
-                    source = getattr(service_info, "source", "direct")
-                    timestamp = getattr(service_info, "time", None)
-                    if timestamp is None:
-                        timestamp = max(
-                            time.monotonic(),
-                            max(
-                                (
-                                    observed_at
-                                    for observed_at, _observed_pacts in (
-                                        self._pact_identity.advertisement_observations.values()
-                                    )
-                                ),
-                                default=0.0,
-                            )
-                            + 1,
-                        )
-                    previous = self._pact_identity.advertisement_observations.get(source)
+                    empty_pacts = not advertisement.pacts and (
+                        advertisement.invalid_version_seen or advertisement.incomplete_pact_seen
+                    )
+                    if previous is None or timestamp >= previous[0]:
+                        if empty_pacts:
+                            self._pact_identity.advertisement_empty_pacts[source] = timestamp
+                        elif (
+                            advertisement.pacts
+                            and (empty_at := self._pact_identity.advertisement_empty_pacts.get(source)) is not None
+                            and timestamp > empty_at
+                        ):
+                            self._pact_identity.advertisement_empty_pacts.pop(source, None)
                     if previous is None or timestamp > previous[0]:
                         self._pact_identity.advertisement_observations[source] = (timestamp, advertisement.pacts)
-                        if cached:
-                            self._pact_identity.advertisement_sequences.pop(source, None)
-                        else:
+                        if not cached and not live_callback:
                             self._advertisement_sequence += 1
                             self._pact_identity.advertisement_sequences[source] = self._advertisement_sequence
                     elif timestamp == previous[0] and not cached:
-                        self._advertisement_sequence += 1
                         self._pact_identity.advertisement_observations[source] = (
                             timestamp,
                             previous[1] | advertisement.pacts,
                         )
+                        if not live_callback:
+                            self._advertisement_sequence += 1
                         self._pact_identity.advertisement_sequences[source] = self._advertisement_sequence
                     if (
-                        not cached
+                        accepted_live_pacts is not None
+                        and (
+                            self._pact_identity.subscription_advertisement_floor is None
+                            or timestamp >= self._pact_identity.subscription_advertisement_floor
+                        )
                         and self._pact_identity.subscription_advertised_pact is not None
-                        and self._pact_identity.subscription_advertised_pact not in advertisement.pacts
+                        and self._pact_identity.subscription_advertised_pact not in accepted_live_pacts
+                        and (
+                            not accepted_live_pacts
+                            or self._pact_identity.subscription_advertised_source == source
+                            and self._pact_identity.subscription_advertisement_floor is not None
+                            and timestamp > self._pact_identity.subscription_advertisement_floor
+                        )
                     ):
+                        if not accepted_live_pacts:
+                            self._pact_identity.subscription_advertisement_floor = max(
+                                self._pact_identity.subscription_advertisement_floor or timestamp,
+                                timestamp,
+                            )
                         self._pact_identity.subscription_advertised_pact = None
+                        self._pact_identity.subscription_advertised_source = None
                     self._pact_identity.advertised_pacts = {
                         pact
-                        for _observed_at, observed_pacts in self._pact_identity.advertisement_observations.values()
-                        for pact in observed_pacts
+                        for observed_source, (observed_at, observed_pacts) in (
+                            self._pact_identity.advertisement_observations.items()
+                        )
+                        for effective_pacts in (
+                            self._effective_advertisement_pacts(observed_source, observed_at, observed_pacts),
+                        )
+                        for pact in effective_pacts
                     }
                     if self._tracks_pact_identity:
                         self._resolve_pact_identity()
@@ -816,9 +890,13 @@ class GoveeBLECoordinator(
                         )
                         latest_pacts = {
                             pact
-                            for observed_at, observed_pacts in self._pact_identity.advertisement_observations.values()
+                            for observed_source, (observed_at, observed_pacts) in (
+                                self._pact_identity.advertisement_observations.items()
+                            )
                             if observed_at == latest_timestamp
-                            for pact in observed_pacts
+                            for pact in self._effective_advertisement_pacts(
+                                observed_source, observed_at, observed_pacts
+                            )
                         }
                         if latest_pacts:
                             pact = next(iter(latest_pacts)) if len(latest_pacts) == 1 else (None, None)
@@ -840,6 +918,7 @@ class GoveeBLECoordinator(
                         self._encryption.reset()
                         if self._tracks_pact_identity:
                             self._pact_identity.subscription_advertised_pact = None
+                            self._pact_identity.subscription_advertised_source = None
                             self._pact_identity.marker_pact = None
                             self._resolve_pact_identity()
                 if advertisement.supports_plaintext:
@@ -896,18 +975,25 @@ class GoveeBLECoordinator(
             for source, sequence in self._pact_identity.advertisement_sequences.items()
             if source in retained_sources
         }
+        self._pact_identity.advertisement_empty_pacts = {
+            source: timestamp
+            for source, timestamp in self._pact_identity.advertisement_empty_pacts.items()
+            if source in retained_sources and timestamp >= cutoff
+        }
         observations = self._pact_identity.advertisement_observations.values()
         if self._monitors_recovery_pact and not self._tracks_pact_identity and observations:
             latest_timestamp = max(observed_at for observed_at, _pacts in observations)
             self._pact_identity.advertised_pacts = {
                 pact
-                for observed_at, pacts in self._pact_identity.advertisement_observations.values()
+                for observed_source, (observed_at, pacts) in (self._pact_identity.advertisement_observations.items())
                 if observed_at == latest_timestamp
-                for pact in pacts
+                for pact in self._effective_advertisement_pacts(observed_source, observed_at, pacts)
             }
         else:
             self._pact_identity.advertised_pacts = {
-                pact for _, pacts in self._pact_identity.advertisement_observations.values() for pact in pacts
+                pact
+                for observed_source, (observed_at, pacts) in self._pact_identity.advertisement_observations.items()
+                for pact in self._effective_advertisement_pacts(observed_source, observed_at, pacts)
             }
         self._resolve_pact_identity(preserve_state=preserve_state)
 
@@ -915,35 +1001,90 @@ class GoveeBLECoordinator(
         authorization_generation = self._authorization_generation
         pacts = set(self._pact_identity.advertised_pacts)
         subscription = self._notify_started_monotonic
-        strict = get_profile(self.model).requires_pact_confirmation
         declared = get_profile(self.model)
+        strict = declared.requires_pact_confirmation
         recovery_fields = declared.static_recovery_identity_fields or frozenset()
         fresh = strict or declared.reconciles_marker_pact or "pact" in recovery_fields
-        if fresh and subscription is not None:
-            eligible_observations = [
-                (timestamp, observed)
-                for source, (timestamp, observed) in self._pact_identity.advertisement_observations.items()
-                if (
-                    self._pact_subscription_sequence is not None
-                    and self._pact_identity.advertisement_sequences.get(source, 0) > self._pact_subscription_sequence
-                    or self._pact_subscription_sequence is None
-                    and timestamp >= subscription
-                )
-            ]
-            pacts = {pact for _timestamp, observed in eligible_observations for pact in observed}
-        elif strict and (self._client is None or not self._client.is_connected):
-            latest_timestamp = max(
-                (timestamp for timestamp, _observed in self._pact_identity.advertisement_observations.values()),
+        now = time.monotonic()
+        cutoff = now - bluetooth.FALLBACK_MAXIMUM_STALE_ADVERTISEMENT_SECONDS
+
+        def latest_advertised_timestamp(*, before: float | None = None) -> float | None:
+            return max(
+                (
+                    timestamp
+                    for timestamp, _observed in self._pact_identity.advertisement_observations.values()
+                    if timestamp >= cutoff and (before is None or timestamp <= before)
+                ),
                 default=None,
             )
-            pacts = {
-                pact
-                for timestamp, observed in self._pact_identity.advertisement_observations.values()
-                if timestamp == latest_timestamp
-                for pact in observed
-            }
-        elif strict and not pacts and self.pact_type is not None and self.pact_code is not None:
-            pacts = {(self.pact_type, self.pact_code)}
+
+        def latest_advertised_pacts(*, before: float | None = None) -> set[tuple[int, int]]:
+            latest_timestamp = latest_advertised_timestamp(before=before)
+            return (
+                {
+                    pact
+                    for source, (timestamp, observed) in self._pact_identity.advertisement_observations.items()
+                    if timestamp == latest_timestamp
+                    for pact in self._effective_advertisement_pacts(source, timestamp, observed)
+                }
+                if not any(
+                    timestamp == latest_timestamp
+                    and self._pact_identity.advertisement_empty_pacts.get(source) == timestamp
+                    for source, (timestamp, _observed) in self._pact_identity.advertisement_observations.items()
+                )
+                else set()
+            )
+
+        def live_advertised_observations() -> list[tuple[str, float, frozenset[tuple[int, int]]]]:
+            authority_floor = self._pact_identity.subscription_advertisement_floor or 0.0
+            observations = [
+                (source, timestamp, observed)
+                for source, (timestamp, observed) in self._pact_identity.live_advertisement_observations.items()
+                if timestamp >= cutoff and timestamp >= authority_floor
+            ]
+            if self._pact_subscription_sequence is None and subscription is not None:
+                observations.extend(
+                    (source, timestamp, self._effective_advertisement_pacts(source, timestamp, observed))
+                    for source, (timestamp, observed) in self._pact_identity.advertisement_observations.items()
+                    if timestamp >= cutoff
+                    and timestamp >= authority_floor
+                    and timestamp >= subscription
+                    and source not in self._pact_identity.live_advertisement_observations
+                )
+            return observations
+
+        disconnected = self._client is None or not self._client.is_connected
+        advertisement_evidence_at: float | None = None
+        advertisement_evidence_live = False
+        live_observations: list[tuple[str, float, frozenset[tuple[int, int]]]] = []
+        if fresh and subscription is not None:
+            live_observations = live_advertised_observations()
+            if live_observations:
+                latest_live_timestamp = max(timestamp for _source, timestamp, _observed in live_observations)
+                newest_live_observations = [
+                    (source, observed)
+                    for source, timestamp, observed in live_observations
+                    if timestamp == latest_live_timestamp
+                ]
+                latest_live_pacts = {pact for _source, observed in newest_live_observations for pact in observed}
+                pacts = (
+                    {pact for _source, _timestamp, observed in live_observations for pact in observed}
+                    if latest_live_pacts and all(observed for _source, observed in newest_live_observations)
+                    else set()
+                )
+                advertisement_evidence_at = latest_live_timestamp
+                advertisement_evidence_live = True
+            elif (
+                declared.confirms_pact_from_advertisement
+                and self._pact_identity.subscription_advertised_pact is None
+                and not self._pact_identity.live_advertisement_observations
+            ):
+                pacts = latest_advertised_pacts(before=subscription)
+                advertisement_evidence_at = latest_advertised_timestamp(before=subscription)
+            else:
+                pacts = set()
+        elif strict and disconnected:
+            pacts = latest_advertised_pacts()
         advertised_pacts = pacts.copy()
         qualified_subscription = (
             self._client is not None
@@ -960,7 +1101,35 @@ class GoveeBLECoordinator(
         pacts.update(self._pact_identity.connection_pacts)
         conflict = len(pacts) > 1
         if qualified_subscription and len(pacts) == 1 and pacts == advertised_pacts:
-            self._pact_identity.subscription_advertised_pact = next(iter(pacts))
+            establishing_pin = self._pact_identity.subscription_advertised_pact is None
+            pact_pin = next(iter(pacts))
+            self._pact_identity.subscription_advertised_pact = pact_pin
+            live_sources = (
+                {
+                    source
+                    for source, timestamp, observed in live_observations
+                    if timestamp == advertisement_evidence_at and pact_pin in observed
+                }
+                if advertisement_evidence_live
+                else {
+                    source
+                    for source, (timestamp, observed) in self._pact_identity.advertisement_observations.items()
+                    if timestamp == advertisement_evidence_at
+                    and pact_pin in self._effective_advertisement_pacts(source, timestamp, observed)
+                }
+            )
+            if establishing_pin:
+                self._pact_identity.subscription_advertised_source = (
+                    next(iter(live_sources)) if len(live_sources) == 1 else None
+                )
+            pin_at = advertisement_evidence_at if advertisement_evidence_at is not None else subscription
+            assert pin_at is not None
+            if not self._pact_identity.subscription_pact_established:
+                self._pact_identity.subscription_advertisement_floor = max(
+                    self._pact_identity.subscription_advertisement_floor or pin_at,
+                    pin_at,
+                )
+                self._pact_identity.subscription_pact_established = True
         pact: tuple[int | None, int | None] = next(iter(pacts)) if len(pacts) == 1 else (None, None)
         retains_cached_recovery_pact = "pact" in recovery_fields
         if (strict or self.profile.projector_grammar is not None or retains_cached_recovery_pact) and not pacts:
@@ -1543,6 +1712,10 @@ class GoveeBLECoordinator(
         self._confirmed_identity_fields.clear()
         self._pact_identity.connection_pacts.clear()
         self._pact_identity.subscription_advertised_pact = None
+        self._pact_identity.subscription_advertised_source = None
+        self._pact_identity.subscription_pact_established = False
+        self._pact_identity.subscription_advertisement_floor = None
+        self._pact_identity.live_advertisement_observations.clear()
         self._pact_identity.query_result = None
         self._physical_ic_count_confirmed = False
         self._authorization_generation += 1
@@ -1818,7 +1991,11 @@ class GoveeBLECoordinator(
         if self._monitors_pact_identity:
             self._pact_identity.marker_pact = None
             self._pact_identity.subscription_advertised_pact = None
+            self._pact_identity.subscription_advertised_source = None
             self._resolve_pact_identity(preserve_state=True)
+            self._pact_identity.live_advertisement_observations.clear()
+            self._pact_identity.subscription_pact_established = False
+            self._pact_identity.subscription_advertisement_floor = None
         if client is not None:
             self.last_disconnected_at = datetime.now().astimezone().isoformat(timespec="seconds")
         self._notify_started_monotonic = None
@@ -1876,6 +2053,10 @@ class GoveeBLECoordinator(
             self._discard_static_baseline()
         self._invalidate_upload_ack(BleakError("Device subscription changed during effect upload"))
         self._pact_identity.subscription_advertised_pact = None
+        self._pact_identity.subscription_advertised_source = None
+        self._pact_identity.subscription_pact_established = False
+        self._pact_identity.subscription_advertisement_floor = None
+        self._pact_identity.live_advertisement_observations.clear()
         self._pact_identity.marker_pact = None
         self._pact_identity.connection_pacts.clear()
         self._confirmed_identity_fields.clear()
@@ -4712,11 +4893,13 @@ class GoveeBLECoordinator(
         expectations = expected.field_expectations(self.profile)
         if not self.profile.supports_color_mode_readback and expected.expects_color_readback:
             return None
-        query_power = expected.on is not None
-        query_brightness = expected.brightness is not None
+        requested_domains = request.required_domains or frozenset()
+        query_power = expected.on is not None or ReadDomain.POWER in requested_domains
+        query_brightness = expected.brightness is not None or ReadDomain.BRIGHTNESS in requested_domains
         saturation_route = video_saturation_route(self.profile, self)
         query_color = self.profile.supports_color_mode_readback and (
-            expected.expects_color_readback
+            bool(requested_domains & {ReadDomain.COLOUR_MODE, ReadDomain.MODE})
+            or expected.expects_color_readback
             or expected.video_saturation is not None
             and saturation_route is VideoSaturationRoute.MODE
         )
@@ -4862,6 +5045,17 @@ class GoveeBLECoordinator(
                     "relative_brightness" in confirmed_controls
                     and states["relative_brightness"] is CapabilityState.SUPPORTED
                 )
+            if not request.setup_policy:
+                if request.required_domains is not None and request.required_domains - profile.read_domains:
+                    return None
+                if (
+                    request.required_domains is not None
+                    and ReadDomain.SEGMENTS in request.required_domains
+                    and not request.query_segments
+                ):
+                    return None
+                if request.query_segments and not profile.can_read(ReadDomain.SEGMENTS):
+                    return None
             query_power = query_power and profile.can_read(ReadDomain.POWER)
             query_brightness = query_brightness and profile.can_read(ReadDomain.BRIGHTNESS)
             query_color = query_color and profile.supports_color_mode_readback
@@ -4884,6 +5078,14 @@ class GoveeBLECoordinator(
                 query_hdmi_box_light=query_hdmi_box_light,
                 required_domains=request.required_domains,
             )
+            if request.query_segments and ReadDomain.SEGMENTS in (request.required_domains or frozenset()):
+                awaited_domains.add(ReadDomain.SEGMENTS)
+            if not request.setup_policy and request.required_domains is not None:
+                scheduled = set(awaited_domains)
+                if query_color and bool(request.required_domains & {ReadDomain.COLOUR_MODE, ReadDomain.MODE}):
+                    scheduled.update(request.required_domains & {ReadDomain.COLOUR_MODE, ReadDomain.MODE})
+                if request.required_domains - scheduled:
+                    return None
             deadline = time.monotonic() + request.timeout
             optional_baselines: dict[str, int] = {}
             domain_scoped = request.refresh_all or request.required_domains is not None
@@ -5712,11 +5914,17 @@ class GoveeBLECoordinator(
                     authorization_generation = self._authorization_generation
                     if self.connection_mode == CONNECTION_MODE_HOLD and full:
                         deferred_settings = self.profile.setting_grammar_has("deferred_native_settings")
+                        periodic_domains = self._authorization_profile().setup_required_read_domains & {
+                            ReadDomain.POWER,
+                            ReadDomain.BRIGHTNESS,
+                            ReadDomain.COLOUR_MODE,
+                            ReadDomain.MODE,
+                        }
                         ok = await self._refresh_connected_state(
                             RefreshRequest(
                                 refresh_all=True,
                                 query_segments=False,
-                                required_domains=self.profile.setup_required_read_domains,
+                                required_domains=periodic_domains,
                                 query_native_settings=not deferred_settings,
                             ),
                         )
@@ -5887,6 +6095,7 @@ class GoveeBLECoordinator(
         if self._monitors_pact_identity:
             self._pact_identity.marker_pact = None
             self._pact_identity.subscription_advertised_pact = None
+            self._pact_identity.subscription_advertised_source = None
         self._invalidate_upload_ack(BleakError("Device disconnected during effect upload"))
         if self._encryption is not None:
             self._encryption.reset()

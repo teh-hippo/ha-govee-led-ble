@@ -648,6 +648,7 @@ class ModelProfile:
     # Colour and Kelvin controls are presented before identity resolves, but writes need fresh qualified Pact.
     requires_qualified_identity: bool = False
     requires_pact_confirmation: bool = False
+    confirms_pact_from_advertisement: bool = False
     original_controller_name_prefix: str | None = None
     original_controller_revision: OriginalControllerRevision | None = None
     # Exact-product revision policy, independent of compatible wire grammars.
@@ -921,6 +922,12 @@ class ModelProfile:
                 raise ValueError("Kelvin range must lie on the supported companion-colour grid")
         if self.requires_pact_confirmation and not (self.requires_qualified_identity and self.profile_pact_dependent):
             raise ValueError("Pact confirmation requires identity-qualified, Pact-dependent controls")
+        if self.confirms_pact_from_advertisement and (
+            not self.requires_pact_confirmation or self.reconciles_marker_pact or self.can_read(ReadDomain.PACT)
+        ):
+            raise ValueError(
+                "Advertisement Pact confirmation requires strict Pact confirmation without marker or Pact-read routes"
+            )
         if self.original_controller_name_prefix is not None and (
             not self.requires_pact_confirmation or self.original_controller_name_prefix != "ihoment_"
         ):
@@ -4408,6 +4415,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         profile_pact_dependent=True,
         requires_qualified_identity=True,
         requires_pact_confirmation=True,
+        confirms_pact_from_advertisement=True,
         dreamview_grammar="H6199",
         dreamview_operations=frozenset(
             {
@@ -4804,6 +4812,7 @@ H6199_PACT1_PROFILE = ModelProfile(
     profile_pact_dependent=True,
     requires_qualified_identity=True,
     requires_pact_confirmation=True,
+    confirms_pact_from_advertisement=True,
     dreamview_grammar="H6199",
     dreamview_operations=frozenset(
         {
@@ -5348,6 +5357,7 @@ def _basic_revision_profile(profile: ModelProfile) -> ModelProfile:
         profile_pact_dependent=profile.profile_pact_dependent,
         requires_qualified_identity=profile.requires_qualified_identity,
         requires_pact_confirmation=profile.requires_pact_confirmation,
+        confirms_pact_from_advertisement=profile.confirms_pact_from_advertisement,
         original_controller_name_prefix=profile.original_controller_name_prefix,
         revision_policy=profile.revision_policy,
         read_domains=domains & profile.read_domains,
