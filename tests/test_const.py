@@ -475,6 +475,7 @@ def test_support_quality_has_only_supported_and_experimental_states():
     assert {
         model for model, profile in MODEL_PROFILES.items() if profile.support_quality is SupportQuality.EXPERIMENTAL
     } == {
+        "H1A43",
         "H6053",
         "H6020",
         "H6022",
@@ -663,7 +664,7 @@ def test_advertisement_pact_confirmation_requires_an_exclusive_strict_route(inva
         ModelProfile("x", **capabilities)
 
 
-@pytest.mark.parametrize(("model", "capacity"), [("H1A42", 12), ("H1AB2", 50)])
+@pytest.mark.parametrize(("model", "capacity"), [("H1A42", 12), ("H1A43", 20), ("H1AB2", 50)])
 def test_product_geometry_capacity_is_shared_with_status_admission(model, capacity):
     profile = get_profile(model)
 

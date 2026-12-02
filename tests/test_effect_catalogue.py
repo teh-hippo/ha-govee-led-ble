@@ -594,6 +594,7 @@ def test_model_aware_catalogue_includes_supported_models_and_legacy_h617a_view()
         "H6046",
         "H6053",
         "H1A42",
+        "H1A43",
         "H1AB2",
         "H605C",
         "H601C",

@@ -197,9 +197,10 @@ def test_per_model_snapshots_preserve_vendor_identity():
     assert {"flash [emotion]", "flash [zootopia 2]"} <= MODEL_SCENES["H6199"].keys()
 
 
-def test_h1a42_excludes_owner_rejected_scene_selectors():
-    profile = get_profile("H1A42")
-    catalogue = SCENE_ENTRIES["H1A42"]
+@pytest.mark.parametrize("model", ["H1A42", "H1A43"])
+def test_h1a4x_excludes_device_rejected_scene_selectors(model):
+    profile = get_profile(model)
+    catalogue = SCENE_ENTRIES[model]
     rejected = {entry.name: entry for entry in catalogue if entry.code in {42, 43}}
 
     assert set(rejected) == {"White Light", "Illumination"}
@@ -207,7 +208,7 @@ def test_h1a42_excludes_owner_rejected_scene_selectors():
     assert sum(scene_supported(entry, profile) for entry in catalogue) == 159
 
     selectors = effect_selector_entries(
-        "H1A42",
+        model,
         frozenset({EFFECT_CATEGORY_SCENES}),
         (),
         prefix_effect_names=False,
@@ -218,9 +219,9 @@ def test_h1a42_excludes_owner_rejected_scene_selectors():
 
     for entry in rejected.values():
         with pytest.raises(ValueError, match="not supported"):
-            build_native_scene_packets("H1A42", entry, profile=profile)
+            build_native_scene_packets(model, entry, profile=profile)
         with pytest.raises(ValueError, match="confirmed revision"):
-            require_profile_packet(build_scene_activation("H1A42", entry.code), profile)
+            require_profile_packet(build_scene_activation(model, entry.code), profile)
 
 
 def test_h6179_scene_catalogue_uses_unique_one_byte_selectors() -> None:

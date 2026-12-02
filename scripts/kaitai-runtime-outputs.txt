@@ -172,6 +172,7 @@ h66a0_music_write.py
 h1a42_music_parameters.py
 h1a42_music_write.py
 h1a42_status_reply.py
+h1a43_status_reply.py
 h61f5_music_parameters.py
 h61f5_music_write.py
 h61f5_status_reply.py

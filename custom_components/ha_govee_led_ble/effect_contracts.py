@@ -1037,6 +1037,40 @@ RELEASE_CAPABILITY_CONTRACT: Final = (
         _S.COORDINATOR_WRITER,
         _V.SELECTION_ONLY,
     ),
+    *(
+        _capability(
+            "H1A43",
+            workflow,
+            label,
+            kind,
+            _R.HOME_ASSISTANT_CONTROL,
+            _S.A3_EFFECT_UPLOAD,
+            _V.UNVERIFIED,
+        )
+        for workflow, label, kind in (
+            (_W.PAINTED, "Graffiti", PAINTED_EFFECT_CONTENT_KIND),
+            (_W.SINGLE, "Basic", SINGLE_EFFECT_CONTENT_KIND),
+            (_W.MULTI, "Mixed", MULTI_EFFECT_CONTENT_KIND),
+        )
+    ),
+    _capability(
+        "H1A43",
+        _W.NATIVE_SCENES,
+        "Scenes",
+        "scene_builtin",
+        _R.STUDIO_SCENE_APPLY,
+        _S.NATIVE_EFFECT_SELECTION,
+        _V.SELECTION_ONLY,
+    ),
+    _capability(
+        "H1A43",
+        _W.NATIVE_MUSIC,
+        "Music",
+        "music_profile",
+        _R.HOME_ASSISTANT_CONTROL,
+        _S.COORDINATOR_WRITER,
+        _V.SELECTION_ONLY,
+    ),
     _capability(
         "H1A42",
         _W.ADVANCED,

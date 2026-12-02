@@ -36,7 +36,7 @@ def _h6179_status(domain: int, body: bytes) -> bytes:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("model", "capacity"), [("H1A42", 12), ("H1AB2", 50)])
+@pytest.mark.parametrize(("model", "capacity"), [("H1A42", 12), ("H1A43", 20), ("H1AB2", 50)])
 async def test_installed_ic_count_rejects_over_capacity_before_mutation(hass, model, capacity):
     coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", model, configuration_url=None)
     coordinator._client = MagicMock(is_connected=True)
@@ -161,6 +161,37 @@ def test_h1a42_exact_status_root_covers_declared_reads_and_wide_kelvin():
     assert [len(page.segments) for page in pages] == [4, 1]
     assert build_color_temp(1000, "H1A42")[7:9] == (1000).to_bytes(2, "big")
     assert build_color_temp(10000, "H1A42")[7:9] == (10000).to_bytes(2, "big")
+
+
+def test_h1a43_exact_status_root_decodes_fifteen_segments_from_captured_frames():
+    from custom_components.ha_govee_led_ble.light_commands import build_color_temp
+
+    page = "64fb00ff" * 4
+    frames = (
+        _h6179_status(1, b"\x01"),
+        _h6179_status(4, b"\x64"),
+        _h6179_status(5, H("15")),
+        _h6179_status(6, b"1.01.07\0"),
+        _h6179_status(7, b"\x033.08.01\0"),
+        _h6179_status(0x20, b"1.07.00\0"),
+        _h6179_status(0x21, b"1.01.14\0"),
+        _h6179_status(0x40, H("00140f")),
+        _h6179_status(0xA5, H("01" + page)),
+        _h6179_status(0xA5, H("02" + page)),
+        _h6179_status(0xA5, H("03" + page)),
+        _h6179_status(0xA5, H("04" + "64fb00ff" * 3 + "00000000")),
+    )
+    decoded = [decode_status_frame_result(frame, "H1A43") for frame in frames]
+    assert all(result.parser == "h1a43_status_reply" and result.rejection is None for result in decoded)
+    assert {result.parsed.domain for result in decoded} == MODEL_PROFILES["H1A43"].read_domains
+    assert decoded[3].parsed.generated.body.text == "1.01.07"
+    assert decoded[4].parsed.generated.body.text == "3.08.01"
+    assert decoded[7].parsed.generated.body.count == MODEL_PROFILES["H1A43"].physical_ic_count == 20
+    pages = [result.parsed.generated.body for result in decoded[8:]]
+    assert [len(page.segments) for page in pages] == [4, 4, 4, 3]
+    assert MODEL_PROFILES["H1A43"].segment_count == 15
+    assert build_color_temp(1000, "H1A43")[7:9] == (1000).to_bytes(2, "big")
+    assert build_color_temp(10000, "H1A43")[7:9] == (10000).to_bytes(2, "big")
 
 
 @pytest.mark.parametrize("update", ["advertisement", "resolution", "same-cohort-count", "disconnect-advertisement"])

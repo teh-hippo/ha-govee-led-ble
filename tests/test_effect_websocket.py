@@ -388,6 +388,7 @@ async def test_authenticated_users_can_read_contracts(
         "H6053",
         "H605C",
         "H1A42",
+        "H1A43",
         "H1AB2",
         "H600A",
         "H6022",
