@@ -104,10 +104,11 @@ test("target catalogue limits reject inverted ranges and wire overflows", () => 
 });
 
 test("structural nine-colour imports and future catalogues do not widen shipped permission", () => {
-  const payload = structuredClone(backendContracts.responses.custom_catalogue);
-  const future = { ...structuredClone(payload.models.H6199), sku: "H9909", templates: [],
-    limits: { ...payload.models.H6199.limits, palette_max: 9 } };
-  const decoded = decodeCatalogue({ ...payload, models: { ...payload.models, H9909: future } });
+  const payload = backendContracts.responses.custom_catalogue;
+  const { H6179, H617A, H617E, H6199 } = payload.models;
+  const future = { ...H6199, sku: "H9909", templates: [],
+    limits: { ...H6199.limits, palette_max: 9 } };
+  const decoded = decodeCatalogue({ ...payload, models: { H6179, H617A, H617E, H6199, H9909: future } });
   const raw = { kind: "palette_diy", model: "H6199", family: 0, variant: 0, speed: 50,
     palette: Array.from({ length: 9 }, () => [1, 2, 3]) };
   const imported = decodeEffectContent(raw);
