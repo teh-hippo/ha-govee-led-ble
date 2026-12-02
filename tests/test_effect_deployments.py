@@ -512,6 +512,21 @@ def test_prior_state_legacy_missing_fields_stay_unknown():
     assert prior.panel_enabled is prior.ring_enabled is None
     assert not {"music_body", "segment_colors", "segment_brightness"} & prior.to_dict().keys()
     assert prior.brightness_pct_known is None and "brightness_pct_known" not in prior.to_dict()
+    assert prior.video_sound_effects_softness is None
+    assert "video_sound_effects_softness" not in prior.to_dict()
+
+
+@pytest.mark.parametrize("softness", [0, 100])
+def test_prior_state_preserves_bounded_video_softness(softness):
+    prior = PriorControlState(
+        mode="video",
+        is_on=True,
+        brightness_pct=50,
+        rgb_color=(1, 2, 3),
+        video_sound_effects_softness=softness,
+    )
+
+    assert PriorControlState.from_dict(prior.to_dict()).video_sound_effects_softness == softness
 
 
 def test_prior_state_preserves_unknown_brightness_authority():

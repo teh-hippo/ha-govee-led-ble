@@ -16,9 +16,9 @@ from .effect_domain import (
     MusicProfile,
     Origin,
     SourceKind,
-    effect_content_from_dict,
     effect_content_hash,
     effect_content_to_dict,
+    migrate_persisted_effect_content,
     resolve_normalised_content_hash,
 )
 from .effect_identity import migrate_legacy_workspace_effect_signature
@@ -119,7 +119,7 @@ class ActiveEffectWorkspace:
                 optional_persisted_string(origin_raw, "source_id"),
             )
             confidence = ObservationConfidence(required_persisted_string(raw, "confidence"))
-            content = effect_content_from_dict(content_raw)
+            content, migrated = migrate_persisted_effect_content(content_raw)
         except ValueError as exc:
             raise EffectStorageError("active workspace is invalid") from exc
         signature = required_persisted_string(raw, "observable_signature")
@@ -145,7 +145,7 @@ class ActiveEffectWorkspace:
         content_hash = resolve_normalised_content_hash(
             content, content_raw, required_persisted_string(raw, "content_hash")
         )
-        if content_hash != value.content_hash:
+        if not migrated and content_hash != value.content_hash:
             raise EffectStorageError("active-workspace content hash does not match content")
         return value
 

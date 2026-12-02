@@ -336,6 +336,7 @@ class VideoProfile:
     white_balance_position: int | None
     relative_brightness: RelativeBrightness | None
     blank_screen: bool | None
+    blank_screen_duration_seconds: int | None = None
     white_balance_value: int | None = None
     black_border: bool | None = None
     hdr_enabled: bool | None = None
@@ -472,6 +473,17 @@ class VideoProfile:
                     raise EffectValidationError("relative brightness must match the model topology")
         if self.blank_screen is not None:
             _validate_bool(self.blank_screen, "blank_screen")
+        if self.blank_screen_duration_seconds is not None:
+            if profile.blank_screen_representation != "hdmi":
+                raise EffectValidationError("blank_screen_duration_seconds requires HDMI blank-screen policy")
+            if self.blank_screen is None:
+                raise EffectValidationError("blank-screen duration requires the toggle")
+            _validate_range(
+                self.blank_screen_duration_seconds,
+                "blank_screen_duration_seconds",
+                minimum=profile.blank_screen_duration_min,
+                maximum=profile.blank_screen_duration_max,
+            )
         if self.black_border is not None:
             _validate_bool(self.black_border, "black_border")
         if (self.hdr_enabled is None) != (self.hdr_contrast is None):
@@ -491,6 +503,8 @@ class VideoProfile:
             self.blank_screen_same_tone_duration_seconds,
         )
         if any(value is not None for value in policy):
+            if profile.blank_screen_representation != "camera":
+                raise EffectValidationError("camera blank-screen policy is not supported for this model")
             if self.blank_screen is None or any(value is None for value in policy):
                 raise EffectValidationError("blank-screen policy requires the toggle, detection and both durations")
             assert policy[0] is not None
@@ -774,6 +788,25 @@ def effect_content_to_dict(content: EffectContent) -> dict[str, JsonValue]:
 
 def effect_content_from_dict(raw: Mapping[str, Any]) -> EffectContent:
     return _content_from_dict(raw)
+
+
+def migrate_persisted_effect_content(raw: Mapping[str, Any]) -> tuple[EffectContent, bool]:
+    model = raw.get("model")
+    profile = MODEL_PROFILES.get(model) if isinstance(model, str) else None
+    legacy_camera_fields = {
+        "blank_screen_detection",
+        "blank_screen_low_brightness_duration_seconds",
+        "blank_screen_same_tone_duration_seconds",
+    }
+    if (
+        raw.get("kind") == "video_profile"
+        and profile is not None
+        and profile.blank_screen_representation == "hdmi"
+        and legacy_camera_fields & raw.keys()
+    ):
+        migrated = {key: value for key, value in raw.items() if key not in legacy_camera_fields}
+        return _content_from_dict(migrated), True
+    return _content_from_dict(raw), False
 
 
 @dataclass(frozen=True, slots=True)
@@ -1073,6 +1106,11 @@ def _content_to_dict(content: EffectContent) -> dict[str, JsonValue]:
             ),
             "blank_screen": content.blank_screen,
             **(
+                {"blank_screen_duration_seconds": content.blank_screen_duration_seconds}
+                if content.blank_screen_duration_seconds is not None
+                else {}
+            ),
+            **(
                 {"whole_relative_brightness": content.whole_relative_brightness}
                 if content.whole_relative_brightness is not None
                 else {}
@@ -1248,6 +1286,7 @@ def _content_from_dict(raw: Mapping[str, Any]) -> EffectContent:
             relative_brightness=_optional_relative_brightness(raw, "relative_brightness"),
             whole_relative_brightness=_optional_int(raw, "whole_relative_brightness"),
             blank_screen=_optional_bool(raw, "blank_screen"),
+            blank_screen_duration_seconds=_optional_int(raw, "blank_screen_duration_seconds"),
             black_border=_optional_bool(raw, "black_border"),
             hdr_enabled=_optional_bool(raw, "hdr_enabled"),
             hdr_contrast=_optional_int(raw, "hdr_contrast"),

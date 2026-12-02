@@ -122,6 +122,11 @@ def _known_static_baseline(coordinator) -> PriorControlState:
         segment_colors=((10, 20, 30),) * count if count else None,
         segment_brightness=(100,) * count if count else None,
         segment_kelvin=(0,) * count if count else None,
+        video_sound_effects_softness=(
+            min(100, coordinator.profile.video_softness_max)
+            if coordinator.profile.supports_video_sound_effects
+            else None
+        ),
     )
 
 
@@ -3203,7 +3208,10 @@ async def test_h8604_live_cancel_restores_policy_when_toggle_unchanged(hass, mon
     coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H8604", configuration_url="test")
     coordinator.pact_type, coordinator.pact_code = 1, 1
     coordinator._resolve_device_profile()
-    coordinator._notify_callback(None, bytearray(frame("aaa90a0600020a007800")))
+    coordinator.subordinate_20_version = "1.00.00"
+    coordinator.subordinate_21_version = "1.00.00"
+    coordinator._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
+    coordinator._notify_callback(None, bytearray(frame("aaa90c03007800")))
     coordinator.is_on = True
     monkeypatch.setattr(
         coordinator, "async_prepare_static_baseline", AsyncMock(return_value=_known_static_baseline(coordinator))
@@ -3227,7 +3235,7 @@ async def test_h8604_live_cancel_restores_policy_when_toggle_unchanged(hass, mon
         nonlocal queries
         if packet == build_blank_screen_query("H8604"):
             queries += 1
-            coordinator._notify_callback(None, bytearray(frame("aaa90a0600020a007800")))
+            coordinator._notify_callback(None, bytearray(frame("aaa90c03007800")))
 
     client.write_gatt_char.side_effect = transmit
     manager, _cache = await _manager(hass, monkeypatch, coordinator)
@@ -3245,9 +3253,7 @@ async def test_h8604_live_cancel_restores_policy_when_toggle_unchanged(hass, mon
             None,
             None,
             False,
-            blank_screen_detection=1,
-            blank_screen_low_brightness_duration_seconds=300,
-            blank_screen_same_tone_duration_seconds=600,
+            blank_screen_duration_seconds=300,
         ),
     )
     try:
@@ -3268,19 +3274,11 @@ async def test_h8604_live_cancel_restores_policy_when_toggle_unchanged(hass, mon
         assert "blank_screen_policy" in (
             coordinator.async_restore_effect_control_state.await_args.args[0].video_restore_controls or ()
         )
-        assert (
-            coordinator.async_restore_effect_control_state.await_args.args[0].blank_screen_detection,
-            coordinator.async_restore_effect_control_state.await_args.args[
-                0
-            ].blank_screen_low_brightness_duration_seconds,
-            coordinator.async_restore_effect_control_state.await_args.args[0].blank_screen_same_tone_duration_seconds,
-        ) == (2, 10, 120)
+        assert coordinator.async_restore_effect_control_state.await_args.args[0].blank_screen_duration_seconds == 120
         writes = [call.args[1] for call in client.write_gatt_char.await_args_list]
-        assert build_blank_screen(False, "H8604", 1, 300, 600) in writes
-        assert build_blank_screen(False, "H8604", 2, 10, 120) in writes
-        assert coordinator.blank_screen_detection == 2
-        assert coordinator.blank_screen_low_brightness_duration_seconds == 10
-        assert coordinator.blank_screen_same_tone_duration_seconds == 120
+        assert build_blank_screen(False, "H8604", duration_seconds=300) in writes
+        assert build_blank_screen(False, "H8604", duration_seconds=120) in writes
+        assert coordinator.blank_screen_duration_seconds == 120
         assert queries >= 1
     finally:
         await manager.async_shutdown()
@@ -3290,6 +3288,9 @@ async def test_h8604_live_deferred_hdmi_contradiction_updates_verification(hass,
     coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H8604", configuration_url="test")
     coordinator.pact_type, coordinator.pact_code = 2, 1
     coordinator._resolve_device_profile()
+    coordinator.subordinate_20_version = "1.00.00"
+    coordinator.subordinate_21_version = "1.00.00"
+    coordinator._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
     coordinator.is_on = True
     monkeypatch.setattr(
         coordinator, "async_prepare_static_baseline", AsyncMock(return_value=_known_static_baseline(coordinator))

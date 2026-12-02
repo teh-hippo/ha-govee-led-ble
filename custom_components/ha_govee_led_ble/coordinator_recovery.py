@@ -24,7 +24,13 @@ from .const import (
 from .control_arbiter import ControlIntent, async_control_intent
 from .coordinator_base import _CoordinatorBase
 from .coordinator_modes import ModeTransitionPurpose
-from .coordinator_refresh import STATE_QUERY_TIMEOUT, STATIC_RECOVERY_SETTINGS, RefreshRequest
+from .coordinator_refresh import (
+    STATE_QUERY_TIMEOUT,
+    STATIC_RECOVERY_SETTINGS,
+    RefreshRequest,
+    blank_screen_policy_fields,
+    blank_screen_policy_from_state,
+)
 from .coordinator_sources import (
     PreparedSourceValue,
     async_restore_source_flags,
@@ -72,9 +78,11 @@ from .native_profile_controls import (
     apply_hdr_contrast,
     apply_relative_brightness,
     apply_video_color_calibration,
+    apply_video_saturation,
     apply_video_sensitivity,
     apply_white_balance,
     apply_whole_relative_brightness,
+    async_require_video_controls,
 )
 from .scenes import (
     MODEL_SCENES,
@@ -84,8 +92,10 @@ from .scenes import (
     scene_supported,
 )
 from .video_applicability import (
+    VideoSaturationRoute,
     video_control_states,
     video_identity_fields,
+    video_saturation_route,
 )
 
 if TYPE_CHECKING:
@@ -1167,6 +1177,7 @@ class _RecoveryMixin(_CoordinatorBase):
             blank_screen_detection=self.blank_screen_detection,
             blank_screen_low_brightness_duration_seconds=self.blank_screen_low_brightness_duration_seconds,
             blank_screen_same_tone_duration_seconds=self.blank_screen_same_tone_duration_seconds,
+            blank_screen_duration_seconds=self.blank_screen_duration_seconds,
         )
 
     def preview_recovery_target_available(self, state: PriorControlState) -> bool:
@@ -1601,6 +1612,9 @@ class _RecoveryMixin(_CoordinatorBase):
 
     async def _restore_video_controls(self, state: PriorControlState) -> tuple[set[str], bool]:
         """Re-apply captured video controls; return the permitted controls and whether recovery is complete."""
+        restore_saturation = state.video_restore_controls is None or "saturation" in state.video_restore_controls
+        if restore_saturation and video_saturation_route(self.profile, self) is VideoSaturationRoute.UNKNOWN:
+            await async_require_video_controls(self._as_coordinator, ("saturation",))
         states = video_control_states(self.profile, self)
         restore_policy = (
             state.video_restore_controls is not None and "blank_screen_policy" in state.video_restore_controls
@@ -1650,12 +1664,7 @@ class _RecoveryMixin(_CoordinatorBase):
                 ("inline_relative_brightness", ("video_parameters",)),
                 (
                     "blank_screen",
-                    (
-                        "blank_screen",
-                        "blank_screen_detection",
-                        "blank_screen_low_brightness_duration_seconds",
-                        "blank_screen_same_tone_duration_seconds",
-                    )
+                    ("blank_screen", *blank_screen_policy_fields(self.profile))
                     if restore_policy
                     else ("blank_screen",),
                 ),
@@ -1691,6 +1700,15 @@ class _RecoveryMixin(_CoordinatorBase):
             )
         ):
             needed.add("color_calibration")
+        restore_register_saturation = (
+            state.mode != "video"
+            and video_saturation_route(self.profile, self) is VideoSaturationRoute.REGISTER
+            and (state.video_restore_controls is None or "saturation" in state.video_restore_controls)
+        )
+        if restore_register_saturation and (
+            self.video_saturation != state.video_saturation or not self.source_field_fresh("video_saturation")
+        ):
+            needed.add("saturation")
         complete = not (needed - permitted)
         if self.profile.video_embeds_relative_brightness and (
             state.video_restore_controls is None or "inline_relative_brightness" in state.video_restore_controls
@@ -1735,14 +1753,7 @@ class _RecoveryMixin(_CoordinatorBase):
             restore_policy
             and state.blank_screen is not None
             and (state.video_restore_controls is None or "blank_screen" in state.video_restore_controls)
-            and any(
-                value is None
-                for value in (
-                    state.blank_screen_detection,
-                    state.blank_screen_low_brightness_duration_seconds,
-                    state.blank_screen_same_tone_duration_seconds,
-                )
-            )
+            and blank_screen_policy_from_state(self.profile, state) is None
         ):
             complete = False
         if (
@@ -1795,24 +1806,18 @@ class _RecoveryMixin(_CoordinatorBase):
                 await apply_hdmi_box_light(self._as_coordinator, cast(tuple[bool, int, bool, int], values))
         if "color_calibration" in permitted & needed and calibration is not None:
             await apply_video_color_calibration(self._as_coordinator, calibration)
+        if "saturation" in permitted & needed and state.video_saturation is not None:
+            await apply_video_saturation(self._as_coordinator, state.video_saturation)
         if "blank_screen" in permitted & needed and state.blank_screen is not None:
             if not restore_policy:
                 await apply_blank_screen(self._as_coordinator, state.blank_screen)
-            elif (
-                state.blank_screen_detection is None
-                or state.blank_screen_low_brightness_duration_seconds is None
-                or state.blank_screen_same_tone_duration_seconds is None
-            ):
+            elif (policy := blank_screen_policy_from_state(self.profile, state)) is None:
                 complete = False
             else:
                 await apply_blank_screen(
                     self._as_coordinator,
                     state.blank_screen,
-                    policy=(
-                        state.blank_screen_detection,
-                        state.blank_screen_low_brightness_duration_seconds,
-                        state.blank_screen_same_tone_duration_seconds,
-                    ),
+                    policy=policy,
                     write_guard=check_policy,
                 )
         if "black_border" in permitted & needed and state.black_border is not None:
