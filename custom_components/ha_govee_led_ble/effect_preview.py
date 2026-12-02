@@ -1902,6 +1902,8 @@ class EffectPreviewManager:
         request: _PreviewRequest,
         coordinator: Any,
         controls: frozenset[str],
+        *,
+        include_mode_fields: bool,
     ) -> PriorControlState:
         if not controls:
             state = coordinator.capture_effect_control_state()
@@ -1920,7 +1922,8 @@ class EffectPreviewManager:
             mode_fields.update(("video_sound_effects", "video_sound_effects_softness"))
         if "saturation" in controls:
             if route is VideoSaturationRoute.REGISTER:
-                mode_fields.add("video_mode_saturation_byte")
+                if include_mode_fields:
+                    mode_fields.add("video_mode_saturation_byte")
                 display_settings.add("saturation")
             elif route is VideoSaturationRoute.MODE:
                 mode_fields.add("video_saturation")
@@ -2027,7 +2030,12 @@ class EffectPreviewManager:
             previous_controls = set(requalified.state.video_restore_controls or ())
             new_controls = touched - previous_controls
             if new_controls:
-                fresh = await self._async_capture_live_video_recovery(request, coordinator, frozenset(new_controls))
+                fresh = await self._async_capture_live_video_recovery(
+                    request,
+                    coordinator,
+                    frozenset(new_controls),
+                    include_mode_fields=requalified.state.mode == "video",
+                )
                 updates = _live_video_recovery_updates(
                     requalified.state,
                     fresh,
@@ -2094,7 +2102,12 @@ class EffectPreviewManager:
                     state,
                     self._live_video_restore_controls(request, compiled),
                 )
-                fresh = await self._async_capture_live_video_recovery(request, coordinator, touched)
+                fresh = await self._async_capture_live_video_recovery(
+                    request,
+                    coordinator,
+                    touched,
+                    include_mode_fields=state.mode == "video",
+                )
                 updates = _live_video_recovery_updates(state, fresh, set(), set(touched))
                 if "saturation" in touched:
                     updates["video_saturation"] = fresh.video_saturation
