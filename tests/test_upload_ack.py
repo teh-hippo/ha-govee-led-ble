@@ -719,6 +719,55 @@ async def test_h6053_upload_reaches_activation_without_unreported_ack(selection_
     assert c._upload_ack is None
 
 
+@pytest.mark.parametrize("connected", [("H6053", 1), "H6053"], indirect=True)
+async def test_h6053_effect_uploads_pace_frames_before_activation(selection_ready, monkeypatch):
+    c, client = selection_ready
+    c.is_on = True
+    assert c.profile.packet_write_delay == 0.1
+    events: list[tuple[str, object]] = []
+    real_sleep = asyncio.sleep
+
+    async def record_sleep(delay):
+        events.append(("sleep", delay))
+        await real_sleep(0)
+
+    async def record_write(_uuid, packet, **_kwargs):
+        events.append(("write", packet))
+
+    monkeypatch.setattr(coordinator_module.asyncio, "sleep", record_sleep)
+    client.write_gatt_char.side_effect = record_write
+
+    scene = next(entry for entry in SCENE_ENTRIES["H6053"] if entry.name == "Action")
+    compiled = compile_application(
+        LibraryItem.new("Action", BuiltinScene(CatalogueRef("H6053", scene.scene_id, scene.effect_id))),
+        "H6053",
+        profile=c.profile,
+    )
+    assert len(compiled.upload_packets) == 9
+    await c.async_write_effect_sequence(compiled.packets, intent=ControlIntent.APPLY)
+    assert [payload for kind, payload in events if kind == "write"] == list(compiled.packets)
+    assert [payload for kind, payload in events if kind == "sleep"] == [0.1] * (len(compiled.packets) - 1)
+    assert [kind for kind, _ in events] == ["write", *(["sleep", "write"] * (len(compiled.packets) - 1))]
+
+    if c.pact_type == 1:
+        events.clear()
+        diy = compile_application(
+            LibraryItem.new("DIY", SingleEffect(0, 0, 50, ((1, 2, 3),))),
+            "H6053",
+            diy_code=37,
+            profile=c.profile,
+        )
+        assert diy.upload_transport == "a1_02"
+        await c.async_write_effect_sequence(
+            diy.upload_packets,
+            intent=ControlIntent.APPLY,
+            final_packet=diy.activation_packet,
+        )
+        assert [payload for kind, payload in events if kind == "write"] == list(diy.packets)
+        assert [payload for kind, payload in events if kind == "sleep"] == [0.1] * (len(diy.packets) - 1)
+        assert [kind for kind, _ in events] == ["write", *(["sleep", "write"] * (len(diy.packets) - 1))]
+
+
 @pytest.mark.parametrize("connected", [("H6053", 1)], indirect=True)
 async def test_h6053_a1_upload_timeout_does_not_replay_or_activate(selection_ready, monkeypatch):
     c, client = selection_ready
