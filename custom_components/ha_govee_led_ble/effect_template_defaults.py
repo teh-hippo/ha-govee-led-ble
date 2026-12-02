@@ -17,6 +17,7 @@ from .effect_domain import (
     effect_content_from_dict,
     effect_content_hash,
     effect_content_to_dict,
+    resolve_normalised_content_hash,
 )
 from .effect_limits import (
     MAX_DEVICE_CACHE_ENTRIES,
@@ -34,6 +35,7 @@ from .effect_persistence_validation import (
     required_persisted_string,
 )
 from .effect_store import DeviceDefaultsRepository, HomeAssistantVersionedDocumentStore, VersionedDocumentStore
+from .music_protocol import canonical_music_template_id
 
 TEMPLATE_DEFAULT_STORE_VERSION: Final = 1
 TEMPLATE_DEFAULT_STORE_MINOR_VERSION: Final = 0
@@ -87,17 +89,23 @@ class CatalogueTemplateDefault:
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> CatalogueTemplateDefault:
+        content_raw = as_persisted_mapping(raw.get("content"), "template-default content")
         try:
-            content = effect_content_from_dict(as_persisted_mapping(raw.get("content"), "template-default content"))
+            content = effect_content_from_dict(content_raw)
         except EffectValidationError as exc:
             raise EffectStorageError(f"template-default content is invalid: {exc}") from exc
+        model = required_persisted_string(raw, "model")
+        template_id = canonical_music_template_id(model, required_persisted_string(raw, "template_id"))
+        content_hash = resolve_normalised_content_hash(
+            content, content_raw, required_persisted_string(raw, "content_hash")
+        )
         return cls(
             config_entry_id=required_persisted_string(raw, "config_entry_id"),
-            model=required_persisted_string(raw, "model"),
-            template_id=required_persisted_string(raw, "template_id"),
+            model=model,
+            template_id=template_id,
             updated_at=required_persisted_string(raw, "updated_at"),
             content=content,
-            content_hash=required_persisted_string(raw, "content_hash"),
+            content_hash=content_hash,
         )
 
 
@@ -115,6 +123,17 @@ class CatalogueTemplateDefaultRepository(DeviceDefaultsRepository[CatalogueTempl
             ]
             | None
         ) = None
+
+    async def async_load(self) -> tuple[CatalogueTemplateDefault, ...]:
+        async with self._lock:
+            stored = await self._store.async_load()
+            data = {"devices": {}} if stored is None else stored
+            values = self._validate(data)
+            normalised: dict[str, dict[str, Any]] = {}
+            for value in values:
+                normalised.setdefault(value.config_entry_id, {})[value.template_id] = value.to_dict()
+            self._replace_data({"devices": normalised})
+            return values
 
     def get(self, config_entry_id: str, template_id: str) -> CatalogueTemplateDefault | None:
         data = self._require_loaded()
@@ -205,10 +224,17 @@ def _validate_store(data: object) -> tuple[CatalogueTemplateDefault, ...]:
                 f"template-default store must not exceed {MAX_TEMPLATE_DEFAULTS_PER_DEVICE} templates per device"
             )
         models: set[str] = set()
+        seen_template_ids: set[str] = set()
         for template_id, raw in records.items():
             value = CatalogueTemplateDefault.from_dict(as_persisted_mapping(raw, f"template default {template_id}"))
-            if value.config_entry_id != config_entry_id or value.template_id != template_id:
+            if (
+                value.config_entry_id != config_entry_id
+                or canonical_music_template_id(value.model, template_id) != value.template_id
+            ):
                 raise EffectStorageError(f"template default {template_id} has mismatched identity")
+            if value.template_id in seen_template_ids:
+                raise EffectStorageError(f"template default {value.template_id} is duplicated")
+            seen_template_ids.add(value.template_id)
             models.add(value.model)
             values.append(value)
         if len(models) > 1:

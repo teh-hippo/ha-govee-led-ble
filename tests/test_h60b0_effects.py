@@ -255,12 +255,12 @@ def test_combined_music_has_independently_bounded_source_parameters(monkeypatch)
 
     profile = replace(
         device_profile("H60B0", 1, 1),
-        music_modes=("spectrum", "hopping", "flow", "firefly", "bloom", "rhythm", "shiny", "combined"),
+        music_modes=("stippling", "hopping", "flowing_light", "luminous", "bloom", "rhythm", "shiny", "combined"),
         music_variants=H60B0_MUSIC_VARIANTS,
     )
     zones = (
         MusicZone("side", "bloom", palette=((1, 2, 3), (4, 5, 6)), calm=True),
-        MusicZone("ripple", "spectrum", palette=((7, 8, 9),)),
+        MusicZone("ripple", "stippling", palette=((7, 8, 9),)),
     )
     serialise = Mock(wraps=h60b0_effects.serialize_native_body)
     monkeypatch.setattr(h60b0_effects, "serialize_native_body", serialise)
@@ -271,8 +271,49 @@ def test_combined_music_has_independently_bounded_source_parameters(monkeypatch)
     assert restored[0].calm is True
     assert encode_h60b0_music_zones(profile, restored) == encoded
     with pytest.raises(ValueError, match="eligible"):
-        encode_h60b0_music_zones(profile, (zones[0], replace(zones[1], mode="flow")))
+        encode_h60b0_music_zones(profile, (zones[0], replace(zones[1], mode="flowing_light")))
     variant = next(variant for variant in H60B0_MUSIC_VARIANTS if variant.mode_code == 130)
     parsed = parse_music_parameters(variant, variant.template)
     assert int(parsed.body.side.mode) == 48
     assert int(parsed.body.ripple.mode) == 131
+
+
+def test_h60b0_legacy_music_slugs_normalise_for_top_level_and_combined_zones():
+    from custom_components.ha_govee_led_ble.effect_compiler import compile_music_profile
+    from custom_components.ha_govee_led_ble.effect_domain import LibraryItem, effect_content_from_dict
+
+    profile = device_profile("H60B0", 1, 1)
+    for legacy, canonical in (("spectrum", "stippling"), ("flow", "flowing_light"), ("firefly", "luminous")):
+        content = effect_content_from_dict(
+            {
+                "kind": "music_profile",
+                "model": "H60B0",
+                "mode": legacy,
+                "sensitivity": 55,
+                "colour": None,
+                "calm": None,
+                "parameters": {},
+            }
+        )
+        assert content.mode == canonical
+        compiled = compile_music_profile(LibraryItem.new("Legacy", content), "H60B0", profile=profile)
+        assert compiled.packets
+
+    zoned = effect_content_from_dict(
+        {
+            "kind": "music_profile",
+            "model": "H60B0",
+            "mode": "combined",
+            "sensitivity": 60,
+            "colour": None,
+            "calm": None,
+            "parameters": {},
+            "zones": [
+                {"id": "side", "mode": "flow", "parameters": {}},
+                {"id": "ripple", "mode": "spectrum", "parameters": {}},
+            ],
+        }
+    )
+    assert tuple(zone.mode for zone in zoned.zones) == ("flowing_light", "stippling")
+    compiled = compile_music_profile(LibraryItem.new("Legacy Combined", zoned), "H60B0", profile=profile)
+    assert compiled.packets

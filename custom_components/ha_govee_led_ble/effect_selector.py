@@ -27,6 +27,7 @@ from .const import (
 from .effect_compiler import CompatibilityState, compatibility
 from .effect_content_ids import TYPED_DIY_CONTENT_KINDS
 from .effect_domain import EffectValidationError, LayeredEffect, LibraryItem, effect_content_to_dict
+from .music_protocol import LEGACY_MUSIC_MODE_SLUGS
 from .scenes import MODEL_SCENE_LABELS, MODEL_SCENES, scene_aliases, scene_supported
 
 EFFECT_OFF = "off"
@@ -311,13 +312,23 @@ def _selector_candidates(
             if video_modes is None or mode in video_modes
         )
     if EFFECT_CATEGORY_REACTIVE in native:
+        occupied_labels = frozenset(
+            normalise_effect_name(label)
+            for label in (
+                *(candidate.base_label for candidate in candidates),
+                *(slug.replace("_", " ").title() for slug in profile.music_modes),
+            )
+        )
         candidates.extend(
             _SelectorCandidate(
                 source="music",
                 category=EFFECT_CATEGORY_REACTIVE,
                 base_label=_native_base_label(f"Music: {slug.replace('_', ' ').title()}"),
                 value=slug,
-                aliases=(f"Music: {slug.replace('_', ' ').title()}",),
+                aliases=(
+                    f"Music: {slug.replace('_', ' ').title()}",
+                    *_legacy_music_selector_aliases(model, slug, occupied_labels),
+                ),
             )
             for slug in profile.music_modes
         )
@@ -342,6 +353,32 @@ def _selector_candidates(
         )
     )
     return tuple(candidates)
+
+
+def _legacy_music_selector_aliases(
+    model: str,
+    slug: str,
+    occupied_labels: frozenset[str],
+) -> tuple[str, ...]:
+    aliases: list[str] = []
+    for legacy, current in LEGACY_MUSIC_MODE_SLUGS.get(model, {}).items():
+        if current != slug:
+            continue
+        label = legacy.replace("_", " ").title()
+        aliases.extend(
+            (
+                f"Music: {label}",
+                f"{label} [Reactive]",
+                f"Reactive: {label}",
+            )
+        )
+        normalised_label = normalise_effect_name(label)
+        if normalised_label not in occupied_labels:
+            aliases.append(label)
+            normalised_slug = normalise_effect_name(legacy)
+            if normalised_slug != normalised_label and normalised_slug not in occupied_labels:
+                aliases.append(legacy)
+    return tuple(aliases)
 
 
 def _legacy_scene_selector_aliases(model: str, scene_key: str) -> tuple[str, ...]:

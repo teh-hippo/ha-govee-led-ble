@@ -135,12 +135,12 @@ def test_permanent_light_music_companions_keep_palette_direction_and_background(
 @pytest.mark.parametrize(
     "mode,code,calm,parameters,tail",
     [
-        ("spectrum", 131, None, {}, ""),
+        ("stippling", 131, None, {}, ""),
         ("rhythm", 75, False, {}, "00"),
         ("rhythm", 75, True, {}, "01"),
         ("hopping", 72, None, {"background": 0x123456, "relative_brightness": 100}, "12345664"),
-        ("energetic", 99, None, {}, ""),
-        ("firefly", 81, None, {}, ""),
+        ("colourful", 99, None, {}, ""),
+        ("luminous", 81, None, {}, ""),
         ("rolling", 73, None, {}, ""),
         ("bloom", 67, True, {}, "01"),
     ],
@@ -157,6 +157,50 @@ def test_three_head_music_companions_keep_exact_mode_and_tail(mode, code, calm, 
     selector = (bytes((0x33, 5, 0x13, code, 42))).ljust(19, b"\0")
     assert compiled.packets[-1] == selector + bytes([xor_checksum(selector)])
     assert expectations_from_packet(compiled.packets[-1], "H60B2")["music_mode"] == mode
+
+
+async def test_h60b2_music_param_edits_activate_while_sensitivity_only_sends_selector(hass):
+    from unittest.mock import AsyncMock
+
+    from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
+    from custom_components.ha_govee_led_ble.effect_domain import effect_content_from_dict
+    from custom_components.ha_govee_led_ble.music_commands import prepare_music_profile_writes
+    from custom_components.ha_govee_led_ble.music_semantics import music_variant
+
+    coord = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H60B2", configuration_url=None)
+    assert coord.profile.music_params_require_activation
+    coord.music_mode = "rhythm"
+    coord.music_sensitivity = 42
+    variant = music_variant(coord.profile, 75)
+    assert variant is not None
+    coord._music_body = ("rhythm", variant.template)
+    coord.async_write_music_sequence = AsyncMock()
+    await coord.async_apply_music_params(75, calm=True)
+    writes = coord.async_write_music_sequence.await_args.args[0]
+    packets = [packet for packet, _ in writes.writes]
+    assert packets[0][0] == 0xA3
+    assert packets[-1][:5] == bytes((0x33, 0x05, 0x13, 75, 42))
+
+    sensitivity_only = prepare_music_profile_writes(
+        "H60B2", "rhythm", 77, None, False, {}, profile=coord.profile, include_parameters=False
+    )
+    assert [packet[0] for packet, _ in sensitivity_only] == [0x33, 0x33]
+    assert sensitivity_only[-1][0][:5] == bytes((0x33, 0x05, 0x13, 75, 77))
+
+    for legacy, canonical in (("spectrum", "stippling"), ("energetic", "colourful"), ("firefly", "luminous")):
+        content = effect_content_from_dict(
+            {
+                "kind": "music_profile",
+                "model": "H60B2",
+                "mode": legacy,
+                "sensitivity": 42,
+                "colour": None,
+                "calm": None,
+                "parameters": {},
+            }
+        )
+        assert content.mode == canonical
+        assert compile_music_profile(LibraryItem.new("Legacy", content), "H60B2").packets
 
 
 @pytest.mark.parametrize("mode", ["energetic", "rhythm", "impact", "spray"])

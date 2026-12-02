@@ -1045,7 +1045,7 @@ async def test_music_captures_sources_at_its_physical_mode_transition(source_wir
             )
 
     coordinator._client.write_gatt_char.side_effect = with_music_ack
-    await coordinator.async_select_music_slug("spectrum")
+    await coordinator.async_select_music_slug("stippling")
     assert coordinator._pre_mode_snapshot == before
     assert coordinator.color_mode is ParsedMode.MUSIC
     state["top"], state["colours"] = 0, [(255, 0, 0)] * 9

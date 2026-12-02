@@ -397,7 +397,12 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
                 return ColorMode.COLOR_TEMP
             if coordinator.color_temp_kelvin is not None and coordinator.color_temp_kelvin_source != "initial":
                 return ColorMode.COLOR_TEMP
-            if coordinator.rgb_color_source != "initial":
+            if (
+                coordinator.rgb_color_source != "initial"
+                or coordinator.color_temp_kelvin is None
+                and coordinator.color_temp_kelvin_source == "observed"
+                and coordinator.profile.static_readback_zero_kelvin_is_rgb
+            ):
                 return ColorMode.RGB
         if self._attr_color_mode in self.supported_color_modes:
             return self._attr_color_mode
@@ -1792,6 +1797,21 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
                     )
                     checkpoint()
                     with request.track("rgb_color"):
+                        leaving_kelvin = (
+                            coordinator._pending_kelvin_exit
+                            or coordinator.color_temp_kelvin is not None
+                            or any(intent is not None and intent > 0 for intent in coordinator.segment_kelvin)
+                        )
+                        verify_kelvin_exit = (
+                            leaving_kelvin
+                            and coordinator.profile.kelvin_readback_ignores_segment_rgb
+                            and coordinator.profile.static_readback_kelvin
+                            and coordinator.profile.static_readback_zero_kelvin_is_rgb
+                            and coordinator.profile.can_read(ReadDomain.SEGMENTS)
+                            and bool(coordinator.profile.read_domains & {ReadDomain.COLOUR_MODE, ReadDomain.MODE})
+                        )
+                        if verify_kelvin_exit:
+                            coordinator._pending_kelvin_exit = True
                         self._attr_color_mode = ColorMode.RGB
                         await request.send(packet)
                         if coordinator.profile.static_readback_echoes_color:
@@ -1799,6 +1819,27 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
                                 expected_rgb_color=(r, g, b),
                                 retry_command=partial(request.send, packet),
                             )
+                        elif verify_kelvin_exit:
+                            mode_confirmed = (
+                                await coordinator.refresh_state(
+                                    RefreshRequest(
+                                        zero_kelvin=True,
+                                        query_native_settings=False,
+                                        query_segments=False,
+                                        required_domains=coordinator.profile.read_domains
+                                        & {ReadDomain.COLOUR_MODE, ReadDomain.MODE},
+                                    )
+                                )
+                                is True
+                            )
+                            segments_confirmed = await coordinator.async_refresh_segments()
+                            if (
+                                not mode_confirmed
+                                or not segments_confirmed
+                                or coordinator.segment_colors != [(r, g, b)] * coordinator.profile.segment_count
+                            ):
+                                raise RuntimeError(f"Failed to confirm static RGB for {coordinator.model}")
+                            coordinator._pending_kelvin_exit = False
                         elif coordinator.profile.rgb_verification_reads_segments and coordinator.profile.can_read(
                             ReadDomain.SEGMENTS
                         ):
@@ -1827,10 +1868,11 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
                     checkpoint()
                     with request.track("color_temp_kelvin"):
                         self._attr_color_mode = ColorMode.COLOR_TEMP
-                        if (
+                        if coordinator.profile.supports_segments and (
                             coordinator.profile.kelvin_verification_reads_colour_mode
                             and not coordinator.profile.static_readback_kelvin
-                            and coordinator.profile.supports_segments
+                            or coordinator.profile.kelvin_readback_ignores_segment_rgb
+                            and coordinator.profile.can_read(ReadDomain.SEGMENTS)
                         ):
                             await coordinator.async_set_segment_kelvin(
                                 packet,
@@ -1840,11 +1882,11 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
                             )
                         else:
                             await request.send(packet)
-                        if coordinator.profile.static_readback_kelvin:
-                            await self._refresh_with_retry(
-                                expected_color_temp_kelvin=kelvin,
-                                retry_command=partial(request.send, packet),
-                            )
+                            if coordinator.profile.static_readback_kelvin:
+                                await self._refresh_with_retry(
+                                    expected_color_temp_kelvin=kelvin,
+                                    retry_command=partial(request.send, packet),
+                                )
                 if prepared_effect is not None:
                     request.phase = "effect"
                     await prepared_effect()

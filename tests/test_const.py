@@ -498,7 +498,7 @@ def test_h607c_pact_admission_keeps_its_zones_and_does_not_invent_version_gates(
     assert bool(profile.boolean_controls) is known
     assert profile.supports_power_on_behaviour is known
     assert profile.native_zones == (("pole", 8, 144), ("base", 5, 30))
-    assert profile.segment_group_count == 0 and not profile.can_read(ReadDomain.SEGMENTS)
+    assert profile.segment_group_count == (4 if known else 0) and profile.can_read(ReadDomain.SEGMENTS) is known
     assert profile.confirmation_issue == 511 and profile.support_quality is SupportQuality.SUPPORTED
     if known:
         assert profile == MODEL_PROFILES["H607C"]

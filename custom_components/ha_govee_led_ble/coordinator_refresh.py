@@ -58,6 +58,7 @@ class RefreshRequest:
     query_native_settings: bool | frozenset[str] = True
     query_segments: bool | None = None
     required_domains: frozenset[ReadDomain] | None = None
+    setup_policy: bool = False
     timeout: float = STATE_QUERY_TIMEOUT
 
     def unsupported_static_readback(self, profile: ModelProfile) -> bool:

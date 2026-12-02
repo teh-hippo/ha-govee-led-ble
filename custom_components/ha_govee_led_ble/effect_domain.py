@@ -881,31 +881,16 @@ class LibraryItem:
             raise EffectValidationError("extensions must be a mapping")
         content_raw = _required_mapping(raw, "content")
         content = _content_from_dict(content_raw)
-        content_hash = _required_str(raw, "content_hash")
-        # Old layered documents packed distribution extension bits in method.
-        # Verify the original hash before accepting their lossless normalization.
+        content_hash = resolve_normalised_content_hash(content, content_raw, _required_str(raw, "content_hash"))
+        origin = _origin_from_dict(origin_raw)
         if (
-            content_hash
-            and content_hash != effect_content_hash(content)
-            and isinstance(content, LayeredEffect | LayeredScene | RetainedSceneEffect)
-            and (not isinstance(content, RetainedSceneEffect) or content.effect is not None)
+            origin.kind is SourceKind.CATALOGUE_TEMPLATE
+            and origin.source_id is not None
+            and isinstance(content, MusicProfile)
         ):
-            legacy = _content_to_dict(content)
-            body = legacy if isinstance(content, LayeredEffect) else cast(dict[str, Any], legacy["effect"])
-            for layer in cast(list[dict[str, Any]], body["layers"]):
-                distribution = layer["distribution"]
-                distribution["method"] |= distribution.pop("extensions", 0)
-            original_hash = sha256(
-                json.dumps(
-                    legacy,
-                    allow_nan=False,
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                    sort_keys=True,
-                ).encode()
-            ).hexdigest()
-            if content_hash == original_hash:
-                content_hash = effect_content_hash(content)
+            from .music_protocol import canonical_music_template_id
+
+            origin = Origin(origin.kind, canonical_music_template_id(content.model, origin.source_id))
         return cls(
             id=item_id,
             version=_required_int(raw, "version"),
@@ -913,7 +898,7 @@ class LibraryItem:
             name=_required_str(raw, "name"),
             content=content,
             content_hash=content_hash,
-            origin=_origin_from_dict(origin_raw),
+            origin=origin,
             target_hint=(
                 None
                 if target_raw is None
@@ -1212,9 +1197,12 @@ def _content_from_dict(raw: Mapping[str, Any]) -> EffectContent:
             palette=_palette_from_value(raw.get("palette")),
         )
     if kind == "music_profile":
+        from .music_protocol import canonical_music_mode_slug
+
+        model = _required_str(raw, "model")
         return MusicProfile(
-            model=_required_str(raw, "model"),
-            mode=_required_str(raw, "mode"),
+            model=model,
+            mode=canonical_music_mode_slug(model, _required_str(raw, "mode")),
             sensitivity=_required_int(raw, "sensitivity"),
             colour=_required_optional_rgb(raw, "colour"),
             calm=_required_optional_bool(raw, "calm"),
@@ -1223,7 +1211,7 @@ def _content_from_dict(raw: Mapping[str, Any]) -> EffectContent:
             zones=tuple(
                 MusicZone(
                     id=_required_str(zone, "id"),
-                    mode=_required_str(zone, "mode"),
+                    mode=canonical_music_mode_slug(model, _required_str(zone, "mode")),
                     parameters=dict(_required_mapping(zone, "parameters")),
                     palette=_palette_from_value(zone["palette"]) if "palette" in zone else None,
                     body=_hex_bytes(zone["body"], "music zone body") if "body" in zone else None,
@@ -1395,15 +1383,74 @@ def _palette_from_value(value: object) -> tuple[RGB, ...]:
     return tuple(_rgb_from_value(colour, "palette colour") for colour in cast(Sequence[object], value))
 
 
-def effect_content_hash(content: EffectContent) -> str:
+def _canonical_json_sha256(document: Mapping[str, Any]) -> str:
     encoded = json.dumps(
-        _content_to_dict(content),
+        document,
         allow_nan=False,
         ensure_ascii=False,
         separators=(",", ":"),
         sort_keys=True,
     ).encode()
     return sha256(encoded).hexdigest()
+
+
+def resolve_normalised_content_hash(
+    content: EffectContent,
+    content_raw: Mapping[str, Any],
+    content_hash: str,
+) -> str:
+    """Verify the pre-upgrade hash before accepting lossless content normalization."""
+    resolved = effect_content_hash(content)
+    if not content_hash or content_hash == resolved:
+        return content_hash
+    if isinstance(content, LayeredEffect | LayeredScene | RetainedSceneEffect) and (
+        not isinstance(content, RetainedSceneEffect) or content.effect is not None
+    ):
+        legacy = _content_to_dict(content)
+        body = legacy if isinstance(content, LayeredEffect) else cast(dict[str, Any], legacy["effect"])
+        for layer in cast(list[dict[str, Any]], body["layers"]):
+            distribution = layer["distribution"]
+            distribution["method"] |= distribution.pop("extensions", 0)
+        if content_hash == _canonical_json_sha256(legacy):
+            return resolved
+    if isinstance(content, MusicProfile):
+        from .music_protocol import canonical_music_mode_slug
+
+        legacy = _content_to_dict(content)
+        changed = False
+        raw_mode = content_raw.get("mode")
+        if (
+            isinstance(raw_mode, str)
+            and raw_mode != content.mode
+            and canonical_music_mode_slug(content.model, raw_mode) == content.mode
+        ):
+            legacy["mode"] = raw_mode
+            changed = True
+        raw_zones = content_raw.get("zones")
+        if (
+            content.zones is not None
+            and isinstance(raw_zones, Sequence)
+            and not isinstance(raw_zones, str | bytes)
+            and len(raw_zones) == len(content.zones)
+        ):
+            legacy_zones = cast(list[dict[str, Any]], legacy["zones"])
+            for legacy_zone, raw_zone, zone in zip(legacy_zones, raw_zones, content.zones, strict=True):
+                if isinstance(raw_zone, Mapping):
+                    raw_zone_mode = raw_zone.get("mode")
+                    if (
+                        isinstance(raw_zone_mode, str)
+                        and raw_zone_mode != zone.mode
+                        and canonical_music_mode_slug(content.model, raw_zone_mode) == zone.mode
+                    ):
+                        legacy_zone["mode"] = raw_zone_mode
+                        changed = True
+        if changed and content_hash == _canonical_json_sha256(legacy):
+            return resolved
+    return content_hash
+
+
+def effect_content_hash(content: EffectContent) -> str:
+    return _canonical_json_sha256(_content_to_dict(content))
 
 
 def _origin_to_dict(origin: Origin) -> dict[str, JsonValue]:

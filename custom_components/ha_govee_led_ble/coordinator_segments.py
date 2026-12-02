@@ -218,7 +218,21 @@ class _SegmentMixin(_CoordinatorBase):
         self._segment_groups_observed.clear()
         if len(self.segment_kelvin) != self.profile.segment_count:
             self.segment_kelvin = [None] * self.profile.segment_count
-        if self.color_mode is ParsedMode.COLOUR:
+        authoritative_kelvin = (
+            self.profile.kelvin_readback_ignores_segment_rgb
+            and self.profile.static_readback_kelvin
+            and not self.profile.supports_segment_color_temperature
+            and self.color_mode is ParsedMode.COLOUR
+            and self.color_temp_kelvin_source == "observed"
+            and self.source_field_fresh("color_mode")
+            and self.source_field_fresh("color_temp_kelvin")
+        )
+        if authoritative_kelvin:
+            if self.color_temp_kelvin is not None:
+                self.segment_kelvin = [self.color_temp_kelvin] * self.profile.segment_count
+            elif self.profile.static_readback_zero_kelvin_is_rgb:
+                self.segment_kelvin = [0] * self.profile.segment_count
+        elif self.color_mode is ParsedMode.COLOUR:
             for index, (previous, rendered) in enumerate(zip(self.segment_colors, colours, strict=True)):
                 intent = self.segment_kelvin[index]
                 expectation = self._expected_state.get(f"segment_colour_{index}")
@@ -417,6 +431,18 @@ class _SegmentMixin(_CoordinatorBase):
                     guard()
 
                 try:
+                    ignores_segment_rgb = (
+                        profile.kelvin_readback_ignores_segment_rgb
+                        and static.whole_strip
+                        and profile.static_readback_kelvin
+                    )
+                    if (
+                        ignores_segment_rgb
+                        and profile.supports_segment_brightness
+                        and not self.segment_brightness_readable
+                    ):
+                        outcome = "incomplete_read"
+                        raise RuntimeError("Failed to read segment brightness before colour temperature write")
                     before_colors = list(self.segment_colors)
                     before_brightness = list(self.segment_brightness)
                     self._pending_kelvin = static.kelvin if static.whole_strip else None
@@ -445,29 +471,46 @@ class _SegmentMixin(_CoordinatorBase):
                         self._renew_foreground_lease()
                         while True:
                             kelvin_revision = self._field_revisions.get("color_temp_kelvin", 0)
-                            await read_pages(deadline, mode=profile.kelvin_verification_reads_colour_mode)
+                            brightness_revision = self._field_revisions.get("segment_brightness", 0)
+                            checks_mode = profile.kelvin_verification_reads_colour_mode or ignores_segment_rgb
+                            await read_pages(deadline, mode=checks_mode)
                             rounds += 1
                             selected_colors = {self.segment_colors[index] for index in selected}
-                            preserved = self.segment_brightness == before_brightness and all(
-                                color == before_colors[index]
-                                for index, color in enumerate(self.segment_colors)
-                                if index not in selected
+                            preserved = (
+                                self.segment_brightness == before_brightness
+                                and (
+                                    not ignores_segment_rgb
+                                    or not profile.supports_segment_brightness
+                                    or (
+                                        self.segment_brightness_readable
+                                        and self._field_revisions.get("segment_brightness", 0) > brightness_revision
+                                    )
+                                )
+                                and all(
+                                    color == before_colors[index]
+                                    for index, color in enumerate(self.segment_colors)
+                                    if index not in selected
+                                )
                             )
-                            matches = rendering_matches(selected_colors)
-                            if (
-                                profile.kelvin_renders_device_white
-                                and static.whole_strip
-                                and profile.static_readback_kelvin
-                            ):
-                                matches = matches and (
+                            if ignores_segment_rgb:
+                                matches = (
                                     self.color_temp_kelvin_source == "observed"
                                     and self._field_revisions.get("color_temp_kelvin", 0) > kelvin_revision
                                     and self.color_temp_kelvin == static.kelvin
                                 )
-                            mode_matches = (
-                                not profile.kelvin_verification_reads_colour_mode
-                                or self.color_mode is ParsedMode.COLOUR
-                            )
+                            else:
+                                matches = rendering_matches(selected_colors)
+                                if (
+                                    profile.kelvin_renders_device_white
+                                    and static.whole_strip
+                                    and profile.static_readback_kelvin
+                                ):
+                                    matches = matches and (
+                                        self.color_temp_kelvin_source == "observed"
+                                        and self._field_revisions.get("color_temp_kelvin", 0) > kelvin_revision
+                                        and self.color_temp_kelvin == static.kelvin
+                                    )
+                            mode_matches = not checks_mode or self.color_mode is ParsedMode.COLOUR
                             if preserved and matches and mode_matches:
                                 if static.whole_strip and not profile.static_readback_kelvin:
                                     self.color_temp_kelvin = static.kelvin
@@ -492,6 +535,8 @@ class _SegmentMixin(_CoordinatorBase):
                         and self._profile_generation == generation
                         and self._mode_write_generation == write_generation
                     ):
+                        if ignores_segment_rgb:
+                            self._expected_state.pop("color_temp_kelvin", None)
                         affected_sources = self._discard_unconfirmed_source_colours([packet])
                         task = asyncio.current_task()
                         if outcome != "cancelled" and affected_sources and task is not None and not task.cancelling():
@@ -503,7 +548,10 @@ class _SegmentMixin(_CoordinatorBase):
                     if (
                         outcome not in {"confirmed", "confirmed_rendering"}
                         and static.whole_strip
-                        and (not profile.kelvin_renders_device_white or not profile.static_readback_kelvin)
+                        and (
+                            not (profile.kelvin_renders_device_white or profile.kelvin_readback_ignores_segment_rgb)
+                            or not profile.static_readback_kelvin
+                        )
                         and same_control_profile(self.profile, profile)
                         and self.segment_state_source == "observed"
                         and self.color_temp_kelvin_source != "observed"
@@ -692,6 +740,26 @@ class _SegmentMixin(_CoordinatorBase):
                             write_generation = self._mode_write_generation
                 if self.profile.can_read(ReadDomain.SEGMENTS):
                     power_revision = self._field_revisions.get("is_on", 0)
+                    mode_confirmed = True
+                    if (
+                        colour_batch
+                        and self.profile.kelvin_readback_ignores_segment_rgb
+                        and self.profile.static_readback_kelvin
+                        and self.profile.static_readback_zero_kelvin_is_rgb
+                        and bool(self.profile.read_domains & {ReadDomain.COLOUR_MODE, ReadDomain.MODE})
+                    ):
+                        mode_confirmed = (
+                            await self.refresh_state(
+                                RefreshRequest(
+                                    zero_kelvin=True,
+                                    query_native_settings=False,
+                                    query_segments=False,
+                                    required_domains=self.profile.read_domains
+                                    & {ReadDomain.COLOUR_MODE, ReadDomain.MODE},
+                                )
+                            )
+                            is True
+                        )
                     confirmed = await self.async_refresh_segments()
                     if (
                         not preserve_power
@@ -701,7 +769,8 @@ class _SegmentMixin(_CoordinatorBase):
                     ):
                         uncertain_power()
                     if (
-                        not confirmed
+                        not mode_confirmed
+                        or not confirmed
                         or (
                             expected_sizes is not None
                             and expected_sizes != (len(self.segment_colors), len(self.segment_brightness))

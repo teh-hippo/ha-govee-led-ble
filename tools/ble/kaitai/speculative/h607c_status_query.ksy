@@ -6,10 +6,9 @@ meta:
     - ../status_query
 doc: |
   H607C.
-  Compatibility hypothesis: ordinary power, brightness, mode and identity
-  requests share the common query bodies. Native settings have separate
-  selector-zero and device-info queries in h607c_control.
-  Segment query coverage and reply timing remain unqualified.
+  Compatibility hypothesis: ordinary power, brightness, mode, identity and
+  1-based segment page requests share the common query bodies. Native settings
+  have separate selector-zero and device-info queries in h607c_control.
 seq:
   - id: header
     contents: [0xaa]
@@ -26,6 +25,7 @@ seq:
         'query_domain::colour_mode': status_query::colour_mode_query_body
         'query_domain::firmware': status_query::zero_body
         'query_domain::hardware': status_query::hardware_query_body
+        'query_domain::segments': status_query::segment_query_body
   - id: checksum
     type: u1
 enums:
@@ -35,3 +35,4 @@ enums:
     0x05: colour_mode
     0x06: firmware
     0x07: hardware
+    0xa5: segments

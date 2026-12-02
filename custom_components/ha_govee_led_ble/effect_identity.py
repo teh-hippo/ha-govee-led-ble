@@ -16,8 +16,10 @@ from .effect_deployments import DeploymentRecord, ObservationConfidence
 from .effect_domain import (
     EffectContent,
     LibraryItem,
+    MusicProfile,
     PaletteDiyEffect,
     RetainedSceneEffect,
+    SourceKind,
     effect_content_to_dict,
 )
 from .effect_limits import (
@@ -38,6 +40,7 @@ from .effect_persistence_validation import optional_persisted_string as _optiona
 from .effect_persistence_validation import required_persisted_mapping as _required_mapping
 from .effect_persistence_validation import required_persisted_string as _required_str
 from .effect_store import HomeAssistantVersionedDocumentStore, VersionedDocumentStore
+from .music_protocol import canonical_music_mode_slug, canonical_music_template_id
 
 DEVICE_CACHE_STORE_VERSION: Final = 2
 DEVICE_CACHE_STORE_MINOR_VERSION: Final = 1
@@ -83,6 +86,9 @@ def migrate_legacy_workspace_effect_signature(
     content: EffectContent,
     signature: str,
 ) -> str:
+    if isinstance(content, MusicProfile) and content.model == model and signature.startswith("music:"):
+        slug = signature.removeprefix("music:")
+        return f"music:{canonical_music_mode_slug(model, slug)}"
     if not isinstance(content, RetainedSceneEffect | PaletteDiyEffect) or content.model != model:
         return signature
     route = legacy_effect_content_route(content)
@@ -417,7 +423,7 @@ class EffectDeviceCache:
         await self._store.async_save(copy.deepcopy(self._require_loaded()))
 
     async def async_reconcile_library_hashes(self, items: tuple[LibraryItem, ...]) -> None:
-        hashes = {(item.id, item.version): item.content_hash for item in items}
+        by_key = {(item.id, item.version): item for item in items}
         candidate = copy.deepcopy(self._require_loaded())
         changed = False
         for key, raw in candidate["devices"].items():
@@ -425,12 +431,26 @@ class EffectDeviceCache:
             hint = state.active_effect
             if hint is None or hint.source_kind != "saved_effect" or hint.item_id is None or hint.item_version is None:
                 continue
-            content_hash = hashes.get((hint.item_id, hint.item_version))
-            if content_hash is None or content_hash == hint.content_hash:
+            item = by_key.get((hint.item_id, hint.item_version))
+            if item is None:
+                continue
+            signature = hint.observable_signature
+            origin_id = hint.origin_id
+            if isinstance(item.content, MusicProfile):
+                signature = migrate_legacy_workspace_effect_signature(item.content.model, item.content, signature)
+                if hint.origin_kind == SourceKind.CATALOGUE_TEMPLATE.value and origin_id is not None:
+                    origin_id = canonical_music_template_id(item.content.model, origin_id)
+            updated_hint = replace(
+                hint,
+                content_hash=item.content_hash,
+                observable_signature=signature,
+                origin_id=origin_id,
+            )
+            if updated_hint == hint:
                 continue
             candidate["devices"][key] = replace(
                 state,
-                active_effect=replace(hint, content_hash=content_hash),
+                active_effect=updated_hint,
             ).to_dict()
             changed = True
         if not changed:

@@ -6,8 +6,7 @@ doc: |
   H607C.
   Compatibility hypothesis: selector 13 carries the native mode and
   sensitivity after its companion upload. Paired mode 130 selects independent
-  pole/base sections. Mode 115 retains a numeric name until its presentation
-  semantics are established independently.
+  pole/base sections.
   Unknown suffixes, reply coverage and rendering remain unqualified.
 seq:
   - id: header
@@ -21,12 +20,12 @@ enums:
   music_mode:
     51: hopping
     79: fusion
-    81: shiny
+    81: luminous
     114: rhythm
-    115: native_115
-    116: magic
+    115: touching
+    116: fantasy
     130: paired
-    131: colour_dots
+    131: stippling
     132: splash
     133: spring
 types:

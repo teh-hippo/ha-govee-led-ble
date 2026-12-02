@@ -15,7 +15,7 @@ from uuid import UUID
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN, KELVIN_RANGE_1000_10000, MODEL_PROFILES, NATIVE_ZONE_CONTROLS, ModelProfile
-from .effect_domain import LibraryItem, SourceKind, effect_content_from_dict, effect_content_hash
+from .effect_domain import LibraryItem, MusicProfile, SourceKind, effect_content_from_dict, effect_content_hash
 from .effect_limits import (
     MAX_DEPLOYMENT_RECORDS,
     MAX_DEPLOYMENT_STORE_BYTES,
@@ -50,6 +50,7 @@ from .effect_persistence_validation import required_persisted_string as _require
 from .effect_persistence_validation import validate_persisted_rgb as _validate_rgb
 from .effect_schema_migration import LegacyEffectMigrationError, migrate_effect_content_v1
 from .effect_store import HomeAssistantVersionedDocumentStore, VersionedDocumentStore
+from .music_protocol import canonical_music_mode_slug, canonical_music_template_id
 from .music_semantics import music_params_for_mode
 from .projector import ProjectorAppearance
 
@@ -770,7 +771,9 @@ class PriorControlState:
             scene_code=_optional_int(raw, "scene_code"),
             diy_code=_optional_int(raw, "diy_code"),
             diy_companion=_optional_int(raw, "diy_companion"),
-            music_mode=_optional_str(raw, "music_mode") or "off",
+            music_mode=canonical_music_mode_slug(model, _optional_str(raw, "music_mode") or "off")
+            if model is not None
+            else (_optional_str(raw, "music_mode") or "off"),
             music_model=model,
             music_parameters=parameters,
             music_palette=palette,
@@ -1406,19 +1409,36 @@ class EffectDeploymentRepository:
                 _LOGGER.exception("Effect deployment subscriber failed after a committed write")
 
     async def async_reconcile_library_hashes(self, items: tuple[LibraryItem, ...]) -> None:
-        hashes = {(item.id, item.version): item.content_hash for item in items}
+        by_key = {(item.id, item.version): item for item in items}
         async with self._lock:
             current = self._require_loaded()
             current_snapshot = self._cached()[0]
-            updates = [
-                (str(record.operation_id), replace(record, source_content_hash=content_hash).to_dict())
-                for record in current_snapshot.records
-                if record.source_kind == "saved_effect"
-                and record.item_id is not None
-                and record.item_version is not None
-                and (content_hash := hashes.get((record.item_id, record.item_version))) is not None
-                and content_hash != record.source_content_hash
-            ]
+            updates: list[tuple[str, dict[str, Any]]] = []
+            for record in current_snapshot.records:
+                if record.source_kind != "saved_effect" or record.item_id is None or record.item_version is None:
+                    continue
+                item = by_key.get((record.item_id, record.item_version))
+                if item is None:
+                    continue
+                origin_id = record.source_origin_id
+                target_effect = record.target_effect
+                if isinstance(item.content, MusicProfile):
+                    if record.source_origin_kind == SourceKind.CATALOGUE_TEMPLATE.value and origin_id is not None:
+                        origin_id = canonical_music_template_id(item.content.model, origin_id)
+                    if (
+                        record.target_mode == "music"
+                        and target_effect is not None
+                        and canonical_music_mode_slug(item.content.model, target_effect) == item.content.mode
+                    ):
+                        target_effect = item.content.mode
+                updated = replace(
+                    record,
+                    source_content_hash=item.content_hash,
+                    source_origin_id=origin_id,
+                    target_effect=target_effect,
+                )
+                if updated != record:
+                    updates.append((str(record.operation_id), updated.to_dict()))
             if not updates:
                 return
             candidate = copy.deepcopy(current)

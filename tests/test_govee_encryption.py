@@ -88,6 +88,24 @@ async def test_wire_parsing_does_not_import_on_event_loop():
 async def test_h607c_marker_qualifies_rgb_only_for_current_connection(hass, monkeypatch, pact_type, virtual_clock):
     coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H607C", configuration_url=None)
     device = client(bytes((2, 0, 0, 0, pact_type, 1)))
+    colours = [(12, 34, 56)] * 13
+
+    async def write(_uuid, packet, **_kwargs):
+        if packet[0] == 0x33 and packet[1:3] == b"\x05\x15" and packet[3] == 0x01:
+            mask = int.from_bytes(packet[12:14], "little")
+            rgb = tuple(packet[4:7])
+            for index in range(13):
+                if mask & (1 << index):
+                    colours[index] = rgb
+        elif packet[0] == 0xAA and packet[1] == 0x05:
+            device.start_notify.await_args.args[1](None, bytearray(_packet(0xAA, 0x05, [0x15, 1, 0, 0])))
+        elif packet[0] == 0xAA and packet[1] == 0xA5:
+            group = packet[2]
+            start = (group - 1) * 4
+            entries = [value for rgb in colours[start : min(start + 4, 13)] for value in (100, *rgb)]
+            device.start_notify.await_args.args[1](None, bytearray(_packet(0xAA, 0xA5, [group, *entries])))
+
+    device.write_gatt_char.side_effect = write
     coordinator.is_on = True
     monkeypatch.setattr(coordinator, "_refresh_pact_advertisements", lambda: None)
     monkeypatch.setattr(f"{M}.async_establish_ble_connection", AsyncMock(return_value=device))
@@ -104,6 +122,7 @@ async def test_h607c_marker_qualifies_rgb_only_for_current_connection(hass, monk
     await light.async_set_segment_color([13], (90, 120, 200))
     lighting = [call.args[1] for call in device.write_gatt_char.await_args_list if call.args[1][0] == 0x33]
     assert lighting[-1] == build_segment_color([13], 90, 120, 200, "H607C", profile=coordinator.profile)
+    assert coordinator.segment_state_source == "observed"
     coordinator._clear_client_state(device)
     assert coordinator.pact_type is None and not coordinator.profile.supports_rgb
     assert coordinator.pact_readiness == "stale"
@@ -337,6 +356,9 @@ async def test_advertisement_qualified_subscription_survives_scanner_expiry(
             reply = _packet(0x33, packet[1], [0])
         elif packet[1] == 7:
             reply = _packet(0xAA, 7, [3, *b"3.04.01"] if packet[2] == 3 else [8, 100, 7])
+        elif packet[1] == 0xA5:
+            count = 4 if packet[2] < 4 else 1
+            reply = _packet(0xAA, 0xA5, [packet[2], *[value for _ in range(count) for value in (100, 255, 255, 255)]])
         else:
             payloads = {
                 1: [1],
@@ -356,7 +378,18 @@ async def test_advertisement_qualified_subscription_survives_scanner_expiry(
     await asyncio.sleep(901)
     device.write_gatt_char.reset_mock()
     assert await coordinator._send_state_queries()
-    assert [call.args[1][1] for call in device.write_gatt_char.await_args_list] == [1, 4, 5, 7, 0xA3, 0x41]
+    assert [call.args[1][1] for call in device.write_gatt_char.await_args_list] == [
+        1,
+        4,
+        5,
+        0xA5,
+        0xA5,
+        0xA5,
+        0xA5,
+        7,
+        0xA3,
+        0x41,
+    ]
     assert coordinator._profile_generation == before
     assert GoveeBLESourceLight(coordinator, "pole").available
     assert coordinator.boolean_control_state == {"pole_enabled": True, "base_enabled": True, "gradual": True}
@@ -599,7 +632,7 @@ async def test_h607c_transport_failure_does_not_replay_colour_write(h607c_light,
 
     assert error.value.translation_key == "partial_command"
     first.write_gatt_char.assert_awaited_once()
-    second.write_gatt_char.assert_not_awaited()
+    assert not any(call.args[1][0] == 0x33 for call in second.write_gatt_char.await_args_list)
     assert coordinator._unconfirmed_state_fields == {"color", "color_mode"}
 
 
@@ -608,13 +641,30 @@ async def test_h607c_transport_failure_does_not_replay_colour_write(h607c_light,
 async def test_h607c_interrupted_colour_is_not_reported_as_confirmed(h607c_light, caplog, kwargs, cancelled):
     coordinator, device, light = h607c_light
     coordinator.is_on = True
-    device.write_gatt_char.side_effect = asyncio.CancelledError if cancelled else ValueError("write interrupted")
+
+    async def write(_uuid, packet, **_kwargs):
+        if packet[0] == 0xAA and packet[1] in (1, 0xA5):
+            if coordinator.control_write_attempts == 0:
+                if packet[1] == 1:
+                    reply = _packet(0xAA, 1, [1])
+                else:
+                    count = 4 if packet[2] < 4 else 1
+                    reply = _packet(
+                        0xAA, 0xA5, [packet[2], *[value for _ in range(count) for value in (100, 255, 255, 255)]]
+                    )
+                coordinator._notify_callback(None, bytearray(reply))
+                return
+            raise ValueError("reconciliation read unavailable")
+        raise asyncio.CancelledError if cancelled else ValueError("write interrupted")
+
+    device.write_gatt_char.side_effect = write
 
     with pytest.raises(asyncio.CancelledError if cancelled else HomeAssistantError) as error:
         await light.async_turn_on(**kwargs)
     if not cancelled:
         assert error.value.translation_key == "partial_command"
-    assert coordinator.control_write_attempts == 1 and device.write_gatt_char.await_count == 1
+    control_writes = [call.args[1] for call in device.write_gatt_char.await_args_list if call.args[1][0] == 0x33]
+    assert coordinator.control_write_attempts == 1 and len(control_writes) == 1
     assert light.color_mode is ColorMode.UNKNOWN and light.rgb_color is None and light.color_temp_kelvin is None
     assert light.state_attributes["color_mode"] is ColorMode.UNKNOWN
     assert light.extra_state_attributes["unconfirmed_state_fields"] == ["color", "color_mode"]
@@ -755,6 +805,281 @@ async def test_h607c_registered_settings_survive_identity_expiry(hass, identity_
     coordinator.async_update_listeners()
     await hass.async_block_till_done()
     assert all(hass.states.get(item.entity_id).state == "unavailable" for item in settings)
+
+
+async def test_h607c_setup_refresh_evaluates_post_connect_policy_and_confirms_kelvin(hass, monkeypatch, virtual_clock):
+    coordinator = GoveeBLECoordinator(
+        hass, "11:22:33:44:55:66", "H607C", configuration_url=None, connection_mode="hold"
+    )
+    monkeypatch.setattr(coordinator, "_refresh_pact_advertisements", lambda: None)
+    assert not coordinator.profile.can_read(ReadDomain.SEGMENTS)
+    assert not coordinator.profile.can_read(ReadDomain.OTHER)
+    assert ReadDomain.COLOUR_MODE not in coordinator.profile.setup_required_read_domains
+
+    device = client(bytes.fromhex("020000000201"))
+    monkeypatch.setattr(f"{M}.async_establish_ble_connection", AsyncMock(return_value=device))
+    kelvin_state = [0x15, 1, 0x0B, 0xB8]
+    segment_colours = [(255, 20 + index * 10, 64) for index in range(13)]
+    segment_levels = [40 + index * 4 for index in range(13)]
+    kelvin_reply_override: list[int] | None = None
+    segment_levels_after_write: list[int] | None = None
+    ignore_rgb_writes = False
+    drop_mode_reply = False
+    kelvin_writes = 0
+
+    async def write(_uuid, packet, **_kwargs):
+        nonlocal kelvin_writes
+        if packet[0] == 0x33:
+            if packet[1] == 0x05 and packet[2] == 0x15:
+                if packet[3] == 0x01:
+                    mask = int.from_bytes(packet[12:14], "little")
+                    if packet[7:9] != b"\x00\x00":
+                        kelvin_writes += 1
+                        # Hardware updates AA 05 Kelvin while retaining prior AA A5 RGB bytes.
+                        kelvin_state[:] = [0x15, 1, packet[7], packet[8]]
+                    elif not ignore_rgb_writes:
+                        kelvin_state[:] = [0x15, 1, 0, 0]
+                        rgb = (packet[4], packet[5], packet[6])
+                        for index in range(13):
+                            if mask & (1 << index):
+                                segment_colours[index] = rgb
+            reply = _packet(0x33, packet[1], [0])
+        elif packet[1] == 7:
+            reply = _packet(0xAA, 7, [3, *b"3.04.01"] if packet[2] == 3 else [8, 100, 7])
+        elif packet[1] == 0xA5:
+            start = (packet[2] - 1) * 4
+            levels = (
+                segment_levels_after_write
+                if segment_levels_after_write is not None and kelvin_writes > 0
+                else segment_levels
+            )
+            entries = [
+                value
+                for index in range(start, min(start + 4, 13))
+                for value in (levels[index], *segment_colours[index])
+            ]
+            reply = _packet(0xAA, 0xA5, [packet[2], *entries])
+        else:
+            if packet[1] == 5 and drop_mode_reply:
+                return
+            payloads = {
+                1: [1],
+                4: [100],
+                5: kelvin_reply_override if kelvin_reply_override is not None else kelvin_state,
+                6: list(b"1.01.06"),
+                0xA3: [1],
+                0x41: [1, 0],
+            }
+            reply = _packet(0xAA, packet[1], payloads[packet[1]])
+        device.start_notify.await_args.args[1](None, bytearray(reply))
+
+    device.write_gatt_char.side_effect = write
+    await coordinator._async_update_data()
+
+    queried_commands = [call.args[1][1] for call in device.write_gatt_char.await_args_list if call.args[1][0] == 0xAA]
+    assert queried_commands.count(0xA5) == 4
+    assert 0xA3 in queried_commands and 0x41 in queried_commands
+    assert coordinator.segment_colors == segment_colours
+    assert coordinator.segment_brightness == segment_levels
+    assert coordinator.color_temp_kelvin == 3000
+    assert coordinator.segment_kelvin == [3000] * 13
+    assert coordinator.boolean_control_state == {"pole_enabled": True, "base_enabled": True, "gradual": True}
+    assert coordinator.power_on_behaviour == "previous"
+
+    light = GoveeBLELight(coordinator)
+    light.hass = hass
+    light.entity_id = "light.h607c"
+    pole = GoveeBLESourceLight(coordinator, "pole")
+    pole.hass = hass
+    pole.entity_id = "light.h607c_pole"
+
+    # Kelvin -> Kelvin with stale nonuniform AA A5 RGB succeeds without forcing white RGB.
+    await light.async_turn_on(color_temp_kelvin=3200)
+    assert coordinator.color_temp_kelvin == 3200
+    assert coordinator.segment_kelvin == [3200] * 13
+    assert coordinator.segment_colors == segment_colours
+    assert coordinator.segment_brightness == segment_levels
+    assert light.color_mode is ColorMode.COLOR_TEMP
+    assert light.color_temp_kelvin == 3200
+
+    # Kelvin -> source RGB paint clears Kelvin and confirms zero-Kelvin RGB mode.
+    await pole.async_turn_on(rgb_color=(10, 20, 30))
+    assert coordinator.color_temp_kelvin is None
+    assert coordinator.segment_kelvin == [0] * 13
+    assert coordinator.segment_colors[:8] == [(10, 20, 30)] * 8
+    assert coordinator.segment_colors[8:] == segment_colours[8:]
+    assert light.color_mode is ColorMode.RGB
+
+    # RGB -> Kelvin -> ignored whole-lamp RGB write (and identical retry with dropped mode reply) must fail.
+    await light.async_turn_on(color_temp_kelvin=4000)
+    assert coordinator.color_temp_kelvin == 4000
+    assert coordinator.segment_kelvin == [4000] * 13
+    ignore_rgb_writes = True
+    drop_mode_reply = True
+    with pytest.raises(HomeAssistantError):
+        await light.async_turn_on(rgb_color=(50, 60, 70))
+    with pytest.raises(HomeAssistantError):
+        await light.async_turn_on(rgb_color=(50, 60, 70))
+    drop_mode_reply = False
+    with pytest.raises(HomeAssistantError):
+        await light.async_turn_on(rgb_color=(50, 60, 70))
+    ignore_rgb_writes = False
+    await light.async_turn_on(rgb_color=(50, 60, 70))
+    assert coordinator.color_temp_kelvin is None
+    assert coordinator.segment_colors == [(50, 60, 70)] * 13
+    assert light.color_mode is ColorMode.RGB
+
+    # Wrong Kelvin, zero Kelvin, or changed segment brightness must fail Kelvin verification.
+    for bad_reply, bad_levels in (
+        ([0x15, 1, 0x0B, 0xB8], None),
+        ([0x15, 1, 0x00, 0x00], None),
+        (None, [50] * 13),
+    ):
+        kelvin_writes = 0
+        kelvin_reply_override = bad_reply
+        segment_levels_after_write = bad_levels
+        with pytest.raises(HomeAssistantError):
+            await light.async_turn_on(color_temp_kelvin=4500)
+    kelvin_reply_override = None
+    segment_levels_after_write = None
+
+
+async def test_h607c_release_mode_recovery_for_rgb_and_kelvin(hass, monkeypatch, virtual_clock):
+    coordinator = GoveeBLECoordinator(
+        hass, "11:22:33:44:55:66", "H607C", configuration_url=None, connection_mode="release"
+    )
+    monkeypatch.setattr(coordinator, "_refresh_pact_advertisements", lambda: None)
+
+    segment_colours = [(10 + index * 15, 80, 200 - index * 10) for index in range(13)]
+    segment_levels = [30 + index * 5 for index in range(13)]
+    physical = {
+        "powered": True,
+        "master": 80,
+        "mode": "rgb",
+        "kelvin": 0,
+        "scene": (22, 0),
+    }
+
+    def make_device():
+        device = client(bytes.fromhex("020000000201"))
+        device.disconnect = AsyncMock(side_effect=lambda: setattr(device, "is_connected", False))
+
+        async def write(_uuid, packet, **_kwargs):
+            if packet[0] == 0x33:
+                if packet[1] == 0x01:
+                    physical["powered"] = bool(packet[2])
+                elif packet[1] == 0x04:
+                    physical["master"] = packet[2]
+                elif packet[1] == 0x05 and packet[2] == 0x04:
+                    physical["mode"] = "scene"
+                    physical["scene"] = (packet[3], packet[4])
+                elif packet[1] == 0x05 and packet[2] == 0x15:
+                    mask = int.from_bytes(packet[12:14], "little")
+                    if packet[3] == 0x01:
+                        physical["mode"] = "kelvin" if packet[7:9] != b"\x00\x00" else "rgb"
+                        physical["kelvin"] = int.from_bytes(packet[7:9], "big")
+                        if physical["kelvin"] == 0:
+                            rgb = (packet[4], packet[5], packet[6])
+                            for index in range(13):
+                                if mask & (1 << index):
+                                    segment_colours[index] = rgb
+                    elif packet[3] == 0x02:
+                        level_mask = int.from_bytes(packet[5:7], "little")
+                        for index in range(13):
+                            if level_mask & (1 << index):
+                                segment_levels[index] = packet[4]
+                reply = _packet(0x33, packet[1], [0])
+            elif packet[1] == 7:
+                reply = _packet(0xAA, 7, [3, *b"3.04.01"] if packet[2] == 3 else [8, physical["master"], 7])
+            elif packet[1] == 0xA5:
+                start = (packet[2] - 1) * 4
+                entries = [
+                    value
+                    for index in range(start, min(start + 4, 13))
+                    for value in (segment_levels[index], *segment_colours[index])
+                ]
+                reply = _packet(0xAA, 0xA5, [packet[2], *entries])
+            else:
+                if physical["mode"] == "scene":
+                    mode_body = [0x04, *physical["scene"]]
+                else:
+                    mode_body = [0x15, 1, *physical["kelvin"].to_bytes(2, "big")]
+                payloads = {
+                    1: [int(physical["powered"])],
+                    4: [physical["master"]],
+                    5: mode_body,
+                    6: list(b"1.01.06"),
+                    0xA3: [1],
+                    0x41: [1, 0],
+                }
+                reply = _packet(0xAA, packet[1], payloads[packet[1]])
+            device.start_notify.await_args.args[1](None, bytearray(reply))
+
+        device.write_gatt_char.side_effect = write
+        return device
+
+    connect = AsyncMock(side_effect=lambda *_args, **_kwargs: make_device())
+    monkeypatch.setattr(f"{M}.async_establish_ble_connection", connect)
+
+    await coordinator._async_update_data()
+    light = GoveeBLELight(coordinator)
+    light.hass = hass
+    light.entity_id = "light.h607c"
+    initial_colours = list(segment_colours)
+    initial_levels = list(segment_levels)
+
+    # Planned idle disconnect after initial RGB setup.
+    await asyncio.sleep(4.0)
+    assert coordinator._client is None
+
+    # RGB -> planned release -> effect -> effect: off -> second effect.
+    await light.async_turn_on(effect="Rainbow")
+    assert physical["mode"] == "scene" and physical["scene"] == (22, 0)
+    await asyncio.sleep(4.0)
+    assert coordinator._client is None
+    await light.async_turn_on(effect="off")
+    assert physical["mode"] == "rgb" and physical["kelvin"] == 0
+    assert segment_colours == initial_colours
+    assert segment_levels == initial_levels
+    await light.async_turn_on(effect="Lava")
+    assert physical["mode"] == "scene" and physical["scene"] == (13, 0)
+    await light.async_turn_on(effect="off")
+    assert physical["mode"] == "rgb" and segment_colours == initial_colours
+
+    # Kelvin (with nonuniform retained RGB + brightness) -> planned release -> effect -> effect: off -> restored Kelvin.
+    await light.async_turn_on(color_temp_kelvin=3200)
+    assert physical["mode"] == "kelvin" and physical["kelvin"] == 3200
+    assert segment_colours == initial_colours
+    assert segment_levels == initial_levels
+    await asyncio.sleep(4.0)
+    assert coordinator._client is None
+
+    await light.async_turn_on(effect="Rainbow")
+    assert physical["mode"] == "scene"
+    await asyncio.sleep(4.0)
+    assert coordinator._client is None
+
+    await light.async_turn_on(effect="off")
+    assert physical["mode"] == "kelvin" and physical["kelvin"] == 3200
+    assert segment_levels == initial_levels
+    assert coordinator.color_temp_kelvin == 3200
+    assert light.color_mode is ColorMode.COLOR_TEMP
+
+    # A retained scalar alone without observed status cannot authorize Kelvin recovery.
+    retained_only = PriorControlState(
+        mode="colour",
+        is_on=True,
+        brightness_pct=80,
+        rgb_color=initial_colours[0],
+        color_temp_kelvin=3200,
+        static_colour_observed=False,
+        pole_enabled=True,
+        base_enabled=True,
+        segment_colors=tuple(initial_colours),
+        segment_brightness=tuple(initial_levels),
+        segment_kelvin=None,
+    )
+    assert retained_only.static_segment_kelvin(coordinator.profile) is None
 
 
 @pytest.mark.parametrize(

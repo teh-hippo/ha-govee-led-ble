@@ -210,6 +210,48 @@ def music_mode_supports_style(model: str, code: int, *, profile: ModelProfile | 
     return protocol_model is not None and code in _MUSIC_STYLE_CODES_BY_MODEL.get(protocol_model, ())
 
 
+LEGACY_MUSIC_MODE_SLUGS: Final[Mapping[str, Mapping[str, str]]] = MappingProxyType(
+    {
+        "H60B2": MappingProxyType(
+            {
+                "spectrum": "stippling",
+                "energetic": "colourful",
+                "firefly": "luminous",
+            }
+        ),
+        "H60B0": MappingProxyType(
+            {
+                "spectrum": "stippling",
+                "flow": "flowing_light",
+                "firefly": "luminous",
+            }
+        ),
+        "H607C": MappingProxyType(
+            {
+                "native_115": "touching",
+                "shiny": "luminous",
+                "magic": "fantasy",
+                "colour_dots": "stippling",
+            }
+        ),
+    }
+)
+
+
+def canonical_music_mode_slug(model: str, slug: str) -> str:
+    """Map retired per-model music slugs to their canonical slug."""
+    return LEGACY_MUSIC_MODE_SLUGS.get(model, {}).get(slug, slug)
+
+
+def canonical_music_template_id(model: str, template_id: str) -> str:
+    """Map retired per-model ``template:music:<slug>`` identifiers to their canonical ID."""
+    prefix = "template:music:"
+    if not template_id.startswith(prefix):
+        return template_id
+    slug = template_id.removeprefix(prefix)
+    return f"{prefix}{canonical_music_mode_slug(model, slug)}"
+
+
 def music_mode_has_parameter_write(model: str, code: int, *, profile: ModelProfile | None = None) -> bool:
     """Return whether the mode requires a companion parameter write."""
     protocol_model = _protocol_model(model, profile=profile)
@@ -217,7 +259,10 @@ def music_mode_has_parameter_write(model: str, code: int, *, profile: ModelProfi
 
 
 __all__ = (
+    "LEGACY_MUSIC_MODE_SLUGS",
     "MUSIC_MODE_CODES_BY_MODEL",
+    "canonical_music_mode_slug",
+    "canonical_music_template_id",
     "music_codebook",
     "music_code_for",
     "music_mode_has_parameter_write",
