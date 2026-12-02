@@ -132,6 +132,8 @@ export class GoveeVideoProfileEditor extends LitElement {
     const blankScreen =
       this.settings.includes("blank_screen") &&
       this.content.blank_screen !== null;
+    const blankScreenRepresentation =
+      this.controls?.blank_screen.representation ?? "camera";
     const blackBorder = this.settings.includes("black_border") && this.content.black_border !== undefined;
     const hdrContrast =
       this.settings.includes("hdr_contrast") &&
@@ -188,6 +190,7 @@ export class GoveeVideoProfileEditor extends LitElement {
                 case "blank_screen":
                   content.blank_screen = checked ? false : null;
                   if (!checked) {
+                    delete content.blank_screen_duration_seconds;
                     delete content.blank_screen_detection;
                     delete content.blank_screen_low_brightness_duration_seconds;
                     delete content.blank_screen_same_tone_duration_seconds;
@@ -354,20 +357,55 @@ export class GoveeVideoProfileEditor extends LitElement {
               )}
             ` : nothing}
             ${blankScreen ? html`
-              ${this.renderCheckboxField("Edit blank-screen policy", this.content.blank_screen_detection !== undefined,
+              ${this.renderCheckboxField(
+                "Edit blank-screen policy",
+                blankScreenRepresentation === "hdmi"
+                  ? this.content.blank_screen_duration_seconds !== undefined
+                  : this.content.blank_screen_detection !== undefined,
                 checked => this.updateContent(content => {
                   if (checked) {
-                    content.blank_screen_detection = 2;
-                    content.blank_screen_low_brightness_duration_seconds = 10;
-                    content.blank_screen_same_tone_duration_seconds = 120;
+                    if (blankScreenRepresentation === "hdmi") {
+                      content.blank_screen_duration_seconds =
+                        this.controls?.blank_screen.duration_default ?? 30;
+                      delete content.blank_screen_detection;
+                      delete content.blank_screen_low_brightness_duration_seconds;
+                      delete content.blank_screen_same_tone_duration_seconds;
+                    } else {
+                      content.blank_screen_detection = 2;
+                      content.blank_screen_low_brightness_duration_seconds = 10;
+                      content.blank_screen_same_tone_duration_seconds = 120;
+                      delete content.blank_screen_duration_seconds;
+                    }
                   } else {
+                    delete content.blank_screen_duration_seconds;
                     delete content.blank_screen_detection;
                     delete content.blank_screen_low_brightness_duration_seconds;
                     delete content.blank_screen_same_tone_duration_seconds;
                   }
-                }))}
-              <p class="muted">Without policy editing, the device's detection and durations are retained.</p>
-              ${this.content.blank_screen_detection === undefined ? nothing : html`
+                }),
+              )}
+              <p class="muted">Without policy editing, the device's blank-screen policy is retained.</p>
+              ${blankScreenRepresentation === "hdmi" && this.content.blank_screen_duration_seconds !== undefined
+                ? html`
+                  <label class="field"><span>Blank-screen seconds</span>
+                    <input
+                      type="number"
+                      min=${this.controls?.blank_screen.duration_min ?? 15}
+                      max=${this.controls?.blank_screen.duration_max ?? 300}
+                      step="1"
+                      ?disabled=${this.disabled}
+                      .value=${String(this.content.blank_screen_duration_seconds)}
+                      @change=${(event: Event) => {
+                        const input = event.target as HTMLInputElement;
+                        if (input.value !== "" && input.reportValidity()) this.updateContent(content => {
+                          content.blank_screen_duration_seconds = input.valueAsNumber;
+                        });
+                      }}
+                    />
+                  </label>
+                `
+                : blankScreenRepresentation === "camera" && this.content.blank_screen_detection !== undefined
+                ? html`
                 <label class="field"><span>Blank-screen detection</span>
                   <select aria-label="Blank-screen detection" ?disabled=${this.disabled}
                     @change=${(event: Event) => this.updateContent(content => {
@@ -389,7 +427,8 @@ export class GoveeVideoProfileEditor extends LitElement {
                           });
                         }} />
                     </label>`)}
-              `}
+                `
+                : nothing}
             ` : nothing}
           </div>
         </section>

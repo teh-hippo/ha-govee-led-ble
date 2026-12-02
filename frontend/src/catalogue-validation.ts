@@ -63,6 +63,7 @@ const RELEASE_WORKFLOW_APPLICATIONS = [
 function decodeVideoControls(value: unknown): VideoControls {
   const controls = objectValue(value, "video controls");
   const white = objectValue(controls.white_balance, "white balance control");
+  const blankScreen = objectValue(controls.blank_screen, "blank-screen control");
   return {
     saturation_min: integerValue(controls.saturation_min, "video saturation minimum", 0, 100),
     ...(controls.softness_min === undefined ? {} : {softness_min: integerValue(controls.softness_min, "video softness minimum", 0, 100)}),
@@ -98,6 +99,16 @@ function decodeVideoControls(value: unknown): VideoControls {
         maximum: integerValue(objectValue(controls.hdr_contrast, "HDR contrast control").maximum, "HDR contrast maximum", 0, 255),
       },
     }),
+    blank_screen: {
+      representation: enumString(
+        blankScreen.representation,
+        ["camera", "hdmi"] as const,
+        "blank-screen representation",
+      ),
+      duration_min: integerValue(blankScreen.duration_min, "blank-screen duration minimum", 0, 65_535),
+      duration_max: integerValue(blankScreen.duration_max, "blank-screen duration maximum", 0, 65_535),
+      duration_default: integerValue(blankScreen.duration_default, "blank-screen duration default", 0, 65_535),
+    },
     brightness_zones: arrayValue(controls.brightness_zones, "brightness zones", 6).map(zone =>
       enumString(zone, ["left", "top", "right", "bottom", "strip_left", "strip_right"] as const, "brightness zone")),
   };

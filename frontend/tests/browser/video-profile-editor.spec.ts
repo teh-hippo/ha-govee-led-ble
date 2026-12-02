@@ -105,6 +105,20 @@ test("H6099 border is optional and blank-screen policy editing is explicit", asy
   await expect(page.getByLabel("Blank-screen detection", {exact: true})).toHaveCount(0);
 });
 
+test("H8604 edits HDMI blank-screen duration without camera fields", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/video-profile-editor.html?h8604");
+  await expect(page.getByLabel("Blank-screen detection", {exact: true})).toHaveCount(0);
+  await page.getByLabel("Edit blank-screen policy", {exact: true}).check();
+  const duration = page.getByLabel("Blank-screen seconds", {exact: true});
+  await expect(duration).toHaveAttribute("min", "15");
+  await expect(duration).toHaveAttribute("max", "300");
+  await duration.fill("45");
+  await duration.blur();
+  await expect(duration).toHaveValue("45");
+  await page.getByLabel("Edit blank-screen policy", {exact: true}).uncheck();
+  await expect(duration).toHaveCount(0);
+});
+
 test("whole-video brightness is an independent scalar and softness uses declared limits", async ({ page }) => {
   await page.goto("/tests/browser/fixtures/video-profile-editor.html?whole");
   const whole = page.getByLabel("Whole-video brightness", {exact: true});

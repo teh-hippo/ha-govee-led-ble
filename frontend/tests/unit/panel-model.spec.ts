@@ -361,6 +361,7 @@ test("video saturation eligibility uses the target catalogue minimum", () => {
   if (!catalogue) throw new Error("Missing video catalogue");
   const controls = catalogue.video_controls = {
     saturation_min: 0,
+    blank_screen: {representation: "camera", duration_min: 0, duration_max: 65_535, duration_default: 30},
     white_balance: {representation: "position", minimum: 1, maximum: 20, default: 17},
     brightness_zones: ["left", "top", "right", "bottom"],
   };
