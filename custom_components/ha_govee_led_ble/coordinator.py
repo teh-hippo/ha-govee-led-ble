@@ -68,11 +68,11 @@ from .coordinator_modes import ModeTransitionPurpose, ModeTransitionSupersededEr
 from .coordinator_notifications import _OPTIONAL_CONTROL_DOMAINS, _NotificationMixin
 from .coordinator_recovery import _RecoveryMixin
 from .coordinator_refresh import (
-    BLANK_SCREEN_POLICY_FIELDS,
     DEFAULT_REFRESH_REQUEST,
     STATE_QUERY_TIMEOUT,
     STATIC_RECOVERY_SETTINGS,
     RefreshRequest,
+    blank_screen_policy_fields,
 )
 from .coordinator_segments import _SEGMENT_READ_TIMEOUT, _SegmentMixin
 from .coordinator_status import (
@@ -114,6 +114,7 @@ from .generated_protocol_adapter import (
     build_strip_calibration_cancel,
     build_subordinate_query,
     build_video_color_calibration,
+    build_video_saturation,
     build_video_sensitivity,
     build_white_balance_query,
     build_whole_relative_brightness,
@@ -141,10 +142,12 @@ from .scenes import (
 )
 from .transport import READ_UUID, WRITE_UUID, is_effect_upload_frame
 from .video_applicability import (
+    VideoSaturationRoute,
     camera_controls_state,
     identity_version,
     video_control_states,
     video_identity_fields,
+    video_saturation_route,
     white_balance_readback_state,
 )
 
@@ -471,6 +474,7 @@ class GoveeBLECoordinator(
     @callback
     def _observe_identity_field(self, field: str, value: str | None) -> bool:
         """Cache a valid identity observation and confirm it for this notification session."""
+        saturation_route = video_saturation_route(self.profile, self)
         was_original = self._original_controller_qualified
         confirmed = field in self._confirmed_identity_fields
         parseable = identity_version(value) is not None
@@ -497,6 +501,9 @@ class GoveeBLECoordinator(
             self._resolve_device_profile(preserve_state=True, identity_changed=True)
         if field in self.profile.scene_identity_fields | self.profile.effect_identity_fields:
             self._revalidate_upload_ack()
+        if saturation_route is not video_saturation_route(self.profile, self):
+            self._field_received_at.pop("video_saturation", None)
+            self._expected_state.pop("video_saturation", None)
         if not parseable or value is None:
             return False
         if (
@@ -2215,6 +2222,7 @@ class GoveeBLECoordinator(
             profile=self.profile,
             static_echoes_color=self.profile.static_readback_echoes_color,
             parsed=parsed,
+            identity=self,
         )
         if (music_mode := requested.get("music_mode")) is not None and music_mode not in self.profile.music_modes:
             raise ValueError("Device profile does not support the requested music mode")
@@ -2546,6 +2554,7 @@ class GoveeBLECoordinator(
                     ReadDomain.DISPLAY_SETTING
                     if control
                     in {
+                        "saturation",
                         "whole_relative_brightness",
                         "video_sensitivity",
                         "hdmi_input",
@@ -2559,6 +2568,11 @@ class GoveeBLECoordinator(
                 if control == "whole_relative_brightness":
                     query = build_whole_relative_brightness(None, self.model, profile=self.profile)
                     fields = ("whole_relative_brightness",)
+                elif control == "saturation":
+                    if video_saturation_route(self.profile, self) is not VideoSaturationRoute.REGISTER:
+                        return False
+                    query = build_video_saturation(None, self.model, profile=self.profile)
+                    fields = ("video_saturation",)
                 elif control in {"relative_brightness", "video_parameters"}:
                     query = build_relative_brightness_query(self.model, profile=self.profile)
                     fields = (
@@ -2603,6 +2617,7 @@ class GoveeBLECoordinator(
         query_blank_screen: bool | None,
         query_black_border: bool | None,
         query_hdr_contrast: bool | None,
+        query_video_saturation: bool | None,
         query_video_sensitivity: bool | None,
         query_hdmi_input: bool | None,
         query_hdmi_box_light: bool | None,
@@ -2657,7 +2672,7 @@ class GoveeBLECoordinator(
                 (
                     build_blank_screen_query(self.model, profile=profile),
                     ReadDomain.DISPLAY_SETTING,
-                    ("blank_screen", *BLANK_SCREEN_POLICY_FIELDS),
+                    ("blank_screen", *blank_screen_policy_fields(profile)),
                 )
             )
         if (
@@ -2684,6 +2699,20 @@ class GoveeBLECoordinator(
                     build_hdr_contrast_query(self.model, profile=profile),
                     ReadDomain.DISPLAY_SETTING,
                     ("hdr_enabled", "hdr_contrast"),
+                )
+            )
+        if (
+            "saturation" in confirmed_controls
+            and profile.can_read(ReadDomain.DISPLAY_SETTING)
+            and states["saturation"] is CapabilityState.SUPPORTED
+            and video_saturation_route(profile, self) is VideoSaturationRoute.REGISTER
+            and (query_video_saturation if query_video_saturation is not None else full_query)
+        ):
+            queries.append(
+                (
+                    build_video_saturation(None, self.model, profile=profile),
+                    ReadDomain.DISPLAY_SETTING,
+                    ("video_saturation",),
                 )
             )
         if (
@@ -2846,6 +2875,7 @@ class GoveeBLECoordinator(
         query_blank_screen: bool | None = None,
         query_black_border: bool | None = None,
         query_hdr_contrast: bool | None = None,
+        query_video_saturation: bool | None = None,
         query_video_sensitivity: bool | None = None,
         query_hdmi_input: bool | None = None,
         query_hdmi_box_light: bool | None = None,
@@ -2907,6 +2937,7 @@ class GoveeBLECoordinator(
                 query_blank_screen=query_blank_screen,
                 query_black_border=query_black_border,
                 query_hdr_contrast=query_hdr_contrast,
+                query_video_saturation=query_video_saturation,
                 query_video_sensitivity=query_video_sensitivity,
                 query_hdmi_input=query_hdmi_input,
                 query_hdmi_box_light=query_hdmi_box_light,
@@ -3222,7 +3253,13 @@ class GoveeBLECoordinator(
         authorization_profile = self._authorization_profile()
         for packet in packets:
             write_state = parse_write_state(packet, self.model, profile=self.profile)
-            expectations = expectations_from_packet(packet, self.model, profile=self.profile, parsed=write_state)
+            expectations = expectations_from_packet(
+                packet,
+                self.model,
+                profile=self.profile,
+                parsed=write_state,
+                identity=self,
+            )
             packet_fields = self.profile.scene_identity_fields if "scene_code" in expectations else frozenset()
             try:
                 validator(packet, self.profile)
@@ -4515,6 +4552,7 @@ class GoveeBLECoordinator(
         required_domains: frozenset[ReadDomain] | None,
         query_black_border: bool,
         query_hdr_contrast: bool,
+        query_video_saturation: bool,
         query_white_balance: bool,
         query_video_sensitivity: bool,
         query_hdmi_input: bool,
@@ -4531,12 +4569,16 @@ class GoveeBLECoordinator(
             field_baselines.update(
                 (field, self._field_revisions.get(field, 0)) for field in ("hdr_enabled", "hdr_contrast")
             )
+        if refresh_all and query_video_saturation and required_domains is None:
+            field_baselines["video_saturation"] = self._field_revisions.get("video_saturation", 0)
         if display_settings:
             display_fields: list[str] = []
             if query_black_border and "black_border" in display_settings:
                 display_fields.append("black_border")
             if query_hdr_contrast and "hdr_contrast" in display_settings:
                 display_fields.extend(("hdr_enabled", "hdr_contrast"))
+            if query_video_saturation and "saturation" in display_settings:
+                display_fields.append("video_saturation")
             if query_white_balance and "white_balance" in display_settings:
                 display_fields.extend(
                     ("white_balance_scalar",)
@@ -4559,7 +4601,7 @@ class GoveeBLECoordinator(
             if query_video_color_calibration and "color_calibration" in display_settings:
                 display_fields.append("video_color_calibration")
             if self.profile.supports_blank_screen and "blank_screen" in display_settings:
-                display_fields.extend(("blank_screen", *BLANK_SCREEN_POLICY_FIELDS))
+                display_fields.extend(("blank_screen", *blank_screen_policy_fields(self.profile)))
             field_baselines.update((field, self._field_revisions.get(field, 0)) for field in display_fields)
         if refresh_relative_brightness:
             field_baselines.update(
@@ -4625,9 +4667,15 @@ class GoveeBLECoordinator(
             return None
         query_power = expected.on is not None
         query_brightness = expected.brightness is not None
-        query_color = self.profile.supports_color_mode_readback and expected.expects_color_readback
+        saturation_route = video_saturation_route(self.profile, self)
+        query_color = self.profile.supports_color_mode_readback and (
+            expected.expects_color_readback
+            or expected.video_saturation is not None
+            and saturation_route is VideoSaturationRoute.MODE
+        )
         display_settings = request.display_settings
         if not display_settings <= {
+            "saturation",
             "white_balance",
             "blank_screen",
             "black_border",
@@ -4642,6 +4690,9 @@ class GoveeBLECoordinator(
         query_blank_screen = expected.expects_blank_screen or "blank_screen" in display_settings
         query_black_border = expected.expects_black_border or "black_border" in display_settings
         query_hdr_contrast = expected.expects_hdr_contrast or "hdr_contrast" in display_settings
+        query_video_saturation = (
+            expected.video_saturation is not None and saturation_route is VideoSaturationRoute.REGISTER
+        ) or "saturation" in display_settings
         query_video_sensitivity = expected.expects_video_sensitivity or "video_sensitivity" in display_settings
         query_hdmi_input = expected.expects_hdmi_input or "hdmi_input" in display_settings
         query_hdmi_box_light = expected.expects_hdmi_box_light or "hdmi_box_light" in display_settings
@@ -4679,6 +4730,7 @@ class GoveeBLECoordinator(
                 query_blank_screen,
                 query_black_border,
                 query_hdr_contrast,
+                query_video_saturation,
                 query_video_sensitivity,
                 query_hdmi_input,
                 query_hdmi_box_light,
@@ -4718,6 +4770,7 @@ class GoveeBLECoordinator(
                     ("hdmi_input", expected.expects_hdmi_input),
                     ("hdmi_box_light", expected.expects_hdmi_box_light),
                     ("color_calibration", expected.expects_video_color_calibration),
+                    ("saturation", query_video_saturation),
                     ("relative_brightness", query_relative_brightness),
                 )
                 if requested
@@ -4753,6 +4806,11 @@ class GoveeBLECoordinator(
                     "color_calibration" in confirmed_controls
                     and states["color_calibration"] is CapabilityState.SUPPORTED
                 )
+                query_video_saturation = (
+                    "saturation" in confirmed_controls
+                    and states["saturation"] is CapabilityState.SUPPORTED
+                    and saturation_route is VideoSaturationRoute.REGISTER
+                )
                 query_relative_brightness = (
                     "relative_brightness" in confirmed_controls
                     and states["relative_brightness"] is CapabilityState.SUPPORTED
@@ -4773,6 +4831,7 @@ class GoveeBLECoordinator(
                     or query_video_sensitivity
                     or query_hdmi_input
                     or query_video_color_calibration
+                    or query_video_saturation
                 ),
                 query_relative_brightness=query_relative_brightness,
                 query_hdmi_box_light=query_hdmi_box_light,
@@ -4795,6 +4854,7 @@ class GoveeBLECoordinator(
                         "hdmi_input",
                         "hdmi_box_light",
                         "color_calibration",
+                        "saturation",
                     }
                     else set()
                 )
@@ -4813,6 +4873,7 @@ class GoveeBLECoordinator(
                     query_hdmi_input,
                     query_hdmi_box_light,
                     query_video_color_calibration,
+                    query_video_saturation,
                     query_relative_brightness,
                 )
             )
@@ -4832,6 +4893,7 @@ class GoveeBLECoordinator(
                     query_video_color_calibration=query_video_color_calibration,
                     query_white_balance=query_white_balance,
                     display_settings=display_settings,
+                    query_video_saturation=query_video_saturation,
                     refresh_relative_brightness=request.refresh_relative_brightness,
                 )
                 if isinstance(request.query_native_settings, frozenset):
@@ -4854,6 +4916,11 @@ class GoveeBLECoordinator(
                         query_blank_screen=query_blank_screen if explicit_settings else None,
                         query_black_border=query_black_border if explicit_settings else None,
                         query_hdr_contrast=query_hdr_contrast if explicit_settings else None,
+                        **(
+                            {"query_video_saturation": query_video_saturation}
+                            if explicit_settings and query_video_saturation
+                            else {}
+                        ),
                         **(
                             {"query_video_sensitivity": query_video_sensitivity}
                             if explicit_settings and query_video_sensitivity
@@ -5426,6 +5493,10 @@ class GoveeBLECoordinator(
                 break
         query_power = "is_on" in expectations
         query_brightness = "brightness_pct" in expectations
+        saturation_register = (
+            "video_saturation" in expectations
+            and video_saturation_route(self.profile, self) is VideoSaturationRoute.REGISTER
+        )
         query_color = bool(
             set(expectations).intersection(
                 {
@@ -5444,13 +5515,16 @@ class GoveeBLECoordinator(
                     "video_mode",
                     "video_parameters",
                     "video_full_screen",
-                    "video_saturation",
                     "video_sound_effects",
                     "video_sound_effects_softness",
                     "white_brightness",
                 }
             )
+        ) or (
+            "video_saturation" in expectations
+            and video_saturation_route(self.profile, self) is VideoSaturationRoute.MODE
         )
+        query_video_saturation = saturation_register
         query_white_balance = any(field.startswith("white_balance_") for field in expectations)
         query_blank_screen = any(field.startswith("blank_screen") for field in expectations)
         query_black_border = "black_border" in expectations
@@ -5500,6 +5574,7 @@ class GoveeBLECoordinator(
                     query_blank_screen=query_blank_screen,
                     query_black_border=query_black_border,
                     query_hdr_contrast=query_hdr_contrast,
+                    query_video_saturation=query_video_saturation,
                     query_video_sensitivity=query_video_sensitivity,
                     query_hdmi_input=query_hdmi_input,
                     query_hdmi_box_light=query_hdmi_box_light,

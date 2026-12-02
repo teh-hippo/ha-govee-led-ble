@@ -113,6 +113,10 @@ def status_is_authorized(decoded: ParsedStatusEnvelope, profile: ModelProfile) -
             return profile.supports_hdmi_input
         if setting == "colour_calibration":
             return profile.supports_video_color_calibration
+        if setting == "saturation":
+            return profile.supports_video_saturation and any(
+                condition.control == "saturation_register" for condition in profile.video_firmware_conditions
+            )
         return setting in {"blank_screen", "black_border"} or (
             setting == "hdr_contrast" and profile.supports_hdr_contrast
         )

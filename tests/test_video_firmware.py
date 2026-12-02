@@ -1216,7 +1216,10 @@ async def test_blank_screen_never_replays_superseded_policy(hass, monkeypatch, e
         if request == RefreshRequest(display_settings=frozenset({"blank_screen"})):
             coordinator._notify_callback(None, reply(build_blank_screen(not enabled, "H6199", 2, 10, 120)))
             return True
-        assert request == RefreshRequest(blank_screen=enabled)
+        assert request == RefreshRequest(
+            blank_screen=enabled,
+            blank_screen_policy=(2, 10, 120),
+        )
         if change_at == "verify":
             observe_policy()
             return False

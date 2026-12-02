@@ -50,6 +50,7 @@ from .music_semantics import (
 )
 from .protocol_core import decode_wire_brightness
 from .protocol_semantics import ParsedProtocolStatus
+from .video_applicability import VideoSaturationRoute, video_saturation_route
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -134,6 +135,7 @@ class _NotificationMixin(_CoordinatorBase):
                 self.model,
                 static_echoes_color=self.profile.static_readback_echoes_color,
                 profile=self.profile,
+                identity=self,
             )
         )
         if "color_mode" in expectations:
@@ -331,6 +333,11 @@ class _NotificationMixin(_CoordinatorBase):
                     observed.append("music_color")
             for attr in _COLOR_MODE_FIELDS:
                 if attr == "music_color" and not parsed.music_color_present:
+                    continue
+                if (
+                    attr == "video_saturation"
+                    and video_saturation_route(self.profile, self) is not VideoSaturationRoute.MODE
+                ):
                     continue
                 if (value := getattr(parsed, attr)) is not None:
                     if self._accept_expected(attr, value):
@@ -812,6 +819,16 @@ class _NotificationMixin(_CoordinatorBase):
                 self.video_color_calibration = calibration_values
                 observed = ("video_color_calibration",)
         if (
+            getattr(generated.body.setting, "name", None) == "saturation"
+            and self.profile.supports_video_saturation
+            and video_saturation_route(self.profile, self) is VideoSaturationRoute.REGISTER
+        ):
+            value = int(generated.body.payload.value)
+            self.profile.validate_video_saturation(value)
+            if self._accept_expected("video_saturation", value):
+                self.video_saturation = value
+                observed = ("video_saturation",)
+        if (
             getattr(generated.body.setting, "name", None) == "whole_relative_brightness"
             and self.profile.supports_whole_relative_brightness
         ):
@@ -857,12 +874,19 @@ class _NotificationMixin(_CoordinatorBase):
             )
             if blank_screen is not None:
                 payload = generated.body.payload
-                values = {
-                    "blank_screen": blank_screen,
-                    "blank_screen_detection": int(payload.detection),
-                    "blank_screen_low_brightness_duration_seconds": int(payload.low_brightness_duration_seconds),
-                    "blank_screen_same_tone_duration_seconds": int(payload.same_tone_duration_seconds),
-                }
+                values = (
+                    {
+                        "blank_screen": blank_screen,
+                        "blank_screen_duration_seconds": int(payload.duration_seconds),
+                    }
+                    if self.profile.blank_screen_representation == "hdmi"
+                    else {
+                        "blank_screen": blank_screen,
+                        "blank_screen_detection": int(payload.detection),
+                        "blank_screen_low_brightness_duration_seconds": int(payload.low_brightness_duration_seconds),
+                        "blank_screen_same_tone_duration_seconds": int(payload.same_tone_duration_seconds),
+                    }
+                )
                 # A filtered reply is not fresh state, but still invalidates recovery's write guard.
                 self._blank_screen_notification_revision += 1
                 policy_accepted = False

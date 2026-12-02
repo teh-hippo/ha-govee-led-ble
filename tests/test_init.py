@@ -671,6 +671,41 @@ async def test_cleanup_legacy_entities(hass: HomeAssistant):
     assert registry.async_remove.call_count == 4 + len(removed_surface)
 
 
+@pytest.mark.parametrize(
+    ("model", "removed_controls", "retained_controls"),
+    [
+        ("H8604", {"left_bar_enabled", "middle_enabled", "right_bar_enabled"}, {"gradual"}),
+        ("H6046", {"middle_enabled"}, {"left_bar_enabled", "right_bar_enabled"}),
+        ("H60B2", {"left_bar_enabled", "right_bar_enabled"}, {"middle_enabled"}),
+    ],
+)
+async def test_cleanup_legacy_entities_respects_native_control_contracts(
+    hass: HomeAssistant, model, removed_controls, retained_controls
+):
+    entry = _entry(data={CONF_MODEL: model})
+    controls = removed_controls | retained_controls
+    entities = {
+        control: MagicMock(
+            unique_id=f"112233445566_{control}",
+            entity_id=f"switch.govee_{control}",
+        )
+        for control in controls
+    }
+    registry = MagicMock()
+
+    with (
+        patch("custom_components.ha_govee_led_ble.er.async_get", return_value=registry),
+        patch(
+            "custom_components.ha_govee_led_ble.er.async_entries_for_config_entry",
+            return_value=list(entities.values()),
+        ),
+    ):
+        await _async_cleanup_legacy_entities(hass, entry)
+
+    removed = {call.args[0] for call in registry.async_remove.call_args_list}
+    assert removed == {entities[control].entity_id for control in removed_controls}
+
+
 async def test_async_setup_skips_effect_studio_without_capable_device():
     hass = MagicMock()
     hass.data = {}

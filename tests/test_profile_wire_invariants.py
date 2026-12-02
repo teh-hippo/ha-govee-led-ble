@@ -533,7 +533,16 @@ def _status_frames_for_domain(domain: ReadDomain, model: str, profile: ModelProf
             else:
                 frames.append(_status(0xA9, bytes([0x00, 0x06, 0x01, 0x10, 0x03, 0x01, 0x15, 0x05])))
         if profile.supports_blank_screen:
-            frames.append(_status(0xA9, bytes([0x0A, 0x06, 0x01, 0x02, 0x0A, 0x00, 0x78, 0x00])))
+            frames.append(
+                _status(
+                    0xA9,
+                    bytes([0x0C, 0x03, 0x01, 0x78, 0x00])
+                    if profile.blank_screen_representation == "hdmi"
+                    else bytes([0x0A, 0x06, 0x01, 0x02, 0x0A, 0x00, 0x78, 0x00]),
+                )
+            )
+        if any(condition.control == "saturation_register" for condition in profile.video_firmware_conditions):
+            frames.append(_status(0xA9, bytes([0x0E, 0x01, 0x64])))
         if profile.supports_black_border:
             frames.append(_status(0xA9, bytes([0x0B, 0x01, 0x01])))
         return tuple(frames)

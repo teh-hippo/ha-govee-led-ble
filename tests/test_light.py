@@ -2263,6 +2263,9 @@ async def test_h8604_saved_movie_preflights_blank_screen_before_turn_on_writes(h
     coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H8604", configuration_url=None)
     coordinator.pact_type, coordinator.pact_code = 1, 1
     coordinator._resolve_device_profile()
+    coordinator.subordinate_20_version = "1.00.00"
+    coordinator.subordinate_21_version = "1.00.00"
+    coordinator._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
     coordinator.is_on = False
     content = next(
         template.content
@@ -2309,6 +2312,9 @@ async def test_h8604_saved_item_reuses_video_preflight_after_brightness(hass, mo
     coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H8604", configuration_url=None)
     coordinator.pact_type, coordinator.pact_code = 2, 1
     coordinator._resolve_device_profile()
+    coordinator.subordinate_20_version = "1.00.00"
+    coordinator.subordinate_21_version = "1.00.00"
+    coordinator._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
     coordinator.is_on = False
     coordinator.video_sensitivity = 50
     coordinator.video_hdmi_input = 1
@@ -2318,9 +2324,7 @@ async def test_h8604_saved_item_reuses_video_preflight_after_brightness(hass, mo
     coordinator.hdmi_box_automatic = False
     coordinator.hdmi_box_effect = 0
     coordinator.blank_screen = False
-    coordinator.blank_screen_detection = 2
-    coordinator.blank_screen_low_brightness_duration_seconds = 10
-    coordinator.blank_screen_same_tone_duration_seconds = 120
+    coordinator.blank_screen_duration_seconds = 120
     coordinator.black_border = False
     for zone in coordinator.profile.video_brightness_zones:
         setattr(coordinator, f"relative_brightness_{zone}", 100)

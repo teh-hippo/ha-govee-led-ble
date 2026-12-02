@@ -60,8 +60,9 @@ def installation_control_status(decoded: ParsedStatusEnvelope, profile: ModelPro
 async def async_refresh_installation_controls(
     coordinator: GoveeBLECoordinator,
 ) -> dict[str, int | str | None]:
-    domains = frozenset({ReadDomain.INSTALLATION_DIRECTION, ReadDomain.CAMERA_HEALTH})
-    if not domains <= coordinator.profile.read_domains:
+    requested = frozenset({ReadDomain.INSTALLATION_DIRECTION, ReadDomain.CAMERA_HEALTH})
+    domains = requested & coordinator.profile.read_domains
+    if not domains:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="unsupported_model",
@@ -72,7 +73,7 @@ async def async_refresh_installation_controls(
         await coordinator.refresh_state(RefreshRequest(refresh_all=True, required_domains=domains))
         return {
             domain.value: getattr(coordinator, domain.value, missing)
-            if coordinator._domain_revisions.get(domain, 0) > baselines[domain]
+            if domain in baselines and coordinator._domain_revisions.get(domain, 0) > baselines[domain]
             else missing
             for domain, missing in (
                 (ReadDomain.INSTALLATION_DIRECTION, None),
@@ -93,7 +94,7 @@ async def async_set_installation_direction(entity: GoveeBLELight, call: ServiceC
         packet = build_installation_direction(value, coordinator.model)
         if not coordinator.profile.supports_installation_direction:
             raise ValueError("This light does not support installation direction")
-        if not {ReadDomain.INSTALLATION_DIRECTION, ReadDomain.CAMERA_HEALTH} <= coordinator.profile.read_domains:
+        if ReadDomain.INSTALLATION_DIRECTION not in coordinator.profile.read_domains:
             raise ValueError("This light does not support installation-control readback")
     except ValueError, vol.Invalid:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_control_request") from None

@@ -330,6 +330,36 @@ async def test_services_preflight_freshness_and_no_optimistic_state(hass, mock_c
     entity._async_supersede_preview.assert_not_awaited()
 
 
+async def test_h8604_installation_direction_does_not_require_camera_health(hass, mock_coordinator) -> None:
+    coordinator = mock_coordinator
+    coordinator.model = "H8604"
+    coordinator.profile = device_profile("H8604", 2, 1)
+    coordinator._control_arbiter = BLEControlArbiter()
+    coordinator.installation_direction = 3
+    coordinator._domain_revisions[ReadDomain.INSTALLATION_DIRECTION] = 0
+    entity = SimpleNamespace(coordinator=coordinator, _async_supersede_preview=AsyncMock())
+
+    async def refresh(request=DEFAULT_REFRESH_REQUEST):
+        assert request == RefreshRequest(
+            refresh_all=True,
+            required_domains=frozenset({ReadDomain.INSTALLATION_DIRECTION}),
+        )
+        coordinator.installation_direction = 4
+        coordinator._domain_revisions[ReadDomain.INSTALLATION_DIRECTION] += 1
+        return True
+
+    coordinator.refresh_state.side_effect = refresh
+    call = ServiceCall(hass, DOMAIN, "set_installation_direction", {"value": 4})
+
+    assert await async_read_installation_controls(entity, call) == {
+        "installation_direction": 4,
+        "camera_health": "unknown",
+    }
+    await async_set_installation_direction(entity, call)
+
+    coordinator.async_write_effect_sequence.assert_awaited_once_with((frame("333004"),), intent=ControlIntent.USER)
+
+
 @pytest.mark.parametrize("replies", [("aa3004", "aa3201"), ("aa3004",), ("aa3202",), ()])
 async def test_concrete_controls_optional_refresh_and_independent_freshness(hass, monkeypatch, virtual_clock, replies):
     c = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6099", configuration_url="test")

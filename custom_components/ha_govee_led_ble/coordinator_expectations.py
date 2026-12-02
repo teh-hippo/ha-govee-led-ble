@@ -14,6 +14,7 @@ from .generated_protocol_adapter import (
 from .light_commands import ParsedStaticWrite, static_write_from_command
 from .music_protocol import music_slug_for
 from .scenes import scene_key_for_code
+from .video_applicability import VideoSaturationRoute, video_saturation_route
 
 
 def effect_expectation_matches(field: str, actual: Any, expected: Any) -> bool:
@@ -40,6 +41,7 @@ def expectations_from_packet(
     static_echoes_color: bool = False,
     profile: ModelProfile | None = None,
     parsed: ParsedWriteState | None = None,
+    identity: object | None = None,
 ) -> dict[str, Any]:
     """Map an outgoing command to the optimistic fields its replies should confirm."""
     profile = profile or get_profile(model)
@@ -54,7 +56,9 @@ def expectations_from_packet(
             "video_mode": detail.source.name,
             "video_parameters": video_parameters_from_detail(detail, profile.video_grammar),
         }
-        if profile.supports_video_saturation:
+        if profile.supports_video_saturation and (
+            identity is None or video_saturation_route(profile, identity) is VideoSaturationRoute.MODE
+        ):
             expectations["video_saturation"] = int(detail.saturation)
         if profile.supports_video_capture_region:
             expectations["video_full_screen"] = detail.region.name == "all"
@@ -78,6 +82,13 @@ def expectations_from_packet(
             if generated.body.length == 4:
                 calibration.append(int(payload.red))
             return {"video_color_calibration": tuple(calibration)}
+        if name == "saturation" and payload is not None:
+            return {"video_saturation": int(payload.value)}
+        if name == "blank_screen" and payload is not None and profile.blank_screen_representation == "hdmi":
+            return {
+                "blank_screen": bool(payload.is_enabled),
+                "blank_screen_duration_seconds": int(payload.duration_seconds),
+            }
     if parsed.static is not None and parsed.static.kind == "projector":
         return {"color_mode": (ParsedMode.COLOUR, None)}
     if hasattr(generated, "selector"):
@@ -90,8 +101,9 @@ def expectations_from_packet(
         }
         if not getattr(detail, "is_legacy", True):
             return expectations
-        if music_mode == "rhythm" and hasattr(detail, "style"):
-            expectations["music_calm"] = bool(detail.style)
+        music_style = getattr(detail, "is_calm", getattr(detail, "style", None))
+        if music_mode == "rhythm" and music_style is not None:
+            expectations["music_calm"] = bool(music_style)
         expectations["music_color"] = (
             (int(detail.rgb.red), int(detail.rgb.green), int(detail.rgb.blue)) if detail.has_fixed_colour else None
         )
@@ -154,7 +166,9 @@ def expectations_from_packet(
             expectations["video_mode"] = detail.source.name
             if profile.supports_video_capture_region:
                 expectations["video_full_screen"] = detail.region.name == "all"
-            if profile.supports_video_saturation:
+            if profile.supports_video_saturation and (
+                identity is None or video_saturation_route(profile, identity) is VideoSaturationRoute.MODE
+            ):
                 expectations["video_saturation"] = int(detail.saturation)
             if profile.supports_video_sound_effects:
                 expectations["video_sound_effects"] = bool(detail.sound_effects)

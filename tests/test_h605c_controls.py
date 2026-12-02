@@ -28,6 +28,7 @@ from custom_components.ha_govee_led_ble.effect_websocket_payloads import item_su
 from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
     build_boolean_control,
     build_boolean_control_query,
+    build_hdmi_box_light_query,
     require_profile_packet,
 )
 from custom_components.ha_govee_led_ble.layered_scene_decoder import decode_workshop_effect
@@ -88,50 +89,30 @@ def test_colour_mode_expiry_uses_diy_companion_semantics(hass, model, expires):
     assert ("diy_companion" not in coordinator._field_received_at) is expires
 
 
-@pytest.mark.parametrize(
-    ("control", "selector"),
-    [("left_bar_enabled", 0), ("right_bar_enabled", 1), ("middle_enabled", 2)],
-)
+@pytest.mark.parametrize("control", ["left_bar_enabled", "right_bar_enabled", "middle_enabled"])
 @pytest.mark.parametrize("enabled", [False, True])
-def test_h8604_native_light_sources_share_the_zone_contract(control, selector, enabled):
+def test_h8604_rejects_nonexistent_light_bar_controls(control, enabled):
     profile = get_profile("H8604")
-    packet = build_boolean_control(control, enabled, "H8604", profile=profile)
 
-    assert packet == frame(f"3336{selector:02x}{int(enabled):02x}")
-    assert build_boolean_control_query(control, "H8604", profile=profile) == frame("aa0708")
-    require_profile_packet(packet, profile)
     with pytest.raises(ValueError):
-        require_profile_packet(packet, replace(profile, boolean_controls=profile.boolean_controls - {control}))
+        build_boolean_control(control, enabled, "H8604", profile=profile)
+    with pytest.raises(ValueError):
+        build_boolean_control_query(control, "H8604", profile=profile)
+    with pytest.raises(ValueError):
+        require_profile_packet(frame(f"333600{int(enabled):02x}"), profile)
 
 
-def test_h8604_stale_native_mask_cannot_replace_complete_source_state(hass):
+def test_h8604_device_info_reply_does_not_create_light_bar_state(hass):
     coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H8604", configuration_url=None)
     coordinator.profile = device_profile("H8604", 2, 1)
-    coordinator.boolean_control_state.update(
-        {"left_bar_enabled": False, "middle_enabled": False, "right_bar_enabled": False}
-    )
-    coordinator._expected_state["boolean_left_bar_enabled"] = (False, float("inf"))
+    require_profile_packet(build_hdmi_box_light_query("H8604"), coordinator.profile)
     reply = bytearray(frame("aa0708000e010a0001000001020300"))
 
     coordinator._notify_callback(None, reply)
-    assert coordinator.boolean_control_state == {
-        "left_bar_enabled": False,
-        "middle_enabled": False,
-        "right_bar_enabled": False,
-    }
+    assert coordinator.boolean_control_state == {}
     assert not any(field.startswith("boolean_") for field in coordinator._field_revisions)
-
-    coordinator._expected_state.clear()
-    coordinator._notify_callback(None, reply)
-    assert coordinator.boolean_control_state == {
-        "left_bar_enabled": True,
-        "middle_enabled": True,
-        "right_bar_enabled": True,
-    }
-    assert all(
-        coordinator._field_revisions[f"boolean_{control}"] > 0
-        for control in ("left_bar_enabled", "middle_enabled", "right_bar_enabled")
-    )
+    assert coordinator.hdmi_box_light is True
+    assert coordinator.hdmi_box_brightness == 10
 
 
 def test_h8604_stale_box_light_reply_cannot_replace_source_state(hass):

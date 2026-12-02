@@ -1081,12 +1081,7 @@ def test_h8604_known_pact_profiles_full_experimental_contract(pact):
     assert profile.supports_video_color_calibration
     assert profile.static_readback_gradual
     assert profile.supports_hdmi_box_light
-    assert profile.boolean_controls == {
-        "gradual",
-        "left_bar_enabled",
-        "middle_enabled",
-        "right_bar_enabled",
-    }
+    assert profile.boolean_controls == {"gradual"}
     assert profile.scene_catalogue_sku == "H8604"
     assert profile.supports_power_on_behaviour and "gradual" in profile.boolean_controls
 
