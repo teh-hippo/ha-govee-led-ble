@@ -484,10 +484,13 @@ async def test_current_library_migrates_legacy_h8604_blank_screen_policy(hass: H
         private=True,
         atomic_writes=True,
         minor_version=3,
-    ).async_save({"items": {str(item.id): document}})
+    ).async_save({"items": {str(item.id): document}, "generation": 7})
 
-    (migrated,) = (await EffectLibraryRepository(hass).async_load()).items
+    repository = EffectLibraryRepository(hass)
+    snapshot = await repository.async_load()
+    (migrated,) = snapshot.items
 
+    assert snapshot.generation == repository.generation == 7
     assert isinstance(migrated.content, VideoProfile)
     assert migrated.content.model == "H8604"
     assert migrated.content.blank_screen is True

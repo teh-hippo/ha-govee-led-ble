@@ -200,7 +200,10 @@ async def _async_migrate_library(
     if old_major_version == LIBRARY_STORE_VERSION:
         without_retired_items = _remove_retired_library_items(old_data)
         if old_minor_version in {1, 2, 3}:
-            return {**_migrate_current_blank_screen_policies(without_retired_items), "generation": 0}
+            return {
+                **_migrate_current_blank_screen_policies(without_retired_items),
+                "generation": old_data.get("generation", 0),
+            }
         if old_minor_version == 0:
             return {**_migrate_current_library(without_retired_items), "generation": 0}
         raise EffectStorageError(f"cannot migrate effect store version {old_major_version}.{old_minor_version}")

@@ -1235,6 +1235,12 @@ class ModelProfile:
             raise ValueError(f"video saturation must be from {self.video_saturation_min} to 100")
 
     @property
+    def supports_video_saturation_register(self) -> bool:
+        return self.supports_video_saturation and any(
+            condition.control == "saturation_register" for condition in self.video_firmware_conditions
+        )
+
+    @property
     def requires_notifications(self) -> bool:
         return bool(self.read_domains or self.dreamview_reads or self.boolean_controls)
 
