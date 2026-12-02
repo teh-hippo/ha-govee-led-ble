@@ -1,7 +1,7 @@
 # Release candidates
 
-Install and test the exact published candidate that contains the change.
-See [release policy](../CONTRIBUTING.md#releases) for release channels.
+Start from an exact published candidate that contains the change.
+This guide covers installation and hardware qualification, not publication.
 
 ## Installing and qualifying a candidate
 
@@ -22,12 +22,4 @@ See [release policy](../CONTRIBUTING.md#releases) for release channels.
    Report the exact running version, revision, checks, blocked or unverified items, and cleanup result.
    Keep diagnostics private.
 
-## Master candidates
-
-When operator-approved, dispatch `Release` with `release_type=rc` on validated `master` to publish `v<version>-rc.<number>`.
-Verify the merged source is included, the `Release` workflow succeeded, and the published ZIP, packaged version and checksum agree.
-Documentation-only changes do not require a new candidate.
-
-Use `gh workflow run release.yml --ref master -f release_type=rc`.
-Manual dispatch defaults to stable.
-For an [optional PR candidate](release-publication.md#building-an-optional-pr-candidate), [major release](release-publication.md#intentionally-starting-a-major-version) or [failed publication](release-publication.md#recovering-a-failed-publication), use the specialist procedure.
+For publication and recovery procedures, follow [release publication](release-publication.md).

@@ -9,6 +9,8 @@ license: MIT
 
 Argument: a SKU and, if available, its support request.
 Use the [shared evidence method](../govee-shared.md).
+Invocation authorises local implementation and validation.
+Obtain approval before creating or consolidating issues, pushing, publishing a PR or taking any other public action.
 
 1. Use one exact-SKU support request for implementation and owner verification.
    Reuse or consolidate existing threads under [contributor policy](../../../CONTRIBUTING.md#requesting-support-or-suggesting-fixes); use the [request template](../../ISSUE_TEMPLATE/model-support.md) when none exists.
@@ -20,6 +22,6 @@ Use the [shared evidence method](../govee-shared.md).
 4. Run `govee-audit` against the result.
    Resolve coupled findings; a fresh audit that checks implementation correctness can also satisfy independent acceptance review.
 5. Follow [change acceptance](../../../CONTRIBUTING.md#change-and-test-design), open a PR referencing the request and merge using the documented rebase-only policy.
-   Stop after the merge and exact-master validation unless the operator separately invokes `govee-rc` for publication.
-   Merging model support does not authorise an RC or any public issue action.
+   Stop after the Experimental support merges and exact-master validation succeeds.
 6. Keep the request open for owner confirmation of the exact revision, controls tested, visible results and untested areas.
+   Owner confirmation is handed to `govee-resolve`.

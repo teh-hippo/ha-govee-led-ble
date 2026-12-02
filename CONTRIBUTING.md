@@ -223,7 +223,6 @@ The [shared evidence method](.github/skills/govee-shared.md) covers model invest
 New models merge as `Experimental` and ship through operator-published master candidates.
 Reference the request in the PR; keep it open through implementation and owner testing.
 After an owner confirms that exact model on hardware, set `SupportQuality.SUPPORTED` in `const.py` and update the README.
-Close the request once the promotion merges and ships in a verified release.
 Confirm software and owner hardware separately.
 
 ## Repository non-goals
@@ -328,7 +327,7 @@ Approve public drafts before posting and track known workflow run/check IDs.
 
 Use only **Rebase and merge** for pull requests.
 Do not require the head branch to contain current `master`; reconcile conflicts with a rebase, never a merge commit.
-Keep the required PR checks before merging and let the post-merge `Validate` run certify the exact resulting `master` SHA before any release.
+Keep the required PR checks before merging and let the post-merge `Validate` run certify the exact resulting `master` SHA.
 
 ### Dependency caches
 
@@ -343,24 +342,5 @@ Only verified release metadata may reuse its validated parent.
 Keep `master` release-quality.
 Python Semantic Release owns versions, release commits, tags and notes from Conventional Commits.
 `feat`, `fix`, `perf`, `build` and breaking changes drive releases; documentation and maintenance alone leave versions unchanged.
-
-| Path | Authority and result |
-| --- | --- |
-| Master candidate | Operator runs `gh workflow run release.yml --ref master -f release_type=rc` on validated `master`; `Release` publishes `v<version>-rc.<number>`. |
-| Optional PR candidate | Operator-approved, reviewed exact-SHA hardware-test build through `Prerelease Package`, tagged `v<version>-pr-<PR number>.<candidate number>`. |
-| Stable | Operator runs `gh workflow run release.yml --ref master` on current validated `master`. |
-
-Manual `Release` defaults to stable; select `release_type=rc` for candidates.
-`govee-rc` is manually invoked only and is never chained from `govee-add`, `govee-fix`, a merge or exact-master validation.
-Use [major-version selection](docs/release-publication.md#intentionally-starting-a-major-version) for explicit major releases.
-
-Publication requires successful validation of exact current master.
-After master advances, wait for its checks and retry.
-Master RC and stable share a serial lock; active publication finishes before waiting replacements.
-Tags and published releases remain immutable; stable publication alone moves GitHub's latest stable release.
-
-Every release publishes a verified integration ZIP and SHA-256 checksum.
-GitHub CLI uploads assets through a draft, then publishes after successful upload.
-Recover failed publication at the same exact commit and tag using [release recovery](docs/release-publication.md#recovering-a-failed-publication).
-
-Follow [release candidates](docs/release-candidates.md) for build inputs, Marketplace installation and hardware testing.
+Publication is operator-controlled; contributors and successful validation do not authorise a release.
+Use [release candidates](docs/release-candidates.md) to qualify a published candidate and [release publication](docs/release-publication.md) for maintainer-only publication and recovery procedures.

@@ -3,7 +3,8 @@
 ## Canonical contributor guidance
 
 Read [`CONTRIBUTING.md`](../CONTRIBUTING.md) before planning or implementing changes.
-It owns architecture, test design, acceptance and release policy.
+It owns architecture, test design, acceptance and contributor-facing policy.
+Use the named Govee skills for their operational workflows; they do not authorise publication by default.
 Record contributor-wide lessons there and agent-only lessons here.
 
 ## Build, lint, and test commands

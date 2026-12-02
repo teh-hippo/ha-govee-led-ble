@@ -39,7 +39,7 @@ Review diagnostics, screenshots and logs before attaching, removing unique ident
 ## Testing and follow-up
 
 Test a candidate release and report what works or fails on your device.
-Support ships as Experimental first; this request stays open until owner-confirmed Supported shipment.
+Support ships as Experimental first; owner confirmation is used by the Supported-promotion workflow.
 
 Report the candidate and hardware/firmware versions, controls tested, visible results and untested areas here.
 Include relevant state/readback, reconnect and restoration results.

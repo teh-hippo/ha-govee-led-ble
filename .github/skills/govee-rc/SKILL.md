@@ -1,36 +1,30 @@
 ---
 name: govee-rc
 description: >-
-  Publish a verified Govee master RC, identify impacted issues and qualify or resolve each one.
+  Publish a verified Govee master RC and identify impacted issues for qualification or resolution.
 license: MIT
 ---
 
 # govee-rc
 
-Use this workflow only when the operator explicitly invokes `/govee-rc` or requests this exact release action.
-Never continue into this workflow from `govee-add`, `govee-fix`, a merge, a review or a validated `master`.
-An explicit invocation must still obtain the publication approval required below.
+Use this workflow only when the operator explicitly invokes `/govee-rc` or requests this exact publication action.
+Never continue into it from another skill, a merge or validation result.
 
 Argument: an optional exact master candidate tag.
-Use the [release-candidate guide](../../../docs/release-candidates.md) and [govee-resolve](../govee-resolve/SKILL.md).
+Use [release publication](../../../docs/release-publication.md) for exceptional publication and recovery and [release candidates](../../../docs/release-candidates.md) for qualification.
 
-1. Establish the candidate boundary.
-   - Without a tag, verify exact current `master` has successful validation and ask the operator to approve `Release` with `release_type=rc`.
-     Never dispatch a stable release or `force_major` from this skill.
-   - With a tag, verify it is a published, immutable prerelease.
-   - Wait for publication, verify the exact source SHA is included, and confirm the workflow succeeded with the packaged tag, version and checksum.
-   - Stop on a failed or stale candidate; do not treat local source or an artefact as published.
-2. Find the release impact range from the preceding published candidate to this candidate.
-   Inspect commits, merged PRs, release notes and issue references in that range.
-   Also inspect exact-SKU `confirmation_issue` links for model additions or promotions.
-   Trace shared changes to affected models and operations; a missing text reference is not proof that an issue is unrelated.
-   Deduplicate linked issues and report uncertain associations for operator classification.
-3. Classify every impacted open issue:
-   - **Needs hardware confirmation:** keep it open and prepare a short candidate reply with the exact tag, HACS installation and restart steps, the affected controls, and the result to report.
-   - **Confirmed and shipped:** resolve it only when the candidate contains the complete fix or promotion and the required maintainer or owner verification already exists.
-   - **Partially fixed, new problem or missing evidence:** keep it open and state the remaining gap.
-   - **Already closed or unrelated:** take no public action.
-4. Show every issue comment draft and every proposed close, reaction or state change to the operator for approval before publishing it.
-   After approval, post or resolve exactly the approved issues and retain the evidence: issue, candidate, source SHA, verification and resulting action.
-   Do not close an Experimental support request until complete owner confirmation exists and the Supported promotion has shipped.
-   Maintainer-verified bugs need no reporter confirmation, comment or reaction before close.
+1. Establish the candidate.
+   - Without a tag, verify exact current `master` passed validation and obtain approval to dispatch `Release` with `release_type=rc`.
+   - With a tag, verify it is an immutable published prerelease.
+   - Verify the exact source SHA, successful workflow, packaged tag, version and checksum.
+   - Stop on failed, stale or incomplete publication.
+2. Find the impact range from the preceding published candidate.
+   Inspect commits, PRs, release notes, issue references and exact-SKU `confirmation_issue` links.
+   Trace shared changes to affected models and operations; a missing text reference is not proof of no impact.
+3. Classify each impacted issue for handoff:
+   - `Needs qualification`: identify the tag, affected controls and result to report;
+   - `Ready for resolution`: identify the contained fix or promotion and existing verification;
+   - `Remaining gap`: state what is partial, conflicting or missing;
+   - `No action`: record closed or unrelated items.
+4. Present the impact list and proposed handoffs.
+   Do not comment, react, close or change issues here; `govee-resolve` owns approved issue-state changes.
