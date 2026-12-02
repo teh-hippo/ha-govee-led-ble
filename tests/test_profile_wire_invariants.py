@@ -405,6 +405,8 @@ def _status_root_type(profile: ModelProfile):
 
 
 def _status_color_mode_enum(profile: ModelProfile):
+    if profile.status_grammar == "H1A43":
+        return protocol_core.H1a42StatusReply.ColorMode
     if profile.status_grammar == "H6139":
         return protocol_core.H6159StatusReply.ColorMode
     if profile.status_grammar == "H6093":
@@ -426,6 +428,8 @@ def _status_color_mode_enum(profile: ModelProfile):
 
 
 def _status_music_enum(profile: ModelProfile):
+    if profile.status_grammar == "H1A43":
+        return protocol_core.H1a42StatusReply.MusicMode
     if profile.status_grammar == "H6199-Pact1":
         return protocol_core.H6199Pact1WireWrite.MusicMode
     if profile.status_grammar == "H1AB2":
