@@ -93,19 +93,19 @@ def parse_command_result(
                 return setting
             if operation == "colour_calibration" and effective_profile.supports_video_color_calibration:
                 return setting
-            if (
-                operation == "saturation"
-                and effective_profile.supports_video_saturation
-                and any(
-                    condition.control == "saturation_register"
-                    for condition in effective_profile.video_firmware_conditions
-                )
-            ):
+            if operation == "saturation" and effective_profile.supports_video_saturation_register:
                 return setting
             if (
                 operation == "blank_screen"
                 and effective_profile.supports_blank_screen
                 and effective_profile.blank_screen_representation == "hdmi"
+            ):
+                return setting
+            if (
+                operation == "black_border"
+                and effective_profile.supports_black_border
+                and setting.parsed.body.length == 1
+                and int(setting.parsed.body.payload.value) in (0, 1)
             ):
                 return setting
             return ProtocolParseResult(None, setting.parser, ProtocolParseRejection.SEMANTIC_REJECTED)

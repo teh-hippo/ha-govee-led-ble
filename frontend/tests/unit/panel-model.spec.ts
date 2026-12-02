@@ -3,6 +3,7 @@ import backendContracts from "../fixtures/backend-contracts.json";
 import { PanelModel } from "../../src/panel-model";
 import { cloneEditableEffect, isEditableEffectContent, serialiseEditable } from "../../src/effect-editor-model";
 import { decodeCustomCatalogue, decodeDevices, decodeEffectContent } from "../../src/validation";
+import { decodeModelEffectCatalogue } from "../../src/catalogue-validation";
 import type { HomeAssistant, MusicProfileContent } from "../../src/types";
 import { device, painted, videoProfile, installH6199Catalogue, item, flowWorkspaceDevice, installFlowCatalogue } from "./panel-test-support";
 
@@ -371,6 +372,20 @@ test("video saturation eligibility uses the target catalogue minimum", () => {
   expect(model.previewCapability).toBe("supported");
   model.content.saturation = null;
   expect(model.previewCapability).toBe("supported");
+});
+
+test("video catalogue rejects a blank-screen default outside valid limits", () => {
+  const devicePayload = backendContracts.responses.devices.find(entry => entry.model === "H8604");
+  if (!devicePayload) throw new Error("Missing H8604 catalogue fixture");
+  const catalogue = structuredClone(devicePayload.catalogue);
+  if (!catalogue.video_controls) throw new Error("Missing H8604 video controls");
+  catalogue.video_controls.blank_screen.duration_min = 15;
+  catalogue.video_controls.blank_screen.duration_max = 300;
+  catalogue.video_controls.blank_screen.duration_default = 301;
+
+  expect(() =>
+    decodeModelEffectCatalogue(catalogue, "H8604 catalogue", "H8604", decodeEffectContent)
+  ).toThrow("blank-screen duration default is outside its limits");
 });
 
 test("derives selected-device and preview decisions from panel state", () => {

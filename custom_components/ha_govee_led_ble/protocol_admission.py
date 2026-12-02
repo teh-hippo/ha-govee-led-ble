@@ -281,10 +281,6 @@ def _check_video_write_packet(frame: bytes, profile: ModelProfile) -> bool:
                 ):
                     return True
                 raise ValueError("blank-screen register is outside profile capabilities")
-            if setting == "black_border" and profile.supports_black_border:
-                if int(payload.is_on) in (0, 1):
-                    return True
-                raise ValueError("black-border register is outside profile capabilities")
     if profile.video_grammar == "H605C-video":
         scalar = _parse_xor_frame(frame, "scalar", {"scalar": ("h605c_video_settings", H605cVideoSettings)}).parsed
         if scalar is not None and scalar.header in {scalar.FrameHeader.write, scalar.FrameHeader.query}:
@@ -382,11 +378,7 @@ def _check_h8604_video_setting_packet(frame: bytes, profile: ModelProfile) -> bo
             ):
                 return True
             raise ValueError("Video colour calibration is outside profile capabilities")
-        if (
-            name == "saturation"
-            and profile.supports_video_saturation
-            and any(condition.control == "saturation_register" for condition in profile.video_firmware_conditions)
-        ):
+        if name == "saturation" and profile.supports_video_saturation_register:
             if setting.body.length != 1:
                 raise ValueError("H8604 saturation register has an invalid length")
             value = int(setting.body.payload.value)
@@ -399,10 +391,12 @@ def _check_h8604_video_setting_packet(frame: bytes, profile: ModelProfile) -> bo
             if int(setting.body.payload.is_enabled) in (0, 1):
                 return True
             raise ValueError("H8604 blank-screen state is outside profile capabilities")
+        if name == "black_border" and profile.supports_black_border:
+            if setting.body.length == 1 and int(setting.body.payload.value) in (0, 1):
+                return True
+            raise ValueError("H8604 black-border register is outside profile capabilities")
         if name is None and int(setting.body.setting) == 10:
             raise ValueError("camera blank-screen register is outside profile capabilities")
-        if name is None and int(setting.body.setting) == 11:
-            return False
         raise ValueError("H8604 video register is outside profile capabilities")
     if frame[:3] == b"\xaa\xa9\x0a" and profile.blank_screen_representation == "hdmi":
         raise ValueError("camera blank-screen query is outside profile capabilities")
@@ -420,11 +414,12 @@ def _check_h8604_video_setting_packet(frame: bytes, profile: ModelProfile) -> bo
         or name == "colour_calibration"
         and profile.supports_video_color_calibration
         or name == "saturation"
-        and profile.supports_video_saturation
-        and any(condition.control == "saturation_register" for condition in profile.video_firmware_conditions)
+        and profile.supports_video_saturation_register
         or name == "blank_screen"
         and profile.supports_blank_screen
         and profile.blank_screen_representation == "hdmi"
+        or name == "black_border"
+        and profile.supports_black_border
     ):
         return True
     return False

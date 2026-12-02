@@ -1187,9 +1187,7 @@ def build_video_saturation(
     profile: ModelProfile | None = None,
 ) -> bytes:
     profile = profile or get_profile(model)
-    if not profile.supports_video_saturation or not any(
-        condition.control == "saturation_register" for condition in profile.video_firmware_conditions
-    ):
+    if not profile.supports_video_saturation_register:
         raise ValueError(f"{model} does not support the independent video-saturation register")
     if value is None:
         return _build_h8604_video_setting_query(H8604VideoSettings.Setting.saturation)
