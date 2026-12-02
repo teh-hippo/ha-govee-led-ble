@@ -295,7 +295,7 @@ async def test_cold_static_omissions_fail_before_writes_but_typed_settings_work(
 
 def test_retention_accepts_repeated_edges_but_rejects_changed_edges(device):
     device._notify_callback(None, bytearray(frame("aaae01041b304550")))
-    _, _, _, guard = prepare_video_mode(device, mode="movie", requested_values=SETTINGS)
+    _, _, _, guard, _ = prepare_video_mode(device, mode="movie", requested_values=SETTINGS)
     device._notify_callback(None, bytearray(frame("aaae01041b304550")))
     guard()
     device._notify_callback(None, bytearray(frame("aaae01041b304551")))

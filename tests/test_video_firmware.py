@@ -301,6 +301,22 @@ async def test_preview_rechecks_firmware_at_physical_write(hass, monkeypatch, st
     before = coordinator.capture_effect_control_state()
     write = AsyncMock()
     coordinator._client = MagicMock(is_connected=True, write_gatt_char=write)
+
+    async def fresh_state(_request=None, **_kwargs):
+        for field in (
+            "video_full_screen",
+            "video_saturation",
+            "video_sound_effects",
+            "video_sound_effects_softness",
+            "white_balance_scalar",
+            "white_balance_flag",
+            "white_balance_red",
+            "white_balance_blue",
+        ):
+            coordinator._field_revisions[field] = coordinator._field_revisions.get(field, 0) + 1
+        return True
+
+    monkeypatch.setattr(coordinator, "refresh_state", fresh_state)
     monkeypatch.setattr(coordinator, "async_preview_preflight", AsyncMock())
     manager, _ = await _manager(hass, monkeypatch, coordinator)
     owner = object()
@@ -371,8 +387,14 @@ async def test_preview_forwards_retained_field_guard_to_physical_write(hass, mon
     coordinator._client = MagicMock(is_connected=True, write_gatt_char=physical)
     monkeypatch.setattr(coordinator, "async_preview_preflight", AsyncMock())
 
-    async def fresh(**kwargs):
-        coordinator._field_revisions["video_saturation"] = coordinator._field_revisions.get("video_saturation", 0) + 1
+    async def fresh(*_args, **_kwargs):
+        for field in (
+            "video_full_screen",
+            "video_saturation",
+            "video_sound_effects",
+            "video_sound_effects_softness",
+        ):
+            coordinator._field_revisions[field] = coordinator._field_revisions.get(field, 0) + 1
         return True
 
     monkeypatch.setattr(coordinator, "refresh_state", fresh)
@@ -1030,7 +1052,13 @@ async def test_supported_omitted_setting_never_overwrites_new_notification(hass,
     coordinator.video_full_screen = True
 
     async def fresh(request=None, **kwargs):
-        coordinator._field_revisions["video_full_screen"] = coordinator._field_revisions.get("video_full_screen", 0) + 1
+        for field in (
+            "video_full_screen",
+            "video_saturation",
+            "video_sound_effects",
+            "video_sound_effects_softness",
+        ):
+            coordinator._field_revisions[field] = coordinator._field_revisions.get(field, 0) + 1
         return True
 
     monkeypatch.setattr(coordinator, "refresh_state", fresh)

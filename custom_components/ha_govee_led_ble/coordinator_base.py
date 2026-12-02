@@ -105,6 +105,7 @@ class _CoordinatorBase(DataUpdateCoordinator[dict[str, Any]]):
     video_parameters: dict[str, Any] | None
     video_full_screen: bool
     video_saturation: int
+    video_mode_saturation_byte: int | None
     video_sensitivity: int | None
     video_hdmi_input: int | None
     video_hdmi_inputs_connected: tuple[bool, bool, bool, bool] | None

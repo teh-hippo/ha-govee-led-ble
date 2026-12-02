@@ -162,6 +162,7 @@ class _ActiveModeMixin(_CoordinatorBase):
     def _init_video_state(self) -> None:
         self.video_mode = "off"
         self.video_saturation = self.white_brightness = 100
+        self.video_mode_saturation_byte: int | None = None
         self.video_full_screen, self.video_sound_effects = True, False
         self.video_sound_effects_softness = min(100, self.profile.video_softness_max)
         self.video_sensitivity: int | None = None

@@ -336,8 +336,13 @@ class _NotificationMixin(_CoordinatorBase):
                     continue
                 if (
                     attr == "video_saturation"
-                    and video_saturation_route(self.profile, self) is not VideoSaturationRoute.MODE
+                    and video_saturation_route(self.profile, self) is VideoSaturationRoute.REGISTER
                 ):
+                    if (value := parsed.video_saturation) is not None and self._accept_expected(
+                        "video_mode_saturation_byte", value
+                    ):
+                        self.video_mode_saturation_byte = value
+                        observed.append("video_mode_saturation_byte")
                     continue
                 if (value := getattr(parsed, attr)) is not None:
                     if self._accept_expected(attr, value):

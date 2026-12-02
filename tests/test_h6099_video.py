@@ -3,6 +3,7 @@
 import asyncio
 from dataclasses import replace
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -14,6 +15,7 @@ from custom_components.ha_govee_led_ble.control_arbiter import BLEControlArbiter
 from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
 from custom_components.ha_govee_led_ble.coordinator_expectations import expectations_from_packet
 from custom_components.ha_govee_led_ble.coordinator_identity import InitialDeviceIdentity
+from custom_components.ha_govee_led_ble.coordinator_recovery import video_restore_target_available
 from custom_components.ha_govee_led_ble.coordinator_refresh import RefreshRequest
 from custom_components.ha_govee_led_ble.coordinator_status import ParsedMode, decode_status_frame, parse_color_mode
 from custom_components.ha_govee_led_ble.effect_catalogue import MODEL_EFFECT_CATALOGUES
@@ -78,6 +80,20 @@ from tests.test_effect_preview import _EffectCoordinator, _known_static_baseline
 
 def content() -> VideoProfile:
     return VideoProfile("H6099", "movie", True, 50, False, 50, None, None, None)
+
+
+def qualified_h8604(hass, *, register: bool = True) -> GoveeBLECoordinator:
+    device = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H8604", configuration_url=None)
+    device.pact_type, device.pact_code = 2, 1
+    device._resolve_device_profile()
+    device.subordinate_20_version = "2.02.11" if register else "1.00.00"
+    device.subordinate_21_version = "2.01.11" if register else "1.00.00"
+    device._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
+    device._client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    device._notification_token = object()
+    device._notify_started_monotonic = 0.0
+    device.is_on = True
+    return device
 
 
 def coordinator(version: str | None = None) -> SimpleNamespace:
@@ -168,6 +184,26 @@ def test_identity_border_and_policy_wire(monkeypatch) -> None:
     assert decode_status_frame(frame("aaa90b0101"), "H7001") is not None
     with pytest.raises(ValueError):
         build_black_border(True, "H6199")
+
+
+def test_h8604_black_border_packet_arms_typed_expectation(hass) -> None:
+    profile = get_profile("H8604")
+    packet = build_black_border(True, "H8604")
+
+    assert packet == frame("33a90b0101")
+    require_profile_packet(packet, profile)
+    assert parse_command(packet, "H8604", profile=profile) is not None
+    assert expectations_from_packet(packet, "H8604", profile=profile) == {"black_border": True}
+
+    coordinator = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H8604", configuration_url=None)
+    coordinator.profile = profile
+    coordinator._arm_expected(packet)
+    coordinator._notify_callback(None, bytearray(frame("aaa90b0100")))
+    assert coordinator._field_revisions.get("black_border", 0) == 0
+
+    coordinator._notify_callback(None, bytearray(frame("aaa90b0101")))
+    assert coordinator.black_border is True
+    assert coordinator._field_revisions["black_border"] == 1
 
 
 @pytest.mark.parametrize(
@@ -483,12 +519,16 @@ async def test_h8604_hdr_saturation_uses_sole_register_source_and_acquires_ident
     assert device.source_field_fresh("video_saturation")
     device._notify_callback(None, bytearray(frame("aa0500000832000200")))
     assert device.video_saturation == 75
+    assert device.video_mode_saturation_byte == 50
     mode_packet = build_video_mode("movie", True, 40, False, 50, "H8604", profile=device.profile)
-    assert "video_saturation" not in expectations_from_packet(
-        mode_packet,
-        "H8604",
-        profile=device.profile,
-        identity=device,
+    assert (
+        expectations_from_packet(
+            mode_packet,
+            "H8604",
+            profile=device.profile,
+            identity=device,
+        )["video_mode_saturation_byte"]
+        == 40
     )
 
     device.is_on = True
@@ -507,12 +547,16 @@ async def test_h8604_hdr_saturation_uses_sole_register_source_and_acquires_ident
         verify=False,
     )
     assert [call.args[0] for call in writer.await_args_list] == [
-        build_video_mode("movie", True, 60, False, 50, "H8604", profile=device.profile),
+        build_video_mode("movie", True, 50, False, 50, "H8604", profile=device.profile),
         build_video_saturation(60, "H8604", profile=device.profile),
     ]
     assert writer.await_args_list[1].kwargs["state_values"] == {"video_saturation": 60}
 
-    refresh = AsyncMock(return_value=True)
+    async def refresh(_request=None):
+        device._notify_callback(None, bytearray(frame("aa0500000832000200")))
+        return True
+
+    refresh = AsyncMock(side_effect=refresh)
     monkeypatch.setattr(device, "refresh_state", refresh)
     authored = VideoProfile("H8604", "movie", True, 60, False, 50, None, None, None)
     compiled = compile_video_profile(LibraryItem.new("HDR saturation", authored), "H8604", profile=device.profile)
@@ -526,11 +570,179 @@ async def test_h8604_hdr_saturation_uses_sole_register_source_and_acquires_ident
         await apply_video_saturation(device, 60, writer=AsyncMock())
 
 
+@pytest.mark.parametrize("explicit_saturation", [None, 55])
+async def test_h8604_register_route_keeps_inline_saturation_separate(
+    hass,
+    monkeypatch,
+    explicit_saturation,
+) -> None:
+    device = qualified_h8604(hass)
+    device.video_saturation = 70
+
+    async def refresh(_request=None):
+        device._notify_callback(None, bytearray(frame("aa0500000828000200")))
+        return True
+
+    monkeypatch.setattr(device, "refresh_state", AsyncMock(side_effect=refresh))
+    authored = VideoProfile(
+        "H8604",
+        "movie",
+        True,
+        explicit_saturation,
+        False,
+        50,
+        None,
+        None,
+        None,
+    )
+    compiled = compile_video_profile(
+        LibraryItem.new("H8604 retained inline saturation", authored),
+        "H8604",
+        profile=device.profile,
+    )
+    prepared = await async_preflight_compiled_profile(device, compiled)
+    writer = AsyncMock()
+    monkeypatch.setattr(device, "async_admit_effect_selection", AsyncMock())
+
+    await apply_active_video_mode(
+        device,
+        mode="movie",
+        requested_values={
+            field: value
+            for field in ("full_screen", "saturation", "sound_effects", "sound_effects_softness")
+            if (value := getattr(compiled, field)) is not None
+        },
+        writer=writer,
+        verify=False,
+        prepared=prepared,
+    )
+
+    assert writer.await_args_list[0].args[0] == build_video_mode(
+        "movie", True, 40, False, 50, "H8604", profile=device.profile
+    )
+    register_packet = build_video_saturation(55, "H8604", profile=device.profile)
+    assert ([call.args[0] for call in writer.await_args_list].count(register_packet)) == (
+        1 if explicit_saturation is not None else 0
+    )
+
+
+async def test_h8604_mode_route_requires_fresh_inline_saturation(hass, monkeypatch) -> None:
+    device = qualified_h8604(hass, register=False)
+    monkeypatch.setattr(device, "refresh_state", AsyncMock(return_value=True))
+    compiled = compile_video_profile(
+        LibraryItem.new(
+            "Cold H8604 mode",
+            VideoProfile("H8604", "movie", True, None, False, 50, None, None, None),
+        ),
+        "H8604",
+        profile=device.profile,
+    )
+
+    with pytest.raises(ValueError, match="fresh readback"):
+        await async_preflight_compiled_profile(device, compiled)
+
+    cast(MagicMock, device._client).write_gatt_char.assert_not_awaited()
+
+
+async def test_h8604_unknown_route_is_acquired_before_preparation(hass, monkeypatch) -> None:
+    device = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H8604", configuration_url=None)
+    device.pact_type, device.pact_code = 2, 1
+    device._resolve_device_profile()
+    device._client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    device._notification_token = object()
+    device._notify_started_monotonic = 0.0
+    events: list[str] = []
+
+    async def acquire(_client, fields):
+        events.append("identity")
+        assert fields == frozenset({"subordinate_20_version", "subordinate_21_version"})
+        device.subordinate_20_version = "2.02.11"
+        device.subordinate_21_version = "2.01.11"
+        device._confirmed_identity_fields.update(fields)
+
+    async def refresh(_request=None):
+        assert events == ["identity"]
+        events.append("mode")
+        device._notify_callback(None, bytearray(frame("aa0500000828000200")))
+        return True
+
+    monkeypatch.setattr(device, "_ensure_connected", AsyncMock(return_value=device._client))
+    monkeypatch.setattr(device, "_async_require_identity", AsyncMock(side_effect=acquire))
+    monkeypatch.setattr(device, "refresh_state", AsyncMock(side_effect=refresh))
+    compiled = compile_video_profile(
+        LibraryItem.new(
+            "Route acquisition",
+            VideoProfile("H8604", "movie", True, None, False, 50, None, None, None),
+        ),
+        "H8604",
+        profile=device.profile,
+    )
+
+    prepared = await async_preflight_compiled_profile(device, compiled)
+
+    assert events == ["identity", "mode"]
+    assert prepared.mode_values["saturation"] == 40
+
+
+async def test_h8604_register_packet_is_admitted_before_any_video_write(hass, monkeypatch) -> None:
+    device = qualified_h8604(hass)
+    device._notify_callback(None, bytearray(frame("aa0500000828000200")))
+    monkeypatch.setattr(device, "async_admit_effect_selection", AsyncMock())
+    register_packet = build_video_saturation(55, "H8604", profile=device.profile)
+
+    def admit(packet, profile):
+        if packet == register_packet:
+            raise ValueError("register rejected")
+        return require_profile_packet(packet, profile)
+
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.native_profile_controls.require_profile_packet",
+        admit,
+    )
+    writer = AsyncMock()
+
+    with pytest.raises(ValueError, match="register rejected"):
+        await apply_active_video_mode(
+            device,
+            mode="movie",
+            requested_values={"saturation": 55},
+            writer=writer,
+            verify=False,
+        )
+
+    writer.assert_not_awaited()
+
+
+async def test_h8604_mode_route_does_not_build_register_packet(hass, monkeypatch) -> None:
+    device = qualified_h8604(hass, register=False)
+    device._notify_callback(None, bytearray(frame("aa0500000828000200")))
+    monkeypatch.setattr(device, "async_admit_effect_selection", AsyncMock())
+    register_builder = MagicMock(side_effect=AssertionError("register packet was built"))
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.native_profile_controls.build_video_saturation",
+        register_builder,
+    )
+    writer = AsyncMock()
+
+    await apply_active_video_mode(
+        device,
+        mode="movie",
+        requested_values={"saturation": 55},
+        writer=writer,
+        verify=False,
+    )
+
+    register_builder.assert_not_called()
+    writer.assert_awaited_once()
+
+
 @pytest.mark.parametrize("current_saturation", [40, 75])
+@pytest.mark.parametrize("mode", ["colour", "video"])
 async def test_h8604_register_saturation_restores_across_modes(
     hass,
     monkeypatch,
     current_saturation,
+    mode,
 ) -> None:
     device = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H8604", configuration_url=None)
     device.pact_type, device.pact_code = 2, 1
@@ -540,11 +752,12 @@ async def test_h8604_register_saturation_restores_across_modes(
     device._notification_token = object()
     device.video_saturation = current_saturation
     state = PriorControlState(
-        mode="colour",
+        mode=mode,
         is_on=True,
         brightness_pct=50,
         rgb_color=(1, 2, 3),
         video_saturation=75,
+        video_saturation_register=75,
         video_restore_controls=("saturation",),
     )
     apply_register = AsyncMock()
@@ -566,23 +779,103 @@ async def test_h8604_register_saturation_restores_across_modes(
     apply_register.assert_awaited_once_with(device, 75)
 
 
-def test_h8604_bare_video_mode_does_not_require_unknown_saturation_identity(hass) -> None:
+async def test_h8604_legacy_recovery_has_no_register_write_authority(hass, monkeypatch) -> None:
+    device = qualified_h8604(hass)
+    state = PriorControlState(
+        mode="colour",
+        is_on=True,
+        brightness_pct=50,
+        rgb_color=(1, 2, 3),
+        video_saturation=100,
+        video_restore_controls=("saturation",),
+    )
+    apply_register = AsyncMock()
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.coordinator_recovery.apply_video_saturation",
+        apply_register,
+    )
+
+    permitted, complete = await device._restore_video_controls(state)
+
+    assert "saturation" not in permitted
+    assert not complete
+    apply_register.assert_not_awaited()
+
+
+async def test_h8604_video_recovery_uses_register_proof_only(hass, monkeypatch) -> None:
+    device = qualified_h8604(hass)
+    device._notify_callback(None, bytearray(frame("aa0500000828000200")))
+    monkeypatch.setattr(device, "send_command", AsyncMock())
+    monkeypatch.setattr(device, "refresh_state", AsyncMock(return_value=True))
+    apply_mode = AsyncMock(return_value=True)
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.coordinator_recovery.apply_active_video_mode",
+        apply_mode,
+    )
+    state = PriorControlState(
+        mode="video",
+        is_on=True,
+        brightness_pct=50,
+        rgb_color=(1, 2, 3),
+        video_mode="movie",
+        video_saturation=100,
+        video_saturation_register=75,
+        video_restore_controls=("saturation",),
+    )
+
+    assert await device._restore_video_mode(state, {"saturation"}, complete=True)
+
+    apply_mode.assert_awaited_once()
+    assert apply_mode.await_args is not None
+    assert apply_mode.await_args.kwargs["requested_values"] == {}
+
+
+async def test_h8604_register_recovery_stops_on_unknown_route(hass, monkeypatch) -> None:
     device = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H8604", configuration_url=None)
     device.pact_type, device.pact_code = 2, 1
     device._resolve_device_profile()
-    packet, values, controls, _guard = prepare_video_mode(
+    device._client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    device._notification_token = object()
+    monkeypatch.setattr(device, "_ensure_connected", AsyncMock(return_value=device._client))
+    monkeypatch.setattr(
         device,
-        mode="movie",
-        requested_values={},
+        "_async_require_identity",
+        AsyncMock(side_effect=ValueError("identity unavailable")),
     )
-    assert values["saturation"] == 100
-    assert "saturation" not in controls
-    assert parse_command(packet, "H8604", profile=device.profile) is not None
+    state = PriorControlState(
+        mode="video",
+        is_on=True,
+        brightness_pct=50,
+        rgb_color=(1, 2, 3),
+        video_mode="movie",
+        video_saturation_register=75,
+        video_restore_controls=("saturation",),
+    )
+    apply_register = AsyncMock()
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.coordinator_recovery.apply_video_saturation",
+        apply_register,
+    )
+    send_command = AsyncMock()
+    monkeypatch.setattr(device, "send_command", send_command)
+
+    permitted, complete = await device._restore_video_controls(state)
+
+    assert not complete and "saturation" not in permitted
+    assert not await device._restore_video_mode(state, permitted, complete)
+    apply_register.assert_not_awaited()
+    send_command.assert_not_awaited()
+
+
+def test_h8604_bare_video_mode_requires_current_saturation_route(hass) -> None:
+    device = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H8604", configuration_url=None)
+    device.pact_type, device.pact_code = 2, 1
+    device._resolve_device_profile()
     with pytest.raises(ValueError, match="identity"):
         prepare_video_mode(
             device,
             mode="movie",
-            requested_values={"saturation": 50},
+            requested_values={},
         )
 
 
@@ -806,6 +1099,82 @@ def test_h8604_video_softness_preserves_exact_declared_range() -> None:
         )
 
 
+@pytest.mark.parametrize("softness", [None, 100])
+@pytest.mark.parametrize("is_on", [False, True])
+async def test_h8604_recovery_rejects_unusable_softness_before_writes(hass, monkeypatch, softness, is_on) -> None:
+    device = qualified_h8604(hass)
+    send_command = AsyncMock()
+    monkeypatch.setattr(device, "send_command", send_command)
+    state = PriorControlState(
+        mode="video",
+        is_on=is_on,
+        brightness_pct=50,
+        rgb_color=(1, 2, 3),
+        video_mode="movie",
+        video_sound_effects=False,
+        video_sound_effects_softness=softness,
+        video_restore_controls=("sound_effects",),
+    )
+
+    assert not video_restore_target_available(device.profile, state)
+    assert not device.preview_recovery_target_available(state)
+    assert not await device.async_restore_effect_control_state(state, overwritten_diy_code=None)
+    send_command.assert_not_awaited()
+
+
+async def test_h8604_recovery_restores_explicit_zero_softness(hass, monkeypatch) -> None:
+    device = qualified_h8604(hass)
+    device._notify_callback(None, bytearray(frame("aa0500000832000200")))
+    monkeypatch.setattr(device, "send_command", AsyncMock())
+    monkeypatch.setattr(device, "refresh_state", AsyncMock(return_value=True))
+    apply_mode = AsyncMock(return_value=True)
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.coordinator_recovery.apply_active_video_mode",
+        apply_mode,
+    )
+    state = PriorControlState(
+        mode="video",
+        is_on=True,
+        brightness_pct=50,
+        rgb_color=(1, 2, 3),
+        video_mode="movie",
+        video_sound_effects=False,
+        video_sound_effects_softness=0,
+        video_restore_controls=("sound_effects",),
+    )
+
+    assert video_restore_target_available(device.profile, state)
+    assert await device._restore_video_mode(state, {"sound_effects"}, complete=True)
+
+    assert apply_mode.await_args is not None
+    assert apply_mode.await_args.kwargs["requested_values"] == {
+        "sound_effects": False,
+        "sound_effects_softness": 0,
+    }
+    assert apply_mode.await_args.kwargs["prepared"] is not None
+
+
+async def test_h8604_recovery_prepares_omitted_inline_fields_before_writes(hass, monkeypatch) -> None:
+    device = qualified_h8604(hass)
+    device.video_sound_effects_softness = 0
+    monkeypatch.setattr(device, "refresh_state", AsyncMock(return_value=True))
+    send_command = AsyncMock()
+    monkeypatch.setattr(device, "send_command", send_command)
+    state = PriorControlState(
+        mode="video",
+        is_on=True,
+        brightness_pct=50,
+        rgb_color=(1, 2, 3),
+        video_mode="movie",
+        video_restore_controls=(),
+    )
+
+    with pytest.raises(ValueError, match="omitted video settings"):
+        await device._restore_video_mode(state, set(), complete=True)
+
+    send_command.assert_not_awaited()
+
+
 @pytest.mark.parametrize("initial_identity", [None, InitialDeviceIdentity(pact_type=2, pact_code=1)])
 async def test_h8604_video_selector_defaults_to_supported_softness(hass, initial_identity) -> None:
     device = GoveeBLECoordinator(
@@ -822,6 +1191,11 @@ async def test_h8604_video_selector_defaults_to_supported_softness(hass, initial
 
     device._client = MagicMock(is_connected=True)
     device._notification_token = object()
+    device._notify_started_monotonic = 0.0
+    device.subordinate_20_version = "1.00.00"
+    device.subordinate_21_version = "1.00.00"
+    device._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
+    device._notify_callback(None, bytearray(frame("aa0500000832000263")))
     light = GoveeBLELight(device)
 
     assert callable(await light._prepare_effect("Video: Movie"))
@@ -1106,6 +1480,7 @@ async def test_saturation_range_at_every_write_entry(hass, monkeypatch, model, m
         device.subordinate_20_version = "1.00.00"
         device.subordinate_21_version = "1.00.00"
         device._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
+    device._field_received_at["video_saturation"] = float("inf")
     device.is_on = False
     writer = AsyncMock()
     monkeypatch.setattr(device, "async_write_effect_sequence", writer)

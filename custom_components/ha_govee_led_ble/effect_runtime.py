@@ -20,6 +20,7 @@ from .control_arbiter import ControlIntent, async_control_intent
 from .coordinator import GoveeBLECoordinator
 from .coordinator_base import async_prepare_effect_profile
 from .coordinator_modes import ModeTransitionPurpose
+from .coordinator_recovery import video_restore_target_available
 from .coordinator_refresh import (
     STATIC_RECOVERY_SETTINGS,
     BlankScreenPolicy,
@@ -118,6 +119,7 @@ from .native_profile_controls import (
     apply_whole_relative_brightness,
     async_prepare_video_mode,
     async_require_video_controls,
+    async_require_video_saturation_route,
 )
 from .scenes import canonical_scene_key, resolve_scene_identity, scene_code_is_ambiguous, scene_selector_code
 from .video_applicability import (
@@ -191,6 +193,7 @@ class _PreparedVideoState:
     mode_values: dict[str, Any]
     mode_controls: frozenset[str]
     mode_guard: Callable[[], None]
+    saturation_packet: bytes | None
     blank_screen: _PreparedBlankScreenPolicy | None
 
     def require_current(self, coordinator: GoveeBLECoordinator) -> None:
@@ -258,25 +261,48 @@ async def async_preflight_compiled_profile(
     profile = coordinator.profile
     prepare_complete_state = profile.setting_grammar_has("deferred_scalar_readback")
     await async_require_video_controls(coordinator, requested_video_controls(compiled))
+    saturation_route = await async_require_video_saturation_route(coordinator)
     require_video_mode(coordinator.profile, coordinator)
     omitted_mode_fields = tuple(
-        field
+        "video_mode_saturation_byte"
+        if field == "saturation"
+        and profile.supports_video_saturation_register
+        and saturation_route is VideoSaturationRoute.REGISTER
+        else f"video_{field}"
         for field, supported in (
             ("full_screen", profile.supports_video_capture_region),
             ("saturation", profile.supports_video_saturation),
             ("sound_effects", profile.supports_video_sound_effects),
             ("sound_effects_softness", profile.supports_video_sound_effects),
         )
-        if supported and getattr(compiled, field) is None
+        if supported
+        and (
+            getattr(compiled, field) is None
+            or field == "saturation"
+            and profile.supports_video_saturation_register
+            and saturation_route is VideoSaturationRoute.REGISTER
+        )
     )
     if omitted_mode_fields:
-        baselines = {
-            f"video_{field}": coordinator._field_revisions.get(f"video_{field}", 0) for field in omitted_mode_fields
-        }
-        if not await coordinator.refresh_state() or any(
-            coordinator._field_revisions.get(field, 0) <= baseline for field, baseline in baselines.items()
-        ):
-            raise ValueError("Cannot preserve omitted video settings without fresh readback")
+        baselines = {field: coordinator._field_revisions.get(field, 0) for field in omitted_mode_fields}
+        refresh = (
+            coordinator.refresh_state(
+                RefreshRequest(
+                    refresh_all=True,
+                    query_native_settings=False,
+                    query_segments=False,
+                    required_domains=profile.read_domains & {ReadDomain.COLOUR_MODE, ReadDomain.MODE},
+                )
+            )
+            if profile.supports_video_saturation_register
+            else coordinator.refresh_state()
+        )
+        refreshed = await refresh
+        missing = tuple(
+            field for field, baseline in baselines.items() if coordinator._field_revisions.get(field, 0) <= baseline
+        )
+        if not refreshed or missing:
+            raise ValueError(f"Cannot preserve omitted video settings without fresh readback: {missing}")
         await async_require_video_controls(coordinator, requested_video_controls(compiled))
     refresh_display_settings = frozenset(
         setting
@@ -365,7 +391,13 @@ async def async_preflight_compiled_profile(
         for field in ("full_screen", "saturation", "sound_effects", "sound_effects_softness")
         if getattr(compiled, field) is not None
     }
-    prepared_mode, prepared_values, prepared_controls, prepared_guard = await async_prepare_video_mode(
+    (
+        prepared_mode,
+        prepared_values,
+        prepared_controls,
+        prepared_guard,
+        saturation_packet,
+    ) = await async_prepare_video_mode(
         coordinator,
         mode=compiled.mode,
         requested_values=mode_values,
@@ -452,6 +484,7 @@ async def async_preflight_compiled_profile(
         prepared_values,
         prepared_controls,
         prepared_guard,
+        saturation_packet,
         prepared_blank_screen,
     )
 
@@ -1202,6 +1235,11 @@ class EffectDeploymentEngine:
                     if isinstance(compiled, CompiledVideoProfile):
                         prior_state = replace(
                             prior_state,
+                            video_saturation_register=(
+                                coordinator.video_saturation
+                                if prepared_video is not None and prepared_video.saturation_packet is not None
+                                else prior_state.video_saturation_register
+                            ),
                             video_restore_controls=tuple(
                                 sorted(
                                     requested_video_controls(compiled)
@@ -1217,6 +1255,8 @@ class EffectDeploymentEngine:
                         )
                     else:
                         prior_state = replace(prior_state, video_restore_controls=())
+                    if not video_restore_target_available(coordinator.profile, prior_state):
+                        raise EffectRestorationError("Video recovery target has an invalid retained softness")
                     await transaction.store(replace(transaction.current, prior_state=prior_state))
                     await transaction.store(replace(transaction.current, phase=DeploymentPhase.UPLOADING))
                     written_blank_screen_policy: BlankScreenPolicy | None = None

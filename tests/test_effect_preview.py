@@ -373,9 +373,17 @@ async def test_inline_profile_preview_uses_fresh_mode_before_independent_recover
     coordinator.async_read_video_setting = AsyncMock(return_value=False)
     coordinator.video_mode = "movie" if fresh_mode else "off"
 
-    async def refresh():
+    async def refresh(request=None):
         if fresh_mode:
-            coordinator._field_revisions["video_parameters"] = 1
+            coordinator._field_revisions.update(
+                {
+                    "video_full_screen": 1,
+                    "video_saturation": 1,
+                    "video_sound_effects": 1,
+                    "video_sound_effects_softness": 1,
+                    "video_parameters": 1,
+                }
+            )
         return True
 
     coordinator.refresh_state = AsyncMock(side_effect=refresh)
@@ -2125,6 +2133,11 @@ async def test_snapshot_profile_previews_use_preview_transport(
     coordinator.async_observe_effect = AsyncMock(return_value=True)  # type: ignore[method-assign]
     coordinator.send_command = AsyncMock(side_effect=AssertionError("preview must use preview transport"))  # type: ignore[method-assign]
     manager, _cache = await _manager(hass, monkeypatch, coordinator)
+    monkeypatch.setattr(
+        manager,
+        "_async_capture_live_video_recovery",
+        AsyncMock(side_effect=lambda _request, device, _controls: device.capture_effect_control_state()),
+    )
     owner = object()
     events: list[PreviewStatus] = []
     session_id = _open(manager, owner, events)
@@ -2821,7 +2834,7 @@ async def test_completed_static_previews_share_one_recovery_epoch_and_restore_on
         ControlIntent.PREVIEW,
     ]
     coordinator.async_restore_effect_control_state.assert_awaited_once_with(
-        baseline,
+        replace(baseline, video_restore_controls=()),
         overwritten_diy_code=None,
     )
     await manager.async_shutdown()
@@ -3179,6 +3192,8 @@ async def test_toggle_only_live_preview_uses_fresh_external_policy(hass, monkeyp
     async def transmit(_uuid, packet, **kwargs):
         if packet == build_blank_screen_query("H6099") and fresh:
             coordinator._notify_callback(None, bytearray(frame("aaa90a0600011e00f000")))
+        elif packet[:3] == bytes.fromhex("aa0501"):
+            coordinator._notify_callback(None, bytearray(frame("aa0500000832000228")))
 
     client.write_gatt_char.side_effect = transmit
     manager, _cache = await _manager(hass, monkeypatch, coordinator)
@@ -3236,6 +3251,8 @@ async def test_h8604_live_cancel_restores_policy_when_toggle_unchanged(hass, mon
         if packet == build_blank_screen_query("H8604"):
             queries += 1
             coordinator._notify_callback(None, bytearray(frame("aaa90c03007800")))
+        elif packet[:3] == bytes.fromhex("aa0501"):
+            coordinator._notify_callback(None, bytearray(frame("aa0500000832000228")))
 
     client.write_gatt_char.side_effect = transmit
     manager, _cache = await _manager(hass, monkeypatch, coordinator)
@@ -3246,10 +3263,10 @@ async def test_h8604_live_cancel_restores_policy_when_toggle_unchanged(hass, mon
         VideoProfile(
             "H8604",
             "movie",
-            True,
-            50,
-            False,
-            50,
+            None,
+            None,
+            None,
+            None,
             None,
             None,
             False,

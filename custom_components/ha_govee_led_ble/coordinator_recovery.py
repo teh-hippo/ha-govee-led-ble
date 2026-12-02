@@ -70,6 +70,7 @@ from .music_semantics import (
     music_variant,
 )
 from .native_profile_controls import (
+    PreparedVideoModeState,
     apply_active_video_mode,
     apply_black_border,
     apply_blank_screen,
@@ -82,6 +83,7 @@ from .native_profile_controls import (
     apply_video_sensitivity,
     apply_white_balance,
     apply_whole_relative_brightness,
+    async_prepare_video_mode,
     async_require_video_controls,
 )
 from .scenes import (
@@ -110,6 +112,18 @@ _VIDEO_VALUE_FIELDS = (
     ("sound_effects", "video_sound_effects", "sound_effects"),
     ("sound_effects_softness", "video_sound_effects_softness", "sound_effects"),
 )
+
+
+def video_restore_target_available(profile: ModelProfile, state: PriorControlState) -> bool:
+    if (
+        state.mode != "video"
+        or not profile.supports_video_sound_effects
+        or state.video_restore_controls is not None
+        and "sound_effects" not in state.video_restore_controls
+    ):
+        return True
+    softness = state.video_sound_effects_softness
+    return type(softness) is int and profile.video_softness_min <= softness <= profile.video_softness_max
 
 
 def restorable_bar_white(state: PriorControlState, profile: ModelProfile) -> bool:
@@ -1182,6 +1196,8 @@ class _RecoveryMixin(_CoordinatorBase):
 
     def preview_recovery_target_available(self, state: PriorControlState) -> bool:
         profile = self.profile
+        if not video_restore_target_available(profile, state):
+            return False
         native_zones = profile.boolean_controls.intersection(NATIVE_ZONE_CONTROLS)
         expected = {name: value for name in native_zones if (value := getattr(state, name)) is not None}
         if profile.minimum_enabled_sources and (
@@ -1274,6 +1290,9 @@ class _RecoveryMixin(_CoordinatorBase):
         *,
         overwritten_diy_code: int | None,
     ) -> bool:
+        target = state.state if isinstance(state, PreparedStaticRecovery) else state
+        if not video_restore_target_available(self.profile, target):
+            return False
         intent = self._control_arbiter.current_task_intent or ControlIntent.USER
         async with (
             async_control_intent(self, intent),
@@ -1282,7 +1301,6 @@ class _RecoveryMixin(_CoordinatorBase):
             transition = self._mode_transition
             if transition is not None and not transition.current():
                 return False
-            target = state.state if isinstance(state, PreparedStaticRecovery) else state
             if target.mode == "colour" and get_profile(self.model).static_identity_fields:
                 await self._as_coordinator.async_prepare_identity_gated_control()
             inherited = transition.static_recovery if transition is not None else None
@@ -1613,8 +1631,13 @@ class _RecoveryMixin(_CoordinatorBase):
     async def _restore_video_controls(self, state: PriorControlState) -> tuple[set[str], bool]:
         """Re-apply captured video controls; return the permitted controls and whether recovery is complete."""
         restore_saturation = state.video_restore_controls is None or "saturation" in state.video_restore_controls
-        if restore_saturation and video_saturation_route(self.profile, self) is VideoSaturationRoute.UNKNOWN:
-            await async_require_video_controls(self._as_coordinator, ("saturation",))
+        saturation_route = video_saturation_route(self.profile, self)
+        if restore_saturation and saturation_route is VideoSaturationRoute.UNKNOWN:
+            try:
+                await async_require_video_controls(self._as_coordinator, ("saturation",))
+            except ValueError:
+                pass
+            saturation_route = video_saturation_route(self.profile, self)
         states = video_control_states(self.profile, self)
         restore_policy = (
             state.video_restore_controls is not None and "blank_screen_policy" in state.video_restore_controls
@@ -1631,6 +1654,19 @@ class _RecoveryMixin(_CoordinatorBase):
             if status is CapabilityState.SUPPORTED
             and (state.video_restore_controls is None or control in state.video_restore_controls)
         }
+        saturation_proof_missing = (
+            restore_saturation
+            and saturation_route is VideoSaturationRoute.REGISTER
+            and state.video_saturation_register is None
+        )
+        saturation_route_changed = (
+            restore_saturation
+            and state.video_saturation_register is not None
+            and saturation_route is not VideoSaturationRoute.REGISTER
+        )
+        saturation_route_unknown = restore_saturation and saturation_route is VideoSaturationRoute.UNKNOWN
+        if saturation_proof_missing or saturation_route_changed or saturation_route_unknown:
+            permitted.discard("saturation")
         restore_red = state.video_restore_controls is None or "color_calibration_red" in state.video_restore_controls
         if restore_red and state.video_color_calibration is not None and len(state.video_color_calibration) != 4:
             restore_red = False
@@ -1700,14 +1736,19 @@ class _RecoveryMixin(_CoordinatorBase):
             )
         ):
             needed.add("color_calibration")
-        restore_register_saturation = (
-            state.mode != "video"
-            and video_saturation_route(self.profile, self) is VideoSaturationRoute.REGISTER
-            and (state.video_restore_controls is None or "saturation" in state.video_restore_controls)
+        restore_register_saturation = saturation_route is VideoSaturationRoute.REGISTER and (
+            state.video_restore_controls is None or "saturation" in state.video_restore_controls
         )
-        if restore_register_saturation and (
-            self.video_saturation != state.video_saturation or not self.source_field_fresh("video_saturation")
+        if (
+            restore_register_saturation
+            and state.video_saturation_register is not None
+            and (
+                self.video_saturation != state.video_saturation_register
+                or not self.source_field_fresh("video_saturation")
+            )
         ):
+            needed.add("saturation")
+        if saturation_proof_missing or saturation_route_changed or saturation_route_unknown:
             needed.add("saturation")
         complete = not (needed - permitted)
         if self.profile.video_embeds_relative_brightness and (
@@ -1806,8 +1847,8 @@ class _RecoveryMixin(_CoordinatorBase):
                 await apply_hdmi_box_light(self._as_coordinator, cast(tuple[bool, int, bool, int], values))
         if "color_calibration" in permitted & needed and calibration is not None:
             await apply_video_color_calibration(self._as_coordinator, calibration)
-        if "saturation" in permitted & needed and state.video_saturation is not None:
-            await apply_video_saturation(self._as_coordinator, state.video_saturation)
+        if "saturation" in permitted & needed and state.video_saturation_register is not None:
+            await apply_video_saturation(self._as_coordinator, state.video_saturation_register)
         if "blank_screen" in permitted & needed and state.blank_screen is not None:
             if not restore_policy:
                 await apply_blank_screen(self._as_coordinator, state.blank_screen)
@@ -2000,21 +2041,46 @@ class _RecoveryMixin(_CoordinatorBase):
         )
 
     async def _restore_video_mode(self, state: PriorControlState, permitted: set[str], complete: bool) -> bool:
+        restore_saturation = state.video_restore_controls is None or "saturation" in state.video_restore_controls
+        saturation_route = video_saturation_route(self.profile, self)
+        if restore_saturation and (
+            saturation_route is VideoSaturationRoute.UNKNOWN
+            or saturation_route is VideoSaturationRoute.REGISTER
+            and state.video_saturation_register is None
+            or saturation_route is VideoSaturationRoute.MODE
+            and state.video_saturation_register is not None
+        ):
+            return False
+        for _name, attr, control in _VIDEO_VALUE_FIELDS:
+            if (
+                (state.video_restore_controls is None or control in state.video_restore_controls)
+                and (control != "saturation" or saturation_route is not VideoSaturationRoute.REGISTER)
+            ) and control not in permitted:
+                complete = complete and getattr(self, attr) == getattr(state, attr)
+        restored = [
+            (name, attr)
+            for name, attr, control in _VIDEO_VALUE_FIELDS
+            if control in permitted
+            and (control != "saturation" or saturation_route is not VideoSaturationRoute.REGISTER)
+        ]
+        prepared_tuple = await async_prepare_video_mode(
+            self._as_coordinator,
+            mode=state.video_mode,
+            requested_values={name: getattr(state, attr) for name, attr in restored},
+            parameters=state.video_parameters,
+            require_current_retained=True,
+        )
+        prepared = PreparedVideoModeState(*prepared_tuple)
         await self.send_command(build_power(True, self.model))
         if self._recovery_brightness_known(state):
             await self.send_command(build_brightness(state.brightness_pct, self.model))
-        for _name, attr, control in _VIDEO_VALUE_FIELDS:
-            if (
-                state.video_restore_controls is None or control in state.video_restore_controls
-            ) and control not in permitted:
-                complete = complete and getattr(self, attr) == getattr(state, attr)
-        restored = [(name, attr) for name, attr, control in _VIDEO_VALUE_FIELDS if control in permitted]
         return (
             await apply_active_video_mode(
                 self._as_coordinator,
                 mode=state.video_mode,
                 requested_values={name: getattr(state, attr) for name, attr in restored},
                 parameters=state.video_parameters,
+                prepared=prepared,
             )
             and await self.refresh_state(
                 RefreshRequest(

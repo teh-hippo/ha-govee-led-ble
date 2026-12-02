@@ -2422,6 +2422,14 @@ async def saved_video_light(hass, monkeypatch, request):
         if request.refresh_all or ReadDomain.BRIGHTNESS in (request.required_domains or frozenset()):
             for field in ("is_on", "brightness_pct", "color_mode"):
                 coordinator._field_revisions[field] = coordinator._field_revisions.get(field, 0) + 1
+        if ReadDomain.COLOUR_MODE in (request.required_domains or frozenset()):
+            for field in (
+                "video_full_screen",
+                "video_saturation",
+                "video_sound_effects",
+                "video_sound_effects_softness",
+            ):
+                coordinator._field_revisions[field] = coordinator._field_revisions.get(field, 0) + 1
         return True
 
     monkeypatch.setattr(coordinator, "refresh_state", AsyncMock(side_effect=refresh))

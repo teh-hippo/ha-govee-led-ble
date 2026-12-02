@@ -31,6 +31,7 @@ from .generated_protocol_adapter import (
     build_video_sensitivity,
     build_white_balance,
     build_whole_relative_brightness,
+    require_profile_packet,
     video_parameter_read_domain,
     video_parameters_from_brightness,
 )
@@ -57,6 +58,18 @@ class PreparedVideoMode(Protocol):
 
     @property
     def mode_guard(self) -> Callable[[], None]: ...
+
+    @property
+    def saturation_packet(self) -> bytes | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PreparedVideoModeState:
+    mode_packet: bytes
+    mode_values: dict[str, Any]
+    mode_controls: frozenset[str]
+    mode_guard: Callable[[], None]
+    saturation_packet: bytes | None
 
 
 if TYPE_CHECKING:
@@ -98,6 +111,7 @@ class ResidentVideoSelection:
             or coordinator.video_parameters is not None
         ):
             return None
+        saturation_route = await async_require_video_saturation_route(coordinator)
         controls = video_mode_controls(profile)
         require_video_controls(profile, coordinator, controls)
         client, token = coordinator._client, coordinator._notification_token
@@ -107,7 +121,9 @@ class ResidentVideoSelection:
             "color_mode",
             "video_mode",
             *(
-                f"video_{field}"
+                "video_mode_saturation_byte"
+                if field == "saturation" and saturation_route is VideoSaturationRoute.REGISTER
+                else f"video_{field}"
                 for field, supported in (
                     ("full_screen", profile.supports_video_capture_region),
                     ("saturation", profile.supports_video_saturation),
@@ -129,13 +145,26 @@ class ResidentVideoSelection:
             coordinator._field_revisions.get(field, 0) <= revision for field, revision in baselines.items()
         ):
             return None
-        _, values, controls, retained_guard = prepare_video_mode(
+        _, values, controls, retained_guard, _ = prepare_video_mode(
             coordinator, mode=self.mode, requested_values=self.requested_values
         )
         expected = {
             "color_mode": ParsedMode.VIDEO,
             "video_mode": self.mode,
-            **{f"video_{field}": value for field, value in values.items() if f"video_{field}" in fields},
+            **{
+                (
+                    "video_mode_saturation_byte"
+                    if field == "saturation" and saturation_route is VideoSaturationRoute.REGISTER
+                    else f"video_{field}"
+                ): value
+                for field, value in values.items()
+                if (
+                    "video_mode_saturation_byte"
+                    if field == "saturation" and saturation_route is VideoSaturationRoute.REGISTER
+                    else f"video_{field}"
+                )
+                in fields
+            },
         }
         selector_revision = coordinator._selector_revision
         mode_generation = coordinator._mode_write_generation
@@ -184,11 +213,21 @@ async def async_require_video_controls(
         if identity_fields and not coordinator.identity_fields_confirmed(identity_fields):
             async with coordinator._lock:
                 client = await coordinator._ensure_connected()
-                if "saturation" in requested and any(
-                    condition.control == "saturation_register" for condition in profile.video_firmware_conditions
-                ):
+                if "saturation" in requested and profile.supports_video_saturation_register:
                     await coordinator._async_require_identity(client, identity_fields)
         require_video_controls(coordinator.profile, coordinator, requested)
+
+
+async def async_require_video_saturation_route(
+    coordinator: GoveeBLECoordinator,
+) -> VideoSaturationRoute:
+    route = video_saturation_route(coordinator.profile, coordinator)
+    if route is VideoSaturationRoute.UNKNOWN:
+        await async_require_video_controls(coordinator, ("saturation",))
+        route = video_saturation_route(coordinator.profile, coordinator)
+    if route is VideoSaturationRoute.UNKNOWN:
+        raise ValueError("video saturation identity is not confirmed on the current BLE connection")
+    return route
 
 
 def prepare_video_mode(
@@ -198,7 +237,7 @@ def prepare_video_mode(
     requested_values: Mapping[str, Any],
     parameters: Mapping[str, Any] | None = None,
     relative_brightness: tuple[int, ...] | None = None,
-) -> tuple[bytes, dict[str, Any], frozenset[str], Callable[[], None]]:
+) -> tuple[bytes, dict[str, Any], frozenset[str], Callable[[], None], bytes | None]:
     """Compile the complete mode before any control side effect, then guard retention."""
     require_video_mode(coordinator.profile, coordinator)
     requested_values = dict(requested_values)
@@ -212,7 +251,7 @@ def prepare_video_mode(
     if "saturation" in requested_values:
         controls |= {"saturation"}
     route = video_saturation_route(coordinator.profile, coordinator)
-    if "saturation" in requested_values and route is VideoSaturationRoute.UNKNOWN:
+    if route is VideoSaturationRoute.UNKNOWN:
         raise ValueError("video saturation identity is not confirmed on the current BLE connection")
     retained = {
         field: getattr(coordinator, f"video_{field}")
@@ -224,6 +263,9 @@ def prepare_video_mode(
         )
         if field not in requested_values and supported and (field != "saturation" or route is VideoSaturationRoute.MODE)
     }
+    if coordinator.profile.supports_video_saturation and route is VideoSaturationRoute.REGISTER:
+        retained["saturation"] = coordinator.video_mode_saturation_byte
+        controls |= {"saturation"}
     control_by_field = {
         "full_screen": "capture_region",
         "saturation": "saturation",
@@ -262,7 +304,16 @@ def prepare_video_mode(
         ):
             raise ValueError("Video connection changed before write; refresh and retry")
         coordinator.profile.validate_video_saturation(values["saturation"])
-        if any(getattr(coordinator, f"video_{field}") != value for field, value in retained.items()):
+        if any(
+            getattr(
+                coordinator,
+                "video_mode_saturation_byte"
+                if field == "saturation" and route is VideoSaturationRoute.REGISTER
+                else f"video_{field}",
+            )
+            != value
+            for field, value in retained.items()
+        ):
             raise ValueError("Retained video settings changed before write; refresh and retry")
         current_observed = getattr(coordinator, "video_parameters", None)
         current = dict(
@@ -275,8 +326,13 @@ def prepare_video_mode(
 
     values = {
         field: requested_values.get(field, getattr(coordinator, f"video_{field}"))
-        for field in ("full_screen", "saturation", "sound_effects", "sound_effects_softness")
+        for field in ("full_screen", "sound_effects", "sound_effects_softness")
     }
+    values["saturation"] = (
+        coordinator.video_mode_saturation_byte
+        if route is VideoSaturationRoute.REGISTER
+        else requested_values.get("saturation", coordinator.video_saturation)
+    )
     values["sound_effects"] = values["sound_effects"] and coordinator.profile.supports_video_sound_effects
     coordinator.profile.validate_video_saturation(values["saturation"])
     packet = build_video_mode(
@@ -289,10 +345,22 @@ def prepare_video_mode(
         values=resolved_parameters,
         profile=profile,
     )
+    require_profile_packet(packet, profile)
+    saturation_packet = (
+        build_video_saturation(
+            requested_values["saturation"],
+            coordinator.model,
+            profile=profile,
+        )
+        if route is VideoSaturationRoute.REGISTER and "saturation" in requested_values
+        else None
+    )
+    if saturation_packet is not None:
+        require_profile_packet(saturation_packet, profile)
     require_video_controls(profile, coordinator, controls)
     if resolved_parameters:
         values["parameters"] = resolved_parameters
-    return packet, values, controls, check_retained
+    return packet, values, controls, check_retained, saturation_packet
 
 
 async def async_prepare_video_mode(
@@ -302,15 +370,20 @@ async def async_prepare_video_mode(
     requested_values: Mapping[str, Any],
     parameters: Mapping[str, Any] | None = None,
     relative_brightness: tuple[int, ...] | None = None,
-) -> tuple[bytes, dict[str, Any], frozenset[str], Callable[[], None]]:
+    require_current_retained: bool = False,
+) -> tuple[bytes, dict[str, Any], frozenset[str], Callable[[], None], bytes | None]:
     """Recover independently readable inline settings before compiling the first write."""
     if "saturation" in requested_values:
         coordinator.profile.validate_video_saturation(requested_values["saturation"])
-    controls = video_mode_controls(coordinator.profile)
-    if "saturation" in requested_values or (
+    route = await async_require_video_saturation_route(coordinator)
+    if (
         coordinator.profile.supports_video_saturation
-        and video_saturation_route(coordinator.profile, coordinator) is VideoSaturationRoute.MODE
+        and "saturation" not in requested_values
+        and route is VideoSaturationRoute.MODE
     ):
+        coordinator.profile.validate_video_saturation(coordinator.video_saturation)
+    controls = video_mode_controls(coordinator.profile)
+    if coordinator.profile.supports_video_saturation:
         controls |= {"saturation"}
     if relative_brightness is not None:
         controls |= {
@@ -333,7 +406,9 @@ async def async_prepare_video_mode(
         return received is not None and (started is None or received >= started)
 
     omitted = tuple(
-        f"video_{field}"
+        "video_mode_saturation_byte"
+        if field == "saturation" and route is VideoSaturationRoute.REGISTER
+        else f"video_{field}"
         for field, supported in (
             ("full_screen", coordinator.profile.supports_video_capture_region),
             ("saturation", coordinator.profile.supports_video_saturation),
@@ -341,19 +416,28 @@ async def async_prepare_video_mode(
             ("sound_effects_softness", coordinator.profile.supports_video_sound_effects),
         )
         if supported
-        and field not in requested_values
-        and (
-            field != "saturation"
-            or video_saturation_route(coordinator.profile, coordinator) is VideoSaturationRoute.MODE
-        )
+        and (field not in requested_values or field == "saturation" and route is VideoSaturationRoute.REGISTER)
     )
-    if video_parameter_read_domain(coordinator.profile.video_grammar) is not None and any(
-        not observed_on_subscription(field) for field in omitted
-    ):
-        baselines = {field: coordinator._field_revisions.get(field, 0) for field in omitted}
-        if not await coordinator.refresh_state() or any(
-            coordinator._field_revisions.get(field, 0) <= revision for field, revision in baselines.items()
-        ):
+    freshness_fields = omitted
+    if not require_current_retained and video_parameter_read_domain(coordinator.profile.video_grammar) is None:
+        saturation_field = (
+            "video_mode_saturation_byte" if route is VideoSaturationRoute.REGISTER else "video_saturation"
+        )
+        freshness_fields = (
+            tuple(field for field in omitted if field == saturation_field)
+            if coordinator.profile.supports_video_saturation_register
+            else ()
+        )
+    if any(not observed_on_subscription(field) for field in freshness_fields):
+        baselines = {field: coordinator._field_revisions.get(field, 0) for field in freshness_fields}
+        if not await coordinator.refresh_state(
+            RefreshRequest(
+                refresh_all=True,
+                query_native_settings=False,
+                query_segments=False,
+                required_domains=coordinator.profile.read_domains & {ReadDomain.COLOUR_MODE, ReadDomain.MODE},
+            )
+        ) or any(coordinator._field_revisions.get(field, 0) <= revision for field, revision in baselines.items()):
             raise ValueError("Cannot preserve omitted video settings; use a complete typed video profile")
     if (
         video_parameter_read_domain(coordinator.profile.video_grammar) is ReadDomain.RELATIVE_BRIGHTNESS
@@ -391,7 +475,7 @@ async def apply_active_video_mode(
         return False
     await async_require_video_controls(coordinator, video_mode_controls(coordinator.profile))
     if prepared is None:
-        packet, values, controls, check_retained = await async_prepare_video_mode(
+        packet, values, controls, check_retained, saturation_packet = await async_prepare_video_mode(
             coordinator,
             mode=mode,
             requested_values=requested_values,
@@ -403,11 +487,12 @@ async def apply_active_video_mode(
         values = prepared.mode_values
         controls = prepared.mode_controls
         check_retained = prepared.mode_guard
+        saturation_packet = prepared.saturation_packet
     state_values = {f"video_{field}": value for field, value in values.items()}
     route = video_saturation_route(coordinator.profile, coordinator)
     explicit_saturation = requested_values.get("saturation")
-    if route is not VideoSaturationRoute.MODE:
-        state_values.pop("video_saturation", None)
+    if route is VideoSaturationRoute.REGISTER:
+        state_values["video_mode_saturation_byte"] = state_values.pop("video_saturation")
     state_values.update(video_mode=mode, effect=None, music_mode="off", diy_code=None)
     observable = video_control_states(coordinator.profile, coordinator)
     request = RefreshRequest(
@@ -416,7 +501,10 @@ async def apply_active_video_mode(
         video_full_screen=values["full_screen"] if observable["capture_region"] == "supported" else None,
         video_saturation=(
             values["saturation"]
-            if (route is VideoSaturationRoute.MODE or explicit_saturation is not None)
+            if route is VideoSaturationRoute.MODE and observable["saturation"] == "supported"
+            else explicit_saturation
+            if route is VideoSaturationRoute.REGISTER
+            and explicit_saturation is not None
             and observable["saturation"] == "supported"
             else None
         ),
@@ -458,11 +546,8 @@ async def apply_active_video_mode(
                 on_write=on_write,
             )
             if explicit_saturation is not None and route is VideoSaturationRoute.REGISTER:
-                saturation_packet = build_video_saturation(
-                    explicit_saturation,
-                    coordinator.model,
-                    profile=coordinator.profile,
-                )
+                if saturation_packet is None:
+                    raise RuntimeError("Register saturation was not prepared before the video write")
                 await _send_video_setting(
                     coordinator,
                     saturation_packet,
