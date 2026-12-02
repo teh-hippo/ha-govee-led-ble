@@ -2,6 +2,7 @@
 
 Use this for exceptional publication tasks.
 For normal installation and testing, see [release candidates](release-candidates.md).
+The `govee-rc` workflow owns normal master RC dispatch and publication verification.
 
 ## Intentionally starting a major version
 
