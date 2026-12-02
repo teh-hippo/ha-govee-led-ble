@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Set
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -22,7 +22,12 @@ from .const import DOMAIN, ModelProfile, ReadDomain, same_control_profile
 from .control_arbiter import ControlIntent, PreviewAdmission, async_control_intent
 from .coordinator_base import async_prepare_effect_profile
 from .coordinator_modes import ModeTransitionPurpose
-from .coordinator_refresh import RefreshRequest, blank_screen_policy_fields
+from .coordinator_refresh import (
+    RefreshRequest,
+    blank_screen_policy_expectations,
+    blank_screen_policy_fields,
+    blank_screen_policy_from_state,
+)
 from .coordinator_status import ParsedMode
 from .effect_active_workspace import ActiveEffectWorkspace, ActiveEffectWorkspaceRepository
 from .effect_catalogue import requires_diy_destination_consent, validate_catalogue_template_identity
@@ -135,6 +140,30 @@ _LIVE_VIDEO_CONTROL_FIELDS = {
     "black_border": ("black_border",),
     "hdr_contrast": ("hdr_enabled", "hdr_contrast"),
 }
+
+
+def _live_video_recovery_updates(
+    previous: PriorControlState,
+    fresh: PriorControlState,
+    previous_controls: Set[str],
+    new_controls: Set[str],
+) -> dict[str, Any]:
+    updates = {
+        field: getattr(fresh, field)
+        for control in new_controls
+        for field in _LIVE_VIDEO_CONTROL_FIELDS.get(control, ())
+    }
+    if (
+        "color_calibration_red" in new_controls
+        and "color_calibration" in previous_controls
+        and previous.video_color_calibration is not None
+        and fresh.video_color_calibration is not None
+    ):
+        updates["video_color_calibration"] = (
+            *previous.video_color_calibration[:3],
+            fresh.video_color_calibration[-1],
+        )
+    return updates
 
 
 class PreviewError(ValueError):
@@ -1977,11 +2006,12 @@ class EffectPreviewManager:
             new_controls = touched - previous_controls
             if new_controls:
                 fresh = await self._async_capture_live_video_recovery(request, coordinator, frozenset(new_controls))
-                updates = {
-                    field: getattr(fresh, field)
-                    for control in new_controls
-                    for field in _LIVE_VIDEO_CONTROL_FIELDS.get(control, ())
-                }
+                updates = _live_video_recovery_updates(
+                    requalified.state,
+                    fresh,
+                    previous_controls,
+                    new_controls,
+                )
                 if "saturation" in new_controls:
                     updates["video_saturation"] = fresh.video_saturation
                 if "blank_screen_policy" in new_controls:
@@ -2039,11 +2069,7 @@ class EffectPreviewManager:
             if isinstance(compiled, CompiledVideoProfile):
                 touched = self._live_video_restore_controls(request, compiled)
                 fresh = await self._async_capture_live_video_recovery(request, coordinator, touched)
-                updates = {
-                    field: getattr(fresh, field)
-                    for control in touched
-                    for field in _LIVE_VIDEO_CONTROL_FIELDS.get(control, ())
-                }
+                updates = _live_video_recovery_updates(state, fresh, set(), set(touched))
                 if "saturation" in touched:
                     updates["video_saturation"] = fresh.video_saturation
                 if "blank_screen_policy" in touched:
@@ -2338,6 +2364,19 @@ class EffectPreviewManager:
         )
 
     async def _async_begin_transmission(self, request: _PreviewRequest, health_target: _HealthTarget | None) -> None:
+        compiled = request.compiled
+        if health_target is not None and isinstance(compiled, CompiledVideoProfile):
+            policy = compiled.blank_screen_policy
+            if policy is None and request.prepared_video and request.prepared_video[0].blank_screen is not None:
+                policy = request.prepared_video[0].blank_screen.policy
+            if compiled.blank_screen is not None and policy is not None:
+                health_target = replace(
+                    health_target,
+                    expectations={
+                        **health_target.expectations,
+                        **blank_screen_policy_expectations(policy),
+                    },
+                )
         async with self._lock:
             if self._stopping or self._hass.is_stopping:
                 raise PreviewShutdownError("Home Assistant is stopping")
@@ -2350,6 +2389,20 @@ class EffectPreviewManager:
                 or (request.admission is not None and not request.admission.is_current)
             ):
                 raise _PreviewSupersededError
+            if (
+                health_target is not None
+                and isinstance(compiled, CompiledVideoProfile)
+                and compiled.blank_screen is not None
+                and worker.recovery is not None
+                and worker.recovery.session_id == request.session_id
+            ):
+                expectations = dict(health_target.expectations)
+                if not expectations.keys() & set(blank_screen_policy_fields(worker.recovery.profile)):
+                    coordinator = self._loaded_coordinator(request.config_entry_id)
+                    policy = blank_screen_policy_from_state(worker.recovery.profile, coordinator)
+                    if policy is not None:
+                        expectations.update(blank_screen_policy_expectations(policy))
+                        health_target = replace(health_target, expectations=expectations)
             if health_target is None:
                 self._health_targets.pop(request.config_entry_id, None)
             else:

@@ -73,6 +73,7 @@ from custom_components.ha_govee_led_ble.effect_preview import (
     PreviewShutdownError,
     PreviewStatus,
     PreviewWriteDisposition,
+    _live_video_recovery_updates,
 )
 from custom_components.ha_govee_led_ble.effect_runtime import EffectRestorationError, resolve_diy_code
 from custom_components.ha_govee_led_ble.effect_scene_defaults import (
@@ -364,6 +365,26 @@ async def test_h6181_music_preview_is_written_without_attempting_selector_verifi
         coordinator.async_observe_effect.assert_not_awaited()
     finally:
         await manager.async_shutdown()
+
+
+def test_live_red_calibration_preserves_first_three_channel_baseline() -> None:
+    original = PriorControlState(
+        mode="video",
+        is_on=True,
+        brightness_pct=50,
+        rgb_color=(1, 2, 3),
+        video_color_calibration=(20, 30, 40, 50),
+    )
+    fresh = replace(original, video_color_calibration=(70, 80, 90, 50))
+
+    updates = _live_video_recovery_updates(
+        original,
+        fresh,
+        {"color_calibration"},
+        {"color_calibration_red"},
+    )
+
+    assert updates["video_color_calibration"] == (20, 30, 40, 50)
 
 
 @pytest.mark.parametrize("fresh_mode", [False, True])
@@ -3188,12 +3209,16 @@ async def test_toggle_only_live_preview_uses_fresh_external_policy(hass, monkeyp
 
     monkeypatch.setattr(coordinator, "async_preview_preflight", reconnect)
     monkeypatch.setattr(coordinator, "async_observe_effect", AsyncMock(return_value=True))
+    retained_policy_expectations: list[dict[str, object]] = []
 
     async def transmit(_uuid, packet, **kwargs):
         if packet == build_blank_screen_query("H6099") and fresh:
             coordinator._notify_callback(None, bytearray(frame("aaa90a0600011e00f000")))
         elif packet[:3] == bytes.fromhex("aa0501"):
             coordinator._notify_callback(None, bytearray(frame("aa0500000832000228")))
+        elif packet[:3] == bytes.fromhex("33a90a"):
+            target = manager._health_targets["entry-a"]
+            retained_policy_expectations.append(dict(target.expectations))
 
     client.write_gatt_char.side_effect = transmit
     manager, _cache = await _manager(hass, monkeypatch, coordinator)
@@ -3213,6 +3238,14 @@ async def test_toggle_only_live_preview_uses_fresh_external_policy(hass, monkeyp
         assert build_blank_screen_query("H6099") in writes
         blank_writes = [packet for packet in writes if packet[:3] == bytes.fromhex("33a90a")]
         assert blank_writes == ([build_blank_screen(True, "H6099", 1, 30, 240)] if fresh else [])
+        if fresh:
+            assert retained_policy_expectations[-1] == {
+                **retained_policy_expectations[-1],
+                "blank_screen": True,
+                "blank_screen_detection": 1,
+                "blank_screen_low_brightness_duration_seconds": 30,
+                "blank_screen_same_tone_duration_seconds": 240,
+            }
         assert any(event.phase is (PreviewPhase.WRITTEN if fresh else PreviewPhase.FAILED) for event in events)
         assert not coordinator._lock.locked() and not coordinator._control_arbiter.locked()
     finally:

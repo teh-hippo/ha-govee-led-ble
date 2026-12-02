@@ -112,6 +112,8 @@ class ResidentVideoSelection:
         ):
             return None
         saturation_route = await async_require_video_saturation_route(coordinator)
+        if saturation_route is VideoSaturationRoute.REGISTER and "saturation" in self.requested_values:
+            return None
         controls = video_mode_controls(profile)
         require_video_controls(profile, coordinator, controls)
         client, token = coordinator._client, coordinator._notification_token
@@ -264,7 +266,14 @@ def prepare_video_mode(
         if field not in requested_values and supported and (field != "saturation" or route is VideoSaturationRoute.MODE)
     }
     if coordinator.profile.supports_video_saturation and route is VideoSaturationRoute.REGISTER:
-        retained["saturation"] = coordinator.video_mode_saturation_byte
+        observed_inline_saturation = coordinator.video_mode_saturation_byte
+        if (
+            observed_inline_saturation is None
+            and coordinator.profile.video_mode_saturation_entry_byte is not None
+            and coordinator._observed_color_mode is not ParsedMode.VIDEO
+        ):
+            observed_inline_saturation = coordinator.profile.video_mode_saturation_entry_byte
+        retained["saturation"] = observed_inline_saturation
         controls |= {"saturation"}
     control_by_field = {
         "full_screen": "capture_region",
@@ -304,24 +313,28 @@ def prepare_video_mode(
         ):
             raise ValueError("Video connection changed before write; refresh and retry")
         coordinator.profile.validate_video_saturation(values["saturation"])
-        if any(
-            getattr(
-                coordinator,
-                "video_mode_saturation_byte"
-                if field == "saturation" and route is VideoSaturationRoute.REGISTER
-                else f"video_{field}",
-            )
-            != value
-            for field, value in retained.items()
-        ):
-            raise ValueError("Retained video settings changed before write; refresh and retry")
+        for field, value in retained.items():
+            if field == "saturation" and route is VideoSaturationRoute.REGISTER:
+                current_inline = coordinator.video_mode_saturation_byte
+                if (
+                    current_inline is not None
+                    and current_inline != value
+                    or current_inline is None
+                    and value is None
+                    or current_inline is None
+                    and value is not None
+                    and coordinator._observed_color_mode is ParsedMode.VIDEO
+                ):
+                    raise ValueError("Retained video settings changed before write; refresh and retry")
+            elif getattr(coordinator, f"video_{field}") != value:
+                raise ValueError("Retained video settings changed before write; refresh and retry")
         current_observed = getattr(coordinator, "video_parameters", None)
-        current = dict(
+        current_parameters = dict(
             current_observed
             if current_observed is not None
             else (coordinator.profile.default_video_parameters if parameters is None else None) or {}
         )
-        if current | dict(parameters or {}) != resolved_parameters:
+        if current_parameters | dict(parameters or {}) != resolved_parameters:
             raise ValueError("Retained video values changed before write; refresh and retry")
 
     values = {
@@ -329,7 +342,7 @@ def prepare_video_mode(
         for field in ("full_screen", "sound_effects", "sound_effects_softness")
     }
     values["saturation"] = (
-        coordinator.video_mode_saturation_byte
+        retained["saturation"]
         if route is VideoSaturationRoute.REGISTER
         else requested_values.get("saturation", coordinator.video_saturation)
     )
@@ -438,7 +451,17 @@ async def async_prepare_video_mode(
                 required_domains=coordinator.profile.read_domains & {ReadDomain.COLOUR_MODE, ReadDomain.MODE},
             )
         ) or any(coordinator._field_revisions.get(field, 0) <= revision for field, revision in baselines.items()):
-            raise ValueError("Cannot preserve omitted video settings; use a complete typed video profile")
+            missing = tuple(
+                field for field, revision in baselines.items() if coordinator._field_revisions.get(field, 0) <= revision
+            )
+            entry_byte_covers_missing = (
+                len(missing) == 1
+                and missing[0] == "video_mode_saturation_byte"
+                and coordinator.profile.video_mode_saturation_entry_byte is not None
+                and coordinator._observed_color_mode is not ParsedMode.VIDEO
+            )
+            if not entry_byte_covers_missing:
+                raise ValueError("Cannot preserve omitted video settings; use a complete typed video profile")
     if (
         video_parameter_read_domain(coordinator.profile.video_grammar) is ReadDomain.RELATIVE_BRIGHTNESS
         and relative_brightness is None

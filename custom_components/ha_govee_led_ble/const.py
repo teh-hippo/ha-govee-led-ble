@@ -677,6 +677,7 @@ class ModelProfile:
     supports_video_capture_region: bool = False
     supports_video_saturation: bool = False
     video_saturation_min: int = 0
+    video_mode_saturation_entry_byte: int | None = None
     supports_video_sound_effects: bool = False
     video_softness_min: int = 1
     video_softness_max: int = 100
@@ -1106,6 +1107,12 @@ class ModelProfile:
             raise ValueError("unknown video revision policy")
         if type(self.video_saturation_min) is not int or not 0 <= self.video_saturation_min <= 100:
             raise ValueError("video saturation minimum must be from 0 to 100")
+        if self.video_mode_saturation_entry_byte is not None and (
+            not self.supports_video_saturation_register
+            or type(self.video_mode_saturation_entry_byte) is not int
+            or not self.video_saturation_min <= self.video_mode_saturation_entry_byte <= 100
+        ):
+            raise ValueError("video mode saturation entry byte requires register support and valid bounds")
         if self.supports_hdmi_input and self.hdmi_input_count < 1:
             raise ValueError("HDMI input support requires at least one input")
         if self.supports_hdmi_box_light and self.hdmi_box_effect_max < 0:
@@ -2760,6 +2767,7 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         supports_video_capture_region=True,
         supports_video_saturation=True,
         video_saturation_min=1,
+        video_mode_saturation_entry_byte=100,
         supports_video_sound_effects=True,
         supports_video_sensitivity=True,
         supports_hdmi_input=True,

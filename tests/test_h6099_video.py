@@ -11,7 +11,7 @@ from bleak.exc import BleakError
 from homeassistant.components.light import ColorMode
 
 from custom_components.ha_govee_led_ble.const import MODEL_PROFILES, ReadDomain, device_profile, get_profile
-from custom_components.ha_govee_led_ble.control_arbiter import BLEControlArbiter
+from custom_components.ha_govee_led_ble.control_arbiter import BLEControlArbiter, ControlIntent, async_control_intent
 from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
 from custom_components.ha_govee_led_ble.coordinator_expectations import expectations_from_packet
 from custom_components.ha_govee_led_ble.coordinator_identity import InitialDeviceIdentity
@@ -54,6 +54,7 @@ from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
 )
 from custom_components.ha_govee_led_ble.light import GoveeBLELight
 from custom_components.ha_govee_led_ble.native_profile_controls import (
+    ResidentVideoSelection,
     apply_active_video_mode,
     apply_black_border,
     apply_blank_screen,
@@ -624,6 +625,59 @@ async def test_h8604_register_route_keeps_inline_saturation_separate(
     assert ([call.args[0] for call in writer.await_args_list].count(register_packet)) == (
         1 if explicit_saturation is not None else 0
     )
+
+
+@pytest.mark.parametrize("explicit_saturation", [None, 55])
+async def test_h8604_register_route_enters_video_from_static_colour(
+    hass,
+    monkeypatch,
+    explicit_saturation,
+) -> None:
+    device = qualified_h8604(hass)
+    device._observed_color_mode = ParsedMode.COLOUR
+    device.video_mode = "off"
+
+    async def refresh(_request=None):
+        device._field_revisions["color_mode"] = device._field_revisions.get("color_mode", 0) + 1
+        return True
+
+    monkeypatch.setattr(device, "refresh_state", AsyncMock(side_effect=refresh))
+    compiled = compile_video_profile(
+        LibraryItem.new(
+            "Cold H8604 Video entry",
+            VideoProfile(
+                "H8604",
+                "movie",
+                True,
+                explicit_saturation,
+                False,
+                50,
+                None,
+                None,
+                None,
+            ),
+        ),
+        "H8604",
+        profile=device.profile,
+    )
+
+    prepared = await async_preflight_compiled_profile(device, compiled)
+
+    assert prepared.mode_packet == build_video_mode("movie", True, 100, False, 50, "H8604", profile=device.profile)
+    expected_register = (
+        build_video_saturation(explicit_saturation, "H8604", profile=device.profile)
+        if explicit_saturation is not None
+        else None
+    )
+    assert prepared.saturation_packet == expected_register
+
+
+async def test_h8604_resident_video_does_not_skip_register_saturation(hass) -> None:
+    device = qualified_h8604(hass)
+    selection = ResidentVideoSelection("movie", {"saturation": 60})
+
+    async with async_control_intent(device, ControlIntent.USER):
+        assert await selection.async_resume_guard(device) is None
 
 
 async def test_h8604_mode_route_requires_fresh_inline_saturation(hass, monkeypatch) -> None:
