@@ -10,29 +10,29 @@ license: MIT
 Argument: one or more SKUs, an issue or a concern.
 Use the [shared evidence method](../govee-shared.md).
 
-1. Set the scope: whole device across evidenced revisions, or the requested operation and affected contracts.
-   Severity filters findings, not which capability domains a whole-device audit considers.
+1. Set the scope: whole device across evidenced revisions, or the requested operation and its coupled contracts.
+   For a targeted audit, start from the reported symptom, choices and revision, then expand to every coupled prerequisite, sibling caller and stateful transition on that path.
+   For a whole-device audit, cover every applicable domain in Step 2; severity filters findings, not which domains are inspected.
    Treat owner confirmation as a baseline for working behaviour; reconcile later reports against the audited version.
    Open a claim ledger using the mandatory fields and authority classes in the [shared evidence method](../govee-shared.md#maintain-the-evidence-ledger).
    Record unknown revision fields explicitly and keep unlike revision tuples separate.
-2. Compare active paths with evidence and [shared boundaries](../../../CONTRIBUTING.md#shared-core-and-product-boundaries).
-   Compare the evidenced operations with what Home Assistant actually offers on that revision.
-   Check every exact-SKU and product-type branch inside shared family handlers, builders and capability tables instead of inferring family parity from the starting brief.
-   Verify whole-device versus per-segment scope for RGB, colour temperature and relative brightness independently.
-   Trace the reported choices, a representative of each other in-scope route, and materially distinct starting states from the public selector or service through admission, delivery and applicable recovery.
-   Trace effect admission, exit and recovery across re-observation and stateful multi-step owner sequences, including the default `release` idle disconnect and cold external mode changes such as segment paint followed by idle release and effect entry, and cold effect or DIY observation followed by Apply or `effect: off`.
-   When an active transition depends on an unverified readback assumption inherited from a profile default and lacks a proven software defect, record that transition and its missing observation as unchecked instead of passing it.
+2. Audit the delivered path against evidence and [shared boundaries](../../../CONTRIBUTING.md#shared-core-and-product-boundaries) across five axes using the [tracing procedure](../govee-shared.md#find-the-active-route):
+   - **Public surface and selectors:** verify offered entities, services, Studio routes, exact-SKU mode labels and the built `effect_list` under both fresh defaults and saved options, catching missing modes or unintended `[Scene]`/`[Reactive]` collisions.
+   - **Identity, connection and setup convergence:** trace cold, uncached startup under default `release` mode and across reconnects that re-resolve profile or identity.
+     Verify that every live identity, encryption or geometry gate has an evidenced live source on that revision and that post-connect resolution re-evaluates setup refresh policy.
+   - **Scope, wire parity and runtime prerequisites:** verify exact-SKU branches inside shared handlers, whole-device vs per-segment vs per-source scope, KSY layout vs valid product bounds, and generated-mirror freshness (`make verify-protocol-fresh`).
+     Confirm every runtime prerequisite an offered control relies on (read domains, segment geometry, query/reply schemas, upload/activation pairing and write-verification invariants) is reachable; an unsatisfiable prerequisite on an offered control is a software defect.
+   - **Stateful lifecycle and recovery loops:** trace materially distinct starting states (cold RGB, cold Kelvin, nonuniform per-segment paint, and cold external effect or DIY) across admission, delivery, readback, planned `release` disconnect, reconnect, `effect: off` recovery and second-effect re-entry on both segmented-source and flat-segment paths.
+   - **Shared boundaries and profile assumptions:** distinguish justified product facts and narrow grammar codecs from SKU-dependent leakage in shared execution.
+     Verify the underlying assumption classes (authoritative reply field per mode, write-verification invariants, upload/activation pairing, and retained-bank vs rendered readback) for both inherited defaults and explicitly set profile flags; leave unverified transitions unchecked rather than passing them.
+     Before confirming a defect, follow the active guard or owner and check whether the failure exposes a shared contradiction across sibling profiles.
    In each ledger row, record the inspected public entry points, any route absence or blocking point, and, only when a route exists, its terminal proven handoff.
    Distinguish software reachability from acknowledgement, physical acceptance and readback.
-   Distinguish justified product facts and codecs from SKU-dependent decisions in shared execution, including indirect capability coupling.
-   Distinguish KSY field layout from valid product values, and exact-SKU evidence from shared-codec inference.
    Apply the [capability evidence checks](../govee-shared.md#establish-device-side-capability) before claiming missing support or a geometry conflict.
-   Treat generated output only as a mirror: verify its freshness with `make verify-protocol-fresh` before relying on it, and retain Kaitai or the attributable capture/observation as the underlying authority.
-   Before confirming a defect, follow the active guard or owner, including any replacement path, and show why it does not uphold the contract.
-   For any profile requiring live-connection identity confirmation (`requires_pact_confirmation` or similar), verify which evidenced BLE source satisfies that prerequisite on the target revision; an unsatisfiable live gate on an offered control is a software defect, not a harmless guardrail.
    Leave behaviour unchecked when that path cannot be established.
 3. Check available prerequisites before running the smallest tests that exercise the contract and revision boundaries.
    Expand for shared callers or uncovered risks; a test need not name the SKU to be relevant.
+   Keep simulated device replies faithful to hardware evidence rather than baking in the hypothesis under test, and diff test edits during change acceptance to catch accidentally removed assertions.
    In a read-only audit, use non-mutating checks with available outputs; a missing build prerequisite limits the check, not the device.
    Live BLE operation is qualification work owned by the [release-candidate runbook](../../../docs/release-candidates.md), not an audit prerequisite or coverage gap.
    Reserve `make check` for change acceptance.
