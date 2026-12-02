@@ -95,6 +95,7 @@ from .protocol_settings import build_strip_calibration_cancel as build_strip_cal
 from .protocol_settings import build_subordinate_query as build_subordinate_query
 from .protocol_settings import build_swap_bars as build_swap_bars
 from .protocol_settings import build_video_color_calibration as build_video_color_calibration
+from .protocol_settings import build_video_saturation as build_video_saturation
 from .protocol_settings import build_video_sensitivity as build_video_sensitivity
 from .protocol_settings import build_white_balance_query as build_white_balance_query
 from .protocol_settings import build_whole_relative_brightness as build_whole_relative_brightness

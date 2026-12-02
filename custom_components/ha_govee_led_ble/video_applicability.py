@@ -1,12 +1,19 @@
 """Per-control firmware conditions narrow, never grant, model qualification."""
 
 from collections.abc import Iterable
+from enum import StrEnum
 from typing import Any
 
 from .const import ModelProfile, ReadDomain, VideoRevisionPolicy, get_profile
 from .effect_contracts import CapabilityState
 from .effect_domain import VideoProfile
 from .firmware_version import FirmwareVersion
+
+
+class VideoSaturationRoute(StrEnum):
+    MODE = "mode"
+    REGISTER = "register"
+    UNKNOWN = "unknown"
 
 
 def identity_version(value: object) -> int | None:
@@ -16,10 +23,16 @@ def identity_version(value: object) -> int | None:
 
 def video_identity_fields(profile: ModelProfile, controls: Iterable[str] | None = None) -> frozenset[str]:
     requested = frozenset(controls) if controls is not None else None
+
+    def includes(condition: Any) -> bool:
+        return (
+            requested is None
+            or condition.control in requested
+            or ("saturation" in requested and condition.control == "saturation_register")
+        )
+
     fields = frozenset(
-        condition.identity_field
-        for condition in profile.video_firmware_conditions
-        if requested is None or condition.control in requested
+        condition.identity_field for condition in profile.video_firmware_conditions if includes(condition)
     )
     for source, target in profile.video_control_exclusions:
         if requested is None or source in requested:
@@ -32,6 +45,28 @@ def video_identity_fields(profile: ModelProfile, controls: Iterable[str] | None 
         assert profile.camera_control_policy is not None
         fields |= frozenset(profile.camera_control_policy.identity_fields)
     return fields
+
+
+def video_saturation_route(profile: ModelProfile, identity: object) -> VideoSaturationRoute:
+    conditions = tuple(
+        condition for condition in profile.video_firmware_conditions if condition.control == "saturation_register"
+    )
+    if not conditions:
+        return VideoSaturationRoute.MODE
+    fields = frozenset(condition.identity_field for condition in conditions)
+    confirmed = getattr(identity, "identity_fields_confirmed", None)
+    if callable(confirmed) and not confirmed(fields):
+        return VideoSaturationRoute.UNKNOWN
+    versions = tuple(identity_version(getattr(identity, condition.identity_field, None)) for condition in conditions)
+    if any(version is None for version in versions):
+        return VideoSaturationRoute.UNKNOWN
+    qualified = all(
+        version >= int(condition.minimum.replace(".", ""))
+        and (condition.maximum is None or version <= int(condition.maximum.replace(".", "")))
+        for condition, version in zip(conditions, versions, strict=True)
+        if version is not None
+    )
+    return VideoSaturationRoute.REGISTER if qualified else VideoSaturationRoute.MODE
 
 
 def camera_controls_state(profile: ModelProfile, identity: object) -> CapabilityState:
@@ -185,7 +220,6 @@ def video_mode_controls(profile: ModelProfile) -> frozenset[str]:
         control
         for control, supported in (
             ("capture_region", profile.supports_video_capture_region),
-            ("saturation", profile.supports_video_saturation),
             ("sound_effects", profile.supports_video_sound_effects),
             ("video_sensitivity", profile.supports_video_sensitivity),
             ("hdmi_input", profile.supports_hdmi_input),

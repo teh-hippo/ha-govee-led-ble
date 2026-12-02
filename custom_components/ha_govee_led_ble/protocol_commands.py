@@ -36,6 +36,7 @@ from .protocol_core import (
     H6181CommandWrite,
     H7020CommandWrite,
     H8604MusicWrite,
+    H8604VideoSettings,
     _child,
     _parse_xor_frame,
     _rgb,
@@ -635,10 +636,31 @@ def build_blank_screen(
     detection: int = 2,
     low_brightness_duration_seconds: int = _BLANK_SCREEN_LOW_BRIGHTNESS_SECONDS,
     same_tone_duration_seconds: int = _BLANK_SCREEN_SAME_TONE_SECONDS,
+    *,
+    duration_seconds: int | None = None,
 ) -> bytes:
     profile = get_profile(model)
     if not profile.supports_blank_screen:
         raise ValueError(f"{model} does not support blank-screen detection")
+    if profile.blank_screen_representation == "hdmi":
+        if type(enabled) is not bool:
+            raise ValueError("HDMI blank-screen state requires a boolean")
+        if type(duration_seconds) is not int or not 0 <= duration_seconds <= 65535:
+            raise ValueError("HDMI blank-screen duration must be from 0 to 65535 seconds")
+        root = H8604VideoSettings()
+        root.header = b"\x33\xa9"
+        body = _child(H8604VideoSettings.SettingBody, root)
+        body.setting = H8604VideoSettings.Setting.blank_screen
+        body.length = 3
+        payload = _child(H8604VideoSettings.BlankScreenPayload, body)
+        payload.is_enabled = int(enabled)
+        payload.duration_seconds = duration_seconds
+        body.payload = payload
+        body.unknown_tail = bytes(12)
+        root.body = body
+        return _serialize_xor(root)
+    if duration_seconds is not None:
+        raise ValueError("camera blank-screen policy does not use one duration")
     if type(enabled) is not bool or type(detection) is not int or detection not in (1, 2):
         raise ValueError("blank-screen policy requires a boolean and detection 1 or 2")
     if any(

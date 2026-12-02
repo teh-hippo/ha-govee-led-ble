@@ -177,7 +177,11 @@ def _check_native_setting_packet(frame: bytes, profile: ModelProfile) -> bool:
         ]
         if hasattr(root_type, "DeviceInfoQuery") and hasattr(root_type, "Zone"):
             query_checks.append(
-                (root_type.DeviceInfoQuery, bool(profile.boolean_controls & root_type.Zone.__members__.keys()))
+                (
+                    root_type.DeviceInfoQuery,
+                    bool(profile.boolean_controls & root_type.Zone.__members__.keys())
+                    or profile.supports_hdmi_box_light,
+                )
             )
         for query_type, query_allowed in query_checks:
             query = _parse_xor_frame(frame, "native", {"native": ("native_setting.query", query_type)}).parsed
@@ -267,6 +271,8 @@ def _check_video_write_packet(frame: bytes, profile: ModelProfile) -> bool:
             setting = getattr(display.body.setting, "name", None)
             payload = display.body.payload
             if setting == "blank_screen" and profile.supports_blank_screen:
+                if profile.blank_screen_representation != "camera":
+                    raise ValueError("camera blank-screen register is outside profile capabilities")
                 if (
                     int(payload.is_on) in (0, 1)
                     and int(payload.detection) in (1, 2)
@@ -349,15 +355,21 @@ def _check_h8604_video_setting_packet(frame: bytes, profile: ModelProfile) -> bo
             return False
         name = getattr(setting.body.setting, "name", None)
         if name == "sensitivity" and profile.supports_video_sensitivity:
+            if setting.body.length != 1:
+                raise ValueError("H8604 sensitivity register has an invalid length")
             value = int(setting.body.payload.value)
             if profile.video_sensitivity_min <= value <= profile.video_sensitivity_max:
                 return True
             raise ValueError("Video sensitivity is outside profile capabilities")
         if name == "hdmi_input" and profile.supports_hdmi_input:
+            if setting.body.length not in (1, 2):
+                raise ValueError("H8604 HDMI input register has an invalid length")
             if 1 <= int(setting.body.payload.selected) <= profile.hdmi_input_count:
                 return True
             raise ValueError("HDMI input is outside profile capabilities")
         if name == "colour_calibration" and profile.supports_video_color_calibration:
+            if setting.body.length not in (3, 4):
+                raise ValueError("H8604 colour-calibration register has an invalid length")
             values = [
                 int(setting.body.payload.yellow),
                 int(setting.body.payload.blue),
@@ -370,9 +382,30 @@ def _check_h8604_video_setting_packet(frame: bytes, profile: ModelProfile) -> bo
             ):
                 return True
             raise ValueError("Video colour calibration is outside profile capabilities")
-        if name is None and int(setting.body.setting) in (10, 11):
+        if (
+            name == "saturation"
+            and profile.supports_video_saturation
+            and any(condition.control == "saturation_register" for condition in profile.video_firmware_conditions)
+        ):
+            if setting.body.length != 1:
+                raise ValueError("H8604 saturation register has an invalid length")
+            value = int(setting.body.payload.value)
+            if profile.video_saturation_min <= value <= 100:
+                return True
+            raise ValueError("Video saturation is outside profile capabilities")
+        if name == "blank_screen" and profile.supports_blank_screen:
+            if profile.blank_screen_representation != "hdmi" or setting.body.length != 3:
+                raise ValueError("H8604 blank-screen register is outside profile capabilities")
+            if int(setting.body.payload.is_enabled) in (0, 1):
+                return True
+            raise ValueError("H8604 blank-screen state is outside profile capabilities")
+        if name is None and int(setting.body.setting) == 10:
+            raise ValueError("camera blank-screen register is outside profile capabilities")
+        if name is None and int(setting.body.setting) == 11:
             return False
         raise ValueError("H8604 video register is outside profile capabilities")
+    if frame[:3] == b"\xaa\xa9\x0a" and profile.blank_screen_representation == "hdmi":
+        raise ValueError("camera blank-screen query is outside profile capabilities")
     query = _parse_xor_frame(
         frame, "H8604-video.query", {"H8604-video.query": ("h8604_video_settings.query", root.Query)}
     ).parsed
@@ -386,6 +419,12 @@ def _check_h8604_video_setting_packet(frame: bytes, profile: ModelProfile) -> bo
         and profile.supports_hdmi_input
         or name == "colour_calibration"
         and profile.supports_video_color_calibration
+        or name == "saturation"
+        and profile.supports_video_saturation
+        and any(condition.control == "saturation_register" for condition in profile.video_firmware_conditions)
+        or name == "blank_screen"
+        and profile.supports_blank_screen
+        and profile.blank_screen_representation == "hdmi"
     ):
         return True
     return False

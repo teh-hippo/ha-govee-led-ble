@@ -7,10 +7,12 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from bleak.exc import BleakError
+from homeassistant.components.light import ColorMode
 
 from custom_components.ha_govee_led_ble.const import MODEL_PROFILES, ReadDomain, device_profile, get_profile
 from custom_components.ha_govee_led_ble.control_arbiter import BLEControlArbiter
 from custom_components.ha_govee_led_ble.coordinator import GoveeBLECoordinator
+from custom_components.ha_govee_led_ble.coordinator_expectations import expectations_from_packet
 from custom_components.ha_govee_led_ble.coordinator_identity import InitialDeviceIdentity
 from custom_components.ha_govee_led_ble.coordinator_refresh import RefreshRequest
 from custom_components.ha_govee_led_ble.coordinator_status import ParsedMode, decode_status_frame, parse_color_mode
@@ -23,12 +25,18 @@ from custom_components.ha_govee_led_ble.effect_domain import (
     VideoProfile,
     effect_content_from_dict,
     effect_content_to_dict,
+    migrate_persisted_effect_content,
 )
-from custom_components.ha_govee_led_ble.effect_runtime import async_apply_compiled_profile, compiled_observation
+from custom_components.ha_govee_led_ble.effect_runtime import (
+    async_apply_compiled_profile,
+    async_preflight_compiled_profile,
+    compiled_observation,
+)
 from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
     build_black_border,
     build_black_border_query,
     build_blank_screen,
+    build_blank_screen_query,
     build_hdmi_box_light,
     build_hdmi_box_light_query,
     build_hdmi_input,
@@ -37,6 +45,7 @@ from custom_components.ha_govee_led_ble.generated_protocol_adapter import (
     build_subordinate_query,
     build_video_color_calibration,
     build_video_mode,
+    build_video_saturation,
     build_video_sensitivity,
     parse_command,
     require_profile_packet,
@@ -50,13 +59,18 @@ from custom_components.ha_govee_led_ble.native_profile_controls import (
     apply_hdmi_input,
     apply_hdr_contrast,
     apply_video_color_calibration,
+    apply_video_saturation,
     apply_video_sensitivity,
+    async_require_video_controls,
+    prepare_video_mode,
 )
 from custom_components.ha_govee_led_ble.protocol_core import _STATUS_ROOTS, H6099StatusReply
 from custom_components.ha_govee_led_ble.video_applicability import (
+    VideoSaturationRoute,
     identity_version,
     validate_video_request,
     video_control_states,
+    video_saturation_route,
 )
 from tests.coordinator_test_support import frame
 from tests.test_effect_preview import _EffectCoordinator, _known_static_baseline
@@ -333,34 +347,41 @@ def test_h8604_video_registers_preserve_exact_wire_and_readback(hass) -> None:
     box_light = build_hdmi_box_light(True, 10, True, 1, "H8604", profile=profile)
     calibration = build_video_color_calibration((10, 20, 30), "H8604", profile=profile)
     red_calibration = build_video_color_calibration((10, 20, 30, 40), "H8604", profile=profile)
+    blank_screen = build_blank_screen(False, "H8604", duration_seconds=120)
     sensitivity_query = build_video_sensitivity(None, "H8604", profile=profile)
     hdmi_query = build_hdmi_input(None, "H8604", profile=profile)
     box_light_query = build_hdmi_box_light_query("H8604", profile=profile)
     calibration_query = build_video_color_calibration(None, "H8604", profile=profile)
+    blank_screen_query = build_blank_screen_query("H8604")
 
     assert sensitivity == frame("33a901012a")
     assert hdmi_input == frame("33a9030104")
     assert box_light == frame("33b6010a0001")
     assert calibration == frame("33a905030a141e")
     assert red_calibration == frame("33a905040a141e28")
+    assert blank_screen == frame("33a90c03007800")
     assert sensitivity_query == frame("aaa901")
     assert hdmi_query == frame("aaa903")
     assert box_light_query == frame("aa0708")
     assert calibration_query == frame("aaa905")
+    assert blank_screen_query == frame("aaa90c")
     for packet in (
         sensitivity,
         hdmi_input,
         box_light,
         calibration,
         red_calibration,
+        blank_screen,
         sensitivity_query,
         hdmi_query,
         box_light_query,
         calibration_query,
+        blank_screen_query,
     ):
         require_profile_packet(packet, profile)
-    for packet in (sensitivity, hdmi_input, box_light, calibration, red_calibration):
+    for packet in (sensitivity, hdmi_input, box_light, calibration, red_calibration, blank_screen):
         assert parse_command(packet, "H8604", profile=profile) is not None
+    assert decode_status_frame(frame("aaa90a0600020a007800"), "H8604", profile=profile) is None
     for invalid in (0, 5):
         with pytest.raises(ValueError, match="outside"):
             build_hdmi_input(invalid, "H8604", profile=profile)
@@ -372,15 +393,12 @@ def test_h8604_video_registers_preserve_exact_wire_and_readback(hass) -> None:
     device._notify_callback(None, bytearray(frame("aaa901012a")))
     device._notify_callback(None, bytearray(frame("aaa9030203f0")))
     device._notify_callback(None, bytearray(frame("aaa905040a141e28")))
+    device._notify_callback(None, bytearray(frame("aaa90c03017800")))
     device._notify_callback(None, bytearray(frame("aa0708000e010a0001000001020300")))
     assert device.video_sensitivity == 42
     assert device.video_hdmi_input == 3
     assert device.video_hdmi_inputs_connected == (True, True, True, True)
-    assert device.boolean_control_state == {
-        "left_bar_enabled": True,
-        "middle_enabled": True,
-        "right_bar_enabled": True,
-    }
+    assert device.boolean_control_state == {}
     assert (
         device.hdmi_box_light,
         device.hdmi_box_brightness,
@@ -388,9 +406,184 @@ def test_h8604_video_registers_preserve_exact_wire_and_readback(hass) -> None:
         device.hdmi_box_effect,
     ) == (True, 10, True, 1)
     assert device.video_color_calibration == (10, 20, 30, 40)
+    assert device.blank_screen is True
+    assert device.blank_screen_duration_seconds == 120
     assert device._field_revisions["video_sensitivity"] == 1
     assert device._field_revisions["video_hdmi_input"] == 1
     assert device._field_revisions["video_color_calibration"] == 1
+    assert device._field_revisions["blank_screen_duration_seconds"] == 1
+
+
+def test_h8604_blank_screen_policy_is_hdmi_duration_only() -> None:
+    legacy = effect_content_to_dict(
+        VideoProfile(
+            "H6099",
+            "movie",
+            True,
+            50,
+            False,
+            50,
+            None,
+            None,
+            True,
+            blank_screen_detection=2,
+            blank_screen_low_brightness_duration_seconds=10,
+            blank_screen_same_tone_duration_seconds=120,
+        )
+    )
+    legacy["model"] = "H8604"
+    migrated, changed = migrate_persisted_effect_content(legacy)
+    assert changed and isinstance(migrated, VideoProfile)
+    assert migrated.blank_screen is True
+    assert migrated.blank_screen_duration_seconds is None
+    assert migrated.blank_screen_detection is None
+
+    authored = replace(migrated, blank_screen_duration_seconds=15)
+    item = LibraryItem.new("HDMI blank", authored)
+    assert compile_video_profile(item, "H8604").blank_screen_policy == 15
+    assert effect_content_from_dict(effect_content_to_dict(authored)) == authored
+    for duration in (14, 301):
+        with pytest.raises(EffectValidationError, match="duration"):
+            replace(authored, blank_screen_duration_seconds=duration)
+    with pytest.raises(EffectValidationError, match="camera"):
+        replace(authored, blank_screen_detection=1)
+    assert build_blank_screen(True, "H8604", duration_seconds=14) == frame("33a90c03010e00")
+
+
+async def test_h8604_hdr_saturation_uses_sole_register_source_and_acquires_identity(hass, monkeypatch) -> None:
+    profile = device_profile("H8604", 2, 1)
+    assert build_video_saturation(50, "H8604", profile=profile) == frame("33a90e0132")
+    assert build_video_saturation(None, "H8604", profile=profile) == frame("aaa90e")
+    require_profile_packet(build_video_saturation(50, "H8604", profile=profile), profile)
+    with pytest.raises(ValueError, match="saturation"):
+        build_video_saturation(0, "H8604", profile=profile)
+
+    device = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H8604", configuration_url=None)
+    device.pact_type, device.pact_code = 2, 1
+    device._resolve_device_profile()
+    device._client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    device._notification_token = object()
+    device._notify_started_monotonic = 0.0
+
+    async def acquire(_client, fields):
+        assert fields == frozenset({"subordinate_20_version", "subordinate_21_version"})
+        device.subordinate_20_version = "2.02.11"
+        device.subordinate_21_version = "2.01.11"
+        device._confirmed_identity_fields.update(fields)
+
+    monkeypatch.setattr(device, "_ensure_connected", AsyncMock(return_value=device._client))
+    acquire_identity = AsyncMock(side_effect=acquire)
+    monkeypatch.setattr(device, "_async_require_identity", acquire_identity)
+    await async_require_video_controls(device, ("saturation",))
+    acquire_identity.assert_awaited_once()
+    assert video_saturation_route(device.profile, device) is VideoSaturationRoute.REGISTER
+
+    device._notify_callback(None, bytearray(frame("aaa90e014b")))
+    assert device.video_saturation == 75
+    assert device.source_field_fresh("video_saturation")
+    device._notify_callback(None, bytearray(frame("aa0500000832000200")))
+    assert device.video_saturation == 75
+    mode_packet = build_video_mode("movie", True, 40, False, 50, "H8604", profile=device.profile)
+    assert "video_saturation" not in expectations_from_packet(
+        mode_packet,
+        "H8604",
+        profile=device.profile,
+        identity=device,
+    )
+
+    device.is_on = True
+    writer = AsyncMock()
+    monkeypatch.setattr(device, "async_admit_effect_selection", AsyncMock())
+    await apply_active_video_mode(
+        device,
+        mode="movie",
+        requested_values={
+            "full_screen": True,
+            "saturation": 60,
+            "sound_effects": False,
+            "sound_effects_softness": 50,
+        },
+        writer=writer,
+        verify=False,
+    )
+    assert [call.args[0] for call in writer.await_args_list] == [
+        build_video_mode("movie", True, 60, False, 50, "H8604", profile=device.profile),
+        build_video_saturation(60, "H8604", profile=device.profile),
+    ]
+    assert writer.await_args_list[1].kwargs["state_values"] == {"video_saturation": 60}
+
+    refresh = AsyncMock(return_value=True)
+    monkeypatch.setattr(device, "refresh_state", refresh)
+    authored = VideoProfile("H8604", "movie", True, 60, False, 50, None, None, None)
+    compiled = compile_video_profile(LibraryItem.new("HDR saturation", authored), "H8604", profile=device.profile)
+    await async_preflight_compiled_profile(device, compiled)
+    refresh_call = refresh.await_args
+    assert refresh_call is not None
+    assert refresh_call.args[0].display_settings == frozenset({"saturation"})
+
+    monkeypatch.setattr(device, "refresh_state", AsyncMock(return_value=None))
+    with pytest.raises(RuntimeError, match="not confirmed"):
+        await apply_video_saturation(device, 60, writer=AsyncMock())
+
+
+@pytest.mark.parametrize("current_saturation", [40, 75])
+async def test_h8604_register_saturation_restores_across_modes(
+    hass,
+    monkeypatch,
+    current_saturation,
+) -> None:
+    device = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H8604", configuration_url=None)
+    device.pact_type, device.pact_code = 2, 1
+    device._resolve_device_profile()
+    client = MagicMock(is_connected=True)
+    device._client = client
+    device._notification_token = object()
+    device.video_saturation = current_saturation
+    state = PriorControlState(
+        mode="colour",
+        is_on=True,
+        brightness_pct=50,
+        rgb_color=(1, 2, 3),
+        video_saturation=75,
+        video_restore_controls=("saturation",),
+    )
+    apply_register = AsyncMock()
+    monkeypatch.setattr(
+        "custom_components.ha_govee_led_ble.coordinator_recovery.apply_video_saturation",
+        apply_register,
+    )
+
+    async def acquire(_client, fields):
+        device.subordinate_20_version = "2.02.11"
+        device.subordinate_21_version = "2.01.11"
+        device._confirmed_identity_fields.update(fields)
+
+    monkeypatch.setattr(device, "_ensure_connected", AsyncMock(return_value=client))
+    monkeypatch.setattr(device, "_async_require_identity", AsyncMock(side_effect=acquire))
+    permitted, complete = await device._restore_video_controls(state)
+    assert permitted == {"saturation"}
+    assert complete
+    apply_register.assert_awaited_once_with(device, 75)
+
+
+def test_h8604_bare_video_mode_does_not_require_unknown_saturation_identity(hass) -> None:
+    device = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H8604", configuration_url=None)
+    device.pact_type, device.pact_code = 2, 1
+    device._resolve_device_profile()
+    packet, values, controls, _guard = prepare_video_mode(
+        device,
+        mode="movie",
+        requested_values={},
+    )
+    assert values["saturation"] == 100
+    assert "saturation" not in controls
+    assert parse_command(packet, "H8604", profile=device.profile) is not None
+    with pytest.raises(ValueError, match="identity"):
+        prepare_video_mode(
+            device,
+            mode="movie",
+            requested_values={"saturation": 50},
+        )
 
 
 async def test_h8604_final_observer_reads_each_requested_video_setting(hass) -> None:
@@ -467,6 +660,9 @@ async def test_h8604_default_movie_writes_complete_profile_through_coordinator(h
     device = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H8604", configuration_url=None)
     device.pact_type, device.pact_code = pact
     device._resolve_device_profile()
+    device.subordinate_20_version = "1.00.00"
+    device.subordinate_21_version = "1.00.00"
+    device._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
     content = next(
         template.content
         for template in MODEL_EFFECT_CATALOGUES["H8604"].templates
@@ -478,9 +674,7 @@ async def test_h8604_default_movie_writes_complete_profile_through_coordinator(h
             replace(
                 content,
                 black_border=True,
-                blank_screen_detection=2,
-                blank_screen_low_brightness_duration_seconds=10,
-                blank_screen_same_tone_duration_seconds=120,
+                blank_screen_duration_seconds=120,
             ),
         ),
         "H8604",
@@ -503,9 +697,7 @@ async def test_h8604_default_movie_writes_complete_profile_through_coordinator(h
     device.hdmi_box_automatic = False
     device.hdmi_box_effect = 0
     device.blank_screen = False
-    device.blank_screen_detection = 2
-    device.blank_screen_low_brightness_duration_seconds = 10
-    device.blank_screen_same_tone_duration_seconds = 120
+    device.blank_screen_duration_seconds = 120
     device.black_border = False
     for zone in device.profile.video_brightness_zones:
         setattr(device, f"relative_brightness_{zone}", 100)
@@ -520,7 +712,7 @@ async def test_h8604_default_movie_writes_complete_profile_through_coordinator(h
     assert build_video_sensitivity(50, "H8604", profile=device.profile) in packets
     assert build_hdmi_input(1, "H8604", profile=device.profile) in packets
     assert build_video_color_calibration((50, 50, 50), "H8604", profile=device.profile) in packets
-    assert build_blank_screen(False, "H8604") in packets
+    assert build_blank_screen(False, "H8604", duration_seconds=120) in packets
     assert build_black_border(True, "H8604") in packets
 
 
@@ -528,6 +720,9 @@ async def test_h8604_complete_video_profile_is_admitted_before_first_coordinator
     device = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H8604", configuration_url=None)
     device.pact_type, device.pact_code = 1, 1
     device._resolve_device_profile()
+    device.subordinate_20_version = "1.00.00"
+    device.subordinate_21_version = "1.00.00"
+    device._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
     content = next(
         template.content
         for template in MODEL_EFFECT_CATALOGUES["H8604"].templates
@@ -535,9 +730,7 @@ async def test_h8604_complete_video_profile_is_admitted_before_first_coordinator
     )
     content = replace(
         content,
-        blank_screen_detection=2,
-        blank_screen_low_brightness_duration_seconds=10,
-        blank_screen_same_tone_duration_seconds=120,
+        blank_screen_duration_seconds=120,
     )
     compiled = replace(
         compile_video_profile(LibraryItem.new("Invalid movie", content), "H8604", profile=device.profile),
@@ -643,6 +836,30 @@ def test_h8604_static_reply_observes_gradual(hass) -> None:
     assert device.color_mode is ParsedMode.COLOUR
     assert device.color_temp_kelvin == 2000
     assert device.static_gradual is True
+
+
+def test_h8604_zero_kelvin_readback_projects_observed_rgb_segments(hass) -> None:
+    device = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H8604", configuration_url=None)
+    device.profile = device_profile("H8604", 2, 1)
+    light = GoveeBLELight(device)
+
+    device._notify_callback(None, bytearray(frame("aa0515010fa0")))
+    assert (light.color_mode, light.color_temp_kelvin) == (ColorMode.COLOR_TEMP, 4000)
+
+    device._notify_callback(None, bytearray(frame("aa0515010000")))
+    for page in (
+        "aaa501" + "64ff0000" * 4,
+        "aaa502" + "64ff0000" * 4,
+        "aaa503" + "64ff0000" * 4,
+        "aaa504" + "64ff0000" * 2 + "00000000" * 2,
+    ):
+        device._notify_callback(None, bytearray(frame(page)))
+
+    assert (light.color_mode, light.rgb_color, light.color_temp_kelvin) == (
+        ColorMode.RGB,
+        (255, 0, 0),
+        None,
+    )
 
 
 def test_h8604_hdmi_reply_is_atomic_and_connectivity_expires(hass) -> None:
@@ -886,6 +1103,9 @@ async def test_saturation_range_at_every_write_entry(hass, monkeypatch, model, m
     elif model == "H8604":
         device.pact_type, device.pact_code = 2, 1
         device._resolve_device_profile()
+        device.subordinate_20_version = "1.00.00"
+        device.subordinate_21_version = "1.00.00"
+        device._confirmed_identity_fields.update(frozenset({"subordinate_20_version", "subordinate_21_version"}))
     device.is_on = False
     writer = AsyncMock()
     monkeypatch.setattr(device, "async_write_effect_sequence", writer)
