@@ -77,7 +77,7 @@ Profiles own product facts, Kaitai owns wire structure, and shared runtime opera
   A model's evidence lives on the model (`experimental`, `confirmation_issue`), never in a folder name; uncertain bytes stay opaque.
   Generate runtime outputs and preserve unknown fields as opaque data.
   Apply evidenced compatibility policy over generated shapes; required encryption takes precedence.
-- A model's scene catalogue is `models/<sku>/scenes.json`: take it from master's `scene_catalogues/<SKU>.json` when the model migrates (the refresh tool was not carried over).
+- A model's scene catalogue is `models/<sku>/scenes.json`. Nothing comes over from master unreviewed: when a model migrates, review its master catalogue and schema critically (names, fields, cruft) before adding them.
   Model plans and findings live in their issue or PR.
 
 ### Evidence-led model work

@@ -47,7 +47,7 @@ models/
 ```
 
 Master's schemas (`tools/ble/kaitai/`, including `speculative/`) and scene catalogues are not carried in the rebuild:
-each model takes its own from master when it migrates. Evidence lives on the model (`experimental`,
+each model brings its own over when it migrates, after a critical review of names, fields and cruft. Evidence lives on the model (`experimental`,
 `confirmation_issue`), not in a folder name.
 
 - **Revisions are the unit of protocol selection** (survey §4). A model declares ordered partitions that match on
