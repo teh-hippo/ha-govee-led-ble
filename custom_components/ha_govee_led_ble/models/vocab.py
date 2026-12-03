@@ -1,8 +1,9 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, fields, replace
 from enum import StrEnum
+from typing import Literal
 
 from ..firmware_version import FirmwareVersion
 from ..protocol.converters import KelvinTable, brightness_percent, segment_mask_lsb
@@ -34,6 +35,20 @@ class Read(StrEnum):
     PACT = "pact"
 
 
+ACK: Literal["ack"] = "ack"
+# What confirms a capability: an acknowledged write (write-only capabilities), or a fresh reply to a read.
+type Evidence = Literal["ack"] | Read
+
+
+@dataclass(frozen=True)
+class Pacing:
+    """Seconds to wait for a write's acknowledgement, a read's reply, and between frames."""
+
+    reply: float = 0.5
+    read: float = 2.0
+    write_delay: float = 0.0
+
+
 @dataclass(frozen=True)
 class StandardCommands:
     """Command axis: the standard "33" frame and its selectors."""
@@ -50,6 +65,7 @@ class StandardStatus:
 
     reads: frozenset[Read]
     segment_group_size: int
+    retained_palette: bool = False  # segment pages read during an effect report the retained static colours
 
 
 @dataclass(frozen=True)
@@ -102,6 +118,7 @@ class Revision:
     name: str
     match: Match
     scenes: Scenes | None = None
+    pacing: Pacing | None = None
 
 
 @dataclass(frozen=True)
@@ -109,11 +126,13 @@ class Model:
     sku: str
     schema: str  # generated Kaitai module of models/<sku>/<sku>.ksy
     caps: frozenset[Cap]
+    confirm: Mapping[Cap, Evidence]
     commands: StandardCommands
     status: StandardStatus
     revisions: tuple[Revision, ...]  # ordered, first match wins; the last is a catch-all
     scenes: Scenes | None = None
     music: Music | None = None
+    pacing: Pacing = Pacing()
 
 
 def revision_for(model: Model, fw: str | None, hw: str | None) -> Revision:

@@ -28,12 +28,25 @@ MODEL = Model(
     sku="H617A",
     schema="h617a",
     caps=frozenset(Cap),
+    confirm={
+        Cap.POWER: Read.POWER,
+        Cap.BRIGHTNESS: Read.BRIGHTNESS,
+        Cap.RGB: Read.SEGMENTS,
+        Cap.COLOR_TEMP: Read.SEGMENTS,
+        Cap.SEGMENT_RGB: Read.SEGMENTS,
+        Cap.SEGMENT_BRIGHTNESS: Read.SEGMENTS,
+        Cap.SEGMENT_COLOR_TEMP: Read.SEGMENTS,
+        Cap.SCENE: Read.COLOUR_MODE,
+        Cap.MUSIC: Read.COLOUR_MODE,
+    },
     commands=StandardCommands(segments=15, kelvin=KelvinTable(2000, 9000)),
     # Fifteen segments read back through five explicit aa a5 query groups of three. Segment writes ACK
-    # normally but do not publish updated groups without those queries.
+    # normally but do not publish updated groups without those queries. During scenes and music the
+    # pages still report the static colours the strip returns to.
     status=StandardStatus(
         reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
         segment_group_size=3,
+        retained_palette=True,
     ),
     scenes=_SCENES,
     # Default companion bodies are observed presets, not values calculated from segments or IC counts.

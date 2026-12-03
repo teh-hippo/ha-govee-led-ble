@@ -6,7 +6,7 @@ from importlib import import_module
 from ..firmware_version import FirmwareVersion
 from ..protocol.frame import schema_root
 from .catalogue import scenes
-from .vocab import Cap, Match, Model
+from .vocab import ACK, Cap, Match, Model, Read
 
 _SEGMENT_CAPS = {Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOR_TEMP}
 
@@ -38,6 +38,16 @@ def check(model: Model) -> list[str]:
     for revision in model.revisions:
         bounds = (*revision.match.fw, *revision.match.hw)
         errors += [f"{revision.name}: bad version {v!r}" for v in bounds if v and FirmwareVersion.parse(v) is None]
+
+    errors += [f"{cap} has no confirmation evidence" for cap in model.caps - set(model.confirm)]
+    errors += [
+        f"{cap} is confirmed by {read}, which the model cannot read"
+        for cap, read in model.confirm.items()
+        if read != ACK and read not in model.status.reads
+    ]
+    # An acknowledgement or a colour-mode echo does not show what each segment renders.
+    if model.confirm.get(Cap.SEGMENT_COLOR_TEMP, Read.SEGMENTS) != Read.SEGMENTS:
+        errors.append("segment colour temperature must be confirmed by segment pages")
 
     cmd = model.commands
     if not 2000 <= cmd.kelvin.low < cmd.kelvin.high or cmd.kelvin.high > 9900 or cmd.kelvin.low % 100:
