@@ -56,9 +56,9 @@ class Device:
         self.on_change()
 
     def _closed(self, planned: bool) -> None:
-        # Identity and pending waits belong to the subscription; the baseline survives only a planned release.
-        self.identity.reset()
+        # Pending waits belong to the subscription; identity and the baseline survive only a planned release.
         self.commands.reset()
         if not planned:
+            self.identity.reset()
             self.state.lose()
         self.on_change()

@@ -113,11 +113,24 @@ async def test_unconfirmed_write_stays_assumed(hass, setup_entry, lamp) -> None:
     await setup_entry()
     lamp.ignore_writes = True
 
-    state = await turn_on(hass, rgb_color=(0, 0, 255))
+    state = await turn_on(hass, brightness=26)
 
-    assert state.attributes["rgb_color"] == (0, 0, 255)  # optimistic
+    assert state.attributes["brightness"] == 26  # optimistic
     assert state.attributes[ATTR_ASSUMED_STATE] is True
-    assert "color" in state.attributes["unconfirmed_state_fields"]
+    assert "brightness_pct" in state.attributes["unconfirmed_state_fields"]
+
+
+async def test_acknowledged_colour_the_lamp_ignored_is_corrected_by_the_poll(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    entry = await setup_entry()
+    lamp.ignore_writes = True
+
+    state = await turn_on(hass, rgb_color=(0, 0, 255))
+    assert state.attributes["rgb_color"] == (0, 0, 255)  # the ACK confirms it
+
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY).attributes["rgb_color"] == (255, 255, 255)
 
 
 async def test_kelvin_survives_a_restart(hass, setup_entry, lamp) -> None:

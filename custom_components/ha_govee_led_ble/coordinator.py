@@ -48,6 +48,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self._prefix = options.get(CONF_PREFIX_EFFECT_NAMES) is True
         self._all_saved = options.get(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS) is True
         self._saved: tuple[int, tuple[tuple[str, str, str], ...]] = (-1, ())  # library generation, listed items
+        self._entries: dict[tuple[str | None, tuple[tuple[str, str, str], ...]], tuple[Entry, ...]] = {}
         self._present = True
         entry.async_on_unload(self.device.start())
         entry.async_on_unload(
@@ -83,8 +84,14 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
 
     def effect_entries(self, *, ceiling: bool = False) -> tuple[Entry, ...]:
         """Effect names for the current revision, or for every revision the model declares."""
-        model = self.model if ceiling else effective(self.model, self.device.identity.revision)
-        return entries(model, self._native, prefix=self._prefix, saved=self._saved_effects())
+        revision = None if ceiling else self.device.identity.revision
+        saved = self._saved_effects()
+        key = (None if revision is None else revision.name, saved)
+        if (cached := self._entries.get(key)) is None:
+            # Built once per revision and saved list: every state write reads this list.
+            model = effective(self.model, revision)
+            cached = self._entries[key] = entries(model, self._native, prefix=self._prefix, saved=saved)
+        return cached
 
     def _saved_effects(self) -> tuple[tuple[str, str, str], ...]:
         """Saved effects this light runs, compiled once per library generation."""
@@ -96,6 +103,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             items = [i for i in studio.library.items() if studio.compatibility(entry, i)["state"] == "compatible"]
             visible = None if self._all_saved else self.effect_categories
             self._saved = (studio.library.generation, saved_effects(items, visible))
+            self._entries.clear()
         return self._saved[1]
 
     @callback

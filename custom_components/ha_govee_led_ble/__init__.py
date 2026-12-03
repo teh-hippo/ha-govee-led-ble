@@ -24,7 +24,10 @@ from .const import (
 )
 from .coordinator import GoveeCoordinator
 from .effect_names import supported_categories
+from .models.catalogue import scenes, studio
 from .models.registry import MODELS, model_from_ble_name, resolve_model
+from .models.vocab import Model, effective
+from .protocol.frame import schema_root
 from .runtime.ble_connection import clear_stale_gatt_recovery
 from .services import async_register_services, async_register_studio_services
 from .studio import async_setup_studio, entry_removed, get_studio
@@ -117,6 +120,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
         sku = advertised
     ir.async_delete_issue(hass, DOMAIN, issue_id)
 
+    await hass.async_add_executor_job(_load_model_files, MODELS[sku])
     coordinator = GoveeCoordinator(hass, entry, MODELS[sku])
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
@@ -125,6 +129,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _link_studio(hass, entry)
     return True
+
+
+def _load_model_files(model: Model) -> None:
+    """Import and read the model's files here, off the event loop; later uses hit the caches."""
+    schema_root(model.schema)
+    studio(model.schema)
+    for variant in (model, *(effective(model, revision) for revision in model.revisions)):
+        if variant.scenes is not None:
+            scenes(variant.scenes.catalogue)
 
 
 def _link_studio(hass: HomeAssistant, entry: ConfigEntry) -> None:

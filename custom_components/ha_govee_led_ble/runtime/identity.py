@@ -8,7 +8,7 @@ from ..models.vocab import Model, Read, Revision, revision_for
 
 
 class Identity:
-    """Replies grant authority for their subscription only; until both are known the catch-all applies."""
+    """Replies hold until an unplanned disconnect or the next poll; until both are known the catch-all applies."""
 
     def __init__(self, model: Model) -> None:
         self.model = model
@@ -29,7 +29,7 @@ class Identity:
 
     @property
     def missing(self) -> list[Read]:
-        """Identity reads still without a usable reply on this subscription."""
+        """Identity reads still without a usable reply."""
         values = {Read.FIRMWARE: self.fw, Read.HARDWARE: self.hw}
         return [
             read

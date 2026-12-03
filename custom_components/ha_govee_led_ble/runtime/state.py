@@ -13,6 +13,7 @@ class Field:
     requested: object = None
     confirmed: bool = True  # whether the requested value has its declared evidence
     generation: int = 0
+    stale: bool = False  # the observed value predates the latest request
 
 
 class DeviceState:
@@ -32,7 +33,7 @@ class DeviceState:
         for key, value in values.items():
             item = self.field(key)
             item.generation += 1
-            item.requested, item.confirmed = value, False
+            item.requested, item.confirmed, item.stale = value, False, True
             generations[key] = item.generation
         return generations
 
@@ -56,7 +57,7 @@ class DeviceState:
     def observe(self, values: Mapping[FieldKey, object]) -> None:
         for key, value in values.items():
             item = self.field(key)
-            item.observed = value
+            item.observed, item.stale = value, False
             if not item.confirmed and self.matches(key, item.requested, value):
                 item.confirmed = True  # any later reply carrying the requested value is its evidence
         # Segment pages show the static appearance in static mode, or always where the palette is retained.
@@ -70,7 +71,7 @@ class DeviceState:
     def settle(self) -> None:
         """After a routine refresh, an unconfirmed request the device contradicts gives way to the device."""
         for item in self.fields.values():
-            if not item.confirmed and item.observed is not None:
+            if not item.confirmed and item.observed is not None and not item.stale:
                 item.requested, item.confirmed = None, True
 
     def delivered(self, values: Mapping[FieldKey, object]) -> None:

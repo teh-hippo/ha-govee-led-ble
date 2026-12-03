@@ -76,11 +76,11 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     # --- state -------------------------------------------------------------------------------------
 
     def _value(self, key: FieldKey) -> object:
-        """The requested value until confirmed, then the observed one; a confirmed Kelvin keeps its intent."""
+        """The requested value until confirmed and observed since; a confirmed Kelvin keeps its intent."""
         item = self.coordinator.device.state.fields.get(key)
         if item is not None and item.requested is not None:
             observed = item.observed
-            if not item.confirmed or observed is None:
+            if not item.confirmed or observed is None or item.stale:
                 return item.requested
             if self.coordinator.device.state.matches(key, item.requested, observed):
                 return item.requested

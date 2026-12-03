@@ -82,14 +82,16 @@ class Commands:
         return owned
 
     async def refresh(self) -> None:
+        """The routine poll: identity is re-read every time, so a firmware change shows within one poll."""
         async with self._lock, self.link.session():
+            reads = self.model.status.reads
+            await self.read([Query(read) for read in (Read.FIRMWARE, Read.HARDWARE) if read in reads])
             await self.recover()
         self.state.settle()
 
     async def recover(self) -> None:
-        """After a (re)subscription: re-query identity and state. Nothing is inferred."""
+        """Re-query state. Nothing is inferred."""
         reads = self.model.status.reads
-        await self.read([Query(read) for read in self.identity.missing])
         state = [Query(read) for read in (Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE) if read in reads]
         if Read.SEGMENTS in reads:
             state += [Query(Read.SEGMENTS, group) for group in self._groups(range(1, self.model.commands.segments + 1))]
@@ -97,12 +99,12 @@ class Commands:
 
     @asynccontextmanager
     async def _session(self) -> AsyncIterator[bool]:
+        """Identity first (the frames depend on the revision), then the command, then state recovery on a new link."""
         async with self.link.session() as new:
+            await self.read([Query(read) for read in self.identity.missing])
+            yield new
             if new:
                 await self.recover()
-            elif self.identity.missing:
-                await self.read([Query(read) for read in self.identity.missing])
-            yield new
 
     async def _execute(
         self, intent: Intent, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]

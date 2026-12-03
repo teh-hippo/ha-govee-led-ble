@@ -4,6 +4,7 @@ from dataclasses import replace
 
 from ...protocol.converters import KelvinTable
 from ..vocab import (
+    ACK,
     Cap,
     Match,
     Model,
@@ -31,8 +32,9 @@ MODEL = Model(
     confirm={
         Cap.POWER: Read.POWER,
         Cap.BRIGHTNESS: Read.BRIGHTNESS,
-        Cap.RGB: Read.SEGMENTS,
-        Cap.COLOR_TEMP: Read.SEGMENTS,
+        # Whole-strip colour trusts the ACK: five page reads cost a second per change; the poll re-reads them.
+        Cap.RGB: ACK,
+        Cap.COLOR_TEMP: ACK,
         Cap.SEGMENT_RGB: Read.SEGMENTS,
         Cap.SEGMENT_BRIGHTNESS: Read.SEGMENTS,
         Cap.SEGMENT_COLOR_TEMP: Read.SEGMENTS,

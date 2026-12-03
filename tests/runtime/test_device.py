@@ -57,10 +57,9 @@ async def test_identity_is_never_fatal(device, lamp, delay, drop, after_connect,
     [
         (Power(True), "power", True, 1),
         (Brightness(40), "brightness", 40, 1),
-        (Colour((255, 0, 0)), ("colour", 15), (255, 0, 0), 5),
         (SegmentColourTemp((1, 2), 3000), ("colour", 2), 3000, 1),
     ],
-    ids=["power", "brightness", "rgb", "segment-kelvin"],
+    ids=["power", "brightness", "segment-kelvin"],
 )
 @pytest.mark.parametrize("applied", [True, False], ids=["confirm", "mismatch"])
 async def test_confirmation_needs_matching_readback(device, lamp, intent, key, requested, pages, applied) -> None:
@@ -79,6 +78,21 @@ async def test_confirmation_needs_matching_readback(device, lamp, intent, key, r
         await device.refresh()
         item = device.state.field(key)
         assert (item.requested, item.confirmed) == (None, True)  # a routine read the device contradicts wins
+
+
+async def test_whole_strip_colour_confirms_on_ack_and_a_later_poll_overrules_it(device, lamp) -> None:
+    await device.refresh()
+    lamp.ignore_writes = True  # acknowledges without applying
+    before = len(lamp.written)
+
+    await device.submit(Colour((255, 0, 0)))
+    item = device.state.field(("colour", 15))
+    assert (item.requested, item.confirmed, item.stale) == ((255, 0, 0), True, True)
+    assert not any(data[0] == 0xAA for data in lamp.written[before:])  # no readback
+
+    await device.refresh()
+    item = device.state.field(("colour", 15))
+    assert not item.stale and item.observed != (255, 0, 0)  # the fresh page reading is what the light shows
 
 
 async def test_ack_and_colour_mode_echo_do_not_confirm_segment_kelvin(device, lamp) -> None:
@@ -168,3 +182,27 @@ async def test_idle_release_spares_a_session_that_started_meanwhile(device, lamp
 
     assert device.link.connected
     assert device.state.field("brightness").confirmed
+
+
+async def test_a_planned_reconnect_sends_the_command_first(device, lamp) -> None:
+    await device.refresh()
+    await device.release()  # planned: identity and the baseline survive
+    before = len(lamp.written)
+
+    await device.submit(Power(True))
+
+    sent = [data[:2].hex() for data in lamp.written[before:]]
+    assert sent[0] == "3301"  # no identity reads ahead of the command
+    assert "aa06" not in sent and "aa07" not in sent
+    assert "aaa5" in sent  # state recovery follows the command
+    assert device.identity.revision.name != MODEL.revisions[-1].name
+
+
+async def test_the_poll_rereads_identity(device, lamp) -> None:
+    await device.refresh()
+    before = len(lamp.written)
+
+    await device.refresh()
+
+    sent = [data[:2].hex() for data in lamp.written[before:]]
+    assert sent[:2] == ["aa06", "aa07"]

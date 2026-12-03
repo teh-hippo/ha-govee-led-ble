@@ -96,7 +96,7 @@ Seven small components, each owning one thing, behind one thin `DataUpdateCoordi
 | `Commands` | intent → mapping → Kaitai writer → frames → send → await declared evidence. The first request goes out at once; later ones coalesce latest-wins per control (CONTRIBUTING:113). Ownership generations let Live/foreground supersede (#812, #708, #740) | builders, transforms, guarded sends |
 | `Status` | Decodes notifications/replies with the partition's status type into `status_core` fields → `DeviceState` | 41 status decoders, status code in `coordinator_status.py` |
 | `Effects` (runtime side) | Upload sequencing (A3/DIY), effect readback where the device supports it | upload paths in the coordinator |
-| `Recovery` | Only what HA does not already do: re-subscribe after reconnect, re-query state. It never infers state | reconnect/rebaseline chains |
+| `Recovery` | Only what HA does not already do: re-subscribe after reconnect, re-query state after the waiting command is sent. It never infers state. Identity survives a planned release and is re-read by every poll | reconnect/rebaseline chains |
 
 Confirmation rule: the mapping declares, per capability, what confirms it: an ACK, a field reply or segment pages.
 It also declares what a mismatch does, which is to re-read, never to accept. An ACK or `aa 05` echo does not
