@@ -76,7 +76,7 @@ type Intent = (
     | MusicIntent
 )
 
-_CAPS = {
+CAPS = {
     Power: Cap.POWER,
     Brightness: Cap.BRIGHTNESS,
     Colour: Cap.RGB,
@@ -92,7 +92,7 @@ _CAPS = {
 def frames(model: Model, revision: Revision | None, intent: Intent) -> list[bytes]:
     """Build an intent's frames for one revision, refusing anything the model's schema rejects."""
     m = effective(model, revision)
-    cap = _CAPS.get(type(intent))
+    cap = CAPS.get(type(intent))
     if cap is not None and cap not in m.caps:
         raise ValueError(f"{m.sku} does not support {cap}")
     return guard(m.schema, _build(m, intent))

@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from contextlib import suppress
 from typing import cast
 
 from bleak import BleakClient, BleakError  # type: ignore[attr-defined]
-from bleak.exc import BleakDeviceNotFoundError
 from bleak_retry_connector import (
     BleakClientWithServiceCache,
     clear_cache,
@@ -19,8 +18,7 @@ from bleak_retry_connector import (
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
 
-from .ble_device_resolver import BLEDeviceResolver, async_resolve_ble_device
-from .const import DOMAIN
+from ..const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,17 +26,11 @@ RETRY_BACKOFF_SECONDS = 2
 DEVICE_DISCOVERY_ATTEMPTS = 4
 VALIDATION_DISCONNECT_TIMEOUT = 10
 VALIDATION_CONNECT_TIMEOUT = 30
-CONNECTION_SETUP_TIMEOUT = 60.0
 GATT_CACHE_CLEAR_TIMEOUT = 10
 STALE_GATT_RECOVERY_TIMEOUT = 60
 _STALE_GATT_RECOVERY_PENDING = "stale_gatt_recovery_pending"
 
 type DisconnectedCallback = Callable[[BleakClient], None]
-type EstablishConnection = Callable[..., Awaitable[BleakClient]]
-type Sleep = Callable[[float], Awaitable[None]]
-
-_ESTABLISH_CONNECTION = cast(EstablishConnection, establish_connection)
-_SLEEP = cast(Sleep, asyncio.sleep)
 
 _GATT_CONTEXT_MARKERS = (
     "attribute",
@@ -60,14 +52,6 @@ _STALE_GATT_ERROR_CODES = (
     "org.freedesktop.dbus.error.unknownobject",
 )
 _STALE_GATT_PROTOCOL_CODES = frozenset({0x01, 0x0A, 0x12})
-
-
-def needs_reconnect_backoff(error: BleakError | TimeoutError) -> bool:
-    if isinstance(error, (TimeoutError, BleakDeviceNotFoundError)):
-        return True
-    # Legacy backends expose teardown and discovery failures only as messages.
-    message = str(error).lower()
-    return "already shutdown" in message or "not found" in message
 
 
 def is_stale_gatt_error(err: BaseException) -> bool:
@@ -172,30 +156,25 @@ async def async_establish_ble_connection(
     hass: HomeAssistant,
     address: str,
     *,
-    resolver: BLEDeviceResolver | None = None,
-    establish: EstablishConnection = _ESTABLISH_CONNECTION,
-    sleep: Sleep = _SLEEP,
     disconnected_callback: DisconnectedCallback | None = None,
     use_services_cache: bool = True,
 ) -> BleakClient:
-    """Resolve and establish a BLE connection using production retry semantics."""
-    active_resolver = async_resolve_ble_device if resolver is None else resolver
+    """Resolve through HA's connectable cache and establish a fresh client."""
     recovery_pending = stale_gatt_recovery_pending(hass, address)
 
     async def connect(callback: DisconnectedCallback | None, cache: bool) -> BleakClient:
-        resolution = None
+        device = None
         for attempt in range(DEVICE_DISCOVERY_ATTEMPTS):
-            resolution = await active_resolver(hass, address)
-            if resolution is not None:
+            device = bluetooth.async_ble_device_from_address(hass, address, connectable=True)
+            if device is not None:
                 break
             if attempt < DEVICE_DISCOVERY_ATTEMPTS - 1:
-                await sleep(RETRY_BACKOFF_SECONDS)
-        if resolution is None:
+                await asyncio.sleep(RETRY_BACKOFF_SECONDS)
+        if device is None:
             raise BleakError("Device not found")
-        kwargs: dict[str, object] = {"use_services_cache": cache}
-        if callback is not None:
-            kwargs["disconnected_callback"] = callback
-        return await establish(resolution.client_class, resolution.device, address, **kwargs)
+        return await establish_connection(
+            BleakClientWithServiceCache, device, address, disconnected_callback=callback, use_services_cache=cache
+        )
 
     try:
         if not recovery_pending:

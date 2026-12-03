@@ -1,0 +1,83 @@
+"""Per-field observed and requested values, and the last complete static appearance."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from ..protocol.converters import KelvinTable
+from .status import FieldKey
+
+
+@dataclass
+class Field:
+    observed: object = None  # only ever set from a device reply
+    requested: object = None
+    confirmed: bool = True  # whether the requested value has its declared evidence
+    generation: int = 0
+
+
+class DeviceState:
+    def __init__(self, segments: int, kelvin: KelvinTable, retained_palette: bool) -> None:
+        self.segments = segments
+        self.kelvin = kelvin
+        self.retained_palette = retained_palette
+        self.fields: dict[FieldKey, Field] = {}
+        self._baseline: dict[FieldKey, object] = {}
+
+    def field(self, key: FieldKey) -> Field:
+        return self.fields.setdefault(key, Field())
+
+    def request(self, values: Mapping[FieldKey, object]) -> dict[FieldKey, int]:
+        """Record requested values; the returned generations let a newer request supersede this one."""
+        generations = {}
+        for key, value in values.items():
+            item = self.field(key)
+            item.generation += 1
+            item.requested, item.confirmed = value, False
+            generations[key] = item.generation
+        return generations
+
+    def _current(self, generations: Mapping[FieldKey, int]) -> list[Field]:
+        return [item for key, gen in generations.items() if (item := self.field(key)).generation == gen]
+
+    def confirm(self, generations: Mapping[FieldKey, int]) -> None:
+        for item in self._current(generations):
+            item.confirmed = True
+
+    def withdraw(self, generations: Mapping[FieldKey, int]) -> None:
+        """Forget a request the device never received or refused."""
+        for item in self._current(generations):
+            item.requested, item.confirmed = None, True
+
+    def matches(self, key: FieldKey, requested: object, observed: object) -> bool:
+        if isinstance(key, tuple) and key[0] == "colour" and isinstance(requested, int):
+            return self.kelvin(requested)[1] == observed  # a Kelvin request renders as its companion colour
+        return requested == observed
+
+    def observe(self, values: Mapping[FieldKey, object]) -> None:
+        for key, value in values.items():
+            self.field(key).observed = value
+        # Segment pages show the static appearance in static mode, or always where the palette is retained.
+        mode = self.field("mode").observed
+        segments = self.retained_palette or (isinstance(mode, tuple) and mode[0] == "static")
+        for key, value in values.items():
+            if key in ("power", "brightness") or segments and isinstance(key, tuple):
+                if not self.matches(key, self._baseline.get(key), value):  # keep Kelvin intent its rendering confirms
+                    self._baseline[key] = value
+
+    def delivered(self, values: Mapping[FieldKey, object]) -> None:
+        """A delivered and acknowledged static write becomes the baseline, keeping Kelvin intent as Kelvin."""
+        self._baseline.update((key, value) for key, value in values.items() if key != "mode")
+
+    def lose(self) -> None:
+        """An unexpected loss discards the baseline; a planned release keeps it."""
+        self._baseline.clear()
+
+    @property
+    def baseline(self) -> dict[FieldKey, object] | None:
+        """The complete static appearance, or None while any part of it is unknown."""
+        keys: list[FieldKey] = ["power", "brightness"]
+        for n in range(1, self.segments + 1):
+            keys += [("colour", n), ("level", n)]
+        if any(key not in self._baseline for key in keys):
+            return None
+        return {key: self._baseline[key] for key in keys}

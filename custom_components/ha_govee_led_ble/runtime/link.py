@@ -1,0 +1,132 @@
+"""One BLE link: a fresh client per connection, notifications, writes, and hold or release."""
+
+import asyncio
+import logging
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from functools import partial
+from typing import Any
+
+from bleak import BleakClient
+from bleak.exc import BleakError
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers.event import async_call_later
+
+from ..transport import READ_UUID, WRITE_UUID
+from .ble_connection import (
+    VALIDATION_DISCONNECT_TIMEOUT,
+    async_clear_gatt_cache,
+    async_establish_ble_connection,
+    clear_stale_gatt_recovery,
+    is_stale_gatt_error,
+    mark_stale_gatt_recovery,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+IDLE_RELEASE_SECONDS = 15
+
+
+class Link:
+    """In release mode (the default) an idle link disconnects; in hold mode it stays up."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        address: str,
+        on_frame: Callable[[bytes], None],
+        on_closed: Callable[[bool], None],  # argument: whether the close was planned
+    ) -> None:
+        self.hass = hass
+        self.address = address
+        self.hold = False
+        self._on_frame = on_frame
+        self._on_closed = on_closed
+        self._client: BleakClient | None = None
+        self._users = 0
+        self._cancel_release: CALLBACK_TYPE | None = None
+
+    @property
+    def connected(self) -> bool:
+        return self._client is not None
+
+    @asynccontextmanager
+    async def session(self) -> AsyncIterator[bool]:
+        """Use the link, connecting first if needed; yields whether this is a new subscription."""
+        self._users += 1
+        if self._cancel_release:
+            self._cancel_release()
+            self._cancel_release = None
+        try:
+            yield await self._connect()
+        finally:
+            self._users -= 1
+            if not self.hold and not self._users and self._client is not None:
+                self._cancel_release = async_call_later(self.hass, IDLE_RELEASE_SECONDS, self._idle)
+
+    @callback
+    def _idle(self, _now: object) -> None:
+        self._cancel_release = None
+        if not self._users:
+            self.hass.async_create_task(self.release())
+
+    async def _connect(self) -> bool:
+        if self._client is not None:
+            return False
+        client = await async_establish_ble_connection(self.hass, self.address, disconnected_callback=self._lost)
+        self._client = client
+        try:
+            await client.start_notify(READ_UUID, partial(self._receive, client))
+        except BaseException as err:
+            await self._fail(client, err)
+            raise
+        clear_stale_gatt_recovery(self.hass, self.address)
+        return True
+
+    def _receive(self, client: BleakClient, _sender: Any, data: bytearray) -> None:
+        if client is self._client:
+            self._on_frame(bytes(data))
+
+    async def write(self, frame: bytes) -> None:
+        client = self._client
+        if client is None:
+            raise BleakError("Not connected")
+        try:
+            await client.write_gatt_char(WRITE_UUID, frame, response=False)
+        except BaseException as err:
+            await self._fail(client, err)
+            raise
+
+    async def release(self) -> None:
+        """A planned disconnect."""
+        if self._cancel_release:
+            self._cancel_release()
+            self._cancel_release = None
+        if (client := self._client) is not None:
+            self._client = None
+            self._on_closed(True)
+            await _disconnect(client)
+
+    def _lost(self, client: BleakClient) -> None:
+        if client is self._client:
+            self._client = None
+            self._on_closed(False)
+            self.hass.async_create_background_task(_disconnect(client), "govee release lost client")
+
+    async def _fail(self, client: BleakClient, err: BaseException) -> None:
+        """Every failure retires the client: clear a stale GATT cache, then disconnect."""
+        if client is self._client:
+            self._client = None
+            self._on_closed(False)
+        if is_stale_gatt_error(err):
+            mark_stale_gatt_recovery(self.hass, self.address)
+            await async_clear_gatt_cache(client)
+        await _disconnect(client)
+
+
+async def _disconnect(client: BleakClient) -> None:
+    try:
+        async with asyncio.timeout(VALIDATION_DISCONNECT_TIMEOUT):
+            await client.disconnect()
+    except Exception as err:  # noqa: BLE001 - a client that cannot disconnect is already gone
+        _LOGGER.debug("Disconnect failed: %s", type(err).__name__)
