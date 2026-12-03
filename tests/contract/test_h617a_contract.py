@@ -179,6 +179,7 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
     await setup_entry()
     services = hass.services.async_services_for_domain(DOMAIN)
     assert sorted(services) == [
+        "apply_custom_effect",  # registered because Studio storage loaded
         "paint_segments",
         "set_segment_brightness",
         "set_segment_color",
