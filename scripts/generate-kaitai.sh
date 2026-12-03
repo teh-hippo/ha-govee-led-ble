@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 mode="${1:-runtime}"
-kaitai="tools/ble/kaitai"
+kaitai="custom_components/ha_govee_led_ble/models"
 compiler_version="$(<.kaitai-version)"
 roots_file="scripts/kaitai-runtime-roots.txt"
 outputs_file="scripts/kaitai-runtime-outputs.txt"

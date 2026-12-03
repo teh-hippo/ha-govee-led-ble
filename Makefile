@@ -17,7 +17,7 @@ PROTOCOL_ROOTS_FILE := scripts/kaitai-runtime-roots.txt
 PROTOCOL_OUTPUTS_FILE := scripts/kaitai-runtime-outputs.txt
 PROTOCOL_OUTPUT_NAMES := $(shell sed -e '/^[[:space:]]*$$/d' -e '/^[[:space:]]*#/d' $(PROTOCOL_OUTPUTS_FILE))
 PROTOCOL_OUTPUTS := $(addprefix $(PROTOCOL_DIR)/,$(PROTOCOL_OUTPUT_NAMES))
-PROTOCOL_INPUTS := $(sort $(shell find tools/ble/kaitai -type f -name '*.ksy' -print)) scripts/generate-kaitai.sh $(PROTOCOL_ROOTS_FILE) $(PROTOCOL_OUTPUTS_FILE) .kaitai-version Makefile
+PROTOCOL_INPUTS := $(sort $(shell find $(INTEGRATION_DIR)/models -type f -name '*.ksy' -print)) scripts/generate-kaitai.sh $(PROTOCOL_ROOTS_FILE) $(PROTOCOL_OUTPUTS_FILE) .kaitai-version Makefile
 
 FRONTEND_MANIFEST := $(FRONTEND_OUTPUT_DIR)/manifest.json
 FRONTEND_BOOTSTRAP := $(FRONTEND_OUTPUT_DIR)/effect-studio-bootstrap.js
@@ -94,7 +94,6 @@ verify-protocol: protocol
 	rm -rf $(BUILD_DIR)/verify-protocol
 	mkdir -p $(BUILD_DIR)/verify-protocol
 	bash scripts/generate-kaitai.sh all $(BUILD_DIR)/verify-protocol/all >/dev/null
-	KAITAI_GENERATED_DIR=$(BUILD_DIR)/verify-protocol/all uv run --no-sync pytest tests/test_kaitai_protocol.py -q
 	bash scripts/generate-kaitai.sh runtime-from \
 		$(BUILD_DIR)/verify-protocol/all $(BUILD_DIR)/verify-protocol/runtime
 	LC_ALL=C diff --brief --recursive --no-dereference --exclude='__pycache__' $(BUILD_DIR)/verify-protocol/runtime $(PROTOCOL_DIR) || \

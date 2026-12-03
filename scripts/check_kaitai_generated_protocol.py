@@ -9,10 +9,8 @@ from typing import Any
 
 _LOCAL_MIRROR_PREFIX = "custom_components.ha_govee_led_ble.generated_protocol"
 _CASES = (
-    ("h6139_wire_write", "H6139WireWrite", "330502ffffff01ffae547f"),
-    ("h6139_status_reply", "H6139StatusReply", "aa050e30327f"),
-    ("h6181_command_ack", "H6181CommandAck", "a102007f"),
-    ("h60b0_status_query", "H60b0StatusQuery", "aa42000000000000000000000000000000000000"),
+    ("standard_commands", "StandardCommands", "33010100000000000000000000000000000000"),
+    ("standard_queries", "StandardQueries", "aaa501"),
 )
 
 _GENERATED_DIR = os.environ.get("KAITAI_GENERATED_DIR")

@@ -1,0 +1,81 @@
+meta:
+  id: standard_queries
+  title: Standard "aa" status-query frame
+  endian: le
+doc: |
+  20-byte status query. The final byte is the XOR of bytes 0 through 18.
+  This root is the shape the shared writer builds. Importing it grants nothing:
+  each SKU schema declares which domains it may query.
+  AA0F reuses zero_body based on light-count query behaviour; not device-verified.
+  Direct queries answered both AA0500 and AA0501.
+seq:
+  - id: header
+    contents: [0xaa]
+  - id: domain
+    type: u1
+    enum: domain
+  - id: body
+    size: 17
+    type:
+      switch-on: domain
+      cases:
+        'domain::power': zero_body
+        'domain::brightness': zero_body
+        'domain::colour_mode': colour_mode_query_body
+        'domain::firmware': zero_body
+        'domain::hardware': hardware_query_body
+        'domain::pact': zero_body
+        'domain::light_count': zero_body
+        'domain::segments': segment_query_body(255)
+  - id: checksum
+    type: u1
+enums:
+  domain:
+    0x01: power
+    0x04: brightness
+    0x05: colour_mode
+    0x06: firmware
+    0x07: hardware
+    0x0f: light_count
+    0xa5: segments
+    0xef: pact
+types:
+  zero_body:
+    seq:
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  colour_mode_query_body:
+    seq:
+      - id: selector
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  hardware_query_body:
+    seq:
+      - id: selector
+        contents: [0x03]
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  segment_query_body:
+    doc: Selects one of the model's segment reply groups.
+    params:
+      - id: group_count
+        type: u1
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+          max: group_count
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos

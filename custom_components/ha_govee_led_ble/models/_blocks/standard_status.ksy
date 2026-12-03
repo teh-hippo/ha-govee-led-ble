@@ -1,0 +1,125 @@
+meta:
+  id: standard_status
+  title: Standard "aa" status-reply bodies
+  endian: le
+  imports:
+    - selectors
+doc: |
+  Reply bodies for the standard status domains. Read-only, so there is no writer.
+  Each SKU schema declares which domains its reply frame accepts.
+enums:
+  domain:
+    0x01: power
+    0x04: brightness
+    0x05: colour_mode
+    0x06: firmware
+    0x07: hardware
+    0x0f: light_count
+    0x40: physical_ic_count
+    0xa3: gradual
+    0xa5: segments
+  colour_mode:
+    0x15: static
+    0x04: scene
+    0x0a: diy
+    0x13: music
+types:
+  power_body:
+    seq:
+      - id: is_on
+        type: u1
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  brightness_body:
+    seq:
+      - id: percent
+        type: u1
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  colour_mode_body:
+    seq:
+      - id: mode
+        type: u1
+        enum: colour_mode
+      - id: mode_body
+        size: 16
+        type:
+          switch-on: mode
+          cases:
+            'colour_mode::static': static_mode
+            'colour_mode::scene': scene_mode
+            'colour_mode::diy': selectors::diy_selector
+            'colour_mode::music': selectors::music_selector
+  static_mode:
+    seq:
+      - id: sub
+        type: u1
+      - id: kelvin
+        type: u2be
+      - id: unknown_tail
+        size-eos: true
+  scene_mode:
+    seq:
+      - id: scene_id
+        type: u2le
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  version_body:
+    seq:
+      - id: text
+        type: strz
+        encoding: ASCII
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  hardware_version_body:
+    seq:
+      - id: prefix
+        contents: [0x03]
+      - id: text
+        type: strz
+        encoding: ASCII
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  physical_ic_count_body:
+    seq:
+      - id: count
+        type: s2be
+      - id: unknown_tail
+        size-eos: true
+  light_count_body:
+    doc: |
+      AA0F light-count reply body: the first payload byte is interpreted as a
+      positive signed byte (1..127), stored separately from physical IC metadata,
+      and queried with a zero-filled body. Unconsumed bytes remain unknown.
+      Diagnostic only. The signed-positive boundary and ignored tail are
+      reconstructed. The count never establishes physical IC count or changes
+      logical segment geometry.
+    seq:
+      - id: light_count
+        type: u1
+      - id: unknown
+        size-eos: true
+    instances:
+      is_valid:
+        value: light_count > 0 and light_count <= 127
+  flag_body:
+    doc: >
+      Readback of the gradual-change register. The value is persistent device state;
+      paired physical comparisons found no visible behaviour for true.
+    seq:
+      - id: flag
+        type: u1
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
