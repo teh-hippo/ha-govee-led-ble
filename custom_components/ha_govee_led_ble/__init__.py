@@ -19,13 +19,17 @@ from .const import (
     CONF_EFFECT_FAMILIES,
     CONF_MODEL,
     CONF_PREFIX_EFFECT_NAMES,
+    CONF_REGISTER_EFFECT_STUDIO,
     DOMAIN,
 )
 from .coordinator import GoveeCoordinator
 from .effect_names import supported_categories
 from .models.registry import MODELS, model_from_ble_name, resolve_model
 from .runtime.ble_connection import clear_stale_gatt_recovery
-from .services import async_register_services
+from .services import async_register_services, async_register_studio_services
+from .studio import async_setup_studio, entry_removed, get_studio
+from .studio_panel import async_update_panel, editor_url
+from .studio_websocket import async_register as async_register_studio_websocket
 
 type GoveeConfigEntry = ConfigEntry[GoveeCoordinator]
 
@@ -63,6 +67,11 @@ def _model_unique_ids(entry: ConfigEntry) -> set[str]:
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_register_services(hass)
+    studio = await async_setup_studio(hass)
+    if studio is not None:
+        async_register_studio_websocket(hass)
+        async_register_studio_services(hass)
+    await async_update_panel(hass, studio=studio is not None)
     return True
 
 
@@ -114,7 +123,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
     _flag_music_mode_replaced(hass, entry)
     _cleanup_legacy_entities(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _link_studio(hass, entry)
     return True
+
+
+def _link_studio(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """The device page links to this light's Studio page while Studio is registered for it."""
+    assert entry.unique_id is not None
+    registry = dr.async_get(hass)
+    device = registry.async_get_device_by_identifier((DOMAIN, entry.unique_id), entry.entry_id)
+    if device is not None:
+        studio = entry.options.get(CONF_REGISTER_EFFECT_STUDIO, True) and bool(entry.runtime_data.effect_categories)
+        registry.async_update_device(device.id, configuration_url=editor_url(entry.entry_id) if studio else None)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> bool:
@@ -123,6 +143,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> bo
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, f"unsupported_model_{entry.entry_id}")
+    entry_removed(hass, entry.entry_id)
+    await async_update_panel(hass, studio=get_studio(hass) is not None, excluding=entry.entry_id)
     if entry.unique_id is not None:
         clear_stale_gatt_recovery(hass, entry.unique_id)
 

@@ -4,7 +4,7 @@ from typing import Any
 
 import probatio as vol
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant, SupportsResponse, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import service
 
@@ -54,3 +54,32 @@ def async_register_services(hass: HomeAssistant) -> None:
         service.async_register_platform_entity_service(
             hass, DOMAIN, name, entity_domain=Platform.LIGHT, schema=schema, func=f"async_{name}"
         )
+
+
+def _confirmed(value: object) -> bool:
+    if value is not True:
+        raise vol.Invalid("DIY destination overwrite must be explicitly confirmed")
+    return True
+
+
+_APPLY_CUSTOM_EFFECT: dict[Any, Any] = {
+    vol.Exclusive("effect", "effect_reference"): cv.string,
+    vol.Exclusive("effect_id", "effect_reference"): cv.string,
+    vol.Optional("diy_code"): _whole(0, 0xFFFF),
+    vol.Optional("diy_destination"): _whole(0, 0xFFFF),
+    vol.Optional("overwrite_confirmed"): _confirmed,
+}
+
+
+@callback
+def async_register_studio_services(hass: HomeAssistant) -> None:
+    """Registered only when Effect Studio storage loaded."""
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "apply_custom_effect",
+        entity_domain=Platform.LIGHT,
+        schema=_APPLY_CUSTOM_EFFECT,
+        func="async_apply_custom_effect",
+        supports_response=SupportsResponse.OPTIONAL,
+    )

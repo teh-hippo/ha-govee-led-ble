@@ -62,7 +62,7 @@ class Lamp:
             self.power = bool(data[2])
         elif data[1] == 0x04:
             self.brightness = data[2]
-        elif data[1:3] in (b"\x05\x04", b"\x05\x13"):
+        elif data[1:3] in (b"\x05\x04", b"\x05\x13", b"\x05\x0a"):
             self.mode = data[2:5]
         elif data[1:4] == b"\x05\x15\x01":
             self.mode = None

@@ -205,7 +205,8 @@ class Document:
     async def load(self) -> None:
         stored = await self.store.async_load()
         self.data = copy.deepcopy(self._empty) if stored is None else stored
-        if not isinstance(self.data, dict) or not all(isinstance(self.data.get(k), dict) for k in self._empty):
+        shape = (key for key, value in self._empty.items() if isinstance(value, dict))
+        if not isinstance(self.data, dict) or not all(isinstance(self.data.get(key), dict) for key in shape):
             raise StorageError(f"{self.store.key} is malformed")
 
     async def save(self, data: Doc) -> None:

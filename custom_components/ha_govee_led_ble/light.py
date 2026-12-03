@@ -1,6 +1,5 @@
 """The main light: optimistic until the model's declared evidence confirms, with HA restore-state."""
 
-from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
@@ -22,7 +21,8 @@ from homeassistant.util.color import brightness_to_value
 
 from . import GoveeConfigEntry
 from .const import DOMAIN, EFFECT_OFF
-from .effect_names import resolve
+from .effect_names import normalise, resolve
+from .effects.content import EffectError
 from .entity import GoveeEntity
 from .models.catalogue import scenes
 from .models.vocab import Read
@@ -30,6 +30,7 @@ from .protocol.converters import Rgb
 from .runtime import intents
 from .runtime.intents import Intent
 from .runtime.status import FieldKey
+from .studio import DEVICE_FAILURES, get_studio, public_record, source
 
 PARALLEL_UPDATES = 0
 _UNCONFIRMED_NAMES = {"power": "is_on", "brightness": "brightness_pct", "mode": "color_mode"}
@@ -287,19 +288,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         baseline = self.coordinator.device.state.baseline
         if baseline is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recovery_not_ready")
-        colours: dict[object, list[int]] = defaultdict(list)
-        levels: dict[object, list[int]] = defaultdict(list)
-        for key, value in baseline.items():
-            if isinstance(key, tuple):
-                (colours if key[0] == "colour" else levels)[value].append(key[1])
-        restore: list[Intent] = [
-            intents.SegmentColourTemp(tuple(segments), value)
-            if isinstance(value, int)
-            else intents.SegmentColour(((tuple(segments), value),))  # type: ignore[arg-type]
-            for value, segments in colours.items()
-        ]
-        restore += [intents.SegmentBrightness(tuple(segments), value) for value, segments in levels.items()]  # type: ignore[arg-type]
-        return restore
+        return intents.restore(baseline)
 
     async def _read_mode(self, *also: Read) -> None:
         """A static write leaves any effect; read the mode (and what else it may change) when it is readable."""
@@ -336,6 +325,43 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     async def async_set_segment_brightness(self, segments: list[int], brightness: int) -> None:
         await self._submit(intents.SegmentBrightness(tuple(segments), brightness), invalid="invalid_segments")
         await self._read_mode(Read.POWER)
+
+    async def async_apply_custom_effect(
+        self,
+        effect: str | None = None,
+        effect_id: str | None = None,
+        diy_code: int | None = None,
+        diy_destination: int | None = None,
+        overwrite_confirmed: bool = False,
+    ) -> dict[str, Any]:
+        """Apply a saved effect by name or id; responds with the deployment record."""
+        studio = get_studio(self.hass)
+        entry = self.coordinator.config_entry
+        if studio is None or entry is None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="effect_storage_unavailable")
+        invalid = ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_custom_effect")
+        if (
+            (effect is None) == (effect_id is None)
+            or None not in (diy_code, diy_destination)
+            and diy_code != diy_destination
+        ):
+            raise invalid
+        if effect is not None:
+            items = [i for i in studio.library.items() if studio.compatibility(entry, i)["state"] == "compatible"]
+            named = [i for i in items if normalise(i.name) == normalise(effect)]
+            item = named[0] if len(named) == 1 else None
+        else:
+            item = next((i for i in studio.library.items() if i.id == str(effect_id).lower()), None)
+        if item is None:
+            raise invalid
+        code = diy_destination if diy_destination is not None else diy_code
+        try:
+            record = await studio.apply(entry, item.content, source(item, "saved_effect"), diy_code=code)
+        except (EffectError, ValueError) as err:
+            raise invalid from err
+        except DEVICE_FAILURES as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="effect_apply_failed") from err
+        return public_record(record)
 
 
 def _valid(values: object, count: int, width: int | None) -> bool:
