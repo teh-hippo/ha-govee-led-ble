@@ -28,7 +28,6 @@ from .models.catalogue import scenes, studio
 from .models.registry import MODELS, model_from_ble_name, resolve_model
 from .models.vocab import Model, effective
 from .protocol.frame import schema_root
-from .runtime.ble_connection import clear_stale_gatt_recovery
 from .services import async_register_services, async_register_studio_services
 from .studio import async_setup_studio, entry_removed, get_studio
 from .studio_panel import async_update_panel, editor_url
@@ -158,8 +157,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, f"unsupported_model_{entry.entry_id}")
     entry_removed(hass, entry.entry_id)
     await async_update_panel(hass, studio=get_studio(hass) is not None, excluding=entry.entry_id)
-    if entry.unique_id is not None:
-        clear_stale_gatt_recovery(hass, entry.unique_id)
 
 
 def _switch_model(hass: HomeAssistant, entry: ConfigEntry, old: str, new: str) -> None:

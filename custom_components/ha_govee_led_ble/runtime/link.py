@@ -15,12 +15,10 @@ from homeassistant.helpers.event import async_call_later
 
 from ..transport import READ_UUID, WRITE_UUID
 from .ble_connection import (
-    VALIDATION_DISCONNECT_TIMEOUT,
+    DISCONNECT_TIMEOUT,
     async_clear_gatt_cache,
     async_establish_ble_connection,
-    clear_stale_gatt_recovery,
     is_stale_gatt_error,
-    mark_stale_gatt_recovery,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -89,7 +87,6 @@ class Link:
             connected - started,
             time.monotonic() - connected,
         )
-        clear_stale_gatt_recovery(self.hass, self.address)
         return True
 
     def _receive(self, client: BleakClient, _sender: Any, data: bytearray) -> None:
@@ -128,14 +125,13 @@ class Link:
             self._client = None
             self._on_closed(False)
         if is_stale_gatt_error(err):
-            mark_stale_gatt_recovery(self.hass, self.address)
             await async_clear_gatt_cache(client)
         await _disconnect(client)
 
 
 async def _disconnect(client: BleakClient) -> None:
     try:
-        async with asyncio.timeout(VALIDATION_DISCONNECT_TIMEOUT):
+        async with asyncio.timeout(DISCONNECT_TIMEOUT):
             await client.disconnect()
     except Exception as err:  # noqa: BLE001 - a client that cannot disconnect is already gone
         _LOGGER.debug("Disconnect failed: %s", type(err).__name__)
