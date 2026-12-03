@@ -1,6 +1,6 @@
 """H617A frames match the pre-rebuild byte baseline, declared and per revision.
 
-effect.* intents are out of scope for this stage and are not compared.
+effect.* entries compile the model's Studio template; the baseline recorded them with DIY code 0.
 """
 
 import json
@@ -9,6 +9,8 @@ from typing import Any
 
 import pytest
 
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.models.catalogue import studio
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Read, Revision, revision_for
 from custom_components.ha_govee_led_ble.runtime.intents import (
@@ -27,7 +29,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 
 BASELINE = json.loads((Path(__file__).parents[2] / "tools/rebuild_baseline/baseline.json").read_text())["full"]["H617A"]
-FAMILIES = ("power.", "brightness.", "rgb.", "color_temp.", "segment.", "query.", "scene.", "music.")
+FAMILIES = ("power.", "brightness.", "rgb.", "color_temp.", "segment.", "query.", "scene.", "music.", "effect.")
+TEMPLATES = {template["id"]: template["content"] for template in studio("h617a")["catalogue"]["templates"]}
 REVISIONS = {"unidentified": "pending", "fw1.5": "legacy", "fw1.6-hw1.0.2": "hw102", "fw1.6-hw1.0.3": "modern"}
 
 RED, GREEN, BLUE = (255, 0, 0), (0, 255, 0), (0, 0, 255)
@@ -68,6 +71,8 @@ def intent(name: str) -> Intent:
             return MusicIntent(mode)
         case "music", [mode, "sensitivity_50"]:
             return MusicIntent(mode, 50)
+        case "effect", _:
+            return compile_content(MODEL, TEMPLATES[rest.split(".", 1)[1]], diy_code=0).intent
     raise AssertionError(f"unmapped baseline intent {name}")
 
 

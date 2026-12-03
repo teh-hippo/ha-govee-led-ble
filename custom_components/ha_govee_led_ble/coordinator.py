@@ -59,9 +59,9 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         except (BleakError, TimeoutError) as err:
             raise UpdateFailed(f"{self.model.sku} did not answer: {type(err).__name__}") from err
 
-    async def submit(self, intent: Intent) -> None:
+    async def submit(self, intent: Intent) -> int:
         try:
-            await self.device.submit(intent)
+            return await self.device.submit(intent)
         finally:
             self.async_update_listeners()
 

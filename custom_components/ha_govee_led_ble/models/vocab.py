@@ -20,6 +20,8 @@ class Cap(StrEnum):
     SEGMENT_COLOR_TEMP = "segment_color_temp"
     SCENE = "scene"
     MUSIC = "music"
+    DIY = "diy"  # uploaded paint or palette DIY bodies, activated by their DIY code
+    LAYERED = "layered"  # uploaded authored layers, activated through a scene code
 
 
 class Read(StrEnum):

@@ -28,6 +28,8 @@ class Commands:
         self._latest: dict[Hashable, object] = {}
         self._waiters: dict[ReplyKey, asyncio.Future[Ack | Reply | None]] = {}
         self._writes = 0
+        # Every state-changing request takes appearance ownership; reads never do.
+        self.generation = 0
 
     def observe(self, event: Ack | Reply) -> None:
         if (waiter := self._waiters.pop(event.key, None)) is not None and not waiter.done():
@@ -40,7 +42,11 @@ class Commands:
                 waiter.set_result(None)
         self._waiters.clear()
 
-    async def submit(self, intent: Intent) -> None:
+    async def submit(self, intent: Intent) -> int:
+        """Run an intent; returns the ownership generation it took (unchanged for a read)."""
+        if not isinstance(intent, Query):
+            self.generation += 1
+        owned = self.generation
         values = self._fields(intent)
         generations = self.state.request(values)
         key = _control(intent)
@@ -60,6 +66,7 @@ class Commands:
         finally:
             if self._latest.get(key) is token:
                 del self._latest[key]
+        return owned
 
     async def refresh(self) -> None:
         async with self._lock, self.link.session():
@@ -184,6 +191,10 @@ class Commands:
             case intents.MusicIntent(slug) if m.music is not None:
                 codes = [mode.code for mode in m.music.modes if mode.slug == slug]
                 return {"mode": ("music", codes[0])} if codes else {}
+            case intents.PaintDiy(code=code) | intents.PaletteDiy(code=code):
+                return {"mode": ("diy", code)}
+            case intents.LayeredEffect(code=code):
+                return {"mode": ("scene", code)}
         return {}
 
 

@@ -1,6 +1,9 @@
 """Intents and their translation into guarded frames through a model's mappings."""
 
+from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from ..models.catalogue import scenes
 from ..models.vocab import Cap, Model, Read, Revision, effective
@@ -63,6 +66,37 @@ class MusicIntent:
     sensitivity: int = 99
 
 
+@dataclass(frozen=True)
+class PaintDiy:
+    """A painted DIY body: zero-based segment groups sharing one fill, activated by `code`."""
+
+    effect: int
+    speed: int
+    brightness: int
+    background: Rgb
+    groups: tuple[tuple[Rgb, tuple[int, ...]], ...]
+    code: int
+
+
+@dataclass(frozen=True)
+class PaletteDiy:
+    """A palette DIY body: one family and variant, or a combination of them, activated by `code`."""
+
+    pairs: tuple[tuple[int, int], ...]
+    speed: int
+    palette: tuple[Rgb, ...]
+    combined: bool
+    code: int
+
+
+@dataclass(frozen=True)
+class LayeredEffect:
+    """Authored layers uploaded like a layered scene and activated through scene `code`."""
+
+    layers: tuple[effect_bodies.Layer, ...]
+    code: int
+
+
 type Intent = (
     Power
     | Brightness
@@ -74,6 +108,9 @@ type Intent = (
     | Query
     | Scene
     | MusicIntent
+    | PaintDiy
+    | PaletteDiy
+    | LayeredEffect
 )
 
 CAPS = {
@@ -86,7 +123,27 @@ CAPS = {
     SegmentColourTemp: Cap.SEGMENT_COLOR_TEMP,
     Scene: Cap.SCENE,
     MusicIntent: Cap.MUSIC,
+    PaintDiy: Cap.DIY,
+    PaletteDiy: Cap.DIY,
+    LayeredEffect: Cap.LAYERED,
 }
+
+
+def restore(baseline: Mapping[Any, object]) -> list[Intent]:
+    """Intents that write a complete static appearance back, keeping Kelvin intent as Kelvin."""
+    colours: dict[object, list[int]] = defaultdict(list)
+    levels: dict[object, list[int]] = defaultdict(list)
+    for key, value in baseline.items():
+        if isinstance(key, tuple):
+            (colours if key[0] == "colour" else levels)[value].append(key[1])
+    out: list[Intent] = [
+        SegmentColourTemp(tuple(segments), value)
+        if isinstance(value, int)
+        else SegmentColour(((tuple(segments), value),))  # type: ignore[arg-type]
+        for value, segments in colours.items()
+    ]
+    out += [SegmentBrightness(tuple(segments), value) for value, segments in levels.items()]  # type: ignore[arg-type]
+    return out
 
 
 def frames(model: Model, revision: Revision | None, intent: Intent) -> list[bytes]:
@@ -127,6 +184,13 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             return _scene(m, key)
         case MusicIntent(mode, sensitivity):
             return _music(m, mode, sensitivity)
+        case PaintDiy(effect, speed, level, background, groups, code):
+            return [*effect_bodies.paint_diy(effect, speed, level, background, groups), _diy(code)]
+        case PaletteDiy(pairs, speed, palette, combined, code):
+            return [*effect_bodies.palette_diy(pairs, speed, palette, combined=combined), _diy(code)]
+        case LayeredEffect(layers, code):
+            geometry = m.scenes.geometry if m.scenes is not None else None
+            return [*effect_bodies.layered_effect(layers, geometry), standard_commands.scene_selector(code)]
     raise ValueError(f"unknown intent {intent!r}")
 
 
@@ -163,3 +227,7 @@ def _music(m: Model, slug: str, sensitivity: int) -> list[bytes]:
         raise ValueError("music sensitivity is outside model limits")
     upload = effect_bodies.music_body(mode.body) if mode.body else []
     return [standard_commands.power(True), *upload, standard_commands.music_selector(mode.code, sensitivity)]
+
+
+def _diy(code: int) -> bytes:
+    return standard_commands.diy_selector(code)

@@ -38,6 +38,8 @@ MODEL = Model(
         Cap.SEGMENT_COLOR_TEMP: Read.SEGMENTS,
         Cap.SCENE: Read.COLOUR_MODE,
         Cap.MUSIC: Read.COLOUR_MODE,
+        Cap.DIY: Read.COLOUR_MODE,
+        Cap.LAYERED: Read.COLOUR_MODE,
     },
     commands=StandardCommands(segments=15, kelvin=KelvinTable(2000, 9000)),
     # Fifteen segments read back through five explicit aa a5 query groups of three. Segment writes ACK

@@ -33,8 +33,8 @@ class Device:
             bluetooth.BluetoothScanningMode.PASSIVE,
         )
 
-    async def submit(self, intent: Intent) -> None:
-        await self.commands.submit(intent)
+    async def submit(self, intent: Intent) -> int:
+        return await self.commands.submit(intent)
 
     async def refresh(self) -> None:
         await self.commands.refresh()

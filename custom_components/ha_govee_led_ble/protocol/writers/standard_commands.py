@@ -90,3 +90,9 @@ def music_selector(mode_id: int, sensitivity: int) -> bytes:
         body.style = 0
         body.has_fixed_colour = 0
     return serialize_frame(root)
+
+
+def diy_selector(code: int) -> bytes:
+    root, body = _multi(Cmd.MultiSub.diy, Selectors.DiySelector)
+    body.code = code
+    return serialize_frame(root)

@@ -6,6 +6,7 @@ from typing import Any
 
 from ...protocol_imports import load_generated_class
 from ...transport import fragment_a3
+from ..converters import Rgb
 from ..frame import serialize
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
@@ -106,6 +107,112 @@ def layered_scene(
         for layer in layers:
             _fit(layer, geometry)
     return fragment_a3(2, serialize(root, len(param)))
+
+
+def _child(struct_type: Any, parent: Any) -> Any:
+    return struct_type(None, parent, parent._root)
+
+
+def _rgb(parent: Any, rgb: Rgb) -> Any:
+    colour = _child(SharedValues.Rgb, parent)
+    colour.red, colour.green, colour.blue = rgb
+    return colour
+
+
+@dataclass(frozen=True)
+class Movement:
+    packed: int
+    interval: int
+    speed: int
+
+
+@dataclass(frozen=True)
+class Layer:
+    """One layer of a layered effect, in wire order; packed bytes are packed by the caller."""
+
+    applied_area: int
+    select_type: int
+    select_params: tuple[int, int]
+    layer_flags: int
+    brightness: tuple[tuple[int, int, int, int, int, int], ...]  # scope start, end, order, speed, retentions
+    direction_distribution: int
+    colour_speed: int
+    colour_retention: int
+    palette: tuple[Rgb, ...]
+    movements: tuple[Movement, Movement]  # selected area, overall
+    priority: int
+    excess: bytes
+
+
+def layered_effect(layers: Sequence[Layer], geometry: SceneGeometry | None) -> list[bytes]:
+    """Upload authored layers (subtype 2), fitted to the installed geometry like a catalogue scene."""
+    root = EffectBodies.LayeredEffect()
+    root.num_records = len(layers)
+    root.records = []
+    for layer in layers:
+        record = _child(EffectBodies.LayerRecord, root)
+        body = record.body = _child(SharedValues.EffectLayer, record)
+        body.applied_area, body.select_type = layer.applied_area, SharedValues.SelectType(layer.select_type)
+        body.select_param_1, body.select_param_2 = layer.select_params
+        body.layer_flags = layer.layer_flags
+        body.num_brightness_blocks = len(layer.brightness)
+        body.brightness_blocks = []
+        for start, end, order, speed, brightest, darkest in layer.brightness:
+            block = _child(SharedValues.BrightnessBlock, body)
+            block.scope_start, block.scope_end, block.order = start, end, SharedValues.BrightnessOrder(order)
+            block.speed, block.brightest_retention, block.darkest_retention = speed, brightest, darkest
+            body.brightness_blocks.append(block)
+        body.direction_distribution = layer.direction_distribution
+        body.colour_speed, body.colour_retention = layer.colour_speed, layer.colour_retention
+        body.num_palette = len(layer.palette)
+        body.palette = [_rgb(body, colour) for colour in layer.palette]
+        for name, movement in zip(("selected_area_movement", "overall_movement"), layer.movements, strict=True):
+            node = _child(SharedValues.Movement, body)
+            node.packed, node.interval, node.speed = movement.packed, movement.interval, movement.speed
+            setattr(body, name, node)
+        body.priority, body.excess = layer.priority, layer.excess
+        record.len_body = 17 + 6 * len(layer.brightness) + 3 * len(layer.palette) + len(layer.excess)
+        root.records.append(record)
+    root.padding = []
+    param = serialize(root, 1 + sum(1 + record.len_body for record in root.records))
+    return layered_scene(param, (), None, geometry)
+
+
+def paint_diy(
+    effect: int, speed: int, brightness: int, background: Rgb, groups: Sequence[tuple[Rgb, Sequence[int]]]
+) -> list[bytes]:
+    """Upload a painted DIY body (subtype 3): groups of zero-based segments sharing one fill."""
+    root = EffectBodies.PaintDiy()
+    root.effect, root.speed, root.brightness = EffectBodies.PaintEffect(effect), speed, brightness
+    root.background = _rgb(root, background)
+    root.num_groups = len(groups)
+    root.groups = []
+    for fill, segments in groups:
+        group = _child(EffectBodies.PaintGroup, root)
+        group.num_segment_indices, group.fill, group.segment_indices = len(segments), _rgb(group, fill), list(segments)
+        root.groups.append(group)
+    root.padding = []
+    return fragment_a3(3, serialize(root, 7 + sum(4 + len(segments) for _fill, segments in groups)))
+
+
+def palette_diy(pairs: Sequence[tuple[int, int]], speed: int, palette: Sequence[Rgb], *, combined: bool) -> list[bytes]:
+    """Upload a palette DIY body (subtype 4): one family and variant, or a combination (family 0xff)."""
+    root = EffectBodies.PaletteDiy()
+    root.family = 0xFF if combined else pairs[0][0]
+    body = root.body = _child(EffectBodies.CombinedDiy if combined else EffectBodies.SingleDiy, root)
+    body.variant, body.speed = 0 if combined else pairs[0][1], speed
+    body.len_palette = 3 * len(palette)
+    body.palette = _child(EffectBodies.DiyPalette, body)
+    body.palette.colours = [_rgb(body.palette, colour) for colour in palette]
+    if combined:
+        body.seqlen = 2 * len(pairs)
+        body.pairs = []
+        for family, variant in pairs:
+            pair = _child(EffectBodies.FamilyVariant, body)
+            pair.family, pair.variant = family, variant
+            body.pairs.append(pair)
+    body.padding = []
+    return fragment_a3(4, serialize(root, 4 + 3 * len(palette) + (1 + 2 * len(pairs) if combined else 0)))
 
 
 def palette_scene(param: bytes) -> list[bytes]:

@@ -61,3 +61,10 @@ def scenes(catalogue: str) -> dict[str, Scene]:
             speed_pages=() if speed is None else _pages(speed),
         )
     return out
+
+
+@cache
+def studio(schema: str) -> dict[str, Any] | None:
+    """A model's Effect Studio facts (models/<schema>/studio.json): catalogue, workflows and DIY selectors."""
+    path = Path(__file__).parent / schema / "studio.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
