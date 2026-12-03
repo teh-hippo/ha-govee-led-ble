@@ -1,0 +1,61 @@
+"""Scene catalogue loading, keyed by the selector names users see."""
+
+import base64
+import json
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+from ..protocol.writers.effect_bodies import SpeedPage
+
+CATALOGUE_DIR = Path(__file__).parents[1] / "scene_catalogues"
+
+
+@dataclass(frozen=True)
+class Scene:
+    code: int
+    scene_type: int
+    param: bytes
+    command_version: int = 0
+    speed_default: int | None = None
+    speed_pages: tuple[SpeedPage, ...] = ()
+
+
+def _pages(speed: dict[str, Any]) -> tuple[SpeedPage, ...]:
+    if set(speed) != {"default_index", "pages"}:
+        raise ValueError(f"unsupported scene speed shape {sorted(speed)}")
+    return tuple(
+        SpeedPage(
+            page=page["page"],
+            move_in=tuple(page.get("move_in", ())),
+            move_all=tuple(page.get("move_all", ())),
+            colour_speed=tuple(page.get("colour_speed", ())),
+            brightness=tuple((b["block"], tuple(b["values"])) for b in page.get("brightness", ())),
+        )
+        for page in speed["pages"]
+    )
+
+
+@cache
+def scenes(catalogue: str) -> dict[str, Scene]:
+    data = json.loads((CATALOGUE_DIR / f"{catalogue}.json").read_text(encoding="utf-8"))
+    if data.get("schema_version") != 1 or data.get("sku") != catalogue:
+        raise ValueError(f"invalid scene catalogue {catalogue}")
+    out: dict[str, Scene] = {}
+    for effect in data["effects"]:
+        name = effect["name"] if not effect.get("variant") else f"{effect['name']}-{effect['variant']}"
+        key = " ".join(name.split()).casefold()
+        # shortcut: duplicate names are refused; qualify them by category when a catalogue needs it.
+        if key in out:
+            raise ValueError(f"duplicate scene name {key!r} in {catalogue}")
+        speed = effect.get("speed")
+        out[key] = Scene(
+            code=effect["code"],
+            scene_type=effect["scene_type"],
+            param=base64.b64decode(effect.get("param", ""), validate=True),
+            command_version=effect.get("command_version", 0),
+            speed_default=None if speed is None else speed["default_index"],
+            speed_pages=() if speed is None else _pages(speed),
+        )
+    return out
