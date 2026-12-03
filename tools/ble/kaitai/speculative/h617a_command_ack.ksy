@@ -47,7 +47,7 @@ seq:
   - id: checksum
     type: u1
 instances:
-  protocol_id:
+  frame_header:
     value: protocol
   is_upload:
     value: protocol == 0xa3

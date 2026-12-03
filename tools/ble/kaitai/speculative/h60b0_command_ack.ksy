@@ -30,7 +30,7 @@ enums:
     0x58: native_diy
     0x5a: combined_scene
 instances:
-  protocol_id:
+  frame_header:
     value: protocol
   is_upload:
     value: protocol == 0xa3 and (opcode == upload_kind::rgbic_scene.to_i or opcode == upload_kind::music.to_i or opcode == upload_kind::native_diy.to_i or opcode == upload_kind::combined_scene.to_i)

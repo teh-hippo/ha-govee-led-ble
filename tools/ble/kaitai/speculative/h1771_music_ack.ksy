@@ -26,7 +26,7 @@ enums:
     0x41: music_upload
     0x58: native_diy_upload
 instances:
-  protocol_id:
+  frame_header:
     value: protocol[0]
   is_upload:
     value: opcode == command::music_upload or opcode == command::native_diy_upload

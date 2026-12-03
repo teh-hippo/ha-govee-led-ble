@@ -33,7 +33,7 @@ enums:
     0xa1: legacy_upload
     0xa3: upload
 instances:
-  protocol_id:
+  frame_header:
     value: protocol
   is_upload:
     value: protocol == protocol_kind::legacy_upload or protocol == protocol_kind::upload

@@ -34,7 +34,7 @@ seq:
   - id: checksum
     type: u1
 instances:
-  protocol_id:
+  frame_header:
     value: protocol
   is_upload:
     value: protocol == 0xa3 and (opcode == 0x02 or opcode == 0x04 or opcode == 0x41)
