@@ -57,6 +57,14 @@ models/
   model, so a partition states only what differs. Axes mix freely (H605C does).
   This replaces the 31 revision-policy modules, the `-legacy`/`-pact3` grammar suffixes, `PACT_WIRE_ROUTE_MODELS` and
   most of `protocol_transforms.py`.
+- **Model files are typed Python data** (decided 2026-12-03 by spike: smaller, fails at import with file/line, no
+  loader; YAML needed 2.5x the validation code and had silent type traps). Shared vocabulary in `models/vocab.py`;
+  `models/check.py` validates every model (Kaitai paths exist, params allowed per axis). Axis parameters are typed
+  per axis, not free dicts.
+- **How a capability becomes bytes:** each shared Kaitai block has one shared Python writer (`protocol/writers/`).
+  The model maps a capability to a writer and converter. Every outgoing frame is parsed back with the SKU's own root
+  schema before sending, and refused if it doesn't parse. The SKU schema both documents the device and guards it,
+  with no per-model admission code.
 - **A `pending` partition** applies until identity is resolved. It offers safe bootstrap controls only and reports
   "temporarily not ready", never "unsupported" (CONTRIBUTING:95).
 - **Entity existence uses the model-wide union of capabilities**, never the current partition, so entities don't flap
