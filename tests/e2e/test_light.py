@@ -1,5 +1,6 @@
 """A fake H617A driven through Home Assistant services: frames out, replies in, entity state."""
 
+from homeassistant.components.bluetooth import BluetoothServiceInfo
 from homeassistant.components.light import ColorMode
 from homeassistant.const import ATTR_ASSUMED_STATE, STATE_OFF, STATE_ON
 from homeassistant.core import Event, State, callback
@@ -7,8 +8,11 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import _entity_class_requires_readd
 from homeassistant.helpers.event import async_track_state_change_event
 from pytest_homeassistant.common import mock_restore_cache_with_extra_data
+from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
+from custom_components.ha_govee_led_ble.advertisement import parse_govee_advertisement
 from custom_components.ha_govee_led_ble.protocol.converters import KelvinTable
+from tests.fake_lamp import ADDRESS, NAME
 
 ENTITY = "light.govee_h617a"
 
@@ -172,3 +176,14 @@ async def test_entity_id_change_happens_in_place(hass, setup_entry, lamp) -> Non
     assert light.entity_id == "light.desk"
     assert component.get_entity("light.desk") is light
     assert not _entity_class_requires_readd(type(light))  # renamed in place, not removed and added again
+
+
+async def test_an_advertisement_reaches_identity(hass, setup_entry, lamp) -> None:
+    entry = await setup_entry()
+    data = {0x8801: bytes.fromhex("ec010002")}  # version 1, plaintext; type and code follow the marker
+    inject_bluetooth_service_info(hass, BluetoothServiceInfo(NAME, ADDRESS, -60, data, {}, [], "local"))
+    await hass.async_block_till_done()
+
+    parsed = parse_govee_advertisement(data)
+    assert parsed is not None and parsed.pacts
+    assert entry.runtime_data.device.identity.pacts == parsed.pacts

@@ -2,8 +2,7 @@
 
 from collections.abc import Callable
 
-from homeassistant.components import bluetooth
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 
 from ..models.vocab import Model
 from . import status
@@ -24,15 +23,6 @@ class Device:
         self.commands = Commands(model, self.link, self.identity, self.state)
         self.on_change: Callable[[], None] = lambda: None  # observed state or identity changed
 
-    def start(self) -> CALLBACK_TYPE:
-        """Follow advertisements for identity evidence; returns the unsubscribe callback."""
-        return bluetooth.async_register_callback(
-            self.hass,
-            self._advertisement,
-            bluetooth.BluetoothCallbackMatcher(address=self.address),
-            bluetooth.BluetoothScanningMode.PASSIVE,
-        )
-
     async def submit(self, intent: Intent) -> int:
         return await self.commands.submit(intent)
 
@@ -42,10 +32,6 @@ class Device:
     async def release(self) -> None:
         self.commands.cancel()
         await self.link.release()
-
-    @callback
-    def _advertisement(self, info: bluetooth.BluetoothServiceInfoBleak, _change: bluetooth.BluetoothChange) -> None:
-        self.identity.advertisement(info.manufacturer_data)
 
     def _frame(self, frame: bytes) -> None:
         if (event := status.decode(self.model, frame)) is None:

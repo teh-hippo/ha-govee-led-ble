@@ -50,7 +50,6 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self._saved: tuple[int, tuple[tuple[str, str, str], ...]] = (-1, ())  # library generation, listed items
         self._entries: dict[tuple[str | None, tuple[tuple[str, str, str], ...]], tuple[Entry, ...]] = {}
         self._present = True
-        entry.async_on_unload(self.device.start())
         entry.async_on_unload(
             bluetooth.async_register_callback(
                 hass,
@@ -108,7 +107,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         return self._saved[1]
 
     @callback
-    def _seen(self, _info: bluetooth.BluetoothServiceInfoBleak, _change: bluetooth.BluetoothChange) -> None:
+    def _seen(self, info: bluetooth.BluetoothServiceInfoBleak, _change: bluetooth.BluetoothChange) -> None:
+        self.device.identity.advertisement(info.manufacturer_data)
         if not self._present:
             self._present = True
             self.async_update_listeners()
