@@ -14,6 +14,7 @@ CATALOGUE_DIR = Path(__file__).parents[1] / "scene_catalogues"
 
 @dataclass(frozen=True)
 class Scene:
+    label: str  # the name users see, as the catalogue spells it
     code: int
     scene_type: int
     param: bytes
@@ -51,6 +52,7 @@ def scenes(catalogue: str) -> dict[str, Scene]:
             raise ValueError(f"duplicate scene name {key!r} in {catalogue}")
         speed = effect.get("speed")
         out[key] = Scene(
+            label=name,
             code=effect["code"],
             scene_type=effect["scene_type"],
             param=base64.b64decode(effect.get("param", ""), validate=True),

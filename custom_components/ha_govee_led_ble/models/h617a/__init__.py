@@ -77,4 +77,6 @@ MODEL = Model(
         Revision("legacy", Match(identified=True), scenes=_LEGACY_SCENES),
         Revision("pending", Match(), scenes=_LEGACY_SCENES),
     ),
+    studio_categories=frozenset({"effects", "multi_layered", "advanced"}),
+    confirmation_issue=443,
 )

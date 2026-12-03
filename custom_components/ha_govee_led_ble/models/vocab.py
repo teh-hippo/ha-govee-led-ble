@@ -134,6 +134,10 @@ class Model:
     scenes: Scenes | None = None
     music: Music | None = None
     pacing: Pacing = Pacing()
+    # Effect Studio categories the model accepts besides scenes and music: effects, multi_layered, advanced.
+    studio_categories: frozenset[str] = frozenset()
+    experimental: bool = False
+    confirmation_issue: int | None = None  # the model's support request, linked from setup and Studio
 
 
 def revision_for(model: Model, fw: str | None, hw: str | None) -> Revision:

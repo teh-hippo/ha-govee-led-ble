@@ -1,5 +1,7 @@
 """One device: wires the link, identity, state, status decoding and commands together."""
 
+from collections.abc import Callable
+
 from homeassistant.components import bluetooth
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 
@@ -20,6 +22,7 @@ class Device:
         self.state = DeviceState(model.commands.segments, model.commands.kelvin, model.status.retained_palette)
         self.link = Link(hass, address, self._frame, self._closed, model.pacing.idle_release)
         self.commands = Commands(model, self.link, self.identity, self.state)
+        self.on_change: Callable[[], None] = lambda: None  # observed state or identity changed
 
     def start(self) -> CALLBACK_TYPE:
         """Follow advertisements for identity evidence; returns the unsubscribe callback."""
@@ -50,6 +53,7 @@ class Device:
             self.identity.update(event.identity)
             self.state.observe(event.fields)
         self.commands.observe(event)
+        self.on_change()
 
     def _closed(self, planned: bool) -> None:
         # Identity and pending waits belong to the subscription; the baseline survives only a planned release.
@@ -57,3 +61,4 @@ class Device:
         self.commands.reset()
         if not planned:
             self.state.lose()
+        self.on_change()

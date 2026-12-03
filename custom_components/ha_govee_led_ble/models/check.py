@@ -65,6 +65,9 @@ def check(model: Model) -> list[str]:
         if len({m.slug for m in modes}) != len(modes) or len({m.code for m in modes}) != len(modes):
             errors.append("music mode slugs and codes must be unique")
 
+    if not model.studio_categories <= {"effects", "multi_layered", "advanced"}:
+        errors.append("unknown Effect Studio category")
+
     for axis in filter(None, (model.scenes, *(revision.scenes for revision in model.revisions))):
         try:
             scenes(axis.catalogue)
