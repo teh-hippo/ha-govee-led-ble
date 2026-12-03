@@ -18,7 +18,7 @@ class Device:
         self.hass, self.address, self.model = hass, address, model
         self.identity = Identity(model)
         self.state = DeviceState(model.commands.segments, model.commands.kelvin, model.status.retained_palette)
-        self.link = Link(hass, address, self._frame, self._closed)
+        self.link = Link(hass, address, self._frame, self._closed, model.pacing.idle_release)
         self.commands = Commands(model, self.link, self.identity, self.state)
 
     def start(self) -> CALLBACK_TYPE:

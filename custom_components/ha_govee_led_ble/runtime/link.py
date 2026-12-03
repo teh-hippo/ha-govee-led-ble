@@ -24,8 +24,6 @@ from .ble_connection import (
 
 _LOGGER = logging.getLogger(__name__)
 
-IDLE_RELEASE_SECONDS = 15
-
 
 class Link:
     """In release mode (the default) an idle link disconnects; in hold mode it stays up."""
@@ -36,10 +34,12 @@ class Link:
         address: str,
         on_frame: Callable[[bytes], None],
         on_closed: Callable[[bool], None],  # argument: whether the close was planned
+        idle_release: float,
     ) -> None:
         self.hass = hass
         self.address = address
         self.hold = False
+        self.idle_release = idle_release
         self._on_frame = on_frame
         self._on_closed = on_closed
         self._client: BleakClient | None = None
@@ -62,7 +62,7 @@ class Link:
         finally:
             self._users -= 1
             if not self.hold and not self._users and self._client is not None:
-                self._cancel_release = async_call_later(self.hass, IDLE_RELEASE_SECONDS, self._idle)
+                self._cancel_release = async_call_later(self.hass, self.idle_release, self._idle)
 
     @callback
     def _idle(self, _now: object) -> None:

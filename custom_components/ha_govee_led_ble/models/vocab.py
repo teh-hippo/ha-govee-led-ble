@@ -47,6 +47,7 @@ class Pacing:
     reply: float = 0.5
     read: float = 2.0
     write_delay: float = 0.0
+    idle_release: float = 3.0  # release mode: disconnect after this long unused
 
 
 @dataclass(frozen=True)
