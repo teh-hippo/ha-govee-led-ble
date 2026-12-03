@@ -19,7 +19,3 @@ frontend/node_modules/
 .playwright-cli/
 .opencode/
 
-# Working breadcrumb for the in-flight protocol phase. Never source of truth:
-# the worklist lives in the session todo store and the verified structure lives
-# in the Kaitai schemas (models/<sku>/, protocol/blocks/). Archived to the session workspace when a phase ends.
-plan.md

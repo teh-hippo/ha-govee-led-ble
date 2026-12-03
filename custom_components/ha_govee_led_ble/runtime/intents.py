@@ -206,7 +206,7 @@ def _scene(m: Model, key: str) -> list[bytes]:
     if scene is None:
         raise ValueError(f"{m.sku} has no scene {key!r}")
     if scene.command_version not in (m.scenes.command_versions if scene.scene_type == 2 else {0}):
-        raise ValueError("Scene is not supported by this device profile")
+        raise ValueError(f"{m.sku} scene {key!r} needs a command version this revision lacks")
     upload: list[bytes] = []
     if scene.param and scene.scene_type == 2:
         speed = scene.speed_default

@@ -1,4 +1,4 @@
-"""The protocol IDs a lamp advertises; the layout is the Advertisement type in blocks/encryption.ksy."""
+"""The protocol IDs a lamp advertises; the layout is blocks/advertisement.ksy."""
 
 import io
 from collections.abc import Mapping
@@ -8,7 +8,7 @@ from kaitaistruct import KaitaiStream
 
 from . import load_generated_class
 
-Encryption = load_generated_class("encryption", "Encryption")
+Advertisement = load_generated_class("advertisement", "Advertisement")
 MAGIC = b"\x88\xec"
 
 
@@ -23,7 +23,7 @@ def protocol_ids(manufacturer_data: Mapping[int, bytes]) -> frozenset[tuple[int,
 
 
 def _read(company_id: int, payload: bytes) -> Any:
-    parsed = Encryption.Advertisement(KaitaiStream(io.BytesIO(company_id.to_bytes(2, "little") + bytes(payload))))
+    parsed = Advertisement(KaitaiStream(io.BytesIO(company_id.to_bytes(2, "little") + bytes(payload))))
     try:
         parsed._read()
     except EOFError:  # too short to be ours

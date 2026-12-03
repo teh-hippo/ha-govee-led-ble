@@ -32,7 +32,6 @@ FRONTEND_CONFIG := frontend/package.json frontend/package-lock.json frontend/tsc
 FRONTEND_CONTRACTS := \
 	frontend/src/contracts.ts \
 	tools/generate_frontend_contract_fixtures.py \
-	$(INTEGRATION_DIR)/const.py \
 	$(INTEGRATION_DIR)/studio/contracts.py \
 	$(wildcard $(INTEGRATION_DIR)/models/*/scenes.json)
 FRONTEND_INPUTS := $(sort $(FRONTEND_SOURCE) $(FRONTEND_CONFIG) $(FRONTEND_CONTRACTS) scripts/generate-frontend.sh .node-version Makefile)

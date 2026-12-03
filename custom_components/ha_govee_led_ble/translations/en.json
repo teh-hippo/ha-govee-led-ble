@@ -15,9 +15,6 @@
         "title": "Experimental support",
         "description": "Support for this model has not yet been confirmed on actual hardware.  After trying the device, please share what works and what doesn't.  This will help other owners.\n\n[Feedback on GitHub]({feedback_url})"
       },
-      "bluetooth": {
-        "description": "Govee {name} found via Bluetooth"
-      },
       "bluetooth_confirm": {
         "title": "Govee {model}",
         "description": "Do you want to set up the Govee {model} found via Bluetooth?"
@@ -48,13 +45,13 @@
     },
     "abort": {
       "already_configured": "Device is already configured",
-      "not_supported": "This device is not a supported Govee model"
-    }
+      "not_supported": "This device is not a supported Govee model",
+      "already_in_progress": "This device is already being set up",
+      "reconfigure_successful": "The device was reconfigured"
+    },
+    "flow_title": "Govee {name}"
   },
   "exceptions": {
-    "unsupported_model": {
-      "message": "{service} is not supported on {model}"
-    },
     "unknown_effect": {
       "message": "Unknown effect \"{effect}\"."
     },
@@ -96,11 +93,11 @@
   "services": {
     "paint_segments": {
       "name": "Paint segments",
-      "description": "Paint one or more color groups onto supported addressable segments.",
+      "description": "Paint colour groups onto segments. RGB scale is a percentage of the supplied colours; zero paints black without switching the light off.",
       "fields": {
         "groups": {
           "name": "Groups",
-          "description": "List of {segments: [1-15], rgb_color: [R, G, B]} groups; each color is sent as one packet."
+          "description": "List of {segments: [numbers], rgb_color: [R, G, B]} groups; segment numbers run from 1 to the light's count."
         },
         "rgb_scale": {
           "name": "RGB scale",
@@ -110,11 +107,11 @@
     },
     "set_segment_color": {
       "name": "Set segment color",
-      "description": "Set a single color on the given segments (1-15).",
+      "description": "Set one colour on the given segments.",
       "fields": {
         "segments": {
           "name": "Segments",
-          "description": "Segment indices to color (1-15)."
+          "description": "Segment numbers, from 1 to the light's segment count."
         },
         "color": {
           "name": "Color",
@@ -122,13 +119,27 @@
         }
       }
     },
-    "set_segment_brightness": {
-      "name": "Set segment brightness",
-      "description": "Set brightness on the given segments (1-15).",
+    "set_segment_color_temp": {
+      "name": "Set segment colour temperature",
+      "description": "Set a colour temperature on the given segments, on lights that offer it.",
       "fields": {
         "segments": {
           "name": "Segments",
-          "description": "Segment indices to adjust (1-15)."
+          "description": "Segment numbers, from 1 to the light's segment count."
+        },
+        "color_temp_kelvin": {
+          "name": "Colour temperature",
+          "description": "Kelvin, within the light's range."
+        }
+      }
+    },
+    "set_segment_brightness": {
+      "name": "Set segment brightness",
+      "description": "Set brightness on the given segments.",
+      "fields": {
+        "segments": {
+          "name": "Segments",
+          "description": "Segment numbers, from 1 to the light's segment count."
         },
         "brightness": {
           "name": "Brightness",
@@ -150,15 +161,15 @@
         },
         "diy_code": {
           "name": "DIY selector",
-          "description": "Legacy selector used by routes that do not provide a separate destination action."
+          "description": "DIY slot to upload to and activate; the same as DIY destination. If both are given they must match."
         },
         "diy_destination": {
           "name": "DIY destination",
-          "description": "Device DIY destination to upload to and activate."
+          "description": "DIY slot to upload to and activate."
         },
         "overwrite_confirmed": {
           "name": "Confirm overwrite",
-          "description": "Explicitly approve replacing the existing content at the selected DIY destination."
+          "description": "Accepted so existing automations keep working; it has no effect."
         }
       }
     }
@@ -187,6 +198,9 @@
           "show_experimental_feedback": "Show the feedback notice in Effect Studio for this light.  Turning this off hides it for all users.  Hide in Studio dismisses it only for the current tab session."
         }
       }
+    },
+    "abort": {
+      "not_supported": "This device is not a supported Govee model"
     }
   }
 }

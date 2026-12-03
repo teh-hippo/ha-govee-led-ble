@@ -19,7 +19,7 @@ After the rebuild, point `capture.py` at the new entry points and run `--check`,
 
 - `full`: H617A, H618A and H6199. `declared` holds every intent for the declared profile.
   Each intent holds builder `frames` (hex), `wire` when the coordinator's outbound transform changes them, `admission` when `require_profile_packet` rejects a frame, or `error` (exception class and message) when the builder rejects the intent.
-  `revisions` resolves `device_profile` for each listed Pact, firmware and hardware context and stores only the intents that `changed` or were `removed` from the declared result.
+  `revisions` resolves `device_profile` for each listed protocol ID, firmware and hardware context and stores only the intents that `changed` or were `removed` from the declared result.
 - `hashes`: every other SKU, with a 16-character SHA-256 of each intent record, for the generic per-SKU set-up check.
 - `decoding`: AA/EE status literals found in `tests/`, decoded for the three full SKUs and their revisions by `decode_status_frame_result`.
   Results include `status_is_authorized`, plus `parse_color_mode` for colour or mode replies (the coordinator gates this with `supports_color_mode_readback`) or the Kaitai fields for other domains.

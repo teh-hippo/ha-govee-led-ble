@@ -42,8 +42,7 @@ overwrite_confirmed  # light.py, apply_custom_effect field accepted for compatib
 # --- Tests call it ---
 check  # models/check.py, run over every model by tests/models/test_models.py
 
-# --- Query domains the standard_queries block declares; the enum mirrors them ---
-LIGHT_COUNT  # models/vocab.py
+# --- Tests walk every Read member: test_schema_refuses_unlisted_queries ---
 PROTOCOL_ID  # models/vocab.py
 
 # --- Kaitai fields: set on a generated object, then read by its serializer ---

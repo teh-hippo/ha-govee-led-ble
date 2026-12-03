@@ -34,7 +34,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             config_entry=entry,
             name=model.sku,
             always_update=True,
-            update_interval=timedelta(seconds=30) if model.status.reads else None,  # as master
+            update_interval=timedelta(seconds=30) if model.status.reads else None,  # nothing readable: no poll
         )
         assert entry.unique_id is not None
         self.address = entry.unique_id

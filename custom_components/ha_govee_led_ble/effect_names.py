@@ -23,7 +23,7 @@ _LABELS = {
     "reactive": "Reactive",
     "advanced": "Advanced",
 }
-# Saved content kinds by category; kinds missing here (typed DIY) are never listed, as before.
+# Saved content kinds by category; kinds missing here (typed DIY) have no category and are never listed.
 _KIND_CATEGORIES = {
     "scene_builtin": "scenes",
     "scene_palette": "scenes",
@@ -87,7 +87,7 @@ class Entry:
 def saved_effects(items: Sequence[Any], visible: frozenset[str] | None) -> tuple[tuple[str, str, str], ...]:
     """Compatible saved items as (category, name, id); `visible` None lists every category.
 
-    Names shared by more than one item are left out, as the previous release did.
+    Names shared by more than one item are left out: the name alone could not pick one.
     """
     counts = Counter(normalise(item.name) for item in items)
     return tuple(

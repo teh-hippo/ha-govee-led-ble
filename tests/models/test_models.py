@@ -52,6 +52,6 @@ def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
 def test_schema_refuses_unlisted_queries(model: Model) -> None:
-    for read in set(Read) - model.status.reads - {Read.SEGMENTS, Read.LIGHT_COUNT}:
+    for read in set(Read) - model.status.reads - {Read.SEGMENTS}:
         with pytest.raises(RefusedFrameError):
             guard(model.schema, [standard_queries.query(read.value)])

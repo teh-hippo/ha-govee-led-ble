@@ -87,7 +87,7 @@ class Session:
     expiry: CALLBACK_TYPE | None = None  # pending end of an unwatched session
 
 
-# As master: a Live session nobody watches for this long (a closed tab) ends and restores the light.
+# A Live session nobody watches for this long (a closed tab) ends and restores the light.
 LIVE_IDLE_SECONDS = 300.0
 
 

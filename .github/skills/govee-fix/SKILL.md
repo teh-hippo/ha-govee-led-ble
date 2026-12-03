@@ -7,6 +7,8 @@ license: MIT
 
 # govee-fix
 
+> On the `rebuild` branch this skill still describes master (`const.py` profiles). It is rewritten at rebuild lock-in (`docs/rebuild/architecture.md` §8 Gates, step 4); until then, use it against master only.
+
 Argument: an issue, exact SKU or report.
 If no issue is supplied, infer it from branch and PR metadata only when the association is unambiguous; state the inference.
 Use the [shared evidence method](../govee-shared.md).

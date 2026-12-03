@@ -20,15 +20,15 @@ Inputs: [compatibility contract](compatibility-contract.md), [issue acceptance c
 
 ## 2. Layers
 
-Imports only point downward. This is enforced by an import-linter check once the packages exist.
+Imports only point downward. Nothing enforces this yet; an import-linter check is planned.
 
 | Layer | Package | Owns | Must not know |
 |---|---|---|---|
 | HA | integration root (`light.py`, `select.py`, …, `config_flow.py`, `__init__.py`) and `studio/` | Entities, services, config flow, diagnostics; Studio sessions, storage, WebSocket, panel and editor contracts | Bytes, SKUs |
+| Effects | `effects/` | Effect model, compiled to Runtime intents; reads catalogues from Models | HA, connection |
 | Runtime | `runtime/` | Connection, identity, device state, command execution, status decoding | HA entity classes, SKU literals (it receives a resolved model object) |
-| Effects | `effects/` | Effect model, compiler to bodies; reads catalogues from Models | HA, connection |
 | Models | `models/<sku>/` + `models/` vocabulary | Per-SKU schema, revisions, mapping, scene and Studio catalogues (a revision may name another model's folder for its scenes) | Runtime state |
-| Protocol | `protocol/`: `blocks/` (shared Kaitai), `writers/`, `generated/` (build output), framing, encryption, advertisements | Bytes on the wire | Everything above |
+| Protocol | `protocol/`: `blocks/` (shared Kaitai), `writers/`, `generated/` (build output), framing, advertisements | Bytes on the wire | Everything above |
 
 HA requires platform modules at the integration root, so the HA layer stays there rather than in a sub-package.
 
@@ -36,7 +36,7 @@ HA requires platform modules at the integration root, so the HA layer stays ther
 
 ```
 protocol/blocks/               # shared Kaitai, neutral names (never a SKU name), each with a writer in protocol/writers/
-  standard_commands.ksy  standard_queries.ksy  standard_status.ksy  segment_page.ksy  upload.ksy  encryption.ksy  …
+  standard_commands.ksy  standard_queries.ksy  standard_status.ksy  segment_page.ksy  upload.ksy  advertisement.ksy  …
 models/
   h617a/
     h617a.ksy                  # imports ../../protocol/blocks; declares this SKU's divergent bodies and enums

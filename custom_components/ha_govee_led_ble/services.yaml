@@ -1,6 +1,4 @@
 paint_segments:
-  name: Paint Segments
-  description: Apply the supplied RGB palette to selected logical segments.  RGB scale is an absolute percentage of those supplied colours, not measured brightness.  Zero paints black without changing native power flags.
   target: {entity: {integration: ha_govee_led_ble}}
   fields:
     groups:
@@ -16,8 +14,6 @@ set_segment_color:
     segments: {required: true, selector: {select: {multiple: true, options: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"]}}}
     color: {required: true, selector: {color_rgb:}}
 set_segment_color_temp:
-  name: Set Segment Color Temperature
-  description: Apply Kelvin to selected segments on models that offer segment colour temperature. Values outside the target device's temperature range are rejected; others round to the nearest 100 K, with ties rounded up. Confirmation waits for settled rendered RGB, not measured per-segment Kelvin.
   target: {entity: {integration: ha_govee_led_ble, domain: light}}
   fields:
     segments: {required: true, selector: {select: {multiple: true, options: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"]}}}
@@ -39,5 +35,4 @@ apply_custom_effect:
     diy_destination:
       selector: {number: {min: 0, max: 65535, mode: box}}
     overwrite_confirmed:
-      description: Explicitly confirms overwriting the selected DIY destination when this device route requires destructive destination consent.
       selector: {boolean:}

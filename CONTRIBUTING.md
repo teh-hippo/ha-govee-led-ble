@@ -19,7 +19,7 @@ Keep Bluetooth addresses, serial numbers, account details and other unique ident
 ## Architecture
 
 One shared Home Assistant light core serves explicit product declarations.
-Profiles own product facts, Kaitai owns wire structure, and shared runtime operations own execution.
+Model files own product facts, Kaitai owns wire structure, and shared runtime operations own execution.
 
 ### Shared core and product boundaries
 
@@ -56,8 +56,8 @@ Profiles own product facts, Kaitai owns wire structure, and shared runtime opera
 
 ### Capability and protocol authority
 
-- `const.py` contains one complete, explicit profile per exact SKU.
-  Share codecs while declaring command, status and effect grammars independently.
+- `models/<sku>/` holds one complete, explicit model per exact SKU: typed facts, revisions and capability mapping.
+  Share Kaitai blocks and writers; each SKU schema declares its own command, status and effect frames.
   Cover every evidenced revision within scope.
 - Each temperature-capable SKU declares its Kelvin ranges, including revision differences.
   Use Home Assistant's native temperature mode and bounds.
@@ -224,7 +224,7 @@ The [shared evidence method](.github/skills/govee-shared.md) covers model invest
 
 New models merge as `Experimental` and ship through operator-published master candidates.
 Reference the request in the PR; keep it open through implementation and owner testing.
-After an owner confirms that exact model on hardware, set `SupportQuality.SUPPORTED` in `const.py` and update the README.
+After an owner confirms that exact model on hardware, clear `experimental` in `models/<sku>/__init__.py` and update the README.
 Confirm software and owner hardware separately.
 
 ## Repository non-goals

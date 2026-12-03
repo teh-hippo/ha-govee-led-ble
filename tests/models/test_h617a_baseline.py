@@ -29,7 +29,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 
 BASELINE = json.loads((Path(__file__).parents[2] / "tools/rebuild_baseline/baseline.json").read_text())["full"]["H617A"]
-FAMILIES = ("power.", "brightness.", "rgb.", "color_temp.", "segment.", "query.", "scene.", "music.", "effect.")
+INTENT_PREFIXES = ("power.", "brightness.", "rgb.", "color_temp.", "segment.", "query.", "scene.", "music.", "effect.")
 _STUDIO = studio("h617a")
 assert _STUDIO is not None
 TEMPLATES = {template["id"]: template["content"] for template in _STUDIO["catalogue"]["templates"]}
@@ -79,10 +79,10 @@ def intent(name: str) -> Intent:
 
 
 def _expected(revision: str | None) -> dict[str, dict[str, Any]]:
-    records = {k: v for k, v in BASELINE["declared"].items() if k.startswith(FAMILIES)}
+    records = {k: v for k, v in BASELINE["declared"].items() if k.startswith(INTENT_PREFIXES)}
     if revision is not None:
         entry = BASELINE["revisions"][revision]
-        records.update({k: v for k, v in entry["changed"].items() if k.startswith(FAMILIES)})
+        records.update({k: v for k, v in entry["changed"].items() if k.startswith(INTENT_PREFIXES)})
         for name in entry["removed"]:
             records.pop(name, None)
     return records

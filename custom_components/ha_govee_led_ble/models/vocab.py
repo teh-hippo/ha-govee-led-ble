@@ -32,7 +32,6 @@ class Read(StrEnum):
     COLOUR_MODE = "colour_mode"
     FIRMWARE = "firmware"
     HARDWARE = "hardware"
-    LIGHT_COUNT = "light_count"
     SEGMENTS = "segments"
     PROTOCOL_ID = "protocol_id"
 

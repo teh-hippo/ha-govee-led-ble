@@ -7,6 +7,8 @@ license: MIT
 
 # govee-audit
 
+> On the `rebuild` branch this skill still describes master (`const.py` profiles). It is rewritten at rebuild lock-in (`docs/rebuild/architecture.md` §8 Gates, step 4); until then, use it against master only.
+
 Argument: a scope, one or more SKUs, an issue or a concern.
 Use the [shared evidence method](../govee-shared.md).
 

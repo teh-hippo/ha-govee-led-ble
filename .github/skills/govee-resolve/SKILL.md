@@ -7,6 +7,8 @@ license: MIT
 
 # govee-resolve
 
+> On the `rebuild` branch this skill still describes master (`const.py` profiles). It is rewritten at rebuild lock-in (`docs/rebuild/architecture.md` §8 Gates, step 4); until then, use it against master only.
+
 Argument: an exact SKU, support request, existing feedback thread or bug issue.
 Inspect the issue and release evidence first; open device evidence only if needed to resolve a discrepancy.
 Treat invocation as approval for routine local implementation, generated output, git housekeeping, commits and validation.
