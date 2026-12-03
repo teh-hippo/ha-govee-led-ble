@@ -15,8 +15,9 @@ from uuid import uuid4
 
 from bleak.exc import BleakError
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import UnsupportedStorageVersionError
+from homeassistant.helpers.event import async_call_later
 from homeassistant.util.hass_dict import HassKey
 
 from .const import CONF_SHOW_EXPERIMENTAL_FEEDBACK, DOMAIN, EFFECT_CATEGORIES, EFFECT_OFF
@@ -83,6 +84,11 @@ class Session:
     closed: bool = False  # cancelled or superseded: queued work that has not started never runs
     task: asyncio.Task[None] | None = None
     listeners: set[Callable[[dict[str, Any]], None]] = field(default_factory=set)
+    expiry: CALLBACK_TYPE | None = None  # pending end of an unwatched session
+
+
+# As master: a Live session nobody watches for this long (a closed tab) ends and restores the light.
+LIVE_IDLE_SECONDS = 300.0
 
 
 class Studio:
@@ -332,10 +338,37 @@ class Studio:
     # --- Live -------------------------------------------------------------------------------------
 
     def session(self, session_id: str, owner: object) -> Session:
-        session = self.sessions.setdefault(session_id, Session(session_id, owner))
+        if (session := self.sessions.get(session_id)) is None:
+            session = self.sessions[session_id] = Session(session_id, owner)
+            self._expire_when_idle(session)
         if session.owner is not owner:
             raise SessionError("preview_session_unauthorized", "the Live session belongs to another connection")
         return session
+
+    def listen(self, session: Session, listener: Callable[[dict[str, Any]], None]) -> Callable[[], None]:
+        """Follow a session's status; when the last listener leaves, the idle countdown starts."""
+        session.listeners.add(listener)
+        if session.expiry is not None:
+            session.expiry()
+            session.expiry = None
+
+        def stop() -> None:
+            session.listeners.discard(listener)
+            if not session.listeners:
+                self._expire_when_idle(session)
+
+        return stop
+
+    def _expire_when_idle(self, session: Session) -> None:
+        @callback
+        def expire(_now: object) -> None:
+            session.expiry = None
+            if not session.listeners and self.sessions.get(session.id) is session:
+                self.hass.async_create_task(self.cancel(session), f"{DOMAIN} end idle Live session")
+
+        if session.expiry is not None:
+            session.expiry()
+        session.expiry = async_call_later(self.hass, LIVE_IDLE_SECONDS, expire)
 
     async def preview(self, session: Session, entry: ConfigEntry, sequence: int, content: dict[str, Any]) -> None:
         """Queue a Live write; a newer sequence replaces one that has not started."""
@@ -386,6 +419,9 @@ class Studio:
         """Stop future Live work, wait for the active write, then restore the original appearance."""
         self.sessions.pop(session.id, None)
         session.closed = True
+        if session.expiry is not None:
+            session.expiry()
+            session.expiry = None
         if session.task is not None:
             await asyncio.gather(session.task, return_exceptions=True)
         outcome: dict[str, Any] = {"config_entry_id": session.entry_id, "error_code": None, "error_message": None}
@@ -408,6 +444,9 @@ class Studio:
         for session in [s for s in self.sessions.values() if s.entry_id == entry_id]:
             self.sessions.pop(session.id, None)
             session.closed = True
+            if session.expiry is not None:
+                session.expiry()
+                session.expiry = None
             if session.task is not None:
                 await asyncio.gather(session.task, return_exceptions=True)
             kind = session.status["content_kind"] if session.status else "unknown"

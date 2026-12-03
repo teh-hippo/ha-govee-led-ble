@@ -540,8 +540,7 @@ async def _preview_subscribe(
     def forward(status: dict[str, Any]) -> None:
         connection.send_event(msg["id"], status)
 
-    session.listeners.add(forward)
-    connection.subscriptions[msg["id"]] = lambda: session.listeners.discard(forward)
+    connection.subscriptions[msg["id"]] = studio.listen(session, forward)  # also ends when the connection closes
     connection.send_result(msg["id"])
     if session.status is not None:
         forward(session.status)

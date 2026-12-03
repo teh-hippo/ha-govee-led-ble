@@ -1,8 +1,13 @@
 """Effect Studio through the fake H617A: Apply, apply_custom_effect, Live and its cancellation."""
 
+from datetime import timedelta
 from typing import Any
 
+from homeassistant.util.dt import utcnow
+from pytest_homeassistant.common import async_fire_time_changed
+
 from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.studio import LIVE_IDLE_SECONDS
 from tests.fake_lamp import WHITE
 
 ENTITY = "light.govee_h617a"
@@ -138,3 +143,25 @@ async def test_a_foreground_control_supersedes_live(hass, setup_entry, lamp, has
 
     assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["superseded"]
     assert {rgb for _level, rgb in lamp.segments} == {(0, 0, 255)}  # the newer owner's colour stays
+
+
+async def test_an_abandoned_live_session_restores_the_light(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power, lamp.brightness = True, 60
+    lamp.segments = [(100, (0, 255, 0))] * 15
+    entry = await setup_entry()
+    client = await hass_ws_client(hass)
+    assert (await live(client, entry, 1, PAINT))["success"]
+    assert (await ws(client, "preview/subscribe", session_id=SESSION))["success"]
+    await hass.async_block_till_done()
+    assert lamp.mode == bytes.fromhex("0a2003")
+
+    await client.close()  # the tab closes: its subscription ends with the connection
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, utcnow() + timedelta(seconds=LIVE_IDLE_SECONDS - 1))
+    await hass.async_block_till_done()
+    assert lamp.mode == bytes.fromhex("0a2003")  # not yet
+
+    async_fire_time_changed(hass, utcnow() + timedelta(seconds=LIVE_IDLE_SECONDS + 1))
+    await hass.async_block_till_done()
+    assert lamp.mode is None
+    assert lamp.segments == [(100, (0, 255, 0))] * 15
