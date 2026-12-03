@@ -209,3 +209,16 @@ async def test_the_poll_rereads_identity(device, lamp) -> None:
 
     sent = [data[:2].hex() for data in lamp.written[before:]]
     assert sent[:2] == ["aa06", "aa07"]
+
+
+async def test_recovery_waits_for_the_rest_of_the_call(hass, device, lamp) -> None:
+    await device.refresh()
+    await device.release()
+    before = len(lamp.written)
+
+    await device.submit(Power(True))  # one service call: power, then brightness
+    await device.submit(Brightness(40))
+    await hass.async_block_till_done()
+
+    sent = [data[:2].hex() for data in lamp.written[before:]]
+    assert sent.index("3304") < sent.index("aaa5")  # recovery runs after the call, not between its commands

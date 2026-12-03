@@ -112,7 +112,10 @@ class Commands:
             await self.read([Query(read) for read in self.identity.missing])
             yield new
             if new and (self._recovery is None or self._recovery.done()):
-                self._recovery = self.link.hass.async_create_task(self._recover_after(), "govee state recovery")
+                # Not started eagerly: the call's next command takes the free lock first, so recovery follows the call.
+                self._recovery = self.link.hass.async_create_task(
+                    self._recover_after(), "govee state recovery", eager_start=False
+                )
 
     async def _recover_after(self) -> None:
         """Queued behind the lock, so waiting commands go first; a link closed meanwhile is not reopened for it."""
