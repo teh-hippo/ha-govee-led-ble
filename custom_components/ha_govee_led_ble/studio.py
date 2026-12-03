@@ -79,6 +79,7 @@ class Session:
     sequence: int = 0
     revision: int = 0
     status: dict[str, Any] | None = None
+    closed: bool = False  # cancelled or superseded: queued work that has not started never runs
     task: asyncio.Task[None] | None = None
     listeners: set[Callable[[dict[str, Any]], None]] = field(default_factory=set)
 
@@ -349,7 +350,7 @@ class Studio:
     ) -> None:
         if previous is not None:
             await asyncio.gather(previous, return_exceptions=True)  # one Live write at a time, in order
-        if session.sequence != sequence:
+        if session.closed or session.sequence != sequence:
             return
         coordinator = entry.runtime_data
         state = coordinator.device.state
@@ -373,7 +374,7 @@ class Studio:
     async def cancel(self, session: Session) -> dict[str, Any]:
         """Stop future Live work, wait for the active write, then restore the original appearance."""
         self.sessions.pop(session.id, None)
-        session.sequence = 1 << 62  # queued work that has not started never runs
+        session.closed = True
         if session.task is not None:
             await asyncio.gather(session.task, return_exceptions=True)
         outcome: dict[str, Any] = {"config_entry_id": session.entry_id, "error_code": None, "error_message": None}
@@ -395,7 +396,7 @@ class Studio:
         """A committed Apply takes ownership: Live sessions on the light stop without restoring."""
         for session in [s for s in self.sessions.values() if s.entry_id == entry_id]:
             self.sessions.pop(session.id, None)
-            session.sequence = 1 << 62
+            session.closed = True
             if session.task is not None:
                 await asyncio.gather(session.task, return_exceptions=True)
             kind = session.status["content_kind"] if session.status else "unknown"
@@ -409,7 +410,7 @@ class Studio:
             "session_id": session.id,
             "config_entry_id": session.entry_id,
             "revision": session.revision,
-            "sequence": min(session.sequence, 2**53 - 1),
+            "sequence": session.sequence,
             "phase": phase,
             "content_kind": kind,
             "confidence": "activation_match" if phase == "confirmed" else "unknown",
