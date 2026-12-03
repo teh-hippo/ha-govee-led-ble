@@ -14,8 +14,8 @@ Inputs: [compatibility contract](compatibility-contract.md), [issue acceptance c
 5. State is optimistic but marked unconfirmed until the evidence the mapping declares for that capability confirms it
    (§4). Nothing is ever confirmed by a timer. Write pacing that the hardware needs (`packet_write_delay`, reply pacing,
    paced uploads) is a protocol fact and stays, declared per partition.
-6. Hold the BLE connection by default for new entries. Existing entries with no `connection_mode` keep meaning release
-   (contract §1.3). The option is offered on every model. *Pending maintainer confirmation, see §9.*
+6. Release stays the default connection mode for now (maintainer, 2026-12-03); switching the default to hold is a later,
+   separate change. The option is offered on every model.
 7. Users see no change: config entries, unique_ids, effect names, storage and the Studio panel path all carry over (contract).
 
 ## 2. Layers
@@ -149,15 +149,10 @@ Not tested: Kaitai output itself, HA internals, one test per device, one test pe
 
 ## 9. Open questions and known tensions
 
-- **Decision for the maintainer: hold by default.** Today an absent `connection_mode` means release (contract §1.3,
-  `__init__.py:305`), and the option is only offered for state-readable models. Flipping existing entries to hold
-  silently changes behaviour and can use up the 3 slots an ESPHome proxy has by default (survey §5). The proposal is:
-  new entries get hold written explicitly, existing entries are unchanged, and the option is shown on every model.
-- **Decision for the maintainer: bytes for unowned models after the audit.** The maintainer's rule is that Kaitai owns
-  bytes and byte snapshots are temporary. The red-team's counter-argument: for the 45 SKUs nobody here owns, the
-  baseline is the only guard on the mapping glue (CONTRIBUTING:302, :308). The proposal is to delete the
-  builder-output snapshots as planned and keep the evidence replays (§7). Those test real captured frames rather than
-  our own output, so they don't amount to testing Kaitai.
+- **Decided: unowned models (maintainer, 2026-12-03).** During migration, every model must match the byte baseline. Each
+  mismatch is traced through old and new code and resolved as either a new-code mistake or a deliberate fix of an
+  old bug. At the audit gate, `govee-audit` checks each model against the evidence. After that, the baseline is deleted
+  and the owner evidence replays (§7) stay as the permanent guard.
 - **Proxy slots under hold:** setup should warn and diagnostics should show slot use.
 - **Keep-alive while held** (`coordinator.py:5885`): check whether it is a protocol need or a workaround before carrying it over.
 - **Polling while held:** none. Notifications push state; re-query only on reconnect. In release mode, poll only when
