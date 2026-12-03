@@ -66,6 +66,7 @@ async def async_update_panel(hass: HomeAssistant, *, studio: bool, excluding: st
     if not data.get(_REGISTERED):
         await hass.http.async_register_static_paths([StaticPathConfig(STATIC_URL, str(_STATIC), cache_headers=False)])
         data[_REGISTERED] = True
+    module_url = await hass.async_add_executor_job(_module_url) if studio else _FALLBACK
     frontend.async_register_built_in_panel(
         hass,
         component_name="custom",
@@ -77,7 +78,7 @@ async def async_update_panel(hass: HomeAssistant, *, studio: bool, excluding: st
             "configuration_path": f"/config/integrations/integration/{DOMAIN}",
             "_panel_custom": {
                 "name": "ha-govee-led-ble-editor",
-                "module_url": _module_url() if studio else _FALLBACK,
+                "module_url": module_url,
                 "embed_iframe": False,
                 "trust_external": False,
             },

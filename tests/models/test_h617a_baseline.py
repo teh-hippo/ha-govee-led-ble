@@ -30,7 +30,9 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 
 BASELINE = json.loads((Path(__file__).parents[2] / "tools/rebuild_baseline/baseline.json").read_text())["full"]["H617A"]
 FAMILIES = ("power.", "brightness.", "rgb.", "color_temp.", "segment.", "query.", "scene.", "music.", "effect.")
-TEMPLATES = {template["id"]: template["content"] for template in studio("h617a")["catalogue"]["templates"]}
+_STUDIO = studio("h617a")
+assert _STUDIO is not None
+TEMPLATES = {template["id"]: template["content"] for template in _STUDIO["catalogue"]["templates"]}
 REVISIONS = {"unidentified": "pending", "fw1.5": "legacy", "fw1.6-hw1.0.2": "hw102", "fw1.6-hw1.0.3": "modern"}
 
 RED, GREEN, BLUE = (255, 0, 0), (0, 255, 0), (0, 0, 255)

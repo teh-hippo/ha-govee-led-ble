@@ -37,7 +37,7 @@ MIGRATED_AT = "2026-12-01T00:00:00+00:00"
 
 class _Clock(datetime):
     @classmethod
-    def now(cls, tz: Any = None) -> datetime:  # noqa: ARG003
+    def now(cls, tz: Any = None) -> datetime:  # type: ignore[override]  # noqa: ARG003
         return datetime.fromisoformat(MIGRATED_AT)
 
 
