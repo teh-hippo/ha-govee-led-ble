@@ -315,8 +315,7 @@ class Studio:
                 "item_version": record["item_version"],
             },
         }
-        document = self.docs[DEVICE_CACHE]
-        await document.save({**document.data, "devices": {**document.data["devices"], entry.entry_id: observed}})
+        await self.docs[DEVICE_CACHE].update(lambda d: {**d, "devices": {**d["devices"], entry.entry_id: observed}})
         self._changed(entry.entry_id)
 
     # --- Live -------------------------------------------------------------------------------------
@@ -449,10 +448,10 @@ class Studio:
     async def forget_entry(self, entry_id: str) -> None:
         """A removed config entry takes its per-device records with it."""
         for key in (DEVICE_CACHE, SCENE_DEFAULTS, TEMPLATE_DEFAULTS, WORKSPACES):
-            document = self.docs[key]
-            if entry_id in document.data["devices"]:
-                devices = {k: v for k, v in document.data["devices"].items() if k != entry_id}
-                await document.save({**document.data, "devices": devices})
+            if entry_id in self.docs[key].data["devices"]:
+                await self.docs[key].update(
+                    lambda d: {**d, "devices": {k: v for k, v in d["devices"].items() if k != entry_id}}
+                )
 
 
 class SessionError(Exception):

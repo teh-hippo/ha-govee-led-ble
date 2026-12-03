@@ -209,9 +209,13 @@ class Document:
         if not isinstance(self.data, dict) or not all(isinstance(self.data.get(key), dict) for key in shape):
             raise StorageError(f"{self.store.key} is malformed")
 
-    async def save(self, data: Doc) -> None:
-        await self.store.async_save(data)
-        self.data = data
+    async def update(self, change: Callable[[Doc], Doc]) -> Doc:
+        """Apply `change` to the latest document and save it; concurrent writers queue, so none is lost."""
+        async with self.lock:
+            data = change(self.data)
+            await self.store.async_save(data)
+            self.data = data
+            return data
 
 
 class Library:
@@ -253,20 +257,24 @@ class Library:
         return item
 
     async def put(self, item: Item, *, new: bool) -> None:
-        async with self.document.lock:
-            current = self.document.data
-            if new and (item.id in current["items"] or len(current["items"]) >= MAX_LIBRARY_ITEMS):
+        def change(items: dict[str, Any]) -> dict[str, Any]:
+            if new and (item.id in items or len(items) >= MAX_LIBRARY_ITEMS):
                 raise LimitError(f"effect library must not exceed {MAX_LIBRARY_ITEMS} items")
-            await self._commit({**current["items"], item.id: item.to_dict()})
+            return {**items, item.id: item.to_dict()}
+
+        await self._commit(change)
 
     async def delete(self, item_id: str) -> None:
-        async with self.document.lock:
-            await self._commit({k: v for k, v in self.document.data["items"].items() if k != item_id})
+        await self._commit(lambda items: {k: v for k, v in items.items() if k != item_id})
 
-    async def _commit(self, items: dict[str, Any]) -> None:
-        if self.generation >= MAX_REVISION:
-            raise LimitError("effect library generation is exhausted")
-        await self.document.save({"items": items, "generation": self.generation + 1})
+    async def _commit(self, change: Callable[[dict[str, Any]], dict[str, Any]]) -> None:
+        def apply(data: Doc) -> Doc:
+            generation = int(data.get("generation", 0))
+            if generation >= MAX_REVISION:
+                raise LimitError("effect library generation is exhausted")
+            return {"items": change(data["items"]), "generation": generation + 1}
+
+        await self.document.update(apply)
         for listener in tuple(self.listeners):
             listener()
 
@@ -279,26 +287,28 @@ class Deployments:
         self.listeners: set[Callable[[dict[str, Any]], None]] = set()
 
     async def settle_interrupted(self) -> None:
-        data = self.document.data
         changed = {}
-        for key, record in data["records"].items():
+        for key, record in self.document.data["records"].items():
             if record.get("phase") == "compiling":
                 changed[key] = {**record, "phase": "failed", "error_code": "home_assistant_restarted_before_write"}
             elif record.get("phase") in IN_FLIGHT:
                 changed[key] = {**record, "phase": "uncertain", "error_code": "home_assistant_restarted"}
         if changed:
-            await self.document.save({"version": data["version"] + 1, "records": {**data["records"], **changed}})
+            await self.document.update(lambda d: {"version": d["version"] + 1, "records": {**d["records"], **changed}})
 
     def records(self) -> list[dict[str, Any]]:
         return list(self.document.data["records"].values())
 
     async def write(self, record: dict[str, Any]) -> None:
-        data = self.document.data
-        records = {**data["records"], record["operation_id"]: record}
-        if len(records) > MAX_DEPLOYMENT_RECORDS:  # history beyond the newest records is diagnostic only
-            for key in sorted(records, key=lambda k: records[k]["updated_at"])[: len(records) - MAX_DEPLOYMENT_RECORDS]:
-                del records[key]
-        await self.document.save({"version": data["version"] + 1, "records": records})
+        def change(data: Doc) -> Doc:
+            records = {**data["records"], record["operation_id"]: record}
+            if len(records) > MAX_DEPLOYMENT_RECORDS:  # history beyond the newest records is diagnostic only
+                oldest = sorted(records, key=lambda k: records[k]["updated_at"])
+                for key in oldest[: len(records) - MAX_DEPLOYMENT_RECORDS]:
+                    del records[key]
+            return {"version": data["version"] + 1, "records": records}
+
+        await self.document.update(change)
         for listener in tuple(self.listeners):
             listener(record)
 
