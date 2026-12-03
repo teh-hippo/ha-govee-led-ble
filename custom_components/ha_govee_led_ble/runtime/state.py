@@ -55,7 +55,10 @@ class DeviceState:
 
     def observe(self, values: Mapping[FieldKey, object]) -> None:
         for key, value in values.items():
-            self.field(key).observed = value
+            item = self.field(key)
+            item.observed = value
+            if not item.confirmed and self.matches(key, item.requested, value):
+                item.confirmed = True  # any later reply carrying the requested value is its evidence
         # Segment pages show the static appearance in static mode, or always where the palette is retained.
         mode = self.field("mode").observed
         segments = self.retained_palette or (isinstance(mode, tuple) and mode[0] == "static")
@@ -63,6 +66,12 @@ class DeviceState:
             if key in ("power", "brightness") or segments and isinstance(key, tuple):
                 if not self.matches(key, self._baseline.get(key), value):  # keep Kelvin intent its rendering confirms
                     self._baseline[key] = value
+
+    def settle(self) -> None:
+        """After a routine refresh, an unconfirmed request the device contradicts gives way to the device."""
+        for item in self.fields.values():
+            if not item.confirmed and item.observed is not None:
+                item.requested, item.confirmed = None, True
 
     def delivered(self, values: Mapping[FieldKey, object]) -> None:
         """A delivered and acknowledged static write becomes the baseline, keeping Kelvin intent as Kelvin."""

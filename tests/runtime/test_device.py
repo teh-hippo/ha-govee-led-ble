@@ -77,7 +77,8 @@ async def test_confirmation_needs_matching_readback(device, lamp, intent, key, r
     if not applied:
         assert item.observed not in (None, requested)
         await device.refresh()
-        assert not device.state.field(key).confirmed
+        item = device.state.field(key)
+        assert (item.requested, item.confirmed) == (None, True)  # a routine read the device contradicts wins
 
 
 async def test_ack_and_colour_mode_echo_do_not_confirm_segment_kelvin(device, lamp) -> None:
@@ -85,10 +86,12 @@ async def test_ack_and_colour_mode_echo_do_not_confirm_segment_kelvin(device, la
     lamp.ignore_writes = True  # acknowledges, and the colour-mode reply echoes the Kelvin
 
     await device.submit(SegmentColourTemp((1,), 3000))
+    assert not device.state.field(("colour", 1)).confirmed
     await device.refresh()
 
     assert device.state.field("mode").observed == ("static", 3000)
-    assert not device.state.field(("colour", 1)).confirmed
+    item = device.state.field(("colour", 1))
+    assert item.requested is None  # never confirmed by the echo; the pages contradicted it, so the device wins
 
 
 async def test_latest_request_wins(device, lamp) -> None:
@@ -142,3 +145,26 @@ async def test_every_failure_closes_the_client(device, lamp, where, error) -> No
     assert client.cache_cleared == ("DoesNotExist" in str(error))
     assert device.state.field("power").requested is None  # nothing was delivered
     assert device.state.baseline is None
+
+
+async def test_later_reply_confirms_a_request_whose_evidence_was_lost(device, lamp) -> None:
+    await device.refresh()
+    lamp.drop = {0x04: 2}  # the lamp applies the write, but both evidence reads go missing
+
+    await device.submit(Brightness(40))
+    assert not device.state.field("brightness").confirmed
+
+    await device.refresh()
+    item = device.state.field("brightness")
+    assert (item.requested, item.confirmed) == (40, True)
+
+
+async def test_idle_release_spares_a_session_that_started_meanwhile(device, lamp) -> None:
+    await device.refresh()
+    device.link._cancel_release()  # stand in for the idle timer firing just before a command takes the link
+    device.link._idle(None)
+
+    await device.submit(Brightness(40))
+
+    assert device.link.connected
+    assert device.state.field("brightness").confirmed

@@ -1,7 +1,8 @@
-"""A thin coordinator: entities subscribe to it; the device pushes changes, nothing polls."""
+"""A thin coordinator: entities subscribe to it; replies push changes and a routine poll sees outside changes."""
 
 import logging
 from collections.abc import Mapping
+from datetime import timedelta
 from typing import Any
 
 from bleak.exc import BleakError
@@ -21,7 +22,14 @@ _LOGGER = logging.getLogger(__name__)
 
 class GoveeCoordinator(DataUpdateCoordinator[None]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, model: Model) -> None:
-        super().__init__(hass, _LOGGER, config_entry=entry, name=model.sku, always_update=True)
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=model.sku,
+            always_update=True,
+            update_interval=timedelta(seconds=30) if model.status.reads else None,  # as master
+        )
         assert entry.unique_id is not None
         self.address = entry.unique_id
         self.model = model
@@ -45,7 +53,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         entry.async_on_unload(bluetooth.async_track_unavailable(hass, self._gone, self.address, connectable=True))
 
     async def _async_update_data(self) -> None:
-        """Only the first refresh and explicit refreshes read the device; replies arrive as pushes."""
+        """Read the device: at setup, on each poll and on explicit refresh."""
         try:
             await self.device.refresh()
         except (BleakError, TimeoutError) as err:

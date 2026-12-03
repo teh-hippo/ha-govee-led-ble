@@ -64,6 +64,7 @@ class Commands:
     async def refresh(self) -> None:
         async with self._lock, self.link.session():
             await self.recover()
+        self.state.settle()
 
     async def recover(self) -> None:
         """After a (re)subscription: re-query identity and state. Nothing is inferred."""
