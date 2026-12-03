@@ -2,8 +2,8 @@
 
 ## Canonical contributor guidance
 
-Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before planning or implementing changes.
-It owns architecture, test design, acceptance and contributor-facing policy.
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md) in full at the start of every task, before planning, investigating or implementing changes.
+It owns architecture, test design, acceptance and contributor-facing policy, and takes precedence over this file where they differ.
 Use the named Govee skills for their operational workflows; they do not authorise publication by default.
 Record contributor-wide lessons there and agent-only lessons here.
 
