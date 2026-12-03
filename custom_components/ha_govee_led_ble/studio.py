@@ -17,6 +17,7 @@ from bleak.exc import BleakError
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import UnsupportedStorageVersionError
+from homeassistant.util.hass_dict import HassKey
 
 from .const import CONF_SHOW_EXPERIMENTAL_FEEDBACK, DOMAIN, EFFECT_CATEGORIES, EFFECT_OFF
 from .effect_names import entries, normalise
@@ -42,7 +43,7 @@ from .studio_store import (
 )
 
 _LOGGER = logging.getLogger(__name__)
-DATA_KEY = "studio"
+DATA_KEY: HassKey[Studio] = HassKey(f"{DOMAIN}_studio")
 EDITOR_EXTENSION_KEY = f"{DOMAIN}.editor"
 DEVICE_FIELDS = (
     *("catalogue", "custom_effects", "physical_ic_capacity", "physical_ic_count", "profiles", "readback"),
@@ -56,7 +57,7 @@ def now() -> str:
 
 
 def get_studio(hass: HomeAssistant) -> Studio | None:
-    studio: Studio | None = hass.data.get(DOMAIN, {}).get(DATA_KEY)
+    studio = hass.data.get(DATA_KEY)
     return studio
 
 
@@ -551,7 +552,7 @@ async def async_setup_studio(hass: HomeAssistant) -> Studio | None:
     except (StorageError, OSError, UnsupportedStorageVersionError) as err:
         _LOGGER.exception("Effect Studio storage is unavailable (%s); lights keep working", type(err).__name__)
         return None
-    hass.data.setdefault(DOMAIN, {})[DATA_KEY] = studio
+    hass.data[DATA_KEY] = studio
     return studio
 
 

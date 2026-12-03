@@ -6,6 +6,7 @@ from pathlib import Path
 from homeassistant.components import frontend
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
+from homeassistant.util.hass_dict import HassKey
 
 from .const import CONF_MODEL, CONF_REGISTER_EFFECT_STUDIO, DOMAIN
 from .effect_contracts import EDITOR_API_VERSION, EDITOR_ASSET_VERSION, EFFECT_COMPILER_VERSION, EFFECT_SCHEMA_VERSION
@@ -16,7 +17,7 @@ PANEL_PATH = "ha-govee-led-ble"
 STATIC_URL = f"/{DOMAIN}_static"
 _STATIC = Path(__file__).parent / "frontend"
 _FALLBACK = f"{STATIC_URL}/editor.js"
-_REGISTERED = "editor_static_registered"
+_REGISTERED: HassKey[bool] = HassKey(f"{DOMAIN}_editor_static_registered")
 
 
 def editor_url(config_entry_id: str) -> str:
@@ -62,10 +63,9 @@ async def async_update_panel(hass: HomeAssistant, *, studio: bool, excluding: st
     if not studio_visible(hass, excluding):
         frontend.async_remove_panel(hass, PANEL_PATH, warn_if_unknown=False)
         return
-    data = hass.data.setdefault(DOMAIN, {})
-    if not data.get(_REGISTERED):
+    if not hass.data.get(_REGISTERED):
         await hass.http.async_register_static_paths([StaticPathConfig(STATIC_URL, str(_STATIC), cache_headers=False)])
-        data[_REGISTERED] = True
+        hass.data[_REGISTERED] = True
     module_url = await hass.async_add_executor_job(_module_url) if studio else _FALLBACK
     frontend.async_register_built_in_panel(
         hass,

@@ -111,7 +111,7 @@ async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry)
         for r in rows
     ] == [(ENTITY, "light", "aabbccddeeff", None, None, None, None)]
     device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
-    assert device is not None and not device.connections
+    assert device is not None and device.connections == {("bluetooth", ADDRESS)}
     assert (device.name, device.manufacturer, device.model, device.model_id) == (
         "Govee H617A",
         "Govee",

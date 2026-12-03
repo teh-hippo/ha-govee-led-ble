@@ -85,12 +85,12 @@ Test idea: golden entries v1 (`experimental` option, model only in the title "Go
 
 ### 2.1 Device registry
 
-`coordinator.py:429-442`: `identifiers={("ha_govee_led_ble", <unique_id upper-case with colons>)}`. There are deliberately **no `connections`** (MAC is treated as PII).
+`coordinator.py:429-442`: `identifiers={("ha_govee_led_ble", <unique_id upper-case with colons>)}`. Master registers no `connections`; the rebuild adds `{("bluetooth", <address>)}` (8.0 decision: the address is already the identifier, and the connection links the device into HA's Bluetooth views).
 Other fields: `name="Govee {model}"`, `manufacturer="Govee"`, `model="{model}"` or `"{model} (Experimental)"`, `model_id=model`, `sw_version`/`hw_version` from device reads, and `configuration_url="homeassistant://ha-govee-led-ble/editor/{entry_id}"` when Studio is registered and supported (`editor.py:64-66`, `__init__.py:302-304`).
 
 | Item | Contract |
 | --- | --- |
-| identifiers tuple | **Keep.** Changing it orphans the device and breaks device-trigger automations and area assignments. Adding `connections` would merge with other BLE integrations' devices, so leave it out. |
+| identifiers tuple | **Keep.** Changing it orphans the device and breaks device-trigger automations and area assignments. Adding the Bluetooth `connections` entry keeps the identifier, so nothing is orphaned. |
 | name | Keep for new devices. User renames live in `name_by_user` and are untouched. |
 | model, model_id, sw/hw, configuration_url | Free in format, but keep the editor deep-link path (see §6.3). |
 
