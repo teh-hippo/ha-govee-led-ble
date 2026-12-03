@@ -3,14 +3,14 @@ meta:
   title: Govee H617A BLE protocol
   endian: le
   imports:
-    - ../_blocks/standard_commands
-    - ../_blocks/standard_queries
-    - ../_blocks/standard_status
-    - ../_blocks/selectors
-    - ../_blocks/segment_page
-    - ../_blocks/command_ack
-    - ../_blocks/upload
-    - ../_blocks/effect_bodies
+    - ../../protocol/blocks/standard_commands
+    - ../../protocol/blocks/standard_queries
+    - ../../protocol/blocks/standard_status
+    - ../../protocol/blocks/selectors
+    - ../../protocol/blocks/segment_page
+    - ../../protocol/blocks/command_ack
+    - ../../protocol/blocks/upload
+    - ../../protocol/blocks/effect_bodies
 doc: |
   Everything H617A sends and receives. Every frame is 20 bytes and ends with the
   XOR of bytes 0 through 18. `write` is every frame we may send; outgoing frames

@@ -73,11 +73,11 @@ Profiles own product facts, Kaitai owns wire structure, and shared runtime opera
   Advertised defaults must compile within it.
   Qualify each authoring workflow independently; template identity survives readiness changes and reload.
   Represent unknown, unsupported and explicitly disabled separately.
-- `tools/ble/kaitai/**/*.ksy` owns BLE wire structure and protocol documentation.
-  `speculative/` holds hypotheses; other schemas require evidence.
+- Kaitai owns BLE wire structure and protocol documentation: shared blocks in `protocol/blocks/`, each SKU's schema in `models/<sku>/<sku>.ksy`.
+  A model's evidence lives on the model (`experimental`, `confirmation_issue`), never in a folder name; uncertain bytes stay opaque.
   Generate runtime outputs and preserve unknown fields as opaque data.
   Apply evidenced compatibility policy over generated shapes; required encryption takes precedence.
-- Before registering a new profile, run `uv run python tools/ble/refresh_scene_catalogues.py <SKU>`.
+- A model's scene catalogue is `models/<sku>/scenes.json`.
   Model plans and findings live in their issue or PR.
 
 ### Evidence-led model work
@@ -289,7 +289,7 @@ Semantic-release commits use the lightweight path only after exact version-only 
 - Keep mutable storage test-local.
   The gate owns its browser server, exact build, OS-assigned port and readiness check.
   Virtual event-loop clocks belong only around simulated transport.
-- When an imported editor module contract changes, invalidate asset generation in both `effect_contracts.py` and `frontend/src/contracts.ts`.
+- When an imported editor module contract changes, invalidate asset generation in both `studio/contracts.py` and `frontend/src/contracts.ts`.
 - Log handled failures by operation, model and classification while preserving browser feedback.
   Use trusted reasons or exception types and source locations; keep request bodies and identifiers private.
 

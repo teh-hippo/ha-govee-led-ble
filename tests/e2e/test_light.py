@@ -10,7 +10,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
-from custom_components.ha_govee_led_ble.advertisement import parse_govee_advertisement
+from custom_components.ha_govee_led_ble.protocol.advertisement import parse_govee_advertisement
 from custom_components.ha_govee_led_ble.protocol.converters import KelvinTable
 from tests.fake_lamp import ADDRESS, NAME
 

@@ -2,9 +2,9 @@
 
 from collections.abc import Mapping
 
-from ..advertisement import parse_govee_advertisement
-from ..firmware_version import FirmwareVersion
+from ..models.firmware_version import FirmwareVersion
 from ..models.vocab import Model, Read, Revision, revision_for
+from ..protocol.advertisement import parse_govee_advertisement
 
 
 class Identity:

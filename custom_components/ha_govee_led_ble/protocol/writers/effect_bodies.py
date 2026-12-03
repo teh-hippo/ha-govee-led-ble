@@ -4,10 +4,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ...protocol_imports import load_generated_class
-from ...transport import fragment_a3
+from .. import load_generated_class
 from ..converters import Rgb
 from ..frame import serialize
+from ..transport import fragment_a3
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
 SharedValues = load_generated_class("shared_values", "SharedValues")

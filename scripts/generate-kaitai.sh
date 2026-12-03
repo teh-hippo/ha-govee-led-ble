@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 mode="${1:-runtime}"
-kaitai="custom_components/ha_govee_led_ble/models"
+kaitai="custom_components/ha_govee_led_ble"
 compiler_version="$(<.kaitai-version)"
 roots_file="scripts/kaitai-runtime-roots.txt"
 outputs_file="scripts/kaitai-runtime-outputs.txt"
@@ -34,11 +34,11 @@ fi
 
 case "$mode" in
   runtime)
-    output="${2:-custom_components/ha_govee_led_ble/generated_protocol}"
+    output="${2:-custom_components/ha_govee_led_ble/protocol/generated}"
     mapfile -t specs < <(sed -e '/^[[:space:]]*$/d' -e '/^[[:space:]]*#/d' "$roots_file")
     package_args=(
       --python-package
-      custom_components.ha_govee_led_ble.generated_protocol
+      custom_components.ha_govee_led_ble.protocol.generated
     )
     ;;
   all)
@@ -80,7 +80,7 @@ from pathlib import Path
 source = Path(sys.argv[1])
 stage = Path(sys.argv[2])
 expected = sys.argv[3:]
-package = "custom_components.ha_govee_led_ble.generated_protocol"
+package = "custom_components.ha_govee_led_ble.protocol.generated"
 modules = {path.stem for path in source.glob("*.py")}
 
 for filename in expected:

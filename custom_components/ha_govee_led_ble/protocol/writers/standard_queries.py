@@ -1,6 +1,6 @@
 """Writer for the standard "aa" status-query frame."""
 
-from ...protocol_imports import load_generated_class
+from .. import load_generated_class
 from ..frame import child, serialize_frame
 
 Query = load_generated_class("standard_queries", "StandardQueries")

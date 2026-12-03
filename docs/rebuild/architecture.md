@@ -24,28 +24,31 @@ Imports only point downward. This is enforced by an import-linter check once the
 
 | Layer | Package | Owns | Must not know |
 |---|---|---|---|
-| HA | integration root (`light.py`, `select.py`, …, `config_flow.py`, `__init__.py`) | Entities, services, config flow, diagnostics, Studio WebSocket/storage | Bytes, SKUs |
+| HA | integration root (`light.py`, `select.py`, …, `config_flow.py`, `__init__.py`) and `studio/` | Entities, services, config flow, diagnostics; Studio sessions, storage, WebSocket, panel and editor contracts | Bytes, SKUs |
 | Runtime | `runtime/` | Connection, identity, device state, command execution, status decoding | HA entity classes, SKU literals (it receives a resolved model object) |
 | Effects | `effects/` | Effect model, compiler to bodies; reads catalogues from Models | HA, connection |
-| Models | `models/<sku>/`, `models/_blocks/` | Per-SKU schema, revisions, mapping, catalogues (incl. catalogue alias fields); shared Kaitai blocks | Runtime state |
-| Protocol | `generated_protocol/` (build output) + `protocol/` glue | Kaitai-generated readers/writers, `frame20` (header, XOR) | Everything above |
+| Models | `models/<sku>/` + `models/` vocabulary | Per-SKU schema, revisions, mapping, scene and Studio catalogues (a revision may name another model's folder for its scenes) | Runtime state |
+| Protocol | `protocol/`: `blocks/` (shared Kaitai), `writers/`, `generated/` (build output), framing, encryption, advertisements | Bytes on the wire | Everything above |
 
 HA requires platform modules at the integration root, so the HA layer stays there rather than in a sub-package.
 
 ## 3. A model on disk
 
 ```
+protocol/blocks/               # shared Kaitai, neutral names (never a SKU name), each with a writer in protocol/writers/
+  standard_commands.ksy  standard_queries.ksy  standard_status.ksy  segment_page.ksy  upload.ksy  encryption.ksy  …
 models/
-  _blocks/                     # shared Kaitai, neutral names (never a SKU name)
-    frame20.ksy  status_core.ksy  segment_page.ksy  upload_a3.ksy  effect_layer.ksy
-    music_selector.ksy  register_bulk.ksy  wire_whole_rgb.ksy  wire_dreamcolor.ksy  display.ksy  …
   h617a/
-    h617a.ksy                  # imports blocks; declares this SKU's divergent bodies and enums
-    model.<fmt>                # product facts + revisions + capability mapping (format decided by spike, §5)
-    scenes.json                # catalogue (moved, format unchanged)
-    music.json                 # music codebook, from today's music_semantics.py tables
+    h617a.ksy                  # imports ../../protocol/blocks; declares this SKU's divergent bodies and enums
+    __init__.py                # product facts + revisions + capability mapping (typed Python, §5)
+    scenes.json                # scene catalogue (format unchanged from master's scene_catalogues/<SKU>.json)
+    studio.json                # Effect Studio facts
     quirks.py                  # optional, rare; a reviewer must justify it
 ```
+
+Master's schemas (`tools/ble/kaitai/`, including `speculative/`) and scene catalogues are not carried in the rebuild:
+each model takes its own from master when it migrates. Evidence lives on the model (`experimental`,
+`confirmation_issue`), not in a folder name.
 
 - **Revisions are the unit of protocol selection** (survey §4). A model declares ordered partitions that match on
   `{protocol ID, fw range, hw range, subordinate fw (0x20/0x21), encryption mode, original controller, configured identity}`.
@@ -168,8 +171,8 @@ Not tested: Kaitai output itself, HA internals, one test per device, one test pe
 - **Keep-alive while held** (`coordinator.py:5885`): check whether it is a protocol need or a workaround before carrying it over.
 - **Polling while held:** none. Notifications push state; re-query only on reconnect. In release mode, poll only when
   needed (`ActiveBluetoothDataUpdateCoordinator` style), not every 30 s.
-- **Evidence marker:** `speculative/` no longer means anything (196 of 221 schemas, mostly Supported). Replace it with a
-  per-model evidence field and retire the directory.
+- **Evidence marker:** done. `speculative/` stopped meaning anything (196 of 221 schemas, mostly Supported); the
+  directory is gone from the rebuild and evidence is per model (`experimental`, `confirmation_issue`).
 - **Model inference from title and advertised-model auto-switch** (contract §1.5) are kept for compatibility, but
   isolated in the config-entry setup path.
 - **DreamView** writes into other config entries and HA's private store (contract §5). Keep the behaviour, but find a

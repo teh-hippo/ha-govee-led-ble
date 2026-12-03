@@ -58,7 +58,7 @@ async def _ws(hass: Any, client: Any, command: str, **fields: Any) -> Any:
 async def test_every_stored_version_loads(hass, hass_storage, setup_entry, hass_ws_client, case: str) -> None:
     key = _seed(hass_storage, case)
     stored = copy.deepcopy(hass_storage[key])
-    with patch("custom_components.ha_govee_led_ble.studio_store.datetime", _Clock):
+    with patch("custom_components.ha_govee_led_ble.studio.store.datetime", _Clock):
         await setup_entry()
 
     studio = get_studio(hass)

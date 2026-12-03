@@ -8,7 +8,7 @@ from kaitaistruct import KaitaiStructError
 
 from ..models.vocab import Model
 from ..protocol.frame import FRAME_SIZE, schema_root
-from ..transport import A3_PREFIX, reassemble_a3, xor_checksum
+from ..protocol.transport import A3_PREFIX, reassemble_a3, xor_checksum
 
 type FieldKey = str | tuple[str, int]  # "power", "brightness", "mode", ("colour", n), ("level", n); n is 1-based
 type ReplyKey = tuple[Any, ...]

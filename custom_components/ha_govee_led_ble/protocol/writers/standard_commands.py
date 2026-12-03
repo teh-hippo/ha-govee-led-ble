@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from ...protocol_imports import load_generated_class
+from .. import load_generated_class
 from ..converters import Rgb
 from ..frame import child, serialize_frame
 

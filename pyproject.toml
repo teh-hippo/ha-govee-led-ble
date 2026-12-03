@@ -33,7 +33,7 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 branch = true
-omit = ["custom_components/ha_govee_led_ble/generated_protocol/*"]
+omit = ["custom_components/ha_govee_led_ble/protocol/generated/*"]
 
 [tool.mypy]
 python_version = "3.15"

@@ -7,7 +7,7 @@ from importlib.abc import MetaPathFinder
 from pathlib import Path
 from typing import Any
 
-_LOCAL_MIRROR_PREFIX = "custom_components.ha_govee_led_ble.generated_protocol"
+_LOCAL_MIRROR_PREFIX = "custom_components.ha_govee_led_ble.protocol.generated"
 _CASES = (
     ("standard_commands", "StandardCommands", "33010100000000000000000000000000000000"),
     ("standard_queries", "StandardQueries", "aaa501"),

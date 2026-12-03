@@ -16,11 +16,6 @@ from custom_components.ha_govee_led_ble.effect_catalogue import (
     WORKSHOP_PROTOCOL_FIXTURES,
     custom_effect_catalogue_payload,
 )
-from custom_components.ha_govee_led_ble.effect_contracts import (
-    EFFECT_COMPILER_VERSION,
-    EditorApiInfo,
-    device_effect_capabilities,
-)
 from custom_components.ha_govee_led_ble.effect_deployments import (
     DeploymentPhase,
     DeploymentRecord,
@@ -61,6 +56,11 @@ from custom_components.ha_govee_led_ble.effect_websocket_payloads import (
 )
 from custom_components.ha_govee_led_ble.layered_scene_decoder import decode_workshop_effect
 from custom_components.ha_govee_led_ble.scenes import SCENE_ENTRIES
+from custom_components.ha_govee_led_ble.studio.contracts import (
+    EFFECT_COMPILER_VERSION,
+    EditorApiInfo,
+    device_effect_capabilities,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_PATH = REPO_ROOT / "frontend" / "tests" / "fixtures" / "backend-contracts.json"

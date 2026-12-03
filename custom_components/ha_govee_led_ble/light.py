@@ -31,7 +31,7 @@ from .runtime import intents
 from .runtime.intents import Intent
 from .runtime.status import FieldKey
 from .studio import DEVICE_FAILURES, get_studio, public_record, source
-from .studio_store import DEVICE_CACHE
+from .studio.store import DEVICE_CACHE
 
 PARALLEL_UPDATES = 0
 _UNCONFIRMED_NAMES = {"power": "is_on", "brightness": "brightness_pct", "mode": "color_mode"}

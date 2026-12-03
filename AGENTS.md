@@ -24,14 +24,14 @@ Use the narrowest existing pytest target while iterating; use the configured wor
 Use `npm --prefix frontend run dev` with the existing Vite fixtures for local editor iteration.
 Run `npm --prefix frontend run typecheck` and `npm --prefix frontend run test:unit` while editing.
 Run mobile WebKit browser tests through `make check`; Playwright owns its Vite server and port.
-When an imported backend contract changes, update `effect_contracts.py` and `frontend/src/contracts.ts`, then run `make fixtures`.
+When an imported backend contract changes, update `studio/contracts.py` and `frontend/src/contracts.ts`, then run `make fixtures`.
 
-## Protocol (`tools/ble/kaitai/**`, `custom_components/ha_govee_led_ble/generated_protocol/**`, `scripts/generate-kaitai.sh`)
+## Protocol (`custom_components/ha_govee_led_ble/protocol/**`, `custom_components/ha_govee_led_ble/models/*/*.ksy`, `scripts/generate-kaitai.sh`)
 
 Use the [protocol authority in CONTRIBUTING](CONTRIBUTING.md#capability-and-protocol-authority).
 Edit Kaitai sources, not generated Python; similar byte layouts alone do not establish equivalent behaviour.
 Run `make protocol` after `.ksy` changes and `make verify-protocol` to independently regenerate and compare all schemas.
-Place unsupported hypotheses only under `tools/ble/kaitai/speculative/` and preserve uncertain bytes without invented validation.
+Keep uncertain bytes opaque (`unknown_*`) without invented validation; a model's evidence lives on the model, not in a folder.
 
 ## Agent-specific reminders
 

@@ -9,7 +9,7 @@ from typing import Any
 
 from ..protocol.writers.effect_bodies import SpeedPage
 
-CATALOGUE_DIR = Path(__file__).parents[1] / "scene_catalogues"
+MODELS_DIR = Path(__file__).parent
 
 
 @dataclass(frozen=True)
@@ -40,15 +40,15 @@ def _pages(speed: dict[str, Any]) -> tuple[SpeedPage, ...]:
 
 @cache
 def raw_catalogue(catalogue: str) -> dict[str, Any]:
-    """A scene catalogue file as stored; read once (setup warms it in the executor)."""
-    data: dict[str, Any] = json.loads((CATALOGUE_DIR / f"{catalogue}.json").read_text(encoding="utf-8"))
+    """A model folder's scenes.json as stored; read once (setup warms it in the executor)."""
+    data: dict[str, Any] = json.loads((MODELS_DIR / catalogue / "scenes.json").read_text(encoding="utf-8"))
     return data
 
 
 @cache
 def scenes(catalogue: str) -> dict[str, Scene]:
     data = raw_catalogue(catalogue)
-    if data.get("schema_version") != 1 or data.get("sku") != catalogue:
+    if data.get("schema_version") != 1 or data.get("sku") != catalogue.upper():
         raise ValueError(f"invalid scene catalogue {catalogue}")
     out: dict[str, Scene] = {}
     for effect in data["effects"]:
@@ -73,5 +73,5 @@ def scenes(catalogue: str) -> dict[str, Scene]:
 @cache
 def studio(schema: str) -> dict[str, Any] | None:
     """A model's Effect Studio facts (models/<schema>/studio.json): catalogue, workflows and DIY selectors."""
-    path = Path(__file__).parent / schema / "studio.json"
+    path = MODELS_DIR / schema / "studio.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None

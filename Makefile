@@ -10,14 +10,14 @@ PYTEST_WORKERS ?= 4
 BUILD_DIR := .build
 DIST_DIR := dist
 INTEGRATION_DIR := custom_components/ha_govee_led_ble
-PROTOCOL_DIR := $(INTEGRATION_DIR)/generated_protocol
+PROTOCOL_DIR := $(INTEGRATION_DIR)/protocol/generated
 FRONTEND_OUTPUT_DIR := $(INTEGRATION_DIR)/frontend
 
 PROTOCOL_ROOTS_FILE := scripts/kaitai-runtime-roots.txt
 PROTOCOL_OUTPUTS_FILE := scripts/kaitai-runtime-outputs.txt
 PROTOCOL_OUTPUT_NAMES := $(shell sed -e '/^[[:space:]]*$$/d' -e '/^[[:space:]]*#/d' $(PROTOCOL_OUTPUTS_FILE))
 PROTOCOL_OUTPUTS := $(addprefix $(PROTOCOL_DIR)/,$(PROTOCOL_OUTPUT_NAMES))
-PROTOCOL_INPUTS := $(sort $(shell find $(INTEGRATION_DIR)/models -type f -name '*.ksy' -print)) scripts/generate-kaitai.sh $(PROTOCOL_ROOTS_FILE) $(PROTOCOL_OUTPUTS_FILE) .kaitai-version Makefile
+PROTOCOL_INPUTS := $(sort $(shell find $(INTEGRATION_DIR) -type f -name '*.ksy' -print)) scripts/generate-kaitai.sh $(PROTOCOL_ROOTS_FILE) $(PROTOCOL_OUTPUTS_FILE) .kaitai-version Makefile
 
 FRONTEND_MANIFEST := $(FRONTEND_OUTPUT_DIR)/manifest.json
 FRONTEND_BOOTSTRAP := $(FRONTEND_OUTPUT_DIR)/effect-studio-bootstrap.js
@@ -33,24 +33,13 @@ FRONTEND_CONTRACTS := \
 	frontend/src/contracts.ts \
 	tools/generate_frontend_contract_fixtures.py \
 	$(INTEGRATION_DIR)/const.py \
-	$(wildcard $(INTEGRATION_DIR)/effect_catalogue*.py) \
-	$(INTEGRATION_DIR)/effect_contracts.py \
-	$(INTEGRATION_DIR)/effect_deployments.py \
-	$(INTEGRATION_DIR)/effect_domain.py \
-	$(INTEGRATION_DIR)/effect_identity.py \
-	$(INTEGRATION_DIR)/effect_migration.py \
-	$(INTEGRATION_DIR)/effect_scene_defaults.py \
-	$(INTEGRATION_DIR)/effect_preview.py \
-	$(INTEGRATION_DIR)/effect_scenes.py \
-	$(INTEGRATION_DIR)/effect_storage.py \
-	$(INTEGRATION_DIR)/effect_websocket_payloads.py \
-	$(INTEGRATION_DIR)/scenes.py \
-	$(wildcard $(INTEGRATION_DIR)/scene_catalogues/*.json)
+	$(INTEGRATION_DIR)/studio/contracts.py \
+	$(wildcard $(INTEGRATION_DIR)/models/*/scenes.json)
 FRONTEND_INPUTS := $(sort $(FRONTEND_SOURCE) $(FRONTEND_CONFIG) $(FRONTEND_CONTRACTS) scripts/generate-frontend.sh .node-version Makefile)
 FRONTEND_FIXTURE := frontend/tests/fixtures/backend-contracts.json
 FRONTEND_FIXTURE_INPUTS := \
-	$(shell find $(INTEGRATION_DIR) -type f -name '*.py' ! -path '$(INTEGRATION_DIR)/generated_protocol/*' -print | LC_ALL=C sort) \
-	$(wildcard $(INTEGRATION_DIR)/scene_catalogues/*.json) \
+	$(shell find $(INTEGRATION_DIR) -type f -name '*.py' ! -path '$(INTEGRATION_DIR)/protocol/generated/*' -print | LC_ALL=C sort) \
+	$(wildcard $(INTEGRATION_DIR)/models/*/scenes.json) \
 	tools/generate_frontend_contract_fixtures.py \
 	$(wildcard pyproject.toml uv.lock) \
 	Makefile
@@ -157,7 +146,7 @@ check-static:
 	@test -s $(FRONTEND_FIXTURE)
 	$(NPM) --prefix frontend run typecheck
 	$(NPM) --prefix frontend run test:unit
-	uv run --no-sync vulture $(INTEGRATION_DIR) vulture_whitelist.py --min-confidence 60 --exclude "*/generated_protocol/*"
+	uv run --no-sync vulture $(INTEGRATION_DIR) vulture_whitelist.py --min-confidence 60 --exclude "*/protocol/generated/*"
 	uv run --no-sync mypy custom_components/ha_govee_led_ble tests
 
 check-tests:

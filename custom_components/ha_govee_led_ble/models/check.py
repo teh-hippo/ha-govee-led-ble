@@ -3,9 +3,9 @@
 import pkgutil
 from importlib import import_module
 
-from ..firmware_version import FirmwareVersion
 from ..protocol.frame import schema_root
 from .catalogue import scenes
+from .firmware_version import FirmwareVersion
 from .vocab import ACK, Cap, Match, Model, Read
 
 _SEGMENT_CAPS = {Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOR_TEMP}

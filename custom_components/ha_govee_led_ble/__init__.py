@@ -30,8 +30,8 @@ from .models.vocab import Model, effective
 from .protocol.frame import schema_root
 from .services import async_register_services, async_register_studio_services
 from .studio import async_setup_studio, entry_removed, get_studio
-from .studio_panel import async_update_panel, editor_url
-from .studio_websocket import async_register as async_register_studio_websocket
+from .studio.panel import async_update_panel, editor_url
+from .studio.websocket import async_register as async_register_studio_websocket
 
 type GoveeConfigEntry = ConfigEntry[GoveeCoordinator]
 

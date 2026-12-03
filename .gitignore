@@ -11,7 +11,7 @@ __pycache__/
 dist/
 frontend/node_modules/
 .claude/
-/custom_components/ha_govee_led_ble/generated_protocol/
+/custom_components/ha_govee_led_ble/protocol/generated/
 /frontend/tests/fixtures/backend-contracts.json
 /custom_components/ha_govee_led_ble/frontend/effect-studio-bootstrap.js
 /custom_components/ha_govee_led_ble/frontend/effect-studio-*-*.js
@@ -21,5 +21,5 @@ frontend/node_modules/
 
 # Working breadcrumb for the in-flight protocol phase. Never source of truth:
 # the worklist lives in the session todo store and the verified structure lives
-# in tools/ble/kaitai/**/*.ksy. Archived to the session workspace when a phase ends.
+# in the Kaitai schemas (models/<sku>/, protocol/blocks/). Archived to the session workspace when a phase ends.
 plan.md

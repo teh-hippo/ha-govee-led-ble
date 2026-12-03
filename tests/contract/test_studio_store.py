@@ -2,7 +2,7 @@
 
 import asyncio
 
-from custom_components.ha_govee_led_ble.studio_store import DEPLOYMENTS, Deployments, Document
+from custom_components.ha_govee_led_ble.studio.store import DEPLOYMENTS, Deployments, Document
 
 
 async def test_concurrent_deployment_writes_keep_every_record(hass) -> None:

@@ -19,7 +19,7 @@ from ..vocab import (
 )
 
 # Scenes need fitting to the strip's 15 ICs on every revision; older revisions also use the v0 layer format.
-_SCENES = Scenes("H617A", frozenset({0, 1}), SceneGeometry(physical_ic_count=15, v0=False))
+_SCENES = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=15, v0=False))
 _V0_SCENES = replace(_SCENES, geometry=SceneGeometry(physical_ic_count=15, v0=True))
 _LEGACY_SCENES = replace(_V0_SCENES, command_versions=frozenset({0}))
 

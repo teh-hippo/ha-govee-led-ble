@@ -163,7 +163,7 @@ _.async_flush  # effect_active_workspace.py, effect_identity.py, effect_user_sta
 _.async_reconcile  # effect_runtime.py
 _.async_wait_idle  # effect_preview.py
 _._control_lock  # coordinator.py
-HIDDEN  # effect_contracts.py
+HIDDEN  # studio/contracts.py
 MUSIC_MODE_SLUGS  # const.py
 _.open_session  # effect_preview.py
 parse_scene_body_param  # generated_protocol_adapter.py

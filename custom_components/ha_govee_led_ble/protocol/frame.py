@@ -5,8 +5,8 @@ from typing import Any
 
 from kaitaistruct import KaitaiStream, KaitaiStructError, ReadWriteKaitaiStruct
 
-from ..protocol_imports import load_generated_class
-from ..transport import A3_PREFIX, reassemble_a3, xor_checksum
+from . import load_generated_class
+from .transport import A3_PREFIX, reassemble_a3, xor_checksum
 
 FRAME_SIZE = 20
 

@@ -5,9 +5,9 @@ from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from typing import Literal
 
-from ..firmware_version import FirmwareVersion
 from ..protocol.converters import KelvinTable, brightness_percent, segment_mask_lsb
 from ..protocol.writers.effect_bodies import SceneGeometry as SceneGeometry
+from .firmware_version import FirmwareVersion
 
 
 class Cap(StrEnum):
@@ -73,7 +73,7 @@ class StandardStatus:
 
 @dataclass(frozen=True)
 class Scenes:
-    catalogue: str  # scene_catalogues/<catalogue>.json
+    catalogue: str  # the model folder whose scenes.json this is: normally the model's own
     command_versions: frozenset[int]  # accepted versions of type-2 catalogue scenes
     geometry: SceneGeometry | None = None
 

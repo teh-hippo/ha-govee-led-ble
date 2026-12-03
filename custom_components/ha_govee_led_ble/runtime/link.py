@@ -13,7 +13,7 @@ from bleak.exc import BleakError
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
 
-from ..transport import READ_UUID, WRITE_UUID
+from ..protocol.transport import READ_UUID, WRITE_UUID
 from .ble_connection import (
     DISCONNECT_TIMEOUT,
     async_clear_gatt_cache,
