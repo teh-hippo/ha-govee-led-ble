@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from functools import partial
@@ -73,13 +74,21 @@ class Link:
     async def _connect(self) -> bool:
         if self._client is not None:
             return False
+        started = time.monotonic()
         client = await async_establish_ble_connection(self.hass, self.address, disconnected_callback=self._lost)
+        connected = time.monotonic()
         self._client = client
         try:
             await client.start_notify(READ_UUID, partial(self._receive, client))
         except BaseException as err:
             await self._fail(client, err)
             raise
+        _LOGGER.debug(
+            "%s: connected in %.2fs, subscribed in %.2fs",
+            self.address,
+            connected - started,
+            time.monotonic() - connected,
+        )
         clear_stale_gatt_recovery(self.hass, self.address)
         return True
 

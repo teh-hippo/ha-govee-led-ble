@@ -1,6 +1,8 @@
 """Intent to frames to sent writes to the declared confirmation evidence, plus recovery after (re)connect."""
 
 import asyncio
+import logging
+import time
 from collections.abc import AsyncIterator, Hashable, Iterable, Mapping
 from contextlib import asynccontextmanager
 
@@ -12,6 +14,8 @@ from .intents import Intent, Query
 from .link import Link
 from .state import DeviceState
 from .status import Ack, FieldKey, Reply, ReplyKey
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class RejectedError(Exception):
@@ -55,10 +59,19 @@ class Commands:
             async with self._lock:
                 if self._latest.get(key) is token:
                     writes = None
+                    started = time.monotonic()
                     try:
                         async with self._session():
                             writes = self._writes
+                            ready = time.monotonic()
                             await self._execute(intent, generations, values)
+                        _LOGGER.debug(
+                            "%s: %s took %.2fs (%.2fs before its first write)",
+                            self.link.address,
+                            type(intent).__name__,
+                            time.monotonic() - started,
+                            ready - started,
+                        )
                     except BaseException:
                         if writes in (None, self._writes):
                             self.state.withdraw(generations)  # nothing reached the device
@@ -145,6 +158,7 @@ class Commands:
             if key is not None:
                 waiter = self._waiters[key] = loop.create_future()
             try:
+                sent = time.monotonic()
                 await self.link.write(frame)
                 self._writes += 1
                 event = None
@@ -154,6 +168,13 @@ class Commands:
                             event = await waiter
                     except TimeoutError:
                         pass
+                _LOGGER.debug(
+                    "%s: frame %s answered=%s in %.2fs",
+                    self.link.address,
+                    frame[:2].hex(),
+                    event is not None,
+                    time.monotonic() - sent,
+                )
             finally:
                 if key is not None and self._waiters.get(key) is waiter:
                     del self._waiters[key]
