@@ -28,6 +28,7 @@ from .const import (
 from .effect_names import supported_categories
 from .models.registry import MODELS, model_from_ble_name, resolve_model
 from .runtime.ble_connection import async_validate_ble_connection
+from .studio import entry_removed
 
 _LOGGER = logging.getLogger(__name__)
 _ADDRESS = re.compile(r"[0-9A-F]{12}")
@@ -127,6 +128,8 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         assert entry.unique_id is not None
         if (advertised := self._advertised(entry.unique_id)) is not None and advertised != model:
             return self._reconfigure_form(entry, {"base": "model_mismatch"})
+        if model != entry.data.get(CONF_MODEL):
+            entry_removed(self.hass, entry.entry_id)  # per-device Studio records belong to the old model
         dropped = {CONF_EFFECT_CATEGORIES, CONF_EFFECT_FAMILIES, CONF_PREFIX_EFFECT_NAMES}
         dropped.add(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS)
         return self.async_update_reload_and_abort(

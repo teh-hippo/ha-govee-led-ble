@@ -173,6 +173,7 @@ def _switch_model(hass: HomeAssistant, entry: ConfigEntry, old: str, new: str) -
             options.pop(CONF_EFFECT_CATEGORIES)
     title = f"Govee {new}" if entry.title == f"Govee {old}" else entry.title
     hass.config_entries.async_update_entry(entry, title=title, data={**entry.data, CONF_MODEL: new}, options=options)
+    entry_removed(hass, entry.entry_id)  # per-device Studio records belong to the old model
     registry = dr.async_get(hass)
     assert entry.unique_id is not None
     device = registry.async_get_device_by_identifier((DOMAIN, entry.unique_id), entry.entry_id)

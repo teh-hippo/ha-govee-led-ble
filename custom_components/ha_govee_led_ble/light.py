@@ -197,8 +197,9 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         item_id = active.get("item_id")
         if active.get("source_kind") != "saved_effect" or active.get("observable_signature") != f"{mode[0]}:{mode[1]}":
             return None
-        item = next((i for i in studio.library.items() if i.id == item_id), None)
-        return item_id if item is not None and item.content_hash == active.get("content_hash") else None
+        stored = studio.library.document.data["items"].get(item_id) or {}  # read on every state write: no parsing
+        applied = active.get("content_hash")
+        return item_id if applied is not None and stored.get("content_hash") == applied else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
