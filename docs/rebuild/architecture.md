@@ -50,7 +50,7 @@ models/
 - **Revisions are the unit of protocol selection** (survey §4). A model declares ordered partitions that match on
   `{protocol ID, fw range, hw range, subordinate fw (0x20/0x21), encryption mode, original controller, configured identity}`.
   Configured identity covers the H6102 `entry.data` keys. Encryption mode covers the advertisement flag, required
-  encryption, the plaintext marker and version 0 meaning plaintext. Goods type is not a match input until something
+  encryption, the plaintext marker and version 0 meaning plaintext. Product type is not a match input until something
   decodes it.
   Each partition binds one entry per protocol axis: command, ack, status, bulk, setting, effect, music, extended
   static, projector, video, video control, DreamView and codec. It also binds pacing. Every entry defaults from the
@@ -80,9 +80,12 @@ models/
   `colormode`/`colour_mode` naming drift gets fixed in the blocks.
 - **Converters** are shared and named (`brightness_percent`, `brightness_register(20, 254)`, `kelvin_linear(min, max)`, …).
   A model picks one by name and can override its parameters. A new converter goes into the shared set, not into a model.
-- **Govee categorisation:** goods type and the protocol ID (type/code, formerly "pact") are revision-match inputs only. The repo has no goods-type
-  decoder (survey §4). Studying how Govee itself groups these is an open task, so they are not used as a model
-  hierarchy yet.
+- **Govee categorisation:** two terms, neither a model hierarchy.
+  - **Protocol ID** (written `10/1`; type and code, formerly "pact"): the lamp reports it (advertisement, marker
+    reply, query). It names the protocol its firmware speaks, and is a revision-match input.
+  - **Product type** (e.g. `70` for H617A/C/E/F; formerly "goods type"): the vendor's catalogue number for a kind of
+    product. Nothing decodes it from the lamp (survey §4), so it is not a match input; master's
+    `goods_type_70_scene` rule becomes ordinary fw/hw revisions in each model file.
 
 ## 4. Runtime: what replaces the coordinator
 
