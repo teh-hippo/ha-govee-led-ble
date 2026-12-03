@@ -1,0 +1,128 @@
+"""Effect Studio through the fake H617A: Apply, apply_custom_effect, Live and its cancellation."""
+
+from typing import Any
+
+from custom_components.ha_govee_led_ble.const import DOMAIN
+from tests.fake_lamp import WHITE
+
+ENTITY = "light.govee_h617a"
+PAINT = {
+    "kind": "h617a_painted",
+    "effect": "clockwise",
+    "speed": 50,
+    "brightness": 80,
+    "segments": [[255, 0, 0]] * 3 + [None] * 12,
+}
+FADE = {"kind": "h617a_single", "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]}
+SESSION = "00000000-0000-4000-8000-00000000000a"
+
+
+async def ws(client: Any, command: str, **fields: Any) -> Any:
+    await client.send_json_auto_id({"type": f"{DOMAIN}/editor/{command}", **fields})
+    return await client.receive_json()
+
+
+async def saved(client: Any, name: str, content: dict[str, Any]) -> dict[str, Any]:
+    result = await ws(client, "library/create", name=name, content=content)
+    item: dict[str, Any] = result["result"]["item"]
+    return item
+
+
+async def apply_custom_effect(hass: Any, **data: Any) -> dict[str, Any]:
+    response = await hass.services.async_call(
+        DOMAIN, "apply_custom_effect", {"entity_id": ENTITY, **data}, blocking=True, return_response=True
+    )
+    record: dict[str, Any] = response[ENTITY]
+    return record
+
+
+async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_entry, lamp, hass_ws_client) -> None:
+    await setup_entry()
+    client = await hass_ws_client(hass)
+    item = await saved(client, "Red chase", PAINT)
+
+    mark = len(lamp.written)
+    record = await apply_custom_effect(hass, effect="red chase")
+
+    sent = [frame.hex() for frame in lamp.written[mark:] if frame[0] != 0xAA]
+    assert sent[0].startswith("a3000102030932500000000103ff0000000102")  # one group: segments 0-2 in red
+    assert sent[-1].startswith("33050a2003")  # the painted DIY code, 800
+    assert lamp.mode == bytes.fromhex("0a2003")
+    assert (record["phase"], record["verification_confidence"]) == ("confirmed", "activation_match")
+    assert (record["item_id"], record["diy_code"], record["source_kind"]) == (item["id"], 800, "saved_effect")
+    assert set(record) == {
+        *("operation_id", "config_entry_id", "diy_code", "content_kind", "target_mode", "target_effect", "phase"),
+        *("updated_at", "item_id", "item_version", "source_kind", "selector_label", "source_origin_kind"),
+        *("source_origin_id", "source_content_hash", "error_code", "progress_current", "progress_total"),
+        *("verification_confidence", "evidence_codes"),
+    }
+    devices = await ws(client, "devices")
+    assert devices["result"]["devices"][0]["active_state"]["matched_operation_id"] == record["operation_id"]
+
+
+async def test_apply_is_not_confirmed_without_an_activation_reply(hass, setup_entry, lamp, hass_ws_client) -> None:
+    entry = await setup_entry()
+    client = await hass_ws_client(hass)
+    item = await saved(client, "Blue fade", FADE)
+    lamp.drop[0x05] = 10  # the strip runs the effect but never answers the mode query
+
+    result = await ws(
+        client,
+        "apply",
+        config_entry_id=entry.entry_id,
+        item_id=item["id"],
+        expected_version=1,
+        updated_at=item["updated_at"],
+        diy_code=24,
+    )
+
+    deployment = result["result"]["deployment"]
+    assert (deployment["phase"], deployment["error_code"]) == ("uncertain", "device_state_unconfirmed")
+    assert lamp.mode == bytes.fromhex("0a1800")
+
+
+async def live(client: Any, entry: Any, sequence: int, content: dict[str, Any]) -> Any:
+    return await ws(
+        client,
+        "preview/apply_snapshot",
+        session_id=SESSION,
+        sequence=sequence,
+        config_entry_id=entry.entry_id,
+        updated_at="2026-12-01T00:00:00+00:00",
+        name="Draft",
+        content=content,
+    )
+
+
+async def test_live_then_cancel_restores_the_static_appearance(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power, lamp.brightness = True, 60
+    lamp.segments = [(100, (0, 255, 0))] * 7 + [(50, WHITE)] * 8
+    entry = await setup_entry()
+    client = await hass_ws_client(hass)
+
+    assert (await live(client, entry, 1, FADE))["success"]
+    assert (await live(client, entry, 2, PAINT))["success"]
+    await hass.async_block_till_done()
+    assert lamp.mode == bytes.fromhex("0a2003")  # the newer Live content runs
+
+    cancelled = await ws(client, "preview/cancel", session_id=SESSION)
+    await hass.async_block_till_done()
+
+    assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["restored"]
+    assert lamp.mode is None
+    assert lamp.segments == [(100, (0, 255, 0))] * 7 + [(50, WHITE)] * 8
+    assert (lamp.power, lamp.brightness) == (True, 60)
+
+
+async def test_a_foreground_control_supersedes_live(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    entry = await setup_entry()
+    client = await hass_ws_client(hass)
+    await live(client, entry, 1, PAINT)
+    await hass.async_block_till_done()
+
+    await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "rgb_color": (0, 0, 255)}, blocking=True)
+    cancelled = await ws(client, "preview/cancel", session_id=SESSION)
+
+    assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["superseded"]
+    assert {rgb for _level, rgb in lamp.segments} == {(0, 0, 255)}  # the newer owner's colour stays
