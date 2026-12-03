@@ -1,8 +1,14 @@
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
+from homeassistant.components.bluetooth import BluetoothServiceInfo
+from homeassistant.config_entries import ConfigEntryState
 from pytest import ExitCode
+from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
+from tests.fake_lamp import ADDRESS, NAME, FakeClient, Lamp
 from tests.pytest_lock import acquire_checkout_lock
 
 _CHECKOUT_LOCK_KEY = "govee_checkout_lock"
@@ -34,3 +40,42 @@ def hass_config_dir(hass_tmp_config_dir: str) -> str:
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     yield
+
+
+@pytest.fixture
+def lamp(hass, enable_bluetooth):
+    """A fake H617A in range of HA's Bluetooth; every BLE connection reaches it."""
+    inject_bluetooth_service_info(hass, BluetoothServiceInfo(NAME, ADDRESS, -60, {}, {}, [], "local"))
+    lamp = Lamp()
+    FakeClient.lamp = lamp
+    with patch("custom_components.ha_govee_led_ble.runtime.ble_connection.BleakClientWithServiceCache", FakeClient):
+        yield lamp
+
+
+def govee_entry(**kwargs) -> MockConfigEntry:
+    """An H617A entry as the config flow writes it, with any field overridden."""
+    fields = {"domain": "ha_govee_led_ble", "version": 8, "unique_id": ADDRESS, "title": "Govee H617A"}
+    return MockConfigEntry(
+        **fields | {"data": {"model": "H617A"}, "options": {"register_effect_studio": True}} | kwargs
+    )
+
+
+@pytest.fixture
+async def setup_entry(hass, lamp):
+    """Add and set up config entries exactly as given; every loaded entry is unloaded afterwards."""
+    entries: list[MockConfigEntry] = []
+
+    async def setup(entry: MockConfigEntry | None = None, **kwargs) -> MockConfigEntry:
+        if entry is None:
+            entry = govee_entry(**kwargs)
+            entry.add_to_hass(hass)
+        entries.append(entry)
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        return entry
+
+    yield setup
+    for entry in entries:
+        if entry.state is ConfigEntryState.LOADED:
+            await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
