@@ -33,7 +33,7 @@ Golden rule for tests: seed **real `master` artefacts** (config entry dicts, ent
 There is no `address` key: the MAC lives only in `unique_id`.
 `model` is read through `resolve_model()` (`const.py:6279`: strip and upper-case, then require a `MODEL_PROFILES` key).
 **Keep** all four keys and their value formats. Stored short-form firmware must stay loadable; it is only rejected when re-entered (`config_flow.py:143-146`).
-Test idea: set up an H6102 entry with each pact value and with the legacy short firmware `3.2.2`, and assert setup succeeds.
+Test idea: set up an H6102 entry with each protocol ID value and with the legacy short firmware `3.2.2`, and assert setup succeeds.
 
 ### 1.3 `entry.options`
 

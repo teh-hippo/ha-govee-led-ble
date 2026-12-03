@@ -14,15 +14,15 @@ class Identity:
         self.model = model
         self.fw: str | None = None
         self.hw: str | None = None
-        self.pacts: frozenset[tuple[int, int]] = frozenset()
+        self.protocol_ids: frozenset[tuple[int, int]] = frozenset()
 
     def update(self, values: Mapping[str, str]) -> None:
         self.fw = values.get("fw", self.fw)
         self.hw = values.get("hw", self.hw)
 
     def advertisement(self, manufacturer_data: Mapping[int, bytes]) -> None:
-        if (parsed := parse_govee_advertisement(manufacturer_data)) is not None and parsed.pacts:
-            self.pacts = parsed.pacts
+        if (parsed := parse_govee_advertisement(manufacturer_data)) is not None and parsed.protocol_ids:
+            self.protocol_ids = parsed.protocol_ids
 
     def reset(self) -> None:
         self.fw = self.hw = None

@@ -34,7 +34,7 @@ class Read(StrEnum):
     HARDWARE = "hardware"
     LIGHT_COUNT = "light_count"
     SEGMENTS = "segments"
-    PACT = "pact"
+    PROTOCOL_ID = "protocol_id"
 
 
 ACK: Literal["ack"] = "ack"

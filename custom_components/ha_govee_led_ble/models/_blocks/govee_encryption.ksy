@@ -8,7 +8,7 @@ doc: |
   transform; V2 uses AES-GCM with 16-byte tags only.
   Short-MTU fragmented E719/E71A layouts are not implemented.  Unknown
   marker/advertisement tails and V1 padding remain opaque.  Advertisement flags
-  follow the shared broadcast Pact format; omission is not negative encryption
+  follow the shared broadcast protocol ID format; omission is not negative encryption
   evidence.
 seq: []
 types:
@@ -27,9 +27,9 @@ types:
         type: u1
       - id: magic
         size: 2
-      - id: pact_type
+      - id: protocol_type
         type: u2
-      - id: pact_code
+      - id: protocol_code
         type: u1
       - id: unknown_tail
         size-eos: true
@@ -45,10 +45,10 @@ types:
       - id: flag
         type: u1
         if: format == 2
-      - id: pact_type
+      - id: protocol_type
         type: u2
         if: format == 2
-      - id: pact_code
+      - id: protocol_code
         type: u1
         if: format == 2
       - id: unknown_tail

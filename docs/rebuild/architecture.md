@@ -48,7 +48,7 @@ models/
 ```
 
 - **Revisions are the unit of protocol selection** (survey §4). A model declares ordered partitions that match on
-  `{pact, fw range, hw range, subordinate fw (0x20/0x21), encryption mode, original controller, configured identity}`.
+  `{protocol ID, fw range, hw range, subordinate fw (0x20/0x21), encryption mode, original controller, configured identity}`.
   Configured identity covers the H6102 `entry.data` keys. Encryption mode covers the advertisement flag, required
   encryption, the plaintext marker and version 0 meaning plaintext. Goods type is not a match input until something
   decodes it.
@@ -80,7 +80,7 @@ models/
   `colormode`/`colour_mode` naming drift gets fixed in the blocks.
 - **Converters** are shared and named (`brightness_percent`, `brightness_register(20, 254)`, `kelvin_linear(min, max)`, …).
   A model picks one by name and can override its parameters. A new converter goes into the shared set, not into a model.
-- **Govee categorisation:** goods type and pact type/code are revision-match inputs only. The repo has no goods-type
+- **Govee categorisation:** goods type and the protocol ID (type/code, formerly "pact") are revision-match inputs only. The repo has no goods-type
   decoder (survey §4). Studying how Govee itself groups these is an open task, so they are not used as a model
   hierarchy yet.
 
@@ -91,7 +91,7 @@ Seven small components, each owning one thing, behind one thin `DataUpdateCoordi
 | Component | Owns | Replaces |
 |---|---|---|
 | `Link` | HA Bluetooth device lookup, `bleak-retry-connector`, hold/release, encryption session, notify subscription | connection code in `coordinator*.py`, client hygiene (#549, #765) |
-| `Identity` | Gathering SKU/pact/fw/hw from advertisements and replies; picks the revision partition; when identity may grant writes | `PactIdentityState`, revision policies, identity timing (#418, #569, #634) |
+| `Identity` | Gathering SKU/protocol ID/fw/hw from advertisements and replies; picks the revision partition; when identity may grant writes | `PactIdentityState`, revision policies, identity timing (#418, #569, #634) |
 | `DeviceState` | Per-field `observed` and `requested` values with confirmation status; last observed static baseline | expectations, verification, "recovery" machinery |
 | `Commands` | intent → mapping → Kaitai writer → frames → send → await declared evidence. The first request goes out at once; later ones coalesce latest-wins per control (CONTRIBUTING:113). Ownership generations let Live/foreground supersede (#812, #708, #740) | builders, transforms, guarded sends |
 | `Status` | Decodes notifications/replies with the partition's status type into `status_core` fields → `DeviceState` | 41 status decoders, status code in `coordinator_status.py` |
@@ -116,7 +116,7 @@ Each spike is small and thrown away afterwards; only the decision is kept.
 1. **Mapping format:** YAML with a JSON schema vs typed Python declarations, both written for H617A and H618A.
    Judge on Haiku-writability, validation errors, loader code needed and readability for a reviewer.
    *Lean: typed Python, because it needs no loader and gets type checking for free. Data-only, no logic.*
-2. **Revision partition** for H618A (pact 3 vs legacy) and H6199 (pact 1 wire route) expressed in the chosen format.
+2. **Revision partition** for H618A (protocol 3/1 vs legacy) and H6199 (protocol 1/1 wire route) expressed in the chosen format.
 3. **One dialect block:** `wire_dreamcolor` for H6125 generated from Kaitai, compared byte for byte against the baseline.
 
 ## 6. Effect Studio

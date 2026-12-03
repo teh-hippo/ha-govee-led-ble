@@ -185,5 +185,5 @@ async def test_an_advertisement_reaches_identity(hass, setup_entry, lamp) -> Non
     await hass.async_block_till_done()
 
     parsed = parse_govee_advertisement(data)
-    assert parsed is not None and parsed.pacts
-    assert entry.runtime_data.device.identity.pacts == parsed.pacts
+    assert parsed is not None and parsed.protocol_ids
+    assert entry.runtime_data.device.identity.protocol_ids == parsed.protocol_ids

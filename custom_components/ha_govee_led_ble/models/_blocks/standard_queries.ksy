@@ -24,7 +24,7 @@ seq:
         'domain::colour_mode': colour_mode_query_body
         'domain::firmware': zero_body
         'domain::hardware': hardware_query_body
-        'domain::pact': zero_body
+        'domain::protocol_id': zero_body
         'domain::light_count': zero_body
         'domain::segments': segment_query_body(255)
   - id: checksum
@@ -38,7 +38,7 @@ enums:
     0x07: hardware
     0x0f: light_count
     0xa5: segments
-    0xef: pact
+    0xef: protocol_id
 types:
   zero_body:
     seq:
