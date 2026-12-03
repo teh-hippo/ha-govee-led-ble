@@ -20,7 +20,7 @@ Obtain approval before creating or consolidating issues, pushing, publishing a P
 2. Build a revision-aware brief, classify the whole device and map every evidenced in-scope capability to its owning declaration, codec or shared operation.
    Keep conflicting routes and owner checks explicit.
 3. Cover evidenced discovery prefixes in `manifest.json`, declare the Experimental profile and its `confirmation_issue`, and add the applicable effect and scene catalogues.
-   Refresh scenes before registering the profile; link the README row to the request.
+   Put the scene catalogue in `models/<sku>/scenes.json` (from master's `scene_catalogues/<SKU>.json`; there is no refresh tool yet); link the README row to the request.
    Register new Kaitai roots and outputs as needed and use existing suites for distinct contracts.
 4. Run `govee-audit` against the result.
    Resolve coupled findings; a fresh audit that checks implementation correctness can also satisfy independent acceptance review.
