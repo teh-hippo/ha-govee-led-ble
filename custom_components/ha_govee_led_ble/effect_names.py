@@ -1,7 +1,7 @@
 """Effect categories from options, and the effect names the light offers and accepts."""
 
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
@@ -22,6 +22,21 @@ _LABELS = {
     "multi_layered": "Multi-Layered",
     "reactive": "Reactive",
     "advanced": "Advanced",
+}
+# Saved content kinds by category; kinds missing here (typed DIY) are never listed, as before.
+_KIND_CATEGORIES = {
+    "scene_builtin": "scenes",
+    "scene_palette": "scenes",
+    "scene_layered": "scenes",
+    "video_profile": "video",
+    "static_rgb": "effects",
+    "h617a_painted": "effects",
+    "h617a_single": "effects",
+    "palette_diy": "effects",
+    "h617a_multi": "multi_layered",
+    "music_profile": "reactive",
+    "advanced": "advanced",
+    "workshop": "advanced",
 }
 _ORDER = {category: index for index, category in enumerate(EFFECT_CATEGORIES)}
 _QUOTES = "\"'“”‘’"
@@ -56,19 +71,39 @@ def normalise(name: str) -> str:
     return " ".join(name.strip().strip(_QUOTES).strip().split()).casefold()
 
 
+type Source = Literal["scene", "music", "saved"]
+
+
 @dataclass(frozen=True)
 class Entry:
-    source: Literal["scene", "music"]
+    source: Source
     category: str
     base_label: str
     display_label: str
-    value: str  # catalogue key or music slug
+    value: str  # catalogue key, music slug or saved item id
     aliases: frozenset[str]
 
 
-def entries(model: Model, native: frozenset[str], *, prefix: bool) -> tuple[Entry, ...]:
-    """Built-in effect names: catalogue scenes supported by `model`'s scene axis, then music modes."""
-    candidates: list[tuple[Literal["scene", "music"], str, str, str, tuple[str, ...]]] = []
+def saved_effects(items: Sequence[Any], visible: frozenset[str] | None) -> tuple[tuple[str, str, str], ...]:
+    """Compatible saved items as (category, name, id); `visible` None lists every category.
+
+    Names shared by more than one item are left out, as the previous release did.
+    """
+    counts = Counter(normalise(item.name) for item in items)
+    return tuple(
+        (category, item.name, item.id)
+        for item in items
+        if counts[normalise(item.name)] == 1
+        and (category := _KIND_CATEGORIES.get(item.kind)) is not None
+        and (visible is None or category in visible)
+    )
+
+
+def entries(
+    model: Model, native: frozenset[str], *, prefix: bool, saved: Iterable[tuple[str, str, str]] = ()
+) -> tuple[Entry, ...]:
+    """Effect names: catalogue scenes supported by `model`'s scene axis, music modes, then saved effects."""
+    candidates: list[tuple[Source, str, str, str, tuple[str, ...]]] = []
     if "scenes" in native and model.scenes is not None and Cap.SCENE in model.caps:
         versions = model.scenes.command_versions
         candidates += [
@@ -80,6 +115,7 @@ def entries(model: Model, native: frozenset[str], *, prefix: bool) -> tuple[Entr
         for mode in model.music.modes:
             label = mode.slug.replace("_", " ").title()
             candidates.append(("music", "reactive", label, mode.slug, (f"Music: {label}",)))
+    candidates += [("saved", category, name, item_id, ()) for category, name, item_id in saved]
 
     names = [frozenset(normalise(name) for name in (label, *aliases)) for _s, _c, label, _v, aliases in candidates]
     counts = Counter(name for group in names for name in group)
@@ -89,15 +125,16 @@ def entries(model: Model, native: frozenset[str], *, prefix: bool) -> tuple[Entr
 
     projected: list[Entry] = []
     for (source, category, label, value, aliases), group in zip(candidates, names, strict=True):
-        tag = _LABELS[category]
+        tag, kind = _LABELS[category], "Saved" if source == "saved" else "Built-in"
         prefixed, suffixed = f"{tag}: {label}", f"{label} [{tag}]"
         if any(in_category[name, category] > 1 for name in group):
-            display = f"{prefixed} [Built-in]" if use_prefix else f"{label} [{tag}, Built-in]"
+            display = f"{prefixed} [{kind}]" if use_prefix else f"{label} [{tag}, {kind}]"
         elif use_prefix:
             display = prefixed
         else:
             display = suffixed if any(counts[name] > 1 for name in group) else label
-        raw = (label, display, prefixed, suffixed, *aliases)
+        bare = () if source == "saved" and normalise(label) == EFFECT_OFF else (label,)
+        raw = (*bare, display, prefixed, suffixed, *aliases)
         projected.append(Entry(source, category, label, display, value, frozenset(map(normalise, raw))))
 
     projected = _unique(projected, use_prefix)
@@ -127,7 +164,9 @@ def _unique(projected: list[Entry], use_prefix: bool) -> list[Entry]:
 
 def _relabel(entry: Entry, use_prefix: bool, identity: bool, round_: int) -> Entry:
     tag = _LABELS[entry.category]
-    source = f"Built-in, {entry.source}:{entry.value}" if identity else "Built-in"
+    kind = "Saved" if entry.source == "saved" else "Built-in"
+    identity_label = entry.value[:8] if entry.source == "saved" else f"{entry.source}:{entry.value}"
+    source = f"{kind}, {identity_label}" if identity else kind
     label = f"{tag}: {entry.base_label} [{source}]" if use_prefix else f"{entry.base_label} [{tag}, {source}]"
     label += f" [{round_}]" if round_ > 1 else ""
     return replace(entry, display_label=label, aliases=entry.aliases | {normalise(label)})

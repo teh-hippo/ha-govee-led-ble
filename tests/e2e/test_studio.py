@@ -60,6 +60,18 @@ async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_en
     assert devices["result"]["devices"][0]["active_state"]["matched_operation_id"] == record["operation_id"]
 
 
+async def test_a_saved_effect_is_listed_and_selected_from_the_light(hass, setup_entry, lamp, hass_ws_client) -> None:
+    await setup_entry()
+    client = await hass_ws_client(hass)
+    await saved(client, "Red chase", PAINT)
+    assert "Red chase" in hass.states.get(ENTITY).attributes["effect_list"]  # the library change reached the light
+
+    await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "effect": "red chase"}, blocking=True)
+
+    assert lamp.mode == bytes.fromhex("0a2003")  # the painted DIY code, 800, runs
+    assert hass.states.get(ENTITY).attributes["effect"] == "Red chase"
+
+
 async def test_apply_is_not_confirmed_without_an_activation_reply(hass, setup_entry, lamp, hass_ws_client) -> None:
     entry = await setup_entry()
     client = await hass_ws_client(hass)

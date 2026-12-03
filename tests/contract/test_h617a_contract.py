@@ -2,11 +2,13 @@
 
 Config entries and registry rows below are built the way the previous release's config flow, migration
 and entity code wrote them. fixtures/h617a_effects.json was captured by running the previous release's
-effect-name projection for H617A (both scene revisions, plain and prefixed names, and option variants).
+effect-name projection for H617A (both scene revisions, plain and prefixed names, and option variants);
+fixtures/h617a_saved_effects.json ran it the same way over the fixture library of saved effects it holds.
 """
 
 import json
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -23,13 +25,22 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
-from custom_components.ha_govee_led_ble.effect_names import entries, native_categories, normalise, resolve
+from custom_components.ha_govee_led_ble.effect_names import (
+    entries,
+    native_categories,
+    normalise,
+    resolve,
+    saved_effects,
+)
+from custom_components.ha_govee_led_ble.effects.content import Item
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import effective
 from tests.conftest import govee_entry
 from tests.fake_lamp import ADDRESS, WHITE
 
 GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "h617a_effects.json").read_text(encoding="utf-8"))
+SAVED = json.loads((Path(__file__).parent / "fixtures" / "h617a_saved_effects.json").read_text(encoding="utf-8"))
+SAVED_OPTIONS = {"default": None, "categories_scenes": frozenset({"scenes"}), "categories_scenes_always": None}
 OPTIONS = {
     "default": {},
     "families_music_only": {"effect_families": ["music"]},
@@ -46,9 +57,23 @@ def test_effect_names_and_aliases_match_the_previous_release(key: str) -> None:
     revision, options, style = key.split("/")
     model = effective(MODEL, REVISIONS[revision])
     native = native_categories(MODEL, OPTIONS[options])
-    projected = entries(model, native, prefix=style == "prefix")
-    golden = GOLDEN[key]
+    _matches_golden(entries(model, native, prefix=style == "prefix"), GOLDEN[key])
 
+
+@pytest.mark.parametrize("key", sorted(SAVED["effects"]))
+def test_saved_effect_names_match_the_previous_release(key: str) -> None:
+    """Saved names join the list with the same collision, prefix and duplicate rules as before."""
+    options, style = key.split("/")
+    native = frozenset({"scenes"}) if options.startswith("categories_scenes") else native_categories(MODEL, {})
+    items = [replace(Item.new(raw["name"], raw["content"]), id=raw["id"]) for raw in SAVED["library"]]
+    saved = saved_effects(items, SAVED_OPTIONS[options])
+    _matches_golden(
+        entries(effective(MODEL, REVISIONS["modern"]), native, prefix=style == "prefix", saved=saved),
+        SAVED["effects"][key],
+    )
+
+
+def _matches_golden(projected: tuple[Any, ...], golden: dict[str, Any]) -> None:
     listed = ["off", *(entry.display_label for entry in projected)] if golden["effect_list"] else []
     assert listed == golden["effect_list"]
     assert {entry.display_label: sorted(entry.aliases) for entry in projected} == golden["aliases"]

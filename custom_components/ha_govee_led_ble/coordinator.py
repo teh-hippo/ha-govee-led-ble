@@ -11,11 +11,17 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import CONF_CONNECTION_MODE, CONF_PREFIX_EFFECT_NAMES, CONNECTION_MODE_HOLD
-from .effect_names import Entry, categories_from_options, entries, native_categories
+from .const import (
+    CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS,
+    CONF_CONNECTION_MODE,
+    CONF_PREFIX_EFFECT_NAMES,
+    CONNECTION_MODE_HOLD,
+)
+from .effect_names import Entry, categories_from_options, entries, native_categories, saved_effects
 from .models.vocab import Model, effective
 from .runtime.device import Device
 from .runtime.intents import Intent
+from .studio import get_studio
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,6 +46,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self.effect_categories = categories_from_options(model, options)
         self._native = native_categories(model, options)
         self._prefix = options.get(CONF_PREFIX_EFFECT_NAMES) is True
+        self._all_saved = options.get(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS) is True
+        self._saved: tuple[int, tuple[tuple[str, str, str], ...]] = (-1, ())  # library generation, listed items
         self._present = True
         entry.async_on_unload(self.device.start())
         entry.async_on_unload(
@@ -76,7 +84,19 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
     def effect_entries(self, *, ceiling: bool = False) -> tuple[Entry, ...]:
         """Effect names for the current revision, or for every revision the model declares."""
         model = self.model if ceiling else effective(self.model, self.device.identity.revision)
-        return entries(model, self._native, prefix=self._prefix)
+        return entries(model, self._native, prefix=self._prefix, saved=self._saved_effects())
+
+    def _saved_effects(self) -> tuple[tuple[str, str, str], ...]:
+        """Saved effects this light runs, compiled once per library generation."""
+        studio = get_studio(self.hass)
+        if studio is None or self.config_entry is None:
+            return ()
+        if self._saved[0] != studio.library.generation:
+            entry = self.config_entry
+            items = [i for i in studio.library.items() if studio.compatibility(entry, i)["state"] == "compatible"]
+            visible = None if self._all_saved else self.effect_categories
+            self._saved = (studio.library.generation, saved_effects(items, visible))
+        return self._saved[1]
 
     @callback
     def _seen(self, _info: bluetooth.BluetoothServiceInfoBleak, _change: bluetooth.BluetoothChange) -> None:

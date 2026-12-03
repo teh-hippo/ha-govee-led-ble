@@ -21,7 +21,7 @@ from homeassistant.util.color import brightness_to_value
 
 from . import GoveeConfigEntry
 from .const import DOMAIN, EFFECT_OFF
-from .effect_names import normalise, resolve
+from .effect_names import Entry, normalise, resolve
 from .effects.content import EffectError
 from .entity import GoveeEntity
 from .models.catalogue import scenes
@@ -31,6 +31,7 @@ from .runtime import intents
 from .runtime.intents import Intent
 from .runtime.status import FieldKey
 from .studio import DEVICE_FAILURES, get_studio, public_record, source
+from .studio_store import DEVICE_CACHE
 
 PARALLEL_UPDATES = 0
 _UNCONFIRMED_NAMES = {"power": "is_on", "brightness": "brightness_pct", "mode": "color_mode"}
@@ -157,9 +158,10 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     @property
     def effect_list(self) -> list[str]:
-        if not self.coordinator.effect_categories:
+        listed = self.coordinator.effect_entries()
+        if not listed and not self.coordinator.effect_categories:
             return []
-        return [EFFECT_OFF, *(entry.display_label for entry in self.coordinator.effect_entries())]
+        return [EFFECT_OFF, *(entry.display_label for entry in listed)]
 
     @property
     def supported_features(self) -> LightEntityFeature:
@@ -170,10 +172,13 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if not self.effect_list:
             return None
         mode = self._mode
-        if mode is None or mode[0] not in ("scene", "music"):
+        if mode is None or mode[0] == "static":
             return EFFECT_OFF
+        listed = self.coordinator.effect_entries()
+        if (item_id := self._active_saved(mode)) is not None:  # a saved effect wins over a scene sharing its code
+            return next((e.display_label for e in listed if e.source == "saved" and e.value == item_id), EFFECT_OFF)
         model = self.coordinator.model
-        for entry in self.coordinator.effect_entries():
+        for entry in listed:
             if entry.source == "scene" and mode[0] == "scene" and model.scenes is not None:
                 if scenes(model.scenes.catalogue)[entry.value].code == mode[1]:
                     return entry.display_label
@@ -181,6 +186,19 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
                 if any(m.slug == entry.value and m.code == mode[1] for m in model.music.modes):
                     return entry.display_label
         return EFFECT_OFF
+
+    def _active_saved(self, mode: tuple[str, int | None]) -> str | None:
+        """The saved item Studio last applied, while the device still runs it unedited."""
+        studio, entry = get_studio(self.hass), self.coordinator.config_entry
+        if studio is None or entry is None:
+            return None
+        device = studio.docs[DEVICE_CACHE].data["devices"].get(entry.entry_id) or {}
+        active = device.get("active_effect") or {}
+        item_id = active.get("item_id")
+        if active.get("source_kind") != "saved_effect" or active.get("observable_signature") != f"{mode[0]}:{mode[1]}":
+            return None
+        item = next((i for i in studio.library.items() if i.id == item_id), None)
+        return item_id if item is not None and item.content_hash == active.get("content_hash") else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -221,6 +239,11 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
+        if (studio := get_studio(self.hass)) is not None:  # saved effects join effect_list and effect
+            studio.library.listeners.add(self._studio_changed)
+            studio.device_listeners.add(self._studio_changed)
+            self.async_on_remove(lambda: studio.library.listeners.discard(self._studio_changed))
+            self.async_on_remove(lambda: studio.device_listeners.discard(self._studio_changed))
         last = await self.async_get_last_state()
         if last is None or last.attributes.get(ATTR_EFFECT) not in (None, EFFECT_OFF):
             return
@@ -244,6 +267,10 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             self._restored["brightness"] = round(brightness_to_value((1, 100), level))
 
     @callback
+    def _studio_changed(self, *_: object) -> None:
+        self.async_write_ha_state()
+
+    @callback
     def async_entity_id_changed(self, old_entity_id: str) -> None:
         """Nothing here is keyed on the entity_id, so HA may rename this entity in place."""
 
@@ -255,22 +282,33 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             colour = intents.Colour(tuple(kwargs[ATTR_RGB_COLOR]))
         elif ATTR_COLOR_TEMP_KELVIN in kwargs:
             colour = intents.ColourTemp(kwargs[ATTR_COLOR_TEMP_KELVIN])
-        effect = self._effect_intents(str(kwargs[ATTR_EFFECT])) if ATTR_EFFECT in kwargs else []
+        chosen = self._effect_entry(str(kwargs[ATTR_EFFECT])) if ATTR_EFFECT in kwargs else None
+        effect = self._effect_intents(chosen) if ATTR_EFFECT in kwargs else []
         level = None
         if ATTR_BRIGHTNESS in kwargs:
             level = intents.Brightness(max(1, round(brightness_to_value((1, 100), kwargs[ATTR_BRIGHTNESS]))))
         power = None if self.is_on and not self.assumed_state else intents.Power(True)
         self._kelvin_hint = kwargs.get(ATTR_COLOR_TEMP_KELVIN) if colour is not None else self._kelvin_hint
         await self._submit(power, level, colour, *effect)
+        if chosen is not None and chosen.source == "saved":  # through Studio's Apply, as apply_custom_effect
+            await self.async_apply_custom_effect(effect_id=chosen.value)
         if colour is not None or effect and not isinstance(effect[-1], intents.Scene | intents.MusicIntent):
             await self._read_mode()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._submit(intents.Power(False))
 
-    def _effect_intents(self, name: str) -> list[Intent]:
-        if name.strip().casefold() == EFFECT_OFF:
+    def _effect_intents(self, entry: Entry | None) -> list[Intent]:
+        if entry is None:
             return self._restore_static() if self._effect_active else []
+        if entry.source == "saved":
+            return []
+        return [intents.Scene(entry.value) if entry.source == "scene" else intents.MusicIntent(entry.value)]
+
+    def _effect_entry(self, name: str) -> Entry | None:
+        """The named effect; None is off."""
+        if name.strip().casefold() == EFFECT_OFF:
+            return None
         try:
             entry = resolve(self.coordinator.effect_entries(), name) or resolve(
                 self.coordinator.effect_entries(ceiling=True), name
@@ -281,7 +319,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="unknown_effect", translation_placeholders={"effect": name}
             )
-        return [intents.Scene(entry.value) if entry.source == "scene" else intents.MusicIntent(entry.value)]
+        return entry
 
     def _restore_static(self) -> list[Intent]:
         """Leave an effect by writing back the last complete static appearance."""
