@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 from ..models.firmware_version import FirmwareVersion
 from ..models.vocab import Model, Read, Revision, revision_for
-from ..protocol.advertisement import parse_govee_advertisement
+from ..protocol.advertisement import protocol_ids
 
 
 class Identity:
@@ -21,8 +21,8 @@ class Identity:
         self.hw = values.get("hw", self.hw)
 
     def advertisement(self, manufacturer_data: Mapping[int, bytes]) -> None:
-        if (parsed := parse_govee_advertisement(manufacturer_data)) is not None and parsed.protocol_ids:
-            self.protocol_ids = parsed.protocol_ids
+        if found := protocol_ids(manufacturer_data):
+            self.protocol_ids = found
 
     def reset(self) -> None:
         self.fw = self.hw = None

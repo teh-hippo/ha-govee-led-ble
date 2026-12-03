@@ -10,7 +10,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
-from custom_components.ha_govee_led_ble.protocol.advertisement import parse_govee_advertisement
+from custom_components.ha_govee_led_ble.protocol.advertisement import protocol_ids
 from custom_components.ha_govee_led_ble.protocol.converters import KelvinTable
 from tests.fake_lamp import ADDRESS, NAME
 
@@ -180,10 +180,9 @@ async def test_entity_id_change_happens_in_place(hass, setup_entry, lamp) -> Non
 
 async def test_an_advertisement_reaches_identity(hass, setup_entry, lamp) -> None:
     entry = await setup_entry()
-    data = {0x8801: bytes.fromhex("ec010002")}  # version 1, plaintext; type and code follow the marker
+    data = {0x8803: bytes.fromhex("ec000a01")}  # as Cupboard Skirt sends it: version 3, then type 10 (u2be), code 1
     inject_bluetooth_service_info(hass, BluetoothServiceInfo(NAME, ADDRESS, -60, data, {}, [], "local"))
     await hass.async_block_till_done()
 
-    parsed = parse_govee_advertisement(data)
-    assert parsed is not None and parsed.protocol_ids
-    assert entry.runtime_data.device.identity.protocol_ids == parsed.protocol_ids
+    assert entry.runtime_data.device.identity.protocol_ids == {(10, 1)}
+    assert protocol_ids({0x8800: bytes.fromhex("ec000a01")}) == frozenset()  # broadcast version 0 carries none

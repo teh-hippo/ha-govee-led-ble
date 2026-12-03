@@ -1,49 +1,31 @@
-"""Non-identifying Govee advertisement protocol ID and encryption evidence."""
+"""The protocol IDs a lamp advertises; the layout is the Advertisement type in blocks/encryption.ksy."""
 
+import io
 from collections.abc import Mapping
-from dataclasses import dataclass
+from typing import Any
 
-from .encryption import GoveeCryptoError, parse_wire
+from kaitaistruct import KaitaiStream
 
+from . import load_generated_class
 
-@dataclass(frozen=True, slots=True)
-class GoveeAdvertisement:
-    protocol_ids: frozenset[tuple[int, int]]
-    supports_encryption: bool
-    supports_plaintext: bool
-    invalid_version_seen: bool
-    incomplete_protocol_id_seen: bool
+Encryption = load_generated_class("encryption", "Encryption")
+MAGIC = b"\x88\xec"
 
 
-def parse_govee_advertisement(manufacturer_data: Mapping[int, bytes]) -> GoveeAdvertisement | None:
-    protocol_ids: set[tuple[int, int]] = set()
-    supports_encryption = supports_plaintext = invalid_version_seen = incomplete_protocol_id_seen = found = False
-    for company_id, payload in manufacturer_data.items():
-        if not 0 <= company_id <= 0xFFFF:
-            continue
-        wire = company_id.to_bytes(2, "little") + bytes(payload)
-        if len(wire) < 6 and wire[1:3] == b"\x88\xec":
-            incomplete_protocol_id_seen = found = True
-        try:
-            parsed = parse_wire("Advertisement", wire)
-        except GoveeCryptoError:
-            continue
-        if parsed.magic != b"\x88\xec":
-            continue
-        found = True
-        encrypted = bool(parsed.flags & 0x40)
-        supports_encryption |= encrypted
-        if parsed.broadcast_version == 0:
-            invalid_version_seen = True
-            continue
-        protocol_ids.add((parsed.protocol_type, parsed.protocol_code))
-        supports_plaintext |= not encrypted
-    if not found:
-        return None
-    return GoveeAdvertisement(
-        frozenset(protocol_ids),
-        supports_encryption,
-        supports_plaintext,
-        invalid_version_seen,
-        incomplete_protocol_id_seen,
+def protocol_ids(manufacturer_data: Mapping[int, bytes]) -> frozenset[tuple[int, int]]:
+    """Every (type, code) pair in the manufacturer data; broadcast version 0 carries none."""
+    found = (_read(company_id, payload) for company_id, payload in manufacturer_data.items())  # HA keys are u16
+    return frozenset(
+        (parsed.protocol_type, parsed.protocol_code)
+        for parsed in found
+        if parsed is not None and parsed.magic == MAGIC and parsed.broadcast_version != 0
     )
+
+
+def _read(company_id: int, payload: bytes) -> Any:
+    parsed = Encryption.Advertisement(KaitaiStream(io.BytesIO(company_id.to_bytes(2, "little") + bytes(payload))))
+    try:
+        parsed._read()
+    except EOFError:  # too short to be ours
+        return None
+    return parsed

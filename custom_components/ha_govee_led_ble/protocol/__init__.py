@@ -1,4 +1,4 @@
-"""Bytes on the wire: shared Kaitai blocks, their writers, framing, encryption and advertisements.
+"""Bytes on the wire: shared Kaitai blocks, their writers, framing and advertisements.
 
 Keep this module to the loader: the modules below import it, so re-exporting them here would make a cycle.
 """

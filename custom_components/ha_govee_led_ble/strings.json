@@ -1,82 +1,4 @@
 {
-  "entity": {
-    "button": {
-      "initialise_projector": {"name": "Initialise projector lighting"},
-      "refresh_installation": {"name": "Refresh installed lights"}
-    },
-    "light": {
-      "aurora": {"name": "Aurora"},
-      "coarse_aurora": {"name": "Coarse aurora"},
-      "fine_aurora": {"name": "Fine aurora"},
-      "stars": {"name": "Stars"},
-      "top": {"name": "Top"},
-      "middle": {"name": "Middle"},
-      "side": {"name": "Side"},
-      "bottom": {"name": "Bottom"},
-      "source_0": {"name": "Light source 1"},
-      "source_1": {"name": "Light source 2"},
-      "left_bar": {"name": "Left light bar"},
-      "right_bar": {"name": "Right light bar"},
-      "pole": {"name": "Pole"},
-      "base": {"name": "Base"},
-      "panel": {"name": "Panel"},
-      "ring": {"name": "Ring"}
-    },
-    "switch": {
-      "pairing_prompt": {"name": "Speaker pairing prompt"},
-      "quiet_start": {"name": "Quiet startup"},
-      "local_sound_enabled": {"name": "Local sound mode"},
-      "local_sound_playback": {"name": "Local sound playback"},
-      "dreamview_laser": {"name": "Stars in DreamView"},
-      "projector_star_flicker": {"name": "Star flicker"},
-      "projector_star_movement": {"name": "Star movement"},
-      "top_enabled": {"name": "Top enabled"},
-      "middle_enabled": {"name": "Middle enabled"},
-      "side_enabled": {"name": "Side enabled"},
-      "bottom_enabled": {"name": "Bottom enabled"},
-      "low_blue_light": {"name": "Low-blue-light"},
-      "gradual": {"name": "Gradual"},
-      "limit": {"name": "Limit"},
-      "power_off_memory": {"name": "Power-off memory"},
-      "panel_enabled": {"name": "Panel enabled"},
-      "ring_enabled": {"name": "Ring enabled"},
-      "left_bar_enabled": {"name": "Left light bar enabled"},
-      "right_bar_enabled": {"name": "Right light bar enabled"},
-      "pole_enabled": {"name": "Pole enabled"},
-      "base_enabled": {"name": "Base enabled"},
-      "source_0_enabled": {"name": "Light source 1 enabled"},
-      "source_1_enabled": {"name": "Light source 2 enabled"}
-    },
-    "number": {
-      "local_volume": {"name": "Speaker volume"},
-      "projector_aurora_movement": {"name": "Aurora movement"},
-      "projector_aurora_effect_speed": {"name": "Aurora effect speed"},
-      "projector_star_flicker_speed": {"name": "Star flicker speed"},
-      "projector_star_movement_speed": {"name": "Star movement speed"},
-      "ripple_speed": {"name": "Ripple speed"},
-      "low_blue_light_level": {"name": "Low-blue-light level"}
-    },
-    "select": {
-      "local_sound": {"name": "Local sound", "state": {
-        "deep_water": "Deep water", "night_sky": "Night sky", "lullaby": "Lullaby",
-        "woodland_birds": "Woodland birds", "summer_insects": "Summer insects", "light_rain": "Light rain",
-        "running_water": "Running water", "ocean_surf": "Ocean surf", "fire": "Fire",
-        "rain_drops": "Rain drops", "bird_calls": "Bird calls", "waterside_breeze": "Waterside breeze",
-        "wind": "Wind", "calm": "Calm", "upbeat": "Upbeat", "night_music": "Night music",
-        "clock": "Clock", "train": "Train"
-      }},
-      "projector_aurora_pattern": {"name": "Aurora pattern", "state": {"fade": "Fade", "breathe": "Breathe", "flash": "Flash", "steady": "Colour flow"}},
-      "strip_direction": {"name": "Strip direction", "state": {"clockwise": "Clockwise", "anticlockwise": "Anticlockwise"}},
-      "camera_position": {"name": "Camera position", "state": {"top": "Top", "bottom": "Bottom"}},
-      "gradient": {"name": "Gradient", "state": {"off": "Off", "on": "On"}},
-      "configured_strings": {"name": "Configured light strings", "state": {"1": "One string", "2": "Two strings", "3": "Three strings", "4": "Four strings", "5": "Five strings", "6": "Six strings", "7": "Seven strings", "8": "Eight strings", "9": "Nine strings"}},
-      "configured_bulbs": {"name": "Configured bulbs", "state": {"8": "8 bulbs", "16": "16 bulbs", "23": "23 bulbs", "24": "24 bulbs"}},
-      "power_on_behaviour": {"name": "Power-on behaviour", "state": {"previous": "Previous state", "on": "On", "off": "Off"}}
-    },
-    "sensor": {
-      "camera_status": {"name": "Camera status", "state": {"absent": "Absent", "healthy": "Connected", "incompatible": "Incompatible", "unknown": "Unknown"}}
-    }
-  },
   "config": {
     "step": {
       "effect_studio": {
@@ -116,49 +38,20 @@
         "data": {
           "model": "Device Model"
         }
-      },
-      "configured_identity": {
-        "title": "Experimental H6102 protocol context",
-        "description": "The protocol ID is normally read from Bluetooth advertisements. If it is missing, select a protocol ID only when identified with the maintainer using device evidence. Firmware alone cannot identify the protocol ID. Unknown context permits power, brightness and identity reads. Observed Bluetooth context takes precedence.",
-        "data": {
-          "h6102_app_firmware": "App-reported software version",
-          "h6102_app_hardware": "App-reported hardware version",
-          "h6102_pact": "Owner-qualified protocol ID"
-        },
-        "data_description": {
-          "h6102_app_firmware": "Use the exact value shown by Govee Home, for example 1.03.01. Leave blank to store no firmware context.",
-          "h6102_app_hardware": "Use the exact value shown by Govee Home, for example 1.00.03. Leave blank to store no hardware context."
-        }
       }
     },
     "error": {
       "invalid_address": "Enter a valid 12-digit BLE MAC address.",
-      "invalid_firmware": "Enter the exact dotted-decimal software version shown by Govee Home, for example 1.03.01.",
-      "invalid_hardware": "Enter the exact dotted-decimal hardware version shown by Govee Home, for example 1.00.03.",
-      "invalid_pact": "Select a known protocol ID or leave it automatic.",
       "cannot_connect": "Unable to connect to the device.",
       "model_mismatch": "The device at this address advertises a different supported model.",
       "unknown": "Unexpected error while validating the device."
     },
     "abort": {
       "already_configured": "Device is already configured",
-      "no_options": "This model has no configurable Effect Studio options",
       "not_supported": "This device is not a supported Govee model"
     }
   },
   "exceptions": {
-    "last_source": {
-      "message": "Use the main light to turn the lamp off. At least one area must remain selected."
-    },
-    "source_limit": {
-      "message": "Only {maximum} areas can be selected at once. Turn another area off first."
-    },
-    "source_brightness_unsupported": {
-      "message": "{source} has no brightness control; change its colour instead."
-    },
-    "identity_not_ready": {
-      "message": "The device's Bluetooth identity is not confirmed. Wait for the connection to become ready and try again."
-    },
     "unsupported_model": {
       "message": "{service} is not supported on {model}"
     },
@@ -177,24 +70,6 @@
     "recovery_not_ready": {
       "message": "The previous static layout cannot be restored safely. Set a complete static colour and brightness before selecting an effect."
     },
-    "projector_recovery_not_ready": {
-      "message": "The complete projector lighting settings are unavailable. Use Initialise projector lighting to establish a restorable layout. This replaces the current lighting settings."
-    },
-    "recovery_read_failed": {
-      "message": "The current static layout could not be read completely. Check the Bluetooth connection and try again before selecting an effect."
-    },
-    "live_recovery_not_observed": {
-      "message": "Live needs independently observed static source colours. Read the static layout first, or use Apply for a complete write-only layout."
-    },
-    "partial_command": {
-      "message": "The command was interrupted after a write was attempted. The light may have partially changed."
-    },
-    "camera_absent": {
-      "message": "Video mode is unavailable because the camera is absent. Connect the camera and try again."
-    },
-    "camera_incompatible": {
-      "message": "Video mode is unavailable because the connected camera is incompatible."
-    },
     "invalid_control_request": {
       "message": "The requested control settings are invalid or unsupported."
     },
@@ -209,10 +84,6 @@
     }
   },
   "issues": {
-    "dreamview_sample_deprecated": {
-      "title": "Update DreamView actions and templates",
-      "description": "Replace ha_govee_led_ble.set_dreamview_sample with ha_govee_led_ble.set_dreamview_video_settings.  Replace sample_first with apply_area (0=all, 1=part) and sample_second with content_mode (0=game, 1=movie).  Update readback templates from observed.sample to observed.video_settings, whose known values are names rather than numbers.  Both settings are required.  The old action and response aliases are temporary; see the migration guide before they are removed."
-    },
     "music_mode_replaced": {
       "title": "Music mode select replaced",
       "description": "The select {old} has been removed. Choose a music mode from the light's effect list instead, and update any automations or scripts that used the old select."
@@ -223,34 +94,6 @@
     }
   },
   "services": {
-    "set_dreamview_video_settings": {
-      "name": "Set DreamView video settings",
-      "description": "Set DreamView All/Part and Game/Movie together.  This does not select the standalone Video effects, which can switch off a running DreamView group.",
-      "fields": {
-        "apply_area": {
-          "name": "Apply area",
-          "description": "All or Part.  This does not replace group membership."
-        },
-        "content_mode": {
-          "name": "Content mode",
-          "description": "Game or Movie within DreamView, not the standalone Video effect."
-        }
-      }
-    },
-    "set_dreamview_sample": {
-      "name": "Set DreamView sample bytes (deprecated)",
-      "description": "Migrate to set_dreamview_video_settings.  Both raw bytes remain required until this compatibility action is removed.",
-      "fields": {
-        "sample_first": {
-          "name": "Apply area byte",
-          "description": "0=All, 1=Part.  Migrate to apply_area: all or part."
-        },
-        "sample_second": {
-          "name": "Content mode byte",
-          "description": "0=Game, 1=Movie.  Migrate to content_mode: game or movie."
-        }
-      }
-    },
     "paint_segments": {
       "name": "Paint segments",
       "description": "Paint one or more color groups onto supported addressable segments.",

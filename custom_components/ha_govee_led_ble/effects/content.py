@@ -14,7 +14,6 @@ from uuid import UUID, uuid4
 
 EFFECT_SCHEMA_VERSION = 2
 MAX_EFFECT_NAME_LENGTH = 128
-MAX_IDENTIFIER_LENGTH = 255
 MAX_TIMESTAMP_LENGTH = 64
 MAX_REVISION = 9_007_199_254_740_991
 MAX_EFFECT_DOCUMENT_BYTES = 65_536
@@ -32,9 +31,6 @@ RETIRED_KINDS = frozenset({"special_diy"})
 
 class EffectError(ValueError):
     """Effect data is malformed or cannot run on the target."""
-
-
-type Json = Any
 
 
 def canonical_hash(document: Mapping[str, Any]) -> str:
