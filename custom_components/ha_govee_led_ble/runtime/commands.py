@@ -6,6 +6,8 @@ import time
 from collections.abc import AsyncIterator, Hashable, Iterable, Mapping
 from contextlib import asynccontextmanager
 
+from bleak.exc import BleakError
+
 from ..models.catalogue import scenes
 from ..models.vocab import ACK, Model, Read, effective
 from . import intents, status
@@ -32,6 +34,7 @@ class Commands:
         self._latest: dict[Hashable, object] = {}
         self._waiters: dict[ReplyKey, asyncio.Future[Ack | Reply | None]] = {}
         self._writes = 0
+        self._recovery: asyncio.Task[None] | None = None
         # Every state-changing request takes appearance ownership; reads never do.
         self.generation = 0
 
@@ -97,14 +100,30 @@ class Commands:
             state += [Query(Read.SEGMENTS, group) for group in self._groups(range(1, self.model.commands.segments + 1))]
         await self.read(state)
 
+    def cancel(self) -> None:
+        if self._recovery is not None:
+            self._recovery.cancel()
+
     @asynccontextmanager
     async def _session(self) -> AsyncIterator[bool]:
-        """Identity first (the frames depend on the revision), then the command, then state recovery on a new link."""
+        """Identity first (the frames depend on the revision), then the command; a new link recovers state afterwards,
+        outside the caller, so the service call returns once the command lands."""
         async with self.link.session() as new:
             await self.read([Query(read) for read in self.identity.missing])
             yield new
-            if new:
-                await self.recover()
+            if new and (self._recovery is None or self._recovery.done()):
+                self._recovery = self.link.hass.async_create_task(self._recover_after(), "govee state recovery")
+
+    async def _recover_after(self) -> None:
+        """Queued behind the lock, so waiting commands go first; a link closed meanwhile is not reopened for it."""
+        try:
+            async with self._lock:
+                if not self.link.connected:
+                    return  # the next session is new and recovers then
+                async with self.link.session():
+                    await self.recover()
+        except (BleakError, TimeoutError) as err:
+            _LOGGER.debug("%s: state recovery failed: %s", self.link.address, err)
 
     async def _execute(
         self, intent: Intent, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]

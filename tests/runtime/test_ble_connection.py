@@ -1,9 +1,14 @@
 """Stale service-cache errors as BlueZ, ESPHome and bleak report them."""
 
+from unittest.mock import call, patch
+
 import pytest
 from bleak.exc import BleakError
 
-from custom_components.ha_govee_led_ble.runtime.ble_connection import is_stale_gatt_error
+from custom_components.ha_govee_led_ble.runtime.ble_connection import (
+    async_establish_ble_connection,
+    is_stale_gatt_error,
+)
 
 
 class BleakGATTProtocolError(BleakError):
@@ -32,3 +37,17 @@ def _raised_from(outer: BaseException, inner: BaseException) -> BaseException:
 )
 def test_stale_gatt_errors(error: BaseException, stale: bool) -> None:
     assert is_stale_gatt_error(error) is stale
+
+
+@pytest.mark.parametrize(("message", "cleared"), [("characteristic not found", True), ("le-connection-abort", False)])
+async def test_a_stale_connect_clears_the_cache_by_address(hass, message: str, cleared: bool) -> None:
+    """BlueZ can fail before handing back a client: the cache is cleared by address; HA's library does the rest."""
+    base = "custom_components.ha_govee_led_ble.runtime.ble_connection"
+    with (
+        patch(f"{base}.bluetooth.async_ble_device_from_address", return_value=object()),
+        patch(f"{base}.establish_connection", side_effect=BleakError(message)),
+        patch(f"{base}.clear_cache") as clear_cache,
+        pytest.raises(BleakError),
+    ):
+        await async_establish_ble_connection(hass, "AA:BB:CC:DD:EE:FF")
+    assert clear_cache.await_args_list == ([call("AA:BB:CC:DD:EE:FF")] if cleared else [])

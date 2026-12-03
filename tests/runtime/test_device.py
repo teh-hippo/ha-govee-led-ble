@@ -184,7 +184,7 @@ async def test_idle_release_spares_a_session_that_started_meanwhile(device, lamp
     assert device.state.field("brightness").confirmed
 
 
-async def test_a_planned_reconnect_sends_the_command_first(device, lamp) -> None:
+async def test_a_planned_reconnect_sends_the_command_first(hass, device, lamp) -> None:
     await device.refresh()
     await device.release()  # planned: identity and the baseline survive
     before = len(lamp.written)
@@ -193,6 +193,9 @@ async def test_a_planned_reconnect_sends_the_command_first(device, lamp) -> None
 
     sent = [data[:2].hex() for data in lamp.written[before:]]
     assert sent[0] == "3301"  # no identity reads ahead of the command
+    assert "aaa5" not in sent  # the call returned before state recovery finished
+    await hass.async_block_till_done()
+    sent = [data[:2].hex() for data in lamp.written[before:]]
     assert "aa06" not in sent and "aa07" not in sent
     assert "aaa5" in sent  # state recovery follows the command
     assert device.identity.revision.name != MODEL.revisions[-1].name

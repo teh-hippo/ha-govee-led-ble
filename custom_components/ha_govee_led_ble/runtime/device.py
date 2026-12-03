@@ -40,6 +40,7 @@ class Device:
         await self.commands.refresh()
 
     async def release(self) -> None:
+        self.commands.cancel()
         await self.link.release()
 
     @callback
