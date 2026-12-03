@@ -93,6 +93,8 @@ class Studio:
         self.deployments = Deployments(self.docs[DEPLOYMENTS])
         self.sessions: dict[str, Session] = {}
         self.device_listeners: set[Callable[[str], None]] = set()
+        # Per model: the library generation and each saved item's compatibility (a full compile per item).
+        self._compatible: dict[str, tuple[int, dict[str, dict[str, Any]]]] = {}
 
     async def load(self) -> None:
         await restore_interrupted_migration(self.hass)
@@ -187,6 +189,15 @@ class Studio:
             return {"state": "incompatible", "reasons": [str(err)], "version": item.version}
         return {"state": "compatible", "reasons": [], "version": item.version}
 
+    def compatibilities(self, entry: ConfigEntry) -> dict[str, dict[str, Any]]:
+        """Every saved item's compatibility with this entry's model, compiled once per library generation."""
+        sku, generation = entry.runtime_data.model.sku, self.library.generation
+        cached = self._compatible.get(sku)
+        if cached is None or cached[0] != generation:
+            items = {item.id: self.compatibility(entry, item) for item in self.library.items()}
+            cached = self._compatible[sku] = (generation, items)
+        return cached[1]
+
     # --- devices ----------------------------------------------------------------------------------
 
     def device_payload(
@@ -215,7 +226,7 @@ class Studio:
             can_read=can_read,
             can_control=can_control,
             active_state=self.docs[DEVICE_CACHE].data["devices"].get(entry.entry_id),
-            effect_compatibilities={item.id: self.compatibility(entry, item) for item in self.library.items()},
+            effect_compatibilities=self.compatibilities(entry),
             compatibility_revision=str(self.library.generation),
             preview_health=self.health(entry.entry_id),
         )

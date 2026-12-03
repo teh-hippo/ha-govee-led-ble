@@ -1,6 +1,5 @@
 """Effect Studio WebSocket commands, with the payloads the bundled panel reads."""
 
-import json
 from collections.abc import Callable, Coroutine
 from typing import Any
 
@@ -30,7 +29,7 @@ from .effects.content import (
     check_document,
     check_timestamp,
 )
-from .models.catalogue import CATALOGUE_DIR, scenes
+from .models.catalogue import raw_catalogue, scenes
 from .models.registry import MODELS
 from .models.vocab import effective
 from .studio import SavedNameError, SessionError, Studio, get_studio, loaded_entry, public_record, source
@@ -263,7 +262,7 @@ def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
     axis = effective(coordinator.model, coordinator.device.identity.revision).scenes
     if axis is None:
         return {"schema_version": 1, "sku": coordinator.model.sku, "enabled": False, "categories": [], "scenes": []}
-    raw = json.loads((CATALOGUE_DIR / f"{axis.catalogue}.json").read_text(encoding="utf-8"))
+    raw = raw_catalogue(axis.catalogue)
     names = {int(c["id"]): c["name"] for c in raw["categories"]}
     parsed = list(scenes(axis.catalogue).values())
     listed = []

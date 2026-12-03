@@ -39,8 +39,15 @@ def _pages(speed: dict[str, Any]) -> tuple[SpeedPage, ...]:
 
 
 @cache
+def raw_catalogue(catalogue: str) -> dict[str, Any]:
+    """A scene catalogue file as stored; read once (setup warms it in the executor)."""
+    data: dict[str, Any] = json.loads((CATALOGUE_DIR / f"{catalogue}.json").read_text(encoding="utf-8"))
+    return data
+
+
+@cache
 def scenes(catalogue: str) -> dict[str, Scene]:
-    data = json.loads((CATALOGUE_DIR / f"{catalogue}.json").read_text(encoding="utf-8"))
+    data = raw_catalogue(catalogue)
     if data.get("schema_version") != 1 or data.get("sku") != catalogue:
         raise ValueError(f"invalid scene catalogue {catalogue}")
     out: dict[str, Scene] = {}

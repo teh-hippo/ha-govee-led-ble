@@ -385,7 +385,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         ):
             raise invalid
         if effect is not None:
-            items = [i for i in studio.library.items() if studio.compatibility(entry, i)["state"] == "compatible"]
+            compatible = studio.compatibilities(entry)
+            items = [i for i in studio.library.items() if compatible[i.id]["state"] == "compatible"]
             named = [i for i in items if normalise(i.name) == normalise(effect)]
             item = named[0] if len(named) == 1 else None
         else:

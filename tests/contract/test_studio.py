@@ -151,3 +151,20 @@ async def test_disabled_studio_option_drops_the_deep_link(hass, setup_entry) -> 
     device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
     assert device is not None and device.configuration_url is None
     assert er.async_get(hass).async_get_entity_id("light", DOMAIN, "aabbccddeeff") is not None
+
+
+async def test_compatibility_is_compiled_once_per_library_change(hass, setup_entry, hass_ws_client) -> None:
+    entry = await setup_entry()
+    client = await hass_ws_client(hass)
+    paint = {"kind": "h617a_painted", "effect": "clockwise", "speed": 50, "brightness": 80, "segments": [None] * 15}
+    first = (await _ws(hass, client, "library/create", name="One", content=paint))["result"]["item"]
+
+    with patch("custom_components.ha_govee_led_ble.studio.compile_content") as compile_content:
+        for _ in range(3):
+            device = (await _ws(hass, client, "device", config_entry_id=entry.entry_id))["result"]["device"]
+        assert set(device["effect_compatibilities"]) == {first["id"]}
+        assert compile_content.call_count <= 1  # three payloads, at most one compile
+
+        second = (await _ws(hass, client, "library/create", name="Two", content=paint))["result"]["item"]
+        device = (await _ws(hass, client, "device", config_entry_id=entry.entry_id))["result"]["device"]
+    assert set(device["effect_compatibilities"]) == {first["id"], second["id"]}
