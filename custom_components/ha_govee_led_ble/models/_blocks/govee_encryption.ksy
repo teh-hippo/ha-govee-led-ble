@@ -2,11 +2,10 @@ meta:
   id: govee_encryption
   endian: be
 doc: |
-  H6099 encrypted transport.
-  Hypothesis: H6099 uses the shared Govee BLE encryption
-  protocol.  No H6099 device evidence or owner qualification establishes
-  compatibility.  V1 uses a two-phase AES-ECB handshake and full-block AES-ECB
-  with an RC4 tail transform; V2 uses AES-GCM with 16-byte tags only.
+  Encrypted transport and the advertisement that announces it.  Models
+  declare whether they use it; importing this block grants nothing.  V1 uses
+  a two-phase AES-ECB handshake and full-block AES-ECB with an RC4 tail
+  transform; V2 uses AES-GCM with 16-byte tags only.
   Short-MTU fragmented E719/E71A layouts are not implemented.  Unknown
   marker/advertisement tails and V1 padding remain opaque.  Advertisement flags
   follow the shared broadcast Pact format; omission is not negative encryption
@@ -15,9 +14,9 @@ seq: []
 types:
   legacy_plaintext_marker:
     doc: |
-      SPECULATIVE H6181 compatibility: a successful single-byte zero read
-      permits plaintext only under an exact-product policy and without
-      advertised or previously established encryption requirements.
+      A successful single-byte zero read permits plaintext only where a model
+      declares this marker, and only without advertised or previously
+      established encryption requirements.
       Empty values, suffixes and failed reads do not match this variant.
     seq:
       - id: value

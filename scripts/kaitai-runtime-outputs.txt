@@ -1,6 +1,7 @@
 __init__.py
 command_ack.py
 effect_bodies.py
+govee_encryption.py
 h617a.py
 segment_page.py
 selectors.py
