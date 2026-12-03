@@ -1,0 +1,193 @@
+"""Config flow: Bluetooth discovery, manual entry, reconfigure and options."""
+
+import logging
+import re
+from typing import Any
+
+import probatio as vol
+from bleak.exc import BleakError
+from homeassistant.components import bluetooth
+from homeassistant.components.bluetooth import BluetoothServiceInfo
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
+from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import callback
+
+from .const import (
+    CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS,
+    CONF_CONNECTION_MODE,
+    CONF_EFFECT_CATEGORIES,
+    CONF_EFFECT_FAMILIES,
+    CONF_MODEL,
+    CONF_PREFIX_EFFECT_NAMES,
+    CONF_REGISTER_EFFECT_STUDIO,
+    CONF_SHOW_EXPERIMENTAL_FEEDBACK,
+    CONNECTION_MODE_HOLD,
+    CONNECTION_MODE_RELEASE,
+    DOMAIN,
+)
+from .effect_names import supported_categories
+from .models.registry import MODELS, model_from_ble_name, resolve_model
+from .runtime.ble_connection import async_validate_ble_connection
+
+_LOGGER = logging.getLogger(__name__)
+_ADDRESS = re.compile(r"[0-9A-F]{12}")
+
+
+def _normalise_address(address: str) -> str:
+    compact = address.strip().upper().replace(":", "").replace("-", "")
+    if not _ADDRESS.fullmatch(compact):
+        raise ValueError("invalid BLE address")
+    return ":".join(compact[index : index + 2] for index in range(0, 12, 2))
+
+
+class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
+    VERSION = 8
+
+    _model: str
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(_config_entry: ConfigEntry) -> GoveeOptionsFlow:
+        return GoveeOptionsFlow()
+
+    def _advertised(self, address: str) -> str | None:
+        info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
+        return model_from_ble_name(info.name) if info is not None else None
+
+    async def async_step_bluetooth(self, discovery_info: BluetoothServiceInfo) -> ConfigFlowResult:
+        model = model_from_ble_name(discovery_info.name)
+        if model is None:
+            return self.async_abort(reason="not_supported")
+        await self.async_set_unique_id(discovery_info.address.strip().upper())
+        self._abort_if_unique_id_configured()
+        self._model = model
+        self.context["title_placeholders"] = {"name": model}  # the model only, never the name or address
+        return await self.async_step_bluetooth_confirm()
+
+    async def async_step_bluetooth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is None:
+            return self.async_show_form(step_id="bluetooth_confirm", description_placeholders={"model": self._model})
+        return await self._finish_new_device()
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is None:
+            return self._user_form()
+        try:
+            address = _normalise_address(user_input[CONF_ADDRESS])
+        except ValueError:
+            return self._user_form({CONF_ADDRESS: "invalid_address"})
+        await self.async_set_unique_id(address, raise_on_progress=False)
+        self._abort_if_unique_id_configured()
+        model = user_input[CONF_MODEL]
+        if (advertised := self._advertised(address)) is not None and advertised != model:
+            return self._user_form({"base": "model_mismatch"})
+        try:
+            await async_validate_ble_connection(self.hass, address)
+        except BleakError:
+            return self._user_form({"base": "cannot_connect"})
+        except Exception:  # noqa: BLE001 - config flows must surface unexpected validation failures.
+            _LOGGER.exception("Unexpected error validating a Govee BLE device")
+            return self._user_form({"base": "unknown"})
+        self._abort_if_unique_id_configured()
+        self._model = model
+        return await self._finish_new_device()
+
+    async def _finish_new_device(self) -> ConfigFlowResult:
+        if MODELS[self._model].experimental:
+            return await self.async_step_experimental()
+        return await self.async_step_effect_studio()
+
+    async def async_step_experimental(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            self._abort_if_unique_id_configured()
+            return await self.async_step_effect_studio()
+        issue = MODELS[self._model].confirmation_issue
+        return self.async_show_form(
+            step_id="experimental",
+            description_placeholders={"feedback_url": f"https://github.com/teh-hippo/ha-govee-led-ble/issues/{issue}"},
+        )
+
+    async def async_step_effect_studio(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        options = {}
+        if supported_categories(MODELS[self._model]):
+            if user_input is None:
+                return self.async_show_form(
+                    step_id="effect_studio",
+                    data_schema=vol.Schema({vol.Required(CONF_REGISTER_EFFECT_STUDIO, default=True): bool}),
+                )
+            options[CONF_REGISTER_EFFECT_STUDIO] = user_input[CONF_REGISTER_EFFECT_STUDIO]
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title=f"Govee {self._model}", data={CONF_MODEL: self._model}, options=options)
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        if user_input is None:
+            return self._reconfigure_form(entry)
+        model = user_input[CONF_MODEL]
+        assert entry.unique_id is not None
+        if (advertised := self._advertised(entry.unique_id)) is not None and advertised != model:
+            return self._reconfigure_form(entry, {"base": "model_mismatch"})
+        dropped = {CONF_EFFECT_CATEGORIES, CONF_EFFECT_FAMILIES, CONF_PREFIX_EFFECT_NAMES}
+        dropped.add(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS)
+        return self.async_update_reload_and_abort(
+            entry,
+            title=f"Govee {model}",
+            data={**entry.data, CONF_MODEL: model},
+            options={key: value for key, value in entry.options.items() if key not in dropped},
+        )
+
+    def _user_form(self, errors: dict[str, str] | None = None) -> ConfigFlowResult:
+        schema = vol.Schema({vol.Required(CONF_ADDRESS): str, vol.Required(CONF_MODEL): vol.In(list(MODELS))})
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    def _reconfigure_form(self, entry: ConfigEntry, errors: dict[str, str] | None = None) -> ConfigFlowResult:
+        default = resolve_model(entry.data.get(CONF_MODEL)) or next(iter(MODELS))
+        schema = vol.Schema({vol.Required(CONF_MODEL, default=default): vol.In(list(MODELS))})
+        return self.async_show_form(step_id="reconfigure", data_schema=schema, errors=errors)
+
+
+class GoveeOptionsFlow(OptionsFlowWithReload):
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        sku = resolve_model(self.config_entry.data.get(CONF_MODEL))
+        if sku is None:
+            return self.async_abort(reason="not_supported")
+        model = MODELS[sku]
+        supported = supported_categories(model)
+        feedback = model.confirmation_issue is not None
+        current = self.config_entry.options
+        if user_input is not None:
+            options = {key: value for key, value in current.items() if key != CONF_EFFECT_FAMILIES}
+            options[CONF_CONNECTION_MODE] = user_input[CONF_CONNECTION_MODE]
+            if supported:
+                options[CONF_REGISTER_EFFECT_STUDIO] = user_input[CONF_REGISTER_EFFECT_STUDIO]
+                options[CONF_EFFECT_CATEGORIES] = [category for category in supported if user_input[category]]
+                options[CONF_PREFIX_EFFECT_NAMES] = user_input[CONF_PREFIX_EFFECT_NAMES]
+                options[CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS] = user_input[CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS]
+            if feedback:
+                options[CONF_SHOW_EXPERIMENTAL_FEEDBACK] = user_input[CONF_SHOW_EXPERIMENTAL_FEEDBACK]
+            return self.async_create_entry(data=options)
+        selected = current.get(CONF_EFFECT_CATEGORIES, list(supported))
+        modes = {CONNECTION_MODE_RELEASE: "Release", CONNECTION_MODE_HOLD: "Hold"}
+        schema: dict[Any, Any] = {
+            vol.Required(CONF_CONNECTION_MODE, default=current.get(CONF_CONNECTION_MODE, CONNECTION_MODE_RELEASE)): (
+                vol.In(modes)
+            )
+        }
+        if supported:
+            schema[
+                vol.Required(CONF_REGISTER_EFFECT_STUDIO, default=current.get(CONF_REGISTER_EFFECT_STUDIO, True))
+            ] = bool
+            schema |= {vol.Required(category, default=category in selected): bool for category in supported}
+            schema[vol.Required(CONF_PREFIX_EFFECT_NAMES, default=current.get(CONF_PREFIX_EFFECT_NAMES, False))] = bool
+            schema[
+                vol.Required(
+                    CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS, default=current.get(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS, False)
+                )
+            ] = bool
+        if feedback:
+            schema[
+                vol.Required(
+                    CONF_SHOW_EXPERIMENTAL_FEEDBACK, default=current.get(CONF_SHOW_EXPERIMENTAL_FEEDBACK, True)
+                )
+            ] = bool
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(schema))

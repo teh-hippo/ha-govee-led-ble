@@ -1,8 +1,173 @@
-"""Govee LED BLE integration (8.0 rebuild in progress)."""
+"""Govee LED BLE integration."""
 
+import logging
+from typing import Any
+
+from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.typing import ConfigType
+
+from .const import (
+    CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS,
+    CONF_EFFECT_CATEGORIES,
+    CONF_EFFECT_FAMILIES,
+    CONF_MODEL,
+    CONF_PREFIX_EFFECT_NAMES,
+    DOMAIN,
+)
+from .coordinator import GoveeCoordinator
+from .effect_names import supported_categories
+from .models.registry import MODELS, model_from_ble_name, resolve_model
+from .runtime.ble_connection import clear_stale_gatt_recovery
+from .services import async_register_services
+
+type GoveeConfigEntry = ConfigEntry[GoveeCoordinator]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+PLATFORMS = [Platform.LIGHT]
+_LOGGER = logging.getLogger(__name__)
+
+# Unique_id suffixes of retired entities, removed at setup. The rebuild must never create one of these
+# unless the model declares that entity.
+_LEGACY_SUFFIXES = (
+    *("_active_mode", "_blank_screen", "_effect_preview", "_music_daynight_segments", "_music_daynight_speed"),
+    *("_music_fountain_direction", "_music_hopping_brightness", "_music_piano_key_count", "_music_sensitivity"),
+    *("_music_separation_gradient", "_music_separation_point", "_music_style", "_poweroff_memory", "_reduce_motion"),
+    *("_relative_brightness", "_relative_brightness_bottom", "_relative_brightness_left"),
+    *("_relative_brightness_right", "_relative_brightness_top", "_scene_speed", "_sleep_timer"),
+    *("_sleep_timer_duration", "_video_brightness", "_video_capture_region", "_video_saturation"),
+    *("_video_sound_effects", "_video_sound_effects_softness", "_wakeup_timer", "_wakeup_timer_time"),
+    *("_white_brightness", "_white_balance_blue", "_white_balance", "_white_balance_preset", "_white_balance_red"),
+    *("_music_calm", "_music_mode"),
+    # Entities that only some models have; kept below when this model has them.
+    *("_gradual", "_limit", "_power_off_memory", "_left_bar_enabled", "_middle_enabled", "_right_bar_enabled"),
+    *("_configured_strings", "_camera_position", "_camera_status", "_gradient", "_strip_direction"),
+)
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    return False
+def _addr(entry: ConfigEntry) -> str:
+    assert entry.unique_id is not None
+    return entry.unique_id.replace(":", "").lower()
+
+
+def _model_unique_ids(entry: ConfigEntry) -> set[str]:
+    """Every unique_id this model's entities can have, whatever its revision. Today: the main light."""
+    return {_addr(entry)}
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    async_register_services(hass)
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    options = dict(entry.options)
+    if entry.version < 2:
+        options.pop("experimental", None)  # an option from before version 2
+    data = dict(entry.data)
+    sku = resolve_model(data.get(CONF_MODEL))
+    if sku is None and isinstance(entry.title, str):
+        sku = next((candidate for candidate in MODELS if candidate in entry.title.upper()), None)
+    if sku is not None:
+        data[CONF_MODEL] = sku
+        options.pop(CONF_EFFECT_FAMILIES, None)
+        options.setdefault(CONF_EFFECT_CATEGORIES, list(supported_categories(MODELS[sku])))
+        options.setdefault(CONF_PREFIX_EFFECT_NAMES, False)
+        options.setdefault(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS, False)
+    hass.config_entries.async_update_entry(entry, data=data, options=options, version=8)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> bool:
+    assert entry.unique_id is not None
+    raw = entry.data.get(CONF_MODEL)
+    sku = resolve_model(raw)
+    issue_id = f"unsupported_model_{entry.entry_id}"
+    if sku is None:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key="unsupported_model",
+            translation_placeholders={"model": str(raw or "missing")},
+        )
+        return False
+    info = bluetooth.async_last_service_info(hass, entry.unique_id, connectable=True)
+    advertised = model_from_ble_name(info.name) if info is not None else None
+    if advertised is not None and advertised != sku:
+        _LOGGER.info("Migrating config entry %s from %s to advertised model %s", entry.entry_id, sku, advertised)
+        _switch_model(hass, entry, sku, advertised)
+        sku = advertised
+    ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+    coordinator = GoveeCoordinator(hass, entry, MODELS[sku])
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+    _flag_music_mode_replaced(hass, entry)
+    _cleanup_legacy_entities(hass, entry)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> bool:
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    ir.async_delete_issue(hass, DOMAIN, f"unsupported_model_{entry.entry_id}")
+    if entry.unique_id is not None:
+        clear_stale_gatt_recovery(hass, entry.unique_id)
+
+
+def _switch_model(hass: HomeAssistant, entry: ConfigEntry, old: str, new: str) -> None:
+    """The device advertises another registered model: follow it, keeping what the user customised."""
+    options = dict(entry.options)
+    options.pop(CONF_EFFECT_FAMILIES, None)
+    if CONF_EFFECT_CATEGORIES in options:
+        supported = supported_categories(MODELS[new])
+        selected = options[CONF_EFFECT_CATEGORIES]
+        kept = [c for c in supported if c in selected] if isinstance(selected, list | tuple | set | frozenset) else []
+        if supported:
+            options[CONF_EFFECT_CATEGORIES] = kept or list(supported)
+        else:
+            options.pop(CONF_EFFECT_CATEGORIES)
+    title = f"Govee {new}" if entry.title == f"Govee {old}" else entry.title
+    hass.config_entries.async_update_entry(entry, title=title, data={**entry.data, CONF_MODEL: new}, options=options)
+    registry = dr.async_get(hass)
+    assert entry.unique_id is not None
+    device = registry.async_get_device_by_identifier((DOMAIN, entry.unique_id), entry.entry_id)
+    if device is not None:
+        updates: dict[str, Any] = {"model": new}
+        if device.name in (None, f"Govee {old}"):
+            updates["name"] = f"Govee {new}"
+        registry.async_update_device(device.id, **updates)
+
+
+def _flag_music_mode_replaced(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    old = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{_addr(entry)}_music_mode")
+    if old is not None:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            "music_mode_replaced",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="music_mode_replaced",
+            translation_placeholders={"old": old},
+        )
+
+
+def _cleanup_legacy_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    keep = _model_unique_ids(entry)
+    registry = er.async_get(hass)
+    for row in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if row.unique_id not in keep and row.unique_id.endswith(_LEGACY_SUFFIXES):
+            registry.async_remove(row.entity_id)
