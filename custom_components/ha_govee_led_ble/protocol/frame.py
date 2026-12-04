@@ -54,8 +54,9 @@ def schema_root(module: str) -> Any:
     return load_generated_class(module, "".join(part.capitalize() for part in module.split("_")))
 
 
-def parse(struct_type: Any, data: bytes) -> Any:
-    parsed = struct_type.from_bytes(data)
+def parse(struct_type: Any, data: bytes, *params: Any) -> Any:
+    """`params` are the type's Kaitai parameters, in schema order."""
+    parsed = struct_type(*params, KaitaiStream(io.BytesIO(data)))
     parsed._read()
     return parsed
 

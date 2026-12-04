@@ -35,7 +35,7 @@ class Device:
         await self.link.release()
 
     def _frame(self, frame: bytes) -> None:
-        if (event := status.decode(self.model, frame)) is None:
+        if (event := status.decode(self.identity.current, frame)) is None:
             return
         if isinstance(event, Reply):
             self.identity.update(event.identity)

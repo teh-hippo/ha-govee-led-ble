@@ -32,7 +32,7 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
     if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1]:
         return None
     try:
-        notify = parse(schema_root(model.schema).Notify, frame)
+        notify = parse(schema_root(model.schema).Notify, frame, model.status.segment_group_size)
     except KaitaiStructError, EOFError, UnicodeDecodeError, ValueError:
         return None
     body = notify.body
@@ -51,13 +51,23 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
         case "hardware":
             return Reply((domain, 0), identity={"hardware": data.text})
         case "segments":
-            first = (data.group - 1) * model.status.segment_group_size + 1
             fields: dict[FieldKey, object] = {}
-            for n, record in enumerate(data.segments, first):
-                fields["level", n] = record.brightness
-                fields["colour", n] = (record.colour.red, record.colour.green, record.colour.blue)
+            for n, record in enumerate(data.segments, _first(model, data.group)):
+                fields["level", n], fields["colour", n] = record.brightness, _rgb(record.colour)
             return Reply((domain, data.group), fields)
+        case "colour_segments":
+            colours = enumerate(data.colours, _first(model, data.group))
+            return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
     return Reply((domain, 0))
+
+
+def _first(model: Model, group: int) -> int:
+    """The 1-based segment a page starts with."""
+    return (group - 1) * model.status.segment_group_size + 1
+
+
+def _rgb(colour: Any) -> tuple[int, int, int]:
+    return colour.red, colour.green, colour.blue
 
 
 def _mode(data: Any) -> tuple[str, int | None]:

@@ -93,13 +93,14 @@ class Commands:
         self.state.settle()
 
     async def recover(self, *, identity: bool) -> None:
-        """Re-query state, and identity when asked. Nothing is inferred."""
-        reads = self.model.status.reads
-        wanted = [Read.FIRMWARE, Read.HARDWARE] if identity else []
-        wanted += [Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE]
-        state = [Query(read) for read in wanted if read in reads]
+        """Re-query identity when asked, then state in the form the identity gives. Nothing is inferred."""
+        if identity:
+            await self.read([Query(read) for read in (Read.FIRMWARE, Read.HARDWARE) if read in self.model.status.reads])
+        model = self.identity.current
+        reads = model.status.reads
+        state = [Query(read) for read in (Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE) if read in reads]
         if Read.SEGMENTS in reads:
-            state += [Query(Read.SEGMENTS, group) for group in self._groups(range(1, self.model.commands.segments + 1))]
+            state += [Query(Read.SEGMENTS, group) for group in self._groups(range(1, model.commands.segments + 1))]
         await self.read(state)
 
     def cancel(self) -> None:
@@ -134,16 +135,16 @@ class Commands:
     ) -> None:
         m = self.identity.resolved
         frames = intents.frames(m, intent)
-        events = await self._send(frames, self.model.pacing.reply)
+        events = await self._send(frames, m.pacing.reply)
         acks = [event for event in events if isinstance(event, Ack)]
         if any(not ack.ok for ack in acks):
             self.state.withdraw(generations)
-            raise RejectedError(f"{self.model.sku} refused {type(intent).__name__}")
-        acknowledged = bool(acks) and len(acks) == sum(key is not None for key in status.reply_keys(self.model, frames))
+            raise RejectedError(f"{m.sku} refused {type(intent).__name__}")
+        acknowledged = bool(acks) and len(acks) == sum(key is not None for key in status.reply_keys(m, frames))
         if acknowledged:
             self.state.delivered(values)
         cap = intents.CAPS.get(type(intent))
-        evidence = self.model.confirm.get(cap) if cap is not None else None
+        evidence = m.confirm.get(cap) if cap is not None else None
         if evidence is None:
             return
         if evidence == ACK:
@@ -166,9 +167,9 @@ class Commands:
         if not queries:
             return {}
         # Queries never depend on identity: they are what learns it.
-        frames = [frame for query in queries for frame in intents.frames(self.model, query)]
+        frames = [frame for query in queries for frame in intents.frames(self.identity.current, query)]
         fresh: dict[FieldKey, object] = {}
-        for event in await self._send(frames, self.model.pacing.read):
+        for event in await self._send(frames, self.identity.current.pacing.read):
             if isinstance(event, Reply):
                 fresh.update(event.fields)
         return fresh
@@ -177,7 +178,7 @@ class Commands:
         """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write."""
         loop = asyncio.get_running_loop()
         events: list[Ack | Reply | None] = []
-        for frame, key in zip(frames, status.reply_keys(self.model, frames), strict=True):
+        for frame, key in zip(frames, status.reply_keys(self.identity.current, frames), strict=True):
             waiter = None
             if key is not None:
                 waiter = self._waiters[key] = loop.create_future()
@@ -203,12 +204,12 @@ class Commands:
                 if key is not None and self._waiters.get(key) is waiter:
                     del self._waiters[key]
             events.append(event)
-            if self.model.pacing.write_delay:
-                await asyncio.sleep(self.model.pacing.write_delay)
+            if (delay := self.identity.current.pacing.write_delay) > 0:
+                await asyncio.sleep(delay)
         return events
 
     def _groups(self, segments: Iterable[int]) -> list[int]:
-        size = self.model.status.segment_group_size
+        size = self.identity.current.status.segment_group_size
         return sorted({(n - 1) // size + 1 for n in segments})
 
     def _fields(self, intent: Intent) -> dict[FieldKey, object]:

@@ -49,6 +49,14 @@ class Identity:
         return missing
 
     @property
+    def current(self) -> Model:
+        """How to speak to the lamp now: the resolved model, or the declared one while identity is still being read."""
+        try:
+            return self.resolved
+        except ValueError:
+            return self.model
+
+    @property
     def resolved(self) -> Model:
         """The model with its rules applied; ValueError while a value they need is unknown or conflicting."""
         return apply_rules(self.model, self.firmware, self.hardware, self.protocol_id, advertised=self.advertised)

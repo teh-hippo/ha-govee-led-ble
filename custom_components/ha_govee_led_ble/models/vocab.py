@@ -71,6 +71,8 @@ class StandardStatus:
     reads: frozenset[Read]
     segment_group_size: int
     retained_palette: bool = False  # segment pages read during an effect report the retained static colours
+    # Which query reads segments: "segments" pages carry brightness and colour, "colour_segments" pages colour only.
+    segment_query: Literal["segments", "colour_segments"] = "segments"
 
 
 @dataclass(frozen=True)

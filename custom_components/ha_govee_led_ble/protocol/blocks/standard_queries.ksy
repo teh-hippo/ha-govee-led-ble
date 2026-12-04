@@ -27,6 +27,7 @@ seq:
         'domain::protocol_id': zero_body
         'domain::light_count': zero_body
         'domain::segments': segment_query_body(255)
+        'domain::colour_segments': segment_query_body(255)
   - id: checksum
     type: u1
 enums:
@@ -37,6 +38,7 @@ enums:
     0x06: firmware
     0x07: hardware
     0x0f: light_count
+    0xa2: colour_segments
     0xa5: segments
     0xef: protocol_id
 types:

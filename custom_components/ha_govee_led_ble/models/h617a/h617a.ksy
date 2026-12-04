@@ -35,6 +35,10 @@ types:
       - id: checksum
         type: u1
   notify:
+    doc: Every model's notify takes the segment page size its rules give.
+    params:
+      - id: segment_group_size
+        type: u1
     seq:
       - id: header
         type: u1
@@ -45,7 +49,7 @@ types:
         type:
           switch-on: header
           cases:
-            0xaa: status_reply
+            0xaa: status_reply(segment_group_size)
             _: command_ack::ack(header)
       - id: checksum
         type: u1
@@ -132,6 +136,9 @@ types:
             'standard_queries::domain::light_count': standard_queries::zero_body
             'standard_queries::domain::segments': standard_queries::segment_query_body(5)
   status_reply:
+    params:
+      - id: segment_group_size
+        type: u1
     seq:
       - id: domain
         type: u1
@@ -160,7 +167,7 @@ types:
             'standard_status::domain::light_count': standard_status::light_count_body
             'standard_status::domain::physical_ic_count': standard_status::physical_ic_count_body
             'standard_status::domain::gradual': standard_status::flag_body
-            'standard_status::domain::segments': segment_page(15, 3, true)
+            'standard_status::domain::segments': segment_page(15, segment_group_size, true)
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:
