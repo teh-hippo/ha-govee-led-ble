@@ -6,8 +6,6 @@ Inputs: [compatibility contract](compatibility-contract.md), [issue acceptance c
 
 ## 1. Principles (maintainer)
 
-Every change is checked against these. They are not exhaustive: anything that works against their intent is wrong too.
-
 1. HA does everything it can: Bluetooth stack and proxies, entities, state, restore, readiness, polling, Kelvin maths,
    storage migration. We use its patterns rather than working around them, and never build our own version of
    something HA has. We only teach HA how to talk to Govee devices.
