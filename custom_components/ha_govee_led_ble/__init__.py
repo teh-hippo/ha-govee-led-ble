@@ -39,8 +39,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [Platform.LIGHT]
 _LOGGER = logging.getLogger(__name__)
 
-# Unique_id suffixes of retired entities, removed at setup. The rebuild must never create one of these
-# unless the model declares that entity.
+# Unique_id suffixes of entities earlier releases created and this one does not. Their registry rows are removed
+# at setup, so no entity may be created with a unique_id that ends in one of these.
 _LEGACY_SUFFIXES = (
     *("_active_mode", "_blank_screen", "_effect_preview", "_music_daynight_segments", "_music_daynight_speed"),
     *("_music_fountain_direction", "_music_hopping_brightness", "_music_piano_key_count", "_music_sensitivity"),
@@ -160,7 +160,7 @@ def _switch_model(hass: HomeAssistant, entry: ConfigEntry, old: str, new: str) -
     if CONF_EFFECT_CATEGORIES in options:
         supported = supported_categories(MODELS[new])
         selected = options[CONF_EFFECT_CATEGORIES]
-        kept = [c for c in supported if c in selected] if isinstance(selected, list | tuple | set | frozenset) else []
+        kept = [c for c in supported if c in selected] if isinstance(selected, list) else []
         if supported:
             options[CONF_EFFECT_CATEGORIES] = kept or list(supported)
         else:

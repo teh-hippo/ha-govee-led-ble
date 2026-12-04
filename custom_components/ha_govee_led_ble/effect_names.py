@@ -50,7 +50,7 @@ def supported_categories(model: Model) -> tuple[str, ...]:
 
 def categories_from_options(model: Model, options: Mapping[str, Any]) -> frozenset[str]:
     selected = options.get(CONF_EFFECT_CATEGORIES)
-    if not isinstance(selected, list | tuple | set | frozenset):
+    if not isinstance(selected, list):
         return frozenset(supported_categories(model))
     return frozenset(str(value) for value in selected) & frozenset(supported_categories(model))
 
@@ -59,7 +59,7 @@ def native_categories(model: Model, options: Mapping[str, Any]) -> frozenset[str
     """Categories whose built-in names are listed; legacy `effect_families` applies only without categories."""
     categories = categories_from_options(model, options)
     families = options.get(CONF_EFFECT_FAMILIES)
-    if CONF_EFFECT_CATEGORIES in options or not isinstance(families, list | tuple | set | frozenset):
+    if CONF_EFFECT_CATEGORIES in options or not isinstance(families, list):
         return categories
     kept = {FAMILY_CATEGORIES[family] for family in map(str, families) if family in FAMILY_CATEGORIES}
     return frozenset(
