@@ -175,6 +175,48 @@ async def test_effect_list_follows_identity(hass, setup_entry, lamp) -> None:
     assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN["pending/default/plain"]["effect_list"]
 
 
+async def test_setup_waits_for_identity(hass, setup_entry, lamp) -> None:
+    lamp.drop = {0x07: 99}  # hardware never answers
+    entry = await setup_entry()
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert "hardware version" in str(entry.reason)
+    assert hass.states.get(ENTITY) is None
+
+
+async def test_a_firmware_change_sets_the_lamp_up_again(hass, setup_entry, lamp) -> None:
+    entry = await setup_entry()
+    assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN["modern/default/plain"]["effect_list"]
+
+    lamp.versions[0x06] = b"1.05.00"
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN["pending/default/plain"]["effect_list"]
+
+
+async def test_a_lost_link_keeps_the_effect_list(hass, setup_entry, lamp) -> None:
+    await setup_entry()
+    listed = hass.states.get(ENTITY).attributes["effect_list"]
+
+    client = lamp.clients[-1]
+    client.lost(client)
+    await hass.async_block_till_done()
+
+    assert hass.states.get(ENTITY).attributes["effect_list"] == listed
+
+
+async def test_a_held_link_reconnects_when_the_lamp_ends_it(hass, setup_entry, lamp) -> None:
+    entry = await setup_entry(options={"register_effect_studio": True, "connection_mode": "hold"})
+    client = lamp.clients[-1]
+
+    client.lost(client)
+    await hass.async_block_till_done()  # the keep-alive of the new link runs on, so background tasks are not awaited
+
+    assert lamp.clients[-1] is not client and entry.runtime_data.device.link.connected
+
+
 async def test_legacy_entities_are_removed_but_the_light_survives(hass, setup_entry) -> None:
     entry = govee_entry()
     entry.add_to_hass(hass)

@@ -85,7 +85,7 @@ class Commands:
         return owned
 
     async def refresh(self) -> None:
-        """The routine poll: identity is re-read every time, so a firmware change shows within one poll."""
+        """The routine poll: identity is read every time, so a firmware change shows within one poll."""
         async with self._lock, self.link.session():
             reads = self.model.status.reads
             await self.read([Query(read) for read in (Read.FIRMWARE, Read.HARDWARE) if read in reads])
@@ -106,10 +106,9 @@ class Commands:
 
     @asynccontextmanager
     async def _session(self) -> AsyncIterator[bool]:
-        """Identity first (the frames depend on its rules), then the command; a new link recovers state afterwards,
-        outside the caller, so the service call returns once the command lands."""
+        """The command first; a new link recovers state afterwards, outside the caller, so the service call returns
+        once the command lands."""
         async with self.link.session() as new:
-            await self.read([Query(read) for read in self.identity.missing])
             yield new
             if new and (self._recovery is None or self._recovery.done()):
                 # Not started eagerly: the call's next command takes the free lock first, so recovery follows the call.
@@ -164,10 +163,10 @@ class Commands:
         """Send queries and return the fields their replies carried; missing replies are not an error."""
         if not queries:
             return {}
-        m = self.identity.current
-        frames = [frame for query in queries for frame in intents.frames(m, query)]
+        # Queries never depend on identity: they are what learns it.
+        frames = [frame for query in queries for frame in intents.frames(self.model, query)]
         fresh: dict[FieldKey, object] = {}
-        for event in await self._send(frames, m.pacing.read, m.pacing):
+        for event in await self._send(frames, self.model.pacing.read, self.model.pacing):
             if isinstance(event, Reply):
                 fresh.update(event.fields)
         return fresh
@@ -212,7 +211,7 @@ class Commands:
 
     def _fields(self, intent: Intent) -> dict[FieldKey, object]:
         """The field values an intent requests, in the form replies report them."""
-        m = self.identity.current
+        m = self.identity.resolved
         cmd = m.commands
         every = range(1, cmd.segments + 1)
         match intent:

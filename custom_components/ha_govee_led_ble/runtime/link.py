@@ -25,25 +25,30 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class Link:
-    """In release mode (the default) an idle link disconnects; in hold mode it stays up."""
+    """In release mode (the default) an idle link disconnects; in hold mode it stays up, kept alive with a frame
+    whenever it has been quiet for `keep_alive` seconds, because lamps end a quiet link."""
 
     def __init__(
         self,
         hass: HomeAssistant,
         address: str,
         on_frame: Callable[[bytes], None],
-        on_closed: Callable[[bool], None],  # argument: whether the close was planned
+        on_lost: Callable[[], None],  # the link ended without us asking
         idle_release: float,
+        keep_alive: tuple[float, bytes] | None,  # seconds of quiet allowed, and the frame that breaks it
     ) -> None:
         self.hass = hass
         self.address = address
         self.hold = False
         self.idle_release = idle_release
+        self.keep_alive = keep_alive
         self._on_frame = on_frame
-        self._on_closed = on_closed
+        self._on_lost = on_lost
         self._client: BleakClient | None = None
         self._users = 0
         self._cancel_release: CALLBACK_TYPE | None = None
+        self._written = 0.0
+        self._keeper: asyncio.Task[None] | None = None
 
     @property
     def connected(self) -> bool:
@@ -87,7 +92,20 @@ class Link:
             connected - started,
             time.monotonic() - connected,
         )
+        if self.hold and self.keep_alive is not None:
+            self._keeper = self.hass.async_create_background_task(self._keep(client), "govee keep-alive")
         return True
+
+    async def _keep(self, client: BleakClient) -> None:
+        assert self.keep_alive is not None
+        quiet, frame = self.keep_alive
+        while client is self._client:
+            await asyncio.sleep(max(0.0, self._written + quiet - time.monotonic()))
+            if client is self._client and time.monotonic() - self._written >= quiet:
+                try:
+                    await self.write(frame)
+                except (BleakError, TimeoutError) as err:  # the write already retired the client
+                    _LOGGER.debug("%s: keep-alive failed: %s", self.address, err)
 
     def _receive(self, client: BleakClient, _sender: Any, data: bytearray) -> None:
         if client is self._client:
@@ -98,35 +116,41 @@ class Link:
         if client is None:
             raise BleakError("Not connected")
         try:
+            self._written = time.monotonic()
             await client.write_gatt_char(WRITE_UUID, frame, response=False)
         except BaseException as err:
             await self._fail(client, err)
             raise
 
     async def release(self) -> None:
-        """A planned disconnect."""
+        """Disconnect because we are done with the link."""
         if self._cancel_release:
             self._cancel_release()
             self._cancel_release = None
         if (client := self._client) is not None:
-            self._client = None
-            self._on_closed(True)
+            self._retire()
             await _disconnect(client)
 
     def _lost(self, client: BleakClient) -> None:
         if client is self._client:
-            self._client = None
-            self._on_closed(False)
+            self._retire()
+            self._on_lost()
             self.hass.async_create_background_task(_disconnect(client), "govee release lost client")
 
     async def _fail(self, client: BleakClient, err: BaseException) -> None:
         """Every failure retires the client: clear a stale GATT cache, then disconnect."""
         if client is self._client:
-            self._client = None
-            self._on_closed(False)
+            self._retire()
+            self._on_lost()
         if is_stale_gatt_error(err):
             await async_clear_gatt_cache(client)
         await _disconnect(client)
+
+    def _retire(self) -> None:
+        self._client = None
+        if self._keeper is not None and self._keeper is not asyncio.current_task():
+            self._keeper.cancel()
+        self._keeper = None
 
 
 async def _disconnect(client: BleakClient) -> None:

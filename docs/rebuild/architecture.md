@@ -113,9 +113,12 @@ quoting the model, product type and protocol ID.
    disagrees with the advertisement, is a conflict: refuse and log it.
 3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh reads the whole identity and
    every status value the model declares, and if anything is missing it raises "not ready", so HA retries setup and
-   shows why. After a reconnect the same reads complete before any command. Identity traffic itself (handshake and
-   identity queries) is always allowed. Identity is not stored across restarts (decided 2026-12-04: wait for HA
-   readiness, never jump the gun).
+   shows why. Identity traffic itself (handshake and identity queries) is always allowed. Identity is not stored
+   across restarts (decided 2026-12-04: wait for HA readiness, never jump the gun).
+4. Identity belongs to the lamp, not the connection (decided 2026-12-04, after hardware showed the cost). A
+   disconnect never clears it and commands never wait for it again. Every poll reads it, so a firmware update is seen
+   within one poll; if the new identity changes what the rules give, the entry reloads, as HA does when a device's
+   capabilities change.
 
 Diagnostics and the setup retry message name the missing value and its source. The protocol
 ID is checked again on every connection. An advertisement without a protocol ID (broadcast version 0, or no magic) is
@@ -178,8 +181,8 @@ code.
 | `models/h617a/__init__.py` | Four groups: `modern`, `hw102`, `legacy`, `pending` | Protocol IDs `{10/1}` and two rules: scene format 1, full scene layer options |
 | `models/firmware_version.py` | Firmware parsing only | `models/versions.py`: one parser for every version, plus chip family and chip model |
 | `models/check.py` | Checks revisions | Checks protocol IDs, rule conditions and the Studio decision |
-| `runtime/identity.py`, `runtime/device.py` | Protocol IDs collected as a set but unused; fw/hw; picks a revision; reset on unplanned disconnect | Holds the identity and its sources, detects conflicts, says which values are known, resolves rules |
-| `runtime/commands.py`, `coordinator.py` | Sends with `pending` behaviour; the first refresh succeeds without identity | The first refresh fails (HA "not ready") until identity and status are complete; commands follow the same reads after a reconnect |
+| `runtime/identity.py`, `runtime/device.py` | Done: fw/hw kept for the life of the entry; rules resolved from them | Holds the identity's other sources, detects conflicts |
+| `runtime/commands.py`, `coordinator.py` | Done: the first refresh fails (HA "not ready") until firmware and hardware are known; a changed rule outcome reloads the entry | The same for status values and the protocol ID |
 | `protocol/blocks/advertisement.ksy` | No encryption flag | Exposes the encryption flag (bit 6 of the first byte) |
 | `studio/__init__.py` | Passes fw/hw to Studio | Passes the resolved rule outcomes |
 | `runtime/intents.py`, `effect_names.py`, `studio/websocket.py` | Read `scenes.command_versions` through the revision | Read the resolved rule outcome |
@@ -203,7 +206,7 @@ Seven small components, each owning one thing, behind one thin `DataUpdateCoordi
 | `Commands` | intent → mapping → Kaitai writer → frames → send → await declared evidence. The first request goes out at once; later ones coalesce latest-wins per control (CONTRIBUTING:113). Ownership generations let Live/foreground supersede (#812, #708, #740) | builders, transforms, guarded sends |
 | `Status` | Decodes notifications/replies with the status layout the model's rules choose into `status_core` fields → `DeviceState` | 41 status decoders, status code in `coordinator_status.py` |
 | `Effects` (runtime side) | Upload sequencing (A3/DIY), effect readback where the device supports it | upload paths in the coordinator |
-| `Recovery` | Only what HA does not already do: re-subscribe after reconnect, re-query state after the waiting command is sent. It never infers state. Identity survives a planned release and is re-read by every poll | reconnect/rebaseline chains |
+| `Recovery` | Only what HA does not already do: re-subscribe after reconnect, re-query state after the waiting command is sent. It never infers state. A disconnect ends only the waits for replies; identity and state belong to the lamp. A held link the lamp ends is reconnected through the routine refresh | reconnect/rebaseline chains |
 
 Confirmation rule: the mapping declares, per capability, what confirms it: an ACK, a field reply or segment pages.
 It also declares what a mismatch does, which is to re-read, never to accept. An ACK or `aa 05` echo does not
@@ -213,8 +216,9 @@ Fields the device cannot report show `unknown`.
 
 Static baseline (issues rank 1: #745, #451/#715/#716, #776, #806) is owned by `DeviceState` with three sources: an
 observed reply, a delivered-and-acknowledged write, or a declared cold read of the retained palette while an effect
-runs (`retained_palette_readback` capability). A planned release keeps it, and an unexpected loss discards it
-(CONTRIBUTING:152-159). One code path, not spread across admission, attach and reload.
+runs (`retained_palette_readback` capability). A disconnect keeps it: the reads after a new connection correct it,
+and a release we chose is no different from one the lamp chose. One code path, not spread across admission, attach
+and reload.
 
 ## 5. Spikes before lock-in (cast the net)
 
@@ -270,9 +274,11 @@ Not tested: Kaitai output itself, HA internals, one test per device, one test pe
   old bug. At the audit gate, `govee-audit` checks each model against the evidence. After that, the baseline is deleted
   and the owner evidence replays (§7) stay as the permanent guard.
 - **Proxy slots under hold:** setup should warn and diagnostics should show slot use.
-- **Keep-alive while held** (`coordinator.py:5885`): check whether it is a protocol need or a workaround before carrying it over.
-- **Polling while held:** none. Notifications push state; re-query only on reconnect. In release mode, poll only when
-  needed (`ActiveBluetoothDataUpdateCoordinator` style), not every 30 s.
+- **Keep-alive while held:** a protocol need. The H617A ends a quiet link after about 11 s (it reports "remote user
+  terminated"; Cupboard Skirt, 2026-12-04), so a held link sends the power query after `Pacing.keep_alive` seconds
+  of quiet. Its reply is ordinary state.
+- **Polling while held:** the keep-alive already reads power; the 30 s poll still runs. In release mode, poll only
+  when needed (`ActiveBluetoothDataUpdateCoordinator` style), not every 30 s.
 - **Evidence marker:** done. `speculative/` stopped meaning anything (196 of 221 schemas, mostly Supported); the
   directory is gone from the rebuild and evidence is per model (`experimental`, `confirmation_issue`).
 - **Model inference from title and advertised-model auto-switch** (contract §1.5) are kept for compatibility, but

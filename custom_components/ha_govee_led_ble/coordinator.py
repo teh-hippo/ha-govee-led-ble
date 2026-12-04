@@ -41,6 +41,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self.model = model
         self.device = Device(hass, self.address, model)
         self.device.on_change = self.async_update_listeners
+        self.device.on_lost = self._lost
+        self._resolved: Model | None = None  # what the rules gave at setup; a change reloads the entry
         self.device.link.hold = entry.options.get(CONF_CONNECTION_MODE) == CONNECTION_MODE_HOLD
         options: Mapping[str, Any] = entry.options
         self.effect_categories = categories_from_options(model, options)
@@ -48,8 +50,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self._prefix = options.get(CONF_PREFIX_EFFECT_NAMES) is True
         self._all_saved = options.get(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS) is True
         self._saved: tuple[int, tuple[tuple[str, str, str], ...]] = (-1, ())  # library generation, listed items
-        # Keyed by (firmware, hardware), or None for every identity, and the saved list.
-        self._entries: dict[tuple[object, tuple[tuple[str, str, str], ...]], tuple[Entry, ...]] = {}
+        # Keyed by whether every identity's names are wanted, and the saved list.
+        self._entries: dict[tuple[bool, tuple[tuple[str, str, str], ...]], tuple[Entry, ...]] = {}
         self._present = True
         entry.async_on_unload(
             bluetooth.async_register_callback(
@@ -62,11 +64,21 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         entry.async_on_unload(bluetooth.async_track_unavailable(hass, self._gone, self.address, connectable=True))
 
     async def _async_update_data(self) -> None:
-        """Read the device: at setup, on each poll and on explicit refresh."""
+        """Read the device: at setup, on each poll and on explicit refresh. Setup waits for the whole identity."""
         try:
             await self.device.refresh()
         except (BleakError, TimeoutError) as err:
             raise UpdateFailed(f"{self.model.sku} did not answer: {type(err).__name__}") from err
+        identity = self.device.identity
+        if missing := identity.missing:
+            raise UpdateFailed(f"{self.model.sku} did not report its {' and '.join(missing)} version")
+        resolved = identity.resolved
+        if self._resolved is None:
+            self._resolved = resolved
+        elif resolved != self._resolved and self.config_entry is not None:
+            # A firmware update changed what the lamp supports: set it up again, as HA does for new capabilities.
+            _LOGGER.info("%s: identity changed to %s / %s; reloading", self.address, identity.fw, identity.hw)
+            self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
 
     async def submit(self, intent: Intent) -> int:
         try:
@@ -86,10 +98,10 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         """Effect names for this lamp's identity, or every name some identity of the model allows."""
         identity = self.device.identity
         saved = self._saved_effects()
-        key = (None if ceiling else (identity.fw, identity.hw), saved)
+        key = (ceiling, saved)
         if (cached := self._entries.get(key)) is None:
-            # Built once per identity and saved list: every state write reads this list.
-            models = outcomes(self.model) if ceiling else [identity.current]
+            # Built once per saved list: every state write reads this list, and identity is fixed while loaded.
+            models = outcomes(self.model) if ceiling else [identity.resolved]
             found = (entries(model, self._native, prefix=self._prefix, saved=saved) for model in models)
             cached = self._entries[key] = tuple(dict.fromkeys(entry for listed in found for entry in listed))
         return cached
@@ -107,6 +119,12 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             self._saved = (studio.library.generation, saved_effects(items, visible))
             self._entries.clear()
         return self._saved[1]
+
+    @callback
+    def _lost(self) -> None:
+        """A held link stays held: reconnect through the routine refresh, which also catches up on state."""
+        if self.device.link.hold:
+            self.hass.async_create_task(self.async_request_refresh(), "govee reconnect")
 
     @callback
     def _seen(self, info: bluetooth.BluetoothServiceInfoBleak, _change: bluetooth.BluetoothChange) -> None:

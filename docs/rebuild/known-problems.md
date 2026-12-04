@@ -20,9 +20,6 @@ Remove an entry when it is fixed; do not mark it done.
 
 ## Models
 
-- **Before identity is complete the runtime uses the model without its rules** (`Identity.current`): a scene asked
-  for then lists nothing and records no expected mode. Readiness that waits for identity removes it (architecture
-  §3.1, stage 3).
 - **The golden fixtures still use master's labels** `modern` and `pending` (`tests/contract/fixtures`,
   `tools/rebuild_baseline/baseline.json` "revisions"); the tests map each label to an identity.
 - **The older H617A scene conversion is in shared code behind a flag** (`if geometry.v0` in

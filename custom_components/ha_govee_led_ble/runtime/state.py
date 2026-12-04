@@ -78,10 +78,6 @@ class DeviceState:
         """A delivered and acknowledged static write becomes the baseline, keeping Kelvin intent as Kelvin."""
         self._baseline.update((key, value) for key, value in values.items() if key != "mode")
 
-    def lose(self) -> None:
-        """An unexpected loss discards the baseline; a planned release keeps it."""
-        self._baseline.clear()
-
     @property
     def baseline(self) -> dict[FieldKey, object] | None:
         """The complete static appearance, or None while any part of it is unknown."""

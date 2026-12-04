@@ -7,7 +7,7 @@ import pytest
 from bleak.exc import BleakError
 
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Pacing, Read
+from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
@@ -17,7 +17,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from tests.fake_lamp import ADDRESS, Lamp
 
-FAST = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1))
+FAST = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1, keep_alive=0.1))
 
 
 @pytest.fixture
@@ -31,24 +31,41 @@ def queries(lamp: Lamp, domain: int) -> int:
     return sum(data[:2] == bytes([0xAA, domain]) for data in lamp.written)
 
 
-@pytest.mark.parametrize(
-    ("delay", "drop", "after_connect"),
-    [
-        pytest.param({}, {}, [], id="prompt"),
-        pytest.param({0x06: 0.3}, {}, [Read.FIRMWARE], id="late-firmware-after-hardware"),
-        pytest.param({}, {0x07: 1}, [Read.HARDWARE], id="split-across-operations"),
-    ],
-)
-async def test_missing_identity_is_read_before_a_command(device, lamp, delay, drop, after_connect) -> None:
-    lamp.delay, lamp.drop = delay, drop
+async def test_identity_and_baseline_survive_a_lost_link(hass, device, lamp) -> None:
     await device.refresh()
-    assert device.identity.missing == after_connect
-    assert device.state.field("power").observed is False  # state queries still ran
+    await device.submit(SegmentColourTemp((1,), 3000))
+    baseline = device.state.baseline
+    assert baseline is not None and baseline["colour", 1] == 3000  # the delivered write keeps its Kelvin intent
 
-    await asyncio.sleep(0.3)
-    await device.submit(Power(True))
+    lamp.clients[-1].lost(lamp.clients[-1])  # the lamp ends the link
+    await hass.async_block_till_done()
+    assert not lamp.clients[-1].connected
     assert device.identity.missing == []
-    assert device.state.field("power").confirmed
+    assert device.state.baseline == baseline
+
+    before = len(lamp.written)
+    await device.submit(Power(True))
+    assert lamp.written[before][:2] == b"\x33\x01"  # no identity reads ahead of the command
+
+
+async def test_a_held_link_is_kept_alive(device, lamp) -> None:
+    device.link.hold = True
+    await device.refresh()
+    before = queries(lamp, 0x01)
+
+    await asyncio.sleep(0.35)
+
+    assert queries(lamp, 0x01) >= before + 2  # the power query breaks every quiet spell
+    assert device.link.connected
+
+
+async def test_a_released_link_is_not_kept_alive(device, lamp) -> None:
+    await device.refresh()
+    before = queries(lamp, 0x01)
+
+    await asyncio.sleep(0.35)
+
+    assert queries(lamp, 0x01) == before
 
 
 async def test_nothing_is_sent_without_identity(device, lamp) -> None:
@@ -128,22 +145,6 @@ async def test_latest_request_wins(device, lamp) -> None:
     assert (item.requested, item.observed, item.confirmed) == (40, 40, True)
 
 
-async def test_baseline_survives_planned_release_only(hass, device, lamp) -> None:
-    await device.refresh()
-    await device.submit(SegmentColourTemp((1,), 3000))
-    baseline = device.state.baseline
-    assert baseline is not None and baseline["colour", 1] == 3000  # the delivered write keeps its Kelvin intent
-
-    await device.release()
-    assert device.state.baseline == baseline
-
-    await device.refresh()
-    lamp.clients[-1].lost(lamp.clients[-1])
-    await hass.async_block_till_done()
-    assert device.state.baseline is None
-    assert not lamp.clients[-1].connected
-
-
 @pytest.mark.parametrize(
     ("where", "error"),
     [
@@ -167,7 +168,6 @@ async def test_every_failure_closes_the_client(device, lamp, where, error) -> No
     assert not device.link.connected
     assert client.cache_cleared == ("DoesNotExist" in str(error))
     assert device.state.field("power").requested is None  # nothing was delivered
-    assert device.state.baseline is None
 
 
 async def test_later_reply_confirms_a_request_whose_evidence_was_lost(device, lamp) -> None:
@@ -193,9 +193,9 @@ async def test_idle_release_spares_a_session_that_started_meanwhile(device, lamp
     assert device.state.field("brightness").confirmed
 
 
-async def test_a_planned_reconnect_sends_the_command_first(hass, device, lamp) -> None:
+async def test_a_reconnect_sends_the_command_first(hass, device, lamp) -> None:
     await device.refresh()
-    await device.release()  # planned: identity and the baseline survive
+    await device.release()
     before = len(lamp.written)
 
     await device.submit(Power(True))

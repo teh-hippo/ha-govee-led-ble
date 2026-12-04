@@ -258,7 +258,7 @@ async def _custom_catalogue(
 def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
     """Scenes this lamp's identity accepts, as the panel lists them."""
     coordinator = entry.runtime_data
-    axis = coordinator.device.identity.current.scenes
+    axis = coordinator.device.identity.resolved.scenes
     if axis is None:
         return {"schema_version": 1, "sku": coordinator.model.sku, "enabled": False, "categories": [], "scenes": []}
     raw = raw_catalogue(axis.catalogue)
