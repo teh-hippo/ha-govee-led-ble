@@ -4,7 +4,24 @@ Status: **provisional**. Nothing here is locked until H617A, H618A and H6199 pas
 Inputs: [compatibility contract](compatibility-contract.md), [issue acceptance cases](issue-acceptance-cases.md),
 [survey](survey.md). Where this document and the contract disagree, the contract wins.
 
-## 1. Principles (from the maintainer interview)
+## 1. Core values (maintainer, 2026-12-05)
+
+Every change is checked against these. A change that breaks one is wrong, however well it works.
+
+1. **Consistent terms.** One word per idea, as the terms in §3.1 define them (model, protocol ID, identity, rule,
+   firmware, hardware). Retired words (revision, partition, variant as an identity, pact, goods type, profile, grammar,
+   modern/legacy/pending) never come back, in code, tests, docs or agent instructions.
+2. **Structure.** Files sit where the layers in §2 say, named for what they hold; a model's folder and files are named
+   for its model.
+3. **Tight agent instructions.** Agent instructions and skills are short, accurate and current, and keep the project's
+   goals clear. Stale guidance is a bug.
+4. **Tests are not band-aids.** Tests are as concise as the code. They test the core components at their boundaries
+   (the fake lamp, HA services), not each model separately and not private internals.
+5. **HA first.** Where HA provides a capability, we use it. We never build our own version of something HA has.
+6. **HA aligned.** We lean into HA's patterns (readiness, coordinators, registries, Bluetooth helpers) rather than
+   working around them.
+
+## Principles (from the maintainer interview)
 
 1. HA does everything it can: Bluetooth stack and proxies, entities, state, restore, Kelvin maths, storage migration.
    We only teach HA how to talk to Govee devices.
