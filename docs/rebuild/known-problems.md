@@ -42,7 +42,6 @@ Remove an entry when it is fixed; do not mark it done.
 
 ## Layers
 
-- **`effects/compiler.py` imports `runtime.intents`**, an upward import.
 - **Layer rules are not enforced**; import-linter is planned.
 
 ## Docs and tooling

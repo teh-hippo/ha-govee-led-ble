@@ -22,7 +22,7 @@ from ..effects.content import (
     MAX_EFFECT_DOCUMENT_BYTES,
     MAX_EFFECT_NAME_LENGTH,
     MAX_LIBRARY_ITEMS,
-    MAX_PREVIEW_SEQUENCE,
+    MAX_SAFE_INTEGER,
     MAX_SCENE_CATALOGUE_ENTRIES,
     EffectError,
     check_document,
@@ -68,7 +68,7 @@ def _timestamp(value: object) -> str:
 IDENTIFIER = vol.All(str, vol.Length(min=1, max=255))
 UUID_TEXT = vol.All(str, vol.Length(min=36, max=36))
 NAME = vol.All(str, vol.Length(max=MAX_EFFECT_NAME_LENGTH))
-REVISION = _strict_int(1, MAX_PREVIEW_SEQUENCE)
+SAFE_INTEGER = _strict_int(1, MAX_SAFE_INTEGER)
 CODE = _strict_int(0, 0xFFFF)
 CONTENT = vol.All(dict, _document)
 LABELS = vol.All([_strict_int(1, 0xFF)], vol.Length(max=1024))
@@ -180,7 +180,7 @@ async def _info(studio: Studio, hass: HomeAssistant, connection: ActiveConnectio
             "library_items": MAX_LIBRARY_ITEMS,
             "deployment_records": MAX_DEPLOYMENT_RECORDS,
             "scene_catalogue_entries": MAX_SCENE_CATALOGUE_ENTRIES,
-            "preview_sequence": MAX_PREVIEW_SEQUENCE,
+            "preview_sequence": MAX_SAFE_INTEGER,
         },
     }
 
@@ -327,7 +327,7 @@ def _mutation(studio: Studio, item: Any) -> dict[str, Any]:
 _WRITE = {
     vol.Required("name"): NAME,
     vol.Required("content"): CONTENT,
-    vol.Required("expected_version"): REVISION,
+    vol.Required("expected_version"): SAFE_INTEGER,
     vol.Required("expected_updated_at"): vol.All(str, _timestamp),
     vol.Optional("layer_labels"): LABELS,
 }
@@ -371,7 +371,7 @@ async def _library_overwrite(
     {
         "type": "library/delete",
         vol.Required("item_id"): UUID_TEXT,
-        vol.Required("expected_version"): REVISION,
+        vol.Required("expected_version"): SAFE_INTEGER,
         vol.Required("expected_updated_at"): vol.All(str, _timestamp),
     },
     admin=True,
@@ -453,7 +453,9 @@ async def _run_apply(studio: Studio, entry: ConfigEntry, item: Any, kind: str, m
     return {"deployment": public_record(record)}
 
 
-@_command({"type": "apply", vol.Required("item_id"): UUID_TEXT, vol.Required("expected_version"): REVISION, **_APPLY})
+@_command(
+    {"type": "apply", vol.Required("item_id"): UUID_TEXT, vol.Required("expected_version"): SAFE_INTEGER, **_APPLY}
+)
 async def _apply(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
     entry = _entry(hass, connection, msg, control=True)
     item = studio.library.get(msg["item_id"])
@@ -491,7 +493,7 @@ async def _apply_snapshot(
     {
         "type": "preview/apply_snapshot",
         vol.Required("session_id"): UUID_TEXT,
-        vol.Required("sequence"): REVISION,
+        vol.Required("sequence"): SAFE_INTEGER,
         vol.Optional("persist_default", default=False): bool,
         **_SNAPSHOT,
         **_APPLY,

@@ -33,6 +33,8 @@ def check(model: Model) -> list[str]:
         if not keys or any(case.then.keys() != keys for case in rule.cases):
             errors.append(f"rule {rule.mirrors!r}: every case must give the same settings")
         errors += [f"{key} is not a model setting" for key in keys if key not in defaults]
+        if "pacing" in keys:  # identity is read with the model's own pacing, before any rule can apply
+            errors.append(f"rule {rule.mirrors!r}: pacing cannot depend on identity")
         errors += [
             f"{key} is set on the model and by a rule"
             for key in keys & defaults.keys()

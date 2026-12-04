@@ -4,7 +4,7 @@ import asyncio
 from dataclasses import replace
 
 import pytest
-from bleak.exc import BleakError
+from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Pacing
@@ -150,7 +150,7 @@ async def test_latest_request_wins(device, lamp) -> None:
     [
         ("notify", BleakError("notify failed")),
         ("write", BleakError("write failed")),
-        ("write", BleakError("org.bluez.Error.DoesNotExist: characteristic not found")),
+        ("write", BleakCharacteristicNotFoundError("00010203-0405-0607-0809-0a0b0c0d2b11")),
         ("write", asyncio.CancelledError()),
     ],
     ids=["notify", "write", "stale-gatt", "cancelled"],
@@ -166,7 +166,7 @@ async def test_every_failure_closes_the_client(device, lamp, where, error) -> No
     client = lamp.clients[-1]
     assert not client.connected
     assert not device.link.connected
-    assert client.cache_cleared == ("DoesNotExist" in str(error))
+    assert client.cache_cleared == isinstance(error, BleakCharacteristicNotFoundError)
     assert device.state.field("power").requested is None  # nothing was delivered
 
 
@@ -182,15 +182,17 @@ async def test_later_reply_confirms_a_request_whose_evidence_was_lost(device, la
     assert (item.requested, item.confirmed) == (40, True)
 
 
-async def test_idle_release_spares_a_session_that_started_meanwhile(device, lamp) -> None:
+async def test_an_idle_link_is_released_and_the_next_command_reconnects(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, replace(FAST, pacing=replace(FAST.pacing, idle_release=0.05)))
     await device.refresh()
-    device.link._cancel_release()  # stand in for the idle timer firing just before a command takes the link
-    device.link._idle(None)
+
+    await asyncio.sleep(0.2)
+    assert [client.connected for client in lamp.clients] == [False]  # released
 
     await device.submit(Brightness(40))
-
     assert device.link.connected
     assert device.state.field("brightness").confirmed
+    await device.release()
 
 
 async def test_a_reconnect_sends_the_command_first(hass, device, lamp) -> None:

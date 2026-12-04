@@ -1,7 +1,7 @@
 """BLE transport framing shared by commands and effect uploads."""
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 
 WRITE_UUID = "00010203-0405-0607-0809-0a0b0c0d2b11"
 READ_UUID = "00010203-0405-0607-0809-0a0b0c0d2b10"
@@ -40,27 +40,22 @@ def fragment_a3(type_byte: int, body: bytes) -> list[bytes]:
     return packets
 
 
-def reassemble_a3(frames: Sequence[bytes]) -> bytes:
-    """Validate generated A3 frames and return their padded Kaitai envelope."""
-    if not frames:
-        raise ValueError("A3 reassembly requires a non-empty frame sequence")
-
-    chunks: list[bytes] = []
+def uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
+    """Each complete upload in a frame list: the position of its last frame, and its padded Kaitai envelope.
+    Frames are already whole and checksummed; this checks only how they join."""
+    pending: list[bytes] = []
     for position, frame in enumerate(frames):
-        if not isinstance(frame, bytes) or len(frame) != 20:
-            raise ValueError(f"A3 frame {position} must be exactly 20 bytes")
         if frame[0] != A3_PREFIX:
-            raise ValueError(f"A3 frame {position} has an invalid prefix")
-        if xor_checksum(frame[:19]) != frame[19]:
-            raise ValueError(f"A3 frame {position} has an invalid checksum")
-        expected_index = 0xFF if position + 1 == len(frames) else position
-        if frame[1] != expected_index:
-            raise ValueError(f"A3 frame {position} has index {frame[1]}, expected {expected_index}")
-        chunks.append(frame[2:19])
-
-    envelope = b"".join(chunks)
-    if envelope[0] != 0x01:
-        raise ValueError("A3 envelope has an invalid marker")
-    if envelope[1] != len(frames):
-        raise ValueError(f"A3 envelope declares {envelope[1]} frames, received {len(frames)}")
-    return envelope
+            continue
+        index = 0xFF if frame[1] == 0xFF else len(pending)
+        if frame[1] != index:
+            raise ValueError(f"upload frame {position} has index {frame[1]}, expected {index}")
+        pending.append(frame)
+        if index == 0xFF:
+            envelope = b"".join(part[2:19] for part in pending)
+            if envelope[0] != 0x01 or envelope[1] != len(pending):
+                raise ValueError(f"upload ending at frame {position} has a bad envelope")
+            yield position, envelope
+            pending = []
+    if pending:
+        raise ValueError("upload has no final frame")

@@ -22,7 +22,7 @@ from ..const import DOMAIN
 from ..effects.content import (
     MAX_DEPLOYMENT_RECORDS,
     MAX_LIBRARY_ITEMS,
-    MAX_REVISION,
+    MAX_SAFE_INTEGER,
     RETIRED_KINDS,
     EffectError,
     Item,
@@ -270,7 +270,7 @@ class Library:
     async def _commit(self, change: Callable[[dict[str, Any]], dict[str, Any]]) -> None:
         def apply(data: Doc) -> Doc:
             generation = int(data.get("generation", 0))
-            if generation >= MAX_REVISION:
+            if generation >= MAX_SAFE_INTEGER:
                 raise LimitError("effect library generation is exhausted")
             return {"items": change(data["items"]), "generation": generation + 1}
 

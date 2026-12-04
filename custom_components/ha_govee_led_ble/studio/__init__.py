@@ -205,6 +205,11 @@ class Studio:
             cached = self._compatible[sku] = (generation, items)
         return cached[1]
 
+    def compatible_items(self, entry: ConfigEntry) -> list[Item]:
+        """Saved items this entry's model can run."""
+        compatible = self.compatibilities(entry)
+        return [item for item in self.library.items() if compatible[item.id]["state"] == "compatible"]
+
     # --- devices ----------------------------------------------------------------------------------
 
     def device_payload(

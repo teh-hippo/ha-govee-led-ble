@@ -15,16 +15,18 @@ from uuid import UUID, uuid4
 EFFECT_SCHEMA_VERSION = 2
 MAX_EFFECT_NAME_LENGTH = 128
 MAX_TIMESTAMP_LENGTH = 64
-MAX_REVISION = 9_007_199_254_740_991
+MAX_SAFE_INTEGER = 9_007_199_254_740_991  # the largest integer the frontend's JSON numbers hold exactly
 MAX_EFFECT_DOCUMENT_BYTES = 65_536
 MAX_LIBRARY_ITEMS = 256
 MAX_EDITOR_DEVICES = 512
 MAX_DEPLOYMENT_RECORDS = 128
 MAX_SCENE_CATALOGUE_ENTRIES = 512
-MAX_PREVIEW_SEQUENCE = MAX_REVISION
 SOURCE_KINDS = frozenset({"authored", "imported", "catalogue_template", "migrated"})
-PAINTED_KIND = "h617a_painted"  # stored kind names are compatibility identifiers
-GENERIC_DIY_KINDS = frozenset({PAINTED_KIND, "h617a_single", "h617a_multi"})
+# Stored kind names are compatibility identifiers: the "h617a_" prefix is historical, and the kinds are generic DIY.
+PAINTED_KIND = "h617a_painted"
+SINGLE_KIND = "h617a_single"
+MULTI_KIND = "h617a_multi"
+GENERIC_DIY_KINDS = frozenset({PAINTED_KIND, SINGLE_KIND, MULTI_KIND})
 LEGACY_PAINTED_SEGMENTS = 15  # first-release painted documents always addressed fifteen segments
 RETIRED_KINDS = frozenset({"special_diy"})
 
@@ -83,7 +85,11 @@ class Item:
     extensions: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if not isinstance(self.version, int) or isinstance(self.version, bool) or not 1 <= self.version <= MAX_REVISION:
+        if (
+            not isinstance(self.version, int)
+            or isinstance(self.version, bool)
+            or not 1 <= self.version <= MAX_SAFE_INTEGER
+        ):
             raise EffectError("effect version must be a positive integer")
         check_timestamp(self.updated_at, "effect updated timestamp")
         if not isinstance(self.name, str) or not self.name.strip() or len(self.name) > MAX_EFFECT_NAME_LENGTH:

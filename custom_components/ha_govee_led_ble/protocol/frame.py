@@ -6,7 +6,7 @@ from typing import Any
 from kaitaistruct import KaitaiStream, KaitaiStructError, ReadWriteKaitaiStruct
 
 from . import load_generated_class
-from .transport import A3_PREFIX, reassemble_a3, xor_checksum
+from .transport import uploads, xor_checksum
 
 FRAME_SIZE = 20
 SharedValues = load_generated_class("shared_values", "SharedValues")
@@ -71,16 +71,15 @@ def _parse_refusing(struct_type: Any, data: bytes) -> None:
 def guard(schema: str, frames: list[bytes]) -> list[bytes]:
     """Parse every frame, and every reassembled upload, back with the model's root schema."""
     root = schema_root(schema)
-    upload: list[bytes] = []
     for frame in frames:
         if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1]:
             raise RefusedFrameError(f"malformed frame {frame.hex()}")
         _parse_refusing(root.Write, frame)
-        if frame[0] == A3_PREFIX:
-            upload.append(frame)
-            if frame[1] == 0xFF:
-                _parse_refusing(root.UploadBody, reassemble_a3(upload))
-                upload = []
-    if upload:
-        raise RefusedFrameError("upload has no final frame")
+    try:
+        for _end, envelope in uploads(frames):
+            _parse_refusing(root.UploadBody, envelope)
+    except RefusedFrameError:
+        raise
+    except ValueError as error:
+        raise RefusedFrameError(str(error)) from error
     return frames

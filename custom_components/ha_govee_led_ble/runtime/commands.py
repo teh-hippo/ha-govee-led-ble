@@ -132,7 +132,7 @@ class Commands:
     ) -> None:
         m = self.identity.resolved
         frames = intents.frames(m, intent)
-        events = await self._send(frames, m.pacing.reply, m.pacing)
+        events = await self._send(frames, self.model.pacing.reply, self.model.pacing)
         acks = [event for event in events if isinstance(event, Ack)]
         if any(not ack.ok for ack in acks):
             self.state.withdraw(generations)

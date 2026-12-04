@@ -12,6 +12,7 @@ from .const import (
     EFFECT_OFF,
     FAMILY_CATEGORIES,
 )
+from .effects.content import MULTI_KIND, PAINTED_KIND, SINGLE_KIND
 from .models.catalogue import scenes
 from .models.vocab import Cap, Model
 
@@ -30,10 +31,10 @@ _KIND_CATEGORIES = {
     "scene_layered": "scenes",
     "video_profile": "video",
     "static_rgb": "effects",
-    "h617a_painted": "effects",
-    "h617a_single": "effects",
+    PAINTED_KIND: "effects",
+    SINGLE_KIND: "effects",
     "palette_diy": "effects",
-    "h617a_multi": "multi_layered",
+    MULTI_KIND: "multi_layered",
     "music_profile": "reactive",
     "advanced": "advanced",
     "workshop": "advanced",

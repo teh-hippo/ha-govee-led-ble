@@ -8,7 +8,7 @@ from kaitaistruct import KaitaiStructError
 
 from ..models.vocab import Model
 from ..protocol.frame import FRAME_SIZE, parse, schema_root
-from ..protocol.transport import A3_PREFIX, reassemble_a3, xor_checksum
+from ..protocol.transport import A3_PREFIX, uploads, xor_checksum
 
 type FieldKey = str | tuple[str, int]  # "power", "brightness", "mode", ("colour", n), ("level", n); n is 1-based
 type ReplyKey = tuple[Any, ...]
@@ -71,16 +71,13 @@ def _mode(data: Any) -> tuple[str, int | None]:
 def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
     """The reply each frame should draw, matching `decode`; upload data frames draw none."""
     root = schema_root(model.schema)
+    ends = {end: parse(root.UploadBody, envelope).subtype for end, envelope in uploads(frames)}
     keys: list[ReplyKey | None] = []
-    upload: list[bytes] = []
-    for frame in frames:
+    for position, frame in enumerate(frames):
         write = parse(root.Write, frame)
         key: ReplyKey | None = None
         if write.header == A3_PREFIX:
-            upload.append(frame)
-            if frame[1] == 0xFF:
-                key = ("ack", A3_PREFIX, parse(root.UploadBody, reassemble_a3(upload)).subtype)
-                upload = []
+            key = ("ack", A3_PREFIX, ends[position]) if position in ends else None
         elif write.header == 0xAA:
             query = write.body
             key = (query.domain.name, getattr(query.body, "group", 0))

@@ -7,7 +7,7 @@ from contextlib import suppress
 from typing import cast
 
 from bleak import BleakClient
-from bleak.exc import BleakError
+from bleak.exc import BleakCharacteristicNotFoundError, BleakDBusError, BleakError, BleakGATTProtocolError
 from bleak_retry_connector import (
     BleakClientWithServiceCache,
     clear_cache,
@@ -22,41 +22,25 @@ _LOGGER = logging.getLogger(__name__)
 DISCONNECT_TIMEOUT = 10
 VALIDATION_CONNECT_TIMEOUT = 30
 
-# A GATT word plus a stale marker, as real stale-cache failures read (BlueZ, ESPHome, bleak); see #765 and #662.
-_GATT_WORDS = ("attribute", "characteristic", "gatt", "handle", "service")
-_STALE_MARKERS = (
-    "attribute not found",
-    "does not exist",
-    "doesnotexist",
-    "invalid handle",
-    "not available",
-    "not found",
-    "unknown object",
-    "unknownobject",
-)
-_STALE_GATT_CODES = frozenset({0x01, 0x0A, 0x12})  # invalid handle, attribute not found, database out of sync
+# ATT error codes saying the cached service table no longer matches the lamp (#662, #765): invalid handle,
+# attribute not found, database out of sync.
+_STALE_CODES = frozenset({0x01, 0x0A, 0x12})
 
 
 def is_stale_gatt_error(err: BaseException) -> bool:
-    """Whether an error, or one it was raised from, says the cached service table is out of date."""
-    seen: set[int] = set()
-    pending: list[BaseException] = [err]
-    while pending:
-        current = pending.pop()
-        if id(current) in seen:
-            continue
-        seen.add(id(current))
-        if isinstance(current, KeyError) and current.args == ("org.bluez.GattService1",):
+    """Whether a failure, or one it was raised from, says the cached service table is out of date. Typed errors only:
+    bleak's own, BlueZ's, and the ATT code an ESPHome proxy passes on. HA's library covers only the connect itself."""
+    current: BaseException | None = err
+    while current is not None:
+        if isinstance(current, BleakCharacteristicNotFoundError):
             return True
-        name = type(current).__name__
-        if "CharacteristicNotFound" in name or (
-            name == "BleakGATTProtocolError" and getattr(current, "code", None) in _STALE_GATT_CODES
-        ):
+        if isinstance(current, BleakGATTProtocolError) and current.code in _STALE_CODES:
             return True
-        text = f"{current} {getattr(current, 'dbus_error', '')}".lower()
-        if any(word in text for word in _GATT_WORDS) and any(marker in text for marker in _STALE_MARKERS):
+        if isinstance(current, BleakDBusError) and current.dbus_error == "org.bluez.Error.DoesNotExist":
             return True
-        pending += [link for link in (current.__cause__, current.__context__) if link is not None]
+        if getattr(getattr(current, "error", None), "error", None) in _STALE_CODES:  # ESPHome proxy GATT error
+            return True
+        current = current.__cause__ or current.__context__
     return False
 
 
