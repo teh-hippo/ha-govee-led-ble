@@ -92,6 +92,12 @@ each model brings its own over when it migrates, after a critical review of name
 Retired: **revision**, **partition**, **variant**, **pact**, **goods type**, and the group names `modern`, `hw102`,
 `legacy` and `pending`.
 
+**Cover a model completely (maintainer, 2026-12-04).** Supporting a model means supporting every protocol ID the
+reference lists for it and every feature its lamps have. A feature is on for all of the model's lamps unless a rule
+backed by evidence says otherwise, and a rule limits only on factors that actually matter: if firmware does not
+matter, nothing waits or blocks on firmware. A model reads only the identity values its rules use. A protocol ID we
+do not list is a miss on our side, not an expected case.
+
 **One path for every model:**
 
 1. Learn the identity from the sources the model declares. The protocol ID normally comes from advertisements, because
@@ -177,7 +183,7 @@ code.
 | `coordinator.py` (registration) | Registers each lamp for passive scanning | Registers for active scanning |
 | `coordinator.py`, `__init__.py`, `light.py` | Effect lists and unique IDs over every revision | The same model-wide union, taken over rule outcomes |
 | `diagnostics.py` | Revision name | Identity, whether it is supported, and every rule outcome |
-| `config_flow.py` | Accepts any discovered H617A | Decision needed: refuse discovery of an unsupported protocol ID, or set up and show why it is idle |
+| `config_flow.py` | Accepts any discovered H617A | Uses the shared recognise step; a protocol ID the model does not list ends setup with "not supported yet, please raise a request" (decided 2026-12-04; no override) |
 | `tools/rebuild_baseline/`, `tests/models/test_h617a_baseline.py` | Master contexts with no protocol ID, plus 2/1 and 3/1 contexts that H617A does not support | Contexts on 10/1, plus cases proving that an unsupported, missing or conflicting protocol ID sends nothing |
 | `tests/runtime/test_device.py`, `tests/contract/test_h617a_contract.py`, `tests/models/test_models.py`, `tests/e2e/test_light.py` | Assert controls work while identity is pending, and use the `pending` group | Assert the one path above |
 
