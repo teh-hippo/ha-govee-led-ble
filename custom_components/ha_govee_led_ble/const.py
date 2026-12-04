@@ -1,6 +1,7 @@
 """Integration-wide constants."""
 
 DOMAIN = "ha_govee_led_ble"
+CONFIG_ENTRY_VERSION = 8  # entries older than this are migrated
 
 CONF_MODEL = "model"
 CONF_EFFECT_CATEGORIES = "effect_categories"

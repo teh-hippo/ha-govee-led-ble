@@ -6,9 +6,8 @@ from typing import Any
 from kaitaistruct import KaitaiStream, KaitaiStructError, ReadWriteKaitaiStruct
 
 from . import load_generated_class
-from .transport import uploads, xor_checksum
+from .transport import FRAME_SIZE, uploads, xor_checksum
 
-FRAME_SIZE = 20
 SharedValues = load_generated_class("shared_values", "SharedValues")
 
 
@@ -59,6 +58,21 @@ def parse(struct_type: Any, data: bytes) -> Any:
     parsed = struct_type.from_bytes(data)
     parsed._read()
     return parsed
+
+
+def parse_child(struct_type: Any, parent: Any, data: bytes) -> Any:
+    """Parse `data` as a node of `parent`'s tree, ready to serialise with it."""
+    parsed = struct_type(KaitaiStream(io.BytesIO(data)), parent, parent._root)
+    parsed._read()
+    return parsed
+
+
+def pack(struct_type: Any, preserved: int, **fields: Any) -> int:
+    """A one-byte struct: `preserved` supplies the bits no field names, `fields` set the rest."""
+    node = parse(struct_type, bytes((preserved,)))
+    for name, value in fields.items():
+        setattr(node, name, value)
+    return serialize(node, 1)[0]
 
 
 def _parse_refusing(struct_type: Any, data: bytes) -> None:

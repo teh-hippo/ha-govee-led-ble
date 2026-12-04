@@ -83,7 +83,7 @@ def _matches_golden(projected: tuple[Any, ...], golden: dict[str, Any]) -> None:
     for label, (source, value) in golden["values"].items():
         for alias in golden["aliases"][label]:
             if shared[alias] > 1 and alias not in labels:
-                with pytest.raises(ValueError):  # ambiguous, as before
+                with pytest.raises(ValueError, match="ambiguous"):
                     resolve(projected, alias)
                 continue
             chosen = resolve(projected, alias)
@@ -300,7 +300,7 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
     ):
         with pytest.raises(vol.Invalid):
             await hass.services.async_call(DOMAIN, name, {"entity_id": ENTITY, **data}, blocking=True)
-    with pytest.raises(ServiceValidationError, match="kelvin_out_of_range|between"):
+    with pytest.raises(ServiceValidationError, match=r"kelvin_out_of_range|between"):
         await hass.services.async_call(
             DOMAIN,
             "set_segment_color_temp",
@@ -360,6 +360,29 @@ async def test_discovery_and_manual_entry_create_the_same_entry(hass, lamp) -> N
     assert manual["type"] is FlowResultType.CREATE_ENTRY
     assert (manual["result"].unique_id, manual["result"].data) == (ADDRESS, {"model": "H617A"})
     await hass.config_entries.async_unload(manual["result"].entry_id)
+
+
+@pytest.mark.parametrize(
+    ("typed", "error"),
+    [
+        ("aa-bb-cc-dd-ee-ff", None),
+        ("aabbccddeeff", None),
+        (" AA:BB:CC:DD:EE:FF ", None),
+        ("AA:BBCCDD-EEFF", None),
+        ("aa:bb:cc:dd:ee", "invalid_address"),
+        ("zz:bb:cc:dd:ee:ff", "invalid_address"),
+    ],
+)
+async def test_a_typed_address_becomes_the_unique_id(hass, lamp, typed, error) -> None:
+    flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    with patch("custom_components.ha_govee_led_ble.config_flow.async_validate_ble_connection"):
+        flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"address": typed, "model": "H617A"})
+
+    if error is not None:
+        assert flow["errors"] == {"address": error}
+    else:
+        assert flow["step_id"] == "effect_studio"
+        assert hass.config_entries.flow.async_get(flow["flow_id"])["context"]["unique_id"] == ADDRESS
 
 
 async def test_options_offer_release_by_default_and_keep_their_keys(hass, setup_entry) -> None:

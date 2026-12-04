@@ -64,9 +64,9 @@ class DeviceState:
         mode = self.field("mode").observed
         segments = self.retained_palette or (isinstance(mode, tuple) and mode[0] == "static")
         for key, value in values.items():
-            if key in ("power", "brightness") or segments and isinstance(key, tuple):
-                if not self.matches(key, self._baseline.get(key), value):  # keep Kelvin intent its rendering confirms
-                    self._baseline[key] = value
+            tracked = key in ("power", "brightness") or (segments and isinstance(key, tuple))
+            if tracked and not self.matches(key, self._baseline.get(key), value):  # keep the Kelvin it rendered
+                self._baseline[key] = value
 
     def settle(self) -> None:
         """After a routine refresh, an unconfirmed request the device contradicts gives way to the device."""

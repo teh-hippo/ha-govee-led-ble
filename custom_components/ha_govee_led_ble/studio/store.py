@@ -20,6 +20,7 @@ from homeassistant.util.file import write_utf8_file_atomic
 
 from ..const import DOMAIN
 from ..effects.content import (
+    EFFECT_SCHEMA_VERSION,
     MAX_DEPLOYMENT_RECORDS,
     MAX_LIBRARY_ITEMS,
     MAX_SAFE_INTEGER,
@@ -46,6 +47,20 @@ WORKSPACES = f"{DOMAIN}.active_effect_workspaces"
 MIGRATION_BACKUP = f"{DOMAIN}.effect_migration_backup"
 LEGACY_DRAFTS = f"{DOMAIN}.effect_drafts"
 IN_FLIGHT = {"uploading", "activating", "verifying", "recovering"}
+
+# Stored versions (major, minor) that migrations recognise, oldest first, each named for what it holds.
+_LIBRARY_REVISIONS = (1, 1)  # up to here: every revision of each effect
+_LIBRARY_SCHEMA_1_ITEMS = (2, 0)  # items in effect schema 1
+_LIBRARY_RETIRED_KINDS = (2, 3)  # up to here: effects of kinds since retired
+_LIBRARY = (2, 4)
+_DEPLOYMENTS_SNAPSHOTS = (1, 3)  # up to here: snapshots and revisions on each record
+_DEPLOYMENTS = (2, 0)
+_DEVICE_CACHE_FIRST = (1, 2)
+_DEVICE_CACHE = (2, 1)
+_USER_STATE_PREFERENCES = (1, 1)  # up to here: preferences instead of navigation
+_USER_STATE_SPECIAL_DIY = (2, 0)  # navigation may name the retired "special-diy" category
+_USER_STATE = (2, 1)
+_FIRST = (1, 0)
 
 
 class StorageError(RuntimeError):
@@ -76,11 +91,16 @@ class _Store(Store[Doc]):
             raise StorageError(f"{self.key} {old_major_version}.{old_minor_version} cannot migrate: {err}") from err
 
 
+def _within(version: tuple[int, int], newest: tuple[int, int]) -> bool:
+    """Whether a stored version is `newest` or an earlier minor of the same major."""
+    return version[0] == newest[0] and version[1] <= newest[1]
+
+
 def _accept(newest: tuple[int, int], *also: tuple[int, int]) -> Migration:
     """A store whose older versions are read unchanged."""
 
     async def migrate(major: int, minor: int, data: Doc) -> Doc:
-        if (major == newest[0] and minor <= newest[1]) or any(major == m and minor <= n for m, n in also):
+        if any(_within((major, minor), version) for version in (newest, *also)):
             return data
         raise StorageError(f"cannot read store version {major}.{minor}")
 
@@ -88,22 +108,22 @@ def _accept(newest: tuple[int, int], *also: tuple[int, int]) -> Migration:
 
 
 async def _migrate_library(major: int, minor: int, data: Doc) -> Doc:
-    if major == 2 and minor <= 3:
+    version = (major, minor)
+    if _within(version, _LIBRARY_RETIRED_KINDS):
         items = {k: v for k, v in data["items"].items() if v.get("content", {}).get("kind") not in RETIRED_KINDS}
-        if minor > 0:
+        if version != _LIBRARY_SCHEMA_1_ITEMS:
             return {"items": items, "generation": data.get("generation", 0)}
-        for key, raw in items.items():  # 2.0 held schema-1 items
-            raw = dict(raw)
-            raw["schema_version"] = 2
+        for key, stored in items.items():
+            raw = {**stored, "schema_version": EFFECT_SCHEMA_VERSION}
             raw["content"] = migrate_painted_v1(content_document(raw["content"]))
             raw["content_hash"] = canonical_hash(raw["content"])
             items[key] = Item.from_dict(raw).to_dict()
         return {"items": items, "generation": 0}
-    if major != 1 or minor > 1:
+    if not _within(version, _LIBRARY_REVISIONS):
         raise StorageError(f"cannot read effect library version {major}.{minor}")
     updated_at = datetime.now(UTC).isoformat()
     items = {}
-    for key, resource in data["resources"].items():  # 1.x kept every revision; the head survives
+    for key, resource in data["resources"].items():  # the head revision survives
         if resource.get("deleted") is True:
             continue
         raw = resource["revisions"][str(resource["head_revision"])]
@@ -128,9 +148,9 @@ async def _migrate_library(major: int, minor: int, data: Doc) -> Doc:
 
 
 async def _migrate_deployments(major: int, minor: int, data: Doc) -> Doc:
-    if major == 2 and minor == 0:
+    if (major, minor) == _DEPLOYMENTS:
         return data
-    if major != 1 or minor > 3:
+    if not _within((major, minor), _DEPLOYMENTS_SNAPSHOTS):
         raise StorageError(f"cannot read deployment store version {major}.{minor}")
     records = {}
     for key, raw in data["records"].items():
@@ -143,9 +163,10 @@ async def _migrate_deployments(major: int, minor: int, data: Doc) -> Doc:
             content = migrate_painted_v1(content_document(snapshot["content"]))
             origin = (provenance.get("source_kind", "migrated"), provenance.get("source_id"))
             source = ("snapshot", str(snapshot["name"]), *origin, canonical_hash(content), None)
+        *described, item_version = source
         keys = ("source_kind", "selector_label", "source_origin_kind", "source_origin_id", "source_content_hash")
-        record.update(zip(keys, source[:5], strict=True))
-        record.update(item_id=item_id, item_version=source[5])
+        record.update(zip(keys, described, strict=True))
+        record.update(item_id=item_id, item_version=item_version)
         for retired in ("item_revision", "snapshot_id", "snapshot"):
             record.pop(retired, None)
         records[str(key)] = record
@@ -153,17 +174,21 @@ async def _migrate_deployments(major: int, minor: int, data: Doc) -> Doc:
 
 
 async def _migrate_user_state(major: int, minor: int, data: Doc) -> Doc:
-    if major == 2 and minor == 1:
+    if (major, minor) == _USER_STATE:
         return data
     users: dict[str, Any] = {}
-    if major == 2 and minor == 0:
+    if (major, minor) == _USER_STATE_SPECIAL_DIY:
         for key, state in data["users"].items():
             navigation = state.get("navigation") if isinstance(state, Mapping) else None
             if isinstance(navigation, Mapping) and navigation.get("custom_category") == "special-diy":
-                state = {**state, "navigation": {k: v for k, v in navigation.items() if k != "custom_category"}}
-            users[str(key)] = state
+                users[str(key)] = {
+                    **state,
+                    "navigation": {k: v for k, v in navigation.items() if k != "custom_category"},
+                }
+            else:
+                users[str(key)] = state
         return {"users": users}
-    if major != 1 or minor > 1:
+    if not _within((major, minor), _USER_STATE_PREFERENCES):
         raise StorageError(f"cannot read user-state store version {major}.{minor}")
     for key, state in data["users"].items():
         preferences = state.get("preferences", {})
@@ -183,13 +208,13 @@ async def _migrate_user_state(major: int, minor: int, data: Doc) -> Doc:
 
 # key: (version, minor, migration, empty document)
 STORES: dict[str, tuple[int, int, Migration, Doc]] = {
-    LIBRARY: (2, 4, _migrate_library, {"items": {}, "generation": 0}),
-    DEPLOYMENTS: (2, 0, _migrate_deployments, {"version": 0, "records": {}}),
-    DEVICE_CACHE: (2, 1, _accept((2, 1), (1, 2)), {"devices": {}}),
-    USER_STATE: (2, 1, _migrate_user_state, {"users": {}}),
-    SCENE_DEFAULTS: (1, 0, _accept((1, 0)), {"devices": {}}),
-    TEMPLATE_DEFAULTS: (1, 0, _accept((1, 0)), {"devices": {}}),
-    WORKSPACES: (1, 0, _accept((1, 0)), {"devices": {}}),
+    LIBRARY: (*_LIBRARY, _migrate_library, {"items": {}, "generation": 0}),
+    DEPLOYMENTS: (*_DEPLOYMENTS, _migrate_deployments, {"version": 0, "records": {}}),
+    DEVICE_CACHE: (*_DEVICE_CACHE, _accept(_DEVICE_CACHE, _DEVICE_CACHE_FIRST), {"devices": {}}),
+    USER_STATE: (*_USER_STATE, _migrate_user_state, {"users": {}}),
+    SCENE_DEFAULTS: (*_FIRST, _accept(_FIRST), {"devices": {}}),
+    TEMPLATE_DEFAULTS: (*_FIRST, _accept(_FIRST), {"devices": {}}),
+    WORKSPACES: (*_FIRST, _accept(_FIRST), {"devices": {}}),
 }
 
 

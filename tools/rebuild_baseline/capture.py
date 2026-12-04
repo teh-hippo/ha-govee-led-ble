@@ -422,7 +422,7 @@ def render(data: dict[str, Any]) -> str:
     def emit(value: Any, path: tuple[str, ...], indent: int) -> str:
         # Expand only the structural levels; leaf records are one compact line.
         expand = isinstance(value, dict) and (
-            len(path) < 2 or path[0] == "full" and len(path) < 5 and path[-1] != "context"
+            len(path) < 2 or (path[0] == "full" and len(path) < 5 and path[-1] != "context")
         )
         if isinstance(value, list) and path == ("decoding",):
             return (

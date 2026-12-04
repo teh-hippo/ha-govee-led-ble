@@ -20,6 +20,7 @@ from .const import (
     CONF_MODEL,
     CONF_PREFIX_EFFECT_NAMES,
     CONF_REGISTER_EFFECT_STUDIO,
+    CONFIG_ENTRY_VERSION,
     DOMAIN,
 )
 from .coordinator import GoveeCoordinator
@@ -38,6 +39,7 @@ type GoveeConfigEntry = ConfigEntry[GoveeCoordinator]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [Platform.LIGHT]
 _LOGGER = logging.getLogger(__name__)
+_EXPERIMENTAL_OPTION_RETIRED = 2  # entries before this version may carry the retired "experimental" option
 
 # Unique_id suffixes of entities earlier releases created and this one does not. Their registry rows are removed
 # at setup, so no entity may be created with a unique_id that ends in one of these.
@@ -73,8 +75,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     options = dict(entry.options)
-    if entry.version < 2:
-        options.pop("experimental", None)  # an option from before version 2
+    if entry.version < _EXPERIMENTAL_OPTION_RETIRED:
+        options.pop("experimental", None)
     data = dict(entry.data)
     sku = resolve_model(data.get(CONF_MODEL))
     if sku is None:
@@ -85,7 +87,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         options.setdefault(CONF_EFFECT_CATEGORIES, list(supported_categories(MODELS[sku])))
         options.setdefault(CONF_PREFIX_EFFECT_NAMES, False)
         options.setdefault(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS, False)
-    hass.config_entries.async_update_entry(entry, data=data, options=options, version=8)
+    hass.config_entries.async_update_entry(entry, data=data, options=options, version=CONFIG_ENTRY_VERSION)
     return True
 
 

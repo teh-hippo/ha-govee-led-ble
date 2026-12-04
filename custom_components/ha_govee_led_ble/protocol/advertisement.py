@@ -10,6 +10,7 @@ from . import load_generated_class
 
 Advertisement = load_generated_class("advertisement", "Advertisement")
 MAGIC = b"\x88\xec"
+_COMPANY_ID_SIZE = 2  # HA strips the company ID the schema starts with
 
 
 def protocol_ids(manufacturer_data: Mapping[int, bytes]) -> frozenset[tuple[int, int]]:
@@ -23,7 +24,7 @@ def protocol_ids(manufacturer_data: Mapping[int, bytes]) -> frozenset[tuple[int,
 
 
 def _read(company_id: int, payload: bytes) -> Any:
-    parsed = Advertisement(KaitaiStream(io.BytesIO(company_id.to_bytes(2, "little") + bytes(payload))))
+    parsed = Advertisement(KaitaiStream(io.BytesIO(company_id.to_bytes(_COMPANY_ID_SIZE, "little") + bytes(payload))))
     try:
         parsed._read()
     except EOFError:  # too short to be ours

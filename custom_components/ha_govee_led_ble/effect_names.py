@@ -40,7 +40,8 @@ _KIND_CATEGORIES = {
     "workshop": "advanced",
 }
 _ORDER = {category: index for index, category in enumerate(EFFECT_CATEGORIES)}
-_QUOTES = "\"'“”‘’"
+_SAVED_ID_CHARS = 8  # enough of a saved effect's id to tell two of the same name apart
+_QUOTES = "\"'\u201c\u201d\u2018\u2019"  # straight and curly quotes
 
 
 def supported_categories(model: Model) -> tuple[str, ...]:
@@ -106,11 +107,11 @@ def entries(
     """Effect names: catalogue scenes supported by `model`'s scene axis, music modes, then saved effects."""
     candidates: list[tuple[Source, str, str, str, tuple[str, ...]]] = []
     if "scenes" in native and model.scenes is not None and Cap.SCENE in model.caps:
-        versions = model.scenes.scene_formats
+        formats = model.scenes.scene_formats
         candidates += [
             ("scene", "scenes", scene.label, key, (key,))
             for key, scene in scenes(model.scenes.catalogue).items()
-            if scene.scene_format in (versions if scene.scene_type == 2 else {0})
+            if scene.runs_with(formats)
         ]
     if "reactive" in native and model.music is not None and Cap.MUSIC in model.caps:
         for mode in model.music.modes:
@@ -166,7 +167,7 @@ def _unique(projected: list[Entry], use_prefix: bool) -> list[Entry]:
 def _relabel(entry: Entry, use_prefix: bool, identity: bool, round_: int) -> Entry:
     tag = _LABELS[entry.category]
     kind = "Saved" if entry.source == "saved" else "Built-in"
-    identity_label = entry.value[:8] if entry.source == "saved" else f"{entry.source}:{entry.value}"
+    identity_label = entry.value[:_SAVED_ID_CHARS] if entry.source == "saved" else f"{entry.source}:{entry.value}"
     source = f"{kind}, {identity_label}" if identity else kind
     label = f"{tag}: {entry.base_label} [{source}]" if use_prefix else f"{entry.base_label} [{tag}, {source}]"
     label += f" [{round_}]" if round_ > 1 else ""

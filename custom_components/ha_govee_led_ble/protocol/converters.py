@@ -8,9 +8,13 @@ type Rgb = tuple[int, int, int]
 # Lamps ignore the direct RGB of a Kelvin write; only the companion colour is stored.
 KELVIN_DIRECT_RGB: Rgb = (255, 255, 255)
 
-# Rendered companion for each 100 K step from 1000 K; values off the grid do not interpolate.
+PERCENT_MAX = 100
+KELVIN_STEP = 100  # lamps take Kelvin on this grid
+_KELVIN_GRID_START = 1000
+
+# Rendered companion for each Kelvin step from the start of the grid; values off the grid do not interpolate.
 _KELVIN_RGB: dict[int, Rgb] = {
-    1000 + index * 100: tuple(bytes.fromhex(rgb))  # type: ignore[misc]
+    _KELVIN_GRID_START + index * KELVIN_STEP: tuple(bytes.fromhex(rgb))  # type: ignore[misc]
     for index, rgb in enumerate(
         (
             "ff3300 ff4500 ff5200 ff5d00 ff6600 ff6f00 ff7600 ff7c00 ff8200 ff8700 "
@@ -29,19 +33,19 @@ _KELVIN_RGB: dict[int, Rgb] = {
 
 
 def brightness_percent(percent: int) -> int:
-    return max(0, min(100, percent))
+    return max(0, min(PERCENT_MAX, percent))
 
 
 @dataclass(frozen=True)
 class KelvinTable:
-    """Clamp to the model's range, round to the 100 K grid (ties up) and look up the companion."""
+    """Clamp to the model's range, round to the Kelvin grid (ties up) and look up the companion."""
 
     low: int
     high: int
 
     def __call__(self, kelvin: int) -> tuple[int, Rgb]:
         value = max(self.low, min(self.high, kelvin))
-        value = max(self.low, min(self.high, (value + 50) // 100 * 100))
+        value = max(self.low, min(self.high, (value + KELVIN_STEP // 2) // KELVIN_STEP * KELVIN_STEP))
         return value, _KELVIN_RGB[value]
 
 

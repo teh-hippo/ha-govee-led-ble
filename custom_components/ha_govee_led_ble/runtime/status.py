@@ -7,8 +7,8 @@ from typing import Any
 from kaitaistruct import KaitaiStructError
 
 from ..models.vocab import Model
-from ..protocol.frame import FRAME_SIZE, parse, schema_root
-from ..protocol.transport import A3_PREFIX, uploads, xor_checksum
+from ..protocol.frame import parse, schema_root
+from ..protocol.transport import A3_PREFIX, FRAME_SIZE, QUERY_PREFIX, uploads, xor_checksum
 
 type FieldKey = str | tuple[str, int]  # "power", "brightness", "mode", ("colour", n), ("level", n); n is 1-based
 type ReplyKey = tuple[Any, ...]
@@ -36,7 +36,7 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
     except KaitaiStructError, EOFError, UnicodeDecodeError, ValueError:
         return None
     body = notify.body
-    if notify.header != 0xAA:
+    if notify.header != QUERY_PREFIX:
         return Ack(("ack", notify.header, body.opcode), bool(body.is_success))
     domain, data = body.domain.name, body.body
     match domain:
@@ -78,7 +78,7 @@ def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
         key: ReplyKey | None = None
         if write.header == A3_PREFIX:
             key = ("ack", A3_PREFIX, ends[position]) if position in ends else None
-        elif write.header == 0xAA:
+        elif write.header == QUERY_PREFIX:
             query = write.body
             key = (query.domain.name, getattr(query.body, "group", 0))
         else:

@@ -4,7 +4,6 @@ from unittest.mock import patch
 import pytest
 from homeassistant.components.bluetooth import BluetoothServiceInfo
 from homeassistant.config_entries import ConfigEntryState
-from pytest import ExitCode
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
@@ -21,7 +20,7 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     try:
         lock = acquire_checkout_lock(lock_path)
     except RuntimeError as error:
-        pytest.exit(str(error), returncode=ExitCode.USAGE_ERROR)
+        pytest.exit(str(error), returncode=pytest.ExitCode.USAGE_ERROR)
     setattr(session.config, _CHECKOUT_LOCK_KEY, lock)
 
 
@@ -39,7 +38,7 @@ def hass_config_dir(hass_tmp_config_dir: str) -> str:
 
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
-    yield
+    return
 
 
 @pytest.fixture

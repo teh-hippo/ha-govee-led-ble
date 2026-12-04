@@ -4,22 +4,49 @@ extend-exclude = ["custom_components/ha_govee_led_ble/protocol/generated"]
 
 [lint]
 select = [
-    "B",   # flake8-bugbear
-    "E",   # pycodestyle errors
-    "F",   # pyflakes
-    "I",   # isort
-    "N",   # pep8-naming
-    "S",   # flake8-bandit
-    "UP",  # pyupgrade
-    "W",   # pycodestyle warnings
+    "ASYNC", # blocking calls and timeouts in async code
+    "B",     # flake8-bugbear
+    "BLE",   # blind except
+    "C4",    # comprehensions
+    "DTZ",   # timezone-naive datetimes
+    "E",     # pycodestyle errors
+    "ERA",   # commented-out code
+    "F",     # pyflakes
+    "FURB",  # refurb
+    "G",     # logging format
+    "I",     # isort
+    "LOG",   # logging
+    "N",     # pep8-naming
+    "PERF",  # performance
+    "PIE",   # misc lints
+    "PL",    # pylint, including PLR2004 magic values
+    "PT",    # pytest style
+    "RET",   # returns
+    "RSE",   # raise
+    "RUF",   # ruff
+    "S",     # flake8-bandit
+    "SIM",   # simplify
+    "T20",   # print
+    "UP",    # pyupgrade
+    "W",     # pycodestyle warnings
 ]
 ignore = [
-    "S101",  # assert used (fine in tests)
+    "S101",    # assert: tests use it, and production code asserts invariants
+    "PLR0911", # return count: a match statement is a dispatch table, one return per case
+    "PLR0912", # branch count: same reason
+    "PLR0913", # argument count: HA signatures and parametrised tests set it
+    "PLR0917", # positional argument count: same reason
+    "PT018",   # composite assertions read better than split ones
+    "SIM905",  # a split string reads better than a long list for tables of tokens
 ]
 
 [lint.per-file-ignores]
 # Vulture whitelist entries are bare names and attribute accesses by design.
 "vulture_whitelist.py" = ["F821", "B018"]
+# Literals in tests are test data, not magic values.
+"tests/**" = ["PLR2004"]
+"tools/**" = ["PLR2004", "T20", "PLR0915"]  # the baseline capture lists every intent in one table
+"scripts/**" = ["PLR2004", "T20"]
 
 [lint.isort]
 known-first-party = ["custom_components.ha_govee_led_ble"]

@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from ...protocol.converters import KelvinTable
+from ...protocol.writers.effect_bodies import SceneGeometry
 from ..vocab import (
     ACK,
     Cap,
@@ -12,7 +13,6 @@ from ..vocab import (
     MusicMode,
     Read,
     Rule,
-    SceneGeometry,
     Scenes,
     StandardCommands,
     StandardStatus,

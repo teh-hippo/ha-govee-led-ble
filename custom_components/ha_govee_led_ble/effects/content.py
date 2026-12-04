@@ -14,6 +14,9 @@ from uuid import UUID, uuid4
 
 EFFECT_SCHEMA_VERSION = 2
 MAX_EFFECT_NAME_LENGTH = 128
+_KIND_MAX_LENGTH = 128
+_CHANNELS = 3
+_CHANNEL_MAX = 0xFF
 MAX_TIMESTAMP_LENGTH = 64
 MAX_SAFE_INTEGER = 9_007_199_254_740_991  # the largest integer the frontend's JSON numbers hold exactly
 MAX_EFFECT_DOCUMENT_BYTES = 65_536
@@ -67,7 +70,7 @@ def check_timestamp(value: object, name: str) -> str:
 def content_document(value: object) -> dict[str, Any]:
     content = dict(check_document(value, "effect content"))
     kind = content.get("kind")
-    if not isinstance(kind, str) or not 0 < len(kind) <= 128:
+    if not isinstance(kind, str) or not 0 < len(kind) <= _KIND_MAX_LENGTH:
         raise EffectError("effect content kind must be a string")
     return content
 
@@ -200,10 +203,10 @@ def rgb(value: object, name: str) -> tuple[int, int, int]:
     if (
         not isinstance(value, Sequence)
         or isinstance(value, str)
-        or len(value) != 3
-        or not all(_int(channel) and 0 <= channel <= 0xFF for channel in value)
+        or len(value) != _CHANNELS
+        or not all(_int(channel) and 0 <= channel <= _CHANNEL_MAX for channel in value)
     ):
-        raise EffectError(f"{name} must contain three integer channels from 0 to 255")
+        raise EffectError(f"{name} must contain three integer channels from 0 to {_CHANNEL_MAX}")
     return (value[0], value[1], value[2])
 
 

@@ -3,6 +3,7 @@
 effect.* entries compile the model's Studio template; the baseline recorded them with DIY code 0.
 """
 
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ from typing import Any
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.models.catalogue import studio
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Model, Read, apply_rules
@@ -100,7 +102,7 @@ def test_matches_baseline(label: str, name: str) -> None:
     record = _expected(label)[name]
     assert "wire" not in record and "admission" not in record
     if "error" in record:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError):  # noqa: PT011 - the baseline holds the previous release's messages
             frames(_model(label), intent(name))
         return
     assert [frame.hex() for frame in frames(_model(label), intent(name))] == record["frames"]
@@ -109,3 +111,11 @@ def test_matches_baseline(label: str, name: str) -> None:
 def test_rules_need_firmware_and_hardware() -> None:
     with pytest.raises(ValueError, match="version unknown"):
         apply_rules(MODEL, "1.06.00", None)
+
+
+@pytest.mark.parametrize("extensions", [0x80, 0x01])
+def test_distribution_extensions_cannot_set_direction_or_method(extensions: int) -> None:
+    content = copy.deepcopy(TEMPLATES["template:native-diy:501"])
+    content["layers"][0]["distribution"]["extensions"] = extensions
+    with pytest.raises(EffectError, match="extensions"):
+        compile_content(MODEL, content, diy_code=0)

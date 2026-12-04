@@ -168,15 +168,16 @@ types:
         type: upload::header
       - id: subtype
         type: u1
+        enum: effect_bodies::upload_subtype
         valid:
-          any-of: [0x01, 0x02, 0x03, 0x04, 0x41]
+          in-enum: true
       - id: body
         size-eos: true
         type:
           switch-on: subtype
           cases:
-            0x01: effect_bodies::palette_scene
-            0x02: effect_bodies::layered_effect
-            0x03: effect_bodies::paint_diy
-            0x04: effect_bodies::palette_diy
-            0x41: effect_bodies::music_body
+            'effect_bodies::upload_subtype::palette_scene': effect_bodies::palette_scene
+            'effect_bodies::upload_subtype::layered_effect': effect_bodies::layered_effect
+            'effect_bodies::upload_subtype::paint_diy': effect_bodies::paint_diy
+            'effect_bodies::upload_subtype::palette_diy': effect_bodies::palette_diy
+            'effect_bodies::upload_subtype::music_body': effect_bodies::music_body

@@ -27,7 +27,7 @@ from .effects.content import EffectError
 from .entity import GoveeEntity
 from .models.catalogue import scenes
 from .models.vocab import Read
-from .protocol.converters import Rgb
+from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
 from .runtime.intents import Intent
 from .runtime.status import FieldKey
@@ -35,6 +35,7 @@ from .studio import DEVICE_FAILURES, get_studio, public_record, source
 from .studio.store import DEVICE_CACHE
 
 PARALLEL_UPDATES = 0
+_HA_BRIGHTNESS_MAX = 255  # HA's brightness scale
 _UNCONFIRMED_NAMES = {"power": "is_on", "brightness": "brightness_pct", "mode": "color_mode"}
 
 
@@ -126,7 +127,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     @property
     def brightness(self) -> int | None:
         value = self._value("brightness")
-        return round(value * 255 / 100) if isinstance(value, int) else None
+        return round(value * _HA_BRIGHTNESS_MAX / PERCENT_MAX) if isinstance(value, int) else None
 
     @property
     def color_mode(self) -> ColorMode:
@@ -137,7 +138,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             return ColorMode.UNKNOWN
         first = colours[0]
         if colours.count(first) == len(colours) and (
-            isinstance(first, int) or self._kelvin_hint is not None and self._kelvin(self._kelvin_hint)[1] == first
+            isinstance(first, int) or (self._kelvin_hint is not None and self._kelvin(self._kelvin_hint)[1] == first)
         ):
             return ColorMode.COLOR_TEMP
         return ColorMode.RGB
@@ -177,13 +178,15 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if (item_id := self._active_saved(mode)) is not None:  # a saved effect wins over a scene sharing its code
             return next((e.display_label for e in listed if e.source == "saved" and e.value == item_id), EFFECT_OFF)
         model = self.coordinator.device.identity.resolved
+        catalogue = scenes(model.scenes.catalogue) if model.scenes is not None else {}
+        modes = model.music.modes if model.music is not None else ()
         for entry in listed:
-            if entry.source == "scene" and mode[0] == "scene" and model.scenes is not None:
-                if scenes(model.scenes.catalogue)[entry.value].code == mode[1]:
-                    return entry.display_label
-            elif entry.source == "music" and mode[0] == "music" and model.music is not None:
-                if any(m.slug == entry.value and m.code == mode[1] for m in model.music.modes):
-                    return entry.display_label
+            if entry.source != mode[0]:
+                continue
+            if entry.source == "scene" and catalogue[entry.value].code == mode[1]:
+                return entry.display_label
+            if entry.source == "music" and any(m.slug == entry.value and m.code == mode[1] for m in modes):
+                return entry.display_label
         return EFFECT_OFF
 
     def _active_saved(self, mode: tuple[str, int | None]) -> str | None:
@@ -268,13 +271,13 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         effect = self._effect_intents(chosen) if ATTR_EFFECT in kwargs else []
         level = None
         if ATTR_BRIGHTNESS in kwargs:
-            level = intents.Brightness(max(1, round(brightness_to_value((1, 100), kwargs[ATTR_BRIGHTNESS]))))
+            level = intents.Brightness(max(1, round(brightness_to_value((1, PERCENT_MAX), kwargs[ATTR_BRIGHTNESS]))))
         power = None if self.is_on and not self.assumed_state else intents.Power(True)
         self._kelvin_hint = kwargs.get(ATTR_COLOR_TEMP_KELVIN) if colour is not None else self._kelvin_hint
         await self._submit(power, level, colour, *effect)
         if chosen is not None and chosen.source == "saved":  # through Studio's Apply, as apply_custom_effect
             await self.async_apply_custom_effect(effect_id=chosen.value)
-        if colour is not None or effect and not isinstance(effect[-1], intents.Scene | intents.MusicIntent):
+        if colour is not None or (effect and not isinstance(effect[-1], intents.Scene | intents.MusicIntent)):
             await self._read_mode()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
@@ -318,11 +321,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     # --- entity services ---------------------------------------------------------------------------
 
-    async def async_paint_segments(self, groups: list[dict[str, Any]], rgb_scale: int = 100) -> None:
-        painted = tuple(
-            (tuple(group["segments"]), tuple((channel * rgb_scale + 50) // 100 for channel in group["rgb_color"]))
-            for group in groups
-        )
+    async def async_paint_segments(self, groups: list[dict[str, Any]], rgb_scale: int = PERCENT_MAX) -> None:
+        painted = tuple((tuple(group["segments"]), _scaled(group["rgb_color"], rgb_scale)) for group in groups)
         self._kelvin_hint = None
         await self._submit(intents.SegmentColour(painted), invalid="invalid_segments")
         # A non-zero paint may switch the strip on natively.
@@ -360,10 +360,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if studio is None or entry is None:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="effect_storage_unavailable")
         invalid = ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_custom_effect")
-        if (
-            (effect is None) == (effect_id is None)
-            or None not in (diy_code, diy_destination)
-            and diy_code != diy_destination
+        if (effect is None) == (effect_id is None) or (
+            None not in (diy_code, diy_destination) and diy_code != diy_destination
         ):
             raise invalid
         if effect is not None:
@@ -381,3 +379,9 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         except DEVICE_FAILURES as err:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="effect_apply_failed") from err
         return public_record(record)
+
+
+def _scaled(rgb: Rgb, percent: int) -> Rgb:
+    """A colour scaled by a percentage, each channel rounding half up."""
+    red, green, blue = ((channel * percent + PERCENT_MAX // 2) // PERCENT_MAX for channel in rgb)
+    return red, green, blue

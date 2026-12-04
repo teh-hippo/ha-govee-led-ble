@@ -22,13 +22,14 @@ from .runtime.intents import Intent
 from .studio import get_studio
 
 _LOGGER = logging.getLogger(__name__)
+_RELEASE_POLL = timedelta(seconds=30)  # release mode connects for each poll, so polls are sparse
 
 
 def _poll(model: Model, hold: bool) -> timedelta | None:
     """The lamp never reports outside changes, so the poll is how HA sees them; a held poll also keeps the link busy."""
     if not model.status.reads:
         return None
-    return timedelta(seconds=model.pacing.hold_poll if hold else 30)
+    return timedelta(seconds=model.pacing.hold_poll) if hold else _RELEASE_POLL
 
 
 class GoveeCoordinator(DataUpdateCoordinator[None]):

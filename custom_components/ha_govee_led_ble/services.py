@@ -19,7 +19,7 @@ def _whole(low: int, high: int | None) -> Any:
             number = int(value) if isinstance(value, str) else value
         except ValueError as err:
             raise vol.Invalid("expected a whole number") from err
-        if type(number) is not int or number < low or high is not None and number > high:
+        if type(number) is not int or number < low or (high is not None and number > high):
             raise vol.Invalid(f"expected a whole number from {low}" + (f" to {high}" if high is not None else ""))
         return number
 

@@ -2,26 +2,29 @@
 
 from .. import load_generated_class
 from ..frame import child, serialize_frame
+from ..transport import BODY_SIZE, QUERY_PREFIX
 
 Query = load_generated_class("standard_queries", "StandardQueries")
+_HARDWARE_SELECTOR = b"\x03"  # the schema's fixed contents for this query
+_ANY_GROUP_COUNT = 0xFF  # the model's schema checks the group when the frame is guarded
 
 
 def query(domain: str, group: int = 0) -> bytes:
     """Query one domain by its block enum name; `group` selects a segment page."""
     root = Query()
-    root.header = b"\xaa"
+    root.header = bytes((QUERY_PREFIX,))
     root.domain = Query.Domain[domain]
     if root.domain == Query.Domain.segments:
-        body = child(Query.SegmentQueryBody, root, 255)
+        body = child(Query.SegmentQueryBody, root, _ANY_GROUP_COUNT)
         body.group = group
     elif root.domain == Query.Domain.colour_mode:
         body = child(Query.ColourModeQueryBody, root)
         body.selector = 0
     elif root.domain == Query.Domain.hardware:
         body = child(Query.HardwareQueryBody, root)
-        body.selector = b"\x03"
+        body.selector = _HARDWARE_SELECTOR
     else:
         body = child(Query.ZeroBody, root)
-    body.zeros = [0] * (17 if isinstance(body, Query.ZeroBody) else 16)
+    body.zeros = [0] * (BODY_SIZE - (0 if isinstance(body, Query.ZeroBody) else 1))  # after any one-byte selector
     root.body = body
     return serialize_frame(root)

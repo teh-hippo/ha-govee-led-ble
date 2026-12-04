@@ -6,11 +6,16 @@ from typing import Any
 
 from ..models.catalogue import studio
 from ..models.vocab import Model
-from ..protocol.writers.effect_bodies import EffectBodies, Layer, Movement
+from ..protocol.frame import SharedValues, pack, parse
+from ..protocol.writers.effect_bodies import FULL_WIDTH_TENTHS, EffectBodies, Layer, Movement
 from ..runtime import intents
 from .content import EffectError, integer, rgb
 
 COMPILER_VERSION = 13
+_BYTE_MAX = 0xFF
+_NIBBLE_MAX = 0x0F
+_DIRECTION_MAX = 3  # movement_flags.direction is two bits
+_DIY_CODE_MAX = 0xFFFF  # DIY codes travel as two bytes
 
 
 @dataclass(frozen=True)
@@ -41,8 +46,8 @@ def compile_content(model: Model, content: Mapping[str, Any], diy_code: int | No
     limits = catalogue["limits"]
     if kind in data["diy_selectors"]:
         code = data["diy_selectors"][kind] if diy_code is None else diy_code
-        if not 0 <= code <= 0xFFFF:
-            raise EffectError("DIY code must be an integer from 0 to 65535")
+        if not 0 <= code <= _DIY_CODE_MAX:
+            raise EffectError(f"DIY code must be an integer from 0 to {_DIY_CODE_MAX}")
         speed = integer(content, "speed", limits["speed_min"], limits["speed_max"])
         if "segments" in content:
             return Compiled(_paint(content, catalogue, model, speed, code), kind, "diy", code)
@@ -120,32 +125,44 @@ def _advanced(content: Mapping[str, Any], catalogue: Mapping[str, Any]) -> Compi
     return Compiled(intents.LayeredEffect(tuple(_layer(layer) for layer in layers), code), "advanced", "scene", code)
 
 
-def _byte(raw: Mapping[str, Any], key: str, high: int = 0xFF) -> int:
+def _byte(raw: Mapping[str, Any], key: str, high: int = _BYTE_MAX) -> int:
     return integer(raw, key, 0, high)
 
 
 def _layer(raw: Mapping[str, Any]) -> Layer:
     try:
         area, selection, distribution = raw["area"], raw["selection"], raw["distribution"]
-        flags = (0x02 if raw["brightness_gradient"] is True else 0) | (_byte(raw, "unknown_flags") & 0xFD)
-        method = _byte(distribution, "method", 0x0F) | distribution.get("extensions", 0)
         return Layer(
-            applied_area=_byte(area, "width_tenths", 10) << 4 | _byte(area, "start_tenths", 0x0F),
-            select_type=_byte(selection, "type", 3),
+            applied_area=pack(
+                SharedValues.AppliedArea,
+                0,
+                width_tenths=_byte(area, "width_tenths", FULL_WIDTH_TENTHS),
+                start_tenths=_byte(area, "start_tenths", _NIBBLE_MAX),
+            ),
+            select_type=_byte(selection, "type", max(SharedValues.SelectType)),
             select_params=(_byte(selection, "param_1"), _byte(selection, "param_2")),
-            layer_flags=flags,
+            layer_flags=pack(
+                SharedValues.LayerFlags,
+                _byte(raw, "unknown_flags"),
+                brightness_gradient=raw["brightness_gradient"] is True,
+            ),
             brightness=tuple(
                 (
                     _byte(p, "scope_high"),
                     _byte(p, "scope_low"),
-                    _byte(p, "order", 3),
+                    _byte(p, "order", max(SharedValues.BrightnessOrder)),
                     _byte(p, "change_speed"),
                     _byte(p, "brightest_retention"),
                     _byte(p, "darkest_retention"),
                 )
                 for p in raw["brightness_patterns"]
             ),
-            direction_distribution=(0x80 if distribution["backwards"] is True else 0) | method,
+            distribution=pack(
+                SharedValues.Distribution,
+                _extensions(distribution),
+                backwards=distribution["backwards"] is True,
+                method=_byte(distribution, "method", _NIBBLE_MAX),
+            ),
             colour_speed=_byte(raw, "colour_speed"),
             colour_retention=_byte(raw, "colour_retention"),
             palette=tuple(rgb(colour, "layer colour") for colour in raw["palette"]),
@@ -157,11 +174,21 @@ def _layer(raw: Mapping[str, Any]) -> Layer:
         raise EffectError(f"advanced layer is invalid: {err}") from err
 
 
+def _extensions(distribution: Mapping[str, Any]) -> int:
+    """Distribution bits the document carries apart from direction and method; a set named bit is refused."""
+    extensions = _byte(distribution, "extensions") if "extensions" in distribution else 0
+    named = parse(SharedValues.Distribution, bytes((extensions,)))
+    if named.backwards or named.method:
+        raise EffectError("distribution extensions must not set the direction or method")
+    return extensions
+
+
 def _movement(raw: Mapping[str, Any]) -> Movement:
-    packed = (
-        (0x10 if raw["enabled"] is True else 0)
-        | (0x04 if raw["enter_exit"] is True else 0)
-        | _byte(raw, "direction", 3)
-        | (_byte(raw, "unknown_flags") & 0xE8)
+    flags = pack(
+        SharedValues.MovementFlags,
+        _byte(raw, "unknown_flags"),
+        enabled=raw["enabled"] is True,
+        enter_exit_effect=raw["enter_exit"] is True,
+        direction=_byte(raw, "direction", _DIRECTION_MAX),
     )
-    return Movement(packed, _byte(raw, "distance"), _byte(raw, "speed"))
+    return Movement(flags, _byte(raw, "distance"), _byte(raw, "speed"))

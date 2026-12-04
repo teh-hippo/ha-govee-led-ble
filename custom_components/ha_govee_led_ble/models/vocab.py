@@ -7,7 +7,7 @@ from itertools import product
 from typing import Any, Literal
 
 from ..protocol.converters import KelvinTable, brightness_percent, segment_mask_lsb
-from ..protocol.writers.effect_bodies import SceneGeometry as SceneGeometry
+from ..protocol.writers.effect_bodies import SceneGeometry
 from .versions import Version, parse
 
 

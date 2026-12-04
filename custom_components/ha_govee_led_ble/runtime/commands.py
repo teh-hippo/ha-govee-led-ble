@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from bleak.exc import BleakError
 
 from ..models.catalogue import scenes
-from ..models.vocab import ACK, Model, Pacing, Read
+from ..models.vocab import ACK, Model, Read
 from . import intents, status
 from .identity import Identity
 from .intents import Intent, Query
@@ -18,6 +18,7 @@ from .state import DeviceState
 from .status import Ack, FieldKey, Reply, ReplyKey
 
 _LOGGER = logging.getLogger(__name__)
+_READS_PER_CHECK = 2  # a mismatch earns one re-read, never acceptance
 
 
 class RejectedError(Exception):
@@ -133,7 +134,7 @@ class Commands:
     ) -> None:
         m = self.identity.resolved
         frames = intents.frames(m, intent)
-        events = await self._send(frames, self.model.pacing.reply, self.model.pacing)
+        events = await self._send(frames, self.model.pacing.reply)
         acks = [event for event in events if isinstance(event, Ack)]
         if any(not ack.ok for ack in acks):
             self.state.withdraw(generations)
@@ -154,7 +155,7 @@ class Commands:
             segments = (key[1] for key in values if isinstance(key, tuple))
             queries = [Query(evidence, group) for group in self._groups(segments)]
         # A mismatch earns one re-read, never acceptance; without a matching fresh reply the value stays requested.
-        for _attempt in range(2):
+        for _attempt in range(_READS_PER_CHECK):
             fresh = await self.read(queries)
             if all(key in fresh and self.state.matches(key, value, fresh[key]) for key, value in values.items()):
                 self.state.confirm(generations)
@@ -167,13 +168,13 @@ class Commands:
         # Queries never depend on identity: they are what learns it.
         frames = [frame for query in queries for frame in intents.frames(self.model, query)]
         fresh: dict[FieldKey, object] = {}
-        for event in await self._send(frames, self.model.pacing.read, self.model.pacing):
+        for event in await self._send(frames, self.model.pacing.read):
             if isinstance(event, Reply):
                 fresh.update(event.fields)
         return fresh
 
-    async def _send(self, frames: list[bytes], timeout: float, pacing: Pacing) -> list[Ack | Reply | None]:
-        """Write frames in order, each paced behind its own reply, registered before the write."""
+    async def _send(self, frames: list[bytes], wait: float) -> list[Ack | Reply | None]:
+        """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write."""
         loop = asyncio.get_running_loop()
         events: list[Ack | Reply | None] = []
         for frame, key in zip(frames, status.reply_keys(self.model, frames), strict=True):
@@ -187,14 +188,14 @@ class Commands:
                 event = None
                 if waiter is not None:
                     try:
-                        async with asyncio.timeout(timeout):
+                        async with asyncio.timeout(wait):
                             event = await waiter
                     except TimeoutError:
                         pass
                 _LOGGER.debug(
                     "%s: frame %s answered=%s in %.2fs",
                     self.link.address,
-                    frame[:2].hex(),
+                    frame.hex(),
                     event is not None,
                     time.monotonic() - sent,
                 )
@@ -202,8 +203,8 @@ class Commands:
                 if key is not None and self._waiters.get(key) is waiter:
                     del self._waiters[key]
             events.append(event)
-            if pacing.write_delay:
-                await asyncio.sleep(pacing.write_delay)
+            if self.model.pacing.write_delay:
+                await asyncio.sleep(self.model.pacing.write_delay)
         return events
 
     def _groups(self, segments: Iterable[int]) -> list[int]:

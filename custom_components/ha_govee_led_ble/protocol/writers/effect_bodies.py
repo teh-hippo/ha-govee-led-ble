@@ -6,10 +6,26 @@ from typing import Any
 
 from .. import load_generated_class
 from ..converters import Rgb
-from ..frame import SharedValues, child, parse, rgb_node, serialize
+from ..frame import SharedValues, child, parse, parse_child, rgb_node, serialize
 from ..transport import fragment_a3
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
+Subtype = EffectBodies.UploadSubtype
+
+FULL_WIDTH_TENTHS = 10  # an applied area this wide covers the whole strip
+_SEGMENT_MIN_ICS = 2  # a segment selection needs this many ICs per segment
+_SPARE_ICS = 2  # a custom gap or a movement interval spans every IC but these
+_RANDOM_MAX = 25  # most ICs a random selection lights
+_QUANTITY_BYTES = 2  # segment and continuous selections carry a big-endian quantity in their two parameters
+
+# Serialised sizes, needed before writing; each counts the schema fields named beside it.
+_RGB = 3
+_PAIR = 2  # family_variant
+_BLOCK = 6  # brightness_block
+_LAYER_FIXED = 17  # effect_layer without its brightness blocks, palette and excess
+_PAINT_HEAD = 3 + _RGB + 1  # effect, speed, brightness, background, num_groups
+_PAINT_GROUP_HEAD = 1 + _RGB  # num_segment_indices, fill
+_DIY_HEAD = 4  # family, variant, speed, len_palette
 
 _SEGMENT, _CONTINUOUS, _RANDOM, _CUSTOM = (int(value) for value in SharedValues.SelectType)
 _GRADIENT_GROUPS, _GROUPS = (
@@ -60,32 +76,34 @@ def _apply_speed(layers: list[Any], pages: Sequence[SpeedPage], index: int) -> N
 def _fit(layer: Any, geometry: SceneGeometry) -> None:
     """Clamp selections and movement to the installed ICs; v0 also folds unsupported options."""
     ic = geometry.physical_ic_count
-    width = layer.applied_area >> 4 or 10
-    area_ic = ic if width == 10 else ic // 10 * width
+    area = layer.applied_area
+    width = area.width_tenths or FULL_WIDTH_TENTHS
+    area_ic = ic if width == FULL_WIDTH_TENTHS else ic // FULL_WIDTH_TENTHS * width
     kind = int(layer.select_type)
-    if area_ic < (2 if kind == _SEGMENT else 1 if kind in (_CONTINUOUS, _RANDOM, _CUSTOM) else 0):
-        layer.applied_area = 0xA0 | (layer.applied_area & 0x0F)
+    if area_ic < (_SEGMENT_MIN_ICS if kind == _SEGMENT else 1 if kind in (_CONTINUOUS, _RANDOM, _CUSTOM) else 0):
+        area.width_tenths = FULL_WIDTH_TENTHS
         area_ic = ic
     p1, p2 = layer.select_param_1, layer.select_param_2
     if kind in (_SEGMENT, _CONTINUOUS):
-        quantity = min(p1 << 8 | p2, area_ic // 2 if kind == _SEGMENT else area_ic)
-        p1, p2 = quantity >> 8, quantity & 0xFF
-    elif kind == _RANDOM and p1 > min(area_ic, 25):
-        p1, p2 = min(area_ic, 25), min(p2, area_ic, 25)
+        quantity = int.from_bytes((p1, p2), "big")
+        quantity = min(quantity, area_ic // _SEGMENT_MIN_ICS if kind == _SEGMENT else area_ic)
+        p1, p2 = quantity.to_bytes(_QUANTITY_BYTES, "big")
+    elif kind == _RANDOM and p1 > min(area_ic, _RANDOM_MAX):
+        p1, p2 = min(area_ic, _RANDOM_MAX), min(p2, area_ic, _RANDOM_MAX)
     elif kind == _CUSTOM:
-        p1, p2 = min(p1, area_ic), min(p2, max(0, area_ic - 2))
+        p1, p2 = min(p1, area_ic), min(p2, max(0, area_ic - _SPARE_ICS))
         if geometry.v0:
-            pieces = max(1, min(max(1, area_ic // 2), area_ic // p1)) if p1 else 1
-            kind, p1, p2 = _SEGMENT, pieces >> 8, pieces & 0xFF
+            pieces = max(1, min(max(1, area_ic // _SEGMENT_MIN_ICS), area_ic // p1)) if p1 else 1
+            kind, (p1, p2) = _SEGMENT, pieces.to_bytes(_QUANTITY_BYTES, "big")
     layer.select_type, layer.select_param_1, layer.select_param_2 = SharedValues.SelectType(kind), p1, p2
     if geometry.v0:
-        method = layer.direction_distribution & 0x0F
-        layer.direction_distribution = (layer.direction_distribution & 0x70) | (
-            _GROUPS if method == _GRADIENT_GROUPS else method
-        )
-        layer.layer_flags &= 0x0F
+        distribution = layer.distribution
+        distribution.backwards = False
+        if distribution.method == _GRADIENT_GROUPS:
+            distribution.method = _GROUPS
+        layer.layer_flags.brightness_algorithm = 0
     for movement in (layer.selected_area_movement, layer.overall_movement):
-        movement.interval = min(movement.interval, max(0, ic - 2))
+        movement.interval = min(movement.interval, max(0, ic - _SPARE_ICS))
 
 
 def layered_scene(
@@ -99,26 +117,26 @@ def layered_scene(
     if geometry is not None:
         for layer in layers:
             _fit(layer, geometry)
-    return fragment_a3(2, serialize(root, len(param)))
+    return fragment_a3(Subtype.layered_effect, serialize(root, len(param)))
 
 
 @dataclass(frozen=True)
 class Movement:
-    packed: int
+    flags: int  # a packed movement_flags byte
     interval: int
     speed: int
 
 
 @dataclass(frozen=True)
 class Layer:
-    """One layer of a layered effect, in wire order; packed bytes are packed by the caller."""
+    """One layer of a layered effect, in wire order; one-byte structs arrive packed (`frame.pack`)."""
 
     applied_area: int
     select_type: int
     select_params: tuple[int, int]
     layer_flags: int
     brightness: tuple[tuple[int, int, int, int, int, int], ...]  # scope start, end, order, speed, retentions
-    direction_distribution: int
+    distribution: int
     colour_speed: int
     colour_retention: int
     palette: tuple[Rgb, ...]
@@ -128,16 +146,17 @@ class Layer:
 
 
 def layered_effect(layers: Sequence[Layer], geometry: SceneGeometry | None) -> list[bytes]:
-    """Upload authored layers (subtype 2), fitted to the installed geometry like a catalogue scene."""
+    """Upload authored layers, fitted to the installed geometry like a catalogue scene."""
     root = EffectBodies.LayeredEffect()
     root.num_records = len(layers)
     root.records = []
     for layer in layers:
         record = child(EffectBodies.LayerRecord, root)
         body = record.body = child(SharedValues.EffectLayer, record)
-        body.applied_area, body.select_type = layer.applied_area, SharedValues.SelectType(layer.select_type)
+        body.applied_area = parse_child(SharedValues.AppliedArea, body, bytes((layer.applied_area,)))
+        body.select_type = SharedValues.SelectType(layer.select_type)
         body.select_param_1, body.select_param_2 = layer.select_params
-        body.layer_flags = layer.layer_flags
+        body.layer_flags = parse_child(SharedValues.LayerFlags, body, bytes((layer.layer_flags,)))
         body.num_brightness_blocks = len(layer.brightness)
         body.brightness_blocks = []
         for start, end, order, speed, brightest, darkest in layer.brightness:
@@ -145,26 +164,27 @@ def layered_effect(layers: Sequence[Layer], geometry: SceneGeometry | None) -> l
             block.scope_start, block.scope_end, block.order = start, end, SharedValues.BrightnessOrder(order)
             block.speed, block.brightest_retention, block.darkest_retention = speed, brightest, darkest
             body.brightness_blocks.append(block)
-        body.direction_distribution = layer.direction_distribution
+        body.distribution = parse_child(SharedValues.Distribution, body, bytes((layer.distribution,)))
         body.colour_speed, body.colour_retention = layer.colour_speed, layer.colour_retention
         body.num_palette = len(layer.palette)
         body.palette = [rgb_node(body, colour) for colour in layer.palette]
         for name, movement in zip(("selected_area_movement", "overall_movement"), layer.movements, strict=True):
             node = child(SharedValues.Movement, body)
-            node.packed, node.interval, node.speed = movement.packed, movement.interval, movement.speed
+            node.flags = parse_child(SharedValues.MovementFlags, node, bytes((movement.flags,)))
+            node.interval, node.speed = movement.interval, movement.speed
             setattr(body, name, node)
         body.priority, body.excess = layer.priority, layer.excess
-        record.len_body = 17 + 6 * len(layer.brightness) + 3 * len(layer.palette) + len(layer.excess)
+        record.len_body = _LAYER_FIXED + _BLOCK * len(layer.brightness) + _RGB * len(layer.palette) + len(layer.excess)
         root.records.append(record)
     root.padding = []
-    param = serialize(root, 1 + sum(1 + record.len_body for record in root.records))
+    param = serialize(root, 1 + sum(1 + record.len_body for record in root.records))  # num_records, len_body each
     return layered_scene(param, (), None, geometry)
 
 
 def paint_diy(
     effect: int, speed: int, brightness: int, background: Rgb, groups: Sequence[tuple[Rgb, Sequence[int]]]
 ) -> list[bytes]:
-    """Upload a painted DIY body (subtype 3): groups of zero-based segments sharing one fill."""
+    """Upload a painted DIY body: groups of zero-based segments sharing one fill."""
     root = EffectBodies.PaintDiy()
     root.effect, root.speed, root.brightness = EffectBodies.PaintEffect(effect), speed, brightness
     root.background = rgb_node(root, background)
@@ -179,34 +199,36 @@ def paint_diy(
         )
         root.groups.append(group)
     root.padding = []
-    return fragment_a3(3, serialize(root, 7 + sum(4 + len(segments) for _fill, segments in groups)))
+    size = _PAINT_HEAD + sum(_PAINT_GROUP_HEAD + len(segments) for _fill, segments in groups)
+    return fragment_a3(Subtype.paint_diy, serialize(root, size))
 
 
 def palette_diy(pairs: Sequence[tuple[int, int]], speed: int, palette: Sequence[Rgb], *, combined: bool) -> list[bytes]:
-    """Upload a palette DIY body (subtype 4): one family and variant, or a combination (family 0xff)."""
+    """Upload a palette DIY body: one family and variant, or a combination of them."""
     root = EffectBodies.PaletteDiy()
-    root.family = 0xFF if combined else pairs[0][0]
+    root.family = EffectBodies.DiyFamily.combined if combined else pairs[0][0]
     body = root.body = child(EffectBodies.CombinedDiy if combined else EffectBodies.SingleDiy, root)
     body.variant, body.speed = 0 if combined else pairs[0][1], speed
-    body.len_palette = 3 * len(palette)
+    body.len_palette = _RGB * len(palette)
     body.palette = child(EffectBodies.DiyPalette, body)
     body.palette.colours = [rgb_node(body.palette, colour) for colour in palette]
     if combined:
-        body.seqlen = 2 * len(pairs)
+        body.seqlen = _PAIR * len(pairs)
         body.pairs = []
         for family, variant in pairs:
             pair = child(EffectBodies.FamilyVariant, body)
             pair.family, pair.variant = family, variant
             body.pairs.append(pair)
     body.padding = []
-    return fragment_a3(4, serialize(root, 4 + 3 * len(palette) + (1 + 2 * len(pairs) if combined else 0)))
+    size = _DIY_HEAD + body.len_palette + (1 + body.seqlen if combined else 0)  # seqlen, pairs
+    return fragment_a3(Subtype.palette_diy, serialize(root, size))
 
 
 def palette_scene(param: bytes) -> list[bytes]:
     """Upload a type-1 catalogue scene."""
-    return fragment_a3(1, serialize(parse(EffectBodies.PaletteScene, param), len(param)))
+    return fragment_a3(Subtype.palette_scene, serialize(parse(EffectBodies.PaletteScene, param), len(param)))
 
 
 def music_body(body: bytes) -> list[bytes]:
     """Upload a music companion body."""
-    return fragment_a3(0x41, serialize(parse(EffectBodies.MusicBody, body), len(body)))
+    return fragment_a3(Subtype.music_body, serialize(parse(EffectBodies.MusicBody, body), len(body)))

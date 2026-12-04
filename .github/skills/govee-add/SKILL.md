@@ -26,7 +26,7 @@ Obtain approval before creating or consolidating issues, pushing, publishing a P
    Register new Kaitai roots and outputs as needed and use existing suites for distinct contracts.
 4. Run `govee-audit` against the result.
    Resolve coupled findings; a fresh audit that checks implementation correctness can also satisfy independent acceptance review.
-5. Follow [change acceptance](../../../CONTRIBUTING.md#change-and-test-design), open a PR referencing the request and merge using the documented rebase-only policy.
+5. Follow [change acceptance](../../../CONTRIBUTING.md#change-design), open a PR referencing the request and merge using the documented rebase-only policy.
    Stop after the Experimental support merges and exact-master validation succeeds.
 6. Keep the request open for owner confirmation of the exact revision, controls tested, visible results and untested areas.
    Owner confirmation is handed to `govee-resolve`.

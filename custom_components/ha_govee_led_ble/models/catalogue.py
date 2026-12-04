@@ -3,6 +3,7 @@
 import base64
 import json
 from dataclasses import dataclass
+from enum import IntEnum
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -12,15 +13,27 @@ from ..protocol.writers.effect_bodies import SpeedPage
 MODELS_DIR = Path(__file__).parent
 
 
+class SceneType(IntEnum):
+    """What a catalogue scene uploads before its selector."""
+
+    PLAIN = 0  # nothing
+    PALETTE = 1
+    LAYERED = 2
+
+
 @dataclass(frozen=True)
 class Scene:
     label: str  # the name users see, as the catalogue spells it
     code: int
-    scene_type: int
+    scene_type: SceneType
     param: bytes
     scene_format: int = 0  # the catalogue calls it "command_version"
     speed_default: int | None = None
     speed_pages: tuple[SpeedPage, ...] = ()
+
+    def runs_with(self, scene_formats: frozenset[int]) -> bool:
+        """Whether a lamp taking these layered scene formats can run this scene; other scenes have only format 0."""
+        return self.scene_format in (scene_formats if self.scene_type is SceneType.LAYERED else {0})
 
 
 def _pages(speed: dict[str, Any]) -> tuple[SpeedPage, ...]:
@@ -61,7 +74,7 @@ def scenes(catalogue: str) -> dict[str, Scene]:
         out[key] = Scene(
             label=name,
             code=effect["code"],
-            scene_type=effect["scene_type"],
+            scene_type=SceneType(effect["scene_type"]),
             param=base64.b64decode(effect.get("param", ""), validate=True),
             scene_format=effect.get("command_version", 0),
             speed_default=None if speed is None else speed["default_index"],

@@ -59,8 +59,7 @@ def now() -> str:
 
 
 def get_studio(hass: HomeAssistant) -> Studio | None:
-    studio = hass.data.get(DATA_KEY)
-    return studio
+    return hass.data.get(DATA_KEY)
 
 
 def loaded_entry(hass: HomeAssistant, entry_id: str) -> ConfigEntry | None:
@@ -90,6 +89,8 @@ class Session:
 
 # A Live session nobody watches for this long (a closed tab) ends and restores the light.
 LIVE_IDLE_SECONDS = 300.0
+_NAVIGATION_MAX_BYTES = 16_384
+_USER_STATE_SAVE_DELAY = 5  # seconds; navigation changes with every click
 
 
 class Studio:
@@ -490,11 +491,11 @@ class Studio:
         return state
 
     def set_user_state(self, user_id: str, selected: str | None, navigation: dict[str, Any]) -> dict[str, Any]:
-        check_document(navigation, "navigation", 16_384)
+        check_document(navigation, "navigation", _NAVIGATION_MAX_BYTES)
         state = {**self.user_state(user_id), "selected_config_entry_id": selected, "navigation": navigation}
         document = self.docs[USER_STATE]
         document.data = {**document.data, "users": {**document.data["users"], user_id: state}}
-        document.store.async_delay_save(lambda: document.data, 5)
+        document.store.async_delay_save(lambda: document.data, _USER_STATE_SAVE_DELAY)
         return state
 
     def template_default(self, entry_id: str, template_id: str) -> dict[str, Any] | None:
@@ -572,7 +573,7 @@ def _labels(item: Item, existing: dict[str, Any], labels: list[int] | None) -> d
 
 
 def _after(previous: str) -> str:
-    current = datetime.fromisoformat(previous.replace("Z", "+00:00"))
+    current = datetime.fromisoformat(previous)
     stamp = datetime.now(UTC)
     return (stamp if stamp > current else current + timedelta(microseconds=1)).isoformat()
 

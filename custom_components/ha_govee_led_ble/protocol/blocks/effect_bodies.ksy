@@ -247,11 +247,12 @@ types:
     seq:
       - id: family
         type: u1
+        enum: diy_family
       - id: body
         type:
           switch-on: family
           cases:
-            0xff: combined_diy
+            'diy_family::combined': combined_diy
             _: single_diy
   diy_palette:
     seq:
@@ -307,6 +308,14 @@ types:
         valid: 0
         repeat: eos
 enums:
+  diy_family:
+    0xff: combined
+  upload_subtype:
+    0x01: palette_scene
+    0x02: layered_effect
+    0x03: paint_diy
+    0x04: palette_diy
+    0x41: music_body
   paint_effect:
     0x02: cycle
     0x09: clockwise

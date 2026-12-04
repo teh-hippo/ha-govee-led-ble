@@ -296,40 +296,47 @@ Semantic-release commits use the lightweight path only after exact version-only 
 - Log handled failures by operation, model and classification while preserving browser feedback.
   Use trusted reasons or exception types and source locations; keep request bodies and identifiers private.
 
-### Change and test design
+### Code standards
 
-- Group work by shared cause and observable contract, including affected callers.
-  Propose independent discoveries as follow-ups with scope approval.
-- Extend existing suites for distinct contracts, representative capability partitions and boundaries.
-  Exercise public entry points, state and recovery with faithful boundary doubles.
-  Catalogue tests cover identity, loading and protocol; byte assertions protect encoding and rewrite contracts.
-- Characterise surprising behaviour against device evidence before changing it.
-  Preserve genuine constraints in shared coverage and remove temporary or duplicate tests.
-  Test asynchronous ordering and ownership through explicit synchronisation.
-- Establish capability limits across individual, combined and service operations and evidenced revisions.
-  Protect working workflows when resolving failures or missing controls.
-- Refactors preserve complete relevant public payloads and generated wire output.
-  Fixes demonstrate the old failure and intended outcome through the reported public operation.
-  Let production code acquire required identity, geometry and recovery state from faithful boundary inputs rather than preloading the result.
-  Name the last production step exercised: a call to a mock writer proves handoff, not delivery.
-  Link existing coverage for the remaining steps through delivery, observation or restoration as applicable; otherwise state where proof stops.
-- Challenge both exceptions and abstractions.
-  Justify special treatment, share equivalent capability paths and remove superseded code, state and tests.
-  Preserve product declarations and safety boundaries.
+Tooling enforces what it can (`make check-lint check-static`: ruff with the rule sets in `.ruff.toml`, including
+`PLR2004` for magic values outside tests; strict mypy; vulture); review enforces the rest. A change that breaks one is
+not finished. Silence a rule only on the line it misfires on, with the reason beside it.
 
-Record contracts, partitions, evidence and blockers in a plan/PR acceptance table before editing.
-Independent review covers completeness, resulting paths, callers, ownership and equivalent partitions.
-Resolve coupled findings; changed inputs reopen dependent contracts, and shared invariant changes broaden review.
-Follow findings and invalidated evidence to closure; standalone audits retain their scope.
+- **No magic values.** A literal whose meaning is not plain where it stands (a protocol byte, size, mask, version,
+  limit, count, timing or label length) is named once, by what owns it: Kaitai for anything on the wire, the model
+  for device facts (`Pacing` for device timing), otherwise one constant beside its user, with a comment when the name
+  cannot say it all. Derive a value from its owner instead of repeating it (`CONFIG_ENTRY_VERSION`, never `8`;
+  `max(SharedValues.SelectType)`, never `3`). Stored versions are named for what they hold. `0`, `1`, halving and
+  test data are exempt.
+- **One source of truth.** Each fact and each rule lives in one place; a second copy of a check becomes one function.
+- **Closed sets are types.** A fixed set of values is an enum or a `Literal`, not loose strings or numbers.
+- **Names say what they hold**, spelled out (`firmware`, not `fw`), in the terms of the
+  [architecture](docs/rebuild/architecture.md) §3.1. No retired words.
+- **Typed throughout.** mypy runs strict; data is frozen dataclasses; `Any` only where schema or JSON values enter.
+- **Small and direct.** One job per function. No pass-through wrappers, unused parameters, speculative options or
+  dead code.
+- **HA first.** Before writing a helper, look for HA's (`homeassistant.helpers`, `homeassistant.util`, the Bluetooth
+  API) and use it. Event-loop code never blocks.
+- **Bytes come from Kaitai.** Writers set schema fields; bit fields are schema fields too. Python never packs or masks
+  message bytes. Only `protocol/transport.py` splits and joins frames, and a writer names the sizes it must give
+  Kaitai before writing.
+- **Errors.** Catch only what you handle, never a bare `except`. Runtime code raises plain errors; only the HA layer
+  turns them into HA errors with translation keys.
+- **Comments say why**, in plain present-tense English. No history ("previously", "the rebuild") and no restating
+  the code.
+- **Tests** are as concise as the code and drive the core at its boundaries: the fake lamp, HA services and
+  diagnostics. Never private members, never a sleep standing in for an event, never a test that only pins an
+  incidental detail. Per-model tests cover only what a model owns.
 
-New models require a complete device brief and completeness audit across evidenced revisions.
-A fresh-context audit also satisfies code review when it covers implementation correctness.
+### Change design
 
-Consolidate corrections, reconcile upstream at readiness and validate the final tree.
-Reuse unchanged local proof after fetch/status or no-op rebase.
-Relevant input changes reopen checks; rewritten commits require exact-SHA CI.
-Keep generated contract fixtures incremental locally, but retain clean generation and independent verification at package and completion boundaries.
-Approve public drafts before posting and track known workflow run/check IDs.
+- Fix a defect where it is caused, once, for every caller; trace every caller of what you change. Propose unrelated
+  discoveries separately.
+- Characterise surprising device behaviour against evidence before changing it, and record what was measured.
+- A new model needs evidence for every protocol ID and rule the reference lists (architecture §3.1).
+- Every change gets an independent review against these standards and architecture §1 before it is pushed; fix what
+  it finds or record why not.
+- Public text (issues, pull requests, comments) is approved before it is posted.
 
 Use only **Rebase and merge** for pull requests.
 Do not require the head branch to contain current `master`; reconcile conflicts with a rebase, never a merge commit.

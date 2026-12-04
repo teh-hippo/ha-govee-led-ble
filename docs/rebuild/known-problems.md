@@ -6,6 +6,8 @@ Remove an entry when it is fixed; do not mark it done.
 ## Studio (reworked once the first three models are in and the model structure is settled)
 
 - **Effect rules exist twice:** `effects/content.py` and `frontend/src/validation.ts`. The integration must own them alone.
+- **The panel packs layer flags with bit masks** (`frontend/src/advanced-effect-model.ts`), duplicating the schema's
+  bit fields; the Studio document format should carry the fields by name.
 - **The panel knows about specific models:** SKU names in six frontend files, per-model editors (H60B0, H7025,
   projector) and `native-effect-policies.ts`; the H60B0 editor has its segment count (8) written in. The integration
   should describe the model; the panel should have screens per feature, never per model.

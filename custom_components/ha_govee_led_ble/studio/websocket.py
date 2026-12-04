@@ -25,10 +25,11 @@ from ..effects.content import (
     MAX_SAFE_INTEGER,
     MAX_SCENE_CATALOGUE_ENTRIES,
     EffectError,
+    Item,
     check_document,
     check_timestamp,
 )
-from ..models.catalogue import raw_catalogue, scenes
+from ..models.catalogue import SceneType, raw_catalogue, scenes
 from ..models.registry import MODELS
 from . import SavedNameError, SessionError, Studio, get_studio, loaded_entry, public_record, source
 from .contracts import EDITOR_API_VERSION
@@ -36,7 +37,7 @@ from .store import ConflictError, LimitError, NotFoundError, StorageError
 
 CATALOGUE_SCHEMA_VERSION = 12
 PREFIX = f"{DOMAIN}/editor"
-_PARAMETER_KINDS = {0: "none", 1: "palette", 2: "layers"}
+_PARAMETER_KINDS = {SceneType.PLAIN: "none", SceneType.PALETTE: "palette", SceneType.LAYERED: "layers"}
 
 type Handler = Callable[[HomeAssistant, ActiveConnection, dict[str, Any]], Any]
 type Impl = Callable[[Studio, HomeAssistant, ActiveConnection, dict[str, Any]], Coroutine[Any, Any, Any]]
@@ -147,7 +148,7 @@ def _command(schema: dict[Any, Any], *, admin: bool = False) -> Callable[[Impl],
                 if studio is None:
                     raise CommandError("storage_unavailable", "Effect Studio storage is unavailable")
                 if admin and not connection.user.is_admin:
-                    raise Unauthorized()
+                    raise Unauthorized
                 result = await func(studio, hass, connection, msg)
             except Exception as err:
                 code = next(
@@ -205,8 +206,6 @@ async def _list_devices(studio: Studio, hass: HomeAssistant, connection: ActiveC
 async def _device(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
     entry = _entry(hass, connection, msg, control=False)
     if "content" in msg:
-        from ..effects.content import Item
-
         return {"compatibility": studio.compatibility(entry, Item.new("Draft", msg["content"]))}
     light, can_read, can_control = _access(hass, connection, entry)
     return {"device": studio.device_payload(entry, light, can_read, can_control)}
@@ -266,7 +265,7 @@ def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
     parsed = list(scenes(axis.catalogue).values())
     listed = []
     for effect, scene in zip(raw["effects"], parsed, strict=True):
-        if scene.scene_type == 2 and scene.scene_format not in axis.scene_formats:
+        if not scene.runs_with(axis.scene_formats):
             continue
         options = [len(v) for p in scene.speed_pages for v in (p.move_in, p.move_all, p.colour_speed)]
         options += [len(values) for p in scene.speed_pages for _block, values in p.brightness]
@@ -473,8 +472,6 @@ _SNAPSHOT = {
 
 
 def _snapshot_item(msg: dict[str, Any]) -> Any:
-    from ..effects.content import Item
-
     if "origin_id" in msg and "origin_kind" not in msg:
         raise EffectError("origin ID requires an origin kind")
     origin = {"kind": msg["origin_kind"], "source_id": msg.get("origin_id")} if "origin_kind" in msg else None

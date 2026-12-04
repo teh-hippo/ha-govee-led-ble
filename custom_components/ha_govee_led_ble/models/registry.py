@@ -35,5 +35,5 @@ def model_from_ble_name(name: str | None) -> str | None:
     match = _BLE_NAME.search(name or "")
     if match is None:
         return None
-    raw = next(group for group in match.groups() if group is not None)
-    return resolve_model(raw if len(raw) == 5 else f"H{raw}")
+    prefixed, bare, suffixed = match.groups()  # the middle form drops the SKU's leading H
+    return resolve_model(prefixed or suffixed or f"H{bare}")

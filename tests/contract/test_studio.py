@@ -38,7 +38,7 @@ MIGRATED_AT = "2026-12-01T00:00:00+00:00"
 
 class _Clock(datetime):
     @classmethod
-    def now(cls, tz: Any = None) -> datetime:  # type: ignore[override]  # noqa: ARG003
+    def now(cls, tz: Any = None) -> datetime:  # type: ignore[override]
         return datetime.fromisoformat(MIGRATED_AT)
 
 
@@ -65,7 +65,7 @@ async def test_every_stored_version_loads(hass, hass_storage, setup_entry, hass_
     studio = get_studio(hass)
     assert studio is not None
     assert studio.docs[key].data == STORES[case]["loaded"]
-    if case.endswith(CURRENT[case.split("@")[0]]):
+    if case.endswith(CURRENT[case.split("@", maxsplit=1)[0]]):
         assert hass_storage[key] == stored  # a current document is never rewritten on load
     client = await hass_ws_client(hass)
     listed = await _ws(hass, client, "library/list")

@@ -11,6 +11,7 @@ from homeassistant.components.bluetooth import BluetoothServiceInfo
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
+from homeassistant.helpers.device_registry import format_mac
 
 from .const import (
     CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS,
@@ -21,6 +22,7 @@ from .const import (
     CONF_PREFIX_EFFECT_NAMES,
     CONF_REGISTER_EFFECT_STUDIO,
     CONF_SHOW_EXPERIMENTAL_FEEDBACK,
+    CONFIG_ENTRY_VERSION,
     CONNECTION_MODE_HOLD,
     CONNECTION_MODE_RELEASE,
     DOMAIN,
@@ -35,14 +37,15 @@ _ADDRESS = re.compile(r"[0-9A-F]{12}")
 
 
 def _normalise_address(address: str) -> str:
+    """Any mix of `:` and `-` separators, in HA's MAC format, upper-case as the unique_id stores it."""
     compact = address.strip().upper().replace(":", "").replace("-", "")
     if not _ADDRESS.fullmatch(compact):
         raise ValueError("invalid BLE address")
-    return ":".join(compact[index : index + 2] for index in range(0, 12, 2))
+    return format_mac(compact).upper()
 
 
 class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
-    VERSION = 8
+    VERSION = CONFIG_ENTRY_VERSION
 
     _model: str
 
@@ -86,7 +89,7 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
             await async_validate_ble_connection(self.hass, address)
         except BleakError:
             return self._user_form({"base": "cannot_connect"})
-        except Exception:  # noqa: BLE001 - config flows must surface unexpected validation failures.
+        except Exception:
             _LOGGER.exception("Unexpected error validating a Govee BLE device")
             return self._user_form({"base": "unknown"})
         self._abort_if_unique_id_configured()

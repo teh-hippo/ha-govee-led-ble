@@ -5,14 +5,18 @@ from typing import Any
 from .. import load_generated_class
 from ..converters import Rgb
 from ..frame import child, rgb_node, serialize_frame
+from ..transport import COMMAND_PREFIX
 
 Cmd = load_generated_class("standard_commands", "StandardCommands")
 Selectors = load_generated_class("selectors", "Selectors")
+# Zero bytes after a static body's segment mask, up to the checksum.
+_COLOUR_TAIL = 5
+_BRIGHTNESS_TAIL = 12
 
 
 def _frame(opcode: Any, body_type: Any) -> tuple[Any, Any]:
     root = Cmd()
-    root.header = b"\x33"
+    root.header = bytes((COMMAND_PREFIX,))
     root.opcode = opcode
     root.body = child(body_type, root)
     return root, root.body
@@ -56,7 +60,7 @@ def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> byte
     body.kelvin = kelvin
     body.rgb_preview = rgb_node(body, preview)
     body.mask = _mask(body, mask)
-    body.unknown_tail = bytes(5)
+    body.unknown_tail = bytes(_COLOUR_TAIL)
     return serialize_frame(root)
 
 
@@ -64,7 +68,7 @@ def static_brightness(percent: int, mask: int) -> bytes:
     root, body = _static(Cmd.StaticSub.brightness, Cmd.StaticBrightness)
     body.percent = percent
     body.mask = _mask(body, mask)
-    body.unknown_tail = bytes(12)
+    body.unknown_tail = bytes(_BRIGHTNESS_TAIL)
     return serialize_frame(root)
 
 

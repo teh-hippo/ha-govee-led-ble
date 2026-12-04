@@ -56,6 +56,8 @@ _.num_segment_indices
 _.segment_indices
 _.len_palette
 _.seqlen
+_.backwards  # protocol/writers/effect_bodies.py _fit
+_.brightness_algorithm
 _.static_sub  # protocol/writers/standard_commands.py
 _.rgb_preview
 _.unknown_tail

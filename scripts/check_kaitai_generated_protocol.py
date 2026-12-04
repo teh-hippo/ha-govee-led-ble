@@ -31,7 +31,6 @@ class _LocalMirrorBlocker(MetaPathFinder):
     ) -> None:
         if fullname == _LOCAL_MIRROR_PREFIX or fullname.startswith(f"{_LOCAL_MIRROR_PREFIX}."):
             raise ImportError(f"independently generated parser attempted to import local mirror: {fullname}")
-        return None
 
 
 def _xor_checksum(data: bytes) -> int:

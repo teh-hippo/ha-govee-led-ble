@@ -31,30 +31,58 @@ types:
         type: u1
   movement:
     seq:
-      - id: packed
-        type: u1
+      - id: flags
+        type: movement_flags
       - id: interval
         type: u1
       - id: speed
         type: u1
-    instances:
-      enabled:
-        value: '(packed & 0x10) != 0'
-      enter_exit_effect:
-        value: '(packed & 0x04) != 0'
-      direction:
-        value: 'packed & 0x03'
-      unknown_flags:
-        value: 'packed & 0xe8'
+  movement_flags:
+    seq:
+      - id: unknown_high
+        type: b3
+      - id: enabled
+        type: b1
+      - id: unknown_middle
+        type: b1
+      - id: enter_exit_effect
+        type: b1
+      - id: direction
+        type: b2
+  applied_area:
+    doc: >
+      Width 0 is the canonical encoding for width 10; 0x00 and 0xa0 are therefore both full width at
+      index 0 but stay byte-distinct and must round-trip unchanged.
+    seq:
+      - id: width_tenths
+        type: b4
+      - id: start_tenths
+        type: b4
+        doc: Zero-based area index.
+  layer_flags:
+    doc: 'Brightness algorithm 0..2 and brightness type 0..3; other values are preserved.'
+    seq:
+      - id: brightness_algorithm
+        type: b4
+      - id: unknown_type_high
+        type: b2
+      - id: brightness_gradient
+        type: b1
+      - id: unknown_type_low
+        type: b1
+  distribution:
+    seq:
+      - id: backwards
+        type: b1
+      - id: unknown_extensions
+        type: b3
+      - id: method
+        type: b4
+        doc: A colour_distribution value; other values are preserved.
   effect_layer:
     seq:
       - id: applied_area
-        type: u1
-        doc: >
-          Packed applied area. The low nibble is the zero-based area index and the high
-          nibble is the area width in tenths. Width 0 is the canonical encoding
-          for width 10; raw 0x00 and 0xa0 are therefore semantically full width at index
-          0 but remain byte-distinct and must round-trip unchanged.
+        type: applied_area
       - id: select_type
         type: u1
         enum: select_type
@@ -65,16 +93,15 @@ types:
         type: u1
         doc: 'Low byte of BE quantity for types 0/1; random minimum for 2; gap IC count for 3.'
       - id: layer_flags
-        type: u1
-        doc: 'High nibble brightness algorithm 0..2, low nibble brightness type 0..3.  Other values remain preserved.'
+        type: layer_flags
       - id: num_brightness_blocks
         type: u1
       - id: brightness_blocks
         type: brightness_block
         repeat: expr
         repeat-expr: num_brightness_blocks
-      - id: direction_distribution
-        type: u1
+      - id: distribution
+        type: distribution
       - id: colour_speed
         type: u1
       - id: colour_retention
@@ -93,19 +120,6 @@ types:
         type: u1
       - id: excess
         size-eos: true
-    instances:
-      applied_area_width_tenths:
-        value: '(applied_area & 0xf0) >> 4'
-      applied_area_start_tenths:
-        value: 'applied_area & 0x0f'
-      direction_is_backward:
-        value: '(direction_distribution & 0x80) != 0'
-      distribution_method:
-        value: 'direction_distribution & 0x0f'
-      selection_quantity:
-        value: '(select_param_1 << 8) | select_param_2'
-      brightness_is_gradient:
-        value: '(layer_flags & 0x02) != 0'
 enums:
   colour_distribution:
     0: all

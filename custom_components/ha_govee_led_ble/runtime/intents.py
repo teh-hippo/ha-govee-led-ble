@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from ..models.catalogue import scenes
+from ..models.catalogue import SceneType, scenes
 from ..models.vocab import Cap, Model, Read
 from ..protocol.converters import KELVIN_DIRECT_RGB, Rgb
 from ..protocol.frame import guard
@@ -63,7 +63,7 @@ class Scene:
 @dataclass(frozen=True)
 class MusicIntent:
     mode: str
-    sensitivity: int = 99
+    sensitivity: int | None = None  # None: the model's most sensitive
 
 
 @dataclass(frozen=True)
@@ -210,24 +210,26 @@ def _scene(m: Model, key: str) -> list[bytes]:
     scene = scenes(m.scenes.catalogue).get(key)
     if scene is None:
         raise ValueError(f"{m.sku} has no scene {key!r}")
-    if scene.scene_format not in (m.scenes.scene_formats if scene.scene_type == 2 else {0}):
+    if not scene.runs_with(m.scenes.scene_formats):
         raise ValueError(f"{m.sku} scene {key!r} needs a scene format this lamp lacks")
     upload: list[bytes] = []
-    if scene.param and scene.scene_type == 2:
+    if scene.param and scene.scene_type is SceneType.LAYERED:
         speed = scene.speed_default
         upload = effect_bodies.layered_scene(scene.param, scene.speed_pages, speed, m.scenes.geometry)
-    elif scene.param and scene.scene_type == 1:
+    elif scene.param and scene.scene_type is SceneType.PALETTE:
         upload = effect_bodies.palette_scene(scene.param)
     elif scene.param:
         raise ValueError(f"scene type {scene.scene_type} has no writer")
     return [*upload, standard_commands.scene_selector(scene.code)]
 
 
-def _music(m: Model, slug: str, sensitivity: int) -> list[bytes]:
+def _music(m: Model, slug: str, sensitivity: int | None) -> list[bytes]:
     assert m.music is not None
     mode = next((mode for mode in m.music.modes if mode.slug == slug), None)
     if mode is None:
         raise ValueError(f"{m.sku} does not support music mode {slug}")
+    if sensitivity is None:
+        sensitivity = m.music.sensitivity_max
     if not 0 <= sensitivity <= m.music.sensitivity_max:
         raise ValueError("music sensitivity is outside model limits")
     upload = effect_bodies.music_body(mode.body) if mode.body else []
