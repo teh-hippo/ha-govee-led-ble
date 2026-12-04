@@ -53,7 +53,7 @@ def uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
         pending.append(frame)
         if index == 0xFF:
             envelope = b"".join(part[2:19] for part in pending)
-            if envelope[0] != 0x01 or envelope[1] != len(pending):
+            if envelope[1] != len(pending):  # the schema checks the marker; only the count spans frames
                 raise ValueError(f"upload ending at frame {position} has a bad envelope")
             yield position, envelope
             pending = []

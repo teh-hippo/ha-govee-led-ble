@@ -215,12 +215,25 @@ async def test_the_poll_follows_the_connection_mode(hass, setup_entry, lamp, mod
     assert entry.runtime_data.update_interval.total_seconds() == seconds
 
 
+async def test_a_lamp_out_of_range_is_not_connected_to(hass, setup_entry, lamp) -> None:
+    entry = await setup_entry()
+    await entry.runtime_data.device.release()
+    clients = len(lamp.clients)
+
+    with patch("homeassistant.components.bluetooth.async_address_present", return_value=False):
+        await entry.runtime_data.async_refresh()
+
+    assert not entry.runtime_data.last_update_success
+    assert "not in range" in str(entry.runtime_data.last_exception)
+    assert len(lamp.clients) == clients  # no connection was attempted
+
+
 async def test_a_held_link_reconnects_when_the_lamp_ends_it(hass, setup_entry, lamp) -> None:
     entry = await setup_entry(options={"register_effect_studio": True, "connection_mode": "hold"})
     client = lamp.clients[-1]
 
     client.lost(client)
-    await hass.async_block_till_done()  # the keep-alive of the new link runs on, so background tasks are not awaited
+    await hass.async_block_till_done()
 
     assert lamp.clients[-1] is not client and entry.runtime_data.device.link.connected
 

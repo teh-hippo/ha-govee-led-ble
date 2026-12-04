@@ -30,6 +30,9 @@ def _raised_from(outer: BaseException, inner: BaseException) -> BaseException:
     [
         (BleakCharacteristicNotFoundError("00010203-0405-0607-0809-0a0b0c0d2b11"), True),
         (BleakDBusError("org.bluez.Error.DoesNotExist", []), True),
+        (BleakDBusError("org.freedesktop.DBus.Error.UnknownObject", []), True),
+        (KeyError("org.bluez.GattService1"), True),
+        (_raised_from(BleakError("write failed"), _raised_from(TimeoutError(), BleakGATTProtocolError(0x01))), True),
         (BleakGATTProtocolError(0x12), True),  # database out of sync (#662)
         (_raised_from(BleakError("proxy write failed"), GATTAPIError(0x01)), True),  # invalid handle via a proxy
         (_raised_from(TimeoutError(), BleakGATTProtocolError(0x0A)), True),

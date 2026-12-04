@@ -70,6 +70,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
 
     async def _async_update_data(self) -> None:
         """Read the device: at setup, on each poll and on explicit refresh. Setup waits for the whole identity."""
+        if not self.device.link.connected and not bluetooth.async_address_present(self.hass, self.address):
+            raise UpdateFailed(f"{self.model.sku} is not in range of any Bluetooth adapter or proxy")
         try:
             await self.device.refresh()
         except (BleakError, TimeoutError) as err:

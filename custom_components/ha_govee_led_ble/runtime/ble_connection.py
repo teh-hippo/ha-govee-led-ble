@@ -25,22 +25,29 @@ VALIDATION_CONNECT_TIMEOUT = 30
 # ATT error codes saying the cached service table no longer matches the lamp (#662, #765): invalid handle,
 # attribute not found, database out of sync.
 _STALE_CODES = frozenset({0x01, 0x0A, 0x12})
+# BlueZ errors for a GATT object that has gone from its cached tree.
+_STALE_DBUS_ERRORS = frozenset({"org.bluez.Error.DoesNotExist", "org.freedesktop.DBus.Error.UnknownObject"})
+_STALE_BLUEZ_KEY = ("org.bluez.GattService1",)  # bleak's KeyError for a vanished service
 
 
 def is_stale_gatt_error(err: BaseException) -> bool:
     """Whether a failure, or one it was raised from, says the cached service table is out of date. Typed errors only:
     bleak's own, BlueZ's, and the ATT code an ESPHome proxy passes on. HA's library covers only the connect itself."""
-    current: BaseException | None = err
-    while current is not None:
-        if isinstance(current, BleakCharacteristicNotFoundError):
+    pending, seen = [err], set()
+    while pending:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        if (
+            isinstance(current, BleakCharacteristicNotFoundError)
+            or (isinstance(current, BleakGATTProtocolError) and current.code in _STALE_CODES)
+            or (isinstance(current, BleakDBusError) and current.dbus_error in _STALE_DBUS_ERRORS)
+            or (isinstance(current, KeyError) and current.args == _STALE_BLUEZ_KEY)
+            or getattr(getattr(current, "error", None), "error", None) in _STALE_CODES  # ESPHome proxy GATT error
+        ):
             return True
-        if isinstance(current, BleakGATTProtocolError) and current.code in _STALE_CODES:
-            return True
-        if isinstance(current, BleakDBusError) and current.dbus_error == "org.bluez.Error.DoesNotExist":
-            return True
-        if getattr(getattr(current, "error", None), "error", None) in _STALE_CODES:  # ESPHome proxy GATT error
-            return True
-        current = current.__cause__ or current.__context__
+        pending += [link for link in (current.__cause__, current.__context__) if link is not None]
     return False
 
 
