@@ -51,7 +51,6 @@ _LEGACY_SUFFIXES = (
     *("_video_sound_effects", "_video_sound_effects_softness", "_wakeup_timer", "_wakeup_timer_time"),
     *("_white_brightness", "_white_balance_blue", "_white_balance", "_white_balance_preset", "_white_balance_red"),
     *("_music_calm", "_music_mode"),
-    # Entities that only some models have; kept below when this model has them.
     *("_gradual", "_limit", "_power_off_memory", "_left_bar_enabled", "_middle_enabled", "_right_bar_enabled"),
     *("_configured_strings", "_camera_position", "_camera_status", "_gradient", "_strip_direction"),
 )
@@ -60,11 +59,6 @@ _LEGACY_SUFFIXES = (
 def _addr(entry: ConfigEntry) -> str:
     assert entry.unique_id is not None
     return entry.unique_id.replace(":", "").lower()
-
-
-def _model_unique_ids(entry: ConfigEntry) -> set[str]:
-    """Every unique_id this model's entities can have, whatever its identity. Today: the main light."""
-    return {_addr(entry)}
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -199,8 +193,7 @@ def _flag_music_mode_replaced(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 def _cleanup_legacy_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    keep = _model_unique_ids(entry)
     registry = er.async_get(hass)
     for row in er.async_entries_for_config_entry(registry, entry.entry_id):
-        if row.unique_id not in keep and row.unique_id.endswith(_LEGACY_SUFFIXES):
+        if row.unique_id.endswith(_LEGACY_SUFFIXES):
             registry.async_remove(row.entity_id)

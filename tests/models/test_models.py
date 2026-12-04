@@ -7,13 +7,13 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
-from custom_components.ha_govee_led_ble.models.check import check, models
 from custom_components.ha_govee_led_ble.models.vocab import Model, Read, outcomes
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
 from custom_components.ha_govee_led_ble.protocol.writers import standard_queries
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, Query, Scene, frames
+from tests.models.check import check
 
-MODELS = models()
+MODELS = list(registry.MODELS.values())
 
 
 def test_models_found() -> None:

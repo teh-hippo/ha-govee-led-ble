@@ -53,7 +53,7 @@ each model brings its own over when it migrates, after a critical review of name
 - **How a lamp is identified and what it may do** is §3.1.
 - **Model files are typed Python data** (decided 2026-12-03 by spike: smaller, fails at import with file/line, no
   loader; YAML needed 2.5x the validation code and had silent type traps). Shared vocabulary in `models/vocab.py`;
-  `models/check.py` validates every model (Kaitai paths exist, params allowed per axis). Axis parameters are typed
+  `tests/models/check.py` validates every model (Kaitai paths exist, params allowed per axis). Axis parameters are typed
   per axis, not free dicts.
 - **How a capability becomes bytes:** each shared Kaitai block has one shared Python writer (`protocol/writers/`).
   The model maps a capability to a writer and converter. Every outgoing frame is parsed back with the SKU's own root
@@ -147,7 +147,7 @@ This replaces master's 31 revision-policy modules, the `-legacy`/`-pact3` gramma
 `PACT_WIRE_ROUTE_MODELS` and most of `protocol_transforms.py`. Pacing is a setting like any other, so a rule can vary it.
 
 **No catch-alls.** A rule's "otherwise" is a written outcome for one setting, never a fallback for unknown lamps:
-unknown lamps never get this far, because step 2 stops them. `models/check.py` proves that every identity in the
+unknown lamps never get this far, because step 2 stops them. `tests/models/check.py` proves that every identity in the
 model's tests and evidence reaches exactly one case of every rule.
 
 **Deliberate deviations are labelled.** Where a real lamp contradicts the reference behaviour, the rule says so and
@@ -180,7 +180,7 @@ code.
 | `models/vocab.py` | `Revision`, `Match`, `Model.revisions` ("the last is a catch-all"), `revision_for`, `effective` | `Model.protocol_ids` (required), `Rule` with conditions and alternatives, a required Studio decision |
 | `models/h617a/__init__.py` | Four groups: `modern`, `hw102`, `legacy`, `pending` | Protocol IDs `{10/1}` and two rules: scene format 1, full scene layer options |
 | `models/firmware_version.py` | Firmware parsing only | `models/versions.py`: one parser for every version, plus chip family and chip model |
-| `models/check.py` | Checks revisions | Checks protocol IDs, rule conditions and the Studio decision |
+| `tests/models/check.py` | Done: checks protocol IDs and rule shape | Checks the Studio decision |
 | `runtime/identity.py`, `runtime/device.py` | Done: fw/hw kept for the life of the entry; rules resolved from them | Holds the identity's other sources, detects conflicts |
 | `runtime/commands.py`, `coordinator.py` | Done: the first refresh fails (HA "not ready") until firmware and hardware are known; a changed rule outcome reloads the entry | The same for status values and the protocol ID |
 | `protocol/blocks/advertisement.ksy` | No encryption flag | Exposes the encryption flag (bit 6 of the first byte) |

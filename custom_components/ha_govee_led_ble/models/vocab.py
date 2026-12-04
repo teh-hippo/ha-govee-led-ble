@@ -34,7 +34,6 @@ class Read(StrEnum):
     FIRMWARE = "firmware"
     HARDWARE = "hardware"
     SEGMENTS = "segments"
-    PROTOCOL_ID = "protocol_id"
 
 
 ACK: Literal["ack"] = "ack"

@@ -1,11 +1,22 @@
 """Every registered model by SKU, and the SKU an advertised BLE name names."""
 
+import pkgutil
 import re
+from importlib import import_module
 
-from .check import models
 from .vocab import Model
 
-MODELS: dict[str, Model] = {model.sku: model for model in models()}
+
+def _models() -> list[Model]:
+    """Every MODEL under models/<sku>/."""
+    return [
+        import_module(f"{__package__}.{info.name}").MODEL
+        for info in pkgutil.iter_modules(import_module(__package__).__path__)
+        if info.ispkg and not info.name.startswith("_")
+    ]
+
+
+MODELS: dict[str, Model] = {model.sku: model for model in _models()}
 
 _BLE_NAME = re.compile(
     r"(?:(?:ihoment|Govee|Minger|GBK|GVH)_(H[0-9A-Z]{4})(?:_|$)|^GVH?([0-9A-Z]{4})(?:_[0-9A-Z]+|[0-9A-Z]{4}|$)$"

@@ -39,11 +39,8 @@ _.async_set_segment_color_temp  # light.py, entity service
 _.async_set_segment_brightness  # light.py, entity service
 overwrite_confirmed  # light.py, apply_custom_effect field accepted for compatibility
 
-# --- Tests call it ---
-check  # models/check.py, run over every model by tests/models/test_models.py
-
-# --- Tests walk every Read member: test_schema_refuses_unlisted_queries ---
-PROTOCOL_ID  # models/vocab.py
+# --- Model evidence: read by reviewers and tests/models/check.py ---
+_.mirrors  # models/vocab.py
 
 # --- Kaitai fields: set on a generated object, then read by its serializer ---
 _.num_records  # protocol/writers/effect_bodies.py

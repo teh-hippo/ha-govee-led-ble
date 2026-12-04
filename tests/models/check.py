@@ -1,24 +1,13 @@
-"""Model checks the type system cannot express."""
+"""Model checks the type system cannot express; run over every model by test_models.py."""
 
-import pkgutil
 from dataclasses import fields
-from importlib import import_module
 
-from ..protocol.frame import schema_root
-from .catalogue import scenes
-from .versions import parse
-from .vocab import ACK, Cap, Model, Read, outcomes
+from custom_components.ha_govee_led_ble.models.catalogue import scenes
+from custom_components.ha_govee_led_ble.models.versions import parse
+from custom_components.ha_govee_led_ble.models.vocab import ACK, Cap, Model, Read, outcomes
+from custom_components.ha_govee_led_ble.protocol.frame import schema_root
 
 _SEGMENT_CAPS = {Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOR_TEMP}
-
-
-def models() -> list[Model]:
-    """Every MODEL under models/<sku>/."""
-    return [
-        import_module(f"{__package__}.{info.name}").MODEL
-        for info in pkgutil.iter_modules(import_module(__package__).__path__)
-        if info.ispkg and not info.name.startswith("_")
-    ]
 
 
 def check(model: Model) -> list[str]:
@@ -39,6 +28,8 @@ def check(model: Model) -> list[str]:
     for rule in model.rules:
         keys = rule.otherwise.keys()
         given += keys
+        if not rule.mirrors.strip():
+            errors.append("every rule names the reference check it copies")
         if not keys or any(case.then.keys() != keys for case in rule.cases):
             errors.append(f"rule {rule.mirrors!r}: every case must give the same settings")
         errors += [f"{key} is not a model setting" for key in keys if key not in defaults]

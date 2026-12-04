@@ -71,22 +71,22 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         self._attr_max_color_temp_kelvin = self._kelvin.high
         self._attr_supported_color_modes = {ColorMode.RGB, ColorMode.COLOR_TEMP}
         self._kelvin_hint: int | None = None  # Kelvin intent whose rendering a uniform RGB readback shows
-        self._restored: dict[FieldKey, object] = {}  # last saved state, shown until the device reports
 
     # --- state -------------------------------------------------------------------------------------
 
     def _value(self, key: FieldKey) -> object:
         """The requested value until confirmed and observed since; a confirmed Kelvin keeps its intent."""
-        item = self.coordinator.device.state.fields.get(key)
-        if item is not None and item.requested is not None:
-            observed = item.observed
-            if not item.confirmed or observed is None or item.stale:
-                return item.requested
-            if self.coordinator.device.state.matches(key, item.requested, observed):
-                return item.requested
-        if item is not None and item.observed is not None:
-            return item.observed
-        return self._restored.get(key)
+        state = self.coordinator.device.state
+        if (item := state.fields.get(key)) is None:
+            return None
+        if item.requested is not None and (
+            not item.confirmed
+            or item.observed is None
+            or item.stale
+            or state.matches(key, item.requested, item.observed)
+        ):
+            return item.requested
+        return item.observed
 
     def _unconfirmed(self) -> list[str]:
         names = {
@@ -115,9 +115,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     @property
     def assumed_state(self) -> bool:
-        state = self.coordinator.device.state
-        unconfirmed = any(not item.confirmed for item in state.fields.values())
-        return unconfirmed or any(state.fields.get(key) is None for key in self._restored)
+        return any(not item.confirmed for item in self.coordinator.device.state.fields.values())
 
     @property
     def is_on(self) -> bool | None:
@@ -214,15 +212,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         known = None not in colours and not self._effect_active
         attrs["segment_colors"] = [self._rgb(value) for value in colours] if known else None
         attrs["segment_brightness"] = levels if known and None not in levels else None
-        fields = self.coordinator.device.state.fields
         attrs["segment_state_source"] = (
-            "unknown"
-            if not known
-            else "restored"
-            if any(fields.get(("colour", n)) is None for n in self._segments)
-            else "optimistic"
-            if "color" in unconfirmed
-            else "observed"
+            "unknown" if not known else "optimistic" if "color" in unconfirmed else "observed"
         )
         return attrs
 
@@ -245,27 +236,16 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             studio.device_listeners.add(self._studio_changed)
             self.async_on_remove(lambda: studio.library.listeners.discard(self._studio_changed))
             self.async_on_remove(lambda: studio.device_listeners.discard(self._studio_changed))
+        # Setup has read the lamp already; only the Kelvin asked for is not readable (the lamp reports its RGB).
         last = await self.async_get_last_state()
         if last is None or last.attributes.get(ATTR_EFFECT) not in (None, EFFECT_OFF):
             return
         attrs = dict(last.attributes)
-        unconfirmed = attrs.get("unconfirmed_state_fields")
-        if isinstance(unconfirmed, list | tuple) and {"color", "color_mode"} & set(unconfirmed):
-            return
         if attrs.get(ATTR_COLOR_MODE) is None and (extra := await self.async_get_last_extra_data()) is not None:
             attrs |= extra.as_dict()
-        mode, kelvin = attrs.get(ATTR_COLOR_MODE), attrs.get(ATTR_COLOR_TEMP_KELVIN)
-        if mode == ColorMode.COLOR_TEMP and type(kelvin) is int:
+        kelvin = attrs.get(ATTR_COLOR_TEMP_KELVIN)
+        if attrs.get(ATTR_COLOR_MODE) == ColorMode.COLOR_TEMP and type(kelvin) is int:
             self._kelvin_hint = self._kelvin(kelvin)[0]
-        colours, levels = attrs.get("segment_colors"), attrs.get("segment_brightness")
-        if _valid(colours, len(self._segments), 3) and _valid(levels, len(self._segments), None):
-            for n, rgb, level in zip(self._segments, colours or (), levels or (), strict=True):
-                self._restored["colour", n] = tuple(rgb)
-                self._restored["level", n] = level
-        elif mode == ColorMode.RGB and _valid([attrs.get(ATTR_RGB_COLOR)], 1, 3):
-            self._restored |= {("colour", n): tuple(attrs[ATTR_RGB_COLOR]) for n in self._segments}
-        if type(level := attrs.get(ATTR_BRIGHTNESS)) is int:
-            self._restored["brightness"] = round(brightness_to_value((1, 100), level))
 
     @callback
     def _studio_changed(self, *_: object) -> None:
@@ -402,14 +382,3 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         except DEVICE_FAILURES as err:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="effect_apply_failed") from err
         return public_record(record)
-
-
-def _valid(values: object, count: int, width: int | None) -> bool:
-    if not isinstance(values, list | tuple) or len(values) != count:
-        return False
-    if width is None:
-        return all(type(value) is int and 0 <= value <= 100 for value in values)
-    return all(
-        isinstance(value, list | tuple) and len(value) == width and all(type(c) is int and 0 <= c <= 255 for c in value)
-        for value in values
-    )
