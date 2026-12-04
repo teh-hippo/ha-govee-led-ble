@@ -10,8 +10,9 @@ from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
-from custom_components.ha_govee_led_ble.protocol.converters import KelvinTable
-from tests.fake_lamp import ADDRESS, NAME
+from custom_components.ha_govee_led_ble.models.h617a import MODEL
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
+from tests.fake_lamp import ADDRESS, NAME, SEGMENTS, Domain
 
 ENTITY = "light.govee_h617a"
 
@@ -24,7 +25,7 @@ async def turn_on(hass, **data) -> State:
 
 def writes(lamp, since: int) -> list[str]:
     """Command and upload frames sent since `since`, without queries."""
-    return [data.hex()[:10] for data in lamp.written[since:] if data[0] != 0xAA]
+    return [data.hex()[:10] for data in lamp.written[since:] if data[0] != QUERY_PREFIX]
 
 
 async def test_setup_reads_the_lamp(hass, setup_entry, lamp) -> None:
@@ -60,7 +61,7 @@ async def test_power_brightness_rgb_and_kelvin(hass, setup_entry, lamp) -> None:
     assert writes(lamp, mark) == ["33051501ff"]
     assert lamp.written[mark][7:9] == (3000).to_bytes(2)
     assert (state.attributes["color_mode"], state.attributes["color_temp_kelvin"]) == (ColorMode.COLOR_TEMP, 3000)
-    assert {rgb for _level, rgb in lamp.segments} == {KelvinTable(2000, 9000)(3000)[1]}
+    assert {rgb for _level, rgb in lamp.segments} == {MODEL.commands.kelvin(3000)[1]}
     assert not state.attributes.get(ATTR_ASSUMED_STATE)
 
     await hass.services.async_call("light", "turn_off", {"entity_id": ENTITY}, blocking=True)
@@ -92,7 +93,7 @@ async def test_scene_and_music_then_back_to_static(hass, setup_entry, lamp) -> N
 
 async def test_requested_state_is_assumed_until_its_evidence_arrives(hass, setup_entry, lamp) -> None:
     await setup_entry()
-    lamp.delay[0x04] = 0.2  # the brightness reply that confirms the write comes late
+    lamp.delay[Domain.brightness] = 0.2  # the brightness reply that confirms the write comes late
     seen: list[State] = []
 
     @callback
@@ -150,7 +151,7 @@ async def test_kelvin_survives_a_restart(hass, setup_entry, lamp) -> None:
 async def test_restore_from_the_previous_version(hass, setup_entry, lamp) -> None:
     """A restore-cache row as the previous release saved it keeps Kelvin when the readback shows its rendering."""
     lamp.power = True
-    lamp.segments = [(100, KelvinTable(2000, 9000)(2700)[1])] * 15
+    lamp.segments = [(100, MODEL.commands.kelvin(2700)[1])] * SEGMENTS
     attributes = {"color_mode": "color_temp", "color_temp_kelvin": 2700, "effect": "off", "brightness": 255}
     extra = {"color_mode": "color_temp", "rgb_color": None, "color_temp_kelvin": 2700}
     mock_restore_cache_with_extra_data(hass, [(State(ENTITY, STATE_ON, attributes), extra)])

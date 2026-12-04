@@ -8,6 +8,8 @@ from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Pacing
+from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
+from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
@@ -15,7 +17,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Power,
     SegmentColourTemp,
 )
-from tests.fake_lamp import ADDRESS, Lamp
+from tests.fake_lamp import ADDRESS, SEGMENTS, Domain, Lamp
 
 FAST = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1))
 
@@ -28,7 +30,7 @@ async def device(hass, lamp):
 
 
 def queries(lamp: Lamp, domain: int) -> int:
-    return sum(data[:2] == bytes([0xAA, domain]) for data in lamp.written)
+    return sum(data[:2] == bytes([QUERY_PREFIX, domain]) for data in lamp.written)
 
 
 async def test_identity_and_baseline_survive_a_lost_link(hass, device, lamp) -> None:
@@ -49,13 +51,13 @@ async def test_identity_and_baseline_survive_a_lost_link(hass, device, lamp) -> 
 
 
 async def test_nothing_is_sent_without_identity(device, lamp) -> None:
-    lamp.drop = {0x07: 99}  # hardware never answers
+    lamp.drop = {Domain.hardware: 99}  # hardware never answers
     await device.refresh()
     before = len(lamp.written)
 
     with pytest.raises(ValueError, match="hardware version unknown"):
         await device.submit(Power(True))
-    assert not any(data[:2] == bytes([0x33, 0x01]) for data in lamp.written[before:])
+    assert not any(data[:2] == bytes([COMMAND_PREFIX, Cmd.CommandOp.power]) for data in lamp.written[before:])
 
 
 @pytest.mark.parametrize(
@@ -78,7 +80,7 @@ async def test_confirmation_needs_matching_readback(device, lamp, intent, key, r
     item = device.state.field(key)
     assert (item.requested, item.confirmed) == (requested, applied)
     # One evidence read, plus one re-read after a mismatch.
-    assert sum(data[0] == 0xAA for data in lamp.written[before:]) == pages * (1 if applied else 2)
+    assert sum(data[0] == QUERY_PREFIX for data in lamp.written[before:]) == pages * (1 if applied else 2)
     if not applied:
         assert item.observed not in (None, requested)
         await device.refresh()
@@ -92,12 +94,12 @@ async def test_whole_strip_colour_confirms_on_ack_and_a_later_poll_overrules_it(
     before = len(lamp.written)
 
     await device.submit(Colour((255, 0, 0)))
-    item = device.state.field(("colour", 15))
+    item = device.state.field(("colour", SEGMENTS))
     assert (item.requested, item.confirmed, item.stale) == ((255, 0, 0), True, True)
-    assert not any(data[0] == 0xAA for data in lamp.written[before:])  # no readback
+    assert not any(data[0] == QUERY_PREFIX for data in lamp.written[before:])  # no readback
 
     await device.refresh()
-    item = device.state.field(("colour", 15))
+    item = device.state.field(("colour", SEGMENTS))
     assert not item.stale and item.observed != (255, 0, 0)  # the fresh page reading is what the light shows
 
 
@@ -152,7 +154,7 @@ async def test_every_failure_closes_the_client(device, lamp, where, error) -> No
 
 async def test_later_reply_confirms_a_request_whose_evidence_was_lost(device, lamp) -> None:
     await device.refresh()
-    lamp.drop = {0x04: 2}  # the lamp applies the write, but both evidence reads go missing
+    lamp.drop = {Domain.brightness: 2}  # the lamp applies the write, but both evidence reads go missing
 
     await device.submit(Brightness(40))
     assert not device.state.field("brightness").confirmed
@@ -193,15 +195,15 @@ async def test_a_reconnect_sends_the_command_first(hass, device, lamp) -> None:
 
 async def test_only_a_new_connection_reads_identity(device, lamp) -> None:
     await device.refresh()
-    assert queries(lamp, 0x06) == 1
+    assert queries(lamp, Domain.firmware) == 1
     device.link.hold = True
 
     await device.refresh()  # the link is still open
-    assert queries(lamp, 0x06) == 1
+    assert queries(lamp, Domain.firmware) == 1
 
     await device.release()
     await device.refresh()
-    assert queries(lamp, 0x06) == 2
+    assert queries(lamp, Domain.firmware) == 2
 
 
 async def test_recovery_waits_for_the_rest_of_the_call(hass, device, lamp) -> None:

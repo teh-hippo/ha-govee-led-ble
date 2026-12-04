@@ -11,7 +11,18 @@ REDACT_KEYS = {"address", "unique_id"}
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeConfigEntry) -> dict[str, Any]:
-    coordinator = entry.runtime_data
+    """Also for an entry that is not set up, which is when its setup reason matters most."""
+    summary = {
+        "entry_id": entry.entry_id,
+        "unique_id": entry.unique_id,
+        "data": dict(entry.data),
+        "options": dict(entry.options),
+        "state": entry.state.value,
+        "reason": entry.reason,
+    }
+    coordinator = getattr(entry, "runtime_data", None)
+    if coordinator is None:
+        return async_redact_data({"entry": summary, "coordinator": None}, REDACT_KEYS)
     device = coordinator.device
     fields = {
         str(key): {
@@ -23,12 +34,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
     }
     return async_redact_data(
         {
-            "entry": {
-                "entry_id": entry.entry_id,
-                "unique_id": entry.unique_id,
-                "data": dict(entry.data),
-                "options": dict(entry.options),
-            },
+            "entry": summary,
             "coordinator": {
                 "address": coordinator.address,
                 "model": coordinator.model.sku,

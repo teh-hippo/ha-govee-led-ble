@@ -7,8 +7,9 @@ from homeassistant.util.dt import utcnow
 from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.studio import LIVE_IDLE_SECONDS
-from tests.fake_lamp import WHITE
+from tests.fake_lamp import SEGMENTS, WHITE, Domain
 
 ENTITY = "light.govee_h617a"
 PAINT = {
@@ -49,7 +50,7 @@ async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_en
     mark = len(lamp.written)
     record = await apply_custom_effect(hass, effect="red chase")
 
-    sent = [frame.hex() for frame in lamp.written[mark:] if frame[0] != 0xAA]
+    sent = [frame.hex() for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
     assert sent[0].startswith("a3000102030932500000000103ff0000000102")  # one group: segments 0-2 in red
     assert sent[-1].startswith("33050a2003")  # the painted DIY code, 800
     assert lamp.mode == bytes.fromhex("0a2003")
@@ -81,7 +82,7 @@ async def test_apply_is_not_confirmed_without_an_activation_reply(hass, setup_en
     entry = await setup_entry()
     client = await hass_ws_client(hass)
     item = await saved(client, "Blue fade", FADE)
-    lamp.drop[0x05] = 10  # the strip runs the effect but never answers the mode query
+    lamp.drop[Domain.colour_mode] = 10  # the strip runs the effect but never answers the mode query
 
     result = await ws(
         client,
@@ -147,7 +148,7 @@ async def test_a_foreground_control_supersedes_live(hass, setup_entry, lamp, has
 
 async def test_an_abandoned_live_session_restores_the_light(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power, lamp.brightness = True, 60
-    lamp.segments = [(100, (0, 255, 0))] * 15
+    lamp.segments = [(100, (0, 255, 0))] * SEGMENTS
     entry = await setup_entry()
     client = await hass_ws_client(hass)
     assert (await live(client, entry, 1, PAINT))["success"]
@@ -164,4 +165,4 @@ async def test_an_abandoned_live_session_restores_the_light(hass, setup_entry, l
     async_fire_time_changed(hass, utcnow() + timedelta(seconds=LIVE_IDLE_SECONDS + 1))
     await hass.async_block_till_done()
     assert lamp.mode is None
-    assert lamp.segments == [(100, (0, 255, 0))] * 15
+    assert lamp.segments == [(100, (0, 255, 0))] * SEGMENTS

@@ -38,8 +38,9 @@ TEMPLATES = {template["id"]: template["content"] for template in _STUDIO["catalo
 # The baseline's contexts with firmware and hardware known; its "unidentified" context no longer sends anything.
 IDENTITIES = ("fw1.5", "fw1.6-hw1.0.2", "fw1.6-hw1.0.3")
 
+SEGMENTS = MODEL.commands.segments
 RED, GREEN, BLUE = (255, 0, 0), (0, 255, 0), (0, 0, 255)
-SELECTION = {"first": (1,), "half": tuple(range(1, 8)), "all": tuple(range(1, 16))}
+SELECTION = {"first": (1,), "half": tuple(range(1, 8)), "all": tuple(range(1, SEGMENTS + 1))}
 RGB = {"red": RED, "white": (255, 255, 255), "123456": (0x12, 0x34, 0x56), "black": (0, 0, 0)}
 KELVIN = {"min": 2000, "mid": 5500, "max": 9000, "below_min": 1500, "off_grid": 5549}
 
@@ -57,9 +58,9 @@ def intent(name: str) -> Intent:
         case "color_temp", [label]:
             return ColourTemp(KELVIN[label])
         case "segment", ["color", "two_groups"]:
-            return SegmentColour(((SELECTION["half"], BLUE), ((15,), GREEN)))
+            return SegmentColour(((SELECTION["half"], BLUE), ((SEGMENTS,), GREEN)))
         case "segment", ["color", "out_of_range"]:
-            return SegmentColour((((16,), (1, 2, 3)),))
+            return SegmentColour((((SEGMENTS + 1,), (1, 2, 3)),))
         case "segment", ["color", selection]:
             return SegmentColour(((SELECTION[selection], RED),))
         case "segment", ["brightness", selection, percent]:

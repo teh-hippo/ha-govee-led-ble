@@ -6,13 +6,31 @@ from typing import Any
 
 from pytest_homeassistant.components.bluetooth import MockBleakClient
 
+from custom_components.ha_govee_led_ble.models.h617a import MODEL
+from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
+from custom_components.ha_govee_led_ble.protocol.transport import (
+    A3_FINAL_INDEX,
+    A3_PREFIX,
+    COMMAND_PREFIX,
+    FRAME_SIZE,
+    QUERY_PREFIX,
+)
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
+from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
+from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
+
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 NAME = "ihoment_H617A_EEFF"
 WHITE = (255, 255, 255)
+SEGMENTS, GROUP_SIZE = MODEL.commands.segments, MODEL.status.segment_group_size
+Domain = Query.Domain
+_WRITE = schema_root(MODEL.schema).Write
+_MODE_SUBS = {Cmd.MultiSub.scene, Cmd.MultiSub.music, Cmd.MultiSub.diy}
+_MODE_ECHO = slice(2, 5)  # a mode command's sub-command and code, which the mode reply carries back
 
 
 def frame(*parts: int | bytes) -> bytes:
-    body = b"".join(bytes([part]) if isinstance(part, int) else part for part in parts).ljust(19, b"\0")
+    body = b"".join(bytes([part]) if isinstance(part, int) else part for part in parts).ljust(FRAME_SIZE - 1, b"\0")
     return body + bytes([reduce(lambda a, b: a ^ b, body)])
 
 
@@ -22,8 +40,8 @@ class Lamp:
     def __init__(self) -> None:
         self.power, self.brightness, self.kelvin = False, 100, 0
         self.mode: bytes | None = None  # colour-mode reply body for scene or music; None while static
-        self.segments: list[tuple[int, tuple[int, ...]]] = [(100, WHITE)] * 15
-        self.versions = {0x06: b"1.06.10", 0x07: b"\x031.00.05"}
+        self.segments: list[tuple[int, tuple[int, ...]]] = [(100, WHITE)] * SEGMENTS
+        self.versions = {Domain.firmware: b"1.06.10", Domain.hardware: b"\x031.00.05"}
         self.delay: dict[int, float] = {}  # query domain -> reply delay
         self.drop: dict[int, int] = {}  # query domain -> replies to drop
         self.ignore_writes = False  # acknowledge, update only the colour-mode echo
@@ -34,56 +52,60 @@ class Lamp:
 
     def handle(self, client: FakeClient, data: bytes) -> None:
         self.written.append(data)
-        if data[0] == 0xA3:
-            if data[1] == 0x00:
-                self._upload = data[4]
-            elif data[1] == 0xFF:  # upload status sits one byte later for music bodies
-                client.notify(frame(0xA3, self._upload, *([0] if self._upload == 0x41 else [])))
+        write = parse(_WRITE, data)
+        if write.header == A3_PREFIX:
+            if write.body.index == 0:
+                self._upload = write.body.body.subtype
+            elif write.body.index == A3_FINAL_INDEX:  # upload status sits one byte later for music bodies
+                client.notify(frame(A3_PREFIX, self._upload, *([0] if self._upload == Subtype.music_body else [])))
             return None
-        if data[0] == 0x33:
-            self._apply(data)
-            return client.notify(frame(0x33, data[1]))
-        domain = data[1]
+        if write.header == COMMAND_PREFIX:
+            self._apply(write.body, data)
+            return client.notify(frame(COMMAND_PREFIX, write.body.opcode))
+        domain = write.body.domain
         if self.drop.get(domain):
             self.drop[domain] -= 1
             return None
-        reply = self._reply(domain, data[2])
+        reply = self._reply(domain, getattr(write.body.body, "group", 0))
         asyncio.get_running_loop().call_later(self.delay.get(domain, 0), client.notify, reply)
         return None
 
-    def _apply(self, data: bytes) -> None:
-        if data[1:4] == b"\x05\x15\x01":
-            self.kelvin = int.from_bytes(data[7:9])
+    def _apply(self, command: Any, data: bytes) -> None:
+        multi = command.body if command.opcode == Cmd.CommandOp.multi else None
+        static = multi.sub_body if multi is not None and multi.sub == Cmd.MultiSub.static else None
+        if static is not None and static.static_sub == Cmd.StaticSub.colour:
+            self.kelvin = static.static_body.kelvin
         if self.ignore_writes:
             return
-        mask = int.from_bytes(data[12:14] if data[3] == 1 else data[5:7], "little")
-        hit = [n for n in range(15) if mask >> n & 1]
-        if data[1] == 0x01:
-            self.power = bool(data[2])
-        elif data[1] == 0x04:
-            self.brightness = data[2]
-        elif data[1:3] in (b"\x05\x04", b"\x05\x13", b"\x05\x0a"):
-            self.mode = data[2:5]
-        elif data[1:4] == b"\x05\x15\x01":
+        if command.opcode == Cmd.CommandOp.power:
+            self.power = bool(command.body.is_on)
+        elif command.opcode == Cmd.CommandOp.brightness:
+            self.brightness = command.body.percent
+        elif multi is not None and multi.sub in _MODE_SUBS:
+            self.mode = data[_MODE_ECHO]
+        elif static is not None:
             self.mode = None
-            rgb = tuple(data[9:12] if self.kelvin else data[4:7])  # a Kelvin write stores its companion
-            for n in hit:
-                self.segments[n] = (self.segments[n][0], rgb)
-        elif data[1:4] == b"\x05\x15\x02":
-            self.mode = None
-            for n in hit:
-                self.segments[n] = (data[4], self.segments[n][1])
+            body = static.static_body
+            hit = [n for n in range(SEGMENTS) if body.mask.bits >> n & 1]
+            if static.static_sub == Cmd.StaticSub.colour:
+                rgb = body.rgb_preview if self.kelvin else body.rgb_direct  # a Kelvin write stores its companion
+                for n in hit:
+                    self.segments[n] = (self.segments[n][0], (rgb.red, rgb.green, rgb.blue))
+            else:
+                for n in hit:
+                    self.segments[n] = (body.percent, self.segments[n][1])
 
     def _reply(self, domain: int, group: int) -> bytes:
-        if domain == 0xA5:
-            records = b"".join(bytes([level, *rgb]) for level, rgb in self.segments[(group - 1) * 3 : group * 3])
-            return frame(0xAA, 0xA5, group, records)
+        if domain == Domain.segments:
+            page = self.segments[(group - 1) * GROUP_SIZE : group * GROUP_SIZE]
+            return frame(QUERY_PREFIX, domain, group, b"".join(bytes([level, *rgb]) for level, rgb in page))
+        static_colour = bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour])
         values = {
-            0x01: bytes([self.power]),
-            0x04: bytes([self.brightness]),
-            0x05: self.mode or b"\x15\x01" + self.kelvin.to_bytes(2),
+            Domain.power: bytes([self.power]),
+            Domain.brightness: bytes([self.brightness]),
+            Domain.colour_mode: self.mode or static_colour + self.kelvin.to_bytes(2),
         }
-        return frame(0xAA, domain, values.get(domain) or self.versions[domain])
+        return frame(QUERY_PREFIX, domain, values.get(domain) or self.versions[domain])
 
 
 class FakeClient(MockBleakClient):  # type: ignore[misc]

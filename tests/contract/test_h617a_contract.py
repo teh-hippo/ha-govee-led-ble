@@ -36,7 +36,7 @@ from custom_components.ha_govee_led_ble.effects.content import Item
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import apply_rules
 from tests.conftest import govee_entry
-from tests.fake_lamp import ADDRESS, WHITE
+from tests.fake_lamp import ADDRESS, SEGMENTS, WHITE, Domain
 
 GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "h617a_effects.json").read_text(encoding="utf-8"))
 SAVED = json.loads((Path(__file__).parent / "fixtures" / "h617a_saved_effects.json").read_text(encoding="utf-8"))
@@ -169,14 +169,14 @@ async def test_light_offers_the_golden_effect_list(hass, setup_entry, prefix) ->
 
 
 async def test_effect_list_follows_identity(hass, setup_entry, lamp) -> None:
-    lamp.versions[0x06] = b"1.05.00"  # firmware below scene format 1 lists only format 0 scenes
+    lamp.versions[Domain.firmware] = b"1.05.00"  # firmware below scene format 1 lists only format 0 scenes
     await setup_entry()
 
     assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN["pending/default/plain"]["effect_list"]
 
 
 async def test_setup_waits_for_identity(hass, setup_entry, lamp) -> None:
-    lamp.drop = {0x07: 99}  # hardware never answers
+    lamp.drop = {Domain.hardware: 99}  # hardware never answers
     entry = await setup_entry()
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
@@ -184,11 +184,22 @@ async def test_setup_waits_for_identity(hass, setup_entry, lamp) -> None:
     assert hass.states.get(ENTITY) is None
 
 
+async def test_diagnostics_explain_an_entry_still_setting_up(hass, hass_client, setup_entry, lamp) -> None:
+    lamp.drop = {Domain.hardware: 99}
+    entry = await setup_entry()
+
+    diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+
+    assert diagnostics["entry"]["state"] == "setup_retry"
+    assert "hardware version" in diagnostics["entry"]["reason"]
+    assert diagnostics["coordinator"] is None
+
+
 async def test_a_firmware_change_sets_the_lamp_up_again(hass, setup_entry, lamp) -> None:
     entry = await setup_entry()
     assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN["modern/default/plain"]["effect_list"]
 
-    lamp.versions[0x06] = b"1.05.00"  # an update reboots the lamp, which ends the link
+    lamp.versions[Domain.firmware] = b"1.05.00"  # an update reboots the lamp, which ends the link
     lamp.clients[-1].lost(lamp.clients[-1])
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
@@ -309,7 +320,10 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
         )
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(
-            DOMAIN, "set_segment_color", {"entity_id": ENTITY, "segments": [16], "color": [1, 2, 3]}, blocking=True
+            DOMAIN,
+            "set_segment_color",
+            {"entity_id": ENTITY, "segments": [SEGMENTS + 1], "color": [1, 2, 3]},
+            blocking=True,
         )
 
 

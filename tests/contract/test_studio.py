@@ -19,11 +19,12 @@ from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import apply_rules
 from custom_components.ha_govee_led_ble.studio import get_studio
-from tests.fake_lamp import ADDRESS
+from tests.fake_lamp import ADDRESS, SEGMENTS
 
 FIXTURES = Path(__file__).parent / "fixtures"
 STORES = json.loads((FIXTURES / "studio_stores.json").read_text(encoding="utf-8"))
 GOLDEN = json.loads((FIXTURES / "h617a_studio.json").read_text(encoding="utf-8"))
+PAINT = {"kind": "h617a_painted", "effect": "clockwise", "speed": 50, "brightness": 80, "segments": [None] * SEGMENTS}
 CURRENT = {
     "effect_library": "2.4",
     "effect_deployments": "2.0",
@@ -116,7 +117,13 @@ async def test_panel_device_fields_and_scene_list_match_the_previous_release(has
 async def test_library_round_trip_and_permissions(hass, setup_entry, hass_ws_client, hass_admin_user) -> None:
     await setup_entry()
     client = await hass_ws_client(hass)
-    paint = {"kind": "h617a_painted", "effect": "clockwise", "speed": 50, "brightness": 80, "segments": [None] * 15}
+    paint = {
+        "kind": "h617a_painted",
+        "effect": "clockwise",
+        "speed": 50,
+        "brightness": 80,
+        "segments": [None] * SEGMENTS,
+    }
 
     created = await _ws(hass, client, "library/create", name="Sunrise", content=paint)
     assert created["error"]["code"] == "reserved_name"  # a built-in scene name
@@ -156,7 +163,13 @@ async def test_disabled_studio_option_drops_the_deep_link(hass, setup_entry) -> 
 async def test_compatibility_is_compiled_once_per_library_change(hass, setup_entry, hass_ws_client) -> None:
     entry = await setup_entry()
     client = await hass_ws_client(hass)
-    paint = {"kind": "h617a_painted", "effect": "clockwise", "speed": 50, "brightness": 80, "segments": [None] * 15}
+    paint = {
+        "kind": "h617a_painted",
+        "effect": "clockwise",
+        "speed": 50,
+        "brightness": 80,
+        "segments": [None] * SEGMENTS,
+    }
     first = (await _ws(hass, client, "library/create", name="One", content=paint))["result"]["item"]
 
     with patch("custom_components.ha_govee_led_ble.studio.compile_content") as compile_content:
