@@ -16,7 +16,7 @@ from .status import Reply
 
 class Device:
     def __init__(self, hass: HomeAssistant, address: str, model: Model) -> None:
-        self.hass, self.address, self.model = hass, address, model
+        self.model = model
         self.identity = Identity(model)
         self.state = DeviceState(model.commands.segments, model.commands.kelvin, model.status.retained_palette)
         # A held link is kept alive with the power query: its reply is ordinary state.

@@ -232,8 +232,8 @@ class Commands:
             case intents.Scene(key) if m.scenes is not None and key in (catalogue := scenes(m.scenes.catalogue)):
                 return {"mode": ("scene", catalogue[key].code)}
             case intents.MusicIntent(slug) if m.music is not None:
-                codes = [mode.code for mode in m.music.modes if mode.slug == slug]
-                return {"mode": ("music", codes[0])} if codes else {}
+                code = next((mode.code for mode in m.music.modes if mode.slug == slug), None)
+                return {"mode": ("music", code)} if code is not None else {}
             case intents.PaintDiy(code=code) | intents.PaletteDiy(code=code):
                 return {"mode": ("diy", code)}
             case intents.LayeredEffect(code=code):

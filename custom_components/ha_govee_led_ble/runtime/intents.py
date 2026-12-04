@@ -117,10 +117,10 @@ CAPS = {
     Power: Cap.POWER,
     Brightness: Cap.BRIGHTNESS,
     Colour: Cap.RGB,
-    ColourTemp: Cap.COLOR_TEMP,
+    ColourTemp: Cap.COLOUR_TEMP,
     SegmentColour: Cap.SEGMENT_RGB,
     SegmentBrightness: Cap.SEGMENT_BRIGHTNESS,
-    SegmentColourTemp: Cap.SEGMENT_COLOR_TEMP,
+    SegmentColourTemp: Cap.SEGMENT_COLOUR_TEMP,
     Scene: Cap.SCENE,
     MusicIntent: Cap.MUSIC,
     PaintDiy: Cap.DIY,
@@ -184,9 +184,15 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
         case MusicIntent(mode, sensitivity):
             return _music(m, mode, sensitivity)
         case PaintDiy(effect, speed, level, background, groups, code):
-            return [*effect_bodies.paint_diy(effect, speed, level, background, groups), _diy(code)]
+            return [
+                *effect_bodies.paint_diy(effect, speed, level, background, groups),
+                standard_commands.diy_selector(code),
+            ]
         case PaletteDiy(pairs, speed, palette, combined, code):
-            return [*effect_bodies.palette_diy(pairs, speed, palette, combined=combined), _diy(code)]
+            return [
+                *effect_bodies.palette_diy(pairs, speed, palette, combined=combined),
+                standard_commands.diy_selector(code),
+            ]
         case LayeredEffect(layers, code):
             geometry = m.scenes.geometry if m.scenes is not None else None
             return [*effect_bodies.layered_effect(layers, geometry), standard_commands.scene_selector(code)]
@@ -226,7 +232,3 @@ def _music(m: Model, slug: str, sensitivity: int) -> list[bytes]:
         raise ValueError("music sensitivity is outside model limits")
     upload = effect_bodies.music_body(mode.body) if mode.body else []
     return [standard_commands.power(True), *upload, standard_commands.music_selector(mode.code, sensitivity)]
-
-
-def _diy(code: int) -> bytes:
-    return standard_commands.diy_selector(code)

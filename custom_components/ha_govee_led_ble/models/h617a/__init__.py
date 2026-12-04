@@ -37,10 +37,10 @@ MODEL = Model(
         Cap.BRIGHTNESS: Read.BRIGHTNESS,
         # Whole-strip colour trusts the ACK: five page reads cost a second per change; the poll re-reads them.
         Cap.RGB: ACK,
-        Cap.COLOR_TEMP: ACK,
+        Cap.COLOUR_TEMP: ACK,
         Cap.SEGMENT_RGB: Read.SEGMENTS,
         Cap.SEGMENT_BRIGHTNESS: Read.SEGMENTS,
-        Cap.SEGMENT_COLOR_TEMP: Read.SEGMENTS,
+        Cap.SEGMENT_COLOUR_TEMP: Read.SEGMENTS,
         Cap.SCENE: Read.COLOUR_MODE,
         Cap.MUSIC: Read.COLOUR_MODE,
         Cap.DIY: Read.COLOUR_MODE,

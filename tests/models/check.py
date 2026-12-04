@@ -7,7 +7,7 @@ from custom_components.ha_govee_led_ble.models.versions import parse
 from custom_components.ha_govee_led_ble.models.vocab import ACK, Cap, Model, Read, outcomes
 from custom_components.ha_govee_led_ble.protocol.frame import schema_root
 
-_SEGMENT_CAPS = {Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOR_TEMP}
+_SEGMENT_CAPS = {Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP}
 
 
 def check(model: Model) -> list[str]:
@@ -61,7 +61,7 @@ def _settings(model: Model) -> list[str]:
         if read != ACK and read not in model.status.reads
     ]
     # An acknowledgement or a colour-mode echo does not show what each segment renders.
-    if model.confirm.get(Cap.SEGMENT_COLOR_TEMP, Read.SEGMENTS) != Read.SEGMENTS:
+    if model.confirm.get(Cap.SEGMENT_COLOUR_TEMP, Read.SEGMENTS) != Read.SEGMENTS:
         errors.append("segment colour temperature must be confirmed by segment pages")
 
     cmd = model.commands

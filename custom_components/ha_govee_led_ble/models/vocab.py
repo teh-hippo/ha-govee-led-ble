@@ -15,10 +15,10 @@ class Cap(StrEnum):
     POWER = "power"
     BRIGHTNESS = "brightness"
     RGB = "rgb"
-    COLOR_TEMP = "color_temp"
+    COLOUR_TEMP = "colour_temp"
     SEGMENT_RGB = "segment_rgb"
     SEGMENT_BRIGHTNESS = "segment_brightness"
-    SEGMENT_COLOR_TEMP = "segment_color_temp"
+    SEGMENT_COLOUR_TEMP = "segment_colour_temp"
     SCENE = "scene"
     MUSIC = "music"
     DIY = "diy"  # uploaded paint or palette DIY bodies, activated by their DIY code
