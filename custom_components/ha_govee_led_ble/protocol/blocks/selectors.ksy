@@ -21,7 +21,7 @@ types:
   music_selector:
     doc: >
       Modes whose parameters travel in an uploaded companion body carry only mode and
-      sensitivity. Legacy fixed colour is a zero/nonzero flag, not a palette count.
+      sensitivity; the others carry their style inline. The fixed colour is a zero/nonzero flag, not a palette count.
       The uninterpreted suffix stays opaque.
     seq:
       - id: mode_id
@@ -31,15 +31,15 @@ types:
         type: u1
       - id: style
         type: u1
-        if: is_legacy
+        if: has_inline_style
       - id: has_fixed_colour
         type: u1
-        if: is_legacy
+        if: has_inline_style
       - id: rgb
         type: shared_values::rgb
-        if: is_legacy and has_fixed_colour != 0
+        if: has_inline_style and has_fixed_colour != 0
     instances:
-      is_legacy:
+      has_inline_style:
         value: >-
           mode_id == music_mode::rhythm or mode_id == music_mode::spectrum or
           mode_id == music_mode::energetic or mode_id == music_mode::rolling

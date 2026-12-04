@@ -18,7 +18,7 @@ class Scene:
     code: int
     scene_type: int
     param: bytes
-    command_version: int = 0
+    scene_format: int = 0  # the catalogue calls it "command_version"
     speed_default: int | None = None
     speed_pages: tuple[SpeedPage, ...] = ()
 
@@ -63,7 +63,7 @@ def scenes(catalogue: str) -> dict[str, Scene]:
             code=effect["code"],
             scene_type=effect["scene_type"],
             param=base64.b64decode(effect.get("param", ""), validate=True),
-            command_version=effect.get("command_version", 0),
+            scene_format=effect.get("command_version", 0),
             speed_default=None if speed is None else speed["default_index"],
             speed_pages=() if speed is None else _pages(speed),
         )
@@ -71,7 +71,7 @@ def scenes(catalogue: str) -> dict[str, Scene]:
 
 
 @cache
-def studio(schema: str) -> dict[str, Any] | None:
-    """A model's Effect Studio facts (models/<schema>/studio.json): catalogue, workflows and DIY selectors."""
-    path = MODELS_DIR / schema / "studio.json"
+def studio(folder: str) -> dict[str, Any] | None:
+    """A model's Effect Studio facts (models/<folder>/studio.json): catalogue, workflows and DIY selectors."""
+    path = MODELS_DIR / folder / "studio.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None

@@ -63,7 +63,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
                 hass,
                 self._seen,
                 bluetooth.BluetoothCallbackMatcher(address=self.address, connectable=True),
-                bluetooth.BluetoothScanningMode.PASSIVE,
+                bluetooth.BluetoothScanningMode.ACTIVE,  # HA asks scanners for this lamp's scan response
             )
         )
         entry.async_on_unload(bluetooth.async_track_unavailable(hass, self._gone, self.address, connectable=True))
@@ -82,7 +82,9 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             self._resolved = resolved
         elif resolved != self._resolved and self.config_entry is not None:
             # A firmware update changed what the lamp supports: set it up again, as HA does for new capabilities.
-            _LOGGER.info("%s: identity changed to %s / %s; reloading", self.address, identity.fw, identity.hw)
+            _LOGGER.info(
+                "%s: identity changed to %s / %s; reloading", self.address, identity.firmware, identity.hardware
+            )
             self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
 
     async def submit(self, intent: Intent) -> int:

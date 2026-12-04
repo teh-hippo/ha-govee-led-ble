@@ -127,7 +127,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
 def _load_model_files(model: Model) -> None:
     """Import and read the model's files here, off the event loop; later uses hit the caches."""
     schema_root(model.schema)
-    studio(model.schema)
+    studio(model.folder)
     for outcome in outcomes(model):
         if outcome.scenes is not None:
             scenes(outcome.scenes.catalogue)

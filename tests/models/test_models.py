@@ -40,7 +40,7 @@ def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
     for resolved in outcomes(model):
         if (axis := resolved.scenes) is not None:
             for key, scene in scenes(axis.catalogue).items():
-                if scene.scene_type != 2 or scene.command_version in axis.command_versions:
+                if scene.scene_type != 2 or scene.scene_format in axis.scene_formats:
                     assert frames(resolved, Scene(key))
         for mode in resolved.music.modes if resolved.music else ():
             assert frames(resolved, MusicIntent(mode.slug))

@@ -7,7 +7,7 @@ doc: |
   replies and A3 subtype 02/04 uploads report status at absolute byte 2; A3
   subtype 41 music uploads report status at absolute byte 3. Zero means success.
   Ordinary positive replies have direct-device evidence; A3 and negative replies,
-  suffixes, timing and other revisions lack device evidence or owner
+  suffixes, timing and other identities lack device evidence or owner
   qualification. Replies match protocol and command only. The music prefix byte
   is not a transaction ID; one report shows it repeating the music mode, which
   remains unconfirmed, so the field keeps a neutral name. A delayed

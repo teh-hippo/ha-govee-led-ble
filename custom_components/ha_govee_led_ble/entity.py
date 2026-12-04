@@ -26,8 +26,8 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
             manufacturer="Govee",
             model=f"{model.sku} (Experimental)" if model.experimental else model.sku,
             model_id=model.sku,
-            sw_version=identity.fw,
-            hw_version=identity.hw,
+            sw_version=identity.firmware,
+            hw_version=identity.hardware,
         )
 
     @property

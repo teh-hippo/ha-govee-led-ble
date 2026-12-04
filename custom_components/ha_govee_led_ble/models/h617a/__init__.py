@@ -23,13 +23,12 @@ from ..vocab import (
 # scene layer options take the older layer format.
 _FULL_LAYER_OPTIONS = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=15, v0=False))
 _OLDER_LAYER_OPTIONS = replace(_FULL_LAYER_OPTIONS, geometry=SceneGeometry(physical_ic_count=15, v0=True))
-_FORMAT_0 = replace(_OLDER_LAYER_OPTIONS, command_versions=frozenset({0}))
+_FORMAT_0 = replace(_OLDER_LAYER_OPTIONS, scene_formats=frozenset({0}))
 
 _PALETTE = "07ff0000ff7f00ffff0000ff000000ff00ffff8b00ff"
 
 MODEL = Model(
     sku="H617A",
-    schema="h617a",
     protocol_ids=frozenset({(10, 1)}),
     caps=frozenset(Cap),
     confirm={

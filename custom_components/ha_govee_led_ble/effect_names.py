@@ -106,11 +106,11 @@ def entries(
     """Effect names: catalogue scenes supported by `model`'s scene axis, music modes, then saved effects."""
     candidates: list[tuple[Source, str, str, str, tuple[str, ...]]] = []
     if "scenes" in native and model.scenes is not None and Cap.SCENE in model.caps:
-        versions = model.scenes.command_versions
+        versions = model.scenes.scene_formats
         candidates += [
             ("scene", "scenes", scene.label, key, (key,))
             for key, scene in scenes(model.scenes.catalogue).items()
-            if scene.command_version in (versions if scene.scene_type == 2 else {0})
+            if scene.scene_format in (versions if scene.scene_type == 2 else {0})
         ]
     if "reactive" in native and model.music is not None and Cap.MUSIC in model.caps:
         for mode in model.music.modes:

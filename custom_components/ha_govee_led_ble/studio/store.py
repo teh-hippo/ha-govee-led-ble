@@ -329,7 +329,7 @@ async def restore_interrupted_migration(hass: HomeAssistant) -> None:
         else:
             await hass.async_add_executor_job(write_utf8_file_atomic, path, text, True)
         get_internal_store_manager(hass).async_invalidate(key)
-    await hass.async_add_executor_job(_remove, hass.config.path(STORAGE_DIR, LEGACY_DRAFTS))
+    await Store[Doc](hass, 1, LEGACY_DRAFTS).async_remove()
     await backup.async_remove()
 
 

@@ -266,7 +266,7 @@ def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
     parsed = list(scenes(axis.catalogue).values())
     listed = []
     for effect, scene in zip(raw["effects"], parsed, strict=True):
-        if scene.scene_type == 2 and scene.command_version not in axis.command_versions:
+        if scene.scene_type == 2 and scene.scene_format not in axis.scene_formats:
             continue
         options = [len(v) for p in scene.speed_pages for v in (p.move_in, p.move_all, p.colour_speed)]
         options += [len(values) for p in scene.speed_pages for _block, values in p.brightness]

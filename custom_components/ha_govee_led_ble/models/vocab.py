@@ -75,7 +75,7 @@ class StandardStatus:
 @dataclass(frozen=True)
 class Scenes:
     catalogue: str  # the model folder whose scenes.json this is: normally the model's own
-    command_versions: frozenset[int]  # accepted versions of type-2 catalogue scenes
+    scene_formats: frozenset[int]  # scene formats the lamp accepts for type-2 catalogue scenes
     geometry: SceneGeometry | None = None
 
 
@@ -132,7 +132,6 @@ class Rule:
 @dataclass(frozen=True)
 class Model:
     sku: str
-    schema: str  # generated Kaitai module of models/<sku>/<sku>.ksy
     protocol_ids: frozenset[ProtocolId]  # every one the reference lists for this model
     caps: frozenset[Cap]
     confirm: Mapping[Cap, Evidence]
@@ -146,6 +145,16 @@ class Model:
     pacing: Pacing = Pacing()
     experimental: bool = False
     confirmation_issue: int | None = None  # the model's support request, linked from setup and Studio
+
+    @property
+    def folder(self) -> str:
+        """models/<folder>/ holds the model's schema, scenes and Studio facts; it is named for the model."""
+        return self.sku.lower()
+
+    @property
+    def schema(self) -> str:
+        """The generated Kaitai module of models/<folder>/<folder>.ksy."""
+        return self.folder
 
 
 def apply_rules(model: Model, firmware: str | None, hardware: str | None) -> Model:

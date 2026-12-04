@@ -79,7 +79,7 @@ def music_selector(mode_id: int, sensitivity: int) -> bytes:
     root, body = _multi(Cmd.MultiSub.music, Selectors.MusicSelector)
     body.mode_id = Selectors.MusicMode(mode_id)
     body.sensitivity = sensitivity
-    if body.is_legacy:
+    if body.has_inline_style:
         body.style = 0
         body.has_fixed_colour = 0
     return serialize_frame(root)

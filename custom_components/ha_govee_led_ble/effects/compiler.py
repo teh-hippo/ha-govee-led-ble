@@ -26,7 +26,7 @@ class Compiled:
 
 
 def facts(model: Model) -> dict[str, Any]:
-    data = studio(model.schema)
+    data = studio(model.folder)
     if data is None:
         raise EffectError(f"{model.sku} has no Effect Studio")
     return data

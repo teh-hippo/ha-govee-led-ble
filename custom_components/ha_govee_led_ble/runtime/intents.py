@@ -210,7 +210,7 @@ def _scene(m: Model, key: str) -> list[bytes]:
     scene = scenes(m.scenes.catalogue).get(key)
     if scene is None:
         raise ValueError(f"{m.sku} has no scene {key!r}")
-    if scene.command_version not in (m.scenes.command_versions if scene.scene_type == 2 else {0}):
+    if scene.scene_format not in (m.scenes.scene_formats if scene.scene_type == 2 else {0}):
         raise ValueError(f"{m.sku} scene {key!r} needs a scene format this lamp lacks")
     upload: list[bytes] = []
     if scene.param and scene.scene_type == 2:

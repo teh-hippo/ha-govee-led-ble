@@ -24,7 +24,7 @@ class Ack:
 class Reply:
     key: ReplyKey
     fields: Mapping[FieldKey, object] = field(default_factory=dict)
-    identity: Mapping[str, str] = field(default_factory=dict)  # "fw", "hw"
+    identity: Mapping[str, str] = field(default_factory=dict)  # "firmware", "hardware"
 
 
 def decode(model: Model, frame: bytes) -> Ack | Reply | None:
@@ -47,9 +47,9 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
         case "colour_mode":
             return Reply((domain, 0), {"mode": _mode(data)})
         case "firmware":
-            return Reply((domain, 0), identity={"fw": data.text})
+            return Reply((domain, 0), identity={"firmware": data.text})
         case "hardware":
-            return Reply((domain, 0), identity={"hw": data.text})
+            return Reply((domain, 0), identity={"hardware": data.text})
         case "segments":
             first = (data.group - 1) * model.status.segment_group_size + 1
             fields: dict[FieldKey, object] = {}
