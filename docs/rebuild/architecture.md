@@ -15,7 +15,8 @@ Inputs: [compatibility contract](compatibility-contract.md), [issue acceptance c
 5. State is optimistic but marked unconfirmed until the evidence the mapping declares for that capability confirms it
    (§4). Nothing is ever confirmed by a timer. Pacing the hardware needs (`Pacing` on the model) is a protocol fact.
 6. One word per idea, as §3.1 defines them. Retired words (revision, partition, variant as an identity, pact, goods
-   type, profile, grammar, modern/legacy/pending) do not come back in code, tests, docs or agent instructions.
+   type, profile, grammar, and modern/legacy/pending as identity names) do not come back in code, tests, docs or agent
+   instructions. "Legacy" still means old user data we migrate or clean up.
 7. Files sit where the layers in §2 say, named for what they hold; a model's folder and files are named for its model.
 8. Tests are as concise as the code and test the core components at their boundaries (the fake lamp, HA services):
    not each model separately, not private internals, and never a patch over a fix that belongs elsewhere.
@@ -31,7 +32,7 @@ Imports only point downward. Nothing enforces this yet; an import-linter check i
 
 | Layer | Package | Owns | Must not know |
 |---|---|---|---|
-| HA | integration root (`light.py`, `select.py`, …, `config_flow.py`, `__init__.py`) and `studio/` | Entities, services, config flow, diagnostics; Studio sessions, storage, WebSocket, panel and editor contracts | Bytes, SKUs |
+| HA | integration root (`light.py`, `config_flow.py`, `__init__.py`, …) and `studio/` | Entities, services, config flow, diagnostics; Studio sessions, storage, WebSocket, panel and editor contracts | Bytes, SKUs |
 | Effects | `effects/` | Effect model, compiled to Runtime intents; reads catalogues from Models | HA, connection |
 | Runtime | `runtime/` | Connection, identity, device state, command execution, status decoding | HA entity classes, SKU literals (it receives a resolved model object) |
 | Models | `models/<sku>/` + `models/` vocabulary | Per-SKU schema, supported protocol IDs, rules, mapping, scene and Studio catalogues (a model may name another model's folder for its scenes) | Runtime state |
@@ -42,7 +43,7 @@ HA requires platform modules at the integration root, so the HA layer stays ther
 ## 3. A model on disk
 
 ```
-protocol/blocks/               # shared Kaitai, neutral names (never a SKU name), each with a writer in protocol/writers/
+protocol/blocks/               # shared Kaitai, neutral names (never a SKU name); writers in protocol/writers/
   standard_commands.ksy  standard_queries.ksy  standard_status.ksy  segment_page.ksy  upload.ksy  advertisement.ksy  …
 models/
   h617a/
@@ -154,8 +155,7 @@ This replaces master's 31 revision-policy modules, the `-legacy`/`-pact3` gramma
 `PACT_WIRE_ROUTE_MODELS` and most of `protocol_transforms.py`. Pacing is a setting like any other, so a rule can vary it.
 
 **No catch-alls.** A rule's "otherwise" is a written outcome for one setting, never a fallback for unknown lamps:
-unknown lamps never get this far, because step 2 stops them. `tests/models/check.py` proves that every identity in the
-model's tests and evidence reaches exactly one case of every rule.
+unknown lamps never get this far, because step 2 stops them.
 
 **Deliberate deviations are labelled.** Where a real lamp contradicts the reference behaviour, the rule says so and
 points to the evidence. Example: an H618A on protocol 3/1 with hardware 3.08.01 and firmware 1.00.11 gives complete
@@ -180,30 +180,21 @@ code.
 
 **Product type** stays a documentation hint about which SKUs may behave alike. It is never a rule input.
 
-**Applying this to what is already rebuilt.** Nothing below exists yet; each item replaces current code.
+**Still to apply.**
 
-| Where | Today | Becomes |
-|---|---|---|
-| `models/vocab.py` | `Revision`, `Match`, `Model.revisions` ("the last is a catch-all"), `revision_for`, `effective` | `Model.protocol_ids` (required), `Rule` with conditions and alternatives, a required Studio decision |
-| `models/h617a/__init__.py` | Four groups: `modern`, `hw102`, `legacy`, `pending` | Protocol IDs `{10/1}` and two rules: scene format 1, full scene layer options |
-| `models/firmware_version.py` | Firmware parsing only | `models/versions.py`: one parser for every version, plus chip family and chip model |
-| `tests/models/check.py` | Done: checks protocol IDs and rule shape | Checks the Studio decision |
-| `runtime/identity.py`, `runtime/device.py` | Done: fw/hw kept for the life of the entry; rules resolved from them | Holds the identity's other sources, detects conflicts |
-| `runtime/commands.py`, `coordinator.py` | Done: the first refresh fails (HA "not ready") until firmware and hardware are known; a changed rule outcome reloads the entry | The same for status values and the protocol ID |
-| `protocol/blocks/advertisement.ksy` | No encryption flag | Exposes the encryption flag (bit 6 of the first byte) |
-| `studio/__init__.py` | Passes fw/hw to Studio | Passes the resolved rule outcomes |
-| `runtime/intents.py`, `effect_names.py`, `studio/websocket.py` | Read `scenes.command_versions` through the revision | Read the resolved rule outcome |
-| `protocol/writers/effect_bodies.py` | `if geometry.v0` in shared code | A named conversion the model's rule switches on |
-| `coordinator.py` (registration) | Registers each lamp for passive scanning | Registers for active scanning |
-| `coordinator.py`, `__init__.py`, `light.py` | Effect lists and unique IDs over every revision | The same model-wide union, taken over rule outcomes |
-| `diagnostics.py` | Revision name | Identity, whether it is supported, and every rule outcome |
-| `config_flow.py`, `entity.py`, `studio/__init__.py` | Experimental is a model flag | Experimental is decided per device: the model is experimental, or the device reports a protocol ID the model does not list. Same device label, setup step and Studio banner; for an unlisted protocol ID the link opens a new report pre-filled with model, protocol ID, firmware and hardware (decided 2026-12-04; no YAML override) |
-| `tools/rebuild_baseline/`, `tests/models/test_h617a_baseline.py` | Master contexts with no protocol ID, plus 2/1 and 3/1 contexts that H617A does not support | Contexts on 10/1, plus cases proving that an unsupported, missing or conflicting protocol ID sends nothing |
-| `tests/runtime/test_device.py`, `tests/contract/test_h617a_contract.py`, `tests/models/test_models.py`, `tests/e2e/test_light.py` | Assert controls work while identity is pending, and use the `pending` group | Assert the one path above |
+| Where | Becomes |
+|---|---|
+| `models/versions.py` | Also parses chip family and chip model, for rules that need them |
+| `runtime/identity.py`, `coordinator.py` | Checks the protocol ID: unlisted works as the newest listed and marks the device experimental; two at once, or a query that disagrees with the advertisement, refuses. Readiness also waits for every declared status value |
+| `protocol/blocks/advertisement.ksy` | Exposes the encryption flag (bit 6 of the first byte) |
+| `protocol/writers/effect_bodies.py` | A named conversion the model's rule switches on, replacing `if geometry.v0` |
+| `diagnostics.py` | Adds whether the device is supported and every rule outcome |
+| `config_flow.py`, `entity.py`, `studio/__init__.py` | Experimental is decided per device: the model is experimental, or the device reports a protocol ID the model does not list. Same device label, setup step and Studio banner; for an unlisted protocol ID the link opens a new report pre-filled with model, protocol ID, firmware and hardware (decided 2026-12-04; no YAML override) |
+| `tools/rebuild_baseline/`, `tests/models/test_h617a_baseline.py` | Contexts on 10/1, plus cases proving that an unsupported, missing or conflicting protocol ID sends nothing |
 
 ## 4. Runtime: what replaces the coordinator
 
-Seven small components, each owning one thing, behind one thin `DataUpdateCoordinator` that HA entities subscribe to.
+Small components, each owning one thing, behind one thin `DataUpdateCoordinator` that HA entities subscribe to.
 
 | Component | Owns | Replaces |
 |---|---|---|
@@ -212,8 +203,8 @@ Seven small components, each owning one thing, behind one thin `DataUpdateCoordi
 | `DeviceState` | Per-field `observed` and `requested` values with confirmation status; last observed static baseline | expectations, verification, "recovery" machinery |
 | `Commands` | intent → mapping → Kaitai writer → frames → send → await declared evidence. The first request goes out at once; later ones coalesce latest-wins per control (CONTRIBUTING:113). Ownership generations let Live/foreground supersede (#812, #708, #740) | builders, transforms, guarded sends |
 | `Status` | Decodes notifications/replies with the status layout the model's rules choose into `status_core` fields → `DeviceState` | 41 status decoders, status code in `coordinator_status.py` |
-| `Effects` (runtime side) | Upload sequencing (A3/DIY), effect readback where the device supports it | upload paths in the coordinator |
-| `Recovery` | Only what HA does not already do: re-subscribe after reconnect, re-query state after the waiting command is sent. It never infers state. A disconnect ends only the waits for replies; identity and state belong to the lamp. A held link the lamp ends is reconnected through the routine refresh | reconnect/rebaseline chains |
+| `Effects` (runtime side) | Uploads run through `Commands` as intents that `effects/` compiles; effect readback where the device supports it | upload paths in the coordinator |
+| `Recovery` (inside `Commands`) | Only what HA does not already do: re-subscribe after reconnect, re-query state after the waiting command is sent. It never infers state. A disconnect ends only the waits for replies; identity and state belong to the lamp. A held link the lamp ends is reconnected through the routine refresh | reconnect/rebaseline chains |
 
 Confirmation rule: the mapping declares, per capability, what confirms it: an ACK, a field reply or segment pages.
 It also declares what a mismatch does, which is to re-read, never to accept. An ACK or `aa 05` echo does not
@@ -258,7 +249,7 @@ uses HA's versioned `Store` migration.
 | Unique behaviour | Only for `quirks.py` code | beside the quirk |
 | Contract | Golden config entries, registry rows, storage files, restore-state from master load unchanged; per-SKU `effect_list` + aliases and per-SKU unique_id snapshots (incl. switch-suffix swap, translation-key number ids) | `tests/contract/` |
 | Issue replays | Captured evidence frames for hardware we don't own (57 cases) replayed through `tests/e2e` | `tests/e2e/replays/` |
-| Byte baseline | Temporary: per-profile × intent bytes vs `tools/rebuild_baseline/baseline.json`. Fate at the audit gate: §9 | `tools/rebuild_baseline/` |
+| Byte baseline | Temporary: per-identity × intent bytes vs `tools/rebuild_baseline/baseline.json`. Fate at the audit gate: §9 | `tools/rebuild_baseline/` |
 
 Not tested: Kaitai output itself, HA internals, one test per device, one test per bug report.
 `capture.py` imports master code, so it runs from the reference worktree, not from `rebuild`.

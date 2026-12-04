@@ -1,5 +1,8 @@
 # Govee evidence method
 
+> On the `rebuild` branch this method still describes master (profiles, revision partitions). It is rewritten at rebuild
+> lock-in; until then, use it against master only.
+
 [CONTRIBUTING](../../CONTRIBUTING.md) owns architecture, acceptance and contributor-facing policy.
 The Govee skills own their named workflows; [release candidates](../../docs/release-candidates.md) begins with qualification of an already-published tag.
 

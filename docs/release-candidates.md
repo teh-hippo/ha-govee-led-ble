@@ -5,7 +5,7 @@ This guide covers installation and hardware qualification, not publication.
 
 ## Installing and qualifying a candidate
 
-1. Confirm the target Home Assistant instance, approved actions and device revisions.
+1. Confirm the target Home Assistant instance, approved actions and each device's firmware and hardware.
    Capture the running version and a restorable device baseline, including saved mode and settings when the light is off.
    Use the HA dev runbook for local hardware setup, ownership and cleanup.
 2. Refresh the integration in **Settings > Marketplace** and select the exact tag in the download/redownload selector.
@@ -19,7 +19,7 @@ This guide covers installation and hardware qualification, not publication.
    For write-only paths, record completed delivery or acknowledgement and any independent visible observation separately.
 5. Restore device state even after a failed check and verify it by available independent observation.
    If the baseline is not restorable, stop before changing it.
-   Report the exact running version, revision, checks, blocked or unverified items, and cleanup result.
+   Report the exact running version, commit, checks, blocked or unverified items, and cleanup result.
    Keep diagnostics private.
 
 For publication and recovery procedures, follow [release publication](release-publication.md).

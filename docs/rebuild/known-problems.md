@@ -47,6 +47,6 @@ Remove an entry when it is fixed; do not mark it done.
 ## Docs and tooling
 
 - **README.md describes master.** It must be rewritten before merge.
-- **CONTRIBUTING.md still uses master's "profile" and "grammar" wording**; the Govee skills describe master. Both are
-  rewritten at lock-in.
+- **CONTRIBUTING.md's Architecture section and the Govee skills describe master** (each carries a banner saying so;
+  AGENTS.md points design questions at the rebuild docs). Both are rewritten at lock-in.
 - **There is no scene catalogue refresh tool.**

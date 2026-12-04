@@ -18,6 +18,9 @@ Keep Bluetooth addresses, serial numbers, account details and other unique ident
 
 ## Architecture
 
+> On the `rebuild` branch this section, down to Support status, describes master. The rebuild's design is
+> [docs/rebuild/architecture.md](docs/rebuild/architecture.md); this section is rewritten at lock-in.
+
 One shared Home Assistant light core serves explicit product declarations.
 Model files own product facts, Kaitai owns wire structure, and shared runtime operations own execution.
 
@@ -250,7 +253,7 @@ The Makefile owns build orchestration:
 | --- | --- |
 | `make bootstrap` | Verify required tools and install locked Python/frontend dependencies. |
 | `make protocol` | Generate protocol code for backend tests or scene refresh in a fresh checkout, and after `.ksy` changes. |
-| `make verify-protocol-fresh` | Audit-only: independently regenerate Kaitai output under `.build`, compare the ignored local runtime mirror, then run parser checks without modifying or importing that mirror. |
+| `make verify-protocol` | Audit-only: independently regenerate Kaitai output under `.build`, compare the ignored local runtime mirror, then run parser checks without modifying or importing that mirror. |
 | `make frontend` | Build packaged frontend assets, including those read by Python editor tests. |
 | `make fixtures` | Generate frontend contract fixtures when required. |
 | `make build` | Build protocol and frontend outputs. |
