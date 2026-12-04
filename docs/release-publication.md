@@ -38,7 +38,7 @@ Existing published tags remain unchanged.
 Marketplace includes both master and PR candidates when prerelease updates are enabled; this numbering rule does not provide separate update channels.
 
 The prerelease workflow verifies branch membership, installs the repository-pinned Kaitai compiler and stamps the packaged manifest.
-Use the public tag for installation and metadata's source SHA and packaging version for runtime verification.
+Use the public tag for installation. The installed version (`<version>rc<candidate>+pr<number>`) names the candidate at runtime; metadata's source SHA identifies its commit.
 Source versions remain unchanged.
 Publish a new candidate for later fixes.
 

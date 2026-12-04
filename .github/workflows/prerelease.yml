@@ -158,10 +158,13 @@ jobs:
           if not re.fullmatch(r"[0-9a-f]{40}", sha):
               raise SystemExit("target_sha must be a lowercase 40-character commit SHA")
           number = r"(?:0|[1-9][0-9]*)"
-          match = re.fullmatch(rf"({number}\.{number}\.{number})-rc\.({number})(?:\.[0-9A-Za-z-]+)*", version)
+          match = re.fullmatch(
+              rf"({number}\.{number}\.{number})-rc\.({number})(?:\.pr-([1-9][0-9]*))?(?:\.[0-9A-Za-z-]+)*", version
+          )
           if match is None:
               raise SystemExit("version must be an RC package version")
-          manifest_version = f"{match[1]}rc{match[2]}"
+          # The PR number stays in the installed version, so candidates from two PRs never look alike.
+          manifest_version = f"{match[1]}rc{match[2]}" + (f"+pr{match[3]}" if match[3] else "")
           manifest_path = Path("custom_components/ha_govee_led_ble/manifest.json")
           if manifest_path.is_symlink():
               raise SystemExit("manifest path cannot be a symbolic link")

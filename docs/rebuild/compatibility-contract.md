@@ -44,7 +44,7 @@ Test idea: set up an H6102 entry with each protocol ID value and with the legacy
 | `prefix_effect_names` | `bool` | `False` (only `is True` counts) | `config_flow.py:307` | `const.py:6347` |
 | `always_include_custom_effects` | `bool` | `False` (only `is True` counts) | `config_flow.py:308` | `const.py:6351` |
 | `connection_mode` | `"release"` \| `"hold"` | `"release"` | `config_flow.py:310` (state-readable models only) | `__init__.py:305` |
-| `show_experimental_feedback` | `bool` | `True` | `config_flow.py:312` (models with `confirmation_issue`) | `effect_websocket.py:286` |
+| `show_experimental_feedback` | `bool` | `True` | `config_flow.py:312` (Experimental models with `confirmation_issue`, the only ones Studio shows it for) | `effect_websocket.py:286` |
 | `effect_families` (legacy) | `list[str]` ⊆ `scenes, music, video` | n/a | none (retired) | `const.py:6380`, used only when `effect_categories` is absent; dropped on save/migrate `config_flow.py:303`, `__init__.py:191,243` |
 | `experimental` (legacy, entry v<2) | any | n/a | none | dropped by `async_migrate_entry` `__init__.py:234-235` |
 
@@ -62,7 +62,7 @@ Test idea: parametrise `MockConfigEntry(options=…)` over {empty, legacy `effec
 | `configured_identity` (H6102 only, `policy.step_id`) | Optional `h6102_app_firmware`, `h6102_app_hardware`, `h6102_pact`. Errors `invalid_firmware`, `invalid_hardware`, `invalid_pact`. | `:136-166,265-288` |
 | `experimental` | Info form for `SupportQuality.EXPERIMENTAL` models with placeholder `feedback_url = https://github.com/teh-hippo/ha-govee-led-ble/issues/{confirmation_issue}`. | `:176-188` |
 | `effect_studio` | Only if the model has effect categories: `register_effect_studio` (default True). Creates the entry with `data` and `options={register_effect_studio}`. | `:190-201` |
-| `reconfigure` | Field `model`. Abort `model_mismatch` if advertised model differs. Clears all configured-identity keys, then re-adds the new identity. Drops options `effect_categories`, `effect_families`, `prefix_effect_names`, `always_include_custom_effects` (and `connection_mode` if not readable). On a model change, deletes per-entry scene defaults, template defaults, active workspace and device cache. `async_update_reload_and_abort` with title `Govee {model}`. | `:121-134,203-236` |
+| `reconfigure` | Field `model`. Abort `model_mismatch` if advertised model differs. Clears all configured-identity keys, then re-adds the new identity. On a model change, drops options `effect_categories`, `effect_families`, `prefix_effect_names`, `always_include_custom_effects` (and `connection_mode` if not readable); reconfiguring to the same model keeps them. On a model change, deletes per-entry scene defaults, template defaults, active workspace and device cache. `async_update_reload_and_abort` with title `Govee {model}`. | `:121-134,203-236` |
 | options `init` | Aborts `not_supported` (unknown model) or `no_options`. `OptionsFlowWithReload`. | `:291-341` |
 
 **Keep:** the names of step ids, abort reasons and error keys (they are translation keys; see §7), and the stored outputs. A step, abort or error the rebuild does not have yet (H6102's `configured_identity`, `no_options`) returns under the same name with its feature, not before.
@@ -161,7 +161,7 @@ All target `entity: {integration: ha_govee_led_ble, domain: light}`, except the 
 | `paint_segments` | `groups` req list(min 1) of `{segments: [int≥1], rgb_color: [byte,byte,byte]}`; `rgb_scale` opt 0–100, default 100 | none | `:76-87,133` |
 | `set_segment_color` | `segments` req list (strings `"1".."15"` coerced), `color` req RGB | none | `:89-92,134` |
 | `set_segment_color_temp` | `segments` req; `color_temp_kelvin` req positive int (str or int, not bool) | none | `:97-100,135` |
-| `set_segment_brightness` | `segments` req; `brightness` req 0–100 (YAML shows default 100) | none | `:93-96,136-140` |
+| `set_segment_brightness` | `segments` req; `brightness` 0–100, default 100 (was required; omitting it is now accepted) | none | `:93-96,136-140` |
 | `apply_custom_effect` (only when the effect backend loaded) | exactly one of `effect` (str) or `effect_id` (str UUID); opt `diy_code` 0–65535, `diy_destination` 0–65535, `overwrite_confirmed` (must be `True`) | **OPTIONAL**: `{entity_id: DeploymentRecord.to_public_dict()}`, keys `operation_id, config_entry_id, diy_code, content_kind, target_mode, target_effect, phase, updated_at, item_id, item_version, source_kind, selector_label, source_origin_kind, source_origin_id, source_content_hash, error_code, progress_current, progress_total, verification_confidence, evidence_codes` | `effect_services.py:14-52`, `light.py:1629-1720`, `effect_deployments.py:1042-1064` |
 | `replace_dreamview_group` | `members` req list(1..255) of `{cmd_ver: 0..255, address\|name, is_rgbic: bool, zones: [0..255](1..255)}` or `{cmd_ver, address\|name, mark: 0..255, area_num: 0..255}` | none | `dreamview_services.py:45-77` |
 | `delete_dreamview_group` | none | none | `:78` |

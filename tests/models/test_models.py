@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from homeassistant.util.yaml import load_yaml_dict
 
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
@@ -18,6 +19,18 @@ MODELS = list(registry.MODELS.values())
 
 def test_models_found() -> None:
     assert MODELS
+
+
+def test_segment_action_pickers_offer_every_models_segments() -> None:
+    services = load_yaml_dict(str(Path(registry.__file__).parents[1] / "services.yaml"))
+    pickers = [
+        field["selector"]["select"]["options"]
+        for action in services.values()
+        for name, field in action.get("fields", {}).items()
+        if name == "segments"
+    ]
+    most = max(model.commands.segments for model in MODELS)
+    assert pickers and all(options == [str(n) for n in range(1, most + 1)] for options in pickers)
 
 
 def test_discovery_matchers_name_exactly_the_registered_models() -> None:

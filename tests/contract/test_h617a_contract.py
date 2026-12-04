@@ -275,6 +275,17 @@ async def test_unknown_model_raises_the_same_repair(hass, setup_entry) -> None:
     assert issue is not None and issue.translation_placeholders == {"model": "H0000"}
 
 
+async def test_segment_brightness_defaults_to_full(hass, setup_entry, lamp) -> None:
+    await setup_entry()
+    lamp.segments[0] = (40, WHITE)
+
+    await hass.services.async_call(
+        DOMAIN, "set_segment_brightness", {"entity_id": ENTITY, "segments": [1]}, blocking=True
+    )
+
+    assert lamp.segments[0] == (100, WHITE)
+
+
 async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
     await setup_entry()
     services = hass.services.async_services_for_domain(DOMAIN)
@@ -399,6 +410,20 @@ async def test_a_typed_address_becomes_the_unique_id(hass, lamp, typed, error) -
         assert hass.config_entries.flow.async_get(flow["flow_id"])["context"]["unique_id"] == ADDRESS
 
 
+async def test_reconfiguring_to_the_same_model_keeps_the_effect_options(hass, setup_entry) -> None:
+    options = {"effect_categories": ["scenes"], "prefix_effect_names": True, "always_include_custom_effects": True}
+    entry = await setup_entry(options=options)
+
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+    )
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], {"model": "H617A"})
+    await hass.async_block_till_done()
+
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.options == options
+
+
 async def test_options_offer_release_by_default_and_keep_their_keys(hass, setup_entry) -> None:
     entry = await setup_entry(options={"effect_families": ["scenes"], "keep_me": 1})
 
@@ -416,6 +441,6 @@ async def test_options_offer_release_by_default_and_keep_their_keys(hass, setup_
         "effect_categories": ["scenes", "effects", "multi_layered", "advanced"],
         "prefix_effect_names": False,
         "always_include_custom_effects": False,
-        "show_experimental_feedback": True,
     }
+    assert "show_experimental_feedback" not in defaults  # Studio shows that notice only for Experimental models
     assert result["type"] is FlowResultType.CREATE_ENTRY

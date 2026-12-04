@@ -9,6 +9,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import service
 
 from .const import DOMAIN
+from .protocol.converters import PERCENT_MAX
 
 
 def _whole(low: int, high: int | None) -> Any:
@@ -31,7 +32,7 @@ _RGB = vol.All(vol.ExactSequence((cv.byte, cv.byte, cv.byte)), vol.Coerce(tuple)
 
 _SERVICES: dict[str, dict[Any, Any]] = {
     "paint_segments": {
-        vol.Optional("rgb_scale", default=100): _whole(0, 100),
+        vol.Optional("rgb_scale", default=PERCENT_MAX): _whole(0, PERCENT_MAX),
         vol.Required("groups"): vol.All(
             [{vol.Required("segments"): _SEGMENTS, vol.Required("rgb_color"): _RGB}], vol.Length(min=1)
         ),
@@ -43,7 +44,7 @@ _SERVICES: dict[str, dict[Any, Any]] = {
     },
     "set_segment_brightness": {
         vol.Required("segments"): _SEGMENTS,
-        vol.Required("brightness"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+        vol.Optional("brightness", default=PERCENT_MAX): vol.All(vol.Coerce(int), vol.Range(min=0, max=PERCENT_MAX)),
     },
 }
 

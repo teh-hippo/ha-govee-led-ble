@@ -222,7 +222,7 @@ jobs:
   check:
     name: Check
     if: ${{ always() }}
-    needs: [release-metadata, fixtures, core, browser, package]
+    needs: [release-metadata, hassfest, hacs, fixtures, core, browser, package]
     runs-on: ubuntu-latest
     steps:
       - name: Require complete validation
@@ -233,6 +233,8 @@ jobs:
           CORE_RESULT: ${{ needs.core.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           PACKAGE_RESULT: ${{ needs.package.result }}
+          HASSFEST_RESULT: ${{ needs.hassfest.result }}
+          HACS_RESULT: ${{ needs.hacs.result }}
         run: |
           if [[ "$ADMISSION_RESULT" != success ]]; then
             echo "::error::Release metadata admission: $ADMISSION_RESULT"
@@ -240,16 +242,18 @@ jobs:
           fi
           if [[ "$LIGHTWEIGHT" == true ]]; then
             if [[ "$FIXTURES_RESULT" != skipped || "$CORE_RESULT" != skipped ||
-                  "$BROWSER_RESULT" != skipped || "$PACKAGE_RESULT" != skipped ]]; then
+                  "$BROWSER_RESULT" != skipped || "$PACKAGE_RESULT" != skipped ||
+                  "$HASSFEST_RESULT" != skipped || "$HACS_RESULT" != skipped ]]; then
               echo "::error::A validated release-only commit did not take the lightweight path."
               exit 1
             fi
             exit 0
           fi
           if [[ "$FIXTURES_RESULT" != "success" || "$CORE_RESULT" != "success" ||
-                "$BROWSER_RESULT" != "success" || "$PACKAGE_RESULT" != "success" ]]; then
+                "$BROWSER_RESULT" != "success" || "$PACKAGE_RESULT" != "success" ||
+                "$HASSFEST_RESULT" != "success" || "$HACS_RESULT" != "success" ]]; then
             echo "::error::Fixtures: $FIXTURES_RESULT; core: $CORE_RESULT; browser: $BROWSER_RESULT"
-            echo "::error::Package: $PACKAGE_RESULT"
+            echo "::error::Package: $PACKAGE_RESULT; hassfest: $HASSFEST_RESULT; HACS: $HACS_RESULT"
             exit 1
           fi
 

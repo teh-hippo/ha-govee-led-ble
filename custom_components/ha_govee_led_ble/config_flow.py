@@ -131,14 +131,15 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         assert entry.unique_id is not None
         if (advertised := self._advertised(entry.unique_id)) is not None and advertised != model:
             return self._reconfigure_form(entry, {"base": "model_mismatch"})
-        if model != entry.data.get(CONF_MODEL):
-            entry_removed(self.hass, entry.entry_id)  # per-device Studio records belong to the old model
-        dropped = {
-            CONF_EFFECT_CATEGORIES,
-            CONF_EFFECT_FAMILIES,
-            CONF_PREFIX_EFFECT_NAMES,
-            CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS,
-        }
+        dropped: set[str] = set()
+        if model != entry.data.get(CONF_MODEL):  # effect options and Studio records belong to the old model
+            entry_removed(self.hass, entry.entry_id)
+            dropped = {
+                CONF_EFFECT_CATEGORIES,
+                CONF_EFFECT_FAMILIES,
+                CONF_PREFIX_EFFECT_NAMES,
+                CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS,
+            }
         return self.async_update_reload_and_abort(
             entry,
             title=f"Govee {model}",
@@ -163,7 +164,7 @@ class GoveeOptionsFlow(OptionsFlowWithReload):
             return self.async_abort(reason="not_supported")
         model = MODELS[sku]
         supported = supported_categories(model)
-        feedback = model.confirmation_issue is not None
+        feedback = model.experimental and model.confirmation_issue is not None  # Studio shows it for these only
         current = self.config_entry.options
         if user_input is not None:
             options = {key: value for key, value in current.items() if key != CONF_EFFECT_FAMILIES}

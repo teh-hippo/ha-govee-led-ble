@@ -249,6 +249,7 @@ class Library:
     def __init__(self, document: Document) -> None:
         self.document = document
         self.listeners: set[Callable[[], None]] = set()
+        self._parsed: tuple[dict[str, Any], dict[str, Item]] | None = None  # every write replaces the stored dict
 
     def validate(self) -> None:
         items = self.document.data["items"]
@@ -266,14 +267,21 @@ class Library:
     def generation(self) -> int:
         return int(self.document.data.get("generation", 0))
 
+    def _items(self) -> dict[str, Item]:
+        """Parsed once per stored library, not on every read."""
+        stored = self.document.data["items"]
+        if self._parsed is None or self._parsed[0] is not stored:
+            self._parsed = (stored, {key: Item.from_dict(raw) for key, raw in stored.items()})
+        return self._parsed[1]
+
     def items(self) -> list[Item]:
-        return [Item.from_dict(raw) for raw in self.document.data["items"].values()]
+        return list(self._items().values())
 
     def get(self, item_id: str) -> Item:
-        raw = self.document.data["items"].get(item_id)
-        if raw is None:
+        item = self._items().get(item_id)
+        if item is None:
             raise NotFoundError(f"effect {item_id} does not exist")
-        return Item.from_dict(raw)
+        return item
 
     def expect(self, item_id: str, version: int, updated_at: str) -> Item:
         item = self.get(item_id)

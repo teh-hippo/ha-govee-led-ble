@@ -251,7 +251,7 @@ The Makefile owns build orchestration:
 
 | Command | Purpose |
 | --- | --- |
-| `make bootstrap` | Verify required tools and install locked Python/frontend dependencies. |
+| `make bootstrap` | Verify required tools and install locked Python/frontend dependencies and the Playwright WebKit browser that `make check` runs. |
 | `make protocol` | Generate protocol code for backend tests or scene refresh in a fresh checkout, and after `.ksy` changes. |
 | `make verify-protocol` | Audit-only: independently regenerate Kaitai output under `.build`, compare the ignored local runtime mirror, then run parser checks without modifying or importing that mirror. |
 | `make frontend` | Build packaged frontend assets, including those read by Python editor tests. |
@@ -267,7 +267,8 @@ Semantic-release commits use the lightweight path only after exact version-only 
 - Start with `make bootstrap` in each native checkout, or use the optional dev container as a wrapper around the same target.
   Native development is the default; OS prerequisites are Git, uv, `kaitai-struct-compiler` 0.11, the Node.js version in `.node-version` and the C toolchain required by native Python dependencies.
   Install Kaitai from its [official Debian package](https://kaitai.io/#download-linux-deb); `make` verifies the repository-pinned version.
-  GitHub provisions Kaitai, uv and Node.js with dedicated setup steps.
+  WebKit also needs its system libraries (`npm --prefix frontend exec -- playwright install-deps webkit`, as root).
+  GitHub provisions Kaitai, uv and Node.js with dedicated setup steps, and WebKit through the browser job's container.
   Install `typescript-language-server` manually on `PATH` for editor support; it is not a build dependency.
 - Prefer the narrowest loop while editing: a focused pytest target, frontend `typecheck`/`test:unit` or the affected generated-output target.
   The Vite fixture loop runs with `npm --prefix frontend run dev`; it does not require a Home Assistant restart or a release candidate.

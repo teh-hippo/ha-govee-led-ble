@@ -54,6 +54,7 @@ bootstrap:
 	$(MAKE) --no-print-directory verify-kaitai
 	uv sync --locked --all-groups
 	npm --prefix frontend ci --ignore-scripts
+	npm --prefix frontend exec -- playwright install webkit
 
 verify-node:
 	@expected="$$(cat .node-version)"; actual="$$($(NODE) --version)"; \
