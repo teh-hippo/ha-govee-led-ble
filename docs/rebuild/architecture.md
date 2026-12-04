@@ -81,7 +81,7 @@ each model brings its own over when it migrates, after a critical review of name
 | Model | A product, named by its SKU. One folder per SKU; no assumed overlap between SKUs. |
 | Product type | The vendor's catalogue number for a product (H617A 73, H618A 74, H6199 24). Several SKUs can share one. Docs only: nothing reads it from the lamp. |
 | Protocol ID | Two numbers the lamp reports, written `10/1`: the **protocol type** and the **protocol code**. Their separate meanings are not established, so they are always compared whole. |
-| Supported protocol IDs | The exact list a model accepts. The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. A model may list **none** explicitly, for lamps that never report one (see sources below). |
+| Supported protocol IDs | The exact list a model accepts. Older lamps, which broadcast no protocol ID, are always supported (decided 2026-12-04). The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. A model may list **none** explicitly, for lamps that never report one (see sources below). |
 | Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. The third number's meaning is unproven. |
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
 | Wi-Fi hardware / firmware version | Two extra versions reported by models with Wi-Fi (H6199, queries `0x20` and `0x21`). |
@@ -95,7 +95,9 @@ Retired: **revision**, **partition**, **variant**, **pact**, **goods type**, and
 **One path for every model:**
 
 1. Learn the identity from the sources the model declares. The protocol ID normally comes from advertisements, because
-   HA always listens; a model whose lamp also answers a protocol ID query declares it, and only then is the query a
+   HA always listens. Every lamp is registered with HA for active scanning, so scanners that can ask for the scan
+   response do; how a user's proxy scans is left to HA and the user (decided 2026-12-04, nothing more advanced for
+   now); a model whose lamp also answers a protocol ID query declares it, and only then is the query a
    fallback. Firmware, hardware and extra versions are queried on connection, after any encryption handshake.
 2. Check it. The protocol ID must be on the model's list. Two different protocol IDs at once, or a query that
    disagrees with the advertisement, is a conflict: refuse and log it.
@@ -170,6 +172,7 @@ code.
 | `studio/__init__.py` | Passes fw/hw to Studio | Passes the resolved rule outcomes |
 | `runtime/intents.py`, `effect_names.py`, `studio/websocket.py` | Read `scenes.command_versions` through the revision | Read the resolved rule outcome |
 | `protocol/writers/effect_bodies.py` | `if geometry.v0` in shared code | A named conversion the model's rule switches on |
+| `coordinator.py` (registration) | Registers each lamp for passive scanning | Registers for active scanning |
 | `coordinator.py`, `__init__.py`, `light.py` | Effect lists and unique IDs over every revision | The same model-wide union, taken over rule outcomes |
 | `diagnostics.py` | Revision name | Identity, whether it is supported, and every rule outcome |
 | `config_flow.py` | Accepts any discovered H617A | Decision needed: refuse discovery of an unsupported protocol ID, or set up and show why it is idle |
