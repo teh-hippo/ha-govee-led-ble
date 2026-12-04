@@ -30,6 +30,20 @@ Remove an entry when it is fixed; do not mark it done.
   `protocol/writers/effect_bodies.py`). Formats should be named inputs; conversions should be named after the format.
 - **The protocol ID is read from advertisements but nothing uses it yet**; it becomes a rule input (architecture §3.1).
 
+## Research
+
+- **H6199 white balance and per-segment relative brightness:** master decides both from the Wi-Fi chip's versions.
+  That may be wrong; find what the reference actually decides them by, in the terms of architecture §3.1. Until then
+  the Wi-Fi versions are neither read nor excluded.
+- **Some models are told which protocol the controlling side supports after a firmware update**, so their protocol
+  ID can change. None of the first three models is among them; check when migrating the others.
+
+## Skills
+
+- **The add, audit and fix skills must define what supporting a model means:** every protocol ID the reference lists,
+  every identity-dependent rule (firmware, hardware, chip, protocol ID) and the evidence for each. An unlisted
+  protocol ID in the field is a miss to fix, not a normal case.
+
 ## Layers
 
 - **`effects/compiler.py` imports `runtime.intents`**, an upward import.
