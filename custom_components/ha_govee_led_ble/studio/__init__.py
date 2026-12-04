@@ -228,7 +228,7 @@ class Studio:
             segment_count=model.commands.segments,
             light_entity_id=light,
             confirmation_issue=model.confirmation_issue,
-            support_quality="experimental" if model.experimental else "supported",
+            support_quality="experimental" if coordinator.experimental else "supported",
             effect_categories=[c for c in EFFECT_CATEGORIES if c in coordinator.effect_categories],
             music_settings=data["catalogue"]["music_settings"],
             show_experimental_feedback=entry.options.get(CONF_SHOW_EXPERIMENTAL_FEEDBACK, True),

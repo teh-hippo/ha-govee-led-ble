@@ -185,11 +185,11 @@ code.
 | Where | Becomes |
 |---|---|
 | `models/versions.py` | Also parses chip family and chip model, for rules that need them |
-| `runtime/identity.py`, `coordinator.py` | Checks the protocol ID: unlisted works as the newest listed and marks the device experimental; two at once, or a query that disagrees with the advertisement, refuses. Readiness also waits for every declared status value |
+| `runtime/identity.py`, `coordinator.py` | A protocol ID query, where a model declares one, refused when it disagrees with the advertisement. Readiness also waits for every declared status value |
 | `protocol/blocks/advertisement.ksy` | Exposes the encryption flag (bit 6 of the first byte) |
 | `protocol/writers/effect_bodies.py` | A named conversion the model's rule switches on, replacing `if geometry.v0` |
 | `diagnostics.py` | Adds whether the device is supported and every rule outcome |
-| `config_flow.py`, `entity.py`, `studio/__init__.py` | Experimental is decided per device: the model is experimental, or the device reports a protocol ID the model does not list. Same device label, setup step and Studio banner; for an unlisted protocol ID the link opens a new report pre-filled with model, protocol ID, firmware and hardware (decided 2026-12-04; no YAML override) |
+| `config_flow.py`, `studio/__init__.py` | For an unlisted protocol ID, the setup step and Studio banner link to a new report pre-filled with model, protocol ID, firmware and hardware (decided 2026-12-04; no YAML override). The device label and Studio's support quality already follow the device |
 | `tools/rebuild_baseline/`, `tests/models/test_h617a_baseline.py` | Contexts on 10/1, plus cases proving that an unsupported, missing or conflicting protocol ID sends nothing |
 
 ## 4. Runtime: what replaces the coordinator

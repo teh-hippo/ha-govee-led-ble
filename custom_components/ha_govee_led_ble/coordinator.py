@@ -18,6 +18,7 @@ from .const import (
 from .effect_names import Entry, categories_from_options, entries, native_categories, saved_effects
 from .models.vocab import Model, outcomes
 from .runtime.device import Device
+from .runtime.identity import ProtocolConflictError
 from .runtime.intents import Intent
 from .studio import get_studio
 
@@ -79,8 +80,11 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             raise UpdateFailed(f"{self.model.sku} did not answer: {err or type(err).__name__}") from err
         identity = self.device.identity
         if missing := identity.missing:
-            raise UpdateFailed(f"{self.model.sku} did not report its {' and '.join(missing)} version")
-        resolved = identity.resolved
+            raise UpdateFailed(f"{self.model.sku} has not reported its {' and '.join(missing)}")
+        try:
+            resolved = identity.resolved
+        except ProtocolConflictError as err:
+            raise UpdateFailed(f"{self.model.sku}: {err}") from err
         if self._resolved is None:
             self._resolved = resolved
         elif resolved != self._resolved and self.config_entry is not None:
@@ -89,6 +93,11 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
                 "%s: identity changed to %s / %s; reloading", self.address, identity.firmware, identity.hardware
             )
             self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+
+    @property
+    def experimental(self) -> bool:
+        """The model is experimental, or this device reports a protocol ID the model does not list."""
+        return (self._resolved or self.model).experimental
 
     async def submit(self, intent: Intent) -> int:
         try:

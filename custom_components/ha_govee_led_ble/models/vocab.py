@@ -97,13 +97,30 @@ type ProtocolId = tuple[int, int]  # protocol type, protocol code; always compar
 
 
 @dataclass(frozen=True)
+class Seen:
+    """What the lamp reported: its versions, and its protocol ID once an advertisement has been seen."""
+
+    firmware: Version | None
+    hardware: Version | None
+    protocol_id: ProtocolId | None  # None: the lamp advertises none
+    advertised: bool  # whether an advertisement has been seen, so `protocol_id` is known
+
+
+@dataclass(frozen=True)
 class When:
     """One alternative of a case: every condition given must hold."""
 
     firmware_at_least: str | None = None
     hardware_at_least: str | None = None
+    protocol_ids: frozenset[ProtocolId] | None = None  # the protocol ID is one of these
 
-    def holds(self, firmware: Version | None, hardware: Version | None) -> bool:
+    def holds(self, seen: Seen) -> bool:
+        if self.protocol_ids is not None:
+            if not seen.advertised:
+                raise ValueError("protocol ID unknown")
+            if seen.protocol_id not in self.protocol_ids:
+                return False
+        firmware, hardware = seen.firmware, seen.hardware
         conditions = (("firmware", firmware, self.firmware_at_least), ("hardware", hardware, self.hardware_at_least))
         for name, value, least in conditions:
             if least is None:
@@ -158,14 +175,30 @@ class Model:
         return self.folder
 
 
-def apply_rules(model: Model, firmware: str | None, hardware: str | None) -> Model:
-    """The model with each rule's outcome for this identity; ValueError when a version a rule needs is unknown."""
-    fw, hw = parse(firmware), parse(hardware)
-    settings: dict[str, Any] = {}
+def apply_rules(
+    model: Model,
+    firmware: str | None,
+    hardware: str | None,
+    protocol_id: ProtocolId | None = None,
+    *,
+    advertised: bool = True,
+) -> Model:
+    """The model with each rule's outcome for this identity; ValueError when a value a rule needs is unknown.
+
+    An unlisted protocol ID is our miss: the lamp is treated like the model's newest listed one and marked experimental.
+    """
+    unlisted = protocol_id is not None and protocol_id not in model.protocol_ids
+    seen = Seen(parse(firmware), parse(hardware), max(model.protocol_ids) if unlisted else protocol_id, advertised)
+    settings: dict[str, Any] = {"experimental": True} if unlisted else {}
     for rule in model.rules:
-        case = next((case for case in rule.cases if any(when.holds(fw, hw) for when in case.when)), None)
+        case = next((case for case in rule.cases if any(when.holds(seen) for when in case.when)), None)
         settings.update(rule.otherwise if case is None else case.then)
     return replace(model, **settings)
+
+
+def uses_protocol_id(model: Model) -> bool:
+    """Whether a rule needs the protocol ID, so the device waits for an advertisement."""
+    return any(when.protocol_ids is not None for rule in model.rules for case in rule.cases for when in case.when)
 
 
 def outcomes(model: Model) -> list[Model]:

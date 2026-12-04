@@ -24,7 +24,7 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
             connections={(CONNECTION_BLUETOOTH, coordinator.address)},
             name=f"Govee {model.sku}",
             manufacturer="Govee",
-            model=f"{model.sku} (Experimental)" if model.experimental else model.sku,
+            model=f"{model.sku} (Experimental)" if coordinator.experimental else model.sku,
             model_id=model.sku,
             sw_version=identity.firmware,
             hw_version=identity.hardware,

@@ -7,6 +7,7 @@ from homeassistant.config_entries import ConfigEntryState
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
+from custom_components.ha_govee_led_ble.const import CONFIG_ENTRY_VERSION, DOMAIN
 from tests.fake_lamp import ADDRESS, NAME, FakeClient, Lamp
 from tests.pytest_lock import acquire_checkout_lock
 
@@ -53,7 +54,12 @@ def lamp(hass, enable_bluetooth):
 
 def govee_entry(**kwargs) -> MockConfigEntry:
     """An H617A entry as the config flow writes it, with any field overridden."""
-    fields = {"domain": "ha_govee_led_ble", "version": 8, "unique_id": ADDRESS, "title": "Govee H617A"}
+    fields = {
+        "domain": "ha_govee_led_ble",
+        "version": CONFIG_ENTRY_VERSION,
+        "unique_id": ADDRESS,
+        "title": "Govee H617A",
+    }
     return MockConfigEntry(
         **fields | {"data": {"model": "H617A"}, "options": {"register_effect_studio": True}} | kwargs
     )

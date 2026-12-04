@@ -2,14 +2,17 @@
 
 from homeassistant.components.bluetooth import BluetoothServiceInfo
 from homeassistant.components.light import ColorMode
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ASSUMED_STATE, STATE_OFF, STATE_ON
 from homeassistant.core import Event, State, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
+from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.fake_lamp import ADDRESS, NAME, SEGMENTS, Domain
@@ -188,3 +191,25 @@ async def test_an_advertisement_reaches_identity(hass, hass_client, setup_entry,
 
     assert await advertise(0x8800) == []  # broadcast version 0 carries no protocol ID
     assert await advertise(0x8803) == [[10, 1]]  # as Cupboard Skirt sends it: version 3, type 10 (u2be), code 1
+
+
+async def _advertise(hass, data: dict[int, bytes]) -> None:
+    inject_bluetooth_service_info(hass, BluetoothServiceInfo(NAME, ADDRESS, -60, data, {}, [], "local"))
+    await hass.async_block_till_done()
+
+
+async def test_two_protocol_ids_at_once_keep_setup_waiting(hass, setup_entry, lamp) -> None:
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
+    entry = await setup_entry()
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert "10/1 and 11/1 at once" in str(entry.reason)
+
+
+async def test_an_unlisted_protocol_id_works_and_is_labelled_experimental(hass, setup_entry, lamp) -> None:
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000b01")})
+    entry = await setup_entry()
+
+    assert entry.state is ConfigEntryState.LOADED
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
+    assert device is not None and device.model == "H617A (Experimental)"
