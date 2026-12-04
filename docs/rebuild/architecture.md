@@ -190,7 +190,7 @@ code.
 | `protocol/writers/effect_bodies.py` | A named conversion the model's rule switches on, replacing `if geometry.v0` |
 | `diagnostics.py` | Adds whether the device is supported and every rule outcome |
 | `config_flow.py`, `studio/__init__.py` | For an unlisted protocol ID, the setup step and Studio banner link to a new report pre-filled with model, protocol ID, firmware and hardware (decided 2026-12-04; no YAML override). The device label and Studio's support quality already follow the device |
-| `tools/rebuild_baseline/`, `tests/models/test_h617a_baseline.py` | Contexts on 10/1, plus cases proving that an unsupported, missing or conflicting protocol ID sends nothing |
+| `tools/rebuild_baseline/`, `tests/models/test_baseline.py` | H617A contexts on 10/1 (the baseline recorded none), plus cases proving that an unsupported, missing or conflicting protocol ID sends nothing |
 
 ## 4. Runtime: what replaces the coordinator
 

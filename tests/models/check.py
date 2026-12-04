@@ -1,6 +1,6 @@
 """Model checks the type system cannot express; run over every model by test_models.py."""
 
-from dataclasses import fields
+from dataclasses import MISSING, fields
 
 from custom_components.ha_govee_led_ble.models.catalogue import scenes, studio
 from custom_components.ha_govee_led_ble.models.versions import parse
@@ -23,6 +23,8 @@ def check(model: Model) -> list[str]:
     if not model.protocol_ids:
         errors.append("no supported protocol IDs")
     # One place per setting: a setting a rule gives is left at its default on the model and given by no other rule.
+    # A required setting has no default; the model's value reads identity before rules apply, so it is one of the
+    # rule's own outcomes.
     defaults = {f.name: f.default for f in fields(Model)}
     given: list[str] = []
     for rule in model.rules:
@@ -35,10 +37,15 @@ def check(model: Model) -> list[str]:
         errors += [f"{key} is not a model setting" for key in keys if key not in defaults]
         if "pacing" in keys:  # identity is read with the model's own pacing, before any rule can apply
             errors.append(f"rule {rule.mirrors!r}: pacing cannot depend on identity")
+        given_by_rule = [rule.otherwise, *(case.then for case in rule.cases)]
         errors += [
             f"{key} is set on the model and by a rule"
             for key in keys & defaults.keys()
-            if getattr(model, key) != defaults[key]
+            if (
+                getattr(model, key) not in [outcome[key] for outcome in given_by_rule]
+                if defaults[key] is MISSING
+                else getattr(model, key) != defaults[key]
+            )
         ]
         whens = [when for case in rule.cases for when in case.when]
         bounds = [b for when in whens for b in (when.firmware_at_least, when.hardware_at_least)]

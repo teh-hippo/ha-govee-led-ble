@@ -73,6 +73,7 @@ class StandardStatus:
     retained_palette: bool = False  # segment pages read during an effect report the retained static colours
     # Which query reads segments: "segments" pages carry brightness and colour, "colour_segments" pages colour only.
     segment_query: Literal["segments", "colour_segments"] = "segments"
+    colour_mode_selector: Literal[0, 1] = 0  # the byte the colour mode query carries; its meaning is not established
 
 
 @dataclass(frozen=True)

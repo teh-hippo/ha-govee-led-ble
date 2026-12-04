@@ -17,6 +17,7 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import apply_rules
 from custom_components.ha_govee_led_ble.studio import get_studio
 from tests.fake_lamp import ADDRESS, SEGMENTS
@@ -105,7 +106,8 @@ async def test_panel_device_fields_and_scene_list_match_the_previous_release(has
     assert (device["fw_version"], device["hw_version"]) == ("1.06.10", "1.00.05")
 
     catalogue = await _ws(hass, client, "custom/catalogue")
-    assert catalogue["result"]["catalogue"]["models"] == {"H617A": device["catalogue"]}
+    models = catalogue["result"]["catalogue"]["models"]
+    assert (set(models), models["H617A"]) == (set(MODELS), device["catalogue"])
     scenes = await _ws(hass, client, "scene/catalogue/list", config_entry_id=entry.entry_id)
     # Golden keys keep the previous release's labels: "modern" is the fake lamp's identity, "pending" scene format 0.
     assert scenes["result"]["catalogue"] == GOLDEN["scenes"]["modern"]

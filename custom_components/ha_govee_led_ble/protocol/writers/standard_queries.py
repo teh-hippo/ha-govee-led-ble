@@ -9,17 +9,17 @@ _HARDWARE_SELECTOR = b"\x03"  # the schema's fixed contents for this query
 _ANY_GROUP_COUNT = 0xFF  # the model's schema checks the group when the frame is guarded
 
 
-def query(domain: str, group: int = 0) -> bytes:
+def query(domain: str, group: int = 0, colour_mode_selector: int = 0) -> bytes:
     """Query one domain by its block enum name; `group` selects a segment page."""
     root = Query()
     root.header = bytes((QUERY_PREFIX,))
     root.domain = Query.Domain[domain]
-    if root.domain == Query.Domain.segments:
+    if root.domain in (Query.Domain.segments, Query.Domain.colour_segments):
         body = child(Query.SegmentQueryBody, root, _ANY_GROUP_COUNT)
         body.group = group
     elif root.domain == Query.Domain.colour_mode:
         body = child(Query.ColourModeQueryBody, root)
-        body.selector = 0
+        body.selector = colour_mode_selector
     elif root.domain == Query.Domain.hardware:
         body = child(Query.HardwareQueryBody, root)
         body.selector = _HARDWARE_SELECTOR

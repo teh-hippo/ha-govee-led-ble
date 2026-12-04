@@ -1,3 +1,4 @@
 # Runtime Kaitai roots under custom_components/ha_govee_led_ble; imported blocks compile with them.
 models/h617a/h617a
+models/h618a/h618a
 protocol/blocks/advertisement

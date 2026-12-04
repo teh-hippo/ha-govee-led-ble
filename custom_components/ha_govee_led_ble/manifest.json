@@ -28,6 +28,27 @@
         },
         {
             "local_name": "H617A_*"
+        },
+        {
+            "local_name": "ihoment_H618A*"
+        },
+        {
+            "local_name": "Govee_H618A*"
+        },
+        {
+            "local_name": "Minger_H618A*"
+        },
+        {
+            "local_name": "GBK_H618A*"
+        },
+        {
+            "local_name": "GVH_H618A*"
+        },
+        {
+            "local_name": "GVH618A*"
+        },
+        {
+            "local_name": "H618A_*"
         }
     ],
     "codeowners": [

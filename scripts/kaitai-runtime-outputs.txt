@@ -1,8 +1,10 @@
 __init__.py
 advertisement.py
+colour_segment_page.py
 command_ack.py
 effect_bodies.py
 h617a.py
+h618a.py
 segment_page.py
 selectors.py
 shared_values.py

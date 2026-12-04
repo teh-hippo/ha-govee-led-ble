@@ -26,7 +26,10 @@ Remove an entry when it is fixed; do not mark it done.
   `tools/rebuild_baseline/baseline.json` "revisions"); the tests map each label to an identity.
 - **The older H617A scene conversion is in shared code behind a flag** (`if geometry.v0` in
   `protocol/writers/effect_bodies.py`). Formats should be named inputs; conversions should be named after the format.
-- **The protocol ID is read from advertisements but nothing uses it yet**; it becomes a rule input (architecture §3.1).
+- **H618A read-back layouts come from master's unqualified schemas**, except four per page on 3/1 with hardware
+  3.08.01, which master observed on a real lamp. The colour-only page (0xa2) and three per page are unobserved, and
+  H618A's scene-mode reply is assumed to match the H617A's zero padding.
+- **No lamp yet tests a protocol ID query**: identity takes the protocol ID from advertisements only.
 
 ## Research
 

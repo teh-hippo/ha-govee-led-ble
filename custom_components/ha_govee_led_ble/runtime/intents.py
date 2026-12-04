@@ -179,7 +179,7 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             if read not in m.status.reads:
                 raise ValueError(f"{m.sku} cannot read {read}")
             domain = m.status.segment_query if read is Read.SEGMENTS else read.value
-            return [standard_queries.query(domain, group)]
+            return [standard_queries.query(domain, group, m.status.colour_mode_selector)]
         case Scene(key):
             return _scene(m, key)
         case MusicIntent(mode, sensitivity):

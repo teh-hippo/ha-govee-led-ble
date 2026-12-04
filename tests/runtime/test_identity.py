@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Case, Model, Rule, Scenes, When
+from custom_components.ha_govee_led_ble.models.vocab import Case, Model, Rule, Scenes, When, apply_rules
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
 
 LISTED, UNLISTED = (10, 1), (11, 1)
@@ -67,3 +67,8 @@ def test_two_protocol_ids_at_once_refuse() -> None:
 
     with pytest.raises(ProtocolConflictError, match="10/1 and 11/1 at once"):
         _ = identity.resolved
+
+
+def test_rules_need_firmware_and_hardware() -> None:
+    with pytest.raises(ValueError, match="version unknown"):
+        apply_rules(MODEL, "1.06.00", None)
