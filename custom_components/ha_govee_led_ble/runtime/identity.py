@@ -19,7 +19,7 @@ class Identity:
         self.firmware: str | None = None
         self.hardware: str | None = None
         self.protocol_ids: frozenset[ProtocolId] = frozenset()
-        self.advertised = False  # an advertisement with manufacturer data has been seen, so `protocol_ids` is known
+        self.advertised = False  # an advertisement has been seen, so `protocol_ids` is known
         self._resolved: tuple[tuple[object, ...], Model] | None = None  # the rules' outcome and what it was for
 
     def update(self, values: Mapping[str, str]) -> None:
@@ -27,12 +27,11 @@ class Identity:
         self.hardware = values.get("hardware", self.hardware)
 
     def advertisement(self, manufacturer_data: Mapping[int, bytes]) -> None:
-        """Older lamps advertise no protocol ID. Without manufacturer data nothing is known yet, and an advertisement
-        that lacks the protocol ID never forgets one already seen."""
+        """Older lamps advertise no protocol ID. One already seen is never forgotten: an advertisement can arrive
+        before HA merges the data that carries it, and a later one corrects the identity with a reload."""
         if found := protocol_ids(manufacturer_data):
-            self.protocol_ids, self.advertised = found, True
-        elif manufacturer_data and not self.protocol_ids:
-            self.advertised = True
+            self.protocol_ids = found
+        self.advertised = True
 
     @property
     def protocol_id(self) -> ProtocolId | None:

@@ -32,7 +32,9 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
     if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1]:
         return None
     try:
-        notify = parse(schema_root(model.schema).Notify, frame, model.status.segment_group_size)
+        notify = parse(
+            schema_root(model.schema).Notify, frame, model.commands.segments, model.status.segment_group_size
+        )
     except KaitaiStructError, EOFError, UnicodeDecodeError, ValueError:
         return None
     body = notify.body

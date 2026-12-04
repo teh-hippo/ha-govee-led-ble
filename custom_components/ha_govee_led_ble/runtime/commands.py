@@ -96,6 +96,8 @@ class Commands:
         """Re-query identity when asked, then state in the form the identity gives. Nothing is inferred."""
         if identity:
             await self.read([Query(read) for read in (Read.FIRMWARE, Read.HARDWARE) if read in self.model.status.reads])
+        if self.identity.missing:
+            return  # the layout of state replies is not known yet; readiness reports what is missing
         model = self.identity.current
         reads = model.status.reads
         state = [Query(read) for read in (Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE) if read in reads]

@@ -213,3 +213,14 @@ async def test_an_unlisted_protocol_id_works_and_is_labelled_experimental(hass, 
     assert entry.state is ConfigEntryState.LOADED
     device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
     assert device is not None and device.model == "H617A (Experimental)"
+
+
+async def test_a_conflict_after_setup_leaves_the_loaded_light_working(hass, setup_entry, hass_ws_client, lamp) -> None:
+    entry = await setup_entry()
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id({"type": f"{DOMAIN}/editor/scene/catalogue/list", "config_entry_id": entry.entry_id})
+
+    assert (await client.receive_json())["success"]  # the identity fixed at setup holds until the entry reloads
+    assert hass.states.get("light.govee_h617a") is not None

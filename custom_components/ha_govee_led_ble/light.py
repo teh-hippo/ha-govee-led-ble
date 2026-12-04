@@ -177,7 +177,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         listed = self.coordinator.effect_entries()
         if (item_id := self._active_saved(mode)) is not None:  # a saved effect wins over a scene sharing its code
             return next((e.display_label for e in listed if e.source == "saved" and e.value == item_id), EFFECT_OFF)
-        model = self.coordinator.device.identity.resolved
+        model = self.coordinator.resolved
         catalogue = scenes(model.scenes.catalogue) if model.scenes is not None else {}
         modes = model.music.modes if model.music is not None else ()
         for entry in listed:

@@ -97,6 +97,13 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
 
     @property
+    def resolved(self) -> Model:
+        """The model for this lamp's identity, fixed at setup; a change of identity reloads the entry."""
+        if self._resolved is None:
+            raise RuntimeError("identity is read before the entry is set up")
+        return self._resolved
+
+    @property
     def experimental(self) -> bool:
         """The model is experimental, or this device reports a protocol ID the model does not list."""
         return (self._resolved or self.model).experimental
@@ -117,12 +124,11 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
 
     def effect_entries(self, *, ceiling: bool = False) -> tuple[Entry, ...]:
         """Effect names for this lamp's identity, or every name some identity of the model allows."""
-        identity = self.device.identity
         saved = self._saved_effects()
         key = (ceiling, saved)
         if (cached := self._entries.get(key)) is None:
             # Built once per saved list: every state write reads this list, and identity is fixed while loaded.
-            models = outcomes(self.model) if ceiling else [identity.resolved]
+            models = outcomes(self.model) if ceiling else [self.resolved]
             found = (entries(model, self._native, prefix=self._prefix, saved=saved) for model in models)
             cached = self._entries[key] = tuple(dict.fromkeys(entry for listed in found for entry in listed))
         return cached

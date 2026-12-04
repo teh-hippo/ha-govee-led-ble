@@ -111,7 +111,7 @@ async def test_panel_device_fields_and_scene_list_match_the_previous_release(has
     scenes = await _ws(hass, client, "scene/catalogue/list", config_entry_id=entry.entry_id)
     # Golden keys keep the previous release's labels: "modern" is the fake lamp's identity, "pending" scene format 0.
     assert scenes["result"]["catalogue"] == GOLDEN["scenes"]["modern"]
-    with patch.object(type(entry.runtime_data.device.identity), "resolved", apply_rules(MODEL, "1.05.00", "1.00.05")):
+    with patch.object(type(entry.runtime_data), "resolved", apply_rules(MODEL, "1.05.00", "1.00.05")):
         scenes = await _ws(hass, client, "scene/catalogue/list", config_entry_id=entry.entry_id)
     assert scenes["result"]["catalogue"] == GOLDEN["scenes"]["pending"]
 

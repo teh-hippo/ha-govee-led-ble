@@ -5,7 +5,18 @@ from dataclasses import replace
 import pytest
 
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Case, Model, Rule, Scenes, When, apply_rules
+from custom_components.ha_govee_led_ble.models.h618a import MODEL as H618A
+from custom_components.ha_govee_led_ble.models.vocab import (
+    ACK,
+    Cap,
+    Case,
+    Model,
+    Read,
+    Rule,
+    Scenes,
+    When,
+    apply_rules,
+)
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
 
 LISTED, UNLISTED = (10, 1), (11, 1)
@@ -79,12 +90,14 @@ def test_rules_need_firmware_and_hardware() -> None:
         apply_rules(MODEL, "1.06.00", None)
 
 
-def test_an_advertisement_without_manufacturer_data_tells_nothing() -> None:
+def test_an_advertisement_without_manufacturer_data_is_an_older_lamp() -> None:
     identity = _identified()
+    assert identity.current == BY_PROTOCOL  # identity is still being read with the declared model
+
     identity.advertisement({})
 
-    assert identity.missing == ["protocol ID (from its advertisement)"]
-    assert identity.current == BY_PROTOCOL  # identity is still being read with the declared model
+    assert identity.missing == []
+    assert identity.resolved.scenes == OTHERWISE
 
 
 def test_a_known_protocol_id_is_not_forgotten() -> None:
@@ -101,3 +114,14 @@ def test_a_conflict_is_never_mistaken_for_unknown_identity() -> None:
 
     with pytest.raises(ProtocolConflictError):
         _ = identity.current
+
+
+@pytest.mark.parametrize(
+    ("identity", "evidence"),
+    [
+        pytest.param(("1.06.00", "1.00.02"), Read.SEGMENTS, id="pages-carry-brightness"),
+        pytest.param(("1.05.00", "1.00.01"), ACK, id="colour-only-pages"),
+    ],
+)
+def test_segment_brightness_is_confirmed_by_what_the_pages_carry(identity, evidence) -> None:
+    assert apply_rules(H618A, *identity).evidence(Cap.SEGMENT_BRIGHTNESS) == evidence

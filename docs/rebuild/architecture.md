@@ -129,14 +129,15 @@ quoting the model, product type and protocol ID.
    does when a device's capabilities change.
 
 Diagnostics and the setup retry message name the missing value and its source. The protocol
-ID is checked again on every connection. An advertisement without a protocol ID (broadcast version 0, or no magic) is
-ignored, never treated as a value. Only `x.yy.zz` versions parse; anything else leaves that value unknown.
+ID is checked again on every connection. An advertisement without a protocol ID (no manufacturer data, broadcast
+version 0, or no magic) never replaces one already seen; a lamp that has never advertised one gets each rule's
+"otherwise" for it, and a protocol ID that arrives later reloads the entry like any identity change. Only `x.yy.zz` versions parse; anything else leaves that value unknown.
 
 **Rules are data, not code.** Any model setting may vary with identity: how the lamp speaks (a status layout, a write
 format) as well as which features it has. A rule is an ordered list of cases, each a condition and an outcome, ending
 in a written "otherwise". One rule may set several settings together. For example, H618A segment read-back has three
-cases: protocol 3/1 on hardware 3.00.00 or later gets complete read-back four per page; firmware 1.06.00 or later with
-hardware 1.00.02 or later gets three per page; otherwise colours only. Each rule names the reference behaviour it
+cases: firmware 1.06.00 or later with hardware 1.00.02 or later gets three per page; otherwise protocol 3/1 on hardware
+3.00.00 or later gets complete read-back four per page; otherwise colours only. Each rule names the reference behaviour it
 mirrors, because the reference sometimes has several different checks for one feature. The conditions a rule may use
 are:
 

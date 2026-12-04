@@ -102,7 +102,7 @@ def _model(sku: str, label: str) -> Model:
 # The baseline's contexts with firmware and hardware known; an unidentified lamp no longer gets any command.
 CASES = [
     (sku, label, name)
-    for sku in MODELS
+    for sku in sorted(MODELS.keys() & BASELINE.keys())
     for label, entry in BASELINE[sku]["revisions"].items()
     if entry["context"]["firmware"] and entry["context"]["hardware"]
     for name in sorted(_expected(sku, label))
@@ -119,3 +119,7 @@ def test_matches_baseline(sku: str, label: str, name: str) -> None:
         return
     sent = [frame.hex() for frame in frames(_model(sku, label), intent(sku, name))]
     assert sent == record.get("wire", record["frames"])
+
+
+def test_every_model_has_a_baseline() -> None:
+    assert set(MODELS) <= set(BASELINE)
