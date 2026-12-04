@@ -55,7 +55,7 @@ def lamp(hass, enable_bluetooth):
 def govee_entry(**kwargs) -> MockConfigEntry:
     """An H617A entry as the config flow writes it, with any field overridden."""
     fields = {
-        "domain": "ha_govee_led_ble",
+        "domain": DOMAIN,
         "version": CONFIG_ENTRY_VERSION,
         "unique_id": ADDRESS,
         "title": "Govee H617A",
