@@ -24,6 +24,13 @@ from .studio import get_studio
 _LOGGER = logging.getLogger(__name__)
 
 
+def _poll(model: Model, hold: bool) -> timedelta | None:
+    """The lamp never reports outside changes, so the poll is how HA sees them; a held poll also keeps the link busy."""
+    if not model.status.reads:
+        return None
+    return timedelta(seconds=model.pacing.hold_poll if hold else 30)
+
+
 class GoveeCoordinator(DataUpdateCoordinator[None]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, model: Model) -> None:
         super().__init__(
@@ -32,7 +39,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             config_entry=entry,
             name=model.sku,
             always_update=True,
-            update_interval=timedelta(seconds=30) if model.status.reads else None,  # nothing readable: no poll
+            update_interval=_poll(model, entry.options.get(CONF_CONNECTION_MODE) == CONNECTION_MODE_HOLD),
         )
         assert entry.unique_id is not None
         self.address = entry.unique_id
@@ -66,7 +73,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         try:
             await self.device.refresh()
         except (BleakError, TimeoutError) as err:
-            raise UpdateFailed(f"{self.model.sku} did not answer: {type(err).__name__}") from err
+            raise UpdateFailed(f"{self.model.sku} did not answer: {err or type(err).__name__}") from err
         identity = self.device.identity
         if missing := identity.missing:
             raise UpdateFailed(f"{self.model.sku} did not report its {' and '.join(missing)} version")

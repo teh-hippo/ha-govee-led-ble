@@ -116,9 +116,9 @@ quoting the model, product type and protocol ID.
    shows why. Identity traffic itself (handshake and identity queries) is always allowed. Identity is not stored
    across restarts (decided 2026-12-04: wait for HA readiness, never jump the gun).
 4. Identity belongs to the lamp, not the connection (decided 2026-12-04, after hardware showed the cost). A
-   disconnect never clears it and commands never wait for it again. Every poll reads it, so a firmware update is seen
-   within one poll; if the new identity changes what the rules give, the entry reloads, as HA does when a device's
-   capabilities change.
+   disconnect never clears it and commands never wait for it again. Every new connection reads it: a firmware update
+   reboots the lamp, which ends the link. If the new identity changes what the rules give, the entry reloads, as HA
+   does when a device's capabilities change.
 
 Diagnostics and the setup retry message name the missing value and its source. The protocol
 ID is checked again on every connection. An advertisement without a protocol ID (broadcast version 0, or no magic) is
@@ -274,11 +274,10 @@ Not tested: Kaitai output itself, HA internals, one test per device, one test pe
   old bug. At the audit gate, `govee-audit` checks each model against the evidence. After that, the baseline is deleted
   and the owner evidence replays (§7) stay as the permanent guard.
 - **Proxy slots under hold:** setup should warn and diagnostics should show slot use.
-- **Keep-alive while held:** a protocol need. The H617A ends a quiet link after about 11 s (it reports "remote user
-  terminated"; Cupboard Skirt, 2026-12-04), so a held link sends the power query after `Pacing.keep_alive` seconds
-  of quiet. Its reply is ordinary state.
-- **Polling while held:** the keep-alive already reads power; the 30 s poll still runs. In release mode, poll only
-  when needed (`ActiveBluetoothDataUpdateCoordinator` style), not every 30 s.
+- **Polling (decided 2026-12-05, Cupboard Skirt):** one mechanism, HA's coordinator poll. The H617A never reports a
+  change made outside HA (button, remote, app), so the poll is how HA sees one; it also ends a link 10.0 s after our
+  last frame ("remote user terminated", 12 of 12 samples). A held link is polled every `Pacing.hold_poll` seconds
+  (7), which keeps it busy; release mode polls every 30 s, connecting each time. No separate keep-alive.
 - **Evidence marker:** done. `speculative/` stopped meaning anything (196 of 221 schemas, mostly Supported); the
   directory is gone from the rebuild and evidence is per model (`experimental`, `confirmation_issue`).
 - **Model inference from title and advertised-model auto-switch** (contract §1.5) are kept for compatibility, but

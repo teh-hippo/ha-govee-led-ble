@@ -85,17 +85,18 @@ class Commands:
         return owned
 
     async def refresh(self) -> None:
-        """The routine poll: identity is read every time, so a firmware change shows within one poll."""
-        async with self._lock, self.link.session():
-            reads = self.model.status.reads
-            await self.read([Query(read) for read in (Read.FIRMWARE, Read.HARDWARE) if read in reads])
-            await self.recover()
+        """The routine poll. A new connection also reads identity: a firmware update reboots the lamp, which ends
+        the link."""
+        async with self._lock, self.link.session() as new:
+            await self.recover(identity=new)
         self.state.settle()
 
-    async def recover(self) -> None:
-        """Re-query state. Nothing is inferred."""
+    async def recover(self, *, identity: bool) -> None:
+        """Re-query state, and identity when asked. Nothing is inferred."""
         reads = self.model.status.reads
-        state = [Query(read) for read in (Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE) if read in reads]
+        wanted = [Read.FIRMWARE, Read.HARDWARE] if identity else []
+        wanted += [Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE]
+        state = [Query(read) for read in wanted if read in reads]
         if Read.SEGMENTS in reads:
             state += [Query(Read.SEGMENTS, group) for group in self._groups(range(1, self.model.commands.segments + 1))]
         await self.read(state)
@@ -123,7 +124,7 @@ class Commands:
                 if not self.link.connected:
                     return  # the next session is new and recovers then
                 async with self.link.session():
-                    await self.recover()
+                    await self.recover(identity=True)  # the command opened this link
         except (BleakError, TimeoutError) as err:
             _LOGGER.debug("%s: state recovery failed: %s", self.link.address, err)
 

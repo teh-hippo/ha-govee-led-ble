@@ -17,7 +17,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from tests.fake_lamp import ADDRESS, Lamp
 
-FAST = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1, keep_alive=0.1))
+FAST = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1))
 
 
 @pytest.fixture
@@ -46,26 +46,6 @@ async def test_identity_and_baseline_survive_a_lost_link(hass, device, lamp) -> 
     before = len(lamp.written)
     await device.submit(Power(True))
     assert lamp.written[before][:2] == b"\x33\x01"  # no identity reads ahead of the command
-
-
-async def test_a_held_link_is_kept_alive(device, lamp) -> None:
-    device.link.hold = True
-    await device.refresh()
-    before = queries(lamp, 0x01)
-
-    await asyncio.sleep(0.35)
-
-    assert queries(lamp, 0x01) >= before + 2  # the power query breaks every quiet spell
-    assert device.link.connected
-
-
-async def test_a_released_link_is_not_kept_alive(device, lamp) -> None:
-    await device.refresh()
-    before = queries(lamp, 0x01)
-
-    await asyncio.sleep(0.35)
-
-    assert queries(lamp, 0x01) == before
 
 
 async def test_nothing_is_sent_without_identity(device, lamp) -> None:
@@ -207,19 +187,21 @@ async def test_a_reconnect_sends_the_command_first(hass, device, lamp) -> None:
     assert "aaa5" not in sent  # the call returned before state recovery finished
     await hass.async_block_till_done()
     sent = [data[:2].hex() for data in lamp.written[before:]]
-    assert "aa06" not in sent and "aa07" not in sent
-    assert "aaa5" in sent  # state recovery follows the command
+    assert sent.index("3301") < sent.index("aa06") < sent.index("aaa5")  # recovery reads identity and state after
     assert device.identity.missing == []
 
 
-async def test_the_poll_rereads_identity(device, lamp) -> None:
+async def test_only_a_new_connection_reads_identity(device, lamp) -> None:
     await device.refresh()
-    before = len(lamp.written)
+    assert queries(lamp, 0x06) == 1
+    device.link.hold = True
 
+    await device.refresh()  # the link is still open
+    assert queries(lamp, 0x06) == 1
+
+    await device.release()
     await device.refresh()
-
-    sent = [data[:2].hex() for data in lamp.written[before:]]
-    assert sent[:2] == ["aa06", "aa07"]
+    assert queries(lamp, 0x06) == 2
 
 
 async def test_recovery_waits_for_the_rest_of_the_call(hass, device, lamp) -> None:

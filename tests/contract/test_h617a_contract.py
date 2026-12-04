@@ -188,7 +188,8 @@ async def test_a_firmware_change_sets_the_lamp_up_again(hass, setup_entry, lamp)
     entry = await setup_entry()
     assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN["modern/default/plain"]["effect_list"]
 
-    lamp.versions[0x06] = b"1.05.00"
+    lamp.versions[0x06] = b"1.05.00"  # an update reboots the lamp, which ends the link
+    lamp.clients[-1].lost(lamp.clients[-1])
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
 
@@ -205,6 +206,13 @@ async def test_a_lost_link_keeps_the_effect_list(hass, setup_entry, lamp) -> Non
     await hass.async_block_till_done()
 
     assert hass.states.get(ENTITY).attributes["effect_list"] == listed
+
+
+@pytest.mark.parametrize(("mode", "seconds"), [("release", 30), ("hold", MODEL.pacing.hold_poll)])
+async def test_the_poll_follows_the_connection_mode(hass, setup_entry, lamp, mode, seconds) -> None:
+    entry = await setup_entry(options={"register_effect_studio": True, "connection_mode": mode})
+
+    assert entry.runtime_data.update_interval.total_seconds() == seconds
 
 
 async def test_a_held_link_reconnects_when_the_lamp_ends_it(hass, setup_entry, lamp) -> None:
