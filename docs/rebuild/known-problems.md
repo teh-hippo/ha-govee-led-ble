@@ -22,14 +22,13 @@ Remove an entry when it is fixed; do not mark it done.
 
 ## Models
 
-- **Variants have catch-alls:** `vocab.Model.revisions` is documented as "first match wins; the last is a catch-all".
+- **Revisions have catch-alls:** `vocab.Model.revisions` is documented as "first match wins; the last is a catch-all".
   H617A's `legacy` takes any known identity not matched above, and `pending` sends commands before the identity is
-  known. Every identity must land in exactly one variant, or nothing is sent. The names `modern`, `hw102`, `legacy`
-  and `pending` are judgements carried over from master; name things by what they are.
-- **`Revision` is to be renamed `Variant`.**
+  known. The names `modern`, `hw102`, `legacy` and `pending` are judgements carried over from master. Replaced by
+  identity and rules (architecture §3.1).
 - **The older H617A scene conversion is in shared code behind a flag** (`if geometry.v0` in
   `protocol/writers/effect_bodies.py`). Formats should be named inputs; conversions should be named after the format.
-- **The protocol ID is read from advertisements but nothing uses it yet**; it becomes an input to variant choice.
+- **The protocol ID is read from advertisements but nothing uses it yet**; it becomes a rule input (architecture §3.1).
 
 ## Layers
 

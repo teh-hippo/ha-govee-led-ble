@@ -80,12 +80,13 @@ each model brings its own over when it migrates, after a critical review of name
 |---|---|
 | Model | A product, named by its SKU. One folder per SKU; no assumed overlap between SKUs. |
 | Product type | The vendor's catalogue number for a product (H617A 73, H618A 74, H6199 24). Several SKUs can share one. Docs only: nothing reads it from the lamp. |
-| Protocol ID | Two numbers the lamp broadcasts, written `10/1`: the **protocol type** (the command-language generation) and the **protocol code** (a smaller revision within it). Always compared whole. |
-| Supported protocol IDs | The exact list a model accepts, matching the reference behaviour. |
-| Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. Third: board revision. |
+| Protocol ID | Two numbers the lamp reports, written `10/1`: the **protocol type** and the **protocol code**. Their separate meanings are not established, so they are always compared whole. |
+| Supported protocol IDs | The exact list a model accepts. The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. A model may list **none** explicitly, for lamps that never report one (see sources below). |
+| Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. The third number's meaning is unproven. |
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
 | Wi-Fi hardware / firmware version | Two extra versions reported by models with Wi-Fi (H6199, queries `0x20` and `0x21`). |
-| Identity | Everything the lamp reports about itself: protocol ID, firmware, hardware and any extra versions the model uses. A model may also take values the user configured, and the advertisement's encryption flag, where a model needs them. |
+| Identity | Everything known about the lamp: protocol ID, firmware, hardware, any extra versions, and where the model needs them the Bluetooth name, the advertisement's encryption flag, the encryption handshake result and values the user configured. |
+| Identity source | Where a model gets each identity value: advertisement, query, handshake, marker reply, Bluetooth name or configuration. Declared per model, never assumed. |
 | Rule | A model setting that depends on identity, written as data. |
 
 Retired: **revision**, **partition**, **variant**, **pact**, **goods type**, and the group names `modern`, `hw102`,
@@ -93,25 +94,32 @@ Retired: **revision**, **partition**, **variant**, **pact**, **goods type**, and
 
 **One path for every model:**
 
-1. Learn the identity. The protocol ID comes from advertisements, because HA always listens. Firmware, hardware and any
-   extra versions are queried on the first connection. Asking the lamp for its protocol ID is a fallback for when no
-   advertisement has carried it yet.
-2. Check it. The protocol ID must be on the model's list, and every identity value the model's rules use must be known.
-3. Only then send. Otherwise nothing is sent, and the reason is logged and shown in diagnostics.
+1. Learn the identity from the sources the model declares. The protocol ID normally comes from advertisements, because
+   HA always listens; a model whose lamp also answers a protocol ID query declares it, and only then is the query a
+   fallback. Firmware, hardware and extra versions are queried on connection, after any encryption handshake.
+2. Check it. The protocol ID must be on the model's list. Two different protocol IDs at once, or a query that
+   disagrees with the advertisement, is a conflict: refuse and log it.
+3. Send a command only when every identity value **its own rules** use is known. A command whose rules use no
+   version waits for nothing but a supported protocol ID; a failed Wi-Fi version query blocks only the features that
+   need it. Identity traffic itself (handshake and identity queries) is always allowed.
 
-The protocol ID is checked again on every connection, because a firmware update can change it.
-An advertisement without a protocol ID (broadcast version 0, or no magic) is ignored, never treated as a value.
+Until then the entity shows the lamp as not ready, and diagnostics name the missing value and its source. The protocol
+ID is checked again on every connection. An advertisement without a protocol ID (broadcast version 0, or no magic) is
+ignored, never treated as a value. Only `x.yy.zz` versions parse; anything else leaves that value unknown.
 
 **Rules are data, not code.** Any model setting may vary with identity: how the lamp speaks (a status layout, a write
-format) as well as which features it has. A rule states its condition and its two outcomes, mirroring the reference
-behaviour, for example "segment read-back: three per page with brightness when firmware is at least 1.06.00 and
-hardware at least 1.00.02, otherwise colours only". The conditions a rule may use are:
+format) as well as which features it has. A rule is an ordered list of cases, each a condition and an outcome, ending
+in a written "otherwise". One rule may set several settings together. For example, H618A segment read-back has three
+cases: protocol 3/1 on hardware 3.00.00 or later gets complete read-back four per page; firmware 1.06.00 or later with
+hardware 1.00.02 or later gets three per page; otherwise colours only. Each rule names the reference behaviour it
+mirrors, because the reference sometimes has several different checks for one feature. The conditions a rule may use
+are:
 
 - protocol ID is one of a list;
 - firmware, hardware or a Wi-Fi version is at least a value;
 - a version is exactly one of a list;
 - chip family or chip model is, or is not, one of a list;
-- a configured value or the encryption flag.
+- the Bluetooth name, the encryption flag or handshake result, or a configured value.
 
 Conditions inside one alternative must all hold. A rule may list alternatives, and any one passing is enough.
 Versions compare part by part as numbers, the way the reference behaviour compares them, including across chip
@@ -122,12 +130,12 @@ This replaces master's 31 revision-policy modules, the `-legacy`/`-pact3` gramma
 `PACT_WIRE_ROUTE_MODELS` and most of `protocol_transforms.py`. Pacing is a setting like any other, so a rule can vary it.
 
 **No catch-alls.** A rule's "otherwise" is a written outcome for one setting, never a fallback for unknown lamps:
-unknown lamps never get this far, because step 2 stops them. There is no "not known yet" state either, because
-identity is complete before anything is sent.
+unknown lamps never get this far, because step 2 stops them. `models/check.py` proves that every identity in the
+model's tests and evidence reaches exactly one case of every rule.
 
 **Deliberate deviations are labelled.** Where a real lamp contradicts the reference behaviour, the rule says so and
 points to the evidence. Example: an H618A on protocol 3/1 with hardware 3.08.01 and firmware 1.00.11 gives complete
-read-back although its firmware number is below the threshold. Copying a reference quirk is also a recorded decision,
+read-back although its firmware number is below the threshold (kept as master had it: hardware 3.00.00 or later). Copying a reference quirk is also a recorded decision,
 not an accident.
 
 **Names say what a thing is**: "scene format 1", "full scene layer options", never "modern" or "legacy".
@@ -142,8 +150,9 @@ code.
 | Model | Supported protocol IDs | Rules |
 |---|---|---|
 | H617A | 10/1 | Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. Full scene layer options: firmware ≥ 1.06.00 and hardware ≥ 1.00.03. |
-| H618A | 2/1, 3/1 (spoken the same way) | Segment read-back layout, scene format 1 and full scene layer options: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. Deviation: protocol 3/1 on chip family 3 gets complete read-back, four per page. |
-| H6199 | 1/1, 2/1, 3/1, 4/1 | Command language: 1/1 differs from the rest. Uploaded scenes and sound effects: protocol 3/1 or 4/1, or firmware ≥ 1.06.01 on chip family 1, or firmware ≥ 1.07.02 on chip family 3 except chip model 04. White balance needs the Wi-Fi versions. |
+| H618A | 2/1, 3/1 (spoken the same way) | Segment read-back: the three cases above. Scene format 1 and full scene layer options: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. |
+| H6199 | 1/1, 2/1, 3/1, 4/1 | Command language: 1/1 differs from the rest. Several features each mirror their own reference check (uploaded scenes, sound effects, AI effects), using protocol ID, chip family and chip model, firmware, and for white balance the Wi-Fi versions. |
+| Original controllers (H6138, H6139, H6159, H6181, H6182) | none, beside their listed IDs | Bluetooth name prefix, exact firmware and hardware, sometimes the handshake's plaintext marker. |
 
 **Product type** stays a documentation hint about which SKUs may behave alike. It is never a rule input.
 
@@ -155,14 +164,17 @@ code.
 | `models/h617a/__init__.py` | Four groups: `modern`, `hw102`, `legacy`, `pending` | Protocol IDs `{10/1}` and two rules: scene format 1, full scene layer options |
 | `models/firmware_version.py` | Firmware parsing only | `models/versions.py`: one parser for every version, plus chip family and chip model |
 | `models/check.py` | Checks revisions | Checks protocol IDs, rule conditions and the Studio decision |
-| `runtime/identity.py` | Protocol IDs collected but unused; fw/hw; picks a revision | Holds the identity, says whether it is complete and supported, resolves rules |
-| `runtime/commands.py` | Sends with `pending` behaviour before identity | Refuses to send until identity is complete and supported, with a logged reason |
+| `runtime/identity.py`, `runtime/device.py` | Protocol IDs collected as a set but unused; fw/hw; picks a revision; reset on unplanned disconnect | Holds the identity and its sources, detects conflicts, says which values are known, resolves rules |
+| `runtime/commands.py` | Sends with `pending` behaviour before identity | Sends a command once the values its rules use are known; identity traffic always allowed |
+| `protocol/blocks/advertisement.ksy` | No encryption flag | Exposes the encryption flag (bit 6 of the first byte) |
+| `studio/__init__.py` | Passes fw/hw to Studio | Passes the resolved rule outcomes |
 | `runtime/intents.py`, `effect_names.py`, `studio/websocket.py` | Read `scenes.command_versions` through the revision | Read the resolved rule outcome |
 | `protocol/writers/effect_bodies.py` | `if geometry.v0` in shared code | A named conversion the model's rule switches on |
 | `coordinator.py`, `__init__.py`, `light.py` | Effect lists and unique IDs over every revision | The same model-wide union, taken over rule outcomes |
 | `diagnostics.py` | Revision name | Identity, whether it is supported, and every rule outcome |
 | `config_flow.py` | Accepts any discovered H617A | Decision needed: refuse discovery of an unsupported protocol ID, or set up and show why it is idle |
-| `tools/rebuild_baseline/`, `tests/models/test_h617a_baseline.py` | Master contexts with no protocol ID, plus 2/1 and 3/1 contexts that H617A does not support | Contexts on 10/1, plus cases proving that an unsupported or missing protocol ID sends nothing |
+| `tools/rebuild_baseline/`, `tests/models/test_h617a_baseline.py` | Master contexts with no protocol ID, plus 2/1 and 3/1 contexts that H617A does not support | Contexts on 10/1, plus cases proving that an unsupported, missing or conflicting protocol ID sends nothing |
+| `tests/runtime/test_device.py`, `tests/contract/test_h617a_contract.py`, `tests/models/test_models.py`, `tests/e2e/test_light.py` | Assert controls work while identity is pending, and use the `pending` group | Assert the one path above |
 
 ## 4. Runtime: what replaces the coordinator
 
