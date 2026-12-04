@@ -4,36 +4,28 @@ Status: **provisional**. Nothing here is locked until H617A, H618A and H6199 pas
 Inputs: [compatibility contract](compatibility-contract.md), [issue acceptance cases](issue-acceptance-cases.md),
 [survey](survey.md). Where this document and the contract disagree, the contract wins.
 
-## 1. Core values (maintainer, 2026-12-05)
+## 1. Principles (maintainer)
 
-Every change is checked against these. A change that breaks one is wrong, however well it works.
+Every change is checked against these. They are not exhaustive: anything that works against their intent is wrong too.
 
-1. **Consistent terms.** One word per idea, as the terms in §3.1 define them (model, protocol ID, identity, rule,
-   firmware, hardware). Retired words (revision, partition, variant as an identity, pact, goods type, profile, grammar,
-   modern/legacy/pending) never come back, in code, tests, docs or agent instructions.
-2. **Structure.** Files sit where the layers in §2 say, named for what they hold; a model's folder and files are named
-   for its model.
-3. **Tight agent instructions.** Agent instructions and skills are short, accurate and current, and keep the project's
-   goals clear. Stale guidance is a bug.
-4. **Tests are not band-aids.** Tests are as concise as the code. They test the core components at their boundaries
-   (the fake lamp, HA services), not each model separately and not private internals.
-5. **HA first.** Where HA provides a capability, we use it. We never build our own version of something HA has.
-6. **HA aligned.** We lean into HA's patterns (readiness, coordinators, registries, Bluetooth helpers) rather than
-   working around them.
-
-## Principles (from the maintainer interview)
-
-1. HA does everything it can: Bluetooth stack and proxies, entities, state, restore, Kelvin maths, storage migration.
-   We only teach HA how to talk to Govee devices.
+1. HA does everything it can: Bluetooth stack and proxies, entities, state, restore, readiness, polling, Kelvin maths,
+   storage migration. We use its patterns rather than working around them, and never build our own version of
+   something HA has. We only teach HA how to talk to Govee devices.
 2. Kaitai is the protocol source of truth: one schema per SKU, built from shared blocks with neutral names.
 3. A model is data. Its mapping file grants capabilities; importing a block grants nothing.
 4. Common code first. Model-specific Python is a last resort, lives inside `models/<sku>/`, and is reviewed as a smell.
 5. State is optimistic but marked unconfirmed until the evidence the mapping declares for that capability confirms it
-   (§4). Nothing is ever confirmed by a timer. Write pacing that the hardware needs (`packet_write_delay`, reply pacing,
-   paced uploads) is a protocol fact and stays, declared on the model (§3.1).
-6. Release stays the default connection mode for now (maintainer, 2026-12-03); switching the default to hold is a later,
-   separate change. The option is offered on every model.
-7. Users see no change: config entries, unique_ids, effect names, storage and the Studio panel path all carry over (contract).
+   (§4). Nothing is ever confirmed by a timer. Pacing the hardware needs (`Pacing` on the model) is a protocol fact.
+6. One word per idea, as §3.1 defines them. Retired words (revision, partition, variant as an identity, pact, goods
+   type, profile, grammar, modern/legacy/pending) do not come back in code, tests, docs or agent instructions.
+7. Files sit where the layers in §2 say, named for what they hold; a model's folder and files are named for its model.
+8. Tests are as concise as the code and test the core components at their boundaries (the fake lamp, HA services):
+   not each model separately, not private internals, and never a patch over a fix that belongs elsewhere.
+9. Agent instructions and skills are short, accurate and current. Stale guidance is a bug.
+10. Release stays the default connection mode for now (2026-12-03); switching the default to hold is a later,
+    separate change. The option is offered on every model.
+11. Users see no change: config entries, unique_ids, effect names, storage and the Studio panel path all carry over
+    (contract).
 
 ## 2. Layers
 
