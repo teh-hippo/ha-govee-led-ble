@@ -8,7 +8,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
 from custom_components.ha_govee_led_ble.const import CONFIG_ENTRY_VERSION, DOMAIN
-from tests.fake_lamp import ADDRESS, NAME, FakeClient, Lamp
+from tests.fake_lamp import ADDRESS, H617A, FakeClient, Lamp
 from tests.pytest_lock import acquire_checkout_lock
 
 _CHECKOUT_LOCK_KEY = "govee_checkout_lock"
@@ -43,10 +43,13 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 
 
 @pytest.fixture
-def lamp(hass, enable_bluetooth):
-    """A fake H617A in range of HA's Bluetooth; every BLE connection reaches it."""
-    inject_bluetooth_service_info(hass, BluetoothServiceInfo(NAME, ADDRESS, -60, {}, {}, [], "local"))
-    lamp = Lamp()
+def lamp(hass, enable_bluetooth, request):
+    """A fake lamp in range of HA's Bluetooth, an H617A unless parametrised with what it `Speaks`; every BLE
+    connection reaches it."""
+    speaks = getattr(request, "param", H617A)
+    info = BluetoothServiceInfo(speaks.name, ADDRESS, -60, speaks.advertised, {}, [], "local")
+    inject_bluetooth_service_info(hass, info)
+    lamp = Lamp(speaks)
     FakeClient.lamp = lamp
     with patch("custom_components.ha_govee_led_ble.runtime.ble_connection.BleakClientWithServiceCache", FakeClient):
         yield lamp

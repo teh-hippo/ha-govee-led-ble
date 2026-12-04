@@ -1,12 +1,18 @@
-"""A fake H617A at the BLE boundary: acknowledges writes and answers queries from its own state."""
+"""A fake lamp at the BLE boundary: acknowledges writes and answers queries from its own state.
+
+What the lamp is (its model, versions, advertisement and segment page layout) is given as facts about the lamp, never
+taken from the integration's rules: a query in a layout the lamp does not speak goes unanswered, as on hardware.
+"""
 
 import asyncio
+from dataclasses import dataclass, field
 from functools import reduce
-from typing import Any
+from typing import Any, Literal
 
 from pytest_homeassistant.components.bluetooth import MockBleakClient
 
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
+from custom_components.ha_govee_led_ble.models.vocab import Model
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import (
     A3_FINAL_INDEX,
@@ -22,9 +28,9 @@ from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 NAME = "ihoment_H617A_EEFF"
 WHITE = (255, 255, 255)
-SEGMENTS, GROUP_SIZE = MODEL.commands.segments, MODEL.status.segment_group_size
+SEGMENTS = MODEL.commands.segments
 Domain = Query.Domain
-_WRITE = schema_root(MODEL.schema).Write
+HARDWARE_PREFIX = b"\x03"  # standard_status.ksy hardware_version_body
 _MODE_SUBS = {Cmd.MultiSub.scene, Cmd.MultiSub.music, Cmd.MultiSub.diy}
 _MODE_ECHO = slice(2, 5)  # a mode command's sub-command and code, which the mode reply carries back
 
@@ -34,14 +40,32 @@ def frame(*parts: int | bytes) -> bytes:
     return body + bytes([reduce(lambda a, b: a ^ b, body)])
 
 
+@dataclass(frozen=True)
+class Speaks:
+    """What a lamp is, as hardware shows it."""
+
+    model: Model
+    name: str
+    firmware: bytes
+    hardware: bytes  # as the reply carries it after HARDWARE_PREFIX
+    pages: Literal["segments", "colour_segments"]  # the segment query it answers
+    group_size: int  # records per page
+    advertised: dict[int, bytes] = field(default_factory=dict)  # manufacturer data, keyed as HA keys it
+
+
+H617A = Speaks(MODEL, NAME, b"1.06.10", b"1.00.05", "segments", 3)
+
+
 class Lamp:
     """Scriptable faults: delayed or dropped replies, ignored writes and failing GATT calls."""
 
-    def __init__(self) -> None:
+    def __init__(self, speaks: Speaks = H617A) -> None:
+        self.speaks = speaks
+        self._write = schema_root(speaks.model.schema).Write
         self.power, self.brightness, self.kelvin = False, 100, 0
         self.mode: bytes | None = None  # colour-mode reply body for scene or music; None while static
-        self.segments: list[tuple[int, tuple[int, ...]]] = [(100, WHITE)] * SEGMENTS
-        self.versions = {Domain.firmware: b"1.06.10", Domain.hardware: b"\x031.00.05"}
+        self.segments: list[tuple[int, tuple[int, ...]]] = [(100, WHITE)] * speaks.model.commands.segments
+        self.versions = {Domain.firmware: speaks.firmware, Domain.hardware: HARDWARE_PREFIX + speaks.hardware}
         self.delay: dict[int, float] = {}  # query domain -> reply delay
         self.drop: dict[int, int] = {}  # query domain -> replies to drop
         self.ignore_writes = False  # acknowledge, update only the colour-mode echo
@@ -52,7 +76,7 @@ class Lamp:
 
     def handle(self, client: FakeClient, data: bytes) -> None:
         self.written.append(data)
-        write = parse(_WRITE, data)
+        write = parse(self._write, data)
         if write.header == A3_PREFIX:
             if write.body.index == 0:
                 self._upload = write.body.body.subtype
@@ -66,8 +90,8 @@ class Lamp:
         if self.drop.get(domain):
             self.drop[domain] -= 1
             return None
-        reply = self._reply(domain, getattr(write.body.body, "group", 0))
-        asyncio.get_running_loop().call_later(self.delay.get(domain, 0), client.notify, reply)
+        if (reply := self._reply(domain, getattr(write.body.body, "group", 0))) is not None:
+            asyncio.get_running_loop().call_later(self.delay.get(domain, 0), client.notify, reply)
         return None
 
     def _apply(self, command: Any, data: bytes) -> None:
@@ -86,7 +110,7 @@ class Lamp:
         elif static is not None:
             self.mode = None
             body = static.static_body
-            hit = [n for n in range(SEGMENTS) if body.mask.bits >> n & 1]
+            hit = [n for n in range(len(self.segments)) if body.mask.bits >> n & 1]
             if static.static_sub == Cmd.StaticSub.colour:
                 rgb = body.rgb_preview if self.kelvin else body.rgb_direct  # a Kelvin write stores its companion
                 for n in hit:
@@ -95,9 +119,14 @@ class Lamp:
                 for n in hit:
                     self.segments[n] = (body.percent, self.segments[n][1])
 
-    def _reply(self, domain: int, group: int) -> bytes:
-        if domain == Domain.segments:
-            page = self.segments[(group - 1) * GROUP_SIZE : group * GROUP_SIZE]
+    def _reply(self, domain: int, group: int) -> bytes | None:
+        if domain in (Domain.segments, Domain.colour_segments):
+            if domain != Domain[self.speaks.pages]:
+                return None  # a layout this lamp does not speak
+            size = self.speaks.group_size
+            page = self.segments[(group - 1) * size : group * size]
+            if domain == Domain.colour_segments:
+                return frame(QUERY_PREFIX, domain, group, b"".join(bytes(rgb) for _level, rgb in page))
             return frame(QUERY_PREFIX, domain, group, b"".join(bytes([level, *rgb]) for level, rgb in page))
         static_colour = bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour])
         values = {
