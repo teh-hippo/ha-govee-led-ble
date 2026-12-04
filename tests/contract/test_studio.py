@@ -20,6 +20,7 @@ from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import apply_rules
 from custom_components.ha_govee_led_ble.studio import get_studio
+from custom_components.ha_govee_led_ble.studio.contracts import LEGACY_CATALOGUE_SKU
 from tests.fake_lamp import ADDRESS, SEGMENTS
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -108,6 +109,8 @@ async def test_panel_device_fields_and_scene_list_match_the_previous_release(has
     catalogue = await _ws(hass, client, "custom/catalogue")
     models = catalogue["result"]["catalogue"]["models"]
     assert (set(models), models["H617A"]) == (set(MODELS), device["catalogue"])
+    legacy = models[LEGACY_CATALOGUE_SKU]  # the panel refuses a top level that is not this model's catalogue
+    assert {key: catalogue["result"]["catalogue"][key] for key in legacy} == legacy
     scenes = await _ws(hass, client, "scene/catalogue/list", config_entry_id=entry.entry_id)
     # Golden keys keep the previous release's labels: "modern" is the fake lamp's identity, "pending" scene format 0.
     assert scenes["result"]["catalogue"] == GOLDEN["scenes"]["modern"]

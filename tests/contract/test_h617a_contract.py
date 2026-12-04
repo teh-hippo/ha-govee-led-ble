@@ -1,13 +1,12 @@
 """Artefacts written by the previous release load unchanged, and H617A presents the same names.
 
 Config entries and registry rows below are built the way the previous release's config flow, migration
-and entity code wrote them. fixtures/h617a_effects.json was captured by running the previous release's
-effect-name projection for H617A (both scene formats, plain and prefixed names, and option combinations);
-fixtures/h617a_saved_effects.json ran it the same way over the fixture library of saved effects it holds.
+and entity code wrote them. Effect names for every model are checked in test_effect_names.py;
+fixtures/h617a_saved_effects.json ran the previous release's projection the same way over the library of saved
+effects it holds.
 """
 
 import json
-from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -28,37 +27,19 @@ from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effect_names import (
     entries,
     native_categories,
-    normalise,
-    resolve,
     saved_effects,
 )
 from custom_components.ha_govee_led_ble.effects.content import Item
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import apply_rules
 from tests.conftest import govee_entry
+from tests.contract.test_effect_names import golden, identity, matches_golden
 from tests.fake_lamp import ADDRESS, SEGMENTS, WHITE, Domain
 
-GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "h617a_effects.json").read_text(encoding="utf-8"))
+GOLDEN = golden("H617A")
 SAVED = json.loads((Path(__file__).parent / "fixtures" / "h617a_saved_effects.json").read_text(encoding="utf-8"))
 SAVED_OPTIONS = {"default": None, "categories_scenes": frozenset({"scenes"}), "categories_scenes_always": None}
-OPTIONS = {
-    "default": {},
-    "families_music_only": {"effect_families": ["music"]},
-    "categories_scenes": {"effect_categories": ["scenes"]},
-    "categories_empty": {"effect_categories": []},
-}
-# Golden keys keep the previous release's labels; each names the identity that now gives its list.
-IDENTITIES = {"modern": apply_rules(MODEL, "1.06.10", "1.00.05"), "pending": apply_rules(MODEL, "1.05.00", "1.00.05")}
 ENTITY = "light.govee_h617a"
 CATEGORIES = ["scenes", "effects", "multi_layered", "reactive", "advanced"]
-
-
-@pytest.mark.parametrize("key", sorted(GOLDEN))
-def test_effect_names_and_aliases_match_the_previous_release(key: str) -> None:
-    label, options, style = key.split("/")
-    model = IDENTITIES[label]
-    native = native_categories(MODEL, OPTIONS[options])
-    _matches_golden(entries(model, native, prefix=style == "prefix"), GOLDEN[key])
 
 
 @pytest.mark.parametrize("key", sorted(SAVED["effects"]))
@@ -68,26 +49,10 @@ def test_saved_effect_names_match_the_previous_release(key: str) -> None:
     native = frozenset({"scenes"}) if options.startswith("categories_scenes") else native_categories(MODEL, {})
     items = [replace(Item.new(raw["name"], raw["content"]), id=raw["id"]) for raw in SAVED["library"]]
     saved = saved_effects(items, SAVED_OPTIONS[options])
-    _matches_golden(
-        entries(IDENTITIES["modern"], native, prefix=style == "prefix", saved=saved),
+    matches_golden(
+        entries(identity("H617A", "modern"), native, prefix=style == "prefix", saved=saved),
         SAVED["effects"][key],
     )
-
-
-def _matches_golden(projected: tuple[Any, ...], golden: dict[str, Any]) -> None:
-    listed = ["off", *(entry.display_label for entry in projected)] if golden["effect_list"] else []
-    assert listed == golden["effect_list"]
-    assert {entry.display_label: sorted(entry.aliases) for entry in projected} == golden["aliases"]
-    labels = {normalise(label) for label in golden["aliases"]}
-    shared = Counter(alias for aliases in golden["aliases"].values() for alias in aliases)
-    for label, (source, value) in golden["values"].items():
-        for alias in golden["aliases"][label]:
-            if shared[alias] > 1 and alias not in labels:
-                with pytest.raises(ValueError, match="ambiguous"):
-                    resolve(projected, alias)
-                continue
-            chosen = resolve(projected, alias)
-            assert chosen is not None and (chosen.source, chosen.value) == (source, value), alias
 
 
 async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry) -> None:

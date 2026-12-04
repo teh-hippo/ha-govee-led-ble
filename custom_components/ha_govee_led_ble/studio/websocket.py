@@ -32,7 +32,7 @@ from ..effects.content import (
 from ..models.catalogue import SceneType, raw_catalogue, scenes
 from ..models.registry import MODELS
 from . import SavedNameError, SessionError, Studio, get_studio, loaded_entry, public_record, source
-from .contracts import EDITOR_API_VERSION
+from .contracts import EDITOR_API_VERSION, LEGACY_CATALOGUE_SKU
 from .store import ConflictError, LimitError, NotFoundError, StorageError
 
 CATALOGUE_SCHEMA_VERSION = 12
@@ -250,8 +250,8 @@ async def _custom_catalogue(
     studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> Any:
     models = _catalogues()
-    first = next(iter(models.values()))  # the reference catalogue the panel starts from
-    return {"catalogue": {"schema_version": CATALOGUE_SCHEMA_VERSION, **first, "models": models}}
+    legacy = models[LEGACY_CATALOGUE_SKU]
+    return {"catalogue": {"schema_version": CATALOGUE_SCHEMA_VERSION, **legacy, "models": models}}
 
 
 def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
