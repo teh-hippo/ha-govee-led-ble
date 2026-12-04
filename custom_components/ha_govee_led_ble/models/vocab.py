@@ -49,7 +49,7 @@ class Pacing:
     read: float = 2.0
     write_delay: float = 0.0
     idle_release: float = 3.0  # release mode: disconnect after this long unused
-    keep_alive: float = 5.0  # hold mode: longest quiet on the link; lamps end a quiet link (H617A after about 11 s)
+    keep_alive: float = 7.0  # hold mode: longest quiet on the link; the H617A ends a link 10 s after our last frame
 
 
 @dataclass(frozen=True)
