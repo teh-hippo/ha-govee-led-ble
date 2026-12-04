@@ -101,11 +101,13 @@ Retired: **revision**, **partition**, **variant**, **pact**, **goods type**, and
    fallback. Firmware, hardware and extra versions are queried on connection, after any encryption handshake.
 2. Check it. The protocol ID must be on the model's list. Two different protocol IDs at once, or a query that
    disagrees with the advertisement, is a conflict: refuse and log it.
-3. Send a command only when every identity value **its own rules** use is known. A command whose rules use no
-   version waits for nothing but a supported protocol ID; a failed Wi-Fi version query blocks only the features that
-   need it. Identity traffic itself (handshake and identity queries) is always allowed.
+3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh reads the whole identity and
+   every status value the model declares, and if anything is missing it raises "not ready", so HA retries setup and
+   shows why. After a reconnect the same reads complete before any command. Identity traffic itself (handshake and
+   identity queries) is always allowed. Identity is not stored across restarts (decided 2026-12-04: wait for HA
+   readiness, never jump the gun).
 
-Until then the entity shows the lamp as not ready, and diagnostics name the missing value and its source. The protocol
+Diagnostics and the setup retry message name the missing value and its source. The protocol
 ID is checked again on every connection. An advertisement without a protocol ID (broadcast version 0, or no magic) is
 ignored, never treated as a value. Only `x.yy.zz` versions parse; anything else leaves that value unknown.
 
@@ -167,7 +169,7 @@ code.
 | `models/firmware_version.py` | Firmware parsing only | `models/versions.py`: one parser for every version, plus chip family and chip model |
 | `models/check.py` | Checks revisions | Checks protocol IDs, rule conditions and the Studio decision |
 | `runtime/identity.py`, `runtime/device.py` | Protocol IDs collected as a set but unused; fw/hw; picks a revision; reset on unplanned disconnect | Holds the identity and its sources, detects conflicts, says which values are known, resolves rules |
-| `runtime/commands.py` | Sends with `pending` behaviour before identity | Sends a command once the values its rules use are known; identity traffic always allowed |
+| `runtime/commands.py`, `coordinator.py` | Sends with `pending` behaviour; the first refresh succeeds without identity | The first refresh fails (HA "not ready") until identity and status are complete; commands follow the same reads after a reconnect |
 | `protocol/blocks/advertisement.ksy` | No encryption flag | Exposes the encryption flag (bit 6 of the first byte) |
 | `studio/__init__.py` | Passes fw/hw to Studio | Passes the resolved rule outcomes |
 | `runtime/intents.py`, `effect_names.py`, `studio/websocket.py` | Read `scenes.command_versions` through the revision | Read the resolved rule outcome |
