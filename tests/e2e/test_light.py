@@ -149,7 +149,7 @@ async def test_kelvin_survives_a_restart(hass, setup_entry, lamp) -> None:
 
 
 async def test_restore_from_the_previous_version(hass, setup_entry, lamp) -> None:
-    """A restore-cache row in the shape master saved keeps Kelvin when the readback shows its rendering."""
+    """A restore-cache row as the previous release saved it keeps Kelvin when the readback shows its rendering."""
     lamp.power = True
     lamp.segments = [(100, KelvinTable(2000, 9000)(2700)[1])] * 15
     attributes = {"color_mode": "color_temp", "color_temp_kelvin": 2700, "effect": "off", "brightness": 255}

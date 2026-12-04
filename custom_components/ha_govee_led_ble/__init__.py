@@ -63,11 +63,11 @@ def _addr(entry: ConfigEntry) -> str:
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_register_services(hass)
-    studio = await async_setup_studio(hass)
-    if studio is not None:
+    loaded = await async_setup_studio(hass)
+    if loaded is not None:
         async_register_studio_websocket(hass)
         async_register_studio_services(hass)
-    await async_update_panel(hass, studio=studio is not None)
+    await async_update_panel(hass, studio=loaded is not None)
     return True
 
 
@@ -77,7 +77,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         options.pop("experimental", None)  # an option from before version 2
     data = dict(entry.data)
     sku = resolve_model(data.get(CONF_MODEL))
-    if sku is None and isinstance(entry.title, str):
+    if sku is None:
         sku = next((candidate for candidate in MODELS if candidate in entry.title.upper()), None)
     if sku is not None:
         data[CONF_MODEL] = sku
@@ -128,9 +128,9 @@ def _load_model_files(model: Model) -> None:
     """Import and read the model's files here, off the event loop; later uses hit the caches."""
     schema_root(model.schema)
     studio(model.schema)
-    for variant in outcomes(model):
-        if variant.scenes is not None:
-            scenes(variant.scenes.catalogue)
+    for outcome in outcomes(model):
+        if outcome.scenes is not None:
+            scenes(outcome.scenes.catalogue)
 
 
 def _link_studio(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -139,8 +139,8 @@ def _link_studio(hass: HomeAssistant, entry: ConfigEntry) -> None:
     registry = dr.async_get(hass)
     device = registry.async_get_device_by_identifier((DOMAIN, entry.unique_id), entry.entry_id)
     if device is not None:
-        studio = entry.options.get(CONF_REGISTER_EFFECT_STUDIO, True) and bool(entry.runtime_data.effect_categories)
-        registry.async_update_device(device.id, configuration_url=editor_url(entry.entry_id) if studio else None)
+        linked = entry.options.get(CONF_REGISTER_EFFECT_STUDIO, True) and bool(entry.runtime_data.effect_categories)
+        registry.async_update_device(device.id, configuration_url=editor_url(entry.entry_id) if linked else None)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> bool:

@@ -2,7 +2,7 @@
 
 Config entries and registry rows below are built the way the previous release's config flow, migration
 and entity code wrote them. fixtures/h617a_effects.json was captured by running the previous release's
-effect-name projection for H617A (both scene revisions, plain and prefixed names, and option variants);
+effect-name projection for H617A (both scene formats, plain and prefixed names, and option combinations);
 fixtures/h617a_saved_effects.json ran it the same way over the fixture library of saved effects it holds.
 """
 

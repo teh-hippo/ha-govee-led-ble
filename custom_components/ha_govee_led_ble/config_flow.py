@@ -130,8 +130,12 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
             return self._reconfigure_form(entry, {"base": "model_mismatch"})
         if model != entry.data.get(CONF_MODEL):
             entry_removed(self.hass, entry.entry_id)  # per-device Studio records belong to the old model
-        dropped = {CONF_EFFECT_CATEGORIES, CONF_EFFECT_FAMILIES, CONF_PREFIX_EFFECT_NAMES}
-        dropped.add(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS)
+        dropped = {
+            CONF_EFFECT_CATEGORIES,
+            CONF_EFFECT_FAMILIES,
+            CONF_PREFIX_EFFECT_NAMES,
+            CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS,
+        }
         return self.async_update_reload_and_abort(
             entry,
             title=f"Govee {model}",

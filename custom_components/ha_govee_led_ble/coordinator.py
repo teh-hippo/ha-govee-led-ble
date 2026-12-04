@@ -1,9 +1,7 @@
 """A thin coordinator: entities subscribe to it; replies push changes and a routine poll sees outside changes."""
 
 import logging
-from collections.abc import Mapping
 from datetime import timedelta
-from typing import Any
 
 from bleak.exc import BleakError
 from homeassistant.components import bluetooth
@@ -44,7 +42,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self.device.on_lost = self._lost
         self._resolved: Model | None = None  # what the rules gave at setup; a change reloads the entry
         self.device.link.hold = entry.options.get(CONF_CONNECTION_MODE) == CONNECTION_MODE_HOLD
-        options: Mapping[str, Any] = entry.options
+        options = entry.options
         self.effect_categories = categories_from_options(model, options)
         self._native = native_categories(model, options)
         self._prefix = options.get(CONF_PREFIX_EFFECT_NAMES) is True

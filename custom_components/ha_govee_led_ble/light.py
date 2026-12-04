@@ -21,6 +21,7 @@ from homeassistant.util.color import brightness_to_value
 
 from . import GoveeConfigEntry
 from .const import DOMAIN, EFFECT_OFF
+from .coordinator import GoveeCoordinator
 from .effect_names import Entry, normalise, resolve
 from .effects.content import EffectError
 from .entity import GoveeEntity
@@ -61,7 +62,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     _attr_name = None
     _attr_color_mode: ColorMode | None = None
 
-    def __init__(self, coordinator: Any) -> None:
+    def __init__(self, coordinator: GoveeCoordinator) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = self.addr
         model = coordinator.model
