@@ -95,6 +95,10 @@ def _settings(model: Model) -> list[str]:
         if len({m.slug for m in modes}) != len(modes) or len({m.code for m in modes}) != len(modes):
             errors.append("music mode slugs and codes must be unique")
 
+    # Entities and the reads that make a device ready are decided before identity, so no rule may change them.
+    fixed = {(m.caps, m.status.reads, m.status.retained_palette) for m in outcomes(model)}
+    if len(fixed) != 1:
+        errors.append("rules must not change capabilities, status reads or retained palette")
     if not model.studio_categories <= {"effects", "multi_layered", "advanced"}:
         errors.append("unknown Effect Studio category")
     facts = studio(model.folder)

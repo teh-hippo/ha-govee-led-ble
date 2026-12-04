@@ -82,14 +82,13 @@ MODEL = Model(
             "later, else colour only four per page. Deviation: protocol 3/1 on hardware 3.00.00 or later gives "
             "brightness and colour four per page (an H618A on 3/1, hardware 3.08.01, firmware 1.00.11)",
             cases=(
-                Case((When("1.06.00", "1.00.02"),), {"status": _THREE_PER_PAGE, "confirm": _CONFIRM}),
+                Case((When("1.06.00", "1.00.02"),), {"status": _THREE_PER_PAGE}),
                 Case(
                     (When(hardware_at_least="3.00.00", protocol_ids=frozenset({(3, 1)})),),
-                    {"status": _FOUR_PER_PAGE, "confirm": _CONFIRM},
+                    {"status": _FOUR_PER_PAGE},
                 ),
             ),
-            # Colour-only pages carry no brightness, so segment brightness trusts the ACK.
-            otherwise={"status": _COLOUR_ONLY, "confirm": {**_CONFIRM, Cap.SEGMENT_BRIGHTNESS: ACK}},
+            otherwise={"status": _COLOUR_ONLY},  # no brightness on these pages: segment brightness trusts the ACK
         ),
         Rule(
             "scene format 1 and full scene layer options: firmware at least 1.06.00 and hardware at least 1.00.02",

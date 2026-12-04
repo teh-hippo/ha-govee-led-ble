@@ -78,6 +78,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             await self.device.refresh()
         except (BleakError, TimeoutError) as err:
             raise UpdateFailed(f"{self.model.sku} did not answer: {err or type(err).__name__}") from err
+        except ProtocolConflictError as err:
+            raise UpdateFailed(f"{self.model.sku}: {err}") from err
         identity = self.device.identity
         if missing := identity.missing:
             raise UpdateFailed(f"{self.model.sku} has not reported its {' and '.join(missing)}")

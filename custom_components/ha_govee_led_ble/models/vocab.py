@@ -99,6 +99,10 @@ class Music:
 type ProtocolId = tuple[int, int]  # protocol type, protocol code; always compared whole
 
 
+class IdentityUnknownError(ValueError):
+    """A rule needs an identity value the lamp has not reported yet."""
+
+
 @dataclass(frozen=True)
 class Seen:
     """What the lamp reported: its versions, and its protocol ID once an advertisement has been seen."""
@@ -120,7 +124,7 @@ class When:
     def holds(self, seen: Seen) -> bool:
         if self.protocol_ids is not None:
             if not seen.advertised:
-                raise ValueError("protocol ID unknown")
+                raise IdentityUnknownError("protocol ID unknown")
             if seen.protocol_id not in self.protocol_ids:
                 return False
         firmware, hardware = seen.firmware, seen.hardware
@@ -129,7 +133,7 @@ class When:
             if least is None:
                 continue
             if value is None:
-                raise ValueError(f"{name} version unknown")
+                raise IdentityUnknownError(f"{name} version unknown")
             if value < parse(least):  # type: ignore[operator]  # check.py proves every bound parses
                 return False
         return True
@@ -166,6 +170,12 @@ class Model:
     pacing: Pacing = Pacing()
     experimental: bool = False
     confirmation_issue: int | None = None  # the model's support request, linked from setup and Studio
+
+    def evidence(self, cap: Cap) -> Evidence | None:
+        """What confirms a capability. Colour-only segment pages carry no brightness, so it trusts the ACK there."""
+        if cap is Cap.SEGMENT_BRIGHTNESS and self.status.segment_query == "colour_segments":
+            return ACK
+        return self.confirm.get(cap)
 
     @property
     def folder(self) -> str:

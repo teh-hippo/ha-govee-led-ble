@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 
 from ..models.versions import parse
-from ..models.vocab import Model, ProtocolId, Read, apply_rules, uses_protocol_id
+from ..models.vocab import IdentityUnknownError, Model, ProtocolId, Read, apply_rules, uses_protocol_id
 from ..protocol.advertisement import protocol_ids
 
 
@@ -18,16 +18,21 @@ class Identity:
         self.model = model
         self.firmware: str | None = None
         self.hardware: str | None = None
-        self.protocol_ids: frozenset[ProtocolId] = frozenset()  # what the latest advertisement carried
-        self.advertised = False  # an advertisement has been seen, so `protocol_ids` is known
+        self.protocol_ids: frozenset[ProtocolId] = frozenset()
+        self.advertised = False  # an advertisement with manufacturer data has been seen, so `protocol_ids` is known
+        self._resolved: tuple[tuple[object, ...], Model] | None = None  # the rules' outcome and what it was for
 
     def update(self, values: Mapping[str, str]) -> None:
         self.firmware = values.get("firmware", self.firmware)
         self.hardware = values.get("hardware", self.hardware)
 
     def advertisement(self, manufacturer_data: Mapping[int, bytes]) -> None:
-        """Older lamps advertise no protocol ID; an advertisement without one says so."""
-        self.protocol_ids, self.advertised = protocol_ids(manufacturer_data), True
+        """Older lamps advertise no protocol ID. Without manufacturer data nothing is known yet, and an advertisement
+        that lacks the protocol ID never forgets one already seen."""
+        if found := protocol_ids(manufacturer_data):
+            self.protocol_ids, self.advertised = found, True
+        elif manufacturer_data and not self.protocol_ids:
+            self.advertised = True
 
     @property
     def protocol_id(self) -> ProtocolId | None:
@@ -53,13 +58,18 @@ class Identity:
         """How to speak to the lamp now: the resolved model, or the declared one while identity is still being read."""
         try:
             return self.resolved
-        except ValueError:
+        except IdentityUnknownError:
             return self.model
 
     @property
     def resolved(self) -> Model:
-        """The model with its rules applied; ValueError while a value they need is unknown or conflicting."""
-        return apply_rules(self.model, self.firmware, self.hardware, self.protocol_id, advertised=self.advertised)
+        """The model with its rules applied. IdentityUnknownError while a value they need is unknown;
+        ProtocolConflictError while the lamp reports two protocol IDs."""
+        key = (self.firmware, self.hardware, self.protocol_ids, self.advertised)
+        if self._resolved is None or self._resolved[0] != key:
+            model = apply_rules(self.model, self.firmware, self.hardware, self.protocol_id, advertised=self.advertised)
+            self._resolved = (key, model)
+        return self._resolved[1]
 
 
 def _written(ids: frozenset[ProtocolId]) -> str:

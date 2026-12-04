@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant
 from ..models.vocab import Model
 from . import status
 from .commands import Commands
-from .identity import Identity
+from .identity import Identity, ProtocolConflictError
 from .intents import Intent
 from .link import Link
 from .state import DeviceState
@@ -35,7 +35,11 @@ class Device:
         await self.link.release()
 
     def _frame(self, frame: bytes) -> None:
-        if (event := status.decode(self.identity.current, frame)) is None:
+        try:
+            model = self.identity.current
+        except ProtocolConflictError:
+            return  # how the lamp speaks is unknown, so nothing it says is read
+        if (event := status.decode(model, frame)) is None:
             return
         if isinstance(event, Reply):
             self.identity.update(event.identity)

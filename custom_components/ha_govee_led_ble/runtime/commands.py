@@ -144,7 +144,7 @@ class Commands:
         if acknowledged:
             self.state.delivered(values)
         cap = intents.CAPS.get(type(intent))
-        evidence = m.confirm.get(cap) if cap is not None else None
+        evidence = m.evidence(cap) if cap is not None else None
         if evidence is None:
             return
         if evidence == ACK:
@@ -166,7 +166,7 @@ class Commands:
         """Send queries and return the fields their replies carried; missing replies are not an error."""
         if not queries:
             return {}
-        # Queries never depend on identity: they are what learns it.
+        # Queries use the identity read so far: the declared model reads identity itself.
         frames = [frame for query in queries for frame in intents.frames(self.identity.current, query)]
         fresh: dict[FieldKey, object] = {}
         for event in await self._send(frames, self.identity.current.pacing.read):

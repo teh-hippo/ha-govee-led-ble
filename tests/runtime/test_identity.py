@@ -22,8 +22,13 @@ BY_PROTOCOL = replace(
 )
 
 
+OLDER_LAMP = {0x8800: bytes.fromhex("ec000a01")}  # broadcast version 0 carries no protocol ID
+
+
 def _advertising(*ids: tuple[int, int]) -> dict[int, bytes]:
     """Manufacturer data as HA keys it: company 0x88vv (broadcast version vv), then magic, type u2be, code."""
+    if not ids:
+        return OLDER_LAMP
     return {0x8803 - n: bytes([0xEC, *protocol_type.to_bytes(2), code]) for n, (protocol_type, code) in enumerate(ids)}
 
 
@@ -72,3 +77,28 @@ def test_two_protocol_ids_at_once_refuse() -> None:
 def test_rules_need_firmware_and_hardware() -> None:
     with pytest.raises(ValueError, match="version unknown"):
         apply_rules(MODEL, "1.06.00", None)
+
+
+def test_an_advertisement_without_manufacturer_data_tells_nothing() -> None:
+    identity = _identified()
+    identity.advertisement({})
+
+    assert identity.missing == ["protocol ID (from its advertisement)"]
+    assert identity.current == BY_PROTOCOL  # identity is still being read with the declared model
+
+
+def test_a_known_protocol_id_is_not_forgotten() -> None:
+    identity = _identified()
+    identity.advertisement(_advertising(LISTED))
+    identity.advertisement(OLDER_LAMP)
+
+    assert identity.resolved.scenes == ON_LISTED
+
+
+def test_a_conflict_is_never_mistaken_for_unknown_identity() -> None:
+    identity = _identified()
+    identity.advertisement(_advertising(LISTED, UNLISTED))
+
+    with pytest.raises(ProtocolConflictError):
+        _ = identity.current
+

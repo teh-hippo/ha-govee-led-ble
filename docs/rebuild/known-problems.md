@@ -30,6 +30,8 @@ Remove an entry when it is fixed; do not mark it done.
   3.08.01, which master observed on a real lamp. The colour-only page (0xa2) and three per page are unobserved, and
   H618A's scene-mode reply is assumed to match the H617A's zero padding.
 - **No lamp yet tests a protocol ID query**: identity takes the protocol ID from advertisements only.
+- **The fake lamp speaks H617A only**: H618A's read-back layouts are covered by decode tests and the byte baseline,
+  not by an end-to-end run through recovery.
 
 ## Research
 
