@@ -32,7 +32,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
             "coordinator": {
                 "address": coordinator.address,
                 "model": coordinator.model.sku,
-                "revision": device.identity.revision.name,
+                "protocol_ids": sorted(device.identity.protocol_ids),
                 "firmware": device.identity.fw,
                 "hardware": device.identity.hw,
                 "connected": device.link.connected,

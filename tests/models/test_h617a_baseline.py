@@ -1,4 +1,4 @@
-"""H617A frames match the pre-rebuild byte baseline, declared and per revision.
+"""H617A frames match the pre-rebuild byte baseline for each firmware and hardware it recorded.
 
 effect.* entries compile the model's Studio template; the baseline recorded them with DIY code 0.
 """
@@ -12,7 +12,7 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.catalogue import studio
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Read, Revision, revision_for
+from custom_components.ha_govee_led_ble.models.vocab import Model, Read, apply_rules
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
     Colour,
@@ -33,7 +33,8 @@ INTENT_PREFIXES = ("power.", "brightness.", "rgb.", "color_temp.", "segment.", "
 _STUDIO = studio("h617a")
 assert _STUDIO is not None
 TEMPLATES = {template["id"]: template["content"] for template in _STUDIO["catalogue"]["templates"]}
-REVISIONS = {"unidentified": "pending", "fw1.5": "legacy", "fw1.6-hw1.0.2": "hw102", "fw1.6-hw1.0.3": "modern"}
+# The baseline's contexts with firmware and hardware known; its "unidentified" context no longer sends anything.
+IDENTITIES = ("fw1.5", "fw1.6-hw1.0.2", "fw1.6-hw1.0.3")
 
 RED, GREEN, BLUE = (255, 0, 0), (0, 255, 0), (0, 0, 255)
 SELECTION = {"first": (1,), "half": tuple(range(1, 8)), "all": tuple(range(1, 16))}
@@ -78,35 +79,33 @@ def intent(name: str) -> Intent:
     raise AssertionError(f"unmapped baseline intent {name}")
 
 
-def _expected(revision: str | None) -> dict[str, dict[str, Any]]:
+def _expected(label: str) -> dict[str, dict[str, Any]]:
     records = {k: v for k, v in BASELINE["declared"].items() if k.startswith(INTENT_PREFIXES)}
-    if revision is not None:
-        entry = BASELINE["revisions"][revision]
-        records.update({k: v for k, v in entry["changed"].items() if k.startswith(INTENT_PREFIXES)})
-        for name in entry["removed"]:
-            records.pop(name, None)
+    entry = BASELINE["revisions"][label]
+    records.update({k: v for k, v in entry["changed"].items() if k.startswith(INTENT_PREFIXES)})
+    for name in entry["removed"]:
+        records.pop(name, None)
     return records
 
 
-def _cases() -> list[tuple[str | None, str]]:
-    return [(rev, name) for rev in (None, *REVISIONS) for name in sorted(_expected(rev))]
-
-
-def _revision(label: str | None) -> Revision | None:
-    if label is None:
-        return None
+def _model(label: str) -> Model:
     context = BASELINE["revisions"][label]["context"]
-    revision = revision_for(MODEL, context["firmware"], context["hardware"])
-    assert revision.name == REVISIONS[label]
-    return revision
+    return apply_rules(MODEL, context["firmware"], context["hardware"])
 
 
-@pytest.mark.parametrize(("revision", "name"), _cases())
-def test_matches_baseline(revision: str | None, name: str) -> None:
-    record = _expected(revision)[name]
+@pytest.mark.parametrize(
+    ("label", "name"), [(label, name) for label in IDENTITIES for name in sorted(_expected(label))]
+)
+def test_matches_baseline(label: str, name: str) -> None:
+    record = _expected(label)[name]
     assert "wire" not in record and "admission" not in record
     if "error" in record:
         with pytest.raises(ValueError):
-            frames(MODEL, _revision(revision), intent(name))
+            frames(_model(label), intent(name))
         return
-    assert [frame.hex() for frame in frames(MODEL, _revision(revision), intent(name))] == record["frames"]
+    assert [frame.hex() for frame in frames(_model(label), intent(name))] == record["frames"]
+
+
+def test_rules_need_firmware_and_hardware() -> None:
+    with pytest.raises(ValueError, match="version unknown"):
+        apply_rules(MODEL, "1.06.00", None)

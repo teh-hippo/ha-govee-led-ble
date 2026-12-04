@@ -7,7 +7,7 @@ import pytest
 from bleak.exc import BleakError
 
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Pacing
+from custom_components.ha_govee_led_ble.models.vocab import Pacing, Read
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
@@ -32,24 +32,33 @@ def queries(lamp: Lamp, domain: int) -> int:
 
 
 @pytest.mark.parametrize(
-    ("delay", "drop", "after_connect", "after_command"),
+    ("delay", "drop", "after_connect"),
     [
-        pytest.param({}, {}, "modern", "modern", id="prompt"),
-        pytest.param({0x06: 0.3}, {}, "pending", "modern", id="late-firmware-after-hardware"),
-        pytest.param({}, {0x07: 1}, "pending", "modern", id="split-across-operations"),
-        pytest.param({}, {0x07: 99}, "pending", "pending", id="hardware-never-answers"),
+        pytest.param({}, {}, [], id="prompt"),
+        pytest.param({0x06: 0.3}, {}, [Read.FIRMWARE], id="late-firmware-after-hardware"),
+        pytest.param({}, {0x07: 1}, [Read.HARDWARE], id="split-across-operations"),
     ],
 )
-async def test_identity_is_never_fatal(device, lamp, delay, drop, after_connect, after_command) -> None:
+async def test_missing_identity_is_read_before_a_command(device, lamp, delay, drop, after_connect) -> None:
     lamp.delay, lamp.drop = delay, drop
     await device.refresh()
-    assert device.identity.revision.name == after_connect
+    assert device.identity.missing == after_connect
     assert device.state.field("power").observed is False  # state queries still ran
 
     await asyncio.sleep(0.3)
     await device.submit(Power(True))
-    assert device.identity.revision.name == after_command
-    assert device.state.field("power").confirmed  # controls work while identity is pending
+    assert device.identity.missing == []
+    assert device.state.field("power").confirmed
+
+
+async def test_nothing_is_sent_without_identity(device, lamp) -> None:
+    lamp.drop = {0x07: 99}  # hardware never answers
+    await device.refresh()
+    before = len(lamp.written)
+
+    with pytest.raises(ValueError, match="hardware version unknown"):
+        await device.submit(Power(True))
+    assert not any(data[:2] == bytes([0x33, 0x01]) for data in lamp.written[before:])
 
 
 @pytest.mark.parametrize(
@@ -198,7 +207,7 @@ async def test_a_planned_reconnect_sends_the_command_first(hass, device, lamp) -
     sent = [data[:2].hex() for data in lamp.written[before:]]
     assert "aa06" not in sent and "aa07" not in sent
     assert "aaa5" in sent  # state recovery follows the command
-    assert device.identity.revision.name != MODEL.revisions[-1].name
+    assert device.identity.missing == []
 
 
 async def test_the_poll_rereads_identity(device, lamp) -> None:

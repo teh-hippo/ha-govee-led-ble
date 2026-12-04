@@ -6,28 +6,31 @@ from ...protocol.converters import KelvinTable
 from ..vocab import (
     ACK,
     Cap,
-    Match,
+    Case,
     Model,
     Music,
     MusicMode,
     Read,
-    Revision,
+    Rule,
     SceneGeometry,
     Scenes,
     StandardCommands,
     StandardStatus,
+    When,
 )
 
-# Scenes need fitting to the strip's 15 ICs on every revision; older revisions also use the v0 layer format.
-_SCENES = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=15, v0=False))
-_V0_SCENES = replace(_SCENES, geometry=SceneGeometry(physical_ic_count=15, v0=True))
-_LEGACY_SCENES = replace(_V0_SCENES, command_versions=frozenset({0}))
+# Scenes are fitted to the strip's 15 ICs. Scene format 1 adds the version-1 catalogue scenes; lamps without full
+# scene layer options take the older layer format.
+_FULL_LAYER_OPTIONS = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=15, v0=False))
+_OLDER_LAYER_OPTIONS = replace(_FULL_LAYER_OPTIONS, geometry=SceneGeometry(physical_ic_count=15, v0=True))
+_FORMAT_0 = replace(_OLDER_LAYER_OPTIONS, command_versions=frozenset({0}))
 
 _PALETTE = "07ff0000ff7f00ffff0000ff000000ff00ffff8b00ff"
 
 MODEL = Model(
     sku="H617A",
     schema="h617a",
+    protocol_ids=frozenset({(10, 1)}),
     caps=frozenset(Cap),
     confirm={
         Cap.POWER: Read.POWER,
@@ -52,7 +55,6 @@ MODEL = Model(
         segment_group_size=3,
         retained_palette=True,
     ),
-    scenes=_SCENES,
     # Default companion bodies are observed presets, not values calculated from segments or IC counts.
     music=Music(
         modes=(
@@ -75,11 +77,16 @@ MODEL = Model(
             MusicMode("shiny", 0x31, bytes.fromhex("3105ff0000ff7f00ffff0000ff000000ff05640a0000000000000000000000")),
         )
     ),
-    revisions=(
-        Revision("modern", Match(fw=("1.06.00", None), hw=("1.00.03", None))),
-        Revision("hw102", Match(fw=("1.06.00", None), hw=("1.00.02", "1.00.03")), scenes=_V0_SCENES),
-        Revision("legacy", Match(identified=True), scenes=_LEGACY_SCENES),
-        Revision("pending", Match(), scenes=_LEGACY_SCENES),
+    rules=(
+        Rule(
+            "scene format 1: firmware at least 1.06.00 and hardware at least 1.00.02; "
+            "full scene layer options: firmware at least 1.06.00 and hardware at least 1.00.03",
+            cases=(
+                Case((When("1.06.00", "1.00.03"),), {"scenes": _FULL_LAYER_OPTIONS}),
+                Case((When("1.06.00", "1.00.02"),), {"scenes": _OLDER_LAYER_OPTIONS}),
+            ),
+            otherwise={"scenes": _FORMAT_0},
+        ),
     ),
     studio_categories=frozenset({"effects", "multi_layered", "advanced"}),
     confirmation_issue=443,

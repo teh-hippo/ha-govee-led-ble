@@ -34,7 +34,7 @@ from custom_components.ha_govee_led_ble.effect_names import (
 )
 from custom_components.ha_govee_led_ble.effects.content import Item
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import effective
+from custom_components.ha_govee_led_ble.models.vocab import apply_rules
 from tests.conftest import govee_entry
 from tests.fake_lamp import ADDRESS, WHITE
 
@@ -47,15 +47,16 @@ OPTIONS = {
     "categories_scenes": {"effect_categories": ["scenes"]},
     "categories_empty": {"effect_categories": []},
 }
-REVISIONS = {"modern": MODEL.revisions[0], "pending": MODEL.revisions[-1]}
+# Golden keys keep the previous release's labels; each names the identity that now gives its list.
+IDENTITIES = {"modern": apply_rules(MODEL, "1.06.10", "1.00.05"), "pending": apply_rules(MODEL, "1.05.00", "1.00.05")}
 ENTITY = "light.govee_h617a"
 CATEGORIES = ["scenes", "effects", "multi_layered", "reactive", "advanced"]
 
 
 @pytest.mark.parametrize("key", sorted(GOLDEN))
 def test_effect_names_and_aliases_match_the_previous_release(key: str) -> None:
-    revision, options, style = key.split("/")
-    model = effective(MODEL, REVISIONS[revision])
+    label, options, style = key.split("/")
+    model = IDENTITIES[label]
     native = native_categories(MODEL, OPTIONS[options])
     _matches_golden(entries(model, native, prefix=style == "prefix"), GOLDEN[key])
 
@@ -68,7 +69,7 @@ def test_saved_effect_names_match_the_previous_release(key: str) -> None:
     items = [replace(Item.new(raw["name"], raw["content"]), id=raw["id"]) for raw in SAVED["library"]]
     saved = saved_effects(items, SAVED_OPTIONS[options])
     _matches_golden(
-        entries(effective(MODEL, REVISIONS["modern"]), native, prefix=style == "prefix", saved=saved),
+        entries(IDENTITIES["modern"], native, prefix=style == "prefix", saved=saved),
         SAVED["effects"][key],
     )
 
@@ -167,8 +168,8 @@ async def test_light_offers_the_golden_effect_list(hass, setup_entry, prefix) ->
     assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN[f"modern/default/{style}"]["effect_list"]
 
 
-async def test_effect_list_follows_identity_before_it_is_known(hass, setup_entry, lamp) -> None:
-    lamp.drop[0x07] = 99  # hardware never answers: the pending revision lists only version-0 scenes
+async def test_effect_list_follows_identity(hass, setup_entry, lamp) -> None:
+    lamp.versions[0x06] = b"1.05.00"  # firmware below scene format 1 lists only format 0 scenes
     await setup_entry()
 
     assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN["pending/default/plain"]["effect_list"]

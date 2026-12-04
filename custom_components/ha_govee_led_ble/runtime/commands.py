@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from bleak.exc import BleakError
 
 from ..models.catalogue import scenes
-from ..models.vocab import ACK, Model, Read, effective
+from ..models.vocab import ACK, Model, Pacing, Read
 from . import intents, status
 from .identity import Identity
 from .intents import Intent, Query
@@ -106,7 +106,7 @@ class Commands:
 
     @asynccontextmanager
     async def _session(self) -> AsyncIterator[bool]:
-        """Identity first (the frames depend on the revision), then the command; a new link recovers state afterwards,
+        """Identity first (the frames depend on its rules), then the command; a new link recovers state afterwards,
         outside the caller, so the service call returns once the command lands."""
         async with self.link.session() as new:
             await self.read([Query(read) for read in self.identity.missing])
@@ -131,9 +131,9 @@ class Commands:
     async def _execute(
         self, intent: Intent, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
     ) -> None:
-        revision = self.identity.revision
-        frames = intents.frames(self.model, revision, intent)
-        events = await self._send(frames, effective(self.model, revision).pacing.reply)
+        m = self.identity.resolved
+        frames = intents.frames(m, intent)
+        events = await self._send(frames, m.pacing.reply, m.pacing)
         acks = [event for event in events if isinstance(event, Ack)]
         if any(not ack.ok for ack in acks):
             self.state.withdraw(generations)
@@ -164,17 +164,16 @@ class Commands:
         """Send queries and return the fields their replies carried; missing replies are not an error."""
         if not queries:
             return {}
-        revision = self.identity.revision
-        frames = [frame for query in queries for frame in intents.frames(self.model, revision, query)]
+        m = self.identity.current
+        frames = [frame for query in queries for frame in intents.frames(m, query)]
         fresh: dict[FieldKey, object] = {}
-        for event in await self._send(frames, effective(self.model, revision).pacing.read):
+        for event in await self._send(frames, m.pacing.read, m.pacing):
             if isinstance(event, Reply):
                 fresh.update(event.fields)
         return fresh
 
-    async def _send(self, frames: list[bytes], timeout: float) -> list[Ack | Reply | None]:
+    async def _send(self, frames: list[bytes], timeout: float, pacing: Pacing) -> list[Ack | Reply | None]:
         """Write frames in order, each paced behind its own reply, registered before the write."""
-        pacing = effective(self.model, self.identity.revision).pacing
         loop = asyncio.get_running_loop()
         events: list[Ack | Reply | None] = []
         for frame, key in zip(frames, status.reply_keys(self.model, frames), strict=True):
@@ -213,7 +212,7 @@ class Commands:
 
     def _fields(self, intent: Intent) -> dict[FieldKey, object]:
         """The field values an intent requests, in the form replies report them."""
-        m = effective(self.model, self.identity.revision)
+        m = self.identity.current
         cmd = m.commands
         every = range(1, cmd.segments + 1)
         match intent:

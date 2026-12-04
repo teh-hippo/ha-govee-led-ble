@@ -1,12 +1,13 @@
 """Model checks the type system cannot express."""
 
 import pkgutil
+from dataclasses import fields
 from importlib import import_module
 
 from ..protocol.frame import schema_root
 from .catalogue import scenes
-from .firmware_version import FirmwareVersion
-from .vocab import ACK, Cap, Match, Model, Read
+from .versions import parse
+from .vocab import ACK, Cap, Model, Read, outcomes
 
 _SEGMENT_CAPS = {Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOR_TEMP}
 
@@ -30,15 +31,38 @@ def check(model: Model) -> list[str]:
     except (ImportError, AttributeError) as error:
         errors.append(f"schema {model.schema} is not generated: {error}")
 
-    names = [revision.name for revision in model.revisions]
-    if len(set(names)) != len(names):
-        errors.append("revision names repeat")
-    if not model.revisions or model.revisions[-1].match != Match():
-        errors.append("last revision must be a catch-all")
-    for revision in model.revisions:
-        bounds = (*revision.match.fw, *revision.match.hw)
-        errors += [f"{revision.name}: bad version {v!r}" for v in bounds if v and FirmwareVersion.parse(v) is None]
+    if not model.protocol_ids:
+        errors.append("no supported protocol IDs")
+    # One place per setting: a setting a rule gives is left at its default on the model and given by no other rule.
+    defaults = {f.name: f.default for f in fields(Model)}
+    given: list[str] = []
+    for rule in model.rules:
+        keys = rule.otherwise.keys()
+        given += keys
+        if not keys or any(case.then.keys() != keys for case in rule.cases):
+            errors.append(f"rule {rule.mirrors!r}: every case must give the same settings")
+        errors += [f"{key} is not a model setting" for key in keys if key not in defaults]
+        errors += [
+            f"{key} is set on the model and by a rule"
+            for key in keys & defaults.keys()
+            if getattr(model, key) != defaults[key]
+        ]
+        whens = [when for case in rule.cases for when in case.when]
+        bounds = [b for when in whens for b in (when.firmware_at_least, when.hardware_at_least)]
+        errors += [f"rule {rule.mirrors!r}: bad version {b!r}" for b in bounds if b and parse(b) is None]
+    if len(set(given)) != len(given):
+        errors.append("a setting is given by more than one rule")
 
+    if errors:
+        return errors
+    # Every combination of rule outcomes must make a whole model.
+    for resolved in outcomes(model):
+        errors += [error for error in _settings(resolved) if error not in errors]
+    return errors
+
+
+def _settings(model: Model) -> list[str]:
+    errors: list[str] = []
     errors += [f"{cap} has no confirmation evidence" for cap in model.caps - set(model.confirm)]
     errors += [
         f"{cap} is confirmed by {read}, which the model cannot read"
@@ -68,9 +92,9 @@ def check(model: Model) -> list[str]:
     if not model.studio_categories <= {"effects", "multi_layered", "advanced"}:
         errors.append("unknown Effect Studio category")
 
-    for axis in filter(None, (model.scenes, *(revision.scenes for revision in model.revisions))):
+    if model.scenes is not None:
         try:
-            scenes(axis.catalogue)
+            scenes(model.scenes.catalogue)
         except (OSError, ValueError, KeyError) as error:
-            errors.append(f"scene catalogue {axis.catalogue}: {error}")
+            errors.append(f"scene catalogue {model.scenes.catalogue}: {error}")
     return errors

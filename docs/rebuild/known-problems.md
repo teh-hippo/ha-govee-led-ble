@@ -16,16 +16,15 @@ Remove an entry when it is fixed; do not mark it done.
   (`tests/contract/test_studio.py`) compares against an old master snapshot.
 - **Version machinery:** four version numbers kept in step by hand (`studio/contracts.py`, `frontend/src/contracts.ts`)
   plus an asset loader and manifest. Goal: one version, the integration's own.
-- **Studio is off unless a model remembers to turn it on** (`Model.studio_categories` defaults to empty). Every
-  model must state it.
 - **The Studio websocket accepts consent fields and ignores them** (`route`, `authority`).
 
 ## Models
 
-- **Revisions have catch-alls:** `vocab.Model.revisions` is documented as "first match wins; the last is a catch-all".
-  H617A's `legacy` takes any known identity not matched above, and `pending` sends commands before the identity is
-  known. The names `modern`, `hw102`, `legacy` and `pending` are judgements carried over from master. Replaced by
-  identity and rules (architecture §3.1).
+- **Before identity is complete the runtime uses the model without its rules** (`Identity.current`): a scene asked
+  for then lists nothing and records no expected mode. Readiness that waits for identity removes it (architecture
+  §3.1, stage 3).
+- **The golden fixtures still use master's labels** `modern` and `pending` (`tests/contract/fixtures`,
+  `tools/rebuild_baseline/baseline.json` "revisions"); the tests map each label to an identity.
 - **The older H617A scene conversion is in shared code behind a flag** (`if geometry.v0` in
   `protocol/writers/effect_bodies.py`). Formats should be named inputs; conversions should be named after the format.
 - **The protocol ID is read from advertisements but nothing uses it yet**; it becomes a rule input (architecture §3.1).

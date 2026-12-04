@@ -25,6 +25,7 @@ from ..effect_names import entries, normalise
 from ..effects.compiler import COMPILER_VERSION, Compiled, compile_content, facts
 from ..effects.content import GENERIC_DIY_KINDS, EffectError, Item, check_document
 from ..models.registry import MODELS
+from ..models.vocab import outcomes
 from ..runtime import intents
 from ..runtime.commands import RejectedError
 from .store import (
@@ -549,7 +550,7 @@ def _runs(model: Any, kind: str) -> bool:
 
 def _reserved_names() -> frozenset[str]:
     names = {normalise(EFFECT_OFF), normalise("Custom")}
-    for model in MODELS.values():
+    for model in (resolved for declared in MODELS.values() for resolved in outcomes(declared)):
         for entry in entries(model, frozenset(EFFECT_CATEGORIES), prefix=False):
             names |= entry.aliases
     return frozenset(names)

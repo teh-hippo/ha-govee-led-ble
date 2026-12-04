@@ -18,7 +18,7 @@ from .const import (
     CONNECTION_MODE_HOLD,
 )
 from .effect_names import Entry, categories_from_options, entries, native_categories, saved_effects
-from .models.vocab import Model, effective
+from .models.vocab import Model, outcomes
 from .runtime.device import Device
 from .runtime.intents import Intent
 from .studio import get_studio
@@ -48,7 +48,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self._prefix = options.get(CONF_PREFIX_EFFECT_NAMES) is True
         self._all_saved = options.get(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS) is True
         self._saved: tuple[int, tuple[tuple[str, str, str], ...]] = (-1, ())  # library generation, listed items
-        self._entries: dict[tuple[str | None, tuple[tuple[str, str, str], ...]], tuple[Entry, ...]] = {}
+        # Keyed by (firmware, hardware), or None for every identity, and the saved list.
+        self._entries: dict[tuple[object, tuple[tuple[str, str, str], ...]], tuple[Entry, ...]] = {}
         self._present = True
         entry.async_on_unload(
             bluetooth.async_register_callback(
@@ -82,14 +83,15 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         return self.device.link.connected or self._present
 
     def effect_entries(self, *, ceiling: bool = False) -> tuple[Entry, ...]:
-        """Effect names for the current revision, or for every revision the model declares."""
-        revision = None if ceiling else self.device.identity.revision
+        """Effect names for this lamp's identity, or every name some identity of the model allows."""
+        identity = self.device.identity
         saved = self._saved_effects()
-        key = (None if revision is None else revision.name, saved)
+        key = (None if ceiling else (identity.fw, identity.hw), saved)
         if (cached := self._entries.get(key)) is None:
-            # Built once per revision and saved list: every state write reads this list.
-            model = effective(self.model, revision)
-            cached = self._entries[key] = entries(model, self._native, prefix=self._prefix, saved=saved)
+            # Built once per identity and saved list: every state write reads this list.
+            models = outcomes(self.model) if ceiling else [identity.current]
+            found = (entries(model, self._native, prefix=self._prefix, saved=saved) for model in models)
+            cached = self._entries[key] = tuple(dict.fromkeys(entry for listed in found for entry in listed))
         return cached
 
     def _saved_effects(self) -> tuple[tuple[str, str, str], ...]:

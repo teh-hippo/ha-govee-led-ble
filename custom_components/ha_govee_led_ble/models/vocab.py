@@ -1,13 +1,14 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, replace
 from enum import StrEnum
-from typing import Literal
+from itertools import product
+from typing import Any, Literal
 
 from ..protocol.converters import KelvinTable, brightness_percent, segment_mask_lsb
 from ..protocol.writers.effect_bodies import SceneGeometry as SceneGeometry
-from .firmware_version import FirmwareVersion
+from .versions import Version, parse
 
 
 class Cap(StrEnum):
@@ -90,68 +91,73 @@ class Music:
     sensitivity_max: int = 99
 
 
-type Range = tuple[str | None, str | None]  # [min, max) device versions such as "1.06.00"
+type ProtocolId = tuple[int, int]  # protocol type, protocol code; always compared whole
 
 
 @dataclass(frozen=True)
-class Match:
-    fw: Range = (None, None)
-    hw: Range = (None, None)
-    identified: bool | None = None  # True: firmware and hardware both known
+class When:
+    """One alternative of a case: every condition given must hold."""
 
-    def matches(self, fw: str | None, hw: str | None) -> bool:
-        known = FirmwareVersion.parse(fw), FirmwareVersion.parse(hw)
-        if self.identified is not None and self.identified != (None not in known):
-            return False
-        for value, (low, high) in zip(known, (self.fw, self.hw), strict=True):
-            if low is None and high is None:
+    firmware_at_least: str | None = None
+    hardware_at_least: str | None = None
+
+    def holds(self, firmware: Version | None, hardware: Version | None) -> bool:
+        conditions = (("firmware", firmware, self.firmware_at_least), ("hardware", hardware, self.hardware_at_least))
+        for name, value, least in conditions:
+            if least is None:
                 continue
-            if value is None or low is not None and value < FirmwareVersion.parse(low):  # type: ignore[operator]
-                return False
-            if high is not None and value >= FirmwareVersion.parse(high):  # type: ignore[operator]
+            if value is None:
+                raise ValueError(f"{name} version unknown")
+            if value < parse(least):  # type: ignore[operator]  # check.py proves every bound parses
                 return False
         return True
 
 
 @dataclass(frozen=True)
-class Revision:
-    """A protocol partition. Axes left as None default from the model."""
+class Case:
+    when: tuple[When, ...]  # any one alternative holding is enough
+    then: Mapping[str, Any]  # the Model settings this case gives; check.py proves the names
 
-    name: str
-    match: Match
-    scenes: Scenes | None = None
-    pacing: Pacing | None = None
+
+@dataclass(frozen=True)
+class Rule:
+    """Model settings that depend on identity: the first case that holds applies, else `otherwise`."""
+
+    mirrors: str  # the reference check this copies, or the evidence for a labelled deviation
+    cases: tuple[Case, ...]
+    otherwise: Mapping[str, Any]
 
 
 @dataclass(frozen=True)
 class Model:
     sku: str
     schema: str  # generated Kaitai module of models/<sku>/<sku>.ksy
+    protocol_ids: frozenset[ProtocolId]  # every one the reference lists for this model
     caps: frozenset[Cap]
     confirm: Mapping[Cap, Evidence]
     commands: StandardCommands
     status: StandardStatus
-    revisions: tuple[Revision, ...]  # ordered, first match wins; the last is a catch-all
+    # Effect Studio categories the model accepts besides scenes and music: effects, multi_layered, advanced.
+    studio_categories: frozenset[str]
+    rules: tuple[Rule, ...] = ()
     scenes: Scenes | None = None
     music: Music | None = None
     pacing: Pacing = Pacing()
-    # Effect Studio categories the model accepts besides scenes and music: effects, multi_layered, advanced.
-    studio_categories: frozenset[str] = frozenset()
     experimental: bool = False
     confirmation_issue: int | None = None  # the model's support request, linked from setup and Studio
 
 
-def revision_for(model: Model, fw: str | None, hw: str | None) -> Revision:
-    return next(revision for revision in model.revisions if revision.match.matches(fw, hw))
+def apply_rules(model: Model, firmware: str | None, hardware: str | None) -> Model:
+    """The model with each rule's outcome for this identity; ValueError when a version a rule needs is unknown."""
+    fw, hw = parse(firmware), parse(hardware)
+    settings: dict[str, Any] = {}
+    for rule in model.rules:
+        case = next((case for case in rule.cases if any(when.holds(fw, hw) for when in case.when)), None)
+        settings.update(rule.otherwise if case is None else case.then)
+    return replace(model, **settings)
 
 
-def effective(model: Model, revision: Revision | None) -> Model:
-    """The model with a revision's axes applied."""
-    if revision is None:
-        return model
-    overrides = {
-        f.name: value
-        for f in fields(revision)
-        if f.name not in ("name", "match") and (value := getattr(revision, f.name)) is not None
-    }
-    return replace(model, **overrides)
+def outcomes(model: Model) -> list[Model]:
+    """The model under every combination of rule outcomes, for whatever must cover any identity."""
+    choices = [(*(case.then for case in rule.cases), rule.otherwise) for rule in model.rules]
+    return [replace(model, **{k: v for then in combo for k, v in then.items()}) for combo in product(*choices)]

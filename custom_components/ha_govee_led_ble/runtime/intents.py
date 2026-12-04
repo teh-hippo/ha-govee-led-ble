@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..models.catalogue import scenes
-from ..models.vocab import Cap, Model, Read, Revision, effective
+from ..models.vocab import Cap, Model, Read
 from ..protocol.converters import KELVIN_DIRECT_RGB, Rgb
 from ..protocol.frame import guard
 from ..protocol.writers import effect_bodies, standard_commands, standard_queries
@@ -146,9 +146,8 @@ def restore(baseline: Mapping[Any, object]) -> list[Intent]:
     return out
 
 
-def frames(model: Model, revision: Revision | None, intent: Intent) -> list[bytes]:
-    """Build an intent's frames for one revision, refusing anything the model's schema rejects."""
-    m = effective(model, revision)
+def frames(m: Model, intent: Intent) -> list[bytes]:
+    """Build an intent's frames for a model with its rules applied, refusing anything its schema rejects."""
     cap = CAPS.get(type(intent))
     if cap is not None and cap not in m.caps:
         raise ValueError(f"{m.sku} does not support {cap}")
@@ -206,7 +205,7 @@ def _scene(m: Model, key: str) -> list[bytes]:
     if scene is None:
         raise ValueError(f"{m.sku} has no scene {key!r}")
     if scene.command_version not in (m.scenes.command_versions if scene.scene_type == 2 else {0}):
-        raise ValueError(f"{m.sku} scene {key!r} needs a command version this revision lacks")
+        raise ValueError(f"{m.sku} scene {key!r} needs a scene format this lamp lacks")
     upload: list[bytes] = []
     if scene.param and scene.scene_type == 2:
         speed = scene.speed_default

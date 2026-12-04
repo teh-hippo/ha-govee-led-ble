@@ -30,7 +30,6 @@ from ..effects.content import (
 )
 from ..models.catalogue import raw_catalogue, scenes
 from ..models.registry import MODELS
-from ..models.vocab import effective
 from . import SavedNameError, SessionError, Studio, get_studio, loaded_entry, public_record, source
 from .contracts import EDITOR_API_VERSION
 from .store import ConflictError, LimitError, NotFoundError, StorageError
@@ -257,9 +256,9 @@ async def _custom_catalogue(
 
 
 def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
-    """Scenes the device's current revision accepts, as the panel lists them."""
+    """Scenes this lamp's identity accepts, as the panel lists them."""
     coordinator = entry.runtime_data
-    axis = effective(coordinator.model, coordinator.device.identity.revision).scenes
+    axis = coordinator.device.identity.current.scenes
     if axis is None:
         return {"schema_version": 1, "sku": coordinator.model.sku, "enabled": False, "categories": [], "scenes": []}
     raw = raw_catalogue(axis.catalogue)

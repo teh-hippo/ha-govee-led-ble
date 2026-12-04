@@ -8,7 +8,7 @@ import pytest
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.check import check, models
-from custom_components.ha_govee_led_ble.models.vocab import Model, Read, effective
+from custom_components.ha_govee_led_ble.models.vocab import Model, Read, outcomes
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
 from custom_components.ha_govee_led_ble.protocol.writers import standard_queries
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, Query, Scene, frames
@@ -37,17 +37,15 @@ def test_model_is_consistent(model: Model) -> None:
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
 def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
-    for revision in (None, *model.revisions):
-        axis = effective(model, revision).scenes
-        if axis is None:
-            continue
-        for key, scene in scenes(axis.catalogue).items():
-            if scene.scene_type != 2 or scene.command_version in axis.command_versions:
-                assert frames(model, revision, Scene(key))
-    for mode in model.music.modes if model.music else ():
-        assert frames(model, None, MusicIntent(mode.slug))
-    for read in model.status.reads - {Read.SEGMENTS}:
-        assert frames(model, None, Query(read))
+    for resolved in outcomes(model):
+        if (axis := resolved.scenes) is not None:
+            for key, scene in scenes(axis.catalogue).items():
+                if scene.scene_type != 2 or scene.command_version in axis.command_versions:
+                    assert frames(resolved, Scene(key))
+        for mode in resolved.music.modes if resolved.music else ():
+            assert frames(resolved, MusicIntent(mode.slug))
+        for read in resolved.status.reads - {Read.SEGMENTS}:
+            assert frames(resolved, Query(read))
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)

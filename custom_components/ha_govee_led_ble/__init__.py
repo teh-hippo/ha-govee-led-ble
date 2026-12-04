@@ -26,7 +26,7 @@ from .coordinator import GoveeCoordinator
 from .effect_names import supported_categories
 from .models.catalogue import scenes, studio
 from .models.registry import MODELS, model_from_ble_name, resolve_model
-from .models.vocab import Model, effective
+from .models.vocab import Model, outcomes
 from .protocol.frame import schema_root
 from .services import async_register_services, async_register_studio_services
 from .studio import async_setup_studio, entry_removed, get_studio
@@ -63,7 +63,7 @@ def _addr(entry: ConfigEntry) -> str:
 
 
 def _model_unique_ids(entry: ConfigEntry) -> set[str]:
-    """Every unique_id this model's entities can have, whatever its revision. Today: the main light."""
+    """Every unique_id this model's entities can have, whatever its identity. Today: the main light."""
     return {_addr(entry)}
 
 
@@ -134,7 +134,7 @@ def _load_model_files(model: Model) -> None:
     """Import and read the model's files here, off the event loop; later uses hit the caches."""
     schema_root(model.schema)
     studio(model.schema)
-    for variant in (model, *(effective(model, revision) for revision in model.revisions)):
+    for variant in outcomes(model):
         if variant.scenes is not None:
             scenes(variant.scenes.catalogue)
 
