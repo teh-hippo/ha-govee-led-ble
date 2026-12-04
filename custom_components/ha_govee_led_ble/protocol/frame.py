@@ -9,6 +9,7 @@ from . import load_generated_class
 from .transport import A3_PREFIX, reassemble_a3, xor_checksum
 
 FRAME_SIZE = 20
+SharedValues = load_generated_class("shared_values", "SharedValues")
 
 
 class RefusedFrameError(ValueError):
@@ -17,6 +18,12 @@ class RefusedFrameError(ValueError):
 
 def child(struct_type: Any, parent: Any, *params: Any) -> Any:
     return struct_type(*params, None, parent, parent._root)
+
+
+def rgb_node(parent: Any, rgb: tuple[int, int, int]) -> Any:
+    colour = child(SharedValues.Rgb, parent)
+    colour.red, colour.green, colour.blue = rgb
+    return colour
 
 
 def _check_tree(value: Any) -> None:
@@ -48,9 +55,15 @@ def schema_root(module: str) -> Any:
     return load_generated_class(module, "".join(part.capitalize() for part in module.split("_")))
 
 
-def _parse(struct_type: Any, data: bytes) -> None:
+def parse(struct_type: Any, data: bytes) -> Any:
+    parsed = struct_type.from_bytes(data)
+    parsed._read()
+    return parsed
+
+
+def _parse_refusing(struct_type: Any, data: bytes) -> None:
     try:
-        struct_type.from_bytes(data)._read()
+        parse(struct_type, data)
     except (KaitaiStructError, EOFError, UnicodeDecodeError, ValueError) as error:
         raise RefusedFrameError(f"{struct_type.__name__} refuses {data.hex()}: {error}") from error
 
@@ -62,11 +75,11 @@ def guard(schema: str, frames: list[bytes]) -> list[bytes]:
     for frame in frames:
         if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1]:
             raise RefusedFrameError(f"malformed frame {frame.hex()}")
-        _parse(root.Write, frame)
+        _parse_refusing(root.Write, frame)
         if frame[0] == A3_PREFIX:
             upload.append(frame)
             if frame[1] == 0xFF:
-                _parse(root.UploadBody, reassemble_a3(upload))
+                _parse_refusing(root.UploadBody, reassemble_a3(upload))
                 upload = []
     if upload:
         raise RefusedFrameError("upload has no final frame")

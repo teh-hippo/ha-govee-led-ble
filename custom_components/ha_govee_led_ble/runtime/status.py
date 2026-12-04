@@ -7,7 +7,7 @@ from typing import Any
 from kaitaistruct import KaitaiStructError
 
 from ..models.vocab import Model
-from ..protocol.frame import FRAME_SIZE, schema_root
+from ..protocol.frame import FRAME_SIZE, parse, schema_root
 from ..protocol.transport import A3_PREFIX, reassemble_a3, xor_checksum
 
 type FieldKey = str | tuple[str, int]  # "power", "brightness", "mode", ("colour", n), ("level", n); n is 1-based
@@ -27,18 +27,12 @@ class Reply:
     identity: Mapping[str, str] = field(default_factory=dict)  # "fw", "hw"
 
 
-def _parse(struct_type: Any, data: bytes) -> Any:
-    parsed = struct_type.from_bytes(data)
-    parsed._read()
-    return parsed
-
-
 def decode(model: Model, frame: bytes) -> Ack | Reply | None:
     """None for anything the model's notify type does not accept."""
     if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1]:
         return None
     try:
-        notify = _parse(schema_root(model.schema).Notify, frame)
+        notify = parse(schema_root(model.schema).Notify, frame)
     except KaitaiStructError, EOFError, UnicodeDecodeError, ValueError:
         return None
     body = notify.body
@@ -80,12 +74,12 @@ def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
     keys: list[ReplyKey | None] = []
     upload: list[bytes] = []
     for frame in frames:
-        write = _parse(root.Write, frame)
+        write = parse(root.Write, frame)
         key: ReplyKey | None = None
         if write.header == A3_PREFIX:
             upload.append(frame)
             if frame[1] == 0xFF:
-                key = ("ack", A3_PREFIX, _parse(root.UploadBody, reassemble_a3(upload)).subtype)
+                key = ("ack", A3_PREFIX, parse(root.UploadBody, reassemble_a3(upload)).subtype)
                 upload = []
         elif write.header == 0xAA:
             query = write.body

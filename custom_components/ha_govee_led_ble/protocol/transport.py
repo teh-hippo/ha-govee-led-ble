@@ -24,11 +24,11 @@ def _a3_frame(index: int, chunk: bytes) -> bytes:
     return bytes(packet)
 
 
-def fragment_a3(type_byte: int, body: bytes, *, terminator: bool = False) -> list[bytes]:
+def fragment_a3(type_byte: int, body: bytes) -> list[bytes]:
     """Fragment one A3 body using the data-frame and terminator rules."""
     data = bytes([type_byte]) + body
     chunk_count = math.ceil((len(data) + 2) / A3_CHUNK_SIZE)
-    trailing_terminator = terminator or chunk_count == 1
+    trailing_terminator = chunk_count == 1
     payload = bytes([0x01, chunk_count + (1 if trailing_terminator else 0)]) + data
     chunks = [payload[index : index + A3_CHUNK_SIZE] for index in range(0, len(payload), A3_CHUNK_SIZE)]
     last = len(chunks) - 1

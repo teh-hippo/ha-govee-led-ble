@@ -4,11 +4,10 @@ from typing import Any
 
 from .. import load_generated_class
 from ..converters import Rgb
-from ..frame import child, serialize_frame
+from ..frame import child, rgb_node, serialize_frame
 
 Cmd = load_generated_class("standard_commands", "StandardCommands")
 Selectors = load_generated_class("selectors", "Selectors")
-SharedValues = load_generated_class("shared_values", "SharedValues")
 
 
 def _frame(opcode: Any, body_type: Any) -> tuple[Any, Any]:
@@ -33,12 +32,6 @@ def _static(sub: Any, body_type: Any) -> tuple[Any, Any]:
     return root, static.static_body
 
 
-def _rgb(parent: Any, rgb: Rgb) -> Any:
-    colour = child(SharedValues.Rgb, parent)
-    colour.red, colour.green, colour.blue = rgb
-    return colour
-
-
 def _mask(parent: Any, bits: int) -> Any:
     mask = child(Cmd.SegmentMask, parent)
     mask.bits = bits
@@ -59,9 +52,9 @@ def brightness(percent: int) -> bytes:
 
 def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
     root, body = _static(Cmd.StaticSub.colour, Cmd.StaticColour)
-    body.rgb_direct = _rgb(body, rgb_direct)
+    body.rgb_direct = rgb_node(body, rgb_direct)
     body.kelvin = kelvin
-    body.rgb_preview = _rgb(body, preview)
+    body.rgb_preview = rgb_node(body, preview)
     body.mask = _mask(body, mask)
     body.unknown_tail = bytes(5)
     return serialize_frame(root)
