@@ -101,4 +101,3 @@ def test_a_conflict_is_never_mistaken_for_unknown_identity() -> None:
 
     with pytest.raises(ProtocolConflictError):
         _ = identity.current
-
