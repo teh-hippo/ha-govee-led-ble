@@ -79,6 +79,7 @@ each model brings its own over when it migrates, after a critical review of name
 | Term | Meaning |
 |---|---|
 | Model | A product, named by its SKU. One folder per SKU; no assumed overlap between SKUs. |
+| Device | One user's light in Home Assistant: one config entry, one HA device. Users think only in models ("my H617A"); anything about one device is shown on that device, never as a separate edition of the model. |
 | Product type | The vendor's catalogue number for a product (H617A 73, H618A 74, H6199 24). Several SKUs can share one. Docs only: nothing reads it from the lamp. |
 | Protocol ID | Two numbers the lamp reports, written `10/1`: the **protocol type** and the **protocol code**. Their separate meanings are not established, so they are always compared whole. |
 | Supported protocol IDs | The exact list a model accepts. Older lamps, which broadcast no protocol ID, are always supported (decided 2026-12-04). The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. A model may list **none** explicitly, for lamps that never report one (see sources below). |
@@ -96,7 +97,9 @@ Retired: **revision**, **partition**, **variant**, **pact**, **goods type**, and
 reference lists for it and every feature its lamps have. A feature is on for all of the model's lamps unless a rule
 backed by evidence says otherwise, and a rule limits only on factors that actually matter: if firmware does not
 matter, nothing waits or blocks on firmware. A model reads only the identity values its rules use. A protocol ID we
-do not list is a miss on our side, not an expected case.
+do not list is a miss on our side, not an expected case. If one appears anyway, the device is treated like the
+model's newest listed protocol ID (highest protocol type, then code), keeps working, and is marked experimental
+(decided 2026-12-04).
 
 **One path for every model:**
 
@@ -183,7 +186,7 @@ code.
 | `coordinator.py` (registration) | Registers each lamp for passive scanning | Registers for active scanning |
 | `coordinator.py`, `__init__.py`, `light.py` | Effect lists and unique IDs over every revision | The same model-wide union, taken over rule outcomes |
 | `diagnostics.py` | Revision name | Identity, whether it is supported, and every rule outcome |
-| `config_flow.py` | Accepts any discovered H617A | Uses the shared recognise step; a protocol ID the model does not list ends setup with "not supported yet, please raise a request" (decided 2026-12-04; no override) |
+| `config_flow.py`, `entity.py`, `studio/__init__.py` | Experimental is a model flag | Experimental is decided per device: the model is experimental, or the device reports a protocol ID the model does not list. Same device label, setup step and Studio banner; for an unlisted protocol ID the link opens a new report pre-filled with model, protocol ID, firmware and hardware (decided 2026-12-04; no YAML override) |
 | `tools/rebuild_baseline/`, `tests/models/test_h617a_baseline.py` | Master contexts with no protocol ID, plus 2/1 and 3/1 contexts that H617A does not support | Contexts on 10/1, plus cases proving that an unsupported, missing or conflicting protocol ID sends nothing |
 | `tests/runtime/test_device.py`, `tests/contract/test_h617a_contract.py`, `tests/models/test_models.py`, `tests/e2e/test_light.py` | Assert controls work while identity is pending, and use the `pending` group | Assert the one path above |
 
