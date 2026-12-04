@@ -86,7 +86,7 @@ each model brings its own over when it migrates, after a critical review of name
 - **Govee categorisation:** two terms, neither a model hierarchy.
   - **Protocol ID** (written `10/1`; type and code, formerly "pact"): the lamp reports it (advertisement, marker
     reply, query). It names the protocol its firmware speaks, and is a revision-match input.
-  - **Product type** (e.g. `70` for H617A/C/E/F; formerly "goods type"): the vendor's catalogue number for a kind of
+  - **Product type** (e.g. `73` for H617A, `70` for H617C/E/F; formerly "goods type"): the vendor's catalogue number for a kind of
     product. Nothing decodes it from the lamp (survey §4), so it is not a match input; master's
     `goods_type_70_scene` rule becomes ordinary fw/hw revisions in each model file.
 
