@@ -25,6 +25,8 @@ Remove an entry when it is fixed; do not mark it done.
 - **Variants have catch-alls:** `vocab.Model.revisions` is documented as "first match wins; the last is a catch-all".
   H617A's `legacy` takes any known identity not matched above, and `pending` sends commands before the identity is
   known. Every identity must land in exactly one variant, or nothing is sent.
+- **H617A's variant thresholds were written for 1.x firmware and hardware**, but the only H617A we have seen reports
+  firmware 3.02.24 and hardware 3.01.01. It lands in `modern` only because 3 is greater than 1.
 - **`Revision` is to be renamed `Variant`.**
 - **The older H617A scene conversion is in shared code behind a flag** (`if geometry.v0` in
   `protocol/writers/effect_bodies.py`). Formats should be named inputs; conversions should be named after the format.
