@@ -48,6 +48,8 @@ class Device:
         if isinstance(event, Reply):
             self.identity.update(event.identity)
             changed = self.state.observe(event.fields)
+            if event.key[0] == REPORT:
+                _LOGGER.debug("%s: reported %s unasked: %s", self.link.address, frame.hex(), event.fields)
             if event.key[0] == REPORT and "power" in changed:
                 self.commands.power_changed_outside()
         self.commands.observe(event)

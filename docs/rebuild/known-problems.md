@@ -48,8 +48,9 @@ Remove an entry when it is fixed; do not mark it done.
   write there kept the lamp's own softness and brightness. White
   balance the lamp sets itself, or gains off the model's scale, have no position and show as unknown.
 - **What a lamp reports unasked is untested.** The brightness report and the H6199's power report come from the
-  reference alone; no lamp has been seen sending either. Power is the lowest bit of the light-status detail, as the
-  reference reads it, and other lamps' captures show the same frame start (`ee 30 01`).
+  reference alone. Power is the lowest bit of the light-status detail, as the reference reads it, and other lamps'
+  captures show the same frame start (`ee 30 01`). An H6199 (firmware 1.10.04) sent neither when the integration
+  changed power and brightness; changes made at the lamp or by its remote are untried.
 - **Whole-strip video brightness is not offered.** H6199 lamps without edge brightness take one brightness for the
   whole strip in video mode.
 - **The white-balance reply's reset gains are unused.** The reply carries the gains a reset restores, then the gains in
