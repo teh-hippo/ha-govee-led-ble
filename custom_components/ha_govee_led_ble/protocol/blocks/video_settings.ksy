@@ -125,3 +125,22 @@ types:
           max: 100
       - id: unknown_tail
         size-eos: true
+  relative_brightness_state:
+    doc: >
+      Edge brightness as the lamp reports it. A lamp without the setting answers with
+      zeros: selector 0 and no edges.
+    seq:
+      - id: selector
+        type: u1
+        valid:
+          max: 1
+      - id: num_edges
+        type: u1
+      - id: edges
+        type: u1
+        repeat: expr
+        repeat-expr: num_edges
+        valid:
+          max: 100
+      - id: unknown_tail
+        size-eos: true

@@ -218,7 +218,7 @@ types:
             'standard_status::domain::camera_status': camera_controls::camera_state
             'standard_status::domain::gradual': camera_controls::control_value
             'standard_status::domain::display_setting': video_settings::display_setting_state
-            'standard_status::domain::relative_brightness': video_settings::relative_brightness
+            'standard_status::domain::relative_brightness': video_settings::relative_brightness_state
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:

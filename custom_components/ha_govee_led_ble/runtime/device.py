@@ -1,5 +1,6 @@
 """One device: wires the link, identity, state, status decoding and commands together."""
 
+import logging
 from collections.abc import Callable
 
 from homeassistant.core import HomeAssistant
@@ -13,6 +14,7 @@ from .link import Link
 from .state import DeviceState
 from .status import Reply
 
+_LOGGER = logging.getLogger(__name__)
 
 class Device:
     def __init__(self, hass: HomeAssistant, address: str, model: Model) -> None:
@@ -40,6 +42,7 @@ class Device:
         except ProtocolConflictError:
             return  # how the lamp speaks is unknown, so nothing it says is read
         if (event := status.decode(model, frame)) is None:
+            _LOGGER.debug("%s: undecoded frame %s", self.link.address, frame.hex())
             return
         if isinstance(event, Reply):
             self.identity.update(event.identity)
