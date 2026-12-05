@@ -1,12 +1,12 @@
 """Decode notifications with the model's own schema into normalised fields, and key replies to writes."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from kaitaistruct import KaitaiStructError
 
-from ..models.vocab import Model
+from ..models.vocab import BlankScreenPolicy, Model, VideoSettings
 from ..protocol.frame import parse, schema_root
 from ..protocol.transport import (
     A1_PREFIX,
@@ -56,7 +56,7 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
         case "brightness":
             return Reply((domain, 0), {"brightness": model.commands.brightness_reply(data.percent)})
         case "colour_mode":
-            return Reply((domain, 0), {"mode": _mode(data)})
+            return Reply((domain, 0), {"mode": _mode(data), **_video_settings(data)})
         case "firmware":
             return Reply((domain, 0), identity={"firmware": data.text})
         case "hardware":
@@ -73,6 +73,10 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
             return Reply((domain, 0), {domain: data.value})
         case "camera_status":  # a value the schema does not name is a status nobody has seen
             return Reply((domain, 0), {domain: getattr(data.status, "name", CAMERA_UNKNOWN)})
+        case "display_setting":
+            return Reply((domain, int(data.setting)), _display_setting(model, data))
+        case "relative_brightness" if model.video is not None:
+            return Reply((domain, 0), {domain: tuple(data.edges[: len(model.video.edges)])})
     return Reply((domain, 0))
 
 
@@ -98,6 +102,27 @@ def _mode(data: Any) -> tuple[str, int | None]:
     return _EARLY_MODES.get(name, name), None if raw is None else int(getattr(raw, "value", raw))
 
 
+def _video_settings(data: Any) -> dict[FieldKey, object]:
+    if getattr(data.mode, "name", None) != "video":
+        return {}
+    body = data.mode_body
+    return {f"video_{name}": type(default)(getattr(body, name)) for name, default in asdict(VideoSettings()).items()}
+
+
+def _display_setting(model: Model, data: Any) -> dict[FieldKey, object]:
+    payload, name = data.payload, getattr(data.setting, "name", None)
+    if name == "blank_screen":
+        policy = BlankScreenPolicy(int(payload.detection), payload.low_brightness_seconds, payload.same_tone_seconds)
+        return {name: (bool(payload.is_on), policy)}
+    if name == "white_balance" and model.video is not None:
+        # Gains the lamp chose itself, or off the model's scale, have no position.
+        current = payload.current
+        gains = (current.red, current.blue)
+        scale = model.video.white_balance
+        return {name: scale.index(gains) + 1 if current.manual and gains in scale else None}
+    return {}
+
+
 def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
     """The reply each frame should draw, matching `decode`; upload data frames draw none."""
     root = schema_root(model.schema)
@@ -113,7 +138,7 @@ def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
             key = ("ack", A1_PREFIX, A1_UPLOAD) if position in a1_ends else None
         elif write.header == QUERY_PREFIX:
             query = write.body
-            key = (query.domain.name, getattr(query.body, "group", 0))
+            key = (query.domain.name, int(getattr(query.body, "group", getattr(query.body, "setting", 0))))
         else:
             key = ("ack", write.header, int(write.body.opcode.value))
         keys.append(key)

@@ -65,7 +65,7 @@ _FOUR_PER_PAGE = StandardStatus(
 # Pages a lamp outside the standard language answers: colour only, asked with the colour mode selector it uses.
 _COLOUR_ONLY = replace(_FOUR_PER_PAGE, segment_query="colour_segments", colour_mode_selector=1)
 
-# (red, blue) gains for each white-balance position from 1, as the previous release sent them.
+# (red, blue) gains for each white-balance position from 1.
 _WHITE_BALANCE = (
     (7, 10),
     (8, 8),
@@ -203,7 +203,7 @@ MODEL = Model(
         Rule(
             "video registers, from firmware and hardware alone: white balance from firmware 1.08.11 on hardware "
             "3.02.01 or later; relative brightness and blank screen from firmware 1.10.02 on hardware 3.02.01 or "
-            "3.02.10. The previous release also checked the Wi-Fi chip's versions, which are not identity",
+            "3.02.10",
             cases=(
                 Case(
                     (When("1.10.02", hardware_one_of=frozenset({"3.02.01", "3.02.10"})),),
@@ -214,8 +214,8 @@ MODEL = Model(
             otherwise={"video_registers": frozenset()},
         ),
         Rule(
-            "camera controls, on the one identity the previous release tested them: firmware 1.10.04 on hardware "
-            "3.02.01, protocol 2/1. It also checked the Wi-Fi chip's versions, which are not identity",
+            "camera controls, on the one identity they were tested on: firmware 1.10.04 on hardware 3.02.01, "
+            "protocol 2/1",
             cases=(
                 Case(
                     (

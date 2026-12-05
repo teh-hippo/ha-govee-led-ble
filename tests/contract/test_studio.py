@@ -1,7 +1,7 @@
 """Effect Studio contracts the unchanged panel relies on.
 
-fixtures/studio_stores.json holds store documents of every readable version and what the previous release
-loaded them as. fixtures/h617a_studio.json holds the previous release's H617A device fields and scene lists.
+fixtures/studio_stores.json holds store documents of every readable version and what each loads as.
+fixtures/h617a_studio.json holds H617A's golden device fields and scene lists.
 """
 
 import copy
@@ -112,7 +112,7 @@ async def test_panel_device_fields_and_scene_list_match_the_previous_release(has
     legacy = models[LEGACY_CATALOGUE_SKU]  # the panel refuses a top level that is not this model's catalogue
     assert {key: catalogue["result"]["catalogue"][key] for key in legacy} == legacy
     scenes = await _ws(hass, client, "scene/catalogue/list", config_entry_id=entry.entry_id)
-    # Golden keys keep the previous release's labels: "modern" is the fake lamp's identity, "pending" scene format 0.
+    # Golden keys: "modern" is the fake lamp's identity, "pending" scene format 0.
     assert scenes["result"]["catalogue"] == GOLDEN["scenes"]["modern"]
     with patch.object(type(entry.runtime_data), "resolved", apply_rules(MODEL, "1.05.00", "1.00.05")):
         scenes = await _ws(hass, client, "scene/catalogue/list", config_entry_id=entry.entry_id)

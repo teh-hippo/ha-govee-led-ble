@@ -23,6 +23,8 @@ enums:
     0xa2: colour_segments
     0xa3: gradual
     0xa5: segments
+    0xa9: display_setting
+    0xae: relative_brightness
   colour_mode:
     0x00: video
     0x0b: early_static

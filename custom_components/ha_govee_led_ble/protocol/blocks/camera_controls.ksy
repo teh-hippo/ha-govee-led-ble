@@ -6,9 +6,9 @@ doc: |
   20-byte command frames that tell a camera lamp how it is installed: which way the
   strip runs, where the camera sits, and whether colours blend between sections
   (the gradual register). The final byte is the XOR of bytes 0 through 18. This root
-  is the shape the writer builds; each SKU schema declares what it accepts. The
-  previous release tested these registers on one lamp only; the value byte of each
-  is 0 or 1, and the bytes after it stay opaque.
+  is the shape the writer builds; each SKU schema declares what it accepts. These
+  registers are tested on one lamp only; the value byte of each is 0 or 1, and the
+  bytes after it stay opaque.
 seq:
   - id: header
     contents: [0x33]

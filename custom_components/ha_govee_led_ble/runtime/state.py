@@ -27,6 +27,19 @@ class DeviceState:
     def field(self, key: FieldKey) -> Field:
         return self.fields.setdefault(key, Field())
 
+    def value(self, key: FieldKey) -> object:
+        """The requested value until confirmed and observed since; a confirmed Kelvin keeps its intent."""
+        if (item := self.fields.get(key)) is None:
+            return None
+        if item.requested is not None and (
+            not item.confirmed
+            or item.observed is None
+            or item.stale
+            or self.matches(key, item.requested, item.observed)
+        ):
+            return item.requested
+        return item.observed
+
     def request(self, values: Mapping[FieldKey, object]) -> dict[FieldKey, int]:
         """Record requested values; the returned generations let a newer request supersede this one."""
         generations = {}

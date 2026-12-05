@@ -41,7 +41,7 @@ PLATFORMS = [Platform.LIGHT, Platform.SELECT, Platform.SENSOR]
 _LOGGER = logging.getLogger(__name__)
 _EXPERIMENTAL_OPTION_RETIRED = 2  # entries before this version may carry the retired "experimental" option
 
-# Unique_id suffixes of entities earlier releases created and this one does not. Their registry rows are removed
+# Unique_id suffixes of entities no longer offered. Their registry rows are removed
 # at setup, so no entity may be created with a unique_id that ends in one of these.
 _LEGACY_SUFFIXES = (
     *("_active_mode", "_blank_screen", "_effect_preview", "_music_daynight_segments", "_music_daynight_speed"),

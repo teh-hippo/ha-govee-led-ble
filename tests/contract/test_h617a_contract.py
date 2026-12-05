@@ -1,9 +1,7 @@
-"""Artefacts written by the previous release load unchanged, and H617A presents the same names.
+"""Stored config entries, registry rows and saved effects load unchanged, and H617A presents its golden names.
 
-Config entries and registry rows below are built the way the previous release's config flow, migration
-and entity code wrote them. Effect names for every model are checked in test_effect_names.py;
-fixtures/h617a_saved_effects.json ran the previous release's projection the same way over the library of saved
-effects it holds.
+Effect names for every model are checked in test_effect_names.py; fixtures/h617a_saved_effects.json holds the names
+for the library of saved effects it holds.
 """
 
 import json

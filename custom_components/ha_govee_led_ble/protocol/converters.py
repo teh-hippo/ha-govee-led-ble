@@ -42,7 +42,7 @@ class BrightnessRegister:
 
     low: int
     high: int
-    _SPAN_EXTRA = 3  # the previous release's linear rule widens the span by three
+    _SPAN_EXTRA = 3  # the linear rule widens the span by three
 
     def to_wire(self, percent: int) -> int:
         if not 1 <= percent <= PERCENT_MAX:

@@ -36,6 +36,7 @@ CAMERA_ROWS = {
     ("sensor", f"{ADDR}_camera_status"),
 }
 ANTICLOCKWISE = 1
+MOVIE_SELECTOR = 0  # the video mode sub-command
 # The Movie template on the wire: mode, white balance position 17, every edge at 100 %, blank screen off.
 MOVIE_FRAMES = ("3305000100320032", "33a900030110", "33ae010464646464", "33a90a0600020a007800")
 
@@ -161,6 +162,22 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
     assert [frame[: len(expected)] for frame, expected in zip(sent, MOVIE_FRAMES, strict=True)] == list(MOVIE_FRAMES)
     assert (record["phase"], record["target_mode"]) == ("confirmed", "video")
     assert hass.states.get(ENTITY).attributes["effect"] == "Film night"
+
+
+@_lamps(UPLOADS)
+async def test_a_video_write_keeps_what_the_lamp_reports(hass, setup_entry, lamp: Lamp, hass_ws_client) -> None:
+    lamp.power = True
+    lamp.mode = bytes([MOVIE_SELECTOR, 0, 0, 30, 0, 40, 70])  # part of the screen, saturation 30, brightness 70
+    lamp.blank_screen = bytes([1, 1, 5, 0, 60, 0])  # on, low brightness after 5 s, same tone after 60 s
+    await _setup(setup_entry)
+
+    await _turn_on(hass, effect="Game")
+    assert lamp.mode == bytes([MOVIE_SELECTOR, 0, 1, 30, 0, 40, 70])
+
+    client = await hass_ws_client(hass)
+    await saved(client, "Film night", {**MOVIE, "blank_screen": True})
+    await apply_custom_effect(hass, ENTITY, effect="film night")
+    assert lamp.blank_screen == bytes([1, 1, 5, 0, 60, 0])
 
 
 @_lamps(NO_UPLOADS)

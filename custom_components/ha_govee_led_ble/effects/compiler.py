@@ -1,7 +1,7 @@
 """Saved-effect content to one runtime intent, checked against the model's Studio facts."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
 from ..models.catalogue import studio
@@ -176,7 +176,14 @@ def _video(content: Mapping[str, Any], model: Model, controls: Mapping[str, Any]
             integer(content, low, 0, _SECONDS_MAX),
             integer(content, same, 0, _SECONDS_MAX),
         )
-    return intents.VideoIntent(content["mode"], replace(video.defaults, **given), position, edges, blank, policy)
+    settings: list[intents.VideoSettingIntent] = []
+    if position is not None:
+        settings.append(intents.WhiteBalance(position))
+    if edges is not None:
+        settings.append(intents.EdgeBrightness(edges))
+    if blank is not None:
+        settings.append(intents.BlankScreen(blank, policy))
+    return intents.VideoIntent(content["mode"], **given, settings=tuple(settings))
 
 
 def _flag(raw: Mapping[str, Any], key: str) -> bool:

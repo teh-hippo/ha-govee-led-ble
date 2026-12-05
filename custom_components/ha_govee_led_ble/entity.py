@@ -40,18 +40,7 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
         return self.coordinator.available and super().available
 
     def _value(self, key: FieldKey) -> object:
-        """The requested value until confirmed and observed since; a confirmed Kelvin keeps its intent."""
-        state = self.coordinator.device.state
-        if (item := state.fields.get(key)) is None:
-            return None
-        if item.requested is not None and (
-            not item.confirmed
-            or item.observed is None
-            or item.stale
-            or state.matches(key, item.requested, item.observed)
-        ):
-            return item.requested
-        return item.observed
+        return self.coordinator.device.state.value(key)
 
     async def _submit(self, *intents: Intent | None, invalid: str = "invalid_control_request") -> None:
         """Send intents in order; refused input and device failures become HA errors."""

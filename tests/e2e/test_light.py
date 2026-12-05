@@ -151,8 +151,8 @@ async def test_kelvin_survives_a_restart(hass, setup_entry, lamp) -> None:
     assert (state.attributes["color_mode"], state.attributes["color_temp_kelvin"]) == (ColorMode.COLOR_TEMP, 4000)
 
 
-async def test_restore_from_the_previous_version(hass, setup_entry, lamp) -> None:
-    """A restore-cache row as the previous release saved it keeps Kelvin when the readback shows its rendering."""
+async def test_restore_from_a_stored_row(hass, setup_entry, lamp) -> None:
+    """A stored restore-cache row keeps Kelvin when the readback shows its rendering."""
     lamp.power = True
     lamp.segments = [(100, MODEL.commands.kelvin(2700)[1])] * SEGMENTS
     attributes = {"color_mode": "color_temp", "color_temp_kelvin": 2700, "effect": "off", "brightness": 255}

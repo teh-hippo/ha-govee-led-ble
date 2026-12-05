@@ -8,10 +8,17 @@ from homeassistant.util.yaml import load_yaml_dict
 
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
-from custom_components.ha_govee_led_ble.models.vocab import Cap, Model, Read, outcomes
+from custom_components.ha_govee_led_ble.models.vocab import DISPLAY_SETTING_READS, Cap, Model, Read, outcomes
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
 from custom_components.ha_govee_led_ble.protocol.writers import standard_queries
-from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, Query, Scene, VideoIntent, frames
+from custom_components.ha_govee_led_ble.runtime.intents import (
+    DISPLAY_SETTING,
+    MusicIntent,
+    Query,
+    Scene,
+    VideoIntent,
+    frames,
+)
 from tests.models.check import check
 
 MODELS = list(registry.MODELS.values())
@@ -68,4 +75,10 @@ def test_schema_refuses_unlisted_queries(model: Model) -> None:
     readable = frozenset().union(*(resolved.reads for resolved in outcomes(model)))
     for read in set(Read) - readable - {Read.SEGMENTS}:
         with pytest.raises(RefusedFrameError):
-            guard(model.schema, [standard_queries.query(read.value)])
+            guard(model.schema, [_query(read)])
+
+
+def _query(read: Read) -> bytes:
+    if read in DISPLAY_SETTING_READS:
+        return standard_queries.query(DISPLAY_SETTING, setting=read.value)
+    return standard_queries.query(read.value)

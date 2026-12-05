@@ -1,9 +1,9 @@
-"""Every model's frames match the pre-rebuild byte baseline for each identity it recorded.
+"""Every model's frames match the byte baseline for each identity it recorded.
 
-effect.* entries compile the model's Studio template; the baseline recorded them with the model's lowest DIY
-destination (0 where it has none). Where the previous release rewrote a frame on its way out, the baseline keeps what
-went on the wire, which is what the rebuild sends. The previous release built video templates' bytes when applied, so
-the baseline holds their compiled settings, not frames. It built video.* frames without asking the lamp's identity.
+effect.* entries compile the model's Studio template with the model's lowest DIY destination (0 where it has none).
+Where a frame is rewritten on its way out, the baseline keeps what goes on the wire. Video templates are recorded as
+compiled settings, not frames; video.* frames are recorded without the lamp's identity and with a video mode
+brightness of 0, where the integration sends the lamp's own.
 """
 
 import json
@@ -17,12 +17,14 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.catalogue import studio
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Model, Read, VideoSetting, VideoSettings, apply_rules
+from custom_components.ha_govee_led_ble.models.vocab import Model, Read, VideoSetting, apply_rules
 from custom_components.ha_govee_led_ble.protocol.writers import video_settings
 from custom_components.ha_govee_led_ble.runtime.intents import (
+    BlankScreen,
     Brightness,
     Colour,
     ColourTemp,
+    EdgeBrightness,
     Intent,
     MusicIntent,
     Power,
@@ -32,7 +34,9 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SegmentColour,
     SegmentColourTemp,
     VideoIntent,
+    WhiteBalance,
     frames,
+    parts,
 )
 
 BASELINE = json.loads((Path(__file__).parents[2] / "tools/rebuild_baseline/baseline.json").read_text())["full"]
@@ -47,7 +51,8 @@ REFUSED = "ValueError"
 # What the baseline's video.* frames asked for.
 GAIN = 0x80
 EDGES = (50, 60, 70, 80)
-PART_SOUND_SAT50 = VideoSettings(whole_screen=False, saturation=50, sound_effects=True)
+PART_SOUND_SAT50 = {"whole_screen": False, "saturation": 50, "sound_effects": True}
+BASELINE_BRIGHTNESS = 0
 
 
 @cache
@@ -97,7 +102,8 @@ def intent(sku: str, name: str) -> Intent:
             return MusicIntent(mode, 50)
         case "effect", _:
             slot = _facts(sku)["catalogue"].get("diy_destination_min", 0)
-            return compile_content(MODELS[sku], _templates(sku)[rest.split(".", 1)[1]], diy_code=slot).intent
+            compiled = compile_content(MODELS[sku], _templates(sku)[rest.split(".", 1)[1]], diy_code=slot).intent
+            return replace(compiled, brightness=BASELINE_BRIGHTNESS) if isinstance(compiled, VideoIntent) else compiled
     raise AssertionError(f"unmapped baseline intent {name}")
 
 
@@ -131,44 +137,50 @@ def test_matches_baseline(sku: str, label: str, name: str) -> None:
     record = _expected(sku, label)[name]
     assert "admission" not in record
     if "error" in record:
-        with pytest.raises(ValueError):  # noqa: PT011 - the baseline holds the previous release's messages
-            frames(_model(sku, label), intent(sku, name))
+        with pytest.raises(ValueError):  # noqa: PT011 - the baseline's messages differ
+            _frames(_model(sku, label), intent(sku, name))
         return
     if name.startswith(VIDEO_TEMPLATES):
         _video_template(sku, label, name, record)
         return
     wire = record.get("wire", record["frames"])
-    if any(sent.startswith(REFUSED) for sent in wire):  # the previous release built the frame, then refused to send it
-        with pytest.raises(ValueError):  # noqa: PT011 - the baseline holds the previous release's messages
+    if any(sent.startswith(REFUSED) for sent in wire):  # built, then refused before sending
+        with pytest.raises(ValueError):  # noqa: PT011 - the baseline's messages differ
             frames(_model(sku, label), intent(sku, name))
         return
     assert [frame.hex() for frame in frames(_model(sku, label), intent(sku, name))] == wire
 
 
+def _frames(model: Model, sent: Intent) -> list[bytes]:
+    return [frame for part in parts(sent) for frame in frames(model, part)]
+
+
 def _video_template(sku: str, label: str, name: str, record: dict[str, Any]) -> None:
     profile = intent(sku, name)
     model = _model(sku, label)
-    if "error" in record:  # the previous release could not build it for this lamp
-        with pytest.raises(ValueError):  # noqa: PT011 - the baseline holds the previous release's messages
-            frames(model, profile)
+    if "error" in record:
+        with pytest.raises(ValueError):  # noqa: PT011 - the baseline's messages differ
+            _frames(model, profile)
         return
-    assert isinstance(profile, VideoIntent)
-    assert model.video is not None and profile.settings is not None and profile.white_balance is not None
+    assert isinstance(profile, VideoIntent) and model.video is not None
     payload = json.loads(bytes.fromhex(record["frames"][0]))
-    assert (profile.mode, profile.white_balance, profile.blank_screen) == (
+    given = {type(setting): setting for setting in profile.settings}
+    white_balance, edges, blank = given[WhiteBalance], given[EdgeBrightness], given[BlankScreen]
+    assert isinstance(white_balance, WhiteBalance) and isinstance(edges, EdgeBrightness)
+    assert isinstance(blank, BlankScreen)
+    assert (profile.mode, white_balance.position, blank.enabled) == (
         payload["mode"],
         payload["white_balance_position"],
         payload["blank_screen"],
     )
-    settings = profile.settings
-    assert (settings.whole_screen, settings.saturation, settings.sound_effects, settings.softness) == (
+    assert (profile.whole_screen, profile.saturation, profile.sound_effects, profile.softness) == (
         payload["full_screen"],
         payload["saturation"],
         payload["sound_effects"],
         payload["sound_effects_softness"],
     )
-    assert model.video.white_balance[profile.white_balance - 1] == tuple(payload["white_balance_wire"])
-    assert profile.edges == tuple(payload["relative_brightness"])
+    assert model.video.white_balance[white_balance.position - 1] == tuple(payload["white_balance_wire"])
+    assert edges.levels == tuple(payload["relative_brightness"])
 
 
 def _video_frame(sku: str, name: str) -> list[bytes]:
@@ -179,13 +191,13 @@ def _video_frame(sku: str, name: str) -> list[bytes]:
     policy = model.video.blank_screen
     match name.split("."):
         case ["video", "mode", "part_sound_sat50"]:
-            return frames(granted, VideoIntent("movie", PART_SOUND_SAT50))
+            return frames(granted, VideoIntent("movie", **PART_SOUND_SAT50, brightness=BASELINE_BRIGHTNESS))
         case ["video", "mode", slug]:
-            return frames(granted, VideoIntent(slug))
+            return frames(granted, VideoIntent(slug, brightness=BASELINE_BRIGHTNESS))
         case ["video", "white_balance"]:  # raw gains, not a position on the scale
             return [video_settings.white_balance(GAIN, GAIN)]
         case ["video", "relative_brightness"]:
-            return frames(granted, VideoIntent("movie", edges=EDGES))[1:]
+            return frames(granted, EdgeBrightness(EDGES))
         case ["video", "blank_screen", "on"]:
             return [
                 video_settings.blank_screen(

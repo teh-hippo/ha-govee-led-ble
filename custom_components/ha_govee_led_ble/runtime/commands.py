@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from bleak.exc import BleakError
 
 from ..models.catalogue import SceneType, scenes
-from ..models.vocab import ACK, CAMERA_READS, Model, Read
+from ..models.vocab import ACK, Model, Read
 from . import intents, status
 from .identity import Identity
 from .intents import Intent, Query
@@ -55,6 +55,7 @@ class Commands:
         if not isinstance(intent, Query):
             self.generation += 1
         owned = self.generation
+        intent = intents.complete(intent, self.state.value)
         values = self._fields(intent)
         generations = self.state.request(values)
         key = _control(intent)
@@ -100,12 +101,14 @@ class Commands:
             return  # the layout of state replies is not known yet; readiness reports what is missing
         model = self.identity.current
         reads = model.status.reads
+        power = self.state.field("power").observed
         state = [Query(read) for read in (Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE) if read in reads]
         if Read.SEGMENTS in reads:
             state += [Query(Read.SEGMENTS, group) for group in self._groups(range(1, model.commands.segments + 1))]
-        if model.camera_controls:
-            state += [Query(read) for read in CAMERA_READS]
-        await self.read(state)
+        fresh = await self.read(state)
+        # Settings change only by command: read them on a new link, and after power changed outside the integration.
+        if identity or ("power" in fresh and fresh["power"] != power):
+            await self.read([Query(read) for read in model.setting_reads])
 
     def cancel(self) -> None:
         if self._recovery is not None:
@@ -138,7 +141,15 @@ class Commands:
         self, intent: Intent, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
     ) -> None:
         m = self.identity.resolved
-        frames = intents.frames(m, intent)
+        parts = [(part, intents.frames(m, part)) for part in intents.parts(intent)]  # refuse before sending any
+        for part, frames in parts:
+            keys = self._fields(part).keys()
+            await self._execute_part(part, frames, {k: generations[k] for k in keys}, {k: values[k] for k in keys})
+
+    async def _execute_part(
+        self, intent: Intent, frames: list[bytes], generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
+    ) -> None:
+        m = self.identity.resolved
         events = await self._send(frames, m.pacing.reply)
         acks = [event for event in events if isinstance(event, Ack)]
         if any(not ack.ok for ack in acks):
@@ -243,7 +254,9 @@ class Commands:
             case intents.CameraSetting(control, value):
                 return {control.register.value: value}
             case intents.VideoIntent(slug) if m.video is not None:
-                return {"mode": ("video", intents.video_source(m, slug))}
+                return {"mode": ("video", intents.video_source(m, slug)), **intents.setting_fields(m, intent)}
+            case intents.WhiteBalance() | intents.EdgeBrightness() | intents.BlankScreen():
+                return intents.setting_fields(m, intent)
             case intents.PaintDiy(code=code) | intents.PaletteDiy(code=code):
                 return {"mode": ("diy", code)}
             case intents.LayeredEffect(code=code):

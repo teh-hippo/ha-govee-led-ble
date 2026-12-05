@@ -91,7 +91,7 @@ def music_selector(mode_id: int, sensitivity: int) -> bytes:
 
 
 def video_selector(
-    source: int, *, whole_screen: bool, saturation: int, sound_effects: bool, softness: int, relative_brightness: int
+    source: int, *, whole_screen: bool, saturation: int, sound_effects: bool, softness: int, brightness: int
 ) -> bytes:
     root, body = _multi(Cmd.MultiSub.video, Selectors.VideoSelector)
     body.whole_screen = int(whole_screen)
@@ -99,7 +99,7 @@ def video_selector(
     body.saturation = saturation
     body.sound_effects = int(sound_effects)
     body.softness = softness
-    body.relative_brightness = relative_brightness
+    body.brightness = brightness
     body.unknown_tail = bytes(_VIDEO_TAIL)
     return serialize_frame(root)
 

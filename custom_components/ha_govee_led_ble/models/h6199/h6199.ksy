@@ -28,7 +28,7 @@ doc: |
   writers do. The lamp has a camera: the video selector sets how it follows the screen,
   and the video setting commands its white balance, edge brightness and blank screen.
   Camera controls (strip direction, camera position, gradient) and the camera's
-  status are read and written only on the identity the previous release tested.
+  status are read and written only on the identity they were tested on.
 types:
   write:
     seq:
@@ -156,6 +156,8 @@ types:
             - standard_queries::domain::camera_position
             - standard_queries::domain::camera_status
             - standard_queries::domain::gradual
+            - standard_queries::domain::display_setting
+            - standard_queries::domain::relative_brightness
       - id: body
         size: 17
         type:
@@ -172,6 +174,8 @@ types:
             'standard_queries::domain::camera_position': standard_queries::zero_body
             'standard_queries::domain::camera_status': standard_queries::zero_body
             'standard_queries::domain::gradual': standard_queries::zero_body
+            'standard_queries::domain::display_setting': video_settings::display_setting_query
+            'standard_queries::domain::relative_brightness': standard_queries::zero_body
   status_reply:
     params:
       - id: segment_count
@@ -195,6 +199,8 @@ types:
             - standard_status::domain::camera_position
             - standard_status::domain::camera_status
             - standard_status::domain::gradual
+            - standard_status::domain::display_setting
+            - standard_status::domain::relative_brightness
       - id: body
         size: 17
         type:
@@ -211,6 +217,8 @@ types:
             'standard_status::domain::camera_position': camera_controls::control_value
             'standard_status::domain::camera_status': camera_controls::camera_state
             'standard_status::domain::gradual': camera_controls::control_value
+            'standard_status::domain::display_setting': video_settings::display_setting_state
+            'standard_status::domain::relative_brightness': video_settings::relative_brightness
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:

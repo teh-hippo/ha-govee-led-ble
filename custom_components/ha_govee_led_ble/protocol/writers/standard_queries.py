@@ -5,11 +5,12 @@ from ..frame import child, serialize_frame
 from ..transport import BODY_SIZE, QUERY_PREFIX
 
 Query = load_generated_class("standard_queries", "StandardQueries")
+Video = load_generated_class("video_settings", "VideoSettings")
 _HARDWARE_SELECTOR = b"\x03"  # the schema's fixed contents for this query
 _ANY_GROUP_COUNT = 0xFF  # the model's schema checks the group when the frame is guarded
 
 
-def query(domain: str, group: int = 0, colour_mode_selector: int = 0) -> bytes:
+def query(domain: str, group: int = 0, colour_mode_selector: int = 0, setting: str = "") -> bytes:
     """Query one domain by its block enum name; `group` selects a segment page."""
     root = Query()
     root.header = bytes((QUERY_PREFIX,))
@@ -20,6 +21,9 @@ def query(domain: str, group: int = 0, colour_mode_selector: int = 0) -> bytes:
     elif root.domain == Query.Domain.colour_mode:
         body = child(Query.ColourModeQueryBody, root)
         body.selector = colour_mode_selector
+    elif root.domain == Query.Domain.display_setting:
+        body = child(Video.DisplaySettingQuery, root)
+        body.setting = Video.DisplaySettingId[setting]
     elif root.domain == Query.Domain.hardware:
         body = child(Query.HardwareQueryBody, root)
         body.selector = _HARDWARE_SELECTOR

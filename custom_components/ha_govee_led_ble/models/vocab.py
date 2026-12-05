@@ -43,7 +43,7 @@ VIDEO_MODE_SETTINGS = frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATUR
 
 
 class Read(StrEnum):
-    """Readable status domains; values are the standard query block's domain names."""
+    """Readable status, named as the reply field it fills."""
 
     POWER = "power"
     BRIGHTNESS = "brightness"
@@ -55,6 +55,9 @@ class Read(StrEnum):
     CAMERA_POSITION = "camera_position"
     CAMERA_STATUS = "camera_status"
     GRADUAL = "gradual"
+    WHITE_BALANCE = "white_balance"
+    BLANK_SCREEN = "blank_screen"
+    RELATIVE_BRIGHTNESS = "relative_brightness"
 
 
 class CameraControl(StrEnum):
@@ -70,8 +73,13 @@ class CameraControl(StrEnum):
         return Read.GRADUAL if self is CameraControl.GRADIENT else Read(self.value)
 
 
-# Read on every refresh of a lamp with camera controls, besides its status reads.
 CAMERA_READS = (*(control.register for control in CameraControl), Read.CAMERA_STATUS)
+DISPLAY_SETTING_READS = frozenset({Read.WHITE_BALANCE, Read.BLANK_SCREEN})
+VIDEO_SETTING_READS = {
+    VideoSetting.WHITE_BALANCE: Read.WHITE_BALANCE,
+    VideoSetting.RELATIVE_BRIGHTNESS: Read.RELATIVE_BRIGHTNESS,
+    VideoSetting.BLANK_SCREEN: Read.BLANK_SCREEN,
+}
 
 
 ACK: Literal["ack"] = "ack"
@@ -150,7 +158,7 @@ class VideoSettings:
     saturation: int = PERCENT_MAX
     sound_effects: bool = False
     softness: int = PERCENT_MAX
-    relative_brightness: int = 0
+    brightness: int = 50  # the reference's value until the lamp reports its own
 
 
 @dataclass(frozen=True)
@@ -299,9 +307,14 @@ class Model:
         return self.confirm.get(cap)
 
     @property
+    def setting_reads(self) -> tuple[Read, ...]:
+        camera = CAMERA_READS if self.camera_controls else ()
+        video = tuple(read for setting, read in VIDEO_SETTING_READS.items() if setting in self.video_registers)
+        return (*camera, *video)
+
+    @property
     def reads(self) -> frozenset[Read]:
-        """Everything this identity may read; camera registers only where the rules give camera controls."""
-        return self.status.reads | frozenset(CAMERA_READS) if self.camera_controls else self.status.reads
+        return self.status.reads | frozenset(self.setting_reads)
 
     @property
     def video_settings(self) -> frozenset[VideoSetting]:

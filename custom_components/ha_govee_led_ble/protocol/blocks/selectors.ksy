@@ -42,7 +42,8 @@ types:
         type: u1
         valid:
           max: 100
-      - id: relative_brightness
+      - id: brightness
+        doc: A brightness for the whole strip in video mode; lamps that do not offer it keep what they report.
         type: u1
         valid:
           max: 100

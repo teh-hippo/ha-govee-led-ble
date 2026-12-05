@@ -1,7 +1,7 @@
 """Effect Studio storage: seven versioned documents, migrated only through Home Assistant's Store.
 
-Documents stay as the previous release wrote them. Each loads through its own versioned Store migration;
-current-version documents are never rewritten on load.
+Each document loads through its own versioned Store migration; current-version documents are never rewritten on
+load.
 """
 
 import asyncio
@@ -347,7 +347,7 @@ class Deployments:
 
 
 async def restore_interrupted_migration(hass: HomeAssistant) -> None:
-    """A previous release left a backup mid-migration: put every listed document back before loading."""
+    """A migration left a backup behind: put every listed document back before loading."""
     backup = Store[Doc](hass, 1, MIGRATION_BACKUP, private=True, atomic_writes=True)
     raw = await backup.async_load()
     if raw is None:

@@ -10,7 +10,7 @@ from custom_components.ha_govee_led_ble.models.catalogue import studio
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
 from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy
-from custom_components.ha_govee_led_ble.runtime.intents import VideoIntent
+from custom_components.ha_govee_led_ble.runtime.intents import BlankScreen, VideoIntent
 
 ADVANCED = "template:native-diy:501"
 
@@ -54,4 +54,4 @@ def test_a_video_profile_keeps_its_own_blank_screen_policy() -> None:
     }
     intent = compile_content(H6199, {**MOVIE, "blank_screen": True, **policy}).intent
     assert isinstance(intent, VideoIntent)
-    assert intent.blank_policy == BlankScreenPolicy(1, 5, 60)
+    assert BlankScreen(True, BlankScreenPolicy(1, 5, 60)) in intent.settings

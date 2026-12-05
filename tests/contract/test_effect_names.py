@@ -1,7 +1,7 @@
-"""Every model offers the effect names and aliases the previous release offered, for each identity it recorded.
+"""Every model offers its golden effect names and aliases, for each identity recorded.
 
-fixtures/<model>_effects.json was captured by running the previous release's effect-name projection, as its light
-called it, for each identity below (plain and prefixed names, and option combinations).
+fixtures/<model>_effects.json holds the names for each identity below (plain and prefixed names, and option
+combinations).
 """
 
 import json
@@ -22,8 +22,7 @@ OPTIONS = {
     "categories_scenes": {"effect_categories": ["scenes"]},
     "categories_empty": {"effect_categories": []},
 }
-# Golden keys keep the previous release's labels; each names the identity (firmware, hardware, protocol ID) it
-# was captured for.
+# Each golden key names the identity (firmware, hardware, protocol ID) it holds names for.
 IDENTITIES: dict[str, dict[str, tuple[str, str, ProtocolId | None]]] = {
     "H617A": {"modern": ("1.06.10", "1.00.05", None), "pending": ("1.05.00", "1.00.05", None)},
     "H618A": {

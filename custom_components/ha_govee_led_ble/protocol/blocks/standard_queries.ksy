@@ -2,6 +2,8 @@ meta:
   id: standard_queries
   title: Standard "aa" status-query frame
   endian: le
+  imports:
+    - video_settings
 doc: |
   20-byte status query. The final byte is the XOR of bytes 0 through 18.
   This root is the shape the shared writer builds. Importing it grants nothing:
@@ -30,6 +32,8 @@ seq:
         'domain::camera_position': zero_body
         'domain::camera_status': zero_body
         'domain::gradual': zero_body
+        'domain::relative_brightness': zero_body
+        'domain::display_setting': video_settings::display_setting_query
         'domain::segments': segment_query_body(255)
         'domain::colour_segments': segment_query_body(255)
   - id: checksum
@@ -48,6 +52,8 @@ enums:
     0xa2: colour_segments
     0xa3: gradual
     0xa5: segments
+    0xa9: display_setting
+    0xae: relative_brightness
     0xef: protocol_id
 types:
   zero_body:
