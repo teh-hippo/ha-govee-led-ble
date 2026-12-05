@@ -42,6 +42,7 @@ WHITE_BALANCE, BLANK_SCREEN = 0x00, 0x0A  # video_settings.ksy display_setting_i
 AUTO_GAINS = bytes(3)  # video_settings.ksy white_balance: not manual
 _CAMERA_REGISTERS = (Domain.strip_direction, Domain.camera_position, Domain.gradual)
 HEALTHY = 1  # camera_controls.ksy camera_status
+SAME_BRIGHTNESS = 0x04  # dreamview.ksy module_setting
 
 
 def frame(*parts: int | bytes) -> bytes:
@@ -87,6 +88,15 @@ class Lamp:
         self.white_balance = AUTO_GAINS
         self.blank_screen = bytes([0, 2, 10, 0, 120, 0])  # off, same tone, 10 s and 120 s
         self.edges = bytes([1, 4, 100, 100, 100, 100])  # video_settings.ksy relative_brightness: four edges
+        self.dreamview = {  # reply bodies by query domain; dreamview.ksy
+            Domain.dreamview: bytes([0]),
+            Domain.dreamview_saturation: bytes([100]),
+            Domain.dreamview_sample: bytes([0, 0]),
+            Domain.dreamview_sound: bytes([0, 50]),
+            Domain.dreamview_members: bytes(10),
+            Domain.dreamview_brightness: bytes([100]),
+            Domain.dreamview_module: bytes([SAME_BRIGHTNESS, 0]),
+        }
         self.clients: list[FakeClient] = []
         self.written: list[bytes] = []
         self._upload = 0
@@ -133,6 +143,8 @@ class Lamp:
                 self.blank_screen = payload
         elif command.opcode == _RELATIVE_BRIGHTNESS:
             self.edges = data[2 : 4 + data[3]]
+        elif int(command.opcode) == Domain.dreamview:
+            self.dreamview[Domain.dreamview] = bytes([command.body.value])
         elif command.opcode == Cmd.CommandOp.power:
             self.power = bool(command.body.is_on)
         elif command.opcode == Cmd.CommandOp.brightness:  # stored as the frame carries it: a percent or a register
@@ -186,6 +198,8 @@ class Lamp:
             return frame(QUERY_PREFIX, domain, group, len(payload), payload)
         if domain == _RELATIVE_BRIGHTNESS:
             return frame(QUERY_PREFIX, domain, self.edges)
+        if domain in self.dreamview:
+            return frame(QUERY_PREFIX, domain, self.dreamview[domain])
         if (value := values.get(domain) or self.versions.get(domain)) is None:
             return None  # a query this lamp does not answer
         return frame(QUERY_PREFIX, domain, value)

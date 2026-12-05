@@ -172,6 +172,16 @@
           "description": "Accepted so existing automations keep working; it has no effect."
         }
       }
+    },
+    "set_dreamview_switch": {
+      "name": "Set DreamView switch",
+      "description": "Switch the lamp's DreamView group on or off. The group is the one stored on the lamp.",
+      "fields": {
+        "enabled": {
+          "name": "Enabled",
+          "description": "Whether DreamView runs."
+        }
+      }
     }
   },
   "options": {

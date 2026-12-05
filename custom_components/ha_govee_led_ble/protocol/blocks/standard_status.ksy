@@ -22,6 +22,13 @@ enums:
     0x31: camera_position
     0x32: camera_status
     0x40: physical_ic_count
+    0x43: dreamview_members  # dreamview bodies
+    0x50: dreamview_brightness
+    0x51: dreamview_saturation
+    0x52: dreamview_sample
+    0x53: dreamview_sound
+    0x54: dreamview
+    0x60: dreamview_module
     0xa2: colour_segments
     0xa3: gradual
     0xa5: segments

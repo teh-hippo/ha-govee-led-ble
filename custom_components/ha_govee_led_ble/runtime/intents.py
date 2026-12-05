@@ -22,6 +22,7 @@ from ..protocol.converters import KELVIN_DIRECT_RGB, Rgb
 from ..protocol.frame import guard
 from ..protocol.writers import (
     camera_controls,
+    dreamview,
     early_commands,
     effect_bodies,
     standard_commands,
@@ -119,6 +120,12 @@ class BlankScreen:
 
 type VideoSettingIntent = WhiteBalance | EdgeBrightness | BlankScreen
 DISPLAY_SETTING = "display_setting"
+DREAMVIEW_MODULE, DREAMVIEW_SAME_BRIGHTNESS = "dreamview_module", "same_brightness"  # the query and its setting
+
+
+@dataclass(frozen=True)
+class DreamviewSwitch:
+    enabled: bool
 
 
 @dataclass(frozen=True)
@@ -174,6 +181,7 @@ type Intent = (
     | EdgeBrightness
     | BlankScreen
     | CameraSetting
+    | DreamviewSwitch
     | PaintDiy
     | PaletteDiy
     | LayeredEffect
@@ -220,7 +228,7 @@ def evidence(m: Model, intent: Intent) -> Evidence | None:
     """What confirms an intent. A video setting is confirmed by the lamp accepting it, as the reference does."""
     if isinstance(intent, CameraSetting):
         return intent.control.register
-    if isinstance(intent, WhiteBalance | EdgeBrightness | BlankScreen):
+    if isinstance(intent, WhiteBalance | EdgeBrightness | BlankScreen | DreamviewSwitch):
         return ACK
     cap = CAPS.get(type(intent))
     return m.evidence(cap) if cap is not None else None
@@ -259,6 +267,8 @@ def setting_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
             return {Read.RELATIVE_BRIGHTNESS.value: levels}
         case BlankScreen(enabled, policy):
             return {Read.BLANK_SCREEN.value: (enabled, policy or _blank_policy(m))}
+        case DreamviewSwitch(enabled):
+            return {Read.DREAMVIEW.value: enabled}
     return {}
 
 
@@ -298,6 +308,8 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
                 raise ValueError(f"{m.sku} cannot read {read}")
             if read in DISPLAY_SETTING_READS:
                 return [standard_queries.query(DISPLAY_SETTING, setting=read.value)]
+            if read is Read.DREAMVIEW_SAME_BRIGHTNESS:
+                return [standard_queries.query(DREAMVIEW_MODULE, setting=DREAMVIEW_SAME_BRIGHTNESS)]
             domain = m.status.segment_query if read is Read.SEGMENTS else read.value
             return [standard_queries.query(domain, group, m.status.colour_mode_selector)]
         case Scene(key):
@@ -334,6 +346,10 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             if value not in (0, 1):
                 raise ValueError(f"{control} must be 0 or 1")
             return [camera_controls.control(control.register.value, value)]
+        case DreamviewSwitch(enabled):
+            if not m.dreamview:
+                raise ValueError(f"{m.sku} with this identity has no DreamView")
+            return [dreamview.switch(enabled)]
         case PaintDiy(effect, speed, level, background, groups, code):
             return [
                 *effect_bodies.paint_diy(effect, speed, level, background, groups),

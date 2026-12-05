@@ -6,6 +6,7 @@ from ..transport import BODY_SIZE, QUERY_PREFIX
 
 Query = load_generated_class("standard_queries", "StandardQueries")
 Video = load_generated_class("video_settings", "VideoSettings")
+Dreamview = load_generated_class("dreamview", "Dreamview")
 _HARDWARE_SELECTOR = b"\x03"  # the schemas' fixed contents for these queries
 _EDGES_SELECTOR = b"\x01"
 _ANY_GROUP_COUNT = 0xFF  # the model's schema checks the group when the frame is guarded
@@ -25,6 +26,9 @@ def query(domain: str, group: int = 0, colour_mode_selector: int = 0, setting: s
     elif root.domain == Query.Domain.display_setting:
         body = child(Video.DisplaySettingQuery, root)
         body.setting = Video.DisplaySettingId[setting]
+    elif root.domain == Query.Domain.dreamview_module:
+        body = child(Dreamview.ModuleQuery, root)
+        body.setting = Dreamview.ModuleSetting[setting]
     elif root.domain == Query.Domain.relative_brightness:
         body = child(Video.RelativeBrightnessQuery, root)
         body.selector = _EDGES_SELECTOR

@@ -287,7 +287,7 @@ class Commands:
                 return {control.register.value: value}
             case intents.VideoIntent(slug) if m.video is not None:
                 return {"mode": ("video", intents.video_source(m, slug)), **intents.setting_fields(m, intent)}
-            case intents.WhiteBalance() | intents.EdgeBrightness() | intents.BlankScreen():
+            case intents.WhiteBalance() | intents.EdgeBrightness() | intents.BlankScreen() | intents.DreamviewSwitch():
                 return intents.setting_fields(m, intent)
             case intents.PaintDiy(code=code) | intents.PaletteDiy(code=code):
                 return {"mode": ("diy", code)}

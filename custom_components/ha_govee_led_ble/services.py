@@ -27,6 +27,12 @@ def _whole(low: int, high: int | None) -> Any:
     return validate
 
 
+def _strict_bool(value: object) -> bool:
+    if type(value) is not bool:
+        raise vol.Invalid("expected true or false")
+    return value
+
+
 _SEGMENTS = vol.All([_whole(1, 32)], vol.Length(min=1))
 _RGB = vol.All(vol.ExactSequence((cv.byte, cv.byte, cv.byte)), vol.Coerce(tuple))
 
@@ -46,6 +52,7 @@ _SERVICES: dict[str, dict[Any, Any]] = {
         vol.Required("segments"): _SEGMENTS,
         vol.Optional("brightness", default=PERCENT_MAX): vol.All(vol.Coerce(int), vol.Range(min=0, max=PERCENT_MAX)),
     },
+    "set_dreamview_switch": {vol.Required("enabled"): _strict_bool},
 }
 
 

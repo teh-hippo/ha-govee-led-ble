@@ -1,6 +1,7 @@
 """An H6199 through HA: both command languages, video, scenes by firmware, and power only without a protocol ID."""
 
 from dataclasses import replace
+from typing import Any
 
 import pytest
 from homeassistant.components.light import ColorMode
@@ -8,6 +9,7 @@ from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import State
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL
@@ -44,6 +46,8 @@ CAMERA_ROWS = {
 ANTICLOCKWISE = 1
 MOVIE_SELECTOR = 0  # the video mode sub-command
 DETAIL_REPORT, LIGHT_STATUS = 0x30, 0x01  # lamp_reports.ksy
+MEMBERS_REPORT, DREAMVIEW_REPORT, DREAMVIEW_SWITCH = 0x40, 0x60, 0x01
+PART, MOVIE_CONTENT = 1, 1  # dreamview.ksy sample
 # The Movie template on the wire: mode, white balance position 17, every edge at 100 %, blank screen off.
 MOVIE_FRAMES = ("3305000100320032", "33a900030110", "33ae010464646464", "33a90a0600020a007800")
 
@@ -190,6 +194,60 @@ async def test_the_wifi_chip_decides_the_video_registers(
     states = device["video_control_states"]
     registers = {"white_balance", "relative_brightness", "blank_screen"}
     assert {k for k, v in states.items() if v == "supported"} & registers == supported
+
+
+async def _observed(hass, hass_client, entry) -> dict[str, Any]:
+    fields = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]["fields"]
+    return {key: field["observed"] for key, field in fields.items() if key.startswith("dreamview")}
+
+
+@_lamps(UPLOADS)
+async def test_dreamview_is_read_with_the_settings_and_switched_by_its_service(
+    hass, hass_client, setup_entry, lamp: Lamp
+) -> None:
+    lamp.dreamview |= {
+        Domain.dreamview_saturation: bytes([80]),
+        Domain.dreamview_sample: bytes([PART, MOVIE_CONTENT]),
+        Domain.dreamview_members: bytes([1]).ljust(10, b"\0"),
+        Domain.dreamview_brightness: bytes([100, 60]),
+    }
+    entry = await setup_entry(title="Govee H6199", data={"model": MODEL.sku})
+    observed = await _observed(hass, hass_client, entry)
+    assert observed["dreamview"] is False
+    assert observed["dreamview_saturation"] == 80
+    assert observed["dreamview_sample"] == ["part", "movie"]
+    assert observed["dreamview_same_brightness"] is False
+    assert observed["dreamview_members"][:2] == [1, 0]
+    assert observed["dreamview_brightness"][:2] == [100, 60]
+
+    await hass.services.async_call(
+        DOMAIN, "set_dreamview_switch", {"entity_id": ENTITY, "enabled": True}, blocking=True
+    )
+    assert lamp.dreamview[Domain.dreamview] == b"\x01"
+    fields = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]["fields"]
+    assert fields["dreamview"]["requested"] is True
+    assert fields["dreamview"]["confirmed"] is True  # by the ACK, as the reference trusts it
+
+
+@_lamps(UPLOADS)
+async def test_dreamview_the_lamp_reports_unasked_is_taken(hass, hass_client, setup_entry, lamp: Lamp) -> None:
+    entry = await setup_entry(
+        title="Govee H6199", data={"model": MODEL.sku}, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD}
+    )
+    lamp.clients[-1].notify(frame(REPORT_PREFIX, DREAMVIEW_REPORT, DREAMVIEW_SWITCH, 1))
+    lamp.clients[-1].notify(frame(REPORT_PREFIX, MEMBERS_REPORT, 1, 1))
+    await hass.async_block_till_done()
+    observed = await _observed(hass, hass_client, entry)
+    assert observed["dreamview"] is True
+    assert observed["dreamview_members"][:3] == [1, 1, 0]
+
+
+@_lamps(UPLOADS, NO_UPLOADS, EARLY)
+async def test_same_brightness_is_read_from_firmware_1_09_on_hardware_3_02_01(setup_entry, lamp: Lamp) -> None:
+    await _setup(setup_entry)
+    read = {data[1] for data in lamp.written if data[0] == QUERY_PREFIX}
+    assert Domain.dreamview in read
+    assert (Domain.dreamview_module in read) is (lamp.speaks is UPLOADS)
 
 
 @_lamps(UPLOADS)

@@ -34,6 +34,7 @@ enums:
     0x05: multi
     0x30: strip_direction  # camera_controls bodies; the standard root leaves them raw
     0x31: camera_position
+    0x54: dreamview  # dreamview bodies; the standard root leaves them raw
     0xa3: gradual
     0xa9: display_setting  # video_settings bodies; the standard root leaves them raw
     0xae: relative_brightness

@@ -77,6 +77,22 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
             return Reply((domain, 0), {domain: getattr(data.status, "name", CAMERA_UNKNOWN)})
         case "display_setting":
             return Reply((domain, int(data.setting)), _display_setting(model, data))
+        case "dreamview":
+            return Reply((domain, 0), {domain: bool(data.value)})
+        case "dreamview_saturation":
+            return Reply((domain, 0), {domain: data.value})
+        case "dreamview_sample":
+            return Reply((domain, 0), {domain: (_name(data.area), _name(data.content))})
+        case "dreamview_sound":
+            return Reply((domain, 0), {domain: (bool(data.is_on), data.softness)})
+        case "dreamview_members":
+            return Reply((domain, 0), {domain: tuple(data.connected)})
+        case "dreamview_brightness":
+            return Reply((domain, 0), {domain: tuple(data.level)})
+        case "dreamview_module":
+            setting = _name(data.setting)
+            fields = {f"dreamview_{setting}": bool(data.body.value)} if setting == "same_brightness" else {}
+            return Reply((domain, int(data.setting)), fields)
         case "relative_brightness" if model.video is not None:
             return Reply((domain, 0), {domain: tuple(data.edges[: len(model.video.edges)])})
     return Reply((domain, 0))
@@ -88,7 +104,16 @@ def _report(model: Model, body: Any) -> dict[FieldKey, object]:
         return {"brightness": model.commands.brightness_reply(body.body.value)}
     if report == "detail" and getattr(body.body.kind, "name", None) == "light_status":
         return {"power": bool(body.body.body.is_on)}
+    if report == "members":
+        return {"dreamview_members": tuple(body.body.connected)}
+    if report == "dreamview" and getattr(body.body.kind, "name", None) == "switch":
+        return {"dreamview": bool(body.body.is_on)}
     return {}
+
+
+def _name(value: Any) -> object:
+    """An enum member's name; a value the schema does not name stays a number."""
+    return getattr(value, "name", int(value))
 
 
 def _first(model: Model, group: int) -> int:

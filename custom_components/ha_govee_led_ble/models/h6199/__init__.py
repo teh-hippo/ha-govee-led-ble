@@ -29,6 +29,7 @@ _IC_COUNT = 15
 _EARLY = frozenset({(1, 1)})  # the early command language
 _STANDARD = frozenset({(2, 1)})  # the standard command language; 3/1 and 4/1 are newer and take scene uploads
 _NEWER = frozenset({(3, 1), (4, 1)})
+_KNOWN = _EARLY | _STANDARD | _NEWER
 _KELVIN = KelvinTable(2000, 9000)
 _REGISTER = BrightnessRegister(20, 254)
 
@@ -165,7 +166,7 @@ _CONFIRM: dict[Cap, Evidence] = {
 
 MODEL = Model(
     sku="H6199",
-    protocol_ids=frozenset({*_EARLY, *_STANDARD, *_NEWER}),
+    protocol_ids=_KNOWN,
     caps=_STANDARD_CAPS,
     confirm=_CONFIRM,
     commands=_STANDARD_COMMANDS,
@@ -227,8 +228,20 @@ MODEL = Model(
         ),
         Rule(
             "camera controls on every H6199 whose command language is known",
-            cases=(Case((When(protocol_ids=_EARLY | _STANDARD | _NEWER),), {"camera_controls": True}),),
+            cases=(Case((When(protocol_ids=_KNOWN),), {"camera_controls": True}),),
             otherwise={"camera_controls": False},
+        ),
+        Rule(
+            "DreamView on every H6199 whose command language is known; one brightness for the whole group from "
+            "firmware 1.09.00 on hardware 3.02.01 or later",
+            cases=(
+                Case(
+                    (When("1.09.00", "3.02.01", protocol_ids=_KNOWN),),
+                    {"dreamview": True, "dreamview_same_brightness": True},
+                ),
+                Case((When(protocol_ids=_KNOWN),), {"dreamview": True, "dreamview_same_brightness": False}),
+            ),
+            otherwise={"dreamview": False, "dreamview_same_brightness": False},
         ),
     ),
     studio_categories=_UPLOAD_CATEGORIES,

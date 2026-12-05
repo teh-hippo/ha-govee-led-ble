@@ -16,6 +16,7 @@ meta:
     - ../../protocol/blocks/early_commands
     - ../../protocol/blocks/video_settings
     - ../../protocol/blocks/camera_controls
+    - ../../protocol/blocks/dreamview
     - ../../protocol/blocks/effect_bodies
 doc: |
   Everything H6199 sends and receives. Every frame is 20 bytes and ends with the
@@ -28,6 +29,8 @@ doc: |
   so its byte is a percentage or a register and the schema cannot bound it; the
   writers do. The lamp has a camera: the video selector sets how it follows the screen,
   and the video setting commands its white balance, edge brightness and blank screen.
+  DreamView is switched and its settings and members' state are read on every lamp
+  whose command language is known.
   Camera controls (strip direction, camera position, gradient) and the camera's
   status are read and written on every lamp whose command language is known.
 types:
@@ -85,6 +88,7 @@ types:
             - standard_commands::command_op::strip_direction
             - standard_commands::command_op::camera_position
             - standard_commands::command_op::gradual
+            - standard_commands::command_op::dreamview
       - id: body
         size: 17
         type:
@@ -98,6 +102,7 @@ types:
             'standard_commands::command_op::strip_direction': camera_controls::control_value
             'standard_commands::command_op::camera_position': camera_controls::control_value
             'standard_commands::command_op::gradual': camera_controls::control_value
+            'standard_commands::command_op::dreamview': dreamview::flag
   multi:
     seq:
       - id: sub
@@ -162,6 +167,13 @@ types:
             - standard_queries::domain::wifi_firmware
             - standard_queries::domain::display_setting
             - standard_queries::domain::relative_brightness
+            - standard_queries::domain::dreamview_members
+            - standard_queries::domain::dreamview_brightness
+            - standard_queries::domain::dreamview_saturation
+            - standard_queries::domain::dreamview_sample
+            - standard_queries::domain::dreamview_sound
+            - standard_queries::domain::dreamview
+            - standard_queries::domain::dreamview_module
       - id: body
         size: 17
         type:
@@ -182,6 +194,13 @@ types:
             'standard_queries::domain::wifi_firmware': standard_queries::zero_body
             'standard_queries::domain::display_setting': video_settings::display_setting_query
             'standard_queries::domain::relative_brightness': video_settings::relative_brightness_query
+            'standard_queries::domain::dreamview_members': standard_queries::zero_body
+            'standard_queries::domain::dreamview_brightness': standard_queries::zero_body
+            'standard_queries::domain::dreamview_saturation': standard_queries::zero_body
+            'standard_queries::domain::dreamview_sample': standard_queries::zero_body
+            'standard_queries::domain::dreamview_sound': standard_queries::zero_body
+            'standard_queries::domain::dreamview': standard_queries::zero_body
+            'standard_queries::domain::dreamview_module': dreamview::module_query
   status_reply:
     params:
       - id: segment_count
@@ -209,6 +228,13 @@ types:
             - standard_status::domain::wifi_firmware
             - standard_status::domain::display_setting
             - standard_status::domain::relative_brightness
+            - standard_status::domain::dreamview_members
+            - standard_status::domain::dreamview_brightness
+            - standard_status::domain::dreamview_saturation
+            - standard_status::domain::dreamview_sample
+            - standard_status::domain::dreamview_sound
+            - standard_status::domain::dreamview
+            - standard_status::domain::dreamview_module
       - id: body
         size: 17
         type:
@@ -229,6 +255,13 @@ types:
             'standard_status::domain::wifi_firmware': standard_status::version_body
             'standard_status::domain::display_setting': video_settings::display_setting_state
             'standard_status::domain::relative_brightness': video_settings::relative_brightness
+            'standard_status::domain::dreamview_members': dreamview::connections
+            'standard_status::domain::dreamview_brightness': dreamview::levels
+            'standard_status::domain::dreamview_saturation': dreamview::flag
+            'standard_status::domain::dreamview_sample': dreamview::sample
+            'standard_status::domain::dreamview_sound': dreamview::sound
+            'standard_status::domain::dreamview': dreamview::flag
+            'standard_status::domain::dreamview_module': dreamview::module_state
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:

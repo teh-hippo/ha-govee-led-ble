@@ -13,6 +13,8 @@ from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError,
 from custom_components.ha_govee_led_ble.protocol.writers import standard_queries
 from custom_components.ha_govee_led_ble.runtime.intents import (
     DISPLAY_SETTING,
+    DREAMVIEW_MODULE,
+    DREAMVIEW_SAME_BRIGHTNESS,
     MusicIntent,
     Query,
     Scene,
@@ -81,4 +83,6 @@ def test_schema_refuses_unlisted_queries(model: Model) -> None:
 def _query(read: Read) -> bytes:
     if read in DISPLAY_SETTING_READS:
         return standard_queries.query(DISPLAY_SETTING, setting=read.value)
+    if read is Read.DREAMVIEW_SAME_BRIGHTNESS:
+        return standard_queries.query(DREAMVIEW_MODULE, setting=DREAMVIEW_SAME_BRIGHTNESS)
     return standard_queries.query(read.value)

@@ -4,6 +4,7 @@ meta:
   endian: le
   imports:
     - video_settings
+    - dreamview
 doc: |
   20-byte status query. The final byte is the XOR of bytes 0 through 18.
   This root is the shape the shared writer builds. Importing it grants nothing:
@@ -36,6 +37,13 @@ seq:
         'domain::gradual': zero_body
         'domain::relative_brightness': video_settings::relative_brightness_query
         'domain::display_setting': video_settings::display_setting_query
+        'domain::dreamview_members': zero_body
+        'domain::dreamview_brightness': zero_body
+        'domain::dreamview_saturation': zero_body
+        'domain::dreamview_sample': zero_body
+        'domain::dreamview_sound': zero_body
+        'domain::dreamview': zero_body
+        'domain::dreamview_module': dreamview::module_query
         'domain::segments': segment_query_body(255)
         'domain::colour_segments': segment_query_body(255)
   - id: checksum
@@ -53,6 +61,13 @@ enums:
     0x30: strip_direction
     0x31: camera_position
     0x32: camera_status
+    0x43: dreamview_members
+    0x50: dreamview_brightness
+    0x51: dreamview_saturation
+    0x52: dreamview_sample
+    0x53: dreamview_sound
+    0x54: dreamview
+    0x60: dreamview_module
     0xa2: colour_segments
     0xa3: gradual
     0xa5: segments

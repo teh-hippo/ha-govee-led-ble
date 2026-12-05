@@ -18,12 +18,18 @@ seq:
       cases:
         'report::brightness': brightness
         'report::detail': detail
+        'report::members': members
+        'report::dreamview': dreamview_report
 enums:
   report:
     0x20: brightness
     0x30: detail
+    0x40: members
+    0x60: dreamview
   detail_kind:
     0x01: light_status
+  dreamview_kind:
+    0x01: switch
 types:
   brightness:
     seq:
@@ -43,6 +49,25 @@ types:
           switch-on: kind
           cases:
             'detail_kind::light_status': light_status
+  members:
+    doc: Each DreamView member's connection, one byte per slot in group order; zero means not connected.
+    seq:
+      - id: connected
+        type: u1
+        repeat: expr
+        repeat-expr: 10
+      - id: unknown_tail
+        size-eos: true
+  dreamview_report:
+    seq:
+      - id: kind
+        type: u1
+        enum: dreamview_kind
+      - id: is_on
+        type: u1
+        if: kind == dreamview_kind::switch
+      - id: unknown_tail
+        size-eos: true
   light_status:
     seq:
       - id: unknown_flags

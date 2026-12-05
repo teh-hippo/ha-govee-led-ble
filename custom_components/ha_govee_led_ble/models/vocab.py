@@ -60,6 +60,13 @@ class Read(StrEnum):
     WHITE_BALANCE = "white_balance"
     BLANK_SCREEN = "blank_screen"
     RELATIVE_BRIGHTNESS = "relative_brightness"
+    DREAMVIEW = "dreamview"
+    DREAMVIEW_SATURATION = "dreamview_saturation"
+    DREAMVIEW_SAMPLE = "dreamview_sample"
+    DREAMVIEW_SAME_BRIGHTNESS = "dreamview_same_brightness"
+    DREAMVIEW_SOUND = "dreamview_sound"
+    DREAMVIEW_MEMBERS = "dreamview_members"  # each member's connection
+    DREAMVIEW_BRIGHTNESS = "dreamview_brightness"  # the lamp's then each member's
 
 
 # Versions read when a connection opens, before anything else; a model reads those its status lists.
@@ -79,6 +86,16 @@ class CameraControl(StrEnum):
         return Read.GRADUAL if self is CameraControl.GRADIENT else Read(self.value)
 
 
+# In the reference's order: settings, then the members' connections and brightness.
+DREAMVIEW_READS = (
+    Read.DREAMVIEW_SATURATION,
+    Read.DREAMVIEW_SAMPLE,
+    Read.DREAMVIEW_SAME_BRIGHTNESS,
+    Read.DREAMVIEW_SOUND,
+    Read.DREAMVIEW,
+    Read.DREAMVIEW_MEMBERS,
+    Read.DREAMVIEW_BRIGHTNESS,
+)
 CAMERA_READS = (*(control.register for control in CameraControl), Read.CAMERA_STATUS)
 DISPLAY_SETTING_READS = frozenset({Read.WHITE_BALANCE, Read.BLANK_SCREEN})
 VIDEO_SETTING_READS = {
@@ -309,6 +326,8 @@ class Model:
     video_sound_effects: bool = False  # the video mode command's sound effects take effect
     video_registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
     camera_controls: bool = False  # strip direction, camera position, gradient and camera status
+    dreamview: bool = False  # leads a DreamView group of member lamps
+    dreamview_same_brightness: bool = False  # one brightness for the whole group
     # Effect families (scenes, music, video) an entry lists when its options name none; None: every supported one.
     default_effect_families: frozenset[str] | None = None
     pacing: Pacing = Pacing()
@@ -325,7 +344,12 @@ class Model:
     def setting_reads(self) -> tuple[Read, ...]:
         camera = CAMERA_READS if self.camera_controls else ()
         video = tuple(read for setting, read in VIDEO_SETTING_READS.items() if setting in self.video_registers)
-        return (*camera, *video)
+        dreamview = tuple(
+            read
+            for read in DREAMVIEW_READS
+            if self.dreamview and (read is not Read.DREAMVIEW_SAME_BRIGHTNESS or self.dreamview_same_brightness)
+        )
+        return (*camera, *video, *dreamview)
 
     @property
     def reads(self) -> frozenset[Read]:

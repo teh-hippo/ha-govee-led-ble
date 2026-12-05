@@ -361,6 +361,9 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         await self._submit(intents.SegmentBrightness(tuple(segments), brightness), invalid="invalid_segments")
         await self._read_mode(Read.POWER)
 
+    async def async_set_dreamview_switch(self, enabled: bool) -> None:
+        await self._submit(intents.DreamviewSwitch(enabled))
+
     async def async_apply_custom_effect(
         self,
         effect: str | None = None,
