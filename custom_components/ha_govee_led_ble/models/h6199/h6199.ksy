@@ -14,6 +14,7 @@ meta:
     - ../../protocol/blocks/a1_upload
     - ../../protocol/blocks/early_commands
     - ../../protocol/blocks/video_settings
+    - ../../protocol/blocks/camera_controls
     - ../../protocol/blocks/effect_bodies
 doc: |
   Everything H6199 sends and receives. Every frame is 20 bytes and ends with the
@@ -26,6 +27,8 @@ doc: |
   so its byte is a percentage or a register and the schema cannot bound it; the
   writers do. The lamp has a camera: the video selector sets how it follows the screen,
   and the video setting commands its white balance, edge brightness and blank screen.
+  Camera controls (strip direction, camera position, gradient) and the camera's
+  status are read and written only on the identity the previous release tested.
 types:
   write:
     seq:
@@ -77,6 +80,9 @@ types:
             - standard_commands::command_op::multi
             - standard_commands::command_op::display_setting
             - standard_commands::command_op::relative_brightness
+            - standard_commands::command_op::strip_direction
+            - standard_commands::command_op::camera_position
+            - standard_commands::command_op::gradual
       - id: body
         size: 17
         type:
@@ -87,6 +93,9 @@ types:
             'standard_commands::command_op::multi': multi
             'standard_commands::command_op::display_setting': video_settings::display_setting
             'standard_commands::command_op::relative_brightness': video_settings::relative_brightness
+            'standard_commands::command_op::strip_direction': camera_controls::control_value
+            'standard_commands::command_op::camera_position': camera_controls::control_value
+            'standard_commands::command_op::gradual': camera_controls::control_value
   multi:
     seq:
       - id: sub
@@ -143,6 +152,10 @@ types:
             - standard_queries::domain::hardware
             - standard_queries::domain::segments
             - standard_queries::domain::colour_segments
+            - standard_queries::domain::strip_direction
+            - standard_queries::domain::camera_position
+            - standard_queries::domain::camera_status
+            - standard_queries::domain::gradual
       - id: body
         size: 17
         type:
@@ -155,6 +168,10 @@ types:
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
             'standard_queries::domain::segments': standard_queries::segment_query_body(5)
             'standard_queries::domain::colour_segments': standard_queries::segment_query_body(4)
+            'standard_queries::domain::strip_direction': standard_queries::zero_body
+            'standard_queries::domain::camera_position': standard_queries::zero_body
+            'standard_queries::domain::camera_status': standard_queries::zero_body
+            'standard_queries::domain::gradual': standard_queries::zero_body
   status_reply:
     params:
       - id: segment_count
@@ -174,6 +191,10 @@ types:
             - standard_status::domain::hardware
             - standard_status::domain::segments
             - standard_status::domain::colour_segments
+            - standard_status::domain::strip_direction
+            - standard_status::domain::camera_position
+            - standard_status::domain::camera_status
+            - standard_status::domain::gradual
       - id: body
         size: 17
         type:
@@ -186,6 +207,10 @@ types:
             'standard_status::domain::hardware': standard_status::hardware_version_body
             'standard_status::domain::segments': segment_page(segment_count, segment_group_size, false)
             'standard_status::domain::colour_segments': colour_segment_page(segment_count, segment_group_size)
+            'standard_status::domain::strip_direction': camera_controls::control_value
+            'standard_status::domain::camera_position': camera_controls::control_value
+            'standard_status::domain::camera_status': camera_controls::camera_state
+            'standard_status::domain::gradual': camera_controls::control_value
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:

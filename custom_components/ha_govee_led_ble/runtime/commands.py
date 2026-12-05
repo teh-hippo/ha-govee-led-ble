@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from bleak.exc import BleakError
 
 from ..models.catalogue import SceneType, scenes
-from ..models.vocab import ACK, Model, Read
+from ..models.vocab import ACK, CAMERA_READS, Model, Read
 from . import intents, status
 from .identity import Identity
 from .intents import Intent, Query
@@ -103,6 +103,8 @@ class Commands:
         state = [Query(read) for read in (Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE) if read in reads]
         if Read.SEGMENTS in reads:
             state += [Query(Read.SEGMENTS, group) for group in self._groups(range(1, model.commands.segments + 1))]
+        if model.camera_controls:
+            state += [Query(read) for read in CAMERA_READS]
         await self.read(state)
 
     def cancel(self) -> None:
@@ -145,8 +147,7 @@ class Commands:
         acknowledged = bool(acks) and len(acks) == sum(key is not None for key in status.reply_keys(m, frames))
         if acknowledged:
             self.state.delivered(values)
-        cap = intents.CAPS.get(type(intent))
-        evidence = m.evidence(cap) if cap is not None else None
+        evidence = intents.evidence(m, intent)
         if evidence is None:
             return
         if evidence == ACK:
@@ -239,6 +240,8 @@ class Commands:
             case intents.MusicIntent(slug) if m.music is not None:
                 code = next((mode.code for mode in m.music.modes if mode.slug == slug), None)
                 return {"mode": ("music", code)} if code is not None else {}
+            case intents.CameraSetting(control, value):
+                return {control.register.value: value}
             case intents.VideoIntent(slug) if m.video is not None:
                 return {"mode": ("video", intents.video_source(m, slug))}
             case intents.PaintDiy(code=code) | intents.PaletteDiy(code=code):

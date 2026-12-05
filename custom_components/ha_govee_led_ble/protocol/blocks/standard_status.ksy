@@ -16,6 +16,9 @@ enums:
     0x06: firmware
     0x07: hardware
     0x0f: light_count
+    0x30: strip_direction  # camera_controls bodies
+    0x31: camera_position
+    0x32: camera_status
     0x40: physical_ic_count
     0xa2: colour_segments
     0xa3: gradual

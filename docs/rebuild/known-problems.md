@@ -37,8 +37,11 @@ Remove an entry when it is fixed; do not mark it done.
 - **Scenes that share a selector are told apart only by what was asked.** On the early language every uploaded scene
   of a type runs through one selector, so the mode reply cannot say which. The light shows the scene it last asked
   for; after a restart, or when the lamp was changed elsewhere, it shows no effect and the scene code.
-- **H6199 is missing DreamView and the camera controls** (contract §2.2, §3 and §5): the DreamView services, storage
-  and entry handover, and the camera selects, sensor and installation services.
+- **H6199 is missing DreamView** (contract §3, §4 and §5): its services, storage and entry handover.
+- **Camera controls rest on one lamp's tests.** The strip direction, camera position and gradient registers and the
+  camera status were tested on one identity only, and the previous release offered them nowhere else; absent and
+  incompatible camera states have never been seen. Other identities keep the entities' registry rows but get no
+  entities.
 - **Video settings are written, never read back.** A video profile sends its mode, white balance, edge brightness and
   blank screen, and the mode reply confirms the mode alone. The previous release read every setting first, so a
   profile without a blank-screen policy kept the lamp's own; the rebuild sends the policy observed on a lamp (same
@@ -47,10 +50,10 @@ Remove an entry when it is fixed; do not mark it done.
 
 ## Research
 
-- **H6199 white balance, relative brightness and blank screen:** master decides them from the Wi-Fi chip's versions
-  as well as firmware and hardware. That may be wrong; find what the reference actually decides them by, in the terms
-  of architecture §3.1. Until then the Wi-Fi versions are not read, and the rule gates on firmware and hardware alone,
-  so a lamp whose Wi-Fi chip master would have refused is sent them.
+- **H6199 white balance, relative brightness, blank screen and camera controls:** master decides them from the Wi-Fi
+  chip's versions as well as firmware and hardware. That may be wrong; find what the reference actually decides them
+  by, in the terms of architecture §3.1. Until then the Wi-Fi versions are not read, and the rules gate on firmware,
+  hardware and protocol ID alone, so a lamp whose Wi-Fi chip master would have refused is sent them.
 - **Some models are told which protocol the controlling side supports after a firmware update**, so their protocol
   ID can change. None of the first three models is among them; check when migrating the others.
 

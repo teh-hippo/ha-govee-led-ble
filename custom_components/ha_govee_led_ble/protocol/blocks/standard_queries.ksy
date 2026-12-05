@@ -26,6 +26,10 @@ seq:
         'domain::hardware': hardware_query_body
         'domain::protocol_id': zero_body
         'domain::light_count': zero_body
+        'domain::strip_direction': zero_body
+        'domain::camera_position': zero_body
+        'domain::camera_status': zero_body
+        'domain::gradual': zero_body
         'domain::segments': segment_query_body(255)
         'domain::colour_segments': segment_query_body(255)
   - id: checksum
@@ -38,7 +42,11 @@ enums:
     0x06: firmware
     0x07: hardware
     0x0f: light_count
+    0x30: strip_direction
+    0x31: camera_position
+    0x32: camera_status
     0xa2: colour_segments
+    0xa3: gradual
     0xa5: segments
     0xef: protocol_id
 types:

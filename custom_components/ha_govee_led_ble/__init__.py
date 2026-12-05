@@ -37,7 +37,7 @@ from .studio.websocket import async_register as async_register_studio_websocket
 type GoveeConfigEntry = ConfigEntry[GoveeCoordinator]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS = [Platform.LIGHT]
+PLATFORMS = [Platform.LIGHT, Platform.SELECT, Platform.SENSOR]
 _LOGGER = logging.getLogger(__name__)
 _EXPERIMENTAL_OPTION_RETIRED = 2  # entries before this version may carry the retired "experimental" option
 
@@ -54,8 +54,10 @@ _LEGACY_SUFFIXES = (
     *("_white_brightness", "_white_balance_blue", "_white_balance", "_white_balance_preset", "_white_balance_red"),
     *("_music_calm", "_music_mode"),
     *("_gradual", "_limit", "_power_off_memory", "_left_bar_enabled", "_middle_enabled", "_right_bar_enabled"),
-    *("_configured_strings", "_camera_position", "_camera_status", "_gradient", "_strip_direction"),
+    "_configured_strings",
 )
+# Rows a model keeps where any identity gives camera controls, though setup creates them for some identities only.
+_CAMERA_SUFFIXES = ("_camera_position", "_camera_status", "_gradient", "_strip_direction")
 
 
 def _addr(entry: ConfigEntry) -> str:
@@ -120,7 +122,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     _flag_music_mode_replaced(hass, entry)
-    _cleanup_legacy_entities(hass, entry)
+    _cleanup_legacy_entities(hass, entry, MODELS[sku])
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _link_studio(hass, entry)
     return True
@@ -194,8 +196,10 @@ def _flag_music_mode_replaced(hass: HomeAssistant, entry: ConfigEntry) -> None:
         )
 
 
-def _cleanup_legacy_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+def _cleanup_legacy_entities(hass: HomeAssistant, entry: ConfigEntry, model: Model) -> None:
+    camera = any(resolved.camera_controls for resolved in outcomes(model))
+    retired = _LEGACY_SUFFIXES if camera else (*_LEGACY_SUFFIXES, *_CAMERA_SUFFIXES)
     registry = er.async_get(hass)
     for row in er.async_entries_for_config_entry(registry, entry.entry_id):
-        if row.unique_id.endswith(_LEGACY_SUFFIXES):
+        if row.unique_id.endswith(retired):
             registry.async_remove(row.entity_id)

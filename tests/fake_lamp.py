@@ -35,6 +35,8 @@ Domain = Query.Domain
 HARDWARE_PREFIX = b"\x03"  # standard_status.ksy hardware_version_body
 _MODE_SUBS = {Cmd.MultiSub.scene, Cmd.MultiSub.music, Cmd.MultiSub.diy, Cmd.MultiSub.video, Cmd.MultiSub.early_music}
 _MODE_ECHO = slice(2, 5)  # a mode command's sub-command and code, which the mode reply carries back
+_CAMERA_REGISTERS = (Domain.strip_direction, Domain.camera_position, Domain.gradual)
+HEALTHY = 1  # camera_controls.ksy camera_status
 
 
 def frame(*parts: int | bytes) -> bytes:
@@ -73,6 +75,7 @@ class Lamp:
         self.drop: dict[int, int] = {}  # query domain -> replies to drop
         self.ignore_writes = False  # acknowledge, update only the colour-mode echo
         self.fail: dict[str, BaseException] = {}  # "notify" or "write" -> error
+        self.camera: dict[int, int] = dict.fromkeys(_CAMERA_REGISTERS, 0) | {Domain.camera_status: HEALTHY}
         self.clients: list[FakeClient] = []
         self.written: list[bytes] = []
         self._upload = 0
@@ -108,7 +111,9 @@ class Lamp:
             self.kelvin = static.static_body.kelvin
         if self.ignore_writes:
             return
-        if command.opcode == Cmd.CommandOp.power:
+        if int(command.opcode) in _CAMERA_REGISTERS:  # the command and query codes are the same
+            self.camera[int(command.opcode)] = command.body.value
+        elif command.opcode == Cmd.CommandOp.power:
             self.power = bool(command.body.is_on)
         elif command.opcode == Cmd.CommandOp.brightness:  # stored as the frame carries it: a percent or a register
             body = command.body
@@ -152,6 +157,8 @@ class Lamp:
             Domain.brightness: bytes([self.brightness]),
             Domain.colour_mode: self.mode or static_colour + self.kelvin.to_bytes(2),
         }
+        if domain in self.camera:
+            return frame(QUERY_PREFIX, domain, self.camera[domain])
         return frame(QUERY_PREFIX, domain, values.get(domain) or self.versions[domain])
 
 

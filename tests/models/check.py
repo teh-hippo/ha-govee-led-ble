@@ -50,8 +50,9 @@ def check(model: Model) -> list[str]:
             )
         ]
         whens = [when for case in rule.cases for when in case.when]
-        bounds = [b for when in whens for b in (when.firmware_at_least, when.hardware_at_least, when.hardware_below)]
-        errors += [f"rule {rule.mirrors!r}: bad version {b!r}" for b in bounds if b and parse(b) is None]
+        errors += [
+            f"rule {rule.mirrors!r}: bad version {v!r}" for when in whens for v in when.versions if parse(v) is None
+        ]
     if len(set(given)) != len(given):
         errors.append("a setting is given by more than one rule")
 

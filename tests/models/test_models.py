@@ -59,12 +59,13 @@ def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
             assert frames(resolved, MusicIntent(mode.slug))
         for video in resolved.video.modes if resolved.video and Cap.VIDEO in resolved.caps else ():
             assert frames(resolved, VideoIntent(video.slug))
-        for read in resolved.status.reads - {Read.SEGMENTS}:
+        for read in resolved.reads - {Read.SEGMENTS}:
             assert frames(resolved, Query(read))
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
 def test_schema_refuses_unlisted_queries(model: Model) -> None:
-    for read in set(Read) - model.status.reads - {Read.SEGMENTS}:
+    readable = frozenset().union(*(resolved.reads for resolved in outcomes(model)))
+    for read in set(Read) - readable - {Read.SEGMENTS}:
         with pytest.raises(RefusedFrameError):
             guard(model.schema, [standard_queries.query(read.value)])

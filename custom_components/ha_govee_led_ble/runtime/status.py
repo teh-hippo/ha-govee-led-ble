@@ -69,6 +69,10 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
         case "colour_segments":
             colours = enumerate(data.colours, _first(model, data.group))
             return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
+        case "strip_direction" | "camera_position" | "gradual" if hasattr(data, "value"):  # a camera lamp's register
+            return Reply((domain, 0), {domain: data.value})
+        case "camera_status":  # a value the schema does not name is a status nobody has seen
+            return Reply((domain, 0), {domain: getattr(data.status, "name", CAMERA_UNKNOWN)})
     return Reply((domain, 0))
 
 
@@ -77,6 +81,7 @@ def _first(model: Model, group: int) -> int:
     return (group - 1) * model.status.segment_group_size + 1
 
 
+CAMERA_UNKNOWN = "unknown"
 # The early language's own selectors report the same modes; its static detail establishes no colour or Kelvin.
 _EARLY_MODES = {"early_static": "static", "early_music": "music"}
 

@@ -30,7 +30,6 @@ from .models.vocab import Cap, Read
 from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
 from .runtime.intents import Intent
-from .runtime.status import FieldKey
 from .studio import DEVICE_FAILURES, get_studio, public_record, source
 from .studio.store import DEVICE_CACHE
 
@@ -80,20 +79,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         self._scene_asked: str | None = None  # the scene last asked for, where its selector is shared
 
     # --- state -------------------------------------------------------------------------------------
-
-    def _value(self, key: FieldKey) -> object:
-        """The requested value until confirmed and observed since; a confirmed Kelvin keeps its intent."""
-        state = self.coordinator.device.state
-        if (item := state.fields.get(key)) is None:
-            return None
-        if item.requested is not None and (
-            not item.confirmed
-            or item.observed is None
-            or item.stale
-            or state.matches(key, item.requested, item.observed)
-        ):
-            return item.requested
-        return item.observed
 
     def _unconfirmed(self) -> list[str]:
         names = {

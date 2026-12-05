@@ -206,12 +206,30 @@ MODEL = Model(
             "3.02.10. The previous release also required Wi-Fi chip versions, which identity does not read",
             cases=(
                 Case(
-                    (When("1.10.02", "3.02.01", "3.02.02"), When("1.10.02", "3.02.10", "3.02.11")),
+                    (When("1.10.02", hardware_one_of=frozenset({"3.02.01", "3.02.10"})),),
                     {"video_registers": _ALL_REGISTERS},
                 ),
                 Case((When("1.08.11", "3.02.01"),), {"video_registers": frozenset({VideoSetting.WHITE_BALANCE})}),
             ),
             otherwise={"video_registers": frozenset()},
+        ),
+        Rule(
+            "camera controls, on the one identity the previous release tested them: firmware 1.10.04 on hardware "
+            "3.02.01, protocol 2/1. It also required Wi-Fi chip versions 1.03.00 and 1.00.33, which identity does "
+            "not read",
+            cases=(
+                Case(
+                    (
+                        When(
+                            protocol_ids=_STANDARD,
+                            firmware_one_of=frozenset({"1.10.04"}),
+                            hardware_one_of=frozenset({"3.02.01"}),
+                        ),
+                    ),
+                    {"camera_controls": True},
+                ),
+            ),
+            otherwise={"camera_controls": False},
         ),
     ),
     studio_categories=_UPLOAD_CATEGORIES,

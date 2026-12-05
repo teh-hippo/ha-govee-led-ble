@@ -51,6 +51,27 @@ class Read(StrEnum):
     FIRMWARE = "firmware"
     HARDWARE = "hardware"
     SEGMENTS = "segments"
+    STRIP_DIRECTION = "strip_direction"
+    CAMERA_POSITION = "camera_position"
+    CAMERA_STATUS = "camera_status"
+    GRADUAL = "gradual"
+
+
+class CameraControl(StrEnum):
+    """How a camera lamp is installed; values are the controls' entity keys."""
+
+    STRIP_DIRECTION = "strip_direction"
+    CAMERA_POSITION = "camera_position"
+    GRADIENT = "gradient"
+
+    @property
+    def register(self) -> Read:
+        """The register the control writes and reads back: the gradient is the shared gradual register."""
+        return Read.GRADUAL if self is CameraControl.GRADIENT else Read(self.value)
+
+
+# Read on every refresh of a lamp with camera controls, besides its status reads.
+CAMERA_READS = (*(control.register for control in CameraControl), Read.CAMERA_STATUS)
 
 
 ACK: Literal["ack"] = "ack"
@@ -193,6 +214,14 @@ class When:
     hardware_at_least: str | None = None
     hardware_below: str | None = None  # with hardware_at_least, one hardware family
     protocol_ids: frozenset[ProtocolId] | None = None  # the protocol ID is one of these
+    firmware_one_of: frozenset[str] | None = None
+    hardware_one_of: frozenset[str] | None = None
+
+    @property
+    def versions(self) -> list[str]:
+        """Every version this alternative names; check.py proves each parses."""
+        bounds = (self.firmware_at_least, self.hardware_at_least, self.hardware_below)
+        return [*filter(None, bounds), *(self.firmware_one_of or ()), *(self.hardware_one_of or ())]
 
     def holds(self, seen: Seen) -> bool:
         if self.protocol_ids is not None:
@@ -213,6 +242,14 @@ class When:
             if hardware is None:
                 raise IdentityUnknownError("hardware version unknown")
             if hardware >= parse(self.hardware_below):  # type: ignore[operator]
+                return False
+        exact = (("firmware", firmware, self.firmware_one_of), ("hardware", hardware, self.hardware_one_of))
+        for name, value, versions in exact:
+            if versions is None:
+                continue
+            if value is None:
+                raise IdentityUnknownError(f"{name} version unknown")
+            if value not in {parse(version) for version in versions}:
                 return False
         return True
 
@@ -248,6 +285,7 @@ class Model:
     video: Video | None = None
     video_sound_effects: bool = False  # the video mode command's sound effects take effect
     video_registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
+    camera_controls: bool = False  # strip direction, camera position, gradient and camera status
     # Effect families (scenes, music, video) an entry lists when its options name none; None: every supported one.
     default_effect_families: frozenset[str] | None = None
     pacing: Pacing = Pacing()
@@ -259,6 +297,11 @@ class Model:
         if cap is Cap.SEGMENT_BRIGHTNESS and self.status.segment_query == "colour_segments":
             return ACK
         return self.confirm.get(cap)
+
+    @property
+    def reads(self) -> frozenset[Read]:
+        """Everything this identity may read; camera registers only where the rules give camera controls."""
+        return self.status.reads | frozenset(CAMERA_READS) if self.camera_controls else self.status.reads
 
     @property
     def video_settings(self) -> frozenset[VideoSetting]:

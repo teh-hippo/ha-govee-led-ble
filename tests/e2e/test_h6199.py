@@ -5,12 +5,15 @@ from homeassistant.components.light import ColorMode
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import State
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 
+from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
+from tests.conftest import govee_entry
 from tests.e2e.test_studio import apply_custom_effect, saved, ws
 from tests.effects.test_compiler import MOVIE
-from tests.fake_lamp import Domain, Lamp, Speaks
+from tests.fake_lamp import HEALTHY, Domain, Lamp, Speaks
 
 ENTITY = "light.govee_h6199"
 NAME = "ihoment_H6199_EEFF"
@@ -25,6 +28,14 @@ UNKNOWN = Speaks(MODEL, NAME, b"1.10.04", b"3.02.01", "colour_segments", 4, {0x8
 EARLY_BRIGHTNESS_50 = 136  # the register for 50 %
 EARLY_STATIC_COLOUR, EARLY_MUSIC = 0x0B, 0x0C
 MULTI = 0x05  # the opcode carrying mode selectors
+ADDR = "aabbccddeeff"
+CAMERA_ROWS = {
+    ("select", f"{ADDR}_strip_direction"),
+    ("select", f"{ADDR}_camera_position"),
+    ("select", f"{ADDR}_gradient"),
+    ("sensor", f"{ADDR}_camera_status"),
+}
+ANTICLOCKWISE = 1
 # The Movie template on the wire: mode, white balance position 17, every edge at 100 %, blank screen off.
 MOVIE_FRAMES = ("3305000100320032", "33a900030110", "33ae010464646464", "33a90a0600020a007800")
 
@@ -169,3 +180,45 @@ async def test_a_video_profile_is_refused_where_its_settings_are_not_taken(
     with pytest.raises(ServiceValidationError):
         await apply_custom_effect(hass, ENTITY, effect="film night")
     assert not [frame for frame in lamp.written[mark:] if frame[0] == COMMAND_PREFIX]
+
+
+def _entry():
+    return govee_entry(title="Govee H6199", data={"model": MODEL.sku})
+
+
+@_lamps(UPLOADS)  # the one identity camera controls were tested on
+async def test_camera_controls_write_and_read_back(hass, setup_entry, lamp: Lamp) -> None:
+    entry = _entry()
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    # An existing user enabled the strip direction; its row and entity ID carry over.
+    kept = registry.async_get_or_create("select", DOMAIN, f"{ADDR}_strip_direction", config_entry=entry)
+    await setup_entry(entry)
+
+    rows = {(r.domain, r.unique_id): r for r in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert rows.keys() >= CAMERA_ROWS
+    assert rows["select", f"{ADDR}_gradient"].disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert rows["sensor", f"{ADDR}_camera_status"].entity_category is er.EntityCategory.DIAGNOSTIC
+    assert hass.states.get(kept.entity_id).state == "clockwise"
+
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": kept.entity_id, "option": "anticlockwise"}, blocking=True
+    )
+
+    assert lamp.camera[Domain.strip_direction] == ANTICLOCKWISE
+    assert hass.states.get(kept.entity_id).state == "anticlockwise"
+    assert lamp.camera[Domain.camera_status] == HEALTHY
+
+
+@_lamps(NO_UPLOADS)
+async def test_other_identities_get_no_camera_controls_but_keep_their_rows(hass, setup_entry, lamp: Lamp) -> None:
+    entry = _entry()
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    for domain, unique_id in CAMERA_ROWS:
+        registry.async_get_or_create(domain, DOMAIN, unique_id, config_entry=entry)
+    await setup_entry(entry)
+
+    rows = {(r.domain, r.unique_id) for r in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert rows >= CAMERA_ROWS  # a later firmware may qualify; the rows and their entity IDs wait
+    assert not [data for data in lamp.written if data[0] == QUERY_PREFIX and data[1] in lamp.camera]

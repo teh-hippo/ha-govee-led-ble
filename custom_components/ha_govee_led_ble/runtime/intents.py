@@ -6,10 +6,26 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..models.catalogue import SceneType, scenes
-from ..models.vocab import BlankScreenPolicy, Cap, Model, Read, VideoSetting, VideoSettings
+from ..models.vocab import (
+    BlankScreenPolicy,
+    CameraControl,
+    Cap,
+    Evidence,
+    Model,
+    Read,
+    VideoSetting,
+    VideoSettings,
+)
 from ..protocol.converters import KELVIN_DIRECT_RGB, Rgb
 from ..protocol.frame import guard
-from ..protocol.writers import early_commands, effect_bodies, standard_commands, standard_queries, video_settings
+from ..protocol.writers import (
+    camera_controls,
+    early_commands,
+    effect_bodies,
+    standard_commands,
+    standard_queries,
+    video_settings,
+)
 
 
 @dataclass(frozen=True)
@@ -79,6 +95,12 @@ class VideoIntent:
 
 
 @dataclass(frozen=True)
+class CameraSetting:
+    control: CameraControl
+    value: int  # 0 or 1: the option's position
+
+
+@dataclass(frozen=True)
 class PaintDiy:
     """A painted DIY body: zero-based segment groups sharing one fill, activated by `code`."""
 
@@ -121,6 +143,7 @@ type Intent = (
     | Scene
     | MusicIntent
     | VideoIntent
+    | CameraSetting
     | PaintDiy
     | PaletteDiy
     | LayeredEffect
@@ -160,6 +183,14 @@ def restore(baseline: Mapping[Any, object]) -> list[Intent]:
     return out
 
 
+def evidence(m: Model, intent: Intent) -> Evidence | None:
+    """What confirms an intent: its capability's evidence, or for a camera control the register it wrote."""
+    if isinstance(intent, CameraSetting):
+        return intent.control.register
+    cap = CAPS.get(type(intent))
+    return m.evidence(cap) if cap is not None else None
+
+
 def frames(m: Model, intent: Intent) -> list[bytes]:
     """Build an intent's frames for a model with its rules applied, refusing anything its schema rejects."""
     cap = CAPS.get(type(intent))
@@ -192,7 +223,7 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
         case SegmentColourTemp(segments, kelvin):
             return [_kelvin(m, segments, kelvin)]
         case Query(read, group):
-            if read not in m.status.reads:
+            if read not in m.reads:
                 raise ValueError(f"{m.sku} cannot read {read}")
             domain = m.status.segment_query if read is Read.SEGMENTS else read.value
             return [standard_queries.query(domain, group, m.status.colour_mode_selector)]
@@ -204,6 +235,12 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             return [standard_commands.power(True), *upload, standard_commands.music_selector(mode_code, value)]
         case VideoIntent():
             return _video(m, intent)
+        case CameraSetting(control, value):
+            if not m.camera_controls:
+                raise ValueError(f"{m.sku} with this identity has no camera controls")
+            if value not in (0, 1):
+                raise ValueError(f"{control} must be 0 or 1")
+            return [camera_controls.control(control.register.value, value)]
         case PaintDiy(effect, speed, level, background, groups, code):
             return [
                 *effect_bodies.paint_diy(effect, speed, level, background, groups),

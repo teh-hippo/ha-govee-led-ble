@@ -1,6 +1,7 @@
 __init__.py
 a1_upload.py
 advertisement.py
+camera_controls.py
 colour_segment_page.py
 command_ack.py
 early_commands.py
