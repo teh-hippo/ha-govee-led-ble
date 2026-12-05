@@ -1,4 +1,4 @@
-"""Saved-effect content that would set protocol bits outside its own fields is refused."""
+"""Saved-effect content that would set protocol bits outside its own fields, or settings its model lacks, is refused."""
 
 import copy
 
@@ -8,6 +8,9 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.models.catalogue import studio
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
+from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
+from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy
+from custom_components.ha_govee_led_ble.runtime.intents import VideoIntent
 
 ADVANCED = "template:native-diy:501"
 
@@ -21,3 +24,34 @@ def test_distribution_extensions_cannot_set_direction_or_method(extensions: int)
 
     with pytest.raises(EffectError, match="extensions"):
         compile_content(MODEL, content, diy_code=0)
+
+
+H6199_FACTS = studio(H6199.folder)
+assert H6199_FACTS is not None
+MOVIE = next(t["content"] for t in H6199_FACTS["catalogue"]["templates"] if t["id"] == "template:video:movie")
+
+
+@pytest.mark.parametrize(
+    ("change", "refusal"),
+    [
+        pytest.param({"hdmi_input": 1}, "no video setting hdmi_input", id="another-lamp-setting"),
+        pytest.param({"white_balance_position": 21}, "white_balance_position", id="off-the-scale"),
+        pytest.param({"relative_brightness": {"left": 100}}, "top", id="missing-edge"),
+        pytest.param({"blank_screen": None, "blank_screen_detection": 1}, "needs blank_screen", id="orphan-policy"),
+        pytest.param({"sound_effects": 1}, "true or false", id="not-a-flag"),
+    ],
+)
+def test_a_video_profile_outside_the_model_is_refused(change: dict[str, object], refusal: str) -> None:
+    with pytest.raises(EffectError, match=refusal):
+        compile_content(H6199, {**MOVIE, **change})
+
+
+def test_a_video_profile_keeps_its_own_blank_screen_policy() -> None:
+    policy = {
+        "blank_screen_detection": 1,
+        "blank_screen_low_brightness_duration_seconds": 5,
+        "blank_screen_same_tone_duration_seconds": 60,
+    }
+    intent = compile_content(H6199, {**MOVIE, "blank_screen": True, **policy}).intent
+    assert isinstance(intent, VideoIntent)
+    assert intent.blank_policy == BlankScreenPolicy(1, 5, 60)

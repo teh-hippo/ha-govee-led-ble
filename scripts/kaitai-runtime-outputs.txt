@@ -15,3 +15,4 @@ standard_commands.py
 standard_queries.py
 standard_status.py
 upload.py
+video_settings.py

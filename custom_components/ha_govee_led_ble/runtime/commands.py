@@ -239,6 +239,8 @@ class Commands:
             case intents.MusicIntent(slug) if m.music is not None:
                 code = next((mode.code for mode in m.music.modes if mode.slug == slug), None)
                 return {"mode": ("music", code)} if code is not None else {}
+            case intents.VideoIntent(slug) if m.video is not None:
+                return {"mode": ("video", intents.video_source(m, slug))}
             case intents.PaintDiy(code=code) | intents.PaletteDiy(code=code):
                 return {"mode": ("diy", code)}
             case intents.LayeredEffect(code=code):

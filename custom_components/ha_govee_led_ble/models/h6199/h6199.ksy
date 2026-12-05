@@ -13,6 +13,7 @@ meta:
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/a1_upload
     - ../../protocol/blocks/early_commands
+    - ../../protocol/blocks/video_settings
     - ../../protocol/blocks/effect_bodies
 doc: |
   Everything H6199 sends and receives. Every frame is 20 bytes and ends with the
@@ -23,7 +24,8 @@ doc: |
   only segment pages (0xa2). The others speak the standard language and read
   brightness and colour four per page (0xa5). Brightness is one frame in both,
   so its byte is a percentage or a register and the schema cannot bound it; the
-  writers do. The lamp has a camera: the video selector sets how it follows the screen.
+  writers do. The lamp has a camera: the video selector sets how it follows the screen,
+  and the video setting commands its white balance, edge brightness and blank screen.
 types:
   write:
     seq:
@@ -73,6 +75,8 @@ types:
             - standard_commands::command_op::power
             - standard_commands::command_op::brightness
             - standard_commands::command_op::multi
+            - standard_commands::command_op::display_setting
+            - standard_commands::command_op::relative_brightness
       - id: body
         size: 17
         type:
@@ -81,6 +85,8 @@ types:
             'standard_commands::command_op::power': standard_commands::power_cmd
             'standard_commands::command_op::brightness': early_commands::brightness_register
             'standard_commands::command_op::multi': multi
+            'standard_commands::command_op::display_setting': video_settings::display_setting
+            'standard_commands::command_op::relative_brightness': video_settings::relative_brightness
   multi:
     seq:
       - id: sub

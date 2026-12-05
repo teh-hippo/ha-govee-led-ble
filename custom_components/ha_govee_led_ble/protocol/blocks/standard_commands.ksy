@@ -33,6 +33,8 @@ enums:
     0x04: brightness
     0x05: multi
     0xa3: gradual
+    0xa9: display_setting  # video_settings bodies; the standard root leaves them raw
+    0xae: relative_brightness
   multi_sub:
     0x00: video
     0x04: scene

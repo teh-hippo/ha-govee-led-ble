@@ -27,6 +27,21 @@ class Cap(StrEnum):
     VIDEO = "video"  # the lamp follows a screen through its camera
 
 
+class VideoSetting(StrEnum):
+    """What a video profile may set besides its mode; values are Studio's control names."""
+
+    CAPTURE_REGION = "capture_region"
+    SATURATION = "saturation"
+    SOUND_EFFECTS = "sound_effects"
+    WHITE_BALANCE = "white_balance"
+    RELATIVE_BRIGHTNESS = "relative_brightness"
+    BLANK_SCREEN = "blank_screen"
+
+
+# Every video lamp takes these in its mode command; the rest depend on identity.
+VIDEO_MODE_SETTINGS = frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION})
+
+
 class Read(StrEnum):
     """Readable status domains; values are the standard query block's domain names."""
 
@@ -118,9 +133,21 @@ class VideoSettings:
 
 
 @dataclass(frozen=True)
+class BlankScreenPolicy:
+    """When the lamp treats the screen as blank: by low brightness (1) or a single tone (2), each after its delay."""
+
+    detection: int
+    low_brightness_seconds: int
+    same_tone_seconds: int
+
+
+@dataclass(frozen=True)
 class Video:
     modes: tuple[VideoMode, ...]
     defaults: VideoSettings = VideoSettings()
+    white_balance: tuple[tuple[int, int], ...] = ()  # (red, blue) for each position, from position 1
+    edges: tuple[str, ...] = ()  # the screen edges relative brightness sets, in wire order
+    blank_screen: BlankScreenPolicy | None = None  # the policy sent when a profile names none
 
 
 @dataclass(frozen=True)
@@ -219,6 +246,8 @@ class Model:
     scenes: Scenes | None = None
     music: Music | None = None
     video: Video | None = None
+    video_sound_effects: bool = False  # the video mode command's sound effects take effect
+    video_registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
     # Effect families (scenes, music, video) an entry lists when its options name none; None: every supported one.
     default_effect_families: frozenset[str] | None = None
     pacing: Pacing = Pacing()
@@ -230,6 +259,13 @@ class Model:
         if cap is Cap.SEGMENT_BRIGHTNESS and self.status.segment_query == "colour_segments":
             return ACK
         return self.confirm.get(cap)
+
+    @property
+    def video_settings(self) -> frozenset[VideoSetting]:
+        if self.video is None:
+            return frozenset()
+        sound = {VideoSetting.SOUND_EFFECTS} if self.video_sound_effects else set()
+        return VIDEO_MODE_SETTINGS | sound | self.video_registers
 
     @property
     def folder(self) -> str:

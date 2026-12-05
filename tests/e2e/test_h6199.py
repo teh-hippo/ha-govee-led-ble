@@ -4,9 +4,12 @@ import pytest
 from homeassistant.components.light import ColorMode
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import State
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL
-from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX
+from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
+from tests.e2e.test_studio import apply_custom_effect, saved, ws
+from tests.effects.test_compiler import MOVIE
 from tests.fake_lamp import Domain, Lamp, Speaks
 
 ENTITY = "light.govee_h6199"
@@ -22,6 +25,8 @@ UNKNOWN = Speaks(MODEL, NAME, b"1.10.04", b"3.02.01", "colour_segments", 4, {0x8
 EARLY_BRIGHTNESS_50 = 136  # the register for 50 %
 EARLY_STATIC_COLOUR, EARLY_MUSIC = 0x0B, 0x0C
 MULTI = 0x05  # the opcode carrying mode selectors
+# The Movie template on the wire: mode, white balance position 17, every edge at 100 %, blank screen off.
+MOVIE_FRAMES = ("3305000100320032", "33a900030110", "33ae010464646464", "33a90a0600020a007800")
 
 
 def _lamps(*speaks: Speaks) -> pytest.MarkDecorator:
@@ -127,3 +132,40 @@ async def test_a_lamp_without_a_protocol_id_is_power_only(hass, setup_entry, lam
     assert (await _turn_on(hass)).state == STATE_ON
     await hass.services.async_call("light", "turn_off", {"entity_id": ENTITY}, blocking=True)
     assert hass.states.get(ENTITY).state == STATE_OFF and not lamp.power
+
+
+@_lamps(UPLOADS)
+async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry, lamp: Lamp, hass_ws_client) -> None:
+    lamp.power = True
+    await _setup(setup_entry)
+    client = await hass_ws_client(hass)
+    (device,) = (await ws(client, "devices"))["result"]["devices"]
+    assert set(device["video_control_states"].values()) == {"supported"}
+    await saved(client, "Film night", MOVIE)
+
+    mark = len(lamp.written)
+    record = await apply_custom_effect(hass, ENTITY, effect="film night")
+
+    sent = [frame.hex() for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+    assert [frame[: len(expected)] for frame, expected in zip(sent, MOVIE_FRAMES, strict=True)] == list(MOVIE_FRAMES)
+    assert (record["phase"], record["target_mode"]) == ("confirmed", "video")
+    assert hass.states.get(ENTITY).attributes["effect"] == "Film night"
+
+
+@_lamps(NO_UPLOADS)
+async def test_a_video_profile_is_refused_where_its_settings_are_not_taken(
+    hass, setup_entry, lamp: Lamp, hass_ws_client
+) -> None:
+    await _setup(setup_entry)
+    client = await hass_ws_client(hass)
+    (device,) = (await ws(client, "devices"))["result"]["devices"]
+    assert {k for k, v in device["video_control_states"].items() if v == "supported"} == {
+        "capture_region",
+        "saturation",
+    }
+    await saved(client, "Film night", MOVIE)
+
+    mark = len(lamp.written)
+    with pytest.raises(ServiceValidationError):
+        await apply_custom_effect(hass, ENTITY, effect="film night")
+    assert not [frame for frame in lamp.written[mark:] if frame[0] == COMMAND_PREFIX]

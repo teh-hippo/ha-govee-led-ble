@@ -34,11 +34,11 @@ async def saved(client: Any, name: str, content: dict[str, Any]) -> dict[str, An
     return item
 
 
-async def apply_custom_effect(hass: Any, **data: Any) -> dict[str, Any]:
+async def apply_custom_effect(hass: Any, entity: str = ENTITY, **data: Any) -> dict[str, Any]:
     response = await hass.services.async_call(
-        DOMAIN, "apply_custom_effect", {"entity_id": ENTITY, **data}, blocking=True, return_response=True
+        DOMAIN, "apply_custom_effect", {"entity_id": entity, **data}, blocking=True, return_response=True
     )
-    record: dict[str, Any] = response[ENTITY]
+    record: dict[str, Any] = response[entity]
     return record
 
 

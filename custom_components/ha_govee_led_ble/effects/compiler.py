@@ -1,21 +1,35 @@
 """Saved-effect content to one runtime intent, checked against the model's Studio facts."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ..models.catalogue import studio
-from ..models.vocab import Model, outcomes
+from ..models.vocab import BlankScreenPolicy, Model, outcomes
+from ..protocol.converters import PERCENT_MAX
 from ..protocol.frame import SharedValues, pack, parse
 from ..protocol.writers.effect_bodies import FULL_WIDTH_TENTHS, EffectBodies, Layer, Movement
 from ..runtime import intents
-from .content import PALETTE_DIY_KIND, EffectError, integer, rgb
+from .content import PALETTE_DIY_KIND, VIDEO_KIND, EffectError, integer, rgb
 
 COMPILER_VERSION = 13
 _BYTE_MAX = 0xFF
 _NIBBLE_MAX = 0x0F
 _DIRECTION_MAX = 3  # movement_flags.direction is two bits
 _DIY_CODE_MAX = 0xFFFF  # DIY codes travel as two bytes
+_SECONDS_MAX = 0xFFFF  # blank-screen delays travel as two bytes
+_BLANK_DETECTIONS = (1, 2)  # low brightness, same tone
+_BLANK_POLICY = (
+    "blank_screen_detection",
+    "blank_screen_low_brightness_duration_seconds",
+    "blank_screen_same_tone_duration_seconds",
+)
+# Settings other camera and HDMI lamps take; a profile carrying one cannot run on a model without them.
+_OTHER_VIDEO_SETTINGS = (
+    *("white_balance_value", "blank_screen_duration_seconds", "video_sensitivity", "hdmi_input", "hdmi_box_light"),
+    *("hdmi_box_brightness", "hdmi_box_automatic", "hdmi_box_effect", "color_calibration"),
+    *("whole_relative_brightness", "black_border", "hdr_enabled", "hdr_contrast"),
+)
 
 
 @dataclass(frozen=True)
@@ -62,6 +76,9 @@ def compile_content(model: Model, content: Mapping[str, Any], diy_code: int | No
         return Compiled(_music(content, model, limits), kind, "music", None)
     if kind == "advanced":
         return _advanced(content, catalogue)
+    if kind == VIDEO_KIND:
+        intent = _video(content, model, catalogue["video_controls"])
+        return Compiled(intent, kind, "video", intents.video_source(model, intent.mode))
     raise EffectError(f"{kind} effects cannot be applied by this release")
 
 
@@ -120,6 +137,53 @@ def _music(content: Mapping[str, Any], model: Model, limits: Mapping[str, Any]) 
     if content.get("parameters") or content.get("colour") is not None or content.get("palette") or content.get("zones"):
         raise EffectError("edited music settings cannot be applied by this release")
     return intents.MusicIntent(content["mode"], sensitivity)
+
+
+def _video(content: Mapping[str, Any], model: Model, controls: Mapping[str, Any]) -> intents.VideoIntent:
+    """A profile's settings; which ones the lamp takes depends on identity, so frames refuse the rest."""
+    video = model.video
+    if video is None or content.get("mode") not in {mode.slug for mode in video.modes}:
+        raise EffectError(f"unknown video mode {content.get('mode')!r}")
+    if other := [key for key in _OTHER_VIDEO_SETTINGS if content.get(key) is not None]:
+        raise EffectError(f"{model.sku} has no video setting {', '.join(other)}")
+    given: dict[str, Any] = {}
+    if content.get("full_screen") is not None:
+        given["whole_screen"] = _flag(content, "full_screen")
+    if content.get("saturation") is not None:
+        given["saturation"] = integer(content, "saturation", controls["saturation_min"], PERCENT_MAX)
+    if content.get("sound_effects") is not None:
+        given["sound_effects"] = _flag(content, "sound_effects")
+    if content.get("sound_effects_softness") is not None:
+        softness = (controls["softness_min"], controls["softness_max"])
+        given["softness"] = integer(content, "sound_effects_softness", *softness)
+    position = None
+    if content.get("white_balance_position") is not None:
+        scale = controls["white_balance"]
+        position = integer(content, "white_balance_position", scale["minimum"], scale["maximum"])
+    edges = None
+    if (levels := content.get("relative_brightness")) is not None:
+        if not isinstance(levels, Mapping):
+            raise EffectError("relative brightness must give a level for each edge")
+        edges = tuple(integer(levels, edge, 0, PERCENT_MAX) for edge in video.edges)
+    blank = None if content.get("blank_screen") is None else _flag(content, "blank_screen")
+    policy = None
+    if any(content.get(key) is not None for key in _BLANK_POLICY):
+        if blank is None:
+            raise EffectError("a blank-screen policy needs blank_screen")
+        detection, low, same = _BLANK_POLICY
+        policy = BlankScreenPolicy(
+            integer(content, detection, min(_BLANK_DETECTIONS), max(_BLANK_DETECTIONS)),
+            integer(content, low, 0, _SECONDS_MAX),
+            integer(content, same, 0, _SECONDS_MAX),
+        )
+    return intents.VideoIntent(content["mode"], replace(video.defaults, **given), position, edges, blank, policy)
+
+
+def _flag(raw: Mapping[str, Any], key: str) -> bool:
+    value = raw[key]
+    if not isinstance(value, bool):
+        raise EffectError(f"{key} must be true or false")
+    return value
 
 
 def _advanced(content: Mapping[str, Any], catalogue: Mapping[str, Any]) -> Compiled:

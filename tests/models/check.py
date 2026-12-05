@@ -1,11 +1,12 @@
 """Model checks the type system cannot express; run over every model by test_models.py."""
 
 from dataclasses import MISSING, fields
+from typing import Any
 
 from custom_components.ha_govee_led_ble.const import FAMILY_CATEGORIES
 from custom_components.ha_govee_led_ble.models.catalogue import scenes, studio
 from custom_components.ha_govee_led_ble.models.versions import parse
-from custom_components.ha_govee_led_ble.models.vocab import ACK, Cap, Model, Read, outcomes
+from custom_components.ha_govee_led_ble.models.vocab import ACK, Cap, Model, Read, VideoSetting, outcomes
 from custom_components.ha_govee_led_ble.protocol.frame import schema_root
 
 _SEGMENT_CAPS = {Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP}
@@ -59,6 +60,33 @@ def check(model: Model) -> list[str]:
     # Every combination of rule outcomes must make a whole model.
     for resolved in outcomes(model):
         errors += [error for error in _settings(resolved) if error not in errors]
+    return errors
+
+
+def _video(model: Model, settings: frozenset[VideoSetting], facts: dict[str, Any] | None) -> list[str]:
+    """What a video setting needs from the model, and Studio's controls agreeing with it."""
+    video = model.video
+    if video is None:
+        return []
+    errors = []
+    if VideoSetting.WHITE_BALANCE in settings and not video.white_balance:
+        errors.append("white balance needs its positions")
+    if VideoSetting.RELATIVE_BRIGHTNESS in settings and not video.edges:
+        errors.append("relative brightness needs its edges")
+    if VideoSetting.BLANK_SCREEN in settings and video.blank_screen is None:
+        errors.append("blank screen needs a default policy")
+    if facts is not None:
+        catalogue = facts["catalogue"]
+        controls = catalogue["video_controls"]
+        if [mode["id"] for mode in catalogue["video_modes"]] != [mode.slug for mode in video.modes]:
+            errors.append("Effect Studio video modes must match the model's")
+        if video.white_balance and (controls["white_balance"]["minimum"], controls["white_balance"]["maximum"]) != (
+            1,
+            len(video.white_balance),
+        ):
+            errors.append("Effect Studio white balance positions must match the model's")
+        if video.edges and tuple(controls["brightness_zones"]) != video.edges:
+            errors.append("Effect Studio brightness zones must match the model's edges")
     return errors
 
 
@@ -116,6 +144,8 @@ def _settings(model: Model) -> list[str]:
         limits = facts["catalogue"]["limits"]
         if (limits["music_sensitivity_min"], limits["music_sensitivity_max"]) != (0, max(maxima)):
             errors.append("Effect Studio music sensitivity must match the model's")
+
+    errors += _video(model, frozenset().union(*(m.video_settings for m in resolved)), facts)
 
     for catalogue in {m.scenes.catalogue for m in resolved if m.scenes is not None}:
         try:

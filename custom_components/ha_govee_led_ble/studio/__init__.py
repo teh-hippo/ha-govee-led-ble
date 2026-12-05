@@ -25,7 +25,7 @@ from ..effect_names import entries, normalise
 from ..effects.compiler import COMPILER_VERSION, Compiled, compile_content, facts
 from ..effects.content import GENERIC_DIY_KINDS, EffectError, Item, check_document
 from ..models.registry import MODELS
-from ..models.vocab import outcomes
+from ..models.vocab import VideoSetting, outcomes
 from ..runtime import intents
 from ..runtime.commands import RejectedError
 from .store import (
@@ -243,6 +243,11 @@ class Studio:
             compatibility_revision=str(self.library.generation),
             preview_health=self.health(entry.entry_id),
         )
+        if model.video is not None:
+            taken = coordinator.resolved.video_settings
+            payload["video_control_states"] = {
+                setting.value: "supported" if setting in taken else "unsupported" for setting in VideoSetting
+            }
         return payload
 
     def health(self, entry_id: str) -> dict[str, Any]:

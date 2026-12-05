@@ -6,10 +6,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..models.catalogue import SceneType, scenes
-from ..models.vocab import Cap, Model, Read
+from ..models.vocab import BlankScreenPolicy, Cap, Model, Read, VideoSetting, VideoSettings
 from ..protocol.converters import KELVIN_DIRECT_RGB, Rgb
 from ..protocol.frame import guard
-from ..protocol.writers import early_commands, effect_bodies, standard_commands, standard_queries
+from ..protocol.writers import early_commands, effect_bodies, standard_commands, standard_queries, video_settings
 
 
 @dataclass(frozen=True)
@@ -68,7 +68,14 @@ class MusicIntent:
 
 @dataclass(frozen=True)
 class VideoIntent:
-    mode: str  # a video mode slug; the model's default settings go with it
+    """A video mode, and the settings a profile gives with it; None leaves a setting as the lamp has it."""
+
+    mode: str  # a video mode slug
+    settings: VideoSettings | None = None  # what the mode command carries; None: the model's defaults
+    white_balance: int | None = None  # a position on the model's scale, from 1
+    edges: tuple[int, ...] | None = None  # relative brightness of each edge, in the model's edge order
+    blank_screen: bool | None = None
+    blank_policy: BlankScreenPolicy | None = None  # None: the model's default policy
 
 
 @dataclass(frozen=True)
@@ -195,8 +202,8 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             mode_code, value, body = _music(m, mode, sensitivity)
             upload = effect_bodies.music_body(body) if body else []
             return [standard_commands.power(True), *upload, standard_commands.music_selector(mode_code, value)]
-        case VideoIntent(slug):
-            return [_video(m, slug)]
+        case VideoIntent():
+            return _video(m, intent)
         case PaintDiy(effect, speed, level, background, groups, code):
             return [
                 *effect_bodies.paint_diy(effect, speed, level, background, groups),
@@ -263,20 +270,52 @@ def _scene(m: Model, key: str) -> list[bytes]:
     return [*upload, standard_commands.scene_selector(m.scenes.selector(scene))]
 
 
-def _video(m: Model, slug: str) -> bytes:
-    assert m.video is not None
-    mode = next((mode for mode in m.video.modes if mode.slug == slug), None)
+def video_source(m: Model, slug: str) -> int:
+    mode = next((mode for mode in m.video.modes if mode.slug == slug), None) if m.video is not None else None
     if mode is None:
         raise ValueError(f"{m.sku} has no video mode {slug}")
-    settings = m.video.defaults
-    return standard_commands.video_selector(
-        mode.source,
-        whole_screen=settings.whole_screen,
-        saturation=settings.saturation,
-        sound_effects=settings.sound_effects,
-        softness=settings.softness,
-        relative_brightness=settings.relative_brightness,
-    )
+    return mode.source
+
+
+def _video(m: Model, intent: VideoIntent) -> list[bytes]:
+    assert m.video is not None
+    video, supported = m.video, m.video_settings
+    settings = intent.settings or video.defaults
+    asked = {
+        VideoSetting.SOUND_EFFECTS: settings.sound_effects,  # off is what a lamp without them does
+        VideoSetting.WHITE_BALANCE: intent.white_balance is not None,
+        VideoSetting.RELATIVE_BRIGHTNESS: intent.edges is not None,
+        VideoSetting.BLANK_SCREEN: intent.blank_screen is not None,
+    }
+    if refused := sorted(setting for setting, wanted in asked.items() if wanted and setting not in supported):
+        raise ValueError(f"{m.sku} with this firmware does not support video {', '.join(refused)}")
+    out = [
+        standard_commands.video_selector(
+            video_source(m, intent.mode),
+            whole_screen=settings.whole_screen,
+            saturation=settings.saturation,
+            sound_effects=settings.sound_effects,
+            softness=settings.softness,
+            relative_brightness=settings.relative_brightness,
+        )
+    ]
+    if intent.white_balance is not None:
+        if not 1 <= intent.white_balance <= len(video.white_balance):
+            raise ValueError(f"white balance must be a position from 1 to {len(video.white_balance)}")
+        out.append(video_settings.white_balance(*video.white_balance[intent.white_balance - 1]))
+    if intent.edges is not None:
+        if len(intent.edges) != len(video.edges):
+            raise ValueError(f"relative brightness needs a level for each of {', '.join(video.edges)}")
+        out.append(video_settings.relative_brightness(intent.edges))
+    if intent.blank_screen is not None:
+        policy = intent.blank_policy or video.blank_screen
+        assert policy is not None  # check.py: a model with blank screen support names its default policy
+        out.append(
+            video_settings.blank_screen(
+                intent.blank_screen, policy.detection, policy.low_brightness_seconds, policy.same_tone_seconds
+            )
+        )
+    return out
 
 
 def _music(m: Model, slug: str, sensitivity: int | None) -> tuple[int, int, bytes | None]:

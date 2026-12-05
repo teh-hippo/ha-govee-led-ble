@@ -66,3 +66,5 @@ _.style
 _.has_fixed_colour
 _.selector  # protocol/writers/standard_queries.py
 _.zeros
+_.manual  # protocol/writers/video_settings.py
+_.num_edges

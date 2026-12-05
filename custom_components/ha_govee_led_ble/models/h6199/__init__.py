@@ -6,6 +6,7 @@ from ...protocol.converters import BrightnessRegister, KelvinTable
 from ..catalogue import SceneType
 from ..vocab import (
     ACK,
+    BlankScreenPolicy,
     Cap,
     Case,
     Evidence,
@@ -19,6 +20,7 @@ from ..vocab import (
     StandardStatus,
     Video,
     VideoMode,
+    VideoSetting,
     When,
 )
 
@@ -63,6 +65,40 @@ _FOUR_PER_PAGE = StandardStatus(
 # Pages a lamp outside the standard language answers: colour only, asked with the colour mode selector it uses.
 _COLOUR_ONLY = replace(_FOUR_PER_PAGE, segment_query="colour_segments", colour_mode_selector=1)
 
+# (red, blue) gains for each white-balance position from 1, as the previous release sent them.
+_WHITE_BALANCE = (
+    (7, 10),
+    (8, 8),
+    (9, 5),
+    (10, 8),
+    (10, 6),
+    (11, 6),
+    (12, 7),
+    (12, 6),
+    (13, 5),
+    (13, 3),
+    (14, 5),
+    (14, 3),
+    (15, 4),
+    (15, 3),
+    (16, 5),
+    (16, 4),
+    (16, 3),
+    (18, 6),
+    (18, 4),
+    (21, 5),
+)
+_SAME_TONE = 2
+# The policy observed on a lamp: a single tone for 120 s blanks the strip; low brightness would after 10 s.
+_BLANK_SCREEN = BlankScreenPolicy(_SAME_TONE, 10, 120)
+_VIDEO = Video(
+    modes=(VideoMode("movie", 0), VideoMode("game", 1)),
+    white_balance=_WHITE_BALANCE,
+    edges=("left", "top", "right", "bottom"),
+    blank_screen=_BLANK_SCREEN,
+)
+_ALL_REGISTERS = frozenset({VideoSetting.WHITE_BALANCE, VideoSetting.RELATIVE_BRIGHTNESS, VideoSetting.BLANK_SCREEN})
+
 _UPLOADED_SCENES = Scenes("h6199", frozenset({0, 1}))
 # The early language runs every uploaded scene of a type through that type's selector.
 _EARLY_UPLOADED_SCENES = replace(_UPLOADED_SCENES, type_selectors={SceneType.PALETTE: 199, SceneType.LAYERED: 401})
@@ -77,24 +113,28 @@ _EARLY_LANGUAGE = {"commands": _EARLY_COMMANDS, "music": _EARLY_MUSIC, "status":
 _UPLOADS = {
     **_STANDARD_LANGUAGE,
     "caps": _STANDARD_CAPS,
+    "video_sound_effects": True,
     "scenes": _UPLOADED_SCENES,
     "studio_categories": _UPLOAD_CATEGORIES,
 }
 _NO_UPLOADS = {
     **_STANDARD_LANGUAGE,
     "caps": _STANDARD_CAPS - {Cap.LAYERED},
+    "video_sound_effects": False,
     "scenes": _SELECTOR_SCENES,
     "studio_categories": frozenset({"effects"}),
 }
 _EARLY_UPLOADS = {
     **_EARLY_LANGUAGE,
     "caps": _EARLY_CAPS,
+    "video_sound_effects": True,
     "scenes": _EARLY_UPLOADED_SCENES,
     "studio_categories": _UPLOAD_CATEGORIES,
 }
 _EARLY_NO_UPLOADS = {
     **_EARLY_LANGUAGE,
     "caps": _EARLY_CAPS - {Cap.LAYERED},
+    "video_sound_effects": False,
     "scenes": _SELECTOR_SCENES,
     "studio_categories": frozenset({"effects"}),
 }
@@ -102,6 +142,7 @@ _EARLY_NO_UPLOADS = {
 _POWER_ONLY = {
     **_EARLY_LANGUAGE,
     "caps": frozenset({Cap.POWER}),
+    "video_sound_effects": False,
     "scenes": _SELECTOR_SCENES,
     "studio_categories": frozenset(),
 }
@@ -128,13 +169,14 @@ MODEL = Model(
     confirm=_CONFIRM,
     commands=_STANDARD_COMMANDS,
     status=_FOUR_PER_PAGE,
-    video=Video(modes=(VideoMode("movie", 0), VideoMode("game", 1))),
+    video=_VIDEO,
     default_effect_families=frozenset({"video"}),
     rules=(
         Rule(
-            "language and scene uploads: protocol 1/1 speaks the early language, 2/1 and later the standard one; "
-            "1/1 and 2/1 take scene uploads from firmware 1.06.01 on hardware 1.x, or 1.07.02 on hardware 3.x "
-            "except 3.04.x; 3/1 and 4/1 always do. Without a protocol ID the lamp is power only",
+            "language, scene uploads and video sound effects: protocol 1/1 speaks the early language, 2/1 and later "
+            "the standard one; 1/1 and 2/1 take scene uploads and sound effects from firmware 1.06.01 on hardware "
+            "1.x, or 1.07.02 on hardware 3.x except 3.04.x; 3/1 and 4/1 always do. Without a protocol ID the lamp is "
+            "power only",
             cases=(
                 Case(
                     (
@@ -157,6 +199,19 @@ MODEL = Model(
                 Case((When(protocol_ids=_EARLY),), _EARLY_NO_UPLOADS),
             ),
             otherwise=_POWER_ONLY,
+        ),
+        Rule(
+            "video registers, from firmware and hardware alone: white balance from firmware 1.08.11 on hardware "
+            "3.02.01 or later; relative brightness and blank screen from firmware 1.10.02 on hardware 3.02.01 or "
+            "3.02.10. The previous release also required Wi-Fi chip versions, which identity does not read",
+            cases=(
+                Case(
+                    (When("1.10.02", "3.02.01", "3.02.02"), When("1.10.02", "3.02.10", "3.02.11")),
+                    {"video_registers": _ALL_REGISTERS},
+                ),
+                Case((When("1.08.11", "3.02.01"),), {"video_registers": frozenset({VideoSetting.WHITE_BALANCE})}),
+            ),
+            otherwise={"video_registers": frozenset()},
         ),
     ),
     studio_categories=_UPLOAD_CATEGORIES,
