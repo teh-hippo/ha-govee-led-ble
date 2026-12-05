@@ -224,6 +224,9 @@ async def test_dreamview_is_read_with_the_settings_and_switched_by_its_service(
         DOMAIN, "set_dreamview_switch", {"entity_id": ENTITY, "enabled": True}, blocking=True
     )
     assert lamp.dreamview[Domain.dreamview] == b"\x01"
+    lamp.power = True
+    await entry.runtime_data.async_refresh()  # the power reply now carries DreamView's byte too
+    assert hass.states.get(ENTITY).state == STATE_ON
     fields = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]["fields"]
     assert fields["dreamview"]["requested"] is True
     assert fields["dreamview"]["confirmed"] is True  # by the ACK, as the reference trusts it

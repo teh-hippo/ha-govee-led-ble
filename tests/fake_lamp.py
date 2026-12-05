@@ -187,7 +187,7 @@ class Lamp:
             else bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour])
         )
         values = {
-            Domain.power: bytes([self.power]),
+            Domain.power: bytes([self.power, *self.dreamview[Domain.dreamview]]),  # as an H6199 replied
             Domain.brightness: bytes([self.brightness]),
             Domain.colour_mode: self.mode or static_colour + self.kelvin.to_bytes(2),
         }

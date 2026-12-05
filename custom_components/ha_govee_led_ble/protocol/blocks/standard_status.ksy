@@ -44,21 +44,19 @@ enums:
     0x13: music
 types:
   power_body:
+    doc: The reference reads the first byte alone; a lamp running DreamView sets the next.
     seq:
       - id: is_on
         type: u1
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
+      - id: unknown_tail
+        size-eos: true
   brightness_body:
+    doc: The reference reads the first byte alone.
     seq:
       - id: percent
         type: u1
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
+      - id: unknown_tail
+        size-eos: true
   colour_mode_body:
     seq:
       - id: mode
