@@ -42,6 +42,10 @@ Remove an entry when it is fixed; do not mark it done.
   camera status were tested on one identity only, and the previous release offered them nowhere else; absent and
   incompatible camera states have never been seen. Other identities keep the entities' registry rows but get no
   entities.
+- **The Wi-Fi chip's versions are not part of identity; review the features master gated on them.** Master decided
+  H6199 white balance, relative brightness, blank screen and camera controls partly from them, which looks like the
+  wrong way to determine capabilities. The rebuild does not read them, and its rules use firmware, hardware and
+  protocol ID alone. Review those four features' rules against the reference when convenient.
 - **Video settings are written, never read back.** A video profile sends its mode, white balance, edge brightness and
   blank screen, and the mode reply confirms the mode alone. The previous release read every setting first, so a
   profile without a blank-screen policy kept the lamp's own; the rebuild sends the policy observed on a lamp (same
@@ -50,10 +54,6 @@ Remove an entry when it is fixed; do not mark it done.
 
 ## Research
 
-- **H6199 white balance, relative brightness, blank screen and camera controls:** master decides them from the Wi-Fi
-  chip's versions as well as firmware and hardware. That may be wrong; find what the reference actually decides them
-  by, in the terms of architecture §3.1. Until then the Wi-Fi versions are not read, and the rules gate on firmware,
-  hardware and protocol ID alone, so a lamp whose Wi-Fi chip master would have refused is sent them.
 - **Some models are told which protocol the controlling side supports after a firmware update**, so their protocol
   ID can change. None of the first three models is among them; check when migrating the others.
 

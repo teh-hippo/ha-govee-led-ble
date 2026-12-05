@@ -93,7 +93,7 @@ each model brings its own over when it migrates, after a critical review of name
 | Supported protocol IDs | The exact list a model accepts. Older lamps, which broadcast no protocol ID, are always supported (decided 2026-12-04). The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. A model may list **none** explicitly, for lamps that never report one (see sources below). |
 | Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. The third number's meaning is unproven. |
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
-| Wi-Fi hardware / firmware version | Two extra versions reported by models with Wi-Fi (H6199, queries `0x20` and `0x21`). |
+| Wi-Fi hardware / firmware version | Two extra versions reported by models with Wi-Fi (H6199, queries `0x20` and `0x21`). Not part of identity: no rule decides a capability by them (see known problems). |
 | Identity | Everything known about the lamp: protocol ID, firmware, hardware, any extra versions, and where the model needs them the Bluetooth name, the advertisement's encryption flag, the encryption handshake result and values the user configured. |
 | Identity source | Where a model gets each identity value: advertisement, query, handshake, marker reply, Bluetooth name or configuration. Declared per model, never assumed. |
 | Rule | A model setting that depends on identity, written as data. |
@@ -142,7 +142,7 @@ mirrors, because the reference sometimes has several different checks for one fe
 are:
 
 - protocol ID is one of a list;
-- firmware, hardware or a Wi-Fi version is at least a value;
+- firmware or hardware is at least a value;
 - hardware is below a value: with "at least", one hardware range (the reference tells H6199 chip families apart this
   way);
 - a version is exactly one of a list;
@@ -178,7 +178,7 @@ code.
 |---|---|---|
 | H617A | 10/1 | Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. Full scene layer options: firmware ≥ 1.06.00 and hardware ≥ 1.00.03. |
 | H618A | 2/1, 3/1 (spoken the same way) | Segment read-back: the three cases above. Scene format 1 and full scene layer options: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. |
-| H6199 | 1/1, 2/1, 3/1, 4/1 | Command language: 1/1 differs from the rest. Several features each mirror their own reference check (uploaded scenes, sound effects, AI effects), using protocol ID, chip family and chip model, firmware, and for white balance the Wi-Fi versions. |
+| H6199 | 1/1, 2/1, 3/1, 4/1 | Command language: 1/1 differs from the rest. Several features each mirror their own reference check (uploaded scenes, sound effects, AI effects), using protocol ID, chip family and chip model and firmware. |
 | Original controllers (H6138, H6139, H6159, H6181, H6182) | none, beside their listed IDs | Bluetooth name prefix, exact firmware and hardware, sometimes the handshake's plaintext marker. |
 
 **Product type** stays a documentation hint about which SKUs may behave alike. It is never a rule input.
@@ -229,7 +229,7 @@ Each spike is small and thrown away afterwards; only the decision is kept.
    Judge on Haiku-writability, validation errors, loader code needed and readability for a reviewer.
    *Lean: typed Python, because it needs no loader and gets type checking for free. Data-only, no logic.*
 2. **Rules** (§3.1) for H618A (read-back layout by version, plus the protocol 3/1 deviation) and H6199 (protocol 1/1
-   wire route, chip-family firmware minimums, Wi-Fi versions) expressed in the chosen format.
+   wire route, chip-family firmware minimums) expressed in the chosen format.
 3. **One dialect block:** `wire_dreamcolor` for H6125 generated from Kaitai, compared byte for byte against the baseline.
 
 ## 6. Effect Studio

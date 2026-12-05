@@ -203,7 +203,7 @@ MODEL = Model(
         Rule(
             "video registers, from firmware and hardware alone: white balance from firmware 1.08.11 on hardware "
             "3.02.01 or later; relative brightness and blank screen from firmware 1.10.02 on hardware 3.02.01 or "
-            "3.02.10. The previous release also required Wi-Fi chip versions, which identity does not read",
+            "3.02.10. The previous release also checked the Wi-Fi chip's versions, which are not identity",
             cases=(
                 Case(
                     (When("1.10.02", hardware_one_of=frozenset({"3.02.01", "3.02.10"})),),
@@ -215,8 +215,7 @@ MODEL = Model(
         ),
         Rule(
             "camera controls, on the one identity the previous release tested them: firmware 1.10.04 on hardware "
-            "3.02.01, protocol 2/1. It also required Wi-Fi chip versions 1.03.00 and 1.00.33, which identity does "
-            "not read",
+            "3.02.01, protocol 2/1. It also checked the Wi-Fi chip's versions, which are not identity",
             cases=(
                 Case(
                     (
