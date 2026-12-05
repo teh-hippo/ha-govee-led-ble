@@ -1,7 +1,9 @@
 __init__.py
+a1_upload.py
 advertisement.py
 colour_segment_page.py
 command_ack.py
+early_commands.py
 effect_bodies.py
 h617a.py
 h618a.py

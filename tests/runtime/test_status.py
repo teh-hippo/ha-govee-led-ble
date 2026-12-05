@@ -1,12 +1,15 @@
-"""Segment pages decode in the layout the lamp's identity gives: brightness and colour, or colour only."""
+"""Replies decode in the form the lamp's identity gives: segment page layouts, and acknowledgements of its uploads."""
 
 import pytest
 
 from custom_components.ha_govee_led_ble.models.h618a import MODEL
+from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
 from custom_components.ha_govee_led_ble.models.vocab import apply_rules
-from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
+from custom_components.ha_govee_led_ble.protocol.transport import A1_PREFIX, A1_UPLOAD, COMMAND_PREFIX, QUERY_PREFIX
+from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
 from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
-from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from custom_components.ha_govee_led_ble.runtime.intents import PaletteDiy, frames
+from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import frame
 
 RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
@@ -52,3 +55,14 @@ def test_segment_pages_follow_the_identity(identity, data, fields) -> None:
     reply = decode(model, data)
 
     assert isinstance(reply, Reply) and dict(reply.fields) == fields
+
+
+def test_an_early_upload_waits_for_one_acknowledgement_at_its_end() -> None:
+    model = apply_rules(H6199, "1.06.00", "1.00.05", (1, 1))  # protocol 1/1 speaks the early language
+    sent = frames(model, PaletteDiy(((0, 0),), 50, (RED, GREEN), combined=False, code=1))
+
+    keys = reply_keys(model, sent)
+
+    upload_ack = ("ack", A1_PREFIX, A1_UPLOAD)
+    assert keys == [None] * (len(sent) - 2) + [upload_ack, ("ack", COMMAND_PREFIX, Cmd.CommandOp.multi)]
+    assert decode(model, frame(A1_PREFIX, A1_UPLOAD)) == Ack(upload_ack, True)

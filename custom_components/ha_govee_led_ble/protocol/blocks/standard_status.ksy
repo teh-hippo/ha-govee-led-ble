@@ -4,6 +4,7 @@ meta:
   endian: le
   imports:
     - selectors
+    - early_commands
 doc: |
   Reply bodies for the standard status domains. Read-only, so there is no writer.
   Each SKU schema declares which domains its reply frame accepts.
@@ -21,6 +22,8 @@ enums:
     0xa5: segments
   colour_mode:
     0x00: video
+    0x0b: early_static
+    0x0c: early_music
     0x15: static
     0x04: scene
     0x0a: diy
@@ -53,6 +56,7 @@ types:
           switch-on: mode
           cases:
             'colour_mode::video': selectors::video_selector
+            'colour_mode::early_music': early_commands::music_selector
             'colour_mode::static': static_mode
             'colour_mode::scene': scene_mode
             'colour_mode::diy': selectors::diy_selector

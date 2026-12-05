@@ -111,9 +111,10 @@ def _settings(model: Model) -> list[str]:
     if not model.studio_categories <= {"effects", "multi_layered", "advanced"}:
         errors.append("unknown Effect Studio category")
     facts = studio(model.folder)
-    if facts is not None and model.music is not None:
+    maxima = {m.music.sensitivity_max for m in resolved if m.music is not None}
+    if facts is not None and maxima:  # Studio offers the widest scale; a lamp with a shorter one runs its top
         limits = facts["catalogue"]["limits"]
-        if (limits["music_sensitivity_min"], limits["music_sensitivity_max"]) != (0, model.music.sensitivity_max):
+        if (limits["music_sensitivity_min"], limits["music_sensitivity_max"]) != (0, max(maxima)):
             errors.append("Effect Studio music sensitivity must match the model's")
 
     for catalogue in {m.scenes.catalogue for m in resolved if m.scenes is not None}:

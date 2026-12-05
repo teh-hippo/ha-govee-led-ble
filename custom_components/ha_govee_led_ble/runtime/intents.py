@@ -9,7 +9,7 @@ from ..models.catalogue import SceneType, scenes
 from ..models.vocab import Cap, Model, Read
 from ..protocol.converters import KELVIN_DIRECT_RGB, Rgb
 from ..protocol.frame import guard
-from ..protocol.writers import effect_bodies, standard_commands, standard_queries
+from ..protocol.writers import early_commands, effect_bodies, standard_commands, standard_queries
 
 
 @dataclass(frozen=True)
@@ -164,6 +164,8 @@ def frames(m: Model, intent: Intent) -> list[bytes]:
 def _build(m: Model, intent: Intent) -> list[bytes]:
     cmd = m.commands
     every = tuple(range(1, cmd.segments + 1))
+    if cmd.language == "early" and (early := _build_early(m, intent)) is not None:
+        return early
     match intent:
         case Power(on):
             return [standard_commands.power(on)]
@@ -190,7 +192,9 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
         case Scene(key):
             return _scene(m, key)
         case MusicIntent(mode, sensitivity):
-            return _music(m, mode, sensitivity)
+            mode_code, value, body = _music(m, mode, sensitivity)
+            upload = effect_bodies.music_body(body) if body else []
+            return [standard_commands.power(True), *upload, standard_commands.music_selector(mode_code, value)]
         case VideoIntent(slug):
             return [_video(m, slug)]
         case PaintDiy(effect, speed, level, background, groups, code):
@@ -205,8 +209,33 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             ]
         case LayeredEffect(layers, code):
             geometry = m.scenes.geometry if m.scenes is not None else None
-            return [*effect_bodies.layered_effect(layers, geometry), standard_commands.scene_selector(code)]
+            selector = m.scenes.type_selectors.get(SceneType.LAYERED, code) if m.scenes is not None else code
+            return [*effect_bodies.layered_effect(layers, geometry), standard_commands.scene_selector(selector)]
     raise ValueError(f"unknown intent {intent!r}")
+
+
+def _build_early(m: Model, intent: Intent) -> list[bytes] | None:
+    """Frames the early language writes its own way; None where it shares the standard frames."""
+    cmd = m.commands
+    every = tuple(range(1, cmd.segments + 1))
+    match intent:
+        case Brightness(percent):
+            return [early_commands.brightness(cmd.brightness(percent))]
+        case Colour(rgb):
+            return [early_commands.static_colour(rgb, 0, cmd.mask(every, cmd.segments))]
+        case ColourTemp(kelvin):
+            value, preview = cmd.kelvin(kelvin)
+            return [early_commands.static_colour(preview, value, cmd.mask(every, cmd.segments))]
+        case SegmentColour(groups):
+            return [early_commands.static_colour(rgb, 0, cmd.mask(segments, cmd.segments)) for segments, rgb in groups]
+        case MusicIntent(mode, sensitivity):
+            mode_code, value, _body = _music(m, mode, sensitivity)
+            return [standard_commands.power(True), early_commands.music_selector(mode_code, value)]
+        case PaletteDiy(pairs, speed, palette, combined, code) if not combined:
+            return [*effect_bodies.palette_diy_a1(pairs, speed, palette), standard_commands.diy_selector(code)]
+        case PaletteDiy():
+            raise ValueError(f"{m.sku} takes one palette DIY effect at a time")
+    return None
 
 
 def _kelvin(m: Model, segments: tuple[int, ...], kelvin: int) -> bytes:
@@ -223,14 +252,15 @@ def _scene(m: Model, key: str) -> list[bytes]:
     if not m.scenes.accepts(scene):
         raise ValueError(f"{m.sku} scene {key!r} needs a scene format this lamp lacks")
     upload: list[bytes] = []
-    if scene.param and scene.scene_type is SceneType.LAYERED:
+    param = scene.param if m.scenes.selector_codes is None else b""  # selector-only scenes upload nothing
+    if param and scene.scene_type is SceneType.LAYERED:
         speed = scene.speed_default
-        upload = effect_bodies.layered_scene(scene.param, scene.speed_pages, speed, m.scenes.geometry)
-    elif scene.param and scene.scene_type is SceneType.PALETTE:
-        upload = effect_bodies.palette_scene(scene.param)
-    elif scene.param:
+        upload = effect_bodies.layered_scene(param, scene.speed_pages, speed, m.scenes.geometry)
+    elif param and scene.scene_type is SceneType.PALETTE:
+        upload = effect_bodies.palette_scene(param)
+    elif param:
         raise ValueError(f"scene type {scene.scene_type} has no writer")
-    return [*upload, standard_commands.scene_selector(scene.code)]
+    return [*upload, standard_commands.scene_selector(m.scenes.selector(scene))]
 
 
 def _video(m: Model, slug: str) -> bytes:
@@ -249,14 +279,15 @@ def _video(m: Model, slug: str) -> bytes:
     )
 
 
-def _music(m: Model, slug: str, sensitivity: int | None) -> list[bytes]:
+def _music(m: Model, slug: str, sensitivity: int | None) -> tuple[int, int, bytes | None]:
+    """The mode's code, the sensitivity to send and its companion body."""
     assert m.music is not None
     mode = next((mode for mode in m.music.modes if mode.slug == slug), None)
     if mode is None:
         raise ValueError(f"{m.sku} does not support music mode {slug}")
     if sensitivity is None:
         sensitivity = m.music.sensitivity
-    if not 0 <= sensitivity <= m.music.sensitivity_max:
+    if sensitivity < 0:
         raise ValueError("music sensitivity is outside model limits")
-    upload = effect_bodies.music_body(mode.body) if mode.body else []
-    return [standard_commands.power(True), *upload, standard_commands.music_selector(mode.code, sensitivity)]
+    # A lamp whose scale stops short of 100 runs a higher request at its top, as the previous release did.
+    return mode.code, min(sensitivity, m.music.sensitivity_max), mode.body

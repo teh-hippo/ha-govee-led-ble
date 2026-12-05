@@ -8,7 +8,16 @@ from kaitaistruct import KaitaiStructError
 
 from ..models.vocab import Model
 from ..protocol.frame import parse, schema_root
-from ..protocol.transport import A3_PREFIX, FRAME_SIZE, QUERY_PREFIX, uploads, xor_checksum
+from ..protocol.transport import (
+    A1_PREFIX,
+    A1_UPLOAD,
+    A3_PREFIX,
+    FRAME_SIZE,
+    QUERY_PREFIX,
+    a1_uploads,
+    uploads,
+    xor_checksum,
+)
 
 type FieldKey = str | tuple[str, int]  # "power", "brightness", "mode", ("colour", n), ("level", n); n is 1-based
 type ReplyKey = tuple[Any, ...]
@@ -45,7 +54,7 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
         case "power":
             return Reply((domain, 0), {"power": bool(data.is_on)})
         case "brightness":
-            return Reply((domain, 0), {"brightness": data.percent})
+            return Reply((domain, 0), {"brightness": model.commands.brightness_reply(data.percent)})
         case "colour_mode":
             return Reply((domain, 0), {"mode": _mode(data)})
         case "firmware":
@@ -68,28 +77,35 @@ def _first(model: Model, group: int) -> int:
     return (group - 1) * model.status.segment_group_size + 1
 
 
+# The early language's own selectors report the same modes; its static detail establishes no colour or Kelvin.
+_EARLY_MODES = {"early_static": "static", "early_music": "music"}
+
+
 def _rgb(colour: Any) -> tuple[int, int, int]:
     return colour.red, colour.green, colour.blue
 
 
 def _mode(data: Any) -> tuple[str, int | None]:
     name = getattr(data.mode, "name", str(data.mode))
-    inner = data.mode_body
-    value = {"static": "kelvin", "scene": "scene_id", "diy": "code", "music": "mode_id", "video": "source"}.get(name)
-    raw = getattr(inner, value) if value else None
-    return name, None if raw is None else int(getattr(raw, "value", raw))
+    fields = {"static": "kelvin", "scene": "scene_id", "diy": "code", "music": "mode_id", "video": "source"}
+    value = {**fields, "early_music": "mode_id"}.get(name)  # early static detail stays opaque
+    raw = getattr(data.mode_body, value) if value else None
+    return _EARLY_MODES.get(name, name), None if raw is None else int(getattr(raw, "value", raw))
 
 
 def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
     """The reply each frame should draw, matching `decode`; upload data frames draw none."""
     root = schema_root(model.schema)
     ends = {end: parse(root.UploadBody, envelope).subtype for end, envelope in uploads(frames)}
+    a1_ends = {end for end, _body in a1_uploads(frames)}
     keys: list[ReplyKey | None] = []
     for position, frame in enumerate(frames):
         write = parse(root.Write, frame)
         key: ReplyKey | None = None
         if write.header == A3_PREFIX:
             key = ("ack", A3_PREFIX, ends[position]) if position in ends else None
+        elif write.header == A1_PREFIX:
+            key = ("ack", A1_PREFIX, A1_UPLOAD) if position in a1_ends else None
         elif write.header == QUERY_PREFIX:
             query = write.body
             key = (query.domain.name, getattr(query.body, "group", 0))

@@ -15,6 +15,8 @@ from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Model
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import (
+    A1_PREFIX,
+    A1_UPLOAD,
     A3_FINAL_INDEX,
     A3_PREFIX,
     COMMAND_PREFIX,
@@ -31,7 +33,7 @@ WHITE = (255, 255, 255)
 SEGMENTS = MODEL.commands.segments
 Domain = Query.Domain
 HARDWARE_PREFIX = b"\x03"  # standard_status.ksy hardware_version_body
-_MODE_SUBS = {Cmd.MultiSub.scene, Cmd.MultiSub.music, Cmd.MultiSub.diy, Cmd.MultiSub.video}
+_MODE_SUBS = {Cmd.MultiSub.scene, Cmd.MultiSub.music, Cmd.MultiSub.diy, Cmd.MultiSub.video, Cmd.MultiSub.early_music}
 _MODE_ECHO = slice(2, 5)  # a mode command's sub-command and code, which the mode reply carries back
 
 
@@ -51,6 +53,7 @@ class Speaks:
     pages: Literal["segments", "colour_segments"]  # the segment query it answers
     group_size: int  # records per page
     advertised: dict[int, bytes] = field(default_factory=dict)  # manufacturer data, keyed as HA keys it
+    early: bool = False  # speaks the early command language: its own colour and music selectors, A1 uploads
 
 
 H617A = Speaks(MODEL, NAME, b"1.06.10", b"1.00.05", "segments", 3)
@@ -83,6 +86,10 @@ class Lamp:
             elif write.body.index == A3_FINAL_INDEX:  # upload status sits one byte later for music bodies
                 client.notify(frame(A3_PREFIX, self._upload, *([0] if self._upload == Subtype.music_body else [])))
             return None
+        if write.header == A1_PREFIX:
+            if write.body.index == A3_FINAL_INDEX:
+                client.notify(frame(A1_PREFIX, A1_UPLOAD))
+            return None
         if write.header == COMMAND_PREFIX:
             self._apply(write.body, data)
             return client.notify(frame(COMMAND_PREFIX, write.body.opcode))
@@ -103,10 +110,17 @@ class Lamp:
             return
         if command.opcode == Cmd.CommandOp.power:
             self.power = bool(command.body.is_on)
-        elif command.opcode == Cmd.CommandOp.brightness:
-            self.brightness = command.body.percent
+        elif command.opcode == Cmd.CommandOp.brightness:  # stored as the frame carries it: a percent or a register
+            body = command.body
+            self.brightness = body.register if hasattr(body, "register") else body.percent
         elif multi is not None and multi.sub in _MODE_SUBS:
             self.mode = data[_MODE_ECHO]
+        elif multi is not None and multi.sub == Cmd.MultiSub.early_static_colour:
+            self.mode, body = None, multi.sub_body
+            self.kelvin = body.kelvin
+            for n in range(len(self.segments)):
+                if body.mask >> n & 1:
+                    self.segments[n] = (self.segments[n][0], (body.rgb.red, body.rgb.green, body.rgb.blue))
         elif static is not None:
             self.mode = None
             body = static.static_body
@@ -128,7 +142,11 @@ class Lamp:
             if domain == Domain.colour_segments:
                 return frame(QUERY_PREFIX, domain, group, b"".join(bytes(rgb) for _level, rgb in page))
             return frame(QUERY_PREFIX, domain, group, b"".join(bytes([level, *rgb]) for level, rgb in page))
-        static_colour = bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour])
+        static_colour = (
+            bytes([Cmd.MultiSub.early_static_colour])
+            if self.speaks.early
+            else bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour])
+        )
         values = {
             Domain.power: bytes([self.power]),
             Domain.brightness: bytes([self.brightness]),

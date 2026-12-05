@@ -77,6 +77,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             {ColorMode.RGB, ColorMode.COLOR_TEMP} if self._colours_supported else {ColorMode.ONOFF}
         )
         self._kelvin_hint: int | None = None  # Kelvin intent whose rendering a uniform RGB readback shows
+        self._scene_asked: str | None = None  # the scene last asked for, where its selector is shared
 
     # --- state -------------------------------------------------------------------------------------
 
@@ -189,10 +190,20 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         catalogue = scenes(model.scenes.catalogue) if model.scenes is not None else {}
         modes = model.music.modes if model.music is not None else ()
         videos = model.video.modes if model.video is not None else ()
+        # Some lamps run every uploaded scene of a type through one selector: the scene asked for is the one that runs.
+        axis = model.scenes
+        running = [
+            e
+            for e in listed
+            if e.source == "scene" and axis is not None and axis.selector(catalogue[e.value]) == mode[1]
+        ]
+        if mode[0] == "scene" and len(running) > 1:
+            asked = next((e for e in running if e.value == self._scene_asked), None)
+            return asked.display_label if asked is not None else EFFECT_OFF
         for entry in listed:
             if entry.source != mode[0]:
                 continue
-            if entry.source == "scene" and catalogue[entry.value].code == mode[1]:
+            if entry in running:
                 return entry.display_label
             if entry.source == "music" and any(m.slug == entry.value and m.code == mode[1] for m in modes):
                 return entry.display_label
@@ -279,6 +290,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         elif ATTR_COLOR_TEMP_KELVIN in kwargs:
             colour = intents.ColourTemp(kwargs[ATTR_COLOR_TEMP_KELVIN])
         chosen = self._effect_entry(str(kwargs[ATTR_EFFECT])) if ATTR_EFFECT in kwargs else None
+        if chosen is not None and chosen.source == "scene":
+            self._scene_asked = chosen.value
         effect = self._effect_intents(chosen) if ATTR_EFFECT in kwargs else []
         level = None
         if ATTR_BRIGHTNESS in kwargs:

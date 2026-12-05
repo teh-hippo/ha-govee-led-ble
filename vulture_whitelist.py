@@ -58,6 +58,7 @@ _.len_palette
 _.seqlen
 _.backwards  # protocol/writers/effect_bodies.py _fit
 _.brightness_algorithm
+_.is_calm  # protocol/writers/early_commands.py music_selector
 _.static_sub  # protocol/writers/standard_commands.py
 _.rgb_preview
 _.unknown_tail

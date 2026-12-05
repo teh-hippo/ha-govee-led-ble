@@ -39,6 +39,7 @@ RGB = {"red": RED, "white": (255, 255, 255), "123456": (0x12, 0x34, 0x56), "blac
 KELVIN = {"min": 2000, "mid": 5500, "max": 9000, "below_min": 1500, "off_grid": 5549}
 HALF = 7  # the baseline's "half" selection
 VIDEO_TEMPLATES = "effect.video."
+REFUSED = "ValueError"
 
 
 @cache
@@ -127,28 +128,7 @@ CASES = [
 ]
 
 
-# Protocol 1/1 speaks its own command language, which is not built yet: until it is, those lamps power on and off,
-# answer queries and refuse everything the previous release refused, and nothing else.
-PENDING = {("H6199", "pact1-telink-fw1.6.0"), ("H6199", "pact1-telink-fw1.6.1")}
-POWER_ONLY = ("power.", "query.")
-
-
-@pytest.mark.parametrize(
-    ("sku", "label", "name"),
-    [
-        pytest.param(
-            *case,
-            marks=pytest.mark.xfail(
-                case[:2] in PENDING
-                and not case[2].startswith(POWER_ONLY)
-                and "error" not in _expected(*case[:2])[case[2]],
-                reason="protocol 1/1 language",
-                strict=True,
-            ),
-        )
-        for case in CASES
-    ],
-)
+@pytest.mark.parametrize(("sku", "label", "name"), CASES)
 def test_matches_baseline(sku: str, label: str, name: str) -> None:
     record = _expected(sku, label)[name]
     assert "admission" not in record
@@ -156,8 +136,12 @@ def test_matches_baseline(sku: str, label: str, name: str) -> None:
         with pytest.raises(ValueError):  # noqa: PT011 - the baseline holds the previous release's messages
             frames(_model(sku, label), intent(sku, name))
         return
-    sent = [frame.hex() for frame in frames(_model(sku, label), intent(sku, name))]
-    assert sent == record.get("wire", record["frames"])
+    wire = record.get("wire", record["frames"])
+    if any(sent.startswith(REFUSED) for sent in wire):  # the previous release built the frame, then refused to send it
+        with pytest.raises(ValueError):  # noqa: PT011 - the baseline holds the previous release's messages
+            frames(_model(sku, label), intent(sku, name))
+        return
+    assert [frame.hex() for frame in frames(_model(sku, label), intent(sku, name))] == wire
 
 
 def test_every_model_has_a_baseline() -> None:

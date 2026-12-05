@@ -1,14 +1,14 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from itertools import product
 from typing import Any, Literal
 
 from ..protocol.converters import PERCENT_MAX, KelvinTable, brightness_percent, segment_mask_lsb
 from ..protocol.writers.effect_bodies import SceneGeometry
-from .catalogue import Scene
+from .catalogue import Scene, SceneType
 from .versions import Version, parse
 
 
@@ -62,8 +62,11 @@ class StandardCommands:
 
     segments: int
     kelvin: KelvinTable
-    brightness: Callable[[int], int] = brightness_percent
+    brightness: Callable[[int], int] = brightness_percent  # a percentage to what the frame carries
+    brightness_reply: Callable[[int], int] = brightness_percent  # what a reply carries to a percentage
     mask: Callable[[Iterable[int], int], int] = segment_mask_lsb
+    # "early": lamps before the standard language take colour, music and DIY uploads in their own frames.
+    language: Literal["standard", "early"] = "standard"
 
 
 @dataclass(frozen=True)
@@ -85,6 +88,11 @@ class Scenes:
     geometry: SceneGeometry | None = None
     # Firmware that takes no scene uploads runs only these built-in scene codes, by their selector alone.
     selector_codes: frozenset[int] | None = None
+    # Lamps that run uploaded scenes of a type through one selector, whichever scene it is.
+    type_selectors: Mapping[SceneType, int] = field(default_factory=dict)
+
+    def selector(self, scene: Scene) -> int:
+        return self.type_selectors.get(scene.scene_type, scene.code)
 
     def accepts(self, scene: Scene) -> bool:
         if self.selector_codes is not None and scene.code not in self.selector_codes:

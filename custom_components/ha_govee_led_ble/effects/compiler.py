@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..models.catalogue import studio
-from ..models.vocab import Model
+from ..models.vocab import Model, outcomes
 from ..protocol.frame import SharedValues, pack, parse
 from ..protocol.writers.effect_bodies import FULL_WIDTH_TENTHS, EffectBodies, Layer, Movement
 from ..runtime import intents
@@ -111,7 +111,9 @@ def _palette(content: Mapping[str, Any], catalogue: Mapping[str, Any], speed: in
 
 
 def _music(content: Mapping[str, Any], model: Model, limits: Mapping[str, Any]) -> Any:
-    if model.music is None or content.get("mode") not in {mode.slug for mode in model.music.modes}:
+    # Content is compiled before identity is known; any identity's mode names it, and frames use the lamp's own.
+    slugs = {mode.slug for resolved in outcomes(model) if resolved.music for mode in resolved.music.modes}
+    if content.get("mode") not in slugs:
         raise EffectError(f"unknown music mode {content.get('mode')!r}")
     sensitivity = integer(content, "sensitivity", limits["music_sensitivity_min"], limits["music_sensitivity_max"])
     # shortcut: only the default companion body is built; edited music parameters need the music body writer.

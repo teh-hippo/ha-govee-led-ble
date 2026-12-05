@@ -1,4 +1,4 @@
-"""An H6199 through HA: the standard language with video, scenes by identity, and power only on protocol 1/1."""
+"""An H6199 through HA: both command languages, video, scenes by firmware, and power only without a protocol ID."""
 
 import pytest
 from homeassistant.components.light import ColorMode
@@ -6,6 +6,7 @@ from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import State
 
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL
+from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX
 from tests.fake_lamp import Domain, Lamp, Speaks
 
 ENTITY = "light.govee_h6199"
@@ -13,7 +14,14 @@ NAME = "ihoment_H6199_EEFF"
 # Manufacturer data keyed as HA keys it: company 0x88vv (broadcast version vv), then magic, type u2be, code.
 UPLOADS = Speaks(MODEL, NAME, b"1.10.04", b"3.02.01", "segments", 4, {0x8803: bytes.fromhex("ec000201")})
 NO_UPLOADS = Speaks(MODEL, NAME, b"1.05.00", b"3.00.00", "segments", 4, {0x8803: bytes.fromhex("ec000201")})
-OWN_LANGUAGE = Speaks(MODEL, NAME, b"1.06.00", b"1.00.05", "colour_segments", 4, {0x8803: bytes.fromhex("ec000101")})
+EARLY_PROTOCOL = {0x8803: bytes.fromhex("ec000101")}
+EARLY = Speaks(MODEL, NAME, b"1.06.00", b"1.00.05", "colour_segments", 4, EARLY_PROTOCOL, early=True)
+EARLY_UPLOADS = Speaks(MODEL, NAME, b"1.06.01", b"1.00.05", "colour_segments", 4, EARLY_PROTOCOL, early=True)
+# Broadcast version 0 carries no protocol ID, so which language the lamp speaks is unknown.
+UNKNOWN = Speaks(MODEL, NAME, b"1.10.04", b"3.02.01", "colour_segments", 4, {0x8800: bytes.fromhex("ec000201")})
+EARLY_BRIGHTNESS_50 = 136  # the register for 50 %
+EARLY_STATIC_COLOUR, EARLY_MUSIC = 0x0B, 0x0C
+MULTI = 0x05  # the opcode carrying mode selectors
 
 
 def _lamps(*speaks: Speaks) -> pytest.MarkDecorator:
@@ -67,8 +75,50 @@ async def test_scenes_follow_the_firmware(hass, setup_entry, lamp: Lamp, listed:
     assert "unconfirmed_state_fields" not in state.attributes
 
 
-@_lamps(OWN_LANGUAGE)
-async def test_a_lamp_with_its_own_language_is_power_only(hass, setup_entry, lamp: Lamp) -> None:
+@_lamps(EARLY, EARLY_UPLOADS)
+async def test_the_early_language_drives_the_light(hass, setup_entry, lamp: Lamp) -> None:
+    lamp.power = True
+    await _setup(setup_entry)
+    assert {data[1] for data in lamp.written if data[1] in (Domain.segments, Domain.colour_segments)} == {
+        Domain.colour_segments
+    }
+
+    state = await _turn_on(hass, brightness=128)  # 50 %
+    assert (lamp.brightness, state.attributes["brightness"]) == (EARLY_BRIGHTNESS_50, 128)
+
+    mark = len(lamp.written)
+    state = await _turn_on(hass, rgb_color=(255, 0, 0))
+    selectors = [data[2] for data in lamp.written[mark:] if data[:2] == bytes((COMMAND_PREFIX, MULTI))]
+    assert selectors == [EARLY_STATIC_COLOUR]
+    assert {rgb for _level, rgb in lamp.segments} == {(255, 0, 0)}
+    assert state.attributes["rgb_color"] == (255, 0, 0)
+    assert "unconfirmed_state_fields" not in state.attributes
+
+
+@pytest.mark.parametrize(
+    ("lamp", "scenes"),
+    [
+        pytest.param(EARLY, ["Breathe"], id="selector-only"),
+        pytest.param(EARLY_UPLOADS, ["Dracarys", "Awaken C"], id="uploads"),  # two scenes behind one selector
+    ],
+    indirect=["lamp"],
+)
+async def test_early_music_and_scenes_run_and_read_back(hass, setup_entry, lamp: Lamp, scenes: list[str]) -> None:
+    lamp.power = True
+    await _setup(setup_entry, effect_categories=["scenes", "reactive"])
+
+    state = await _turn_on(hass, effect="Energetic")
+    assert lamp.mode is not None and lamp.mode[0] == EARLY_MUSIC
+    assert state.attributes["effect"] == "Energetic"
+
+    for scene in scenes:
+        state = await _turn_on(hass, effect=scene)
+        assert state.attributes["effect"] == scene
+        assert "unconfirmed_state_fields" not in state.attributes
+
+
+@_lamps(UNKNOWN)
+async def test_a_lamp_without_a_protocol_id_is_power_only(hass, setup_entry, lamp: Lamp) -> None:
     await _setup(setup_entry)
     state = hass.states.get(ENTITY)
     assert state.attributes["supported_color_modes"] == [ColorMode.ONOFF]

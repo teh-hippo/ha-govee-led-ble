@@ -11,21 +11,26 @@ meta:
     - ../../protocol/blocks/colour_segment_page
     - ../../protocol/blocks/command_ack
     - ../../protocol/blocks/upload
+    - ../../protocol/blocks/a1_upload
+    - ../../protocol/blocks/early_commands
     - ../../protocol/blocks/effect_bodies
 doc: |
   Everything H6199 sends and receives. Every frame is 20 bytes and ends with the
   XOR of bytes 0 through 18. `write` is every frame we may send; outgoing frames
   that do not parse with it are refused. `notify` is every frame the device sends.
-  Segment read-back is brightness and colour four per page (0xa5), or colour only
-  (0xa2) for lamps that do not speak the standard command language. The lamp has a
-  camera: the video selector sets how it follows the screen.
+  Protocol 1/1 lamps speak the early command language: a brightness register,
+  their own static colour and music selectors, DIY uploads in A1 frames and colour
+  only segment pages (0xa2). The others speak the standard language and read
+  brightness and colour four per page (0xa5). Brightness is one frame in both,
+  so its byte is a percentage or a register and the schema cannot bound it; the
+  writers do. The lamp has a camera: the video selector sets how it follows the screen.
 types:
   write:
     seq:
       - id: header
         type: u1
         valid:
-          any-of: [0x33, 0xaa, 0xa3]
+          any-of: [0x33, 0xaa, 0xa3, 0xa1]
       - id: body
         size: 18
         type:
@@ -34,6 +39,7 @@ types:
             0x33: command_write
             0xaa: status_query
             0xa3: upload::frame_body
+            0xa1: a1_upload::frame_body
       - id: checksum
         type: u1
   notify:
@@ -47,7 +53,7 @@ types:
       - id: header
         type: u1
         valid:
-          any-of: [0xaa, 0x33, 0xa3]
+          any-of: [0xaa, 0x33, 0xa3, 0xa1]
       - id: body
         size: 18
         type:
@@ -73,7 +79,7 @@ types:
           switch-on: opcode
           cases:
             'standard_commands::command_op::power': standard_commands::power_cmd
-            'standard_commands::command_op::brightness': standard_commands::brightness_cmd
+            'standard_commands::command_op::brightness': early_commands::brightness_register
             'standard_commands::command_op::multi': multi
   multi:
     seq:
@@ -87,6 +93,8 @@ types:
             - standard_commands::multi_sub::diy
             - standard_commands::multi_sub::music
             - standard_commands::multi_sub::static
+            - standard_commands::multi_sub::early_static_colour
+            - standard_commands::multi_sub::early_music
       - id: sub_body
         size: 16
         type:
@@ -97,6 +105,8 @@ types:
             'standard_commands::multi_sub::diy': selectors::diy_selector
             'standard_commands::multi_sub::music': selectors::music_selector
             'standard_commands::multi_sub::static': static
+            'standard_commands::multi_sub::early_static_colour': early_commands::static_colour
+            'standard_commands::multi_sub::early_music': early_commands::music_selector
   static:
     seq:
       - id: static_sub
@@ -191,3 +201,12 @@ types:
             'effect_bodies::upload_subtype::palette_scene': effect_bodies::palette_scene
             'effect_bodies::upload_subtype::layered_effect': effect_bodies::layered_effect
             'effect_bodies::upload_subtype::palette_diy': effect_bodies::palette_diy
+  a1_upload_body:
+    doc: A reassembled A1 upload, including its zero padding to whole frames.
+    seq:
+      - id: unknown_slot
+        doc: Sent as 0xfe before every palette DIY body; its meaning is not established.
+        contents: [0xfe]
+      - id: body
+        size-eos: true
+        type: effect_bodies::palette_diy

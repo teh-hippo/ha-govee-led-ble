@@ -11,6 +11,10 @@ COMMAND_PREFIX = 0x33  # commands and their acknowledgements
 QUERY_PREFIX = 0xAA  # status queries and their replies
 A3_PREFIX = 0xA3  # upload frames
 A3_FINAL_INDEX = 0xFF  # the index of an upload's last frame
+A1_PREFIX = 0xA1  # upload frames in the early command language
+A1_UPLOAD = 0x02  # the command every A1 upload frame carries
+_A1_HEAD = 3  # A1, its command and a frame index
+_A1_CHUNK = FRAME_SIZE - _A1_HEAD - 1
 _FRAME_HEAD = 2  # a header, then an opcode, domain or upload index
 BODY_SIZE = FRAME_SIZE - _FRAME_HEAD - 1  # what remains before the checksum
 _ENVELOPE_MARKER = 0x01
@@ -44,6 +48,43 @@ def fragment_a3(type_byte: int, body: bytes) -> list[bytes]:
     if trailing_terminator:
         packets.append(_a3_frame(A3_FINAL_INDEX, b""))
     return packets
+
+
+def _a1_frame(index: int, chunk: bytes = b"") -> bytes:
+    packet = bytes([A1_PREFIX, A1_UPLOAD, index, *chunk]).ljust(FRAME_SIZE - 1, b"\0")
+    return packet + bytes((xor_checksum(packet),))
+
+
+def fragment_a1(body: bytes) -> list[bytes]:
+    """Frame an A1 upload: the data-frame count, the body in data frames counted from 1, then the end frame."""
+    chunks = [body[index : index + _A1_CHUNK] for index in range(0, len(body), _A1_CHUNK)]
+    data = [_a1_frame(index, chunk) for index, chunk in enumerate(chunks, 1)]
+    return [_a1_frame(0, bytes([len(chunks)])), *data, _a1_frame(A3_FINAL_INDEX)]
+
+
+def a1_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
+    """Each complete A1 upload in a frame list: the position of its end frame, and its padded body."""
+    data: list[bytes] | None = None
+    count = 0
+    for position, frame in enumerate(frames):
+        if frame[0] != A1_PREFIX:
+            continue
+        index = frame[2]
+        if data is None:
+            if index != 0:
+                raise ValueError(f"upload frame {position} has index {index}, expected 0")
+            data, count = [], frame[_A1_HEAD]
+        elif index == A3_FINAL_INDEX:
+            if len(data) != count:
+                raise ValueError(f"upload ending at frame {position} has {len(data)} data frames, not {count}")
+            yield position, b"".join(data)
+            data = None
+        elif index != len(data) + 1:
+            raise ValueError(f"upload frame {position} has index {index}, expected {len(data) + 1}")
+        else:
+            data.append(frame[_A1_HEAD:-1])
+    if data is not None:
+        raise ValueError("upload has no final frame")
 
 
 def uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:

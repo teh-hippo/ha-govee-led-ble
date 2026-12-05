@@ -7,12 +7,13 @@ from typing import Any
 from .. import load_generated_class
 from ..converters import Rgb
 from ..frame import SharedValues, child, parse, parse_child, rgb_node, serialize
-from ..transport import fragment_a3
+from ..transport import fragment_a1, fragment_a3
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
 Subtype = EffectBodies.UploadSubtype
 
 FULL_WIDTH_TENTHS = 10  # an applied area this wide covers the whole strip
+A1_DIY_SLOT = 0xFE  # sent before every A1 palette DIY body (a1_upload_body.unknown_slot)
 _SEGMENT_MIN_ICS = 2  # a segment selection needs this many ICs per segment
 _SPARE_ICS = 2  # a custom gap or a movement interval spans every IC but these
 _RANDOM_MAX = 25  # most ICs a random selection lights
@@ -205,6 +206,15 @@ def paint_diy(
 
 def palette_diy(pairs: Sequence[tuple[int, int]], speed: int, palette: Sequence[Rgb], *, combined: bool) -> list[bytes]:
     """Upload a palette DIY body: one family and variant, or a combination of them."""
+    return fragment_a3(Subtype.palette_diy, palette_diy_body(pairs, speed, palette, combined=combined))
+
+
+def palette_diy_a1(pairs: Sequence[tuple[int, int]], speed: int, palette: Sequence[Rgb]) -> list[bytes]:
+    """Upload a palette DIY body in the early language's A1 frames."""
+    return fragment_a1(bytes([A1_DIY_SLOT]) + palette_diy_body(pairs, speed, palette, combined=False))
+
+
+def palette_diy_body(pairs: Sequence[tuple[int, int]], speed: int, palette: Sequence[Rgb], *, combined: bool) -> bytes:
     root = EffectBodies.PaletteDiy()
     root.family = EffectBodies.DiyFamily.combined if combined else pairs[0][0]
     body = root.body = child(EffectBodies.CombinedDiy if combined else EffectBodies.SingleDiy, root)
@@ -221,7 +231,7 @@ def palette_diy(pairs: Sequence[tuple[int, int]], speed: int, palette: Sequence[
             body.pairs.append(pair)
     body.padding = []
     size = _DIY_HEAD + body.len_palette + (1 + body.seqlen if combined else 0)  # seqlen, pairs
-    return fragment_a3(Subtype.palette_diy, serialize(root, size))
+    return serialize(root, size)
 
 
 def palette_scene(param: bytes) -> list[bytes]:

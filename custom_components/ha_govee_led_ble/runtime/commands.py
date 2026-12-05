@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 
 from bleak.exc import BleakError
 
-from ..models.catalogue import scenes
+from ..models.catalogue import SceneType, scenes
 from ..models.vocab import ACK, Model, Read
 from . import intents, status
 from .identity import Identity
@@ -222,8 +222,8 @@ class Commands:
         match intent:
             case intents.Power(on):
                 return {"power": on}
-            case intents.Brightness(percent):
-                return {"brightness": cmd.brightness(percent)}
+            case intents.Brightness(percent):  # what the lamp will report back
+                return {"brightness": cmd.brightness_reply(cmd.brightness(percent))}
             case intents.Colour(rgb):
                 return {("colour", n): rgb for n in every}
             case intents.ColourTemp(kelvin):
@@ -235,14 +235,15 @@ class Commands:
             case intents.SegmentColourTemp(segments, kelvin):
                 return {("colour", n): cmd.kelvin(kelvin)[0] for n in segments}
             case intents.Scene(key) if m.scenes is not None and key in (catalogue := scenes(m.scenes.catalogue)):
-                return {"mode": ("scene", catalogue[key].code)}
+                return {"mode": ("scene", m.scenes.selector(catalogue[key]))}
             case intents.MusicIntent(slug) if m.music is not None:
                 code = next((mode.code for mode in m.music.modes if mode.slug == slug), None)
                 return {"mode": ("music", code)} if code is not None else {}
             case intents.PaintDiy(code=code) | intents.PaletteDiy(code=code):
                 return {"mode": ("diy", code)}
             case intents.LayeredEffect(code=code):
-                return {"mode": ("scene", code)}
+                selectors = m.scenes.type_selectors if m.scenes is not None else {}
+                return {"mode": ("scene", selectors.get(SceneType.LAYERED, code))}
         return {}
 
 

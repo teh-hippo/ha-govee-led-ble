@@ -6,7 +6,7 @@ from typing import Any
 from kaitaistruct import KaitaiStream, KaitaiStructError, ReadWriteKaitaiStruct
 
 from . import load_generated_class
-from .transport import FRAME_SIZE, uploads, xor_checksum
+from .transport import FRAME_SIZE, a1_uploads, uploads, xor_checksum
 
 SharedValues = load_generated_class("shared_values", "SharedValues")
 
@@ -93,6 +93,10 @@ def guard(schema: str, frames: list[bytes]) -> list[bytes]:
     try:
         for _end, envelope in uploads(frames):
             _parse_refusing(root.UploadBody, envelope)
+        for _end, body in a1_uploads(frames):
+            if not hasattr(root, "A1UploadBody"):
+                raise RefusedFrameError(f"{schema} takes no A1 uploads")
+            _parse_refusing(root.A1UploadBody, body)
     except RefusedFrameError:
         raise
     except ValueError as error:

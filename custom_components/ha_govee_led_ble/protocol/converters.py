@@ -37,6 +37,27 @@ def brightness_percent(percent: int) -> int:
 
 
 @dataclass(frozen=True)
+class BrightnessRegister:
+    """A brightness register the lamp scales between `low` and `high`, for a 1..100 percentage."""
+
+    low: int
+    high: int
+    _SPAN_EXTRA = 3  # the previous release's linear rule widens the span by three
+
+    def to_wire(self, percent: int) -> int:
+        if not 1 <= percent <= PERCENT_MAX:
+            raise ValueError(f"brightness must be an integer from 1 to {PERCENT_MAX}")
+        span = self.high - self.low + self._SPAN_EXTRA
+        return (self.low * PERCENT_MAX + (percent - 1) * span) // PERCENT_MAX
+
+    def from_wire(self, raw: int) -> int:
+        """Inverts `to_wire`; a register outside the range reads as its nearest end."""
+        span = self.high - self.low + self._SPAN_EXTRA
+        clamped = min(max(raw, self.low), self.high)
+        return max(1, min(PERCENT_MAX, 1 - (-((clamped - self.low) * PERCENT_MAX) // span)))
+
+
+@dataclass(frozen=True)
 class KelvinTable:
     """Clamp to the model's range, round to the Kelvin grid (ties up) and look up the companion."""
 
