@@ -30,7 +30,12 @@ _PALETTE = "07ff0000ff7f00ffff0000ff000000ff00ffff8b00ff"
 MODEL = Model(
     sku="H617A",
     protocol_ids=frozenset({(10, 1)}),
-    caps=frozenset(Cap) - {Cap.VIDEO},
+    caps=frozenset(
+        {
+            *(Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SCENE, Cap.MUSIC, Cap.DIY, Cap.LAYERED),
+            *(Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP),
+        }
+    ),
     confirm={
         Cap.POWER: Read.POWER,
         Cap.BRIGHTNESS: Read.BRIGHTNESS,

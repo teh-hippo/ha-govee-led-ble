@@ -90,7 +90,7 @@ each model brings its own over when it migrates, after a critical review of name
 | Device | One user's light in Home Assistant: one config entry, one HA device. Users think only in models ("my H617A"); anything about one device is shown on that device, never as a separate edition of the model. |
 | Product type | The vendor's catalogue number for a product (H617A 73, H618A 74, H6199 24). Several SKUs can share one. Docs only: nothing reads it from the lamp. |
 | Protocol ID | Two numbers the lamp reports, written `10/1`: the **protocol type** and the **protocol code**. Their separate meanings are not established, so they are always compared whole. |
-| Supported protocol IDs | The exact list a model accepts. Older lamps, which broadcast no protocol ID, are always supported (decided 2026-12-04). The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. A model may list **none** explicitly, for lamps that never report one (see sources below). |
+| Supported protocol IDs | The exact list a model accepts. Older lamps, which broadcast no protocol ID, are always supported (decided 2026-12-04). The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. A model may list **none** explicitly, for lamps that never report one (see sources below); the checker and the unlisted case learn this with the first model that needs it. |
 | Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. The third number's meaning is unproven. |
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
 | Wi-Fi hardware / firmware version | The Wi-Fi chip's own versions, reported by models with one (H6199, queries `0x20` and `0x21`). Part of identity where a model reads them: the H6199's video settings depend on them, as in the reference. |
@@ -207,9 +207,11 @@ Small components, each owning one thing, behind one thin `DataUpdateCoordinator`
 | `Recovery` (inside `Commands`) | Only what HA does not already do: re-subscribe after reconnect, re-query state after the waiting command is sent. It never infers state. A disconnect ends only the waits for replies; identity and state belong to the lamp. A held link the lamp ends is reconnected through the routine refresh | reconnect/rebaseline chains |
 
 Confirmation rule: the mapping declares, per capability, what confirms it: an ACK, a field reply or segment pages.
-It also declares what a mismatch does, which is to re-read, never to accept. An ACK or `aa 05` echo does not
+A mismatch is never accepted: the evidence is read again at once. An ACK or `aa 05` echo does not
 confirm segment Kelvin (#429, #476, #548). Write-only capabilities are confirmed by a delivered, acknowledged write.
-Until confirmation, the value stays requested and `assumed_state` is shown. Nothing is confirmed after N seconds.
+Until confirmation, the value stays requested and `assumed_state` is shown. Nothing is confirmed after N seconds. If
+the next routine read still contradicts the request, the lamp's value wins and the request is dropped, never marked
+confirmed: something else changed the lamp, or it refused.
 Fields the device cannot report show `unknown`.
 
 Settings (decided 2026-12-05, mirroring the reference; H6199 video settings first). A setting is a lamp value
@@ -248,7 +250,8 @@ Each spike is small and thrown away afterwards; only the decision is kept.
 Studio is retained, but reworked after the backend. During the backend rebuild, the Studio WebSocket API, the stores,
 `apply_custom_effect` and its deployment phases (`applied` only after activation, #684), preview restore and the panel
 path stay as the contract specifies. They are backend contracts checked from gate 2. Only the frontend UI may break on
-the `rebuild` branch until the rework phase. In the
+the `rebuild` branch until the rework phase, apart from eight commands that answer "unavailable" until then
+(known-problems). In the
 rework, Studio owns only what HA cannot provide: canvas painting, effect authoring and uploads. Everything else (power,
 colour, brightness, scene selection) goes through HA entities and services. Saved data loads as-is; any format change
 uses HA's versioned `Store` migration.
@@ -338,6 +341,6 @@ Not tested: Kaitai output itself, HA internals, one test per device, one test pe
   directory is gone from the rebuild and evidence is per model (`experimental`, `confirmation_issue`).
 - **Model inference from title and advertised-model auto-switch** (contract §1.5) are kept for compatibility, but
   isolated in the config-entry setup path.
-- **DreamView** writes into other config entries and HA's private store (contract §5). Keep the behaviour, but find a
-  public API during the Studio phase.
+- **DreamView:** member handover is dropped (contract §5), so nothing writes into other config entries or HA's
+  private store. Only the lamp that holds a group is controlled.
 - **`async_entity_id_changed`** opt-in required by HA 2026.11 for `light.py`: do it in the rebuild.

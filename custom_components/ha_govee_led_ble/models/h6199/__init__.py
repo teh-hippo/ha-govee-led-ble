@@ -108,7 +108,12 @@ _EARLY_UPLOADED_SCENES = replace(_UPLOADED_SCENES, type_selectors={SceneType.PAL
 # Firmware without scene uploads runs these built-in scenes by their selector alone.
 _SELECTOR_SCENES = Scenes("h6199", frozenset({0}), selector_codes=frozenset({0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22}))
 
-_STANDARD_CAPS = frozenset(Cap) - {Cap.SEGMENT_COLOUR_TEMP}
+_STANDARD_CAPS = frozenset(
+    {
+        *(Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS),
+        *(Cap.SCENE, Cap.MUSIC, Cap.DIY, Cap.LAYERED, Cap.VIDEO),
+    }
+)
 _EARLY_CAPS = _STANDARD_CAPS - {Cap.SEGMENT_BRIGHTNESS}  # its colour-only pages and frames carry no segment level
 _UPLOAD_CATEGORIES = frozenset({"effects", "advanced"})
 _STANDARD_LANGUAGE = {"commands": _STANDARD_COMMANDS, "music": _STANDARD_MUSIC, "status": _FOUR_PER_PAGE}
