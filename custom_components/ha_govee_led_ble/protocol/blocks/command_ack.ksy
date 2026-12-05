@@ -26,6 +26,10 @@ types:
       - id: unknown_music_prefix
         type: u1
         if: is_upload and opcode == 0x41
+      - id: module_setting
+        doc: A module command (DreamView's 0x60) echoes its setting before the status, as the reference matches it.
+        type: u1
+        if: protocol == 0x33 and opcode == 0x60
       - id: status
         type: u1
       - id: unknown_tail

@@ -123,7 +123,10 @@ class Lamp:
             return None
         if write.header == COMMAND_PREFIX:
             self._apply(write.body, data)
-            return client.notify(frame(COMMAND_PREFIX, write.body.opcode))
+            echo = (
+                data[2:3] if int(write.body.opcode) == Domain.dreamview_module else b""
+            )  # its setting, as an H6199 sent
+            return client.notify(frame(COMMAND_PREFIX, write.body.opcode, echo))
         domain = write.body.domain
         if self.drop.get(domain):
             self.drop[domain] -= 1
