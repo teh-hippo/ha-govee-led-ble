@@ -16,6 +16,7 @@ from .status import Reply
 
 _LOGGER = logging.getLogger(__name__)
 
+
 class Device:
     def __init__(self, hass: HomeAssistant, address: str, model: Model) -> None:
         self.model = model

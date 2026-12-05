@@ -1,5 +1,7 @@
 """An H6199 through HA: both command languages, video, scenes by firmware, and power only without a protocol ID."""
 
+from dataclasses import replace
+
 import pytest
 from homeassistant.components.light import ColorMode
 from homeassistant.const import STATE_OFF, STATE_ON
@@ -18,13 +20,17 @@ from tests.fake_lamp import HEALTHY, Domain, Lamp, Speaks
 ENTITY = "light.govee_h6199"
 NAME = "ihoment_H6199_EEFF"
 # Manufacturer data keyed as HA keys it: company 0x88vv (broadcast version vv), then magic, type u2be, code.
-UPLOADS = Speaks(MODEL, NAME, b"1.10.04", b"3.02.01", "segments", 4, {0x8803: bytes.fromhex("ec000201")})
-NO_UPLOADS = Speaks(MODEL, NAME, b"1.05.00", b"3.00.00", "segments", 4, {0x8803: bytes.fromhex("ec000201")})
+WIFI = (b"1.00.30", b"1.03.00")
+STANDARD_PROTOCOL = {0x8803: bytes.fromhex("ec000201")}
+UPLOADS = Speaks(MODEL, NAME, b"1.10.04", b"3.02.01", "segments", 4, STANDARD_PROTOCOL, wifi=WIFI)
+NO_UPLOADS = Speaks(MODEL, NAME, b"1.05.00", b"3.00.00", "segments", 4, STANDARD_PROTOCOL, wifi=WIFI)
 EARLY_PROTOCOL = {0x8803: bytes.fromhex("ec000101")}
-EARLY = Speaks(MODEL, NAME, b"1.06.00", b"1.00.05", "colour_segments", 4, EARLY_PROTOCOL, early=True)
-EARLY_UPLOADS = Speaks(MODEL, NAME, b"1.06.01", b"1.00.05", "colour_segments", 4, EARLY_PROTOCOL, early=True)
+EARLY = Speaks(MODEL, NAME, b"1.06.00", b"1.00.05", "colour_segments", 4, EARLY_PROTOCOL, early=True, wifi=WIFI)
+EARLY_UPLOADS = Speaks(MODEL, NAME, b"1.06.01", b"1.00.05", "colour_segments", 4, EARLY_PROTOCOL, early=True, wifi=WIFI)
 # Broadcast version 0 carries no protocol ID, so which language the lamp speaks is unknown.
-UNKNOWN = Speaks(MODEL, NAME, b"1.10.04", b"3.02.01", "colour_segments", 4, {0x8800: bytes.fromhex("ec000201")})
+UNKNOWN = Speaks(
+    MODEL, NAME, b"1.10.04", b"3.02.01", "colour_segments", 4, {0x8800: bytes.fromhex("ec000201")}, wifi=WIFI
+)
 EARLY_BRIGHTNESS_50 = 136  # the register for 50 %
 EARLY_STATIC_COLOUR, EARLY_MUSIC = 0x0B, 0x0C
 MULTI = 0x05  # the opcode carrying mode selectors
@@ -162,6 +168,27 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
     assert [frame[: len(expected)] for frame, expected in zip(sent, MOVIE_FRAMES, strict=True)] == list(MOVIE_FRAMES)
     assert (record["phase"], record["target_mode"]) == ("confirmed", "video")
     assert hass.states.get(ENTITY).attributes["effect"] == "Film night"
+
+
+@pytest.mark.parametrize(
+    ("lamp", "supported"),
+    [
+        (replace(UPLOADS, wifi=(b"1.00.29", b"1.03.00")), {"white_balance"}),
+        (replace(UPLOADS, wifi=(b"1.00.33", b"1.04.00")), {"white_balance"}),
+        (replace(UPLOADS, wifi=(b"1.00.22", b"1.03.00")), set()),
+    ],
+    indirect=["lamp"],
+    ids=["older-wifi-firmware", "other-wifi-hardware", "oldest-wifi-firmware"],
+)
+async def test_the_wifi_chip_decides_the_video_registers(
+    hass, setup_entry, lamp: Lamp, hass_ws_client, supported: set[str]
+) -> None:
+    await _setup(setup_entry)
+    client = await hass_ws_client(hass)
+    (device,) = (await ws(client, "devices"))["result"]["devices"]
+    states = device["video_control_states"]
+    registers = {"white_balance", "relative_brightness", "blank_screen"}
+    assert {k for k, v in states.items() if v == "supported"} & registers == supported
 
 
 @_lamps(UPLOADS)

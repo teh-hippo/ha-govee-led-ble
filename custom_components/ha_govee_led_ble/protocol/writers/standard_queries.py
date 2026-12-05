@@ -6,7 +6,8 @@ from ..transport import BODY_SIZE, QUERY_PREFIX
 
 Query = load_generated_class("standard_queries", "StandardQueries")
 Video = load_generated_class("video_settings", "VideoSettings")
-_HARDWARE_SELECTOR = b"\x03"  # the schema's fixed contents for this query
+_HARDWARE_SELECTOR = b"\x03"  # the schemas' fixed contents for these queries
+_EDGES_SELECTOR = b"\x01"
 _ANY_GROUP_COUNT = 0xFF  # the model's schema checks the group when the frame is guarded
 
 
@@ -24,6 +25,9 @@ def query(domain: str, group: int = 0, colour_mode_selector: int = 0, setting: s
     elif root.domain == Query.Domain.display_setting:
         body = child(Video.DisplaySettingQuery, root)
         body.setting = Video.DisplaySettingId[setting]
+    elif root.domain == Query.Domain.relative_brightness:
+        body = child(Video.RelativeBrightnessQuery, root)
+        body.selector = _EDGES_SELECTOR
     elif root.domain == Query.Domain.hardware:
         body = child(Query.HardwareQueryBody, root)
         body.selector = _HARDWARE_SELECTOR

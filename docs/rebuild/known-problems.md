@@ -41,16 +41,11 @@ Remove an entry when it is fixed; do not mark it done.
 - **Camera controls are tested on one identity.** Every H6199 whose command language is known gets them, as the
   reference offers them; only firmware 1.10.04 on hardware 3.02.01 has been tried. Absent and incompatible camera
   states have never been seen.
-- **The Wi-Fi chip's versions are not part of identity, but the reference decides four video settings by them.**
-  White balance, edge brightness, blank screen and whole-strip video brightness are offered there by firmware,
-  hardware and the Wi-Fi chip's versions together; here by firmware, hardware and protocol ID alone, so these settings
-  may reach a lamp the reference would not send them to. A lamp can say so itself: an H6199 on firmware 1.10.04,
-  hardware 3.02.01 answers the edge-brightness read with zeros (no edges) although the rules grant it edge brightness,
-  and answers white balance and blank screen in full. Whether an empty answer always means the setting is missing,
-  and how white balance answers on a lamp without it, is unchecked. Decision pending.
-- **Video settings read-back is tested on one lamp.** The mode reply's settings, white balance and blank screen
+- **An H6199 that never reports its Wi-Fi versions is never ready.** They are read with firmware and hardware on
+  every connection; one lamp answered both on 15 of 15 connections. A lamp without a Wi-Fi chip is not known to exist.
+- **Video settings read-back is tested on one lamp.** The mode reply's settings, white balance, blank screen and edges
   decode on an H6199 with firmware 1.10.04 and hardware 3.02.01, which reports a video mode brightness of 0; a mode
-  write there kept the lamp's own softness and brightness. A full edge-brightness reply has never been seen. White
+  write there kept the lamp's own softness and brightness. White
   balance the lamp sets itself, or gains off the model's scale, have no position and show as unknown.
 - **Routine reads are much heavier than the reference's.** Every 5 s the integration reads power, brightness, mode and
   every segment page (about seven frames on these models). The reference checks power alone every 2 s and reads

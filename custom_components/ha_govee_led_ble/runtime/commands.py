@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from bleak.exc import BleakError
 
 from ..models.catalogue import SceneType, scenes
-from ..models.vocab import ACK, Model, Read
+from ..models.vocab import ACK, IDENTITY_READS, Model, Read
 from . import intents, status
 from .identity import Identity
 from .intents import Intent, Query
@@ -96,7 +96,7 @@ class Commands:
     async def recover(self, *, identity: bool) -> None:
         """Re-query identity when asked, then state in the form the identity gives. Nothing is inferred."""
         if identity:
-            await self.read([Query(read) for read in (Read.FIRMWARE, Read.HARDWARE) if read in self.model.status.reads])
+            await self.read([Query(read) for read in IDENTITY_READS if read in self.model.status.reads])
         if self.identity.missing:
             return  # the layout of state replies is not known yet; readiness reports what is missing
         model = self.identity.current

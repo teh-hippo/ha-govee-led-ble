@@ -14,6 +14,7 @@ import pytest
 from custom_components.ha_govee_led_ble.effect_names import entries, native_categories, normalise, resolve
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Model, ProtocolId, apply_rules
+from tests.models.test_baseline import WIFI
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OPTIONS = {
@@ -44,7 +45,8 @@ def golden(sku: str) -> dict[str, Any]:
 
 
 def identity(sku: str, label: str) -> Model:
-    return apply_rules(MODELS[sku], *IDENTITIES[sku][label])
+    wifi_firmware, wifi_hardware = WIFI.get((sku, label), (None, None))
+    return apply_rules(MODELS[sku], *IDENTITIES[sku][label], wifi_firmware=wifi_firmware, wifi_hardware=wifi_hardware)
 
 
 def matches_golden(projected: tuple[Any, ...], expected: dict[str, Any]) -> None:
@@ -68,7 +70,7 @@ def test_every_model_has_golden_effect_names() -> None:
 
 
 @pytest.mark.parametrize(("sku", "key"), [(sku, key) for sku in sorted(IDENTITIES) for key in sorted(golden(sku))])
-def test_effect_names_and_aliases_match_the_previous_release(sku: str, key: str) -> None:
+def test_effect_names_and_aliases_match_the_golden_names(sku: str, key: str) -> None:
     label, options, style = key.split("/")
     native = native_categories(MODELS[sku], OPTIONS[options])
     matches_golden(entries(identity(sku, label), native, prefix=style == "prefix"), golden(sku)[key])

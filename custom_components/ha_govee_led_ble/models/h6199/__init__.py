@@ -6,6 +6,7 @@ from ...protocol.converters import BrightnessRegister, KelvinTable
 from ..catalogue import SceneType
 from ..vocab import (
     ACK,
+    IDENTITY_READS,
     BlankScreenPolicy,
     Cap,
     Case,
@@ -59,7 +60,7 @@ _EARLY_MUSIC = Music(
 )
 
 _FOUR_PER_PAGE = StandardStatus(
-    reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
+    reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, *IDENTITY_READS, Read.SEGMENTS}),
     segment_group_size=4,
 )
 # Pages a lamp outside the standard language answers: colour only, asked with the colour mode selector it uses.
@@ -201,15 +202,26 @@ MODEL = Model(
             otherwise=_POWER_ONLY,
         ),
         Rule(
-            "video registers, from firmware and hardware alone: white balance from firmware 1.08.11 on hardware "
-            "3.02.01 or later; relative brightness and blank screen from firmware 1.10.02 on hardware 3.02.01 or "
-            "3.02.10",
+            "video registers: relative brightness and blank screen from firmware 1.10.02 on hardware 3.02.01 or "
+            "3.02.10 with Wi-Fi firmware 1.00.30 or later on Wi-Fi hardware 1.03.00; white balance from firmware "
+            "1.08.11 on hardware 3.02.01 or later with Wi-Fi firmware 1.00.23 or later on Wi-Fi hardware 1.03.00 or "
+            "later",
             cases=(
                 Case(
-                    (When("1.10.02", hardware_one_of=frozenset({"3.02.01", "3.02.10"})),),
+                    (
+                        When(
+                            "1.10.02",
+                            hardware_one_of=frozenset({"3.02.01", "3.02.10"}),
+                            wifi_firmware_at_least="1.00.30",
+                            wifi_hardware_one_of=frozenset({"1.03.00"}),
+                        ),
+                    ),
                     {"video_registers": _ALL_REGISTERS},
                 ),
-                Case((When("1.08.11", "3.02.01"),), {"video_registers": frozenset({VideoSetting.WHITE_BALANCE})}),
+                Case(
+                    (When("1.08.11", "3.02.01", wifi_firmware_at_least="1.00.23", wifi_hardware_at_least="1.03.00"),),
+                    {"video_registers": frozenset({VideoSetting.WHITE_BALANCE})},
+                ),
             ),
             otherwise={"video_registers": frozenset()},
         ),

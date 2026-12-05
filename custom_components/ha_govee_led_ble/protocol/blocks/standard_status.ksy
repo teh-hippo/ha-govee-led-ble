@@ -16,6 +16,8 @@ enums:
     0x06: firmware
     0x07: hardware
     0x0f: light_count
+    0x20: wifi_hardware  # version_body
+    0x21: wifi_firmware  # version_body
     0x30: strip_direction  # camera_controls bodies
     0x31: camera_position
     0x32: camera_status

@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 
 from ..models.versions import parse
-from ..models.vocab import IdentityUnknownError, Model, ProtocolId, Read, apply_rules, uses_protocol_id
+from ..models.vocab import IDENTITY_READS, IdentityUnknownError, Model, ProtocolId, Read, apply_rules, uses_protocol_id
 from ..protocol.advertisement import protocol_ids
 
 
@@ -18,13 +18,17 @@ class Identity:
         self.model = model
         self.firmware: str | None = None
         self.hardware: str | None = None
+        self.wifi_firmware: str | None = None
+        self.wifi_hardware: str | None = None
         self.protocol_ids: frozenset[ProtocolId] = frozenset()
         self.advertised = False  # an advertisement has been seen, so `protocol_ids` is known
         self._resolved: tuple[tuple[object, ...], Model] | None = None  # the rules' outcome and what it was for
 
     def update(self, values: Mapping[str, str]) -> None:
-        self.firmware = values.get("firmware", self.firmware)
-        self.hardware = values.get("hardware", self.hardware)
+        self.firmware = values.get(Read.FIRMWARE, self.firmware)
+        self.hardware = values.get(Read.HARDWARE, self.hardware)
+        self.wifi_firmware = values.get(Read.WIFI_FIRMWARE, self.wifi_firmware)
+        self.wifi_hardware = values.get(Read.WIFI_HARDWARE, self.wifi_hardware)
 
     def advertisement(self, manufacturer_data: Mapping[int, bytes]) -> None:
         """Older lamps advertise no protocol ID. One already seen is never forgotten: an advertisement can arrive
@@ -42,11 +46,10 @@ class Identity:
     @property
     def missing(self) -> list[str]:
         """Identity values still unknown; the device is not ready until this is empty."""
-        values = {Read.FIRMWARE: self.firmware, Read.HARDWARE: self.hardware}
         missing = [
-            f"{read} version"
-            for read, value in values.items()
-            if read in self.model.status.reads and parse(value) is None
+            f"{read.replace('_', ' ')} version"
+            for read in IDENTITY_READS
+            if read in self.model.status.reads and parse(getattr(self, read)) is None
         ]
         if uses_protocol_id(self.model) and not self.advertised:
             missing.append("protocol ID (from its advertisement)")
@@ -64,9 +67,17 @@ class Identity:
     def resolved(self) -> Model:
         """The model with its rules applied. IdentityUnknownError while a value they need is unknown;
         ProtocolConflictError while the lamp reports two protocol IDs."""
-        key = (self.firmware, self.hardware, self.protocol_ids, self.advertised)
+        key = (self.firmware, self.hardware, self.wifi_firmware, self.wifi_hardware, self.protocol_ids, self.advertised)
         if self._resolved is None or self._resolved[0] != key:
-            model = apply_rules(self.model, self.firmware, self.hardware, self.protocol_id, advertised=self.advertised)
+            model = apply_rules(
+                self.model,
+                self.firmware,
+                self.hardware,
+                self.protocol_id,
+                advertised=self.advertised,
+                wifi_firmware=self.wifi_firmware,
+                wifi_hardware=self.wifi_hardware,
+            )
             self._resolved = (key, model)
         return self._resolved[1]
 

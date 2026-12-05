@@ -116,10 +116,22 @@ def _expected(sku: str, label: str) -> dict[str, dict[str, Any]]:
     return records
 
 
+# The baseline recorded no Wi-Fi versions; these are what a lamp with that identity reports.
+WIFI = {("H6199", "pact2-frk-fw1.10.4"): ("1.00.33", "1.03.00")}
+
+
 def _model(sku: str, label: str) -> Model:
     context = BASELINE[sku]["revisions"][label]["context"]
     protocol_id = tuple(context["pact"]) if None not in context["pact"] else None
-    return apply_rules(MODELS[sku], context["firmware"], context["hardware"], protocol_id)
+    wifi_firmware, wifi_hardware = WIFI.get((sku, label), (None, None))
+    return apply_rules(
+        MODELS[sku],
+        context["firmware"],
+        context["hardware"],
+        protocol_id,
+        wifi_firmware=wifi_firmware,
+        wifi_hardware=wifi_hardware,
+    )
 
 
 # The baseline's contexts with firmware and hardware known; an unidentified lamp no longer gets any command.

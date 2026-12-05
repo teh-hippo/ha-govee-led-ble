@@ -50,6 +50,8 @@ class Read(StrEnum):
     COLOUR_MODE = "colour_mode"
     FIRMWARE = "firmware"
     HARDWARE = "hardware"
+    WIFI_FIRMWARE = "wifi_firmware"  # the Wi-Fi chip's own versions
+    WIFI_HARDWARE = "wifi_hardware"
     SEGMENTS = "segments"
     STRIP_DIRECTION = "strip_direction"
     CAMERA_POSITION = "camera_position"
@@ -58,6 +60,10 @@ class Read(StrEnum):
     WHITE_BALANCE = "white_balance"
     BLANK_SCREEN = "blank_screen"
     RELATIVE_BRIGHTNESS = "relative_brightness"
+
+
+# Versions read when a connection opens, before anything else; a model reads those its status lists.
+IDENTITY_READS = (Read.FIRMWARE, Read.HARDWARE, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE)
 
 
 class CameraControl(StrEnum):
@@ -212,6 +218,8 @@ class Seen:
     hardware: Version | None
     protocol_id: ProtocolId | None  # None: the lamp advertises none
     advertised: bool  # whether an advertisement has been seen, so `protocol_id` is known
+    wifi_firmware: Version | None = None
+    wifi_hardware: Version | None = None
 
 
 @dataclass(frozen=True)
@@ -224,12 +232,27 @@ class When:
     protocol_ids: frozenset[ProtocolId] | None = None  # the protocol ID is one of these
     firmware_one_of: frozenset[str] | None = None
     hardware_one_of: frozenset[str] | None = None
+    wifi_firmware_at_least: str | None = None
+    wifi_hardware_at_least: str | None = None
+    wifi_hardware_one_of: frozenset[str] | None = None
 
-    @property
-    def versions(self) -> list[str]:
-        """Every version this alternative names; check.py proves each parses."""
-        bounds = (self.firmware_at_least, self.hardware_at_least, self.hardware_below)
-        return [*filter(None, bounds), *(self.firmware_one_of or ()), *(self.hardware_one_of or ())]
+    def _bounds(
+        self, seen: Seen
+    ) -> tuple[tuple[str, Version | None, str | None, str | None, frozenset[str] | None], ...]:
+        """Each version with its lower bound, upper bound and allowed values."""
+        return (
+            ("firmware", seen.firmware, self.firmware_at_least, None, self.firmware_one_of),
+            ("hardware", seen.hardware, self.hardware_at_least, self.hardware_below, self.hardware_one_of),
+            ("Wi-Fi firmware", seen.wifi_firmware, self.wifi_firmware_at_least, None, None),
+            ("Wi-Fi hardware", seen.wifi_hardware, self.wifi_hardware_at_least, None, self.wifi_hardware_one_of),
+        )
+
+    def __post_init__(self) -> None:
+        unseen = Seen(None, None, None, advertised=False)
+        for _name, _value, least, below, one_of in self._bounds(unseen):
+            for version in (*filter(None, (least, below)), *(one_of or ())):
+                if parse(version) is None:
+                    raise ValueError(f"a rule names version {version!r}, which does not parse")
 
     def holds(self, seen: Seen) -> bool:
         if self.protocol_ids is not None:
@@ -237,27 +260,16 @@ class When:
                 raise IdentityUnknownError("protocol ID unknown")
             if seen.protocol_id not in self.protocol_ids:
                 return False
-        firmware, hardware = seen.firmware, seen.hardware
-        conditions = (("firmware", firmware, self.firmware_at_least), ("hardware", hardware, self.hardware_at_least))
-        for name, value, least in conditions:
-            if least is None:
+        for name, value, least, below, one_of in self._bounds(seen):
+            if least is None and below is None and one_of is None:
                 continue
             if value is None:
                 raise IdentityUnknownError(f"{name} version unknown")
-            if value < parse(least):  # type: ignore[operator]  # check.py proves every bound parses
+            if least is not None and value < parse(least):  # type: ignore[operator]
                 return False
-        if self.hardware_below is not None:
-            if hardware is None:
-                raise IdentityUnknownError("hardware version unknown")
-            if hardware >= parse(self.hardware_below):  # type: ignore[operator]
+            if below is not None and value >= parse(below):  # type: ignore[operator]
                 return False
-        exact = (("firmware", firmware, self.firmware_one_of), ("hardware", hardware, self.hardware_one_of))
-        for name, value, versions in exact:
-            if versions is None:
-                continue
-            if value is None:
-                raise IdentityUnknownError(f"{name} version unknown")
-            if value not in {parse(version) for version in versions}:
+            if one_of is not None and value not in {parse(version) for version in one_of}:
                 return False
         return True
 
@@ -341,13 +353,16 @@ def apply_rules(
     protocol_id: ProtocolId | None = None,
     *,
     advertised: bool = True,
+    wifi_firmware: str | None = None,
+    wifi_hardware: str | None = None,
 ) -> Model:
     """The model with each rule's outcome for this identity; ValueError when a value a rule needs is unknown.
 
     An unlisted protocol ID is our miss: the lamp is treated like the model's newest listed one and marked experimental.
     """
     unlisted = protocol_id is not None and protocol_id not in model.protocol_ids
-    seen = Seen(parse(firmware), parse(hardware), max(model.protocol_ids) if unlisted else protocol_id, advertised)
+    protocol = max(model.protocol_ids) if unlisted else protocol_id
+    seen = Seen(parse(firmware), parse(hardware), protocol, advertised, parse(wifi_firmware), parse(wifi_hardware))
     settings: dict[str, Any] = {"experimental": True} if unlisted else {}
     for rule in model.rules:
         case = next((case for case in rule.cases if any(when.holds(seen) for when in case.when)), None)

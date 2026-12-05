@@ -26,13 +26,15 @@ seq:
         'domain::colour_mode': colour_mode_query_body
         'domain::firmware': zero_body
         'domain::hardware': hardware_query_body
+        'domain::wifi_hardware': zero_body
+        'domain::wifi_firmware': zero_body
         'domain::protocol_id': zero_body
         'domain::light_count': zero_body
         'domain::strip_direction': zero_body
         'domain::camera_position': zero_body
         'domain::camera_status': zero_body
         'domain::gradual': zero_body
-        'domain::relative_brightness': zero_body
+        'domain::relative_brightness': video_settings::relative_brightness_query
         'domain::display_setting': video_settings::display_setting_query
         'domain::segments': segment_query_body(255)
         'domain::colour_segments': segment_query_body(255)
@@ -46,6 +48,8 @@ enums:
     0x06: firmware
     0x07: hardware
     0x0f: light_count
+    0x20: wifi_hardware
+    0x21: wifi_firmware
     0x30: strip_direction
     0x31: camera_position
     0x32: camera_status

@@ -61,6 +61,7 @@ class Speaks:
     group_size: int  # records per page
     advertised: dict[int, bytes] = field(default_factory=dict)  # manufacturer data, keyed as HA keys it
     early: bool = False  # speaks the early command language: its own colour and music selectors, A1 uploads
+    wifi: tuple[bytes, bytes] | None = None  # the Wi-Fi chip's firmware and hardware, on a lamp that has one
 
 
 H617A = Speaks(MODEL, NAME, b"1.06.10", b"1.00.05", "segments", 3)
@@ -76,6 +77,8 @@ class Lamp:
         self.mode: bytes | None = None  # colour-mode reply body for scene or music; None while static
         self.segments: list[tuple[int, tuple[int, ...]]] = [(100, WHITE)] * speaks.model.commands.segments
         self.versions = {Domain.firmware: speaks.firmware, Domain.hardware: HARDWARE_PREFIX + speaks.hardware}
+        if speaks.wifi is not None:
+            self.versions |= {Domain.wifi_firmware: speaks.wifi[0], Domain.wifi_hardware: speaks.wifi[1]}
         self.delay: dict[int, float] = {}  # query domain -> reply delay
         self.drop: dict[int, int] = {}  # query domain -> replies to drop
         self.ignore_writes = False  # acknowledge, update only the colour-mode echo
@@ -183,7 +186,9 @@ class Lamp:
             return frame(QUERY_PREFIX, domain, group, len(payload), payload)
         if domain == _RELATIVE_BRIGHTNESS:
             return frame(QUERY_PREFIX, domain, self.edges)
-        return frame(QUERY_PREFIX, domain, values.get(domain) or self.versions[domain])
+        if (value := values.get(domain) or self.versions.get(domain)) is None:
+            return None  # a query this lamp does not answer
+        return frame(QUERY_PREFIX, domain, value)
 
 
 class FakeClient(MockBleakClient):  # type: ignore[misc]

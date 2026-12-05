@@ -156,6 +156,8 @@ types:
             - standard_queries::domain::camera_position
             - standard_queries::domain::camera_status
             - standard_queries::domain::gradual
+            - standard_queries::domain::wifi_hardware
+            - standard_queries::domain::wifi_firmware
             - standard_queries::domain::display_setting
             - standard_queries::domain::relative_brightness
       - id: body
@@ -174,8 +176,10 @@ types:
             'standard_queries::domain::camera_position': standard_queries::zero_body
             'standard_queries::domain::camera_status': standard_queries::zero_body
             'standard_queries::domain::gradual': standard_queries::zero_body
+            'standard_queries::domain::wifi_hardware': standard_queries::zero_body
+            'standard_queries::domain::wifi_firmware': standard_queries::zero_body
             'standard_queries::domain::display_setting': video_settings::display_setting_query
-            'standard_queries::domain::relative_brightness': standard_queries::zero_body
+            'standard_queries::domain::relative_brightness': video_settings::relative_brightness_query
   status_reply:
     params:
       - id: segment_count
@@ -199,6 +203,8 @@ types:
             - standard_status::domain::camera_position
             - standard_status::domain::camera_status
             - standard_status::domain::gradual
+            - standard_status::domain::wifi_hardware
+            - standard_status::domain::wifi_firmware
             - standard_status::domain::display_setting
             - standard_status::domain::relative_brightness
       - id: body
@@ -217,8 +223,10 @@ types:
             'standard_status::domain::camera_position': camera_controls::control_value
             'standard_status::domain::camera_status': camera_controls::camera_state
             'standard_status::domain::gradual': camera_controls::control_value
+            'standard_status::domain::wifi_hardware': standard_status::version_body
+            'standard_status::domain::wifi_firmware': standard_status::version_body
             'standard_status::domain::display_setting': video_settings::display_setting_state
-            'standard_status::domain::relative_brightness': video_settings::relative_brightness_state
+            'standard_status::domain::relative_brightness': video_settings::relative_brightness
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:

@@ -33,7 +33,7 @@ class Ack:
 class Reply:
     key: ReplyKey
     fields: Mapping[FieldKey, object] = field(default_factory=dict)
-    identity: Mapping[str, str] = field(default_factory=dict)  # "firmware", "hardware"
+    identity: Mapping[str, str] = field(default_factory=dict)  # keyed by the identity read
 
 
 def decode(model: Model, frame: bytes) -> Ack | Reply | None:
@@ -57,10 +57,8 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
             return Reply((domain, 0), {"brightness": model.commands.brightness_reply(data.percent)})
         case "colour_mode":
             return Reply((domain, 0), {"mode": _mode(data), **_video_settings(data)})
-        case "firmware":
-            return Reply((domain, 0), identity={"firmware": data.text})
-        case "hardware":
-            return Reply((domain, 0), identity={"hardware": data.text})
+        case "firmware" | "hardware" | "wifi_firmware" | "wifi_hardware":
+            return Reply((domain, 0), identity={domain: data.text})
         case "segments":
             fields: dict[FieldKey, object] = {}
             for n, record in enumerate(data.segments, _first(model, data.group)):

@@ -93,7 +93,7 @@ each model brings its own over when it migrates, after a critical review of name
 | Supported protocol IDs | The exact list a model accepts. Older lamps, which broadcast no protocol ID, are always supported (decided 2026-12-04). The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. A model may list **none** explicitly, for lamps that never report one (see sources below). |
 | Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. The third number's meaning is unproven. |
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
-| Wi-Fi hardware / firmware version | Two extra versions reported by models with Wi-Fi (H6199, queries `0x20` and `0x21`). Not part of identity: no rule decides a capability by them (see known problems). |
+| Wi-Fi hardware / firmware version | The Wi-Fi chip's own versions, reported by models with one (H6199, queries `0x20` and `0x21`). Part of identity where a model reads them: the H6199's video settings depend on them, as in the reference. |
 | Identity | Everything known about the lamp: protocol ID, firmware, hardware, any extra versions, and where the model needs them the Bluetooth name, the advertisement's encryption flag, the encryption handshake result and values the user configured. |
 | Identity source | Where a model gets each identity value: advertisement, query, handshake, marker reply, Bluetooth name or configuration. Declared per model, never assumed. |
 | Rule | A model setting that depends on identity, written as data. |
@@ -228,7 +228,6 @@ settings an identity has (`Model.setting_reads`).
   confirmed by its mode reply, which also reports those settings.
 - **Several settings at once:** an intent splits into parts (`intents.parts`), each sent with its own evidence.
   Every part is built before anything is sent, so a refusal sends nothing.
-- **An empty answer** (zeros) is decoded and kept. It may mean the lamp lacks the setting (see known problems).
 
 Static baseline (issues rank 1: #745, #451/#715/#716, #776, #806) is owned by `DeviceState` with three sources: an
 observed reply, a delivered-and-acknowledged write, or a declared cold read of the retained palette while an effect

@@ -5,7 +5,6 @@ from typing import Any
 
 from custom_components.ha_govee_led_ble.const import FAMILY_CATEGORIES
 from custom_components.ha_govee_led_ble.models.catalogue import scenes, studio
-from custom_components.ha_govee_led_ble.models.versions import parse
 from custom_components.ha_govee_led_ble.models.vocab import ACK, Cap, Model, Read, VideoSetting, outcomes
 from custom_components.ha_govee_led_ble.protocol.frame import schema_root
 
@@ -48,10 +47,6 @@ def check(model: Model) -> list[str]:
                 if defaults[key] is MISSING
                 else getattr(model, key) != defaults[key]
             )
-        ]
-        whens = [when for case in rule.cases for when in case.when]
-        errors += [
-            f"rule {rule.mirrors!r}: bad version {v!r}" for when in whens for v in when.versions if parse(v) is None
         ]
     if len(set(given)) != len(given):
         errors.append("a setting is given by more than one rule")
