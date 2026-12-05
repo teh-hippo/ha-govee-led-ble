@@ -288,10 +288,9 @@ a projector's optics). A model picks shapes. A new shape is a shared addition, n
 compile that runs on apply, and the panel shows the reasons it returns. The panel uses the description's ranges only
 to set up its controls.
 
-**Stored content kinds stay.** Saved effects keep their stored `kind` (`h617a_painted`, `h6179_single_diy`, …) as
-storage identifiers: renaming them needs a `Store` migration that an older release cannot read back. The description
-maps each kind to its shape, so the panel never reads meaning into a kind's name. *Open for lock-in: rename them
-through a migration and accept no downgrade.*
+**Content kinds are named for their shape** (maintainer, 2026-12-06). Stored kinds named after a model
+(`h617a_painted`, `h6179_single_diy`, …) are renamed through a versioned `Store` migration in the Studio rework,
+accepting that an older release can no longer read the saved effects (contract §4).
 
 **Checked by the generic model test:** every effect in a model's Studio data uses a shared shape and parameters the
 compiler accepts, and every template compiles for every identity that offers it.
@@ -317,10 +316,15 @@ Not tested: Kaitai output itself, HA internals, one test per device, one test pe
 2. **H617A checkpoint (formal):** mounted on HA dev and fully working on hardware, including `apply_custom_effect` and
    Live apply/cancel through the existing WebSocket API. Contract tests pass. Needs a book-of-work approval.
 3. **H618A and H6199** on hardware. Revisit every provisional decision here.
-4. **Lock-in:** the decisions in §3–§5 become final; then skills and CONTRIBUTING are updated.
-5. **Bulk migration:** all remaining models in one pass, checked against the byte baseline and the generic consistency test.
-6. **Studio rework.**
-7. **Audits:** per-model comparison with master, issue acceptance cases, delete the baseline tool.
+4. **Proving set** (maintainer, 2026-12-06): first capture full per-identity baseline bytes for every model (the
+   baseline held them for 3 of 48, hashes only for the rest). Then migrate one model per gap the first three left,
+   each matched byte for byte: another write dialect (H6125), independent light sources (H60A6), configured strings
+   and installed IC count (H705A), RGB without Kelvin (H70C2) and identity from the Bluetooth name or handshake
+   (H6181). The mapping selects its writers directly, replacing the runtime's branch on a command language.
+5. **Lock-in:** the decisions in §3–§6 become final; then skills and CONTRIBUTING are updated.
+6. **Bulk migration:** all remaining models in one pass, checked against the byte baseline and the generic consistency test.
+7. **Studio rework.**
+8. **Audits:** per-model comparison with master, issue acceptance cases, delete the baseline tool.
 
 ## 9. Open questions and known tensions
 
@@ -328,7 +332,7 @@ Not tested: Kaitai output itself, HA internals, one test per device, one test pe
   mismatch is traced through old and new code and resolved as either a new-code mistake or a deliberate fix of an
   old bug. At the audit gate, `govee-audit` checks each model against the evidence. After that, the baseline is deleted
   and the owner evidence replays (§7) stay as the permanent guard.
-- **Proxy slots under hold:** setup should warn and diagnostics should show slot use.
+- **Proxy slots under hold:** dropped (maintainer, 2026-12-06). HA's Bluetooth integration already reports each adapter's and proxy's connection slots.
 - **Polling (decided 2026-12-05, after the reference):** one mechanism, HA's coordinator poll. A held link is polled
   every `Pacing.hold_poll` seconds (2) for power alone, as the reference does; that keeps it busy, and the H617A ends
   a link 10.0 s after our last frame ("remote user terminated", 12 of 12 samples). When power changed outside HA,
