@@ -37,7 +37,11 @@ Remove an entry when it is fixed; do not mark it done.
 - **Scenes that share a selector are told apart only by what was asked.** On the early language every uploaded scene
   of a type runs through one selector, so the mode reply cannot say which. The light shows the scene it last asked
   for; after a restart, or when the lamp was changed elsewhere, it shows no effect and the scene code.
-- **H6199 is missing DreamView** (contract §3, §4 and §5): its services, storage and entry handover.
+- **DreamView is read and switched, nothing more** (contract §3, §4 and §5). Its other services, storage and the
+  member entries' handover are missing. Groups are made in the reference; the lamp stores them, and building one
+  needs each member's command version, which the reference takes from its cloud. Tested on one H6199 (firmware
+  1.10.04, hardware 3.02.01) with one H617A member: the member slot reads 1 while DreamView is off and 2 while it
+  runs; a running member cannot be reached from Home Assistant and can within seconds of switching DreamView off.
 - **Camera controls are tested on one identity.** Every H6199 whose command language is known gets them, as the
   reference offers them; only firmware 1.10.04 on hardware 3.02.01 has been tried. Absent and incompatible camera
   states have never been seen.
