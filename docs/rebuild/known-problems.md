@@ -47,9 +47,9 @@ Remove an entry when it is fixed; do not mark it done.
   decode on an H6199 with firmware 1.10.04 and hardware 3.02.01, which reports a video mode brightness of 0; a mode
   write there kept the lamp's own softness and brightness. White
   balance the lamp sets itself, or gains off the model's scale, have no position and show as unknown.
-- **What a lamp reports unasked is untested.** The brightness report's layout comes from the reference alone, and no
-  lamp has been seen sending one. The power report is not taken: which bit carries power is unclear, so the 2 s
-  power read sees it instead.
+- **What a lamp reports unasked is untested.** The brightness report and the H6199's power report come from the
+  reference alone; no lamp has been seen sending either. Power is the lowest bit of the light-status detail, as the
+  reference reads it, and other lamps' captures show the same frame start (`ee 30 01`).
 - **Whole-strip video brightness is not offered.** H6199 lamps without edge brightness take one brightness for the
   whole strip in video mode.
 - **The white-balance reply's reset gains are unused.** The reply carries the gains a reset restores, then the gains in

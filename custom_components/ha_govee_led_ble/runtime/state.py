@@ -67,7 +67,9 @@ class DeviceState:
             return self.kelvin(requested)[1] == observed  # a Kelvin request renders as its companion colour
         return requested == observed
 
-    def observe(self, values: Mapping[FieldKey, object]) -> None:
+    def observe(self, values: Mapping[FieldKey, object]) -> set[FieldKey]:
+        """Record what the device reports; returns the keys whose observed value changed."""
+        changed = {key for key, value in values.items() if key in self.fields and self.fields[key].observed != value}
         for key, value in values.items():
             item = self.field(key)
             item.observed, item.stale = value, False
@@ -80,6 +82,7 @@ class DeviceState:
             tracked = key in ("power", "brightness") or (segments and isinstance(key, tuple))
             if tracked and not self.matches(key, self._baseline.get(key), value):  # keep the Kelvin it rendered
                 self._baseline[key] = value
+        return changed
 
     def settle(self) -> None:
         """After a routine refresh, an unconfirmed request the device contradicts gives way to the device."""

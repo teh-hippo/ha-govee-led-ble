@@ -294,8 +294,8 @@ Not tested: Kaitai output itself, HA internals, one test per device, one test pe
   a link 10.0 s after our last frame ("remote user terminated", 12 of 12 samples). When power changed outside HA,
   everything is read, settings included. Unlike the reference, which watches a lamp only while its page is open and
   reads again when it reopens, HA also reads brightness and mode every `state_poll` (15 s) and the segment pages
-  every `segment_poll` (60 s), so a remote's colour or scene change is seen. A brightness the lamp reports unasked is
-  applied at once. Release mode polls every 30 s, connecting and reading everything each time. A lamp HA cannot see
+  every `segment_poll` (60 s), so a remote's colour or scene change is seen. A brightness or power the lamp reports
+  unasked is applied at once, and a reported power change also has the next poll read everything. Release mode polls every 30 s, connecting and reading everything each time. A lamp HA cannot see
   advertising is not polled at all.
 - **Evidence marker:** done. `speculative/` stopped meaning anything (196 of 221 schemas, mostly Supported); the
   directory is gone from the rebuild and evidence is per model (`experimental`, `confirmation_issue`).

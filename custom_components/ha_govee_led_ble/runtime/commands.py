@@ -37,6 +37,7 @@ class Commands:
         self._writes = 0
         self._recovery: asyncio.Task[None] | None = None
         self._state_due = self._segments_due = 0.0  # monotonic times the slower reads are next due
+        self._reread = False  # the lamp reported a power change: read everything at the next poll
         # Every state-changing request takes appearance ownership; reads never do.
         self.generation = 0
 
@@ -93,7 +94,7 @@ class Commands:
         async with self._lock, self.link.session() as new:
             if new:
                 await self.recover(identity=True)
-            elif not self.identity.missing and await self._power_changed(self._due()):
+            elif not self.identity.missing and (self._reread or await self._power_changed(self._due())):
                 await self.recover(identity=False, settings=True)
         self.state.settle()
 
@@ -104,12 +105,17 @@ class Commands:
         if self.identity.missing:
             return  # the layout of state replies is not known yet; readiness reports what is missing
         now = time.monotonic()
+        self._reread = False
         changed = await self._power_changed(self._state_reads(segments=True))
         self._state_due = now + self.identity.current.pacing.state_poll
         self._segments_due = now + self.identity.current.pacing.segment_poll
         # Settings change only by command: read them on a new link, and after power changed outside the integration.
         if identity or settings or changed:
             await self.read([Query(read) for read in self.identity.current.setting_reads])
+
+    def power_changed_outside(self) -> None:
+        """As after a poll that saw power change: everything is read at the next poll."""
+        self._reread = True
 
     def _due(self) -> list[Query]:
         """Power on every poll; brightness and mode, then the segment pages, when their clocks come round."""

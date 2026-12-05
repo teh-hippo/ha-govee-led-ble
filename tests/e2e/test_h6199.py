@@ -9,13 +9,13 @@ from homeassistant.core import State
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL
-from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
+from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX, REPORT_PREFIX
 from tests.conftest import govee_entry
 from tests.e2e.test_studio import apply_custom_effect, saved, ws
 from tests.effects.test_compiler import MOVIE
-from tests.fake_lamp import HEALTHY, Domain, Lamp, Speaks
+from tests.fake_lamp import HEALTHY, Domain, Lamp, Speaks, frame
 
 ENTITY = "light.govee_h6199"
 NAME = "ihoment_H6199_EEFF"
@@ -43,6 +43,7 @@ CAMERA_ROWS = {
 }
 ANTICLOCKWISE = 1
 MOVIE_SELECTOR = 0  # the video mode sub-command
+DETAIL_REPORT, LIGHT_STATUS = 0x30, 0x01  # lamp_reports.ksy
 # The Movie template on the wire: mode, white balance position 17, every edge at 100 %, blank screen off.
 MOVIE_FRAMES = ("3305000100320032", "33a900030110", "33ae010464646464", "33a90a0600020a007800")
 
@@ -189,6 +190,27 @@ async def test_the_wifi_chip_decides_the_video_registers(
     states = device["video_control_states"]
     registers = {"white_balance", "relative_brightness", "blank_screen"}
     assert {k for k, v in states.items() if v == "supported"} & registers == supported
+
+
+@_lamps(UPLOADS)
+async def test_a_power_change_the_lamp_reports_is_shown_and_everything_is_read_again(
+    hass, setup_entry, lamp: Lamp
+) -> None:
+    lamp.power = True
+    entry = await setup_entry(
+        title="Govee H6199", data={"model": MODEL.sku}, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD}
+    )
+    assert hass.states.get(ENTITY).state == STATE_ON
+
+    lamp.power = False  # the remote
+    lamp.clients[-1].notify(frame(REPORT_PREFIX, DETAIL_REPORT, LIGHT_STATUS, 0))
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY).state == STATE_OFF
+
+    mark = len(lamp.written)
+    await entry.runtime_data.async_refresh()
+    read = {data[1] for data in lamp.written[mark:] if data[0] == QUERY_PREFIX}
+    assert {Domain.segments, Domain.display_setting, Domain.strip_direction} <= read
 
 
 @_lamps(UPLOADS)

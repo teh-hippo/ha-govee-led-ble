@@ -22,6 +22,7 @@ from ..protocol.transport import (
 
 type FieldKey = str | tuple[str, int]  # "power", "brightness", "mode", ("colour", n), ("level", n); n is 1-based
 type ReplyKey = tuple[Any, ...]
+REPORT = "report"  # the first part of a ReplyKey for what the lamp sends unasked
 
 
 @dataclass(frozen=True)
@@ -49,10 +50,7 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
         return None
     body = notify.body
     if notify.header == REPORT_PREFIX:
-        report = getattr(body.report, "name", int(body.report))
-        if report == "brightness":
-            return Reply(("report", report), {"brightness": model.commands.brightness_reply(body.body.value)})
-        return Reply(("report", report))
+        return Reply((REPORT, int(body.report)), _report(model, body))
     if notify.header != QUERY_PREFIX:
         return Ack(("ack", notify.header, body.opcode), bool(body.is_success))
     domain, data = body.domain.name, body.body
@@ -82,6 +80,15 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
         case "relative_brightness" if model.video is not None:
             return Reply((domain, 0), {domain: tuple(data.edges[: len(model.video.edges)])})
     return Reply((domain, 0))
+
+
+def _report(model: Model, body: Any) -> dict[FieldKey, object]:
+    report = getattr(body.report, "name", None)
+    if report == "brightness":
+        return {"brightness": model.commands.brightness_reply(body.body.value)}
+    if report == "detail" and getattr(body.body.kind, "name", None) == "light_status":
+        return {"power": bool(body.body.body.is_on)}
+    return {}
 
 
 def _first(model: Model, group: int) -> int:

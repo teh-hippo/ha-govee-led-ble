@@ -12,7 +12,7 @@ from .identity import Identity, ProtocolConflictError
 from .intents import Intent
 from .link import Link
 from .state import DeviceState
-from .status import Reply
+from .status import REPORT, Reply
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,7 +47,9 @@ class Device:
             return
         if isinstance(event, Reply):
             self.identity.update(event.identity)
-            self.state.observe(event.fields)
+            changed = self.state.observe(event.fields)
+            if event.key[0] == REPORT and "power" in changed:
+                self.commands.power_changed_outside()
         self.commands.observe(event)
         self.on_change()
 
