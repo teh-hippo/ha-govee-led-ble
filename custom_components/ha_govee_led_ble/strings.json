@@ -85,6 +85,10 @@
       "title": "Music mode select replaced",
       "description": "The select {old} has been removed. Choose a music mode from the light's effect list instead, and update any automations or scripts that used the old select."
     },
+    "unlisted_protocol_id": {
+      "title": "Unlisted protocol ID on {model}",
+      "description": "This {model} reports protocol ID {protocol_id} (firmware {firmware}, hardware {hardware}), which the integration does not list for the model yet. It works as the model's newest listed protocol ID and is marked experimental. Please report it so the model can be checked and the ID added."
+    },
     "unsupported_model": {
       "title": "Unsupported Govee model",
       "description": "This config entry identifies model \"{model}\", which this integration cannot safely control. Reconfigure the device with a supported model."

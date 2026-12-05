@@ -7,6 +7,7 @@ from homeassistant.const import ATTR_ASSUMED_STATE, STATE_OFF, STATE_ON
 from homeassistant.core import Event, State, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event
 from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
@@ -228,6 +229,13 @@ async def test_an_unlisted_protocol_id_works_and_is_labelled_experimental(hass, 
     coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
     assert (coordinator["experimental"], coordinator["missing"]) == (True, [])
     assert coordinator["rule_outcomes"].keys() == {"scenes"}  # the outcome of H617A's one rule
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
+    assert issue is not None and issue.translation_placeholders is not None
+    assert issue.translation_placeholders["protocol_id"] == "11/1"
+    assert issue.learn_more_url is not None and "unlisted+protocol+ID+11%2F1" in issue.learn_more_url
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
 
 
 async def test_a_conflict_after_setup_leaves_the_loaded_light_working(hass, setup_entry, hass_ws_client, lamp) -> None:

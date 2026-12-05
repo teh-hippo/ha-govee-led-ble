@@ -108,7 +108,8 @@ matter, nothing waits or blocks on firmware. A model reads only the identity val
 do not list is a miss on our side, not an expected case. If one appears anyway, the device is treated like the
 model's newest listed protocol ID (highest protocol type, then code), keeps working, and is marked experimental
 (decided 2026-12-04). This is a deliberate deviation: the reference hides the controls and asks the user to update,
-quoting the model, product type and protocol ID.
+quoting the model, product type and protocol ID. Instead, an HA repair asks the user to report it, with a new issue
+pre-filled with the model, protocol ID, firmware and hardware (no YAML override).
 
 **One path for every model:**
 
@@ -119,9 +120,10 @@ quoting the model, product type and protocol ID.
    fallback. Firmware, hardware and extra versions are queried on connection, after any encryption handshake.
 2. Check it. The protocol ID must be on the model's list. Two different protocol IDs at once, or a query that
    disagrees with the advertisement, is a conflict: refuse and log it.
-3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh reads the whole identity and
-   every status value the model declares, and if anything is missing it raises "not ready", so HA retries setup and
-   shows why. Identity traffic itself (handshake and identity queries) is always allowed. Identity is not stored
+3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh reads the whole identity,
+   and if any of it is missing it raises "not ready", so HA retries setup and shows why. A status reply that goes
+   missing does not hold setup back: the lamp has answered, the next poll reads it again, and the light shows its
+   restored state until then. Identity traffic itself (handshake and identity queries) is always allowed. Identity is not stored
    across restarts (decided 2026-12-04: wait for HA readiness, never jump the gun).
 4. Identity belongs to the lamp, not the connection (decided 2026-12-04, after hardware showed the cost). A
    disconnect never clears it and commands never wait for it again. Every new connection reads it: a firmware update
@@ -143,16 +145,14 @@ are:
 
 - protocol ID is one of a list;
 - firmware or hardware is at least a value;
-- hardware is below a value: with "at least", one hardware range (the reference tells H6199 chip families apart this
-  way);
+- hardware is below a value: with "at least", one hardware range. Chip families and chip models are hardware ranges
+  (the H6199's chip family 3 except chip model 4 is two ranges), so no rule needs them as separate values;
 - a version is exactly one of a list;
-- chip family or chip model is, or is not, one of a list;
 - the Bluetooth name, the encryption flag or handshake result, or a configured value.
 
 Conditions inside one alternative must all hold. A rule may list alternatives, and any one passing is enough.
 Versions compare part by part as numbers, the way the reference behaviour compares them, including across chip
-families. One shared helper (`models/versions.py`) parses versions and derives chip family and chip model; no model
-does its own number handling.
+families. One shared helper (`models/versions.py`) parses versions; no model does its own number handling.
 
 This replaces master's 31 revision-policy modules, the `-legacy`/`-pact3` grammar suffixes,
 `PACT_WIRE_ROUTE_MODELS` and most of `protocol_transforms.py`. Pacing is the one setting no rule varies: identity
@@ -179,7 +179,7 @@ code.
 |---|---|---|
 | H617A | 10/1 | Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. Full scene layer options: firmware ≥ 1.06.00 and hardware ≥ 1.00.03. |
 | H618A | 2/1, 3/1 (spoken the same way) | Segment read-back: the three cases above. Scene format 1 and full scene layer options: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. |
-| H6199 | 1/1, 2/1, 3/1, 4/1 | Command language: 1/1 differs from the rest. Several features each mirror their own reference check (uploaded scenes, sound effects, AI effects), using protocol ID, chip family and chip model and firmware. |
+| H6199 | 1/1, 2/1, 3/1, 4/1 | Command language: 1/1 differs from the rest. Several features each mirror their own reference check (uploaded scenes, sound effects, AI effects), using protocol ID, hardware ranges and firmware. |
 | Original controllers (H6138, H6139, H6159, H6181, H6182) | none, beside their listed IDs | Bluetooth name prefix, exact firmware and hardware, sometimes the handshake's plaintext marker. |
 
 **Product type** stays a documentation hint about which SKUs may behave alike. It is never a rule input.
@@ -188,11 +188,8 @@ code.
 
 | Where | Becomes |
 |---|---|
-| `models/versions.py` | Also parses chip family and chip model, for rules that need them |
-| `runtime/identity.py`, `coordinator.py` | A protocol ID query, where a model declares one, refused when it disagrees with the advertisement. Readiness also waits for every declared status value |
-| `protocol/blocks/advertisement.ksy` | Exposes the encryption flag (bit 6 of the first byte) |
-| `config_flow.py`, `studio/__init__.py` | For an unlisted protocol ID, the setup step and Studio banner link to a new report pre-filled with model, protocol ID, firmware and hardware (decided 2026-12-04; no YAML override). The device label and Studio's support quality already follow the device |
-| `tools/rebuild_baseline/`, `tests/models/test_baseline.py` | H617A contexts on 10/1 (the baseline recorded none), plus cases proving that an unsupported, missing or conflicting protocol ID sends nothing |
+| `runtime/identity.py`, `coordinator.py` | A protocol ID query, refused when it disagrees with the advertisement: with the first model that declares one |
+| `protocol/blocks/advertisement.ksy` | The encryption flag (bit 6 of the first byte): with the first model whose rules use it |
 
 ## 4. Runtime: what replaces the coordinator
 

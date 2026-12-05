@@ -26,6 +26,7 @@ from .const import (
     CONNECTION_MODE_HOLD,
     CONNECTION_MODE_RELEASE,
     DOMAIN,
+    ISSUES_URL,
 )
 from .effect_names import supported_categories
 from .models.registry import MODELS, model_from_ble_name, resolve_model
@@ -108,7 +109,7 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         issue = MODELS[self._model].confirmation_issue
         return self.async_show_form(
             step_id="experimental",
-            description_placeholders={"feedback_url": f"https://github.com/teh-hippo/ha-govee-led-ble/issues/{issue}"},
+            description_placeholders={"feedback_url": f"{ISSUES_URL}/{issue}"},
         )
 
     async def async_step_effect_studio(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

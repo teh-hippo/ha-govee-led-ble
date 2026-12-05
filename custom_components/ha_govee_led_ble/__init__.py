@@ -2,6 +2,7 @@
 
 import logging
 from typing import Any
+from urllib.parse import urlencode
 
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
@@ -22,6 +23,7 @@ from .const import (
     CONF_REGISTER_EFFECT_STUDIO,
     CONFIG_ENTRY_VERSION,
     DOMAIN,
+    ISSUES_URL,
 )
 from .coordinator import GoveeCoordinator
 from .effect_names import supported_categories
@@ -122,6 +124,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     _flag_music_mode_replaced(hass, entry)
+    _flag_unlisted_protocol_id(hass, entry, coordinator)
     _cleanup_legacy_entities(hass, entry, MODELS[sku])
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _link_studio(hass, entry)
@@ -155,6 +158,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> bo
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, f"unsupported_model_{entry.entry_id}")
+    ir.async_delete_issue(hass, DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
     entry_removed(hass, entry.entry_id)
     await async_update_panel(hass, studio=get_studio(hass) is not None, excluding=entry.entry_id)
 
@@ -196,6 +200,33 @@ def _flag_music_mode_replaced(hass: HomeAssistant, entry: ConfigEntry) -> None:
             translation_key="music_mode_replaced",
             translation_placeholders={"old": old},
         )
+
+
+def _flag_unlisted_protocol_id(hass: HomeAssistant, entry: ConfigEntry, coordinator: GoveeCoordinator) -> None:
+    """A protocol ID the model does not list is our miss: ask for a report, pre-filled with what identifies the lamp."""
+    issue_id = f"unlisted_protocol_id_{entry.entry_id}"
+    identity, model = coordinator.device.identity, coordinator.model
+    if identity.protocol_id is None or identity.protocol_id in model.protocol_ids:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    facts = {
+        "model": model.sku,
+        "protocol_id": "/".join(map(str, identity.protocol_id)),
+        "firmware": str(identity.firmware),
+        "hardware": str(identity.hardware),
+    }
+    title = f"{model.sku}: unlisted protocol ID {facts['protocol_id']}"
+    body = "\n".join(f"- {name.replace('_', ' ').capitalize()}: {value}" for name, value in facts.items())
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="unlisted_protocol_id",
+        translation_placeholders=facts,
+        learn_more_url=f"{ISSUES_URL}/new?{urlencode({'title': title, 'body': body})}",
+    )
 
 
 def _cleanup_legacy_entities(hass: HomeAssistant, entry: ConfigEntry, model: Model) -> None:
