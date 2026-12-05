@@ -289,11 +289,14 @@ Not tested: Kaitai output itself, HA internals, one test per device, one test pe
   old bug. At the audit gate, `govee-audit` checks each model against the evidence. After that, the baseline is deleted
   and the owner evidence replays (§7) stay as the permanent guard.
 - **Proxy slots under hold:** setup should warn and diagnostics should show slot use.
-- **Polling (decided 2026-12-05, Cupboard Skirt):** one mechanism, HA's coordinator poll. The H617A never reports a
-  change made outside HA (button, remote, app), so the poll is how HA sees one; it also ends a link 10.0 s after our
-  last frame ("remote user terminated", 12 of 12 samples). A held link is polled every `Pacing.hold_poll` seconds
-  (5, leaving room for an unanswered read and HA's scheduling jitter), which keeps it busy; release mode polls every
-  30 s, connecting each time. No separate keep-alive. A lamp HA cannot see advertising is not polled at all.
+- **Polling (decided 2026-12-05, after the reference):** one mechanism, HA's coordinator poll. A held link is polled
+  every `Pacing.hold_poll` seconds (2) for power alone, as the reference does; that keeps it busy, and the H617A ends
+  a link 10.0 s after our last frame ("remote user terminated", 12 of 12 samples). When power changed outside HA,
+  everything is read, settings included. Unlike the reference, which watches a lamp only while its page is open and
+  reads again when it reopens, HA also reads brightness and mode every `state_poll` (15 s) and the segment pages
+  every `segment_poll` (60 s), so a remote's colour or scene change is seen. A brightness the lamp reports unasked is
+  applied at once. Release mode polls every 30 s, connecting and reading everything each time. A lamp HA cannot see
+  advertising is not polled at all.
 - **Evidence marker:** done. `speculative/` stopped meaning anything (196 of 221 schemas, mostly Supported); the
   directory is gone from the rebuild and evidence is per model (`experimental`, `confirmation_issue`).
 - **Model inference from title and advertised-model auto-switch** (contract §1.5) are kept for compatibility, but

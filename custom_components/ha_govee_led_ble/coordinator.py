@@ -27,7 +27,7 @@ _RELEASE_POLL = timedelta(seconds=30)  # release mode connects for each poll, so
 
 
 def _poll(model: Model, hold: bool) -> timedelta | None:
-    """The lamp never reports outside changes, so the poll is how HA sees them; a held poll also keeps the link busy."""
+    """A lamp reports few outside changes itself, so the poll is how HA sees them; a held poll keeps the link busy."""
     if not model.status.reads:
         return None
     return timedelta(seconds=model.pacing.hold_poll) if hold else _RELEASE_POLL

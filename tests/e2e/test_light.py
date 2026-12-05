@@ -14,10 +14,11 @@ from pytest_homeassistant.components.diagnostics import get_diagnostics_for_conf
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
-from tests.fake_lamp import ADDRESS, NAME, SEGMENTS, Domain
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
+from tests.fake_lamp import ADDRESS, NAME, SEGMENTS, Domain, frame
 
 ENTITY = "light.govee_h617a"
+BRIGHTNESS_REPORT = 0x20  # lamp_reports.ksy
 
 
 async def turn_on(hass, **data) -> State:
@@ -127,7 +128,7 @@ async def test_unconfirmed_write_stays_assumed(hass, setup_entry, lamp) -> None:
     assert "brightness_pct" in state.attributes["unconfirmed_state_fields"]
 
 
-async def test_acknowledged_colour_the_lamp_ignored_is_corrected_by_the_poll(hass, setup_entry, lamp) -> None:
+async def test_acknowledged_colour_the_lamp_ignored_is_corrected_by_the_next_full_read(hass, setup_entry, lamp) -> None:
     lamp.power = True
     entry = await setup_entry()
     lamp.ignore_writes = True
@@ -135,9 +136,20 @@ async def test_acknowledged_colour_the_lamp_ignored_is_corrected_by_the_poll(has
     state = await turn_on(hass, rgb_color=(0, 0, 255))
     assert state.attributes["rgb_color"] == (0, 0, 255)  # the ACK confirms it
 
+    lamp.clients[-1].lost(lamp.clients[-1])  # the lamp ends the link; the next poll reconnects and reads everything
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get(ENTITY).attributes["rgb_color"] == (255, 255, 255)
+
+
+async def test_a_brightness_the_lamp_reports_unasked_is_shown(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await setup_entry()
+
+    lamp.clients[-1].notify(frame(REPORT_PREFIX, BRIGHTNESS_REPORT, 40))  # the lamp's own button
+    await hass.async_block_till_done()
+
+    assert hass.states.get(ENTITY).attributes["brightness"] == round(40 * 255 / 100)
 
 
 async def test_kelvin_survives_a_restart(hass, setup_entry, lamp) -> None:

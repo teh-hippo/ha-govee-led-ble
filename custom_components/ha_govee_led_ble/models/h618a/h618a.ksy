@@ -6,6 +6,7 @@ meta:
     - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
+    - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/segment_page
     - ../../protocol/blocks/colour_segment_page
@@ -47,13 +48,14 @@ types:
       - id: header
         type: u1
         valid:
-          any-of: [0xaa, 0x33, 0xa3]
+          any-of: [0xaa, 0x33, 0xa3, 0xee]
       - id: body
         size: 18
         type:
           switch-on: header
           cases:
             0xaa: status_reply(segment_count, segment_group_size)
+            0xee: lamp_reports
             _: command_ack::ack(header)
       - id: checksum
         type: u1

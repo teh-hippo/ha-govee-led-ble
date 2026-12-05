@@ -14,6 +14,7 @@ from ..protocol.transport import (
     A3_PREFIX,
     FRAME_SIZE,
     QUERY_PREFIX,
+    REPORT_PREFIX,
     a1_uploads,
     uploads,
     xor_checksum,
@@ -47,6 +48,11 @@ def decode(model: Model, frame: bytes) -> Ack | Reply | None:
     except KaitaiStructError, EOFError, UnicodeDecodeError, ValueError:
         return None
     body = notify.body
+    if notify.header == REPORT_PREFIX:
+        report = getattr(body.report, "name", int(body.report))
+        if report == "brightness":
+            return Reply(("report", report), {"brightness": model.commands.brightness_reply(body.body.value)})
+        return Reply(("report", report))
     if notify.header != QUERY_PREFIX:
         return Ack(("ack", notify.header, body.opcode), bool(body.is_success))
     domain, data = body.domain.name, body.body

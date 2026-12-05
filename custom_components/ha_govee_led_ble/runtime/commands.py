@@ -36,6 +36,7 @@ class Commands:
         self._waiters: dict[ReplyKey, asyncio.Future[Ack | Reply | None]] = {}
         self._writes = 0
         self._recovery: asyncio.Task[None] | None = None
+        self._state_due = self._segments_due = 0.0  # monotonic times the slower reads are next due
         # Every state-changing request takes appearance ownership; reads never do.
         self.generation = 0
 
@@ -87,28 +88,53 @@ class Commands:
         return owned
 
     async def refresh(self) -> None:
-        """The routine poll. A new connection also reads identity: a firmware update reboots the lamp, which ends
-        the link."""
+        """The routine poll. A new connection reads everything, identity too: a firmware update reboots the lamp,
+        which ends the link. A held one reads what is due, and everything once power changed outside the integration."""
         async with self._lock, self.link.session() as new:
-            await self.recover(identity=new)
+            if new:
+                await self.recover(identity=True)
+            elif not self.identity.missing and await self._power_changed(self._due()):
+                await self.recover(identity=False, settings=True)
         self.state.settle()
 
-    async def recover(self, *, identity: bool) -> None:
+    async def recover(self, *, identity: bool, settings: bool = False) -> None:
         """Re-query identity when asked, then state in the form the identity gives. Nothing is inferred."""
         if identity:
             await self.read([Query(read) for read in IDENTITY_READS if read in self.model.status.reads])
         if self.identity.missing:
             return  # the layout of state replies is not known yet; readiness reports what is missing
+        now = time.monotonic()
+        changed = await self._power_changed(self._state_reads(segments=True))
+        self._state_due = now + self.identity.current.pacing.state_poll
+        self._segments_due = now + self.identity.current.pacing.segment_poll
+        # Settings change only by command: read them on a new link, and after power changed outside the integration.
+        if identity or settings or changed:
+            await self.read([Query(read) for read in self.identity.current.setting_reads])
+
+    def _due(self) -> list[Query]:
+        """Power on every poll; brightness and mode, then the segment pages, when their clocks come round."""
+        now, pacing = time.monotonic(), self.identity.current.pacing
+        state, segments = now >= self._state_due, now >= self._segments_due
+        if state:
+            self._state_due = now + pacing.state_poll
+        if segments:
+            self._segments_due = now + pacing.segment_poll
+        queries = self._state_reads(segments=segments)
+        return queries if state else [query for query in queries if query.read in (Read.POWER, Read.SEGMENTS)]
+
+    def _state_reads(self, *, segments: bool) -> list[Query]:
         model = self.identity.current
         reads = model.status.reads
-        power = self.state.field("power").observed
-        state = [Query(read) for read in (Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE) if read in reads]
-        if Read.SEGMENTS in reads:
-            state += [Query(Read.SEGMENTS, group) for group in self._groups(range(1, model.commands.segments + 1))]
-        fresh = await self.read(state)
-        # Settings change only by command: read them on a new link, and after power changed outside the integration.
-        if identity or ("power" in fresh and fresh["power"] != power):
-            await self.read([Query(read) for read in model.setting_reads])
+        queries = [Query(read) for read in (Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE) if read in reads]
+        if segments and Read.SEGMENTS in reads:
+            queries += [Query(Read.SEGMENTS, group) for group in self._groups(range(1, model.commands.segments + 1))]
+        return queries
+
+    async def _power_changed(self, queries: list[Query]) -> bool:
+        """Read the queries; whether the lamp reports a power state other than the one last observed."""
+        before = self.state.field("power").observed
+        fresh = await self.read(queries)
+        return before is not None and "power" in fresh and fresh["power"] != before
 
     def cancel(self) -> None:
         if self._recovery is not None:

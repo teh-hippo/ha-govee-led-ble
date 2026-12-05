@@ -19,7 +19,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from tests.fake_lamp import ADDRESS, SEGMENTS, Domain, Lamp
 
-FAST = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1))
+FAST = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0))  # every poll reads all
+SLOW = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1))
 
 
 @pytest.fixture
@@ -114,6 +115,38 @@ async def test_ack_and_colour_mode_echo_do_not_confirm_segment_kelvin(device, la
     assert device.state.field("mode").observed == ("static", 3000)
     item = device.state.field(("colour", 1))
     assert item.requested is None  # never confirmed by the echo; the pages contradicted it, so the device wins
+
+
+async def test_a_held_poll_reads_power_until_power_changes_outside(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, SLOW)
+    device.link.hold = True
+    await device.refresh()
+    lamp.written.clear()
+
+    await device.refresh()
+    assert [data[1] for data in lamp.written] == [Domain.power]
+
+    lamp.power = not lamp.power  # a remote, the lamp's button or a schedule
+    lamp.written.clear()
+    await device.refresh()
+    read = {data[1] for data in lamp.written}
+    assert {Domain.power, Domain.brightness, Domain.colour_mode, Domain.segments} <= read
+    await device.release()
+
+
+async def test_a_held_poll_reads_the_segment_pages_when_their_clock_comes_round(hass, lamp) -> None:
+    clock = 0.2
+    device = Device(hass, ADDRESS, replace(SLOW, pacing=replace(SLOW.pacing, segment_poll=clock)))
+    device.link.hold = True
+    await device.refresh()
+    lamp.written.clear()
+
+    await device.refresh()
+    assert Domain.segments not in {data[1] for data in lamp.written}
+    await asyncio.sleep(clock)  # the clock itself is what the poll waits for
+    await device.refresh()
+    assert Domain.segments in {data[1] for data in lamp.written}
+    await device.release()
 
 
 async def test_latest_request_wins(device, lamp) -> None:

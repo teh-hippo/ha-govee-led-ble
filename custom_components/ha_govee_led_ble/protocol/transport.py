@@ -9,6 +9,7 @@ READ_UUID = "00010203-0405-0607-0809-0a0b0c0d2b10"
 FRAME_SIZE = 20  # every frame, either way, ends with the XOR of the bytes before it
 COMMAND_PREFIX = 0x33  # commands and their acknowledgements
 QUERY_PREFIX = 0xAA  # status queries and their replies
+REPORT_PREFIX = 0xEE  # changes the lamp reports unasked
 A3_PREFIX = 0xA3  # upload frames
 A3_FINAL_INDEX = 0xFF  # the index of an upload's last frame
 A1_PREFIX = 0xA1  # upload frames in the early command language

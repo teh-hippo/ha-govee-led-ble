@@ -9,6 +9,7 @@ effect_bodies.py
 h617a.py
 h618a.py
 h6199.py
+lamp_reports.py
 segment_page.py
 selectors.py
 shared_values.py

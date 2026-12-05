@@ -101,9 +101,12 @@ class Pacing:
     read: float = 2.0
     write_delay: float = 0.0
     idle_release: float = 3.0  # release mode: disconnect after this long unused
-    # Hold mode: seconds between polls, which also keep the link busy. The H617A ends a link 10 s after our last frame;
-    # the gap can reach this plus `read` (an unanswered last query) plus about 1 s of HA scheduling jitter.
-    hold_poll: float = 5.0
+    # Hold mode, as the reference checks a lamp: power every poll, which also keeps the link busy (the H617A ends a
+    # link 10 s after our last frame), and everything when power changed outside the integration. Brightness and mode,
+    # then the segment pages, are read on slower clocks, since a lamp reports neither when they change.
+    hold_poll: float = 2.0
+    state_poll: float = 15.0
+    segment_poll: float = 60.0
 
 
 @dataclass(frozen=True)
