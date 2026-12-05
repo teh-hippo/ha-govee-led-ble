@@ -215,6 +215,21 @@ confirm segment Kelvin (#429, #476, #548). Write-only capabilities are confirmed
 Until confirmation, the value stays requested and `assumed_state` is shown. Nothing is confirmed after N seconds.
 Fields the device cannot report show `unknown`.
 
+Settings (decided 2026-12-05, mirroring the reference; H6199 video settings first). A setting is a lamp value
+that changes only by command, such as white balance, blank screen or a camera register. Each is one building block:
+a shared Kaitai query, reply and write, a `Read` named after the reply field, and an intent. The rules say which
+settings an identity has (`Model.setting_reads`).
+
+- **When to read:** when a link opens, and after the routine poll sees power change outside the integration (a
+  remote, the lamp's button, a schedule). The routine poll never reads settings.
+- **How to write:** fill everything the intent leaves open from the last reported value (`intents.complete`), so a
+  write changes only what it names. The model's default applies only to a value never reported.
+- **What confirms a write:** the lamp accepting it, as the reference takes it. A mode that carries settings is
+  confirmed by its mode reply, which also reports those settings.
+- **Several settings at once:** an intent splits into parts (`intents.parts`), each sent with its own evidence.
+  Every part is built before anything is sent, so a refusal sends nothing.
+- **An empty answer** (zeros) is decoded and kept. It may mean the lamp lacks the setting (see known problems).
+
 Static baseline (issues rank 1: #745, #451/#715/#716, #776, #806) is owned by `DeviceState` with three sources: an
 observed reply, a delivered-and-acknowledged write, or a declared cold read of the retained palette while an effect
 runs (`retained_palette_readback` capability). A disconnect keeps it: the reads after a new connection correct it,
