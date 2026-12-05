@@ -323,8 +323,9 @@ not finished. Silence a rule only on the line it misfires on, with the reason be
   Kaitai before writing.
 - **Errors.** Catch only what you handle, never a bare `except`. Runtime code raises plain errors; only the HA layer
   turns them into HA errors with translation keys.
-- **Comments say why**, in plain present-tense English. No history ("previously", "the rebuild") and no restating
-  the code.
+- **Clear code over comments.** Names, types and small functions carry the meaning. Comment only where it is critical:
+  a reason the code cannot show (a device quirk, a protocol fact, a non-obvious constraint), in plain present-tense
+  English. No history ("previously", "the rebuild"), no restating the code, no docstring that repeats the name.
 - **Tests** are as concise as the code and drive the core at its boundaries: the fake lamp, HA services and
   diagnostics. Never private members, never a sleep standing in for an event, never a test that only pins an
   incidental detail. Per-model tests cover only what a model owns.
