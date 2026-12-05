@@ -191,7 +191,6 @@ code.
 | `models/versions.py` | Also parses chip family and chip model, for rules that need them |
 | `runtime/identity.py`, `coordinator.py` | A protocol ID query, where a model declares one, refused when it disagrees with the advertisement. Readiness also waits for every declared status value |
 | `protocol/blocks/advertisement.ksy` | Exposes the encryption flag (bit 6 of the first byte) |
-| `protocol/writers/effect_bodies.py` | A named conversion the model's rule switches on, replacing `if geometry.v0` |
 | `config_flow.py`, `studio/__init__.py` | For an unlisted protocol ID, the setup step and Studio banner link to a new report pre-filled with model, protocol ID, firmware and hardware (decided 2026-12-04; no YAML override). The device label and Studio's support quality already follow the device |
 | `tools/rebuild_baseline/`, `tests/models/test_baseline.py` | H617A contexts on 10/1 (the baseline recorded none), plus cases proving that an unsupported, missing or conflicting protocol ID sends nothing |
 

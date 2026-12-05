@@ -25,8 +25,6 @@ Remove an entry when it is fixed; do not mark it done.
 
 - **The byte baseline keeps its recorded labels** (`tools/rebuild_baseline/baseline.json` "revisions": `legacy`,
   `modern`, `pact…`); `tests/models/test_baseline.py` maps each to an identity from its recorded context.
-- **The older H617A scene conversion is in shared code behind a flag** (`if geometry.v0` in
-  `protocol/writers/effect_bodies.py`). Formats should be named inputs; conversions should be named after the format.
 - **H618A read-back layouts are unqualified**, except four per page on 3/1 with hardware 3.08.01, which was
   observed on a real lamp. The colour-only page (0xa2) and three per page are unobserved, and
   H618A's scene-mode reply is assumed to match the H617A's zero padding.

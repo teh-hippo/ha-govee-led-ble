@@ -48,10 +48,10 @@ class SpeedPage:
 
 @dataclass(frozen=True)
 class SceneGeometry:
-    """Installed geometry a layered scene is fitted to; `v0` selects the older layer format."""
+    """Installed geometry a layered scene is fitted to, and whether the lamp takes full scene layer options."""
 
     physical_ic_count: int
-    v0: bool
+    full_layer_options: bool
 
 
 def _pick(options: tuple[int, ...], index: int) -> int:
@@ -74,15 +74,17 @@ def _apply_speed(layers: list[Any], pages: Sequence[SpeedPage], index: int) -> N
                 layer.brightness_blocks[block].speed = _pick(values, index)
 
 
-def _fit(layer: Any, geometry: SceneGeometry) -> None:
-    """Clamp selections and movement to the installed ICs; v0 also folds unsupported options."""
-    ic = geometry.physical_ic_count
-    area = layer.applied_area
-    width = area.width_tenths or FULL_WIDTH_TENTHS
-    area_ic = ic if width == FULL_WIDTH_TENTHS else ic // FULL_WIDTH_TENTHS * width
+def _area_ics(layer: Any, ic: int) -> int:
+    width = layer.applied_area.width_tenths or FULL_WIDTH_TENTHS
+    return ic if width == FULL_WIDTH_TENTHS else ic // FULL_WIDTH_TENTHS * width
+
+
+def _fit(layer: Any, ic: int) -> None:
+    """Clamp selections and movement to the installed ICs."""
+    area_ic = _area_ics(layer, ic)
     kind = int(layer.select_type)
     if area_ic < (_SEGMENT_MIN_ICS if kind == _SEGMENT else 1 if kind in (_CONTINUOUS, _RANDOM, _CUSTOM) else 0):
-        area.width_tenths = FULL_WIDTH_TENTHS
+        layer.applied_area.width_tenths = FULL_WIDTH_TENTHS
         area_ic = ic
     p1, p2 = layer.select_param_1, layer.select_param_2
     if kind in (_SEGMENT, _CONTINUOUS):
@@ -93,18 +95,23 @@ def _fit(layer: Any, geometry: SceneGeometry) -> None:
         p1, p2 = min(area_ic, _RANDOM_MAX), min(p2, area_ic, _RANDOM_MAX)
     elif kind == _CUSTOM:
         p1, p2 = min(p1, area_ic), min(p2, max(0, area_ic - _SPARE_ICS))
-        if geometry.v0:
-            pieces = max(1, min(max(1, area_ic // _SEGMENT_MIN_ICS), area_ic // p1)) if p1 else 1
-            kind, (p1, p2) = _SEGMENT, pieces.to_bytes(_QUANTITY_BYTES, "big")
     layer.select_type, layer.select_param_1, layer.select_param_2 = SharedValues.SelectType(kind), p1, p2
-    if geometry.v0:
-        distribution = layer.distribution
-        distribution.backwards = False
-        if distribution.method == _GRADIENT_GROUPS:
-            distribution.method = _GROUPS
-        layer.layer_flags.brightness_algorithm = 0
     for movement in (layer.selected_area_movement, layer.overall_movement):
         movement.interval = min(movement.interval, max(0, ic - _SPARE_ICS))
+
+
+def _older_layer_options(layer: Any, ic: int) -> None:
+    """Fold options a lamp without full scene layer options lacks into ones it has."""
+    if int(layer.select_type) == _CUSTOM:
+        area_ic, chosen = _area_ics(layer, ic), layer.select_param_1
+        pieces = max(1, min(max(1, area_ic // _SEGMENT_MIN_ICS), area_ic // chosen)) if chosen else 1
+        layer.select_type = SharedValues.SelectType(_SEGMENT)
+        layer.select_param_1, layer.select_param_2 = pieces.to_bytes(_QUANTITY_BYTES, "big")
+    distribution = layer.distribution
+    distribution.backwards = False
+    if distribution.method == _GRADIENT_GROUPS:
+        distribution.method = _GROUPS
+    layer.layer_flags.brightness_algorithm = 0
 
 
 def layered_scene(
@@ -117,7 +124,9 @@ def layered_scene(
         _apply_speed(layers, pages, speed_index)
     if geometry is not None:
         for layer in layers:
-            _fit(layer, geometry)
+            _fit(layer, geometry.physical_ic_count)
+            if not geometry.full_layer_options:
+                _older_layer_options(layer, geometry.physical_ic_count)
     return fragment_a3(Subtype.layered_effect, serialize(root, len(param)))
 
 

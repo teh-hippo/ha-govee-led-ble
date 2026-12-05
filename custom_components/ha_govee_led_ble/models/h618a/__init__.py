@@ -21,8 +21,10 @@ from ..vocab import (
 )
 
 _IC_COUNT = 15
-_SCENE_FORMAT_1 = Scenes("h618a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_IC_COUNT, v0=False))
-_SCENE_FORMAT_0 = Scenes("h618a", frozenset({0}), SceneGeometry(physical_ic_count=_IC_COUNT, v0=True))
+_SCENE_FORMAT_1 = Scenes(
+    "h618a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=True)
+)
+_SCENE_FORMAT_0 = Scenes("h618a", frozenset({0}), SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=False))
 
 _THREE_PER_PAGE = StandardStatus(
     reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),

@@ -19,8 +19,10 @@ from ..vocab import (
     When,
 )
 
-_FULL_LAYER_OPTIONS = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=15, v0=False))
-_OLDER_LAYER_OPTIONS = replace(_FULL_LAYER_OPTIONS, geometry=SceneGeometry(physical_ic_count=15, v0=True))
+_FULL_LAYER_OPTIONS = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=15, full_layer_options=True))
+_OLDER_LAYER_OPTIONS = replace(
+    _FULL_LAYER_OPTIONS, geometry=SceneGeometry(physical_ic_count=15, full_layer_options=False)
+)
 _FORMAT_0 = replace(_OLDER_LAYER_OPTIONS, scene_formats=frozenset({0}))
 
 _PALETTE = "07ff0000ff7f00ffff0000ff000000ff00ffff8b00ff"
