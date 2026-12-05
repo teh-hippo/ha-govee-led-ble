@@ -38,10 +38,9 @@ Remove an entry when it is fixed; do not mark it done.
   of a type runs through one selector, so the mode reply cannot say which. The light shows the scene it last asked
   for; after a restart, or when the lamp was changed elsewhere, it shows no effect and the scene code.
 - **H6199 is missing DreamView** (contract §3, §4 and §5): its services, storage and entry handover.
-- **Camera controls are offered on one identity only; the reference offers them on every H6199.** The strip direction,
-  camera position and gradient registers and the camera status are tested on one identity. The reference has no
-  version check for them. Absent and incompatible camera states have never been seen. Other identities keep the
-  entities' registry rows but get no entities. Decision pending.
+- **Camera controls are tested on one identity.** Every H6199 whose command language is known gets them, as the
+  reference offers them; only firmware 1.10.04 on hardware 3.02.01 has been tried. Absent and incompatible camera
+  states have never been seen.
 - **The Wi-Fi chip's versions are not part of identity, but the reference decides four video settings by them.**
   White balance, edge brightness, blank screen and whole-strip video brightness are offered there by firmware,
   hardware and the Wi-Fi chip's versions together; here by firmware, hardware and protocol ID alone, so these settings

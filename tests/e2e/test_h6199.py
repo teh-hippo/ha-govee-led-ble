@@ -203,7 +203,7 @@ def _entry():
     return govee_entry(title="Govee H6199", data={"model": MODEL.sku})
 
 
-@_lamps(UPLOADS)  # the one identity camera controls were tested on
+@_lamps(UPLOADS, NO_UPLOADS, EARLY)
 async def test_camera_controls_write_and_read_back(hass, setup_entry, lamp: Lamp) -> None:
     entry = _entry()
     entry.add_to_hass(hass)
@@ -227,8 +227,8 @@ async def test_camera_controls_write_and_read_back(hass, setup_entry, lamp: Lamp
     assert lamp.camera[Domain.camera_status] == HEALTHY
 
 
-@_lamps(NO_UPLOADS)
-async def test_other_identities_get_no_camera_controls_but_keep_their_rows(hass, setup_entry, lamp: Lamp) -> None:
+@_lamps(UNKNOWN)
+async def test_an_unknown_language_gets_no_camera_controls_but_keeps_their_rows(hass, setup_entry, lamp: Lamp) -> None:
     entry = _entry()
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
@@ -237,5 +237,5 @@ async def test_other_identities_get_no_camera_controls_but_keep_their_rows(hass,
     await setup_entry(entry)
 
     rows = {(r.domain, r.unique_id) for r in er.async_entries_for_config_entry(registry, entry.entry_id)}
-    assert rows >= CAMERA_ROWS  # a later firmware may qualify; the rows and their entity IDs wait
+    assert rows >= CAMERA_ROWS  # the rows and their entity IDs wait for the language to be known
     assert not [data for data in lamp.written if data[0] == QUERY_PREFIX and data[1] in lamp.camera]

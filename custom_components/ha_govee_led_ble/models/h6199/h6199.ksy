@@ -28,7 +28,7 @@ doc: |
   writers do. The lamp has a camera: the video selector sets how it follows the screen,
   and the video setting commands its white balance, edge brightness and blank screen.
   Camera controls (strip direction, camera position, gradient) and the camera's
-  status are read and written only on the identity they were tested on.
+  status are read and written on every lamp whose command language is known.
 types:
   write:
     seq:

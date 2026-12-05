@@ -214,20 +214,8 @@ MODEL = Model(
             otherwise={"video_registers": frozenset()},
         ),
         Rule(
-            "camera controls, on the one identity they were tested on: firmware 1.10.04 on hardware 3.02.01, "
-            "protocol 2/1",
-            cases=(
-                Case(
-                    (
-                        When(
-                            protocol_ids=_STANDARD,
-                            firmware_one_of=frozenset({"1.10.04"}),
-                            hardware_one_of=frozenset({"3.02.01"}),
-                        ),
-                    ),
-                    {"camera_controls": True},
-                ),
-            ),
+            "camera controls on every H6199 whose command language is known",
+            cases=(Case((When(protocol_ids=_EARLY | _STANDARD | _NEWER),), {"camera_controls": True}),),
             otherwise={"camera_controls": False},
         ),
     ),
