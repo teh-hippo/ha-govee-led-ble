@@ -153,7 +153,7 @@ _POWER_ONLY = {
 _CONFIRM: dict[Cap, Evidence] = {
     Cap.POWER: Read.POWER,
     Cap.BRIGHTNESS: Read.BRIGHTNESS,
-    # Whole-strip colour trusts the ACK, as on the H617A: page reads cost a second per change; the poll re-reads them.
+    # Whole-strip colour trusts the ACK: page reads cost a second per change; the poll re-reads them.
     Cap.RGB: ACK,
     Cap.COLOUR_TEMP: ACK,
     Cap.SEGMENT_RGB: Read.SEGMENTS,

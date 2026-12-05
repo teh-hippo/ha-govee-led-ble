@@ -19,8 +19,6 @@ from ..vocab import (
     When,
 )
 
-# Scenes are fitted to the strip's 15 ICs. Scene format 1 adds the version-1 catalogue scenes; lamps without full
-# scene layer options take the older layer format.
 _FULL_LAYER_OPTIONS = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=15, v0=False))
 _OLDER_LAYER_OPTIONS = replace(_FULL_LAYER_OPTIONS, geometry=SceneGeometry(physical_ic_count=15, v0=True))
 _FORMAT_0 = replace(_OLDER_LAYER_OPTIONS, scene_formats=frozenset({0}))
@@ -46,15 +44,12 @@ MODEL = Model(
         Cap.LAYERED: Read.COLOUR_MODE,
     },
     commands=StandardCommands(segments=15, kelvin=KelvinTable(2000, 9000)),
-    # Fifteen segments read back through five explicit aa a5 query groups of three. Segment writes ACK
-    # normally but do not publish updated groups without those queries. During scenes and music the
-    # pages still report the static colours the strip returns to.
+    # Segment writes do not publish the pages unasked. During scenes and music the pages report the static colours.
     status=StandardStatus(
         reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
         segment_group_size=3,
         retained_palette=True,
     ),
-    # Default companion bodies are observed presets, not values calculated from segments or IC counts.
     music=Music(
         modes=(
             MusicMode("energetic", 0x05),

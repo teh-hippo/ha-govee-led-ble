@@ -111,8 +111,6 @@ class Studio:
         self.library.validate()
         await self.deployments.settle_interrupted()
 
-    # --- saved effects ----------------------------------------------------------------------------
-
     def summary(self, item: Item) -> dict[str, Any]:
         summary: dict[str, Any] = {
             "id": item.id,
@@ -214,8 +212,6 @@ class Studio:
         compatible = self.compatibilities(entry)
         return [item for item in self.library.items() if compatible[item.id]["state"] == "compatible"]
 
-    # --- devices ----------------------------------------------------------------------------------
-
     def device_payload(
         self, entry: ConfigEntry, light: str | None, can_read: bool, can_control: bool
     ) -> dict[str, Any]:
@@ -268,8 +264,6 @@ class Studio:
     def _changed(self, entry_id: str) -> None:
         for listener in tuple(self.device_listeners):
             listener(entry_id)
-
-    # --- Apply ------------------------------------------------------------------------------------
 
     async def apply(
         self,
@@ -349,8 +343,6 @@ class Studio:
         }
         await self.docs[DEVICE_CACHE].update(lambda d: {**d, "devices": {**d["devices"], entry.entry_id: observed}})
         self._changed(entry.entry_id)
-
-    # --- Live -------------------------------------------------------------------------------------
 
     def session(self, session_id: str, owner: object) -> Session:
         if (session := self.sessions.get(session_id)) is None:
@@ -489,8 +481,6 @@ class Studio:
         }
         for listener in tuple(session.listeners):
             listener(session.status)
-
-    # --- per-user and per-device documents --------------------------------------------------------
 
     def user_state(self, user_id: str) -> dict[str, Any]:
         state = self.docs[USER_STATE].data["users"].get(user_id)

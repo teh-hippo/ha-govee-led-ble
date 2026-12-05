@@ -87,8 +87,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         self._kelvin_hint: int | None = None  # Kelvin intent whose rendering a uniform RGB readback shows
         self._scene_asked: str | None = None  # the scene last asked for, where its selector is shared
 
-    # --- state -------------------------------------------------------------------------------------
-
     def _unconfirmed(self) -> list[str]:
         names = {
             _UNCONFIRMED_NAMES.get(key, "color") if isinstance(key, str) else "color"
@@ -250,8 +248,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
                 restored = _Restored(ColorMode.RGB, rgb_color=self.rgb_color, video=video)
         return restored if restored.as_dict() else None
 
-    # --- lifecycle ---------------------------------------------------------------------------------
-
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         if (studio := get_studio(self.hass)) is not None:  # saved effects join effect_list and effect
@@ -283,8 +279,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     @callback
     def async_entity_id_changed(self, old_entity_id: str) -> None:
         """Nothing here is keyed on the entity_id, so HA may rename this entity in place."""
-
-    # --- commands ----------------------------------------------------------------------------------
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         colour: Intent | None = None
@@ -351,8 +345,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         reads = self.coordinator.model.status.reads
         wanted = [*also, *([Read.COLOUR_MODE] if self._effect_active else [])]
         await self._submit(*(intents.Query(read) for read in wanted if read in reads))
-
-    # --- entity services ---------------------------------------------------------------------------
 
     async def async_paint_segments(self, groups: list[dict[str, Any]], rgb_scale: int = PERCENT_MAX) -> None:
         painted = tuple((tuple(group["segments"]), _scaled(group["rgb_color"], rgb_scale)) for group in groups)

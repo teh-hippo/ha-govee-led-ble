@@ -24,7 +24,6 @@ _IC_COUNT = 15
 _SCENE_FORMAT_1 = Scenes("h618a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_IC_COUNT, v0=False))
 _SCENE_FORMAT_0 = Scenes("h618a", frozenset({0}), SceneGeometry(physical_ic_count=_IC_COUNT, v0=True))
 
-# Segment read-back layouts. During scenes and music the pages report the static colours the strip returns to.
 _THREE_PER_PAGE = StandardStatus(
     reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
     segment_group_size=3,
@@ -37,7 +36,7 @@ _COLOUR_ONLY = replace(_FOUR_PER_PAGE, segment_query="colour_segments")
 _CONFIRM: dict[Cap, Evidence] = {
     Cap.POWER: Read.POWER,
     Cap.BRIGHTNESS: Read.BRIGHTNESS,
-    # Whole-strip colour trusts the ACK, as on the H617A: page reads cost a second per change; the poll re-reads them.
+    # Whole-strip colour trusts the ACK: page reads cost a second per change; the poll re-reads them.
     Cap.RGB: ACK,
     Cap.COLOUR_TEMP: ACK,
     Cap.SEGMENT_RGB: Read.SEGMENTS,
@@ -58,7 +57,6 @@ MODEL = Model(
     confirm=_CONFIRM,
     commands=StandardCommands(segments=_IC_COUNT, kelvin=KelvinTable(2000, 9000)),
     status=_THREE_PER_PAGE,
-    # Default companion bodies are observed presets, not values calculated from segments or IC counts.
     music=Music(
         modes=(
             MusicMode("energetic", 0x05),

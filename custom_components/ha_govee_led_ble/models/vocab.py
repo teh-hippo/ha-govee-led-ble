@@ -118,8 +118,8 @@ class Pacing:
     read: float = 2.0
     write_delay: float = 0.0
     idle_release: float = 3.0  # release mode: disconnect after this long unused
-    # Hold mode, as the reference checks a lamp: power every poll, which also keeps the link busy (the H617A ends a
-    # link 10 s after our last frame), and everything when power changed outside the integration. Brightness and mode,
+    # Hold mode, as the reference checks a lamp: power every poll, which also keeps the link busy (lamps end an idle
+    # link), and everything when power changed outside the integration. Brightness and mode,
     # then the segment pages, are read on slower clocks, since a lamp reports neither when they change.
     hold_poll: float = 2.0
     state_poll: float = 15.0
@@ -212,7 +212,7 @@ class Video:
 class MusicMode:
     slug: str
     code: int
-    body: bytes | None = None  # default companion body uploaded before the selector
+    body: bytes | None = None  # the reference's preset companion body, uploaded before the selector
 
 
 @dataclass(frozen=True)
