@@ -41,6 +41,10 @@ class Commands:
         # Every state-changing request takes appearance ownership; reads never do.
         self.generation = 0
 
+    def _reported(self, key: FieldKey) -> object:
+        value = self.state.value(key)
+        return self.state.remembered.get(key) if value is None else value
+
     def observe(self, event: Ack | Reply) -> None:
         if (waiter := self._waiters.pop(event.key, None)) is not None and not waiter.done():
             waiter.set_result(event)
@@ -57,7 +61,7 @@ class Commands:
         if not isinstance(intent, Query):
             self.generation += 1
         owned = self.generation
-        intent = intents.complete(intent, self.state.value)
+        intent = intents.complete(intent, self._reported)
         values = self._fields(intent)
         generations = self.state.request(values)
         key = _control(intent)

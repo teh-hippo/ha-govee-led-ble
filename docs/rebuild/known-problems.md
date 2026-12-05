@@ -52,7 +52,8 @@ Remove an entry when it is fixed; do not mark it done.
   every connection; one lamp answered both on 15 of 15 connections. A lamp without a Wi-Fi chip is not known to exist.
 - **Video settings read-back is tested on one lamp.** The mode reply's settings, white balance, blank screen and edges
   decode on an H6199 with firmware 1.10.04 and hardware 3.02.01, which reports a video mode brightness of 0; a mode
-  write there kept the lamp's own softness and brightness. White
+  write there kept the lamp's own softness and brightness. A lamp reports them only while a video mode runs, so a
+  mode write uses what it last reported, kept across restarts, and otherwise the reference's values. White
   balance the lamp sets itself, or gains off the model's scale, have no position and show as unknown.
 - **What a lamp reports unasked is untested.** The brightness report and the H6199's power report come from the
   reference alone. Power is the lowest bit of the light-status detail, as the reference reads it, and other lamps'

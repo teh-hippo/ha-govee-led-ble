@@ -6,7 +6,7 @@ from enum import StrEnum
 from itertools import product
 from typing import Any, Literal
 
-from ..protocol.converters import PERCENT_MAX, KelvinTable, brightness_percent, segment_mask_lsb
+from ..protocol.converters import KelvinTable, brightness_percent, segment_mask_lsb
 from ..protocol.writers.effect_bodies import SceneGeometry
 from .catalogue import Scene, SceneType
 from .versions import Version, parse
@@ -176,15 +176,18 @@ class VideoMode:
     source: int  # what the lamp's camera picture is treated as
 
 
+_VIDEO_START = 50  # the reference's saturation, softness and brightness before a lamp reports its own
+
+
 @dataclass(frozen=True)
 class VideoSettings:
-    """What a video mode command carries besides its source."""
+    """What a video mode command carries besides its source: the reference's values until the lamp reports its own."""
 
-    whole_screen: bool = True  # sample the whole picture, not a part of it
-    saturation: int = PERCENT_MAX
+    whole_screen: bool = False  # sample the whole picture, not a part of it
+    saturation: int = _VIDEO_START
     sound_effects: bool = False
-    softness: int = PERCENT_MAX
-    brightness: int = 50  # the reference's value until the lamp reports its own
+    softness: int = _VIDEO_START
+    brightness: int = _VIDEO_START
 
 
 @dataclass(frozen=True)

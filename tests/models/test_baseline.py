@@ -53,6 +53,8 @@ GAIN = 0x80
 EDGES = (50, 60, 70, 80)
 PART_SOUND_SAT50 = {"whole_screen": False, "saturation": 50, "sound_effects": True}
 BASELINE_BRIGHTNESS = 0
+# The baseline filled unset video settings with its own values; the reference starts from part, 50 and 50.
+BASELINE_VIDEO = {"whole_screen": True, "saturation": 100, "softness": 100, "brightness": BASELINE_BRIGHTNESS}
 
 
 @cache
@@ -203,9 +205,9 @@ def _video_frame(sku: str, name: str) -> list[bytes]:
     policy = model.video.blank_screen
     match name.split("."):
         case ["video", "mode", "part_sound_sat50"]:
-            return frames(granted, VideoIntent("movie", **PART_SOUND_SAT50, brightness=BASELINE_BRIGHTNESS))
+            return frames(granted, VideoIntent("movie", **(BASELINE_VIDEO | PART_SOUND_SAT50)))
         case ["video", "mode", slug]:
-            return frames(granted, VideoIntent(slug, brightness=BASELINE_BRIGHTNESS))
+            return frames(granted, VideoIntent(slug, **BASELINE_VIDEO))
         case ["video", "white_balance"]:  # raw gains, not a position on the scale
             return [video_settings.white_balance(GAIN, GAIN)]
         case ["video", "relative_brightness"]:

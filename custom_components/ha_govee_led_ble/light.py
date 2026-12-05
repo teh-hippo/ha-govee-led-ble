@@ -44,18 +44,27 @@ async def async_setup_entry(
     async_add_entities([GoveeLight(entry.runtime_data)])
 
 
+_VIDEO = "video"  # the lamp's last reported video settings, which it reports only while a video mode runs
+
+
 @dataclass(frozen=True)
-class _StaticColour(ExtraStoredData):
-    color_mode: ColorMode
+class _Restored(ExtraStoredData):
+    color_mode: ColorMode | None = None
     rgb_color: Rgb | None = None
     color_temp_kelvin: int | None = None
+    video: dict[str, object] | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {
-            ATTR_COLOR_MODE: self.color_mode.value,
-            ATTR_RGB_COLOR: list(self.rgb_color) if self.rgb_color is not None else None,
-            ATTR_COLOR_TEMP_KELVIN: self.color_temp_kelvin,
-        }
+        colour = (
+            {}
+            if self.color_mode is None
+            else {
+                ATTR_COLOR_MODE: self.color_mode.value,
+                ATTR_RGB_COLOR: list(self.rgb_color) if self.rgb_color is not None else None,
+                ATTR_COLOR_TEMP_KELVIN: self.color_temp_kelvin,
+            }
+        )
+        return colour | ({_VIDEO: self.video} if self.video else {})
 
 
 class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
@@ -230,13 +239,16 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     @property
     def extra_restore_state_data(self) -> ExtraStoredData | None:
-        if self._effect_active or "color" in self._unconfirmed():
-            return None
-        if (kelvin := self.color_temp_kelvin) is not None:
-            return _StaticColour(ColorMode.COLOR_TEMP, color_temp_kelvin=kelvin)
-        if self.color_mode == ColorMode.RGB:
-            return _StaticColour(ColorMode.RGB, rgb_color=self.rgb_color)
-        return None
+        video = {
+            name: value for name in intents.VIDEO_MODE_FIELDS if (value := self._value(f"video_{name}")) is not None
+        }
+        restored = _Restored(video=video)
+        if not self._effect_active and "color" not in self._unconfirmed():
+            if (kelvin := self.color_temp_kelvin) is not None:
+                restored = _Restored(ColorMode.COLOR_TEMP, color_temp_kelvin=kelvin, video=video)
+            elif self.color_mode == ColorMode.RGB:
+                restored = _Restored(ColorMode.RGB, rgb_color=self.rgb_color, video=video)
+        return restored if restored.as_dict() else None
 
     # --- lifecycle ---------------------------------------------------------------------------------
 
@@ -247,13 +259,19 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             studio.device_listeners.add(self._studio_changed)
             self.async_on_remove(lambda: studio.library.listeners.discard(self._studio_changed))
             self.async_on_remove(lambda: studio.device_listeners.discard(self._studio_changed))
+        extra = await self.async_get_last_extra_data()
+        saved = extra.as_dict() if extra is not None else {}
+        if isinstance(video := saved.pop(_VIDEO, None), dict):  # a video mode write keeps them, as the lamp had them
+            self.coordinator.device.state.remembered.update(
+                (f"video_{name}", video[name]) for name in intents.VIDEO_MODE_FIELDS if name in video
+            )
         # Setup has read the lamp already; only the Kelvin asked for is not readable (the lamp reports its RGB).
         last = await self.async_get_last_state()
         if last is None or last.attributes.get(ATTR_EFFECT) not in (None, EFFECT_OFF):
             return
         attrs = dict(last.attributes)
-        if attrs.get(ATTR_COLOR_MODE) is None and (extra := await self.async_get_last_extra_data()) is not None:
-            attrs |= extra.as_dict()
+        if attrs.get(ATTR_COLOR_MODE) is None:
+            attrs |= saved
         kelvin = attrs.get(ATTR_COLOR_TEMP_KELVIN)
         if attrs.get(ATTR_COLOR_MODE) == ColorMode.COLOR_TEMP and type(kelvin) is int:
             self._kelvin_hint = self._kelvin(kelvin)[0]

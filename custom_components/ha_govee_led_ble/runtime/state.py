@@ -22,6 +22,7 @@ class DeviceState:
         self.kelvin = kelvin
         self.retained_palette = retained_palette
         self.fields: dict[FieldKey, Field] = {}
+        self.remembered: dict[FieldKey, object] = {}  # what the lamp reported before Home Assistant restarted
         self._baseline: dict[FieldKey, object] = {}
 
     def field(self, key: FieldKey) -> Field:

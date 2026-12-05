@@ -9,6 +9,8 @@ from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import State
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import restore_state
+from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
@@ -319,6 +321,37 @@ async def test_a_video_write_keeps_what_the_lamp_reports(hass, setup_entry, lamp
     await saved(client, "Film night", {**MOVIE, "blank_screen": True})
     await apply_custom_effect(hass, ENTITY, effect="film night")
     assert lamp.blank_screen == bytes([1, 1, 5, 0, 60, 0])
+
+
+@_lamps(UPLOADS)
+async def test_a_video_write_starts_from_the_reference_values(hass, setup_entry, lamp: Lamp) -> None:
+    await _setup(setup_entry)
+    await _turn_on(hass, effect="Game")
+    assert lamp.mode == bytes([MOVIE_SELECTOR, 0, 1, 50, 0, 50, 50])  # part of the screen, saturation and softness 50
+
+
+@_lamps(UPLOADS)
+async def test_the_video_settings_the_lamp_reported_outlive_a_restart(hass, setup_entry, lamp: Lamp) -> None:
+    lamp.power = True
+    reported = {"whole_screen": False, "saturation": 30, "sound_effects": False, "softness": 40, "brightness": 70}
+    mock_restore_cache_with_extra_data(hass, [(State(ENTITY, STATE_ON, {"effect": "off"}), {"video": reported})])
+    await _setup(setup_entry)
+
+    await _turn_on(hass, effect="Game")  # the lamp was not in a video mode, so it reported none of them
+    assert lamp.mode == bytes([MOVIE_SELECTOR, 0, 1, 30, 0, 40, 70])
+
+
+@_lamps(UPLOADS)
+async def test_the_video_settings_the_lamp_reports_are_kept_for_a_restart(hass, setup_entry, lamp: Lamp) -> None:
+    lamp.power = True
+    lamp.mode = bytes([MOVIE_SELECTOR, 1, 0, 80, 0, 20, 10])  # whole screen, saturation 80, softness 20, brightness 10
+    await _setup(setup_entry)
+
+    (stored,) = [s for s in restore_state.async_get(hass).async_get_stored_states() if s.state.entity_id == ENTITY]
+    assert stored.extra_data is not None
+    assert stored.extra_data.as_dict() == {
+        "video": {"whole_screen": True, "saturation": 80, "sound_effects": False, "softness": 20, "brightness": 10}
+    }
 
 
 @_lamps(NO_UPLOADS)
