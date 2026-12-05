@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import Read
+from .models.vocab import Read, outcomes
 from .runtime.status import CAMERA_UNKNOWN
 
 PARALLEL_UPDATES = 0
@@ -18,7 +18,7 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    if coordinator.resolved.camera_controls:
+    if any(model.camera_controls for model in outcomes(coordinator.model)):  # every identity's entities
         async_add_entities([GoveeCameraStatus(coordinator)])
 
 
@@ -31,6 +31,11 @@ class GoveeCameraStatus(GoveeEntity, SensorEntity):
         super().__init__(coordinator)
         self._attr_unique_id = f"{self.addr}_camera_status"
         self._attr_options = ["absent", "healthy", "incompatible", CAMERA_UNKNOWN]
+
+    @property
+    def available(self) -> bool:
+        """Only this lamp's identity has camera controls to read and write."""
+        return super().available and self.coordinator.resolved.camera_controls
 
     @property
     def native_value(self) -> str:

@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 from homeassistant.components.light import ColorMode
-from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import State
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -365,7 +365,10 @@ async def test_a_video_profile_is_refused_where_its_settings_are_not_taken(
         "capture_region",
         "saturation",
     }
-    await saved(client, "Film night", MOVIE)
+    item = await saved(client, "Film night", MOVIE)
+    (device,) = (await ws(client, "devices"))["result"]["devices"]
+    assert device["effect_compatibilities"][item["id"]]["state"] == "incompatible"  # this identity, not the model
+    assert "Film night" not in hass.states.get(ENTITY).attributes["effect_list"]
 
     mark = len(lamp.written)
     with pytest.raises(ServiceValidationError):
@@ -402,7 +405,7 @@ async def test_camera_controls_write_and_read_back(hass, setup_entry, lamp: Lamp
 
 
 @_lamps(UNKNOWN)
-async def test_an_unknown_language_gets_no_camera_controls_but_keeps_their_rows(hass, setup_entry, lamp: Lamp) -> None:
+async def test_an_unknown_language_has_camera_controls_unavailable(hass, setup_entry, lamp: Lamp) -> None:
     entry = _entry()
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
@@ -410,6 +413,7 @@ async def test_an_unknown_language_gets_no_camera_controls_but_keeps_their_rows(
         registry.async_get_or_create(domain, DOMAIN, unique_id, config_entry=entry)
     await setup_entry(entry)
 
-    rows = {(r.domain, r.unique_id) for r in er.async_entries_for_config_entry(registry, entry.entry_id)}
-    assert rows >= CAMERA_ROWS  # the rows and their entity IDs wait for the language to be known
+    rows = {(r.domain, r.unique_id): r for r in er.async_entries_for_config_entry(registry, entry.entry_id)}
+    assert rows.keys() >= CAMERA_ROWS  # the entities exist for every identity; only this one cannot use them
+    assert {hass.states.get(rows[row].entity_id).state for row in CAMERA_ROWS} == {STATE_UNAVAILABLE}
     assert not [data for data in lamp.written if data[0] == QUERY_PREFIX and data[1] in lamp.camera]

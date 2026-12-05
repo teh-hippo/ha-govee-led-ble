@@ -25,7 +25,7 @@ from ..effect_names import entries, normalise
 from ..effects.compiler import COMPILER_VERSION, Compiled, compile_content, facts
 from ..effects.content import GENERIC_DIY_KINDS, EffectError, Item, check_document
 from ..models.registry import MODELS
-from ..models.vocab import VideoSetting, outcomes
+from ..models.vocab import Model, VideoSetting, outcomes
 from ..runtime import intents
 from ..runtime.commands import RejectedError
 from .store import (
@@ -101,8 +101,8 @@ class Studio:
         self.deployments = Deployments(self.docs[DEPLOYMENTS])
         self.sessions: dict[str, Session] = {}
         self.device_listeners: set[Callable[[str], None]] = set()
-        # Per model: the library generation and each saved item's compatibility (a full compile per item).
-        self._compatible: dict[str, tuple[int, dict[str, dict[str, Any]]]] = {}
+        # Per entry: the library generation, the identity's model and each saved item's compatibility.
+        self._compatible: dict[str, tuple[int, Model, dict[str, dict[str, Any]]]] = {}
 
     async def load(self) -> None:
         await restore_interrupted_migration(self.hass)
@@ -191,20 +191,23 @@ class Studio:
         await self.library.delete(item_id)
 
     def compatibility(self, entry: ConfigEntry, item: Item) -> dict[str, Any]:
+        """Whether this lamp's identity runs the item: it compiles, and the lamp's rules build every frame."""
+        model = entry.runtime_data.resolved
         try:
-            compile_content(entry.runtime_data.model, item.content)
-        except (EffectError, KeyError, TypeError) as err:
+            for part in intents.parts(compile_content(model, item.content).intent):
+                intents.frames(model, part)
+        except (EffectError, KeyError, TypeError, ValueError) as err:
             return {"state": "incompatible", "reasons": [str(err)], "version": item.version}
         return {"state": "compatible", "reasons": [], "version": item.version}
 
     def compatibilities(self, entry: ConfigEntry) -> dict[str, dict[str, Any]]:
-        """Every saved item's compatibility with this entry's model, compiled once per library generation."""
-        sku, generation = entry.runtime_data.model.sku, self.library.generation
-        cached = self._compatible.get(sku)
-        if cached is None or cached[0] != generation:
+        """Every saved item's compatibility with this lamp, compiled once per library generation and identity."""
+        model, generation = entry.runtime_data.resolved, self.library.generation
+        cached = self._compatible.get(entry.entry_id)
+        if cached is None or cached[0] != generation or cached[1] is not model:
             items = {item.id: self.compatibility(entry, item) for item in self.library.items()}
-            cached = self._compatible[sku] = (generation, items)
-        return cached[1]
+            cached = self._compatible[entry.entry_id] = (generation, model, items)
+        return cached[2]
 
     def compatible_items(self, entry: ConfigEntry) -> list[Item]:
         """Saved items this entry's model can run."""
@@ -217,7 +220,7 @@ class Studio:
         self, entry: ConfigEntry, light: str | None, can_read: bool, can_control: bool
     ) -> dict[str, Any]:
         coordinator = entry.runtime_data
-        model = coordinator.model
+        model = coordinator.resolved
         data = facts(model)
         identity = coordinator.device.identity
         payload = {name: data[name] for name in DEVICE_FIELDS}
@@ -279,7 +282,7 @@ class Studio:
     ) -> dict[str, Any]:
         """Compile, take ownership from any Live session, deliver, then read back activation."""
         coordinator = entry.runtime_data
-        compiled = compile_content(coordinator.model, content, diy_code)
+        compiled = compile_content(coordinator.resolved, content, diy_code)
         await self.supersede(entry.entry_id, "committed_apply")
         record = {
             "operation_id": operation_id or str(uuid4()),
@@ -388,7 +391,7 @@ class Studio:
             raise SessionError("preview_target_unavailable", "a Live session drives one light")
         if sequence <= session.sequence:
             raise SessionError("invalid_format", "Live sequence must increase")
-        compiled = compile_content(entry.runtime_data.model, content)
+        compiled = compile_content(entry.runtime_data.resolved, content)
         session.entry_id, session.sequence = entry.entry_id, sequence
         previous, session.task = session.task, None
         self._status(session, "queued", compiled.kind)
@@ -509,6 +512,7 @@ class Studio:
 
     async def forget_entry(self, entry_id: str) -> None:
         """A removed config entry takes its per-device records with it."""
+        self._compatible.pop(entry_id, None)
         for key in (DEVICE_CACHE, SCENE_DEFAULTS, TEMPLATE_DEFAULTS, WORKSPACES):
             if entry_id in self.docs[key].data["devices"]:
                 await self.docs[key].update(
