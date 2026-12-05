@@ -32,7 +32,7 @@
   "support_quality": "supported"
  },
  "scenes": {
-  "modern": {
+  "fw1.06.10-hw1.00.05": {
    "categories": [
     {
      "id": 129,
@@ -1290,7 +1290,7 @@
    "schema_version": 1,
    "sku": "H617A"
   },
-  "pending": {
+  "fw1.05.00-hw1.00.05": {
    "categories": [
     {
      "id": 129,

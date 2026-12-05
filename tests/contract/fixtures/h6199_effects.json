@@ -1,15 +1,15 @@
 {
- "pact1-telink-fw1.6.0/categories_empty/plain": {
+ "fw1.06.00-hw1.00.05-protocol1.1/categories_empty/plain": {
   "aliases": {},
   "effect_list": [],
   "values": {}
  },
- "pact1-telink-fw1.6.0/categories_empty/prefix": {
+ "fw1.06.00-hw1.00.05-protocol1.1/categories_empty/prefix": {
   "aliases": {},
   "effect_list": [],
   "values": {}
  },
- "pact1-telink-fw1.6.0/categories_scenes/plain": {
+ "fw1.06.00-hw1.00.05-protocol1.1/categories_scenes/plain": {
   "aliases": {
    "Breathe": [
     "breathe",
@@ -138,7 +138,7 @@
    ]
   }
  },
- "pact1-telink-fw1.6.0/categories_scenes/prefix": {
+ "fw1.06.00-hw1.00.05-protocol1.1/categories_scenes/prefix": {
   "aliases": {
    "Breathe": [
     "breathe",
@@ -267,7 +267,7 @@
    ]
   }
  },
- "pact1-telink-fw1.6.0/default/plain": {
+ "fw1.06.00-hw1.00.05-protocol1.1/default/plain": {
   "aliases": {
    "Game": [
     "game",
@@ -296,7 +296,7 @@
    ]
   }
  },
- "pact1-telink-fw1.6.0/default/prefix": {
+ "fw1.06.00-hw1.00.05-protocol1.1/default/prefix": {
   "aliases": {
    "Game": [
     "game",
@@ -325,7 +325,7 @@
    ]
   }
  },
- "pact1-telink-fw1.6.0/families_music_only/plain": {
+ "fw1.06.00-hw1.00.05-protocol1.1/families_music_only/plain": {
   "aliases": {
    "Energetic": [
     "energetic",
@@ -378,7 +378,7 @@
    ]
   }
  },
- "pact1-telink-fw1.6.0/families_music_only/prefix": {
+ "fw1.06.00-hw1.00.05-protocol1.1/families_music_only/prefix": {
   "aliases": {
    "Energetic": [
     "energetic",
@@ -431,17 +431,17 @@
    ]
   }
  },
- "pact1-telink-fw1.6.1/categories_empty/plain": {
+ "fw1.06.01-hw1.00.05-protocol1.1/categories_empty/plain": {
   "aliases": {},
   "effect_list": [],
   "values": {}
  },
- "pact1-telink-fw1.6.1/categories_empty/prefix": {
+ "fw1.06.01-hw1.00.05-protocol1.1/categories_empty/prefix": {
   "aliases": {},
   "effect_list": [],
   "values": {}
  },
- "pact1-telink-fw1.6.1/categories_scenes/plain": {
+ "fw1.06.01-hw1.00.05-protocol1.1/categories_scenes/plain": {
   "aliases": {
    "Action-A": [
     "action-a",
@@ -883,7 +883,7 @@
     "fireworks-b [scene]",
     "scene: fireworks-b"
    ],
-   "Fire\u00a0&\u00a0Blood": [
+   "Fire & Blood": [
     "fire & blood",
     "fire & blood [scene]",
     "scene: fire & blood"
@@ -968,7 +968,7 @@
     "gobi desert [scene]",
     "scene: gobi desert"
    ],
-   "Green\u00a0Reign": [
+   "Green Reign": [
     "green reign",
     "green reign [scene]",
     "scene: green reign"
@@ -1734,7 +1734,7 @@
    "Fire-C",
    "Fireworks-A",
    "Fireworks-B",
-   "Fire\u00a0&\u00a0Blood",
+   "Fire & Blood",
    "Flash [Emotion]",
    "Flash [Zootopia 2]",
    "Flow-A",
@@ -1751,7 +1751,7 @@
    "Ghost-B",
    "Glacier",
    "Gobi Desert",
-   "Green\u00a0Reign",
+   "Green Reign",
    "Halloween Night",
    "Halloween-A",
    "Halloween-B",
@@ -2240,7 +2240,7 @@
     "scene",
     "fireworks-b"
    ],
-   "Fire\u00a0&\u00a0Blood": [
+   "Fire & Blood": [
     "scene",
     "fire & blood"
    ],
@@ -2308,7 +2308,7 @@
     "scene",
     "gobi desert"
    ],
-   "Green\u00a0Reign": [
+   "Green Reign": [
     "scene",
     "green reign"
    ],
@@ -2850,7 +2850,7 @@
    ]
   }
  },
- "pact1-telink-fw1.6.1/categories_scenes/prefix": {
+ "fw1.06.01-hw1.00.05-protocol1.1/categories_scenes/prefix": {
   "aliases": {
    "Action-A": [
     "action-a",
@@ -3292,7 +3292,7 @@
     "fireworks-b [scene]",
     "scene: fireworks-b"
    ],
-   "Fire\u00a0&\u00a0Blood": [
+   "Fire & Blood": [
     "fire & blood",
     "fire & blood [scene]",
     "scene: fire & blood"
@@ -3377,7 +3377,7 @@
     "gobi desert [scene]",
     "scene: gobi desert"
    ],
-   "Green\u00a0Reign": [
+   "Green Reign": [
     "green reign",
     "green reign [scene]",
     "scene: green reign"
@@ -4143,7 +4143,7 @@
    "Fire-C",
    "Fireworks-A",
    "Fireworks-B",
-   "Fire\u00a0&\u00a0Blood",
+   "Fire & Blood",
    "Flash [Emotion]",
    "Flash [Zootopia 2]",
    "Flow-A",
@@ -4160,7 +4160,7 @@
    "Ghost-B",
    "Glacier",
    "Gobi Desert",
-   "Green\u00a0Reign",
+   "Green Reign",
    "Halloween Night",
    "Halloween-A",
    "Halloween-B",
@@ -4649,7 +4649,7 @@
     "scene",
     "fireworks-b"
    ],
-   "Fire\u00a0&\u00a0Blood": [
+   "Fire & Blood": [
     "scene",
     "fire & blood"
    ],
@@ -4717,7 +4717,7 @@
     "scene",
     "gobi desert"
    ],
-   "Green\u00a0Reign": [
+   "Green Reign": [
     "scene",
     "green reign"
    ],
@@ -5259,7 +5259,7 @@
    ]
   }
  },
- "pact1-telink-fw1.6.1/default/plain": {
+ "fw1.06.01-hw1.00.05-protocol1.1/default/plain": {
   "aliases": {
    "Game": [
     "game",
@@ -5288,7 +5288,7 @@
    ]
   }
  },
- "pact1-telink-fw1.6.1/default/prefix": {
+ "fw1.06.01-hw1.00.05-protocol1.1/default/prefix": {
   "aliases": {
    "Game": [
     "game",
@@ -5317,7 +5317,7 @@
    ]
   }
  },
- "pact1-telink-fw1.6.1/families_music_only/plain": {
+ "fw1.06.01-hw1.00.05-protocol1.1/families_music_only/plain": {
   "aliases": {
    "Energetic": [
     "energetic",
@@ -5370,7 +5370,7 @@
    ]
   }
  },
- "pact1-telink-fw1.6.1/families_music_only/prefix": {
+ "fw1.06.01-hw1.00.05-protocol1.1/families_music_only/prefix": {
   "aliases": {
    "Energetic": [
     "energetic",
@@ -5423,17 +5423,17 @@
    ]
   }
  },
- "pact2-frk-fw1.10.4/categories_empty/plain": {
+ "fw1.10.04-hw3.02.01-protocol2.1/categories_empty/plain": {
   "aliases": {},
   "effect_list": [],
   "values": {}
  },
- "pact2-frk-fw1.10.4/categories_empty/prefix": {
+ "fw1.10.04-hw3.02.01-protocol2.1/categories_empty/prefix": {
   "aliases": {},
   "effect_list": [],
   "values": {}
  },
- "pact2-frk-fw1.10.4/categories_scenes/plain": {
+ "fw1.10.04-hw3.02.01-protocol2.1/categories_scenes/plain": {
   "aliases": {
    "Action-A": [
     "action-a",
@@ -5875,7 +5875,7 @@
     "fireworks-b [scene]",
     "scene: fireworks-b"
    ],
-   "Fire\u00a0&\u00a0Blood": [
+   "Fire & Blood": [
     "fire & blood",
     "fire & blood [scene]",
     "scene: fire & blood"
@@ -5960,7 +5960,7 @@
     "gobi desert [scene]",
     "scene: gobi desert"
    ],
-   "Green\u00a0Reign": [
+   "Green Reign": [
     "green reign",
     "green reign [scene]",
     "scene: green reign"
@@ -6726,7 +6726,7 @@
    "Fire-C",
    "Fireworks-A",
    "Fireworks-B",
-   "Fire\u00a0&\u00a0Blood",
+   "Fire & Blood",
    "Flash [Emotion]",
    "Flash [Zootopia 2]",
    "Flow-A",
@@ -6743,7 +6743,7 @@
    "Ghost-B",
    "Glacier",
    "Gobi Desert",
-   "Green\u00a0Reign",
+   "Green Reign",
    "Halloween Night",
    "Halloween-A",
    "Halloween-B",
@@ -7232,7 +7232,7 @@
     "scene",
     "fireworks-b"
    ],
-   "Fire\u00a0&\u00a0Blood": [
+   "Fire & Blood": [
     "scene",
     "fire & blood"
    ],
@@ -7300,7 +7300,7 @@
     "scene",
     "gobi desert"
    ],
-   "Green\u00a0Reign": [
+   "Green Reign": [
     "scene",
     "green reign"
    ],
@@ -7842,7 +7842,7 @@
    ]
   }
  },
- "pact2-frk-fw1.10.4/categories_scenes/prefix": {
+ "fw1.10.04-hw3.02.01-protocol2.1/categories_scenes/prefix": {
   "aliases": {
    "Action-A": [
     "action-a",
@@ -8284,7 +8284,7 @@
     "fireworks-b [scene]",
     "scene: fireworks-b"
    ],
-   "Fire\u00a0&\u00a0Blood": [
+   "Fire & Blood": [
     "fire & blood",
     "fire & blood [scene]",
     "scene: fire & blood"
@@ -8369,7 +8369,7 @@
     "gobi desert [scene]",
     "scene: gobi desert"
    ],
-   "Green\u00a0Reign": [
+   "Green Reign": [
     "green reign",
     "green reign [scene]",
     "scene: green reign"
@@ -9135,7 +9135,7 @@
    "Fire-C",
    "Fireworks-A",
    "Fireworks-B",
-   "Fire\u00a0&\u00a0Blood",
+   "Fire & Blood",
    "Flash [Emotion]",
    "Flash [Zootopia 2]",
    "Flow-A",
@@ -9152,7 +9152,7 @@
    "Ghost-B",
    "Glacier",
    "Gobi Desert",
-   "Green\u00a0Reign",
+   "Green Reign",
    "Halloween Night",
    "Halloween-A",
    "Halloween-B",
@@ -9641,7 +9641,7 @@
     "scene",
     "fireworks-b"
    ],
-   "Fire\u00a0&\u00a0Blood": [
+   "Fire & Blood": [
     "scene",
     "fire & blood"
    ],
@@ -9709,7 +9709,7 @@
     "scene",
     "gobi desert"
    ],
-   "Green\u00a0Reign": [
+   "Green Reign": [
     "scene",
     "green reign"
    ],
@@ -10251,7 +10251,7 @@
    ]
   }
  },
- "pact2-frk-fw1.10.4/default/plain": {
+ "fw1.10.04-hw3.02.01-protocol2.1/default/plain": {
   "aliases": {
    "Game": [
     "game",
@@ -10280,7 +10280,7 @@
    ]
   }
  },
- "pact2-frk-fw1.10.4/default/prefix": {
+ "fw1.10.04-hw3.02.01-protocol2.1/default/prefix": {
   "aliases": {
    "Game": [
     "game",
@@ -10309,7 +10309,7 @@
    ]
   }
  },
- "pact2-frk-fw1.10.4/families_music_only/plain": {
+ "fw1.10.04-hw3.02.01-protocol2.1/families_music_only/plain": {
   "aliases": {
    "Energetic": [
     "energetic",
@@ -10362,7 +10362,7 @@
    ]
   }
  },
- "pact2-frk-fw1.10.4/families_music_only/prefix": {
+ "fw1.10.04-hw3.02.01-protocol2.1/families_music_only/prefix": {
   "aliases": {
    "Energetic": [
     "energetic",
@@ -10415,17 +10415,17 @@
    ]
   }
  },
- "pact2-fw1.5/categories_empty/plain": {
+ "fw1.05.00-hw3.00.00-protocol2.1/categories_empty/plain": {
   "aliases": {},
   "effect_list": [],
   "values": {}
  },
- "pact2-fw1.5/categories_empty/prefix": {
+ "fw1.05.00-hw3.00.00-protocol2.1/categories_empty/prefix": {
   "aliases": {},
   "effect_list": [],
   "values": {}
  },
- "pact2-fw1.5/categories_scenes/plain": {
+ "fw1.05.00-hw3.00.00-protocol2.1/categories_scenes/plain": {
   "aliases": {
    "Breathe": [
     "breathe",
@@ -10554,7 +10554,7 @@
    ]
   }
  },
- "pact2-fw1.5/categories_scenes/prefix": {
+ "fw1.05.00-hw3.00.00-protocol2.1/categories_scenes/prefix": {
   "aliases": {
    "Breathe": [
     "breathe",
@@ -10683,7 +10683,7 @@
    ]
   }
  },
- "pact2-fw1.5/default/plain": {
+ "fw1.05.00-hw3.00.00-protocol2.1/default/plain": {
   "aliases": {
    "Game": [
     "game",
@@ -10712,7 +10712,7 @@
    ]
   }
  },
- "pact2-fw1.5/default/prefix": {
+ "fw1.05.00-hw3.00.00-protocol2.1/default/prefix": {
   "aliases": {
    "Game": [
     "game",
@@ -10741,7 +10741,7 @@
    ]
   }
  },
- "pact2-fw1.5/families_music_only/plain": {
+ "fw1.05.00-hw3.00.00-protocol2.1/families_music_only/plain": {
   "aliases": {
    "Energetic": [
     "energetic",
@@ -10794,7 +10794,7 @@
    ]
   }
  },
- "pact2-fw1.5/families_music_only/prefix": {
+ "fw1.05.00-hw3.00.00-protocol2.1/families_music_only/prefix": {
   "aliases": {
    "Energetic": [
     "energetic",

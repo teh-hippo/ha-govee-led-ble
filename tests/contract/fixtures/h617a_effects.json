@@ -1,15 +1,15 @@
 {
- "modern/categories_empty/plain": {
+ "fw1.06.10-hw1.00.05/categories_empty/plain": {
   "aliases": {},
   "effect_list": [],
   "values": {}
  },
- "modern/categories_empty/prefix": {
+ "fw1.06.10-hw1.00.05/categories_empty/prefix": {
   "aliases": {},
   "effect_list": [],
   "values": {}
  },
- "modern/categories_scenes/plain": {
+ "fw1.06.10-hw1.00.05/categories_scenes/plain": {
   "aliases": {
    "Afternoon": [
     "afternoon",
@@ -848,7 +848,7 @@
    ]
   }
  },
- "modern/categories_scenes/prefix": {
+ "fw1.06.10-hw1.00.05/categories_scenes/prefix": {
   "aliases": {
    "Afternoon": [
     "afternoon",
@@ -1687,7 +1687,7 @@
    ]
   }
  },
- "modern/default/plain": {
+ "fw1.06.10-hw1.00.05/default/plain": {
   "aliases": {
    "Afternoon": [
     "afternoon",
@@ -2647,7 +2647,7 @@
    ]
   }
  },
- "modern/default/prefix": {
+ "fw1.06.10-hw1.00.05/default/prefix": {
   "aliases": {
    "Reactive: Bloom": [
     "bloom",
@@ -3607,7 +3607,7 @@
    ]
   }
  },
- "modern/families_music_only/plain": {
+ "fw1.06.10-hw1.00.05/families_music_only/plain": {
   "aliases": {
    "Bloom": [
     "bloom",
@@ -3737,7 +3737,7 @@
    ]
   }
  },
- "modern/families_music_only/prefix": {
+ "fw1.06.10-hw1.00.05/families_music_only/prefix": {
   "aliases": {
    "Bloom": [
     "bloom",
@@ -3867,17 +3867,17 @@
    ]
   }
  },
- "pending/categories_empty/plain": {
+ "fw1.05.00-hw1.00.05/categories_empty/plain": {
   "aliases": {},
   "effect_list": [],
   "values": {}
  },
- "pending/categories_empty/prefix": {
+ "fw1.05.00-hw1.00.05/categories_empty/prefix": {
   "aliases": {},
   "effect_list": [],
   "values": {}
  },
- "pending/categories_scenes/plain": {
+ "fw1.05.00-hw1.00.05/categories_scenes/plain": {
   "aliases": {
    "Afternoon": [
     "afternoon",
@@ -4656,7 +4656,7 @@
    ]
   }
  },
- "pending/categories_scenes/prefix": {
+ "fw1.05.00-hw1.00.05/categories_scenes/prefix": {
   "aliases": {
    "Afternoon": [
     "afternoon",
@@ -5435,7 +5435,7 @@
    ]
   }
  },
- "pending/default/plain": {
+ "fw1.05.00-hw1.00.05/default/plain": {
   "aliases": {
    "Afternoon": [
     "afternoon",
@@ -6335,7 +6335,7 @@
    ]
   }
  },
- "pending/default/prefix": {
+ "fw1.05.00-hw1.00.05/default/prefix": {
   "aliases": {
    "Reactive: Bloom": [
     "bloom",
@@ -7235,7 +7235,7 @@
    ]
   }
  },
- "pending/families_music_only/plain": {
+ "fw1.05.00-hw1.00.05/families_music_only/plain": {
   "aliases": {
    "Bloom": [
     "bloom",
@@ -7365,7 +7365,7 @@
    ]
   }
  },
- "pending/families_music_only/prefix": {
+ "fw1.05.00-hw1.00.05/families_music_only/prefix": {
   "aliases": {
    "Bloom": [
     "bloom",

@@ -23,8 +23,8 @@ Remove an entry when it is fixed; do not mark it done.
 
 ## Models
 
-- **The golden fixtures use the opaque labels** `modern` and `pending` (`tests/contract/fixtures`,
-  `tools/rebuild_baseline/baseline.json` "revisions"); the tests map each label to an identity.
+- **The byte baseline keeps its recorded labels** (`tools/rebuild_baseline/baseline.json` "revisions": `legacy`,
+  `modern`, `pact…`); `tests/models/test_baseline.py` maps each to an identity from its recorded context.
 - **The older H617A scene conversion is in shared code behind a flag** (`if geometry.v0` in
   `protocol/writers/effect_bodies.py`). Formats should be named inputs; conversions should be named after the format.
 - **H618A read-back layouts are unqualified**, except four per page on 3/1 with hardware 3.08.01, which was

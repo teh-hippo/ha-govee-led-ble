@@ -112,11 +112,10 @@ async def test_panel_device_fields_and_scene_list_match_the_previous_release(has
     legacy = models[LEGACY_CATALOGUE_SKU]  # the panel refuses a top level that is not this model's catalogue
     assert {key: catalogue["result"]["catalogue"][key] for key in legacy} == legacy
     scenes = await _ws(hass, client, "scene/catalogue/list", config_entry_id=entry.entry_id)
-    # Golden keys: "modern" is the fake lamp's identity, "pending" scene format 0.
-    assert scenes["result"]["catalogue"] == GOLDEN["scenes"]["modern"]
+    assert scenes["result"]["catalogue"] == GOLDEN["scenes"]["fw1.06.10-hw1.00.05"]
     with patch.object(type(entry.runtime_data), "resolved", apply_rules(MODEL, "1.05.00", "1.00.05")):
         scenes = await _ws(hass, client, "scene/catalogue/list", config_entry_id=entry.entry_id)
-    assert scenes["result"]["catalogue"] == GOLDEN["scenes"]["pending"]
+    assert scenes["result"]["catalogue"] == GOLDEN["scenes"]["fw1.05.00-hw1.00.05"]
 
 
 async def test_library_round_trip_and_permissions(hass, setup_entry, hass_ws_client, hass_admin_user) -> None:

@@ -34,6 +34,7 @@ from tests.contract.test_effect_names import golden, identity, matches_golden
 from tests.fake_lamp import ADDRESS, SEGMENTS, WHITE, Domain
 
 GOLDEN = golden("H617A")
+NEWER, OLDER = "fw1.06.10-hw1.00.05", "fw1.05.00-hw1.00.05"  # scene formats 1 and 0
 SAVED = json.loads((Path(__file__).parent / "fixtures" / "h617a_saved_effects.json").read_text(encoding="utf-8"))
 SAVED_OPTIONS = {"default": None, "categories_scenes": frozenset({"scenes"}), "categories_scenes_always": None}
 ENTITY = "light.govee_h617a"
@@ -48,7 +49,7 @@ def test_saved_effect_names_match_the_previous_release(key: str) -> None:
     items = [replace(Item.new(raw["name"], raw["content"]), id=raw["id"]) for raw in SAVED["library"]]
     saved = saved_effects(items, SAVED_OPTIONS[options])
     matches_golden(
-        entries(identity("H617A", "modern"), native, prefix=style == "prefix", saved=saved),
+        entries(identity("H617A", NEWER), native, prefix=style == "prefix", saved=saved),
         SAVED["effects"][key],
     )
 
@@ -120,7 +121,7 @@ async def test_legacy_families_still_filter_names_until_categories_are_saved(has
     await setup_entry(options={"effect_families": ["music"]})
 
     effects = hass.states.get(ENTITY).attributes["effect_list"]
-    assert effects == GOLDEN["modern/families_music_only/plain"]["effect_list"]
+    assert effects == GOLDEN[f"{NEWER}/families_music_only/plain"]["effect_list"]
 
 
 @pytest.mark.parametrize("prefix", [False, True], ids=["plain", "prefix"])
@@ -128,14 +129,14 @@ async def test_light_offers_the_golden_effect_list(hass, setup_entry, prefix) ->
     await setup_entry(options={"prefix_effect_names": prefix})
 
     style = "prefix" if prefix else "plain"
-    assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN[f"modern/default/{style}"]["effect_list"]
+    assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN[f"{NEWER}/default/{style}"]["effect_list"]
 
 
 async def test_effect_list_follows_identity(hass, setup_entry, lamp) -> None:
     lamp.versions[Domain.firmware] = b"1.05.00"  # firmware below scene format 1 lists only format 0 scenes
     await setup_entry()
 
-    assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN["pending/default/plain"]["effect_list"]
+    assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN[f"{OLDER}/default/plain"]["effect_list"]
 
 
 async def test_setup_waits_for_identity(hass, setup_entry, lamp) -> None:
@@ -160,7 +161,7 @@ async def test_diagnostics_explain_an_entry_still_setting_up(hass, hass_client, 
 
 async def test_a_firmware_change_sets_the_lamp_up_again(hass, setup_entry, lamp) -> None:
     entry = await setup_entry()
-    assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN["modern/default/plain"]["effect_list"]
+    assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN[f"{NEWER}/default/plain"]["effect_list"]
 
     lamp.versions[Domain.firmware] = b"1.05.00"  # an update reboots the lamp, which ends the link
     lamp.clients[-1].lost(lamp.clients[-1])
@@ -168,7 +169,7 @@ async def test_a_firmware_change_sets_the_lamp_up_again(hass, setup_entry, lamp)
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN["pending/default/plain"]["effect_list"]
+    assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN[f"{OLDER}/default/plain"]["effect_list"]
 
 
 async def test_a_lost_link_keeps_the_effect_list(hass, setup_entry, lamp) -> None:

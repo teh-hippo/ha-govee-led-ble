@@ -14,7 +14,6 @@ import pytest
 from custom_components.ha_govee_led_ble.effect_names import entries, native_categories, normalise, resolve
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Model, ProtocolId, apply_rules
-from tests.models.test_baseline import WIFI
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OPTIONS = {
@@ -23,19 +22,22 @@ OPTIONS = {
     "categories_scenes": {"effect_categories": ["scenes"]},
     "categories_empty": {"effect_categories": []},
 }
-# Each golden key names the identity (firmware, hardware, protocol ID) it holds names for.
-IDENTITIES: dict[str, dict[str, tuple[str, str, ProtocolId | None]]] = {
-    "H617A": {"modern": ("1.06.10", "1.00.05", None), "pending": ("1.05.00", "1.00.05", None)},
+# Each golden key names the identity it holds names for: firmware, hardware, protocol ID and Wi-Fi versions.
+IDENTITIES: dict[str, dict[str, tuple[str, str, ProtocolId | None, tuple[str, str] | None]]] = {
+    "H617A": {
+        "fw1.06.10-hw1.00.05": ("1.06.10", "1.00.05", None, None),
+        "fw1.05.00-hw1.00.05": ("1.05.00", "1.00.05", None, None),
+    },
     "H618A": {
-        "modern": ("1.06.00", "1.00.02", (2, 1)),
-        "legacy": ("1.05.00", "1.00.01", None),
-        "pact3-hw3": ("1.05.00", "3.00.00", (3, 1)),
+        "fw1.06.00-hw1.00.02-protocol2.1": ("1.06.00", "1.00.02", (2, 1), None),
+        "fw1.05.00-hw1.00.01-no-protocol-id": ("1.05.00", "1.00.01", None, None),
+        "fw1.05.00-hw3.00.00-protocol3.1": ("1.05.00", "3.00.00", (3, 1), None),
     },
     "H6199": {
-        "pact2-frk-fw1.10.4": ("1.10.04", "3.02.01", (2, 1)),
-        "pact2-fw1.5": ("1.05.00", "3.00.00", (2, 1)),
-        "pact1-telink-fw1.6.0": ("1.06.00", "1.00.05", (1, 1)),
-        "pact1-telink-fw1.6.1": ("1.06.01", "1.00.05", (1, 1)),
+        "fw1.10.04-hw3.02.01-protocol2.1": ("1.10.04", "3.02.01", (2, 1), ("1.00.33", "1.03.00")),
+        "fw1.05.00-hw3.00.00-protocol2.1": ("1.05.00", "3.00.00", (2, 1), None),
+        "fw1.06.00-hw1.00.05-protocol1.1": ("1.06.00", "1.00.05", (1, 1), None),
+        "fw1.06.01-hw1.00.05-protocol1.1": ("1.06.01", "1.00.05", (1, 1), None),
     },
 }
 
@@ -45,8 +47,11 @@ def golden(sku: str) -> dict[str, Any]:
 
 
 def identity(sku: str, label: str) -> Model:
-    wifi_firmware, wifi_hardware = WIFI.get((sku, label), (None, None))
-    return apply_rules(MODELS[sku], *IDENTITIES[sku][label], wifi_firmware=wifi_firmware, wifi_hardware=wifi_hardware)
+    firmware, hardware, protocol_id, wifi = IDENTITIES[sku][label]
+    wifi_firmware, wifi_hardware = wifi or (None, None)
+    return apply_rules(
+        MODELS[sku], firmware, hardware, protocol_id, wifi_firmware=wifi_firmware, wifi_hardware=wifi_hardware
+    )
 
 
 def matches_golden(projected: tuple[Any, ...], expected: dict[str, Any]) -> None:
