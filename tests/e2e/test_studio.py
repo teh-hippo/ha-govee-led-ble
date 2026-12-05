@@ -102,7 +102,6 @@ async def test_apply_is_not_confirmed_without_an_activation_reply(hass, setup_en
     assert lamp.mode == bytes.fromhex("0a1800")
 
 
-
 async def test_a_diy_consent_for_another_light_is_refused(hass, setup_entry, lamp, hass_ws_client) -> None:
     entry = await setup_entry()
     client = await hass_ws_client(hass)
@@ -123,6 +122,7 @@ async def test_a_diy_consent_for_another_light_is_refused(hass, setup_entry, lam
 
     assert result["error"]["code"] == "unsupported_model"
     assert not [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+
 
 async def live(client: Any, entry: Any, sequence: int, content: dict[str, Any]) -> Any:
     return await ws(
