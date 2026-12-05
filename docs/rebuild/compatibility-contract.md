@@ -1,7 +1,7 @@
 # 8.0 rebuild compatibility contract
 
 Captured from `master` @ `7c8d2f9e` (manifest `8.0.0-rc.77`) before the backend rebuild.
-Goal: an existing install upgrades to the rebuilt backend with **no user migration**: same config entries, entity registry rows, entity IDs, automations, services, saved Studio content and DreamView handover state.
+Goal: an existing install upgrades to the rebuilt backend with **no user migration**: same config entries, entity registry rows, entity IDs, automations, services and saved Studio content. DreamView handover is dropped (§5).
 
 Paths are relative to `custom_components/ha_govee_led_ble/` unless prefixed.
 **Keep** = must stay byte/semantically identical. **Free** = may change, provided the condition in the note holds.
@@ -163,9 +163,9 @@ All target `entity: {integration: ha_govee_led_ble, domain: light}`, except the 
 | `set_segment_color_temp` | `segments` req; `color_temp_kelvin` req positive int (str or int, not bool) | none | `:97-100,135` |
 | `set_segment_brightness` | `segments` req; `brightness` 0–100, default 100 (was required; omitting it is now accepted) | none | `:93-96,136-140` |
 | `apply_custom_effect` (only when the effect backend loaded) | exactly one of `effect` (str) or `effect_id` (str UUID); opt `diy_code` 0–65535, `diy_destination` 0–65535, `overwrite_confirmed` (must be `True`) | **OPTIONAL**: `{entity_id: DeploymentRecord.to_public_dict()}`, keys `operation_id, config_entry_id, diy_code, content_kind, target_mode, target_effect, phase, updated_at, item_id, item_version, source_kind, selector_label, source_origin_kind, source_origin_id, source_content_hash, error_code, progress_current, progress_total, verification_confidence, evidence_codes` | `effect_services.py:14-52`, `light.py:1629-1720`, `effect_deployments.py:1042-1064` |
-| `replace_dreamview_group` | `members` req list(1..255) of `{cmd_ver: 0..255, address\|name, is_rgbic: bool, zones: [0..255](1..255)}` or `{cmd_ver, address\|name, mark: 0..255, area_num: 0..255}` | none | `dreamview_services.py:45-77` |
-| `delete_dreamview_group` | none | none | `:78` |
-| `read_dreamview_group` | none | **ONLY**: `{entity_id: {authored, authored_source:"local_request", membership_confirmed:false, membership_readback:"unavailable", last_write, observed{…, sample{sample_first,sample_second,unknown}}, missing_reads[], unsupported_reads[], unavailable_reads[], slot_identities:"unknown", …}}` | `dreamview_services.py:79`, `coordinator_dreamview.py:634-720` |
+| `replace_dreamview_group` | `members` req list(1..255) of `{cmd_ver: 0..255, address\|name, is_rgbic: bool, zones: [0..255](1..255)}` or `{cmd_ver, address\|name, mark: 0..255, area_num: 0..255}` | none | `dreamview_services.py:45-77` (**dropped**: groups are made in the reference, see §5) |
+| `delete_dreamview_group` | none | none | `:78` (**dropped**: groups are made in the reference, see §5) |
+| `read_dreamview_group` | none | **ONLY**: `{entity_id: {authored, authored_source:"local_request", membership_confirmed:false, membership_readback:"unavailable", last_write, observed{…, sample{sample_first,sample_second,unknown}}, missing_reads[], unsupported_reads[], unavailable_reads[], slot_identities:"unknown", …}}` | `dreamview_services.py:79`, `coordinator_dreamview.py:634-720` (**dropped**: groups are made in the reference, see §5) |
 | `set_dreamview_switch` | `enabled` strict bool | none | `:80` |
 | `set_dreamview_member_brightness` | `index` 0..255, `level` 0..100 | none | `:81-84` |
 | `set_dreamview_same_brightness` | `enabled` | none | `:85` |
@@ -198,8 +198,8 @@ Load order and fail-open behaviour: `EffectBackend.async_create` (`effect_backen
 | `active_effect_workspaces` | **1.0** | `{"devices": {<entry_id>: {config_entry_id, model, selector_label, content, content_hash, origin{kind,source_id}, observable_signature, updated_at, generation, confidence}}}` | key == `config_entry_id` | ≤1.0 | `effect_active_workspace.py:47-49,95-110,238-279` |
 | `effect_migration_backup` | 1.0 | `{"documents": {<store key>: <raw file text> \| null}}` | n/a | if present at boot: **rolls back** all listed stores, then retries | `effect_migration.py:40-131` |
 | `effect_drafts` (legacy) | any | legacy drafts | n/a | its presence forces migration; deleted on commit | `effect_migration.py:44,103-108,132-142` |
-| `dreamview.claims` | 1 | `{"claims": {<member_entry_id>: {centre_entry_id, disabled_by_dreamview: bool, prior_disabled_by: str\|null, releasing?: true, rollback_claim?: {…}}}}` | member entry id | none | `coordinator_dreamview.py:92-129,463-470` |
-| `dreamview.<centre_entry_id>` | 1 | `{"operation": "replace"\|"delete", "members": [{cmd_ver, address\|name, is_rgbic+zones \| mark+area_num}], "previous"?: {…}, "accepted"?: false}` | per centre entry | none | `coordinator_dreamview.py:342,363-365,427-458,543`, `dreamview.py:93-103` |
+| `dreamview.claims` | 1 | `{"claims": {<member_entry_id>: {centre_entry_id, disabled_by_dreamview: bool, prior_disabled_by: str\|null, releasing?: true, rollback_claim?: {…}}}}` | member entry id | none | `coordinator_dreamview.py:92-129,463-470` (**dropped**: never read, see §5) |
+| `dreamview.<centre_entry_id>` | 1 | `{"operation": "replace"\|"delete", "members": [{cmd_ver, address\|name, is_rgbic+zones \| mark+area_num}], "previous"?: {…}, "accepted"?: false}` | per centre entry | none | `coordinator_dreamview.py:342,363-365,427-458,543`, `dreamview.py:93-103` (**dropped**: never read, see §5) |
 
 **LibraryItem** (`effect_domain.py:817-900`): `{schema_version: 2, id: uuid, version: int≥1, updated_at: iso, name, content: {kind, …}, content_hash, origin: {kind: authored|imported|catalogue_template|migrated, source_id}, extensions: {}, target_hint?: {model, segment_count}}`.
 Content `kind` values (`effect_domain.py:1004-1183`, `effect_content_ids.py`): `static_rgb`, `h617a_painted`, `h617a_single`, `h617a_multi`, `palette_diy`, `h6179_single_diy`, `h6179_mixed_diy`, `music_profile`, `video_profile`, `native_effect`, `workshop`, `workshop_rgb`, `workshop_rgbic_v2`, `shared_scene_rgb`, `shared_scene_rgbic_v1`, `advanced`, `scene_builtin`, `scene_palette`, `scene_layered`, plus pass-through of unknown kinds (`:1183`).
@@ -222,6 +222,13 @@ Test idea: `tests/fixtures/compat/storage/*.json` contains one real file per key
 ---
 
 ## 5. DreamView and writes into other entries or HA internals
+
+**Decision (8.0): DreamView member handover is dropped.** Groups are made in the reference and stored on the
+lamp; the rebuild controls only the lamp that holds the group. Users remove member lamps from Home Assistant
+themselves: a lamp takes one connection, so a member Home Assistant holds is left out of DreamView and nothing
+breaks. The member disable, setup guard, restoration and private-API rows below, and the two DreamView stores
+in §4, are not carried. A member that `rc.77` disabled stays disabled, which is what the user is asked to do
+anyway; re-enabling it is theirs.
 
 | Write | Detail | Source | Contract |
 | --- | --- | --- | --- |
@@ -331,7 +338,7 @@ Test: `tests/test_editor_panel.py`: assert `hass.data["frontend_panels"]["ha-gov
 1. **Entity unique_ids.** These include the switch suffix swap (`local_sound_playback`→`_local_sound_enabled`, `local_sound_enabled`→`_local_sound_mode`), number ids derived from translation keys, `_configured_strings` for the `configured_bulbs` select, and the lower-case colonless address. Any drift creates `_2` entities and breaks automations.
 2. **Effect names.** The `effect_list` labels and aliases come from catalogue JSON plus collision and prefix rules, legacy scene and music aliases, and reserved names. Automations depend on exact strings.
 3. **Storage version matrix.** Seven effect stores across 1.x/2.x, the migration-backup rollback, `EFFECT_SCHEMA_VERSION=2`, UUID and entry-id keying, and DreamView claims. Writing a newer version also blocks rollback to `rc.77`.
-4. **DreamView claims.** Disabled member entries must be restored by the rebuilt code from `rc.77`-written claims (`releasing`, `rollback_claim`). The current code also touches private `hass.config_entries._store`.
+4. **DreamView claims.** Dropped (§5): members `rc.77` disabled stay disabled, and nothing touches private `hass.config_entries._store`.
 5. **Config-entry semantics.** `VERSION=8`, the legacy option precedence (`effect_families`), model inference from the title, H6102 identity keys, and the advertised-model auto-migration that also rewrites registries.
 6. **Restore-state.** The attribute and extra-data shapes must still restore brightness, colour and segments on the first boot after upgrade.
 7. **Panel path and deep-link** `ha-govee-led-ble/editor/<entry_id>` (bookmarks and device page link), plus the legacy-suffix cleanup deny-list.

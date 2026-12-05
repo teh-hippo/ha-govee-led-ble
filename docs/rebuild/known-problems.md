@@ -37,9 +37,10 @@ Remove an entry when it is fixed; do not mark it done.
 - **Scenes that share a selector are told apart only by what was asked.** On the early language every uploaded scene
   of a type runs through one selector, so the mode reply cannot say which. The light shows the scene it last asked
   for; after a restart, or when the lamp was changed elsewhere, it shows no effect and the scene code.
-- **DreamView has no group building, storage or member handover** (contract §3, §4 and §5). Its settings,
-  switch and member connections are read and written; clearing and deleting a group are not built, because groups
-  are made in the reference and cannot be rebuilt here: a member needs a command version only its cloud supplies.
+- **DreamView leaves groups and members to the user** (a decision, contract §5). Its settings, switch and member
+  connections are read and written; building, clearing and deleting a group are not, because groups are made in
+  the reference and cannot be rebuilt here: a member needs a command version only its cloud supplies. Users
+  remove member lamps from Home Assistant.
   Tested on one H6199 (firmware 1.10.04, hardware 3.02.01) with one H617A member. A member's slot reads 0 when
   disconnected by command, 1 when wanted but not connected, 2 while driven. A lamp takes one connection, so whoever
   connects first keeps the member: Home Assistant holding it leaves DreamView running without it, and the H6199

@@ -175,7 +175,7 @@
     },
     "set_dreamview_switch": {
       "name": "Set DreamView switch",
-      "description": "Switch the lamp's DreamView group on or off. The group is the one stored on the lamp.",
+      "description": "Switch the lamp's DreamView group on or off. The group is the one stored on the lamp. Remove its member lamps from Home Assistant: a lamp takes one connection, and a member Home Assistant holds is left out.",
       "fields": {
         "enabled": {
           "name": "Enabled",
