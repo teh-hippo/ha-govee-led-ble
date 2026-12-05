@@ -218,13 +218,16 @@ async def test_two_protocol_ids_at_once_keep_setup_waiting(hass, setup_entry, la
     assert "10/1 and 11/1 at once" in str(entry.reason)
 
 
-async def test_an_unlisted_protocol_id_works_and_is_labelled_experimental(hass, setup_entry, lamp) -> None:
+async def test_an_unlisted_protocol_id_works_and_is_labelled_experimental(hass, hass_client, setup_entry, lamp) -> None:
     await _advertise(hass, {0x8803: bytes.fromhex("ec000b01")})
     entry = await setup_entry()
 
     assert entry.state is ConfigEntryState.LOADED
     device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
     assert device is not None and device.model == "H617A (Experimental)"
+    coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
+    assert (coordinator["experimental"], coordinator["missing"]) == (True, [])
+    assert coordinator["rule_outcomes"].keys() == {"scenes"}  # the outcome of H617A's one rule
 
 
 async def test_a_conflict_after_setup_leaves_the_loaded_light_working(hass, setup_entry, hass_ws_client, lamp) -> None:

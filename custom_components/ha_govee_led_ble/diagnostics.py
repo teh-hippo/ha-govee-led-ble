@@ -1,4 +1,4 @@
-"""Diagnostics: the entry plus the device's identity and per-field state, with the address redacted."""
+"""Diagnostics: the entry plus the device's identity, what its rules gave and per-field state, address redacted."""
 
 from typing import Any
 
@@ -24,6 +24,11 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
     if coordinator is None:
         return async_redact_data({"entry": summary, "coordinator": None}, REDACT_KEYS)
     device = coordinator.device
+    try:
+        resolved = device.identity.resolved
+        rules = {key: repr(getattr(resolved, key)) for rule in coordinator.model.rules for key in rule.otherwise}
+    except ValueError as err:  # identity still unknown, or two protocol IDs at once
+        rules = {"unresolved": str(err)}
     fields = {
         str(key): {
             "observed": item.observed,
@@ -43,6 +48,9 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
                 "hardware": device.identity.hardware,
                 "wifi_firmware": device.identity.wifi_firmware,
                 "wifi_hardware": device.identity.wifi_hardware,
+                "missing": device.identity.missing,
+                "experimental": coordinator.experimental,
+                "rule_outcomes": rules,
                 "connected": device.link.connected,
                 "hold": device.link.hold,
                 "available": coordinator.available,

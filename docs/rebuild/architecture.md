@@ -155,7 +155,8 @@ families. One shared helper (`models/versions.py`) parses versions and derives c
 does its own number handling.
 
 This replaces master's 31 revision-policy modules, the `-legacy`/`-pact3` grammar suffixes,
-`PACT_WIRE_ROUTE_MODELS` and most of `protocol_transforms.py`. Pacing is a setting like any other, so a rule can vary it.
+`PACT_WIRE_ROUTE_MODELS` and most of `protocol_transforms.py`. Pacing is the one setting no rule varies: identity
+is read with it, before any rule can apply.
 
 **No catch-alls.** A rule's "otherwise" is a written outcome for one setting, never a fallback for unknown lamps:
 unknown lamps never get this far, because step 2 stops them.
@@ -191,7 +192,6 @@ code.
 | `runtime/identity.py`, `coordinator.py` | A protocol ID query, where a model declares one, refused when it disagrees with the advertisement. Readiness also waits for every declared status value |
 | `protocol/blocks/advertisement.ksy` | Exposes the encryption flag (bit 6 of the first byte) |
 | `protocol/writers/effect_bodies.py` | A named conversion the model's rule switches on, replacing `if geometry.v0` |
-| `diagnostics.py` | Adds whether the device is supported and every rule outcome |
 | `config_flow.py`, `studio/__init__.py` | For an unlisted protocol ID, the setup step and Studio banner link to a new report pre-filled with model, protocol ID, firmware and hardware (decided 2026-12-04; no YAML override). The device label and Studio's support quality already follow the device |
 | `tools/rebuild_baseline/`, `tests/models/test_baseline.py` | H617A contexts on 10/1 (the baseline recorded none), plus cases proving that an unsupported, missing or conflicting protocol ID sends nothing |
 
