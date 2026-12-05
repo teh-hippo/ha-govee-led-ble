@@ -66,6 +66,7 @@ def _addr(entry: ConfigEntry) -> str:
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    await hass.async_add_executor_job(_load_model_files)
     async_register_services(hass)
     loaded = await async_setup_studio(hass)
     if loaded is not None:
@@ -117,7 +118,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
         sku = advertised
     ir.async_delete_issue(hass, DOMAIN, issue_id)
 
-    await hass.async_add_executor_job(_load_model_files, MODELS[sku])
     coordinator = GoveeCoordinator(hass, entry, MODELS[sku])
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
@@ -128,13 +128,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
     return True
 
 
-def _load_model_files(model: Model) -> None:
-    """Import and read the model's files here, off the event loop; later uses hit the caches."""
-    schema_root(model.schema)
-    studio(model.folder)
-    for outcome in outcomes(model):
-        if outcome.scenes is not None:
-            scenes(outcome.scenes.catalogue)
+def _load_model_files() -> None:
+    """Import and read every model's files here, off the event loop: Studio lists every model, and an entry may
+    switch model or never load, so later uses on the loop only ever hit the caches."""
+    for model in MODELS.values():
+        schema_root(model.schema)
+        studio(model.folder)
+        for outcome in outcomes(model):
+            if outcome.scenes is not None:
+                scenes(outcome.scenes.catalogue)
 
 
 def _link_studio(hass: HomeAssistant, entry: ConfigEntry) -> None:

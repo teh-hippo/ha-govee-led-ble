@@ -1,12 +1,15 @@
 """Effect Studio through the fake H617A: Apply, apply_custom_effect, Live and its cancellation."""
 
+import asyncio
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 from homeassistant.util.dt import utcnow
 from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.models import catalogue
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.studio import LIVE_IDLE_SECONDS
 from tests.fake_lamp import SEGMENTS, WHITE, Domain
@@ -166,3 +169,31 @@ async def test_an_abandoned_live_session_restores_the_light(hass, setup_entry, l
     await hass.async_block_till_done()
     assert lamp.mode is None
     assert lamp.segments == [(100, (0, 255, 0))] * SEGMENTS
+
+
+def _on_event_loop() -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
+async def test_no_model_file_is_read_on_the_event_loop(hass, setup_entry, hass_ws_client, monkeypatch) -> None:
+    for loader in (catalogue.raw_catalogue, catalogue.scenes, catalogue.studio):
+        loader.cache_clear()
+    on_loop: list[str] = []
+    read_text = Path.read_text
+
+    def read(path: Path, *args: Any, **kwargs: Any) -> str:
+        if path.is_relative_to(catalogue.MODELS_DIR) and _on_event_loop():
+            on_loop.append(f"{path.parent.name}/{path.name}")
+        return read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read)
+    entry = await setup_entry()
+    client = await hass_ws_client(hass)
+    for command in ({"type": "custom/catalogue"}, {"type": "scene/catalogue/list", "config_entry_id": entry.entry_id}):
+        assert (await ws(client, command.pop("type"), **command))["success"]  # every model's files, and this lamp's
+
+    assert on_loop == []
