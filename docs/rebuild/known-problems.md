@@ -77,10 +77,6 @@ Remove an entry when it is fixed; do not mark it done.
   every identity-dependent rule (firmware, hardware, chip, protocol ID) and the evidence for each. An unlisted
   protocol ID in the field is a miss to fix, not a normal case.
 
-## Layers
-
-- **Layer rules are not enforced**; import-linter is planned.
-
 ## Docs and tooling
 
 - **README.md is out of date.** It must be rewritten before merge.

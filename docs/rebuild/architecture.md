@@ -28,7 +28,7 @@ Inputs: [compatibility contract](compatibility-contract.md), [issue acceptance c
 
 ## 2. Layers
 
-Imports only point downward. Nothing enforces this yet; an import-linter check is planned.
+Imports only point downward; `tests/test_layers.py` enforces it.
 
 | Layer | Package | Owns | Must not know |
 |---|---|---|---|
