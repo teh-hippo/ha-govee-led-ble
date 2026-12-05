@@ -18,7 +18,8 @@ Remove an entry when it is fixed; do not mark it done.
   separate check (`tests/contract/test_studio.py`) compares against a fixed snapshot.
 - **Version machinery:** four version numbers kept in step by hand (`studio/contracts.py`, `frontend/src/contracts.ts`)
   plus an asset loader and manifest. Goal: one version, the integration's own.
-- **The Studio websocket accepts consent fields and ignores them** (`route`, `authority`).
+- **A DIY destination consent's `authority` is never checked:** the integration grants none, so the panel never
+  builds a consent; one sent anyway must name this light, its model's route and its range.
 
 ## Models
 

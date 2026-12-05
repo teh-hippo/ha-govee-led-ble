@@ -432,18 +432,37 @@ _APPLY = {
 }
 
 
-def _diy_code(msg: dict[str, Any]) -> int | None:
+def _diy_code(entry: ConfigEntry, msg: dict[str, Any]) -> int | None:
+    """The DIY destination asked for; a consent must be for this light, its model's route and its range."""
     consent = msg.get("diy_destination_consent")
     code = msg.get("diy_code")
-    if consent is not None and code is not None and consent["destination"] != code:
+    if consent is None:
+        return code
+    if code is not None and consent["destination"] != code:
         raise EffectError("DIY destination consent conflicts with the requested selector")
-    return consent["destination"] if consent is not None else code
+    model = entry.runtime_data.model
+    catalogue = facts(model)["catalogue"]
+    asked = (consent["config_entry_id"], consent["model"], consent["route"], consent["minimum"], consent["maximum"])
+    granted = (
+        entry.entry_id,
+        model.sku,
+        catalogue.get("diy_destination_route"),
+        catalogue.get("diy_destination_min"),
+        catalogue.get("diy_destination_max"),
+    )
+    if asked != granted:
+        raise EffectError("DIY destination consent is not for this light's destinations")
+    return int(consent["destination"])
 
 
 async def _run_apply(studio: Studio, entry: ConfigEntry, item: Any, kind: str, msg: dict[str, Any]) -> Any:
     try:
         record = await studio.apply(
-            entry, item.content, source(item, kind), diy_code=_diy_code(msg), operation_id=msg.get("operation_id")
+            entry,
+            item.content,
+            source(item, kind),
+            diy_code=_diy_code(entry, msg),
+            operation_id=msg.get("operation_id"),
         )
     except EffectError as err:
         raise CommandError("unsupported_model", str(err)) from err
