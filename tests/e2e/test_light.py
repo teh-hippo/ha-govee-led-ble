@@ -234,6 +234,13 @@ async def test_an_unlisted_protocol_id_works_and_is_labelled_experimental(hass, 
     assert issue.translation_placeholders["protocol_id"] == "11/1"
     assert issue.learn_more_url is not None and "unlisted+protocol+ID+11%2F1" in issue.learn_more_url
 
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000c01")})  # another unlisted ID: the same capabilities
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
+    assert issue is not None and issue.translation_placeholders is not None
+    assert issue.translation_placeholders["protocol_id"] == "12/1"
+
     await hass.config_entries.async_remove(entry.entry_id)
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
 

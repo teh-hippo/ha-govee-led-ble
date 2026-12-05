@@ -118,17 +118,18 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
    response do; how a user's proxy scans is left to HA and the user (decided 2026-12-04, nothing more advanced for
    now); a model whose lamp also answers a protocol ID query declares it, and only then is the query a
    fallback. Firmware, hardware and extra versions are queried on connection, after any encryption handshake.
-2. Check it. The protocol ID must be on the model's list. Two different protocol IDs at once, or a query that
-   disagrees with the advertisement, is a conflict: refuse and log it.
+2. Check it. Two different protocol IDs at once, or a query that disagrees with the advertisement, is a conflict:
+   refuse and log it. A protocol ID the model does not list is not refused: it is handled as above, and a lamp that
+   advertises none gets each rule's "otherwise".
 3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh reads the whole identity,
    and if any of it is missing it raises "not ready", so HA retries setup and shows why. A status reply that goes
-   missing does not hold setup back: the lamp has answered, the next poll reads it again, and the light shows its
-   restored state until then. Identity traffic itself (handshake and identity queries) is always allowed. Identity is not stored
+   missing does not hold setup back: the lamp has answered, and the next poll reads it again. Until then that value
+   is unknown, as anything the lamp has not reported is. Identity traffic itself (handshake and identity queries) is always allowed. Identity is not stored
    across restarts (decided 2026-12-04: wait for HA readiness, never jump the gun).
 4. Identity belongs to the lamp, not the connection (decided 2026-12-04, after hardware showed the cost). A
    disconnect never clears it and commands never wait for it again. Every new connection reads it: a firmware update
-   reboots the lamp, which ends the link. If the new identity changes what the rules give, the entry reloads, as HA
-   does when a device's capabilities change.
+   reboots the lamp, which ends the link. If the new identity changes what the rules give, or the lamp reports a
+   different protocol ID from the one first seen, the entry reloads, as HA does when a device's capabilities change.
 
 Diagnostics and the setup retry message name the missing value and its source. The protocol
 ID is checked again on every connection. An advertisement without a protocol ID (no manufacturer data, broadcast
@@ -159,7 +160,7 @@ This replaces master's 31 revision-policy modules, the `-legacy`/`-pact3` gramma
 is read with it, before any rule can apply.
 
 **No catch-alls.** A rule's "otherwise" is a written outcome for one setting, never a fallback for unknown lamps:
-unknown lamps never get this far, because step 2 stops them.
+a lamp with an unlisted protocol ID is resolved as the model's newest listed one, never through an "otherwise".
 
 **Deliberate deviations are labelled.** Where a real lamp contradicts the reference behaviour, the rule says so and
 points to the evidence. Example: an H618A on protocol 3/1 with hardware 3.08.01 and firmware 1.00.11 gives complete

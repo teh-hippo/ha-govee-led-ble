@@ -16,7 +16,7 @@ from .const import (
     CONNECTION_MODE_HOLD,
 )
 from .effect_names import Entry, categories_from_options, entries, native_categories, saved_effects
-from .models.vocab import Model, outcomes
+from .models.vocab import Model, ProtocolId, outcomes
 from .runtime.device import Device
 from .runtime.identity import ProtocolConflictError
 from .runtime.intents import Intent
@@ -50,6 +50,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self.device.on_change = self.async_update_listeners
         self.device.on_lost = self._lost
         self._resolved: Model | None = None  # what the rules gave at setup; a change reloads the entry
+        self._protocol_id: ProtocolId | None = None  # the first one seen; a change to another reloads the entry too
         self.device.link.hold = entry.options.get(CONF_CONNECTION_MODE) == CONNECTION_MODE_HOLD
         options = entry.options
         self.effect_categories = categories_from_options(model, options)
@@ -84,15 +85,22 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         if missing := identity.missing:
             raise UpdateFailed(f"{self.model.sku} has not reported its {' and '.join(missing)}")
         try:
-            resolved = identity.resolved
+            resolved, protocol_id = identity.resolved, identity.protocol_id
         except ProtocolConflictError as err:
             raise UpdateFailed(f"{self.model.sku}: {err}") from err
+        if self._protocol_id is None:
+            self._protocol_id = protocol_id  # a first advertisement after setup is not a change
         if self._resolved is None:
             self._resolved = resolved
-        elif resolved != self._resolved and self.config_entry is not None:
-            # A firmware update changed what the lamp supports: set it up again, as HA does for new capabilities.
+        elif (resolved, protocol_id) != (self._resolved, self._protocol_id) and self.config_entry is not None:
+            # A firmware update changed what the lamp supports or reports: set it up again, as HA does for new
+            # capabilities, so everything built at setup (entities, repairs) follows.
             _LOGGER.info(
-                "%s: identity changed to %s / %s; reloading", self.address, identity.firmware, identity.hardware
+                "%s: identity changed to %s / %s, protocol ID %s; reloading",
+                self.address,
+                identity.firmware,
+                identity.hardware,
+                protocol_id,
             )
             self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
 
