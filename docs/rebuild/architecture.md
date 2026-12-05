@@ -253,6 +253,46 @@ rework, Studio owns only what HA cannot provide: canvas painting, effect authori
 colour, brightness, scene selection) goes through HA entities and services. Saved data loads as-is; any format change
 uses HA's versioned `Store` migration.
 
+### 6.1 What Studio knows about a lamp (proposed 2026-12-06, final at lock-in)
+
+Studio knows features, never models (maintainer, 2026-12-06). The SKU reaches the panel only as a label. The panel
+has one screen per feature and one editor driven by the description; no panel table, file, editor or test names a
+model.
+
+**Per device, not per model.** The integration describes each light from its model after the rules
+(`coordinator.resolved`), so a feature an identity lacks is never offered. Studio holds no second list of what a model
+can do: today an H6199 is offered advanced effects even where its rules remove layered uploads.
+
+**Two kinds of fact, one owner each.**
+
+| Fact | Owner | Examples |
+|---|---|---|
+| What the lamp can do | The model's mapping (`models/<sku>/__init__.py`), varied by rules | Scenes, music modes and settings, video settings, segment count, light sources and zones, Kelvin range, which custom effect categories it uploads |
+| How to author for it | The model's `studio.json`, in shared vocabulary, varied by the same rules where needed | Effects and their parameters, templates, palette limits, layer fields by name, zone geometry |
+
+`studio.json` repeats nothing the mapping says; today its `profiles`, `custom_effects` and music and video limits do.
+
+**Effects describe their own parameters.** Each effect declares its parameters as data: name, control (slider, choice,
+palette, colour, toggle, segments), range or choices, default, and which layers or zones it applies to. One editor
+renders any effect from that. This replaces the per-model editors and the panel's per-model policy table: a quantity
+choice, a palette minimum per preset, a zone's segment count and template ID prefixes all become parameter facts.
+
+**Layouts are shared shapes:** painted segments, palette DIY, layered (named layer fields, not bit masks), zones (named
+zones, each with its own segments and effects) and light sources (independent sources with their own effects, such as
+a projector's optics). A model picks shapes. A new shape is a shared addition, never a model's.
+
+**The integration validates; the panel asks.** A draft is checked by the `device` command with content, the same
+compile that runs on apply, and the panel shows the reasons it returns. The panel uses the description's ranges only
+to set up its controls.
+
+**Stored content kinds stay.** Saved effects keep their stored `kind` (`h617a_painted`, `h6179_single_diy`, …) as
+storage identifiers: renaming them needs a `Store` migration that an older release cannot read back. The description
+maps each kind to its shape, so the panel never reads meaning into a kind's name. *Open for lock-in: rename them
+through a migration and accept no downgrade.*
+
+**Checked by the generic model test:** every effect in a model's Studio data uses a shared shape and parameters the
+compiler accepts, and every template compiles for every identity that offers it.
+
 ## 7. Tests
 
 | Test | What | Where |
