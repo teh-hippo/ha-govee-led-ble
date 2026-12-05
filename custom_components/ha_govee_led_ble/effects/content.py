@@ -29,6 +29,7 @@ SOURCE_KINDS = frozenset({"authored", "imported", "catalogue_template", "migrate
 PAINTED_KIND = "h617a_painted"
 SINGLE_KIND = "h617a_single"
 MULTI_KIND = "h617a_multi"
+PALETTE_DIY_KIND = "palette_diy"
 GENERIC_DIY_KINDS = frozenset({PAINTED_KIND, SINGLE_KIND, MULTI_KIND})
 LEGACY_PAINTED_SEGMENTS = 15  # first-release painted documents always addressed fifteen segments
 RETIRED_KINDS = frozenset({"special_diy"})

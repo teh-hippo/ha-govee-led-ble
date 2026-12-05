@@ -49,6 +49,30 @@
         },
         {
             "local_name": "H618A_*"
+        },
+        {
+            "local_name": "ihoment_H6199*"
+        },
+        {
+            "local_name": "Govee_H6199*"
+        },
+        {
+            "local_name": "Minger_H6199*"
+        },
+        {
+            "local_name": "GBK_H6199*"
+        },
+        {
+            "local_name": "GVH_H6199*"
+        },
+        {
+            "local_name": "GVH6199*"
+        },
+        {
+            "local_name": "GV6199*"
+        },
+        {
+            "local_name": "H6199_*"
         }
     ],
     "codeowners": [

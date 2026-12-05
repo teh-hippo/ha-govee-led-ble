@@ -31,7 +31,7 @@ WHITE = (255, 255, 255)
 SEGMENTS = MODEL.commands.segments
 Domain = Query.Domain
 HARDWARE_PREFIX = b"\x03"  # standard_status.ksy hardware_version_body
-_MODE_SUBS = {Cmd.MultiSub.scene, Cmd.MultiSub.music, Cmd.MultiSub.diy}
+_MODE_SUBS = {Cmd.MultiSub.scene, Cmd.MultiSub.music, Cmd.MultiSub.diy, Cmd.MultiSub.video}
 _MODE_ECHO = slice(2, 5)  # a mode command's sub-command and code, which the mode reply carries back
 
 

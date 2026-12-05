@@ -6,8 +6,9 @@ from enum import StrEnum
 from itertools import product
 from typing import Any, Literal
 
-from ..protocol.converters import KelvinTable, brightness_percent, segment_mask_lsb
+from ..protocol.converters import PERCENT_MAX, KelvinTable, brightness_percent, segment_mask_lsb
 from ..protocol.writers.effect_bodies import SceneGeometry
+from .catalogue import Scene
 from .versions import Version, parse
 
 
@@ -23,6 +24,7 @@ class Cap(StrEnum):
     MUSIC = "music"
     DIY = "diy"  # uploaded paint or palette DIY bodies, activated by their DIY code
     LAYERED = "layered"  # uploaded authored layers, activated through a scene code
+    VIDEO = "video"  # the lamp follows a screen through its camera
 
 
 class Read(StrEnum):
@@ -81,6 +83,36 @@ class Scenes:
     catalogue: str  # the model folder whose scenes.json this is: normally the model's own
     scene_formats: frozenset[int]  # scene formats the lamp accepts for type-2 catalogue scenes
     geometry: SceneGeometry | None = None
+    # Firmware that takes no scene uploads runs only these built-in scene codes, by their selector alone.
+    selector_codes: frozenset[int] | None = None
+
+    def accepts(self, scene: Scene) -> bool:
+        if self.selector_codes is not None and scene.code not in self.selector_codes:
+            return False
+        return scene.runs_with(self.scene_formats)
+
+
+@dataclass(frozen=True)
+class VideoMode:
+    slug: str
+    source: int  # what the lamp's camera picture is treated as
+
+
+@dataclass(frozen=True)
+class VideoSettings:
+    """What a video mode command carries besides its source."""
+
+    whole_screen: bool = True  # sample the whole picture, not a part of it
+    saturation: int = PERCENT_MAX
+    sound_effects: bool = False
+    softness: int = PERCENT_MAX
+    relative_brightness: int = 0
+
+
+@dataclass(frozen=True)
+class Video:
+    modes: tuple[VideoMode, ...]
+    defaults: VideoSettings = VideoSettings()
 
 
 @dataclass(frozen=True)
@@ -94,6 +126,11 @@ class MusicMode:
 class Music:
     modes: tuple[MusicMode, ...]
     sensitivity_max: int = 99
+    sensitivity_default: int | None = None  # what a mode starts with when none is asked for; None: the maximum
+
+    @property
+    def sensitivity(self) -> int:
+        return self.sensitivity_max if self.sensitivity_default is None else self.sensitivity_default
 
 
 type ProtocolId = tuple[int, int]  # protocol type, protocol code; always compared whole
@@ -119,6 +156,7 @@ class When:
 
     firmware_at_least: str | None = None
     hardware_at_least: str | None = None
+    hardware_below: str | None = None  # with hardware_at_least, one hardware family
     protocol_ids: frozenset[ProtocolId] | None = None  # the protocol ID is one of these
 
     def holds(self, seen: Seen) -> bool:
@@ -135,6 +173,11 @@ class When:
             if value is None:
                 raise IdentityUnknownError(f"{name} version unknown")
             if value < parse(least):  # type: ignore[operator]  # check.py proves every bound parses
+                return False
+        if self.hardware_below is not None:
+            if hardware is None:
+                raise IdentityUnknownError("hardware version unknown")
+            if hardware >= parse(self.hardware_below):  # type: ignore[operator]
                 return False
         return True
 
@@ -167,6 +210,9 @@ class Model:
     rules: tuple[Rule, ...] = ()
     scenes: Scenes | None = None
     music: Music | None = None
+    video: Video | None = None
+    # Effect families (scenes, music, video) an entry lists when its options name none; None: every supported one.
+    default_effect_families: frozenset[str] | None = None
     pacing: Pacing = Pacing()
     experimental: bool = False
     confirmation_issue: int | None = None  # the model's support request, linked from setup and Studio

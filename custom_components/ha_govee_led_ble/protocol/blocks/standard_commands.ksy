@@ -34,6 +34,7 @@ enums:
     0x05: multi
     0xa3: gradual
   multi_sub:
+    0x00: video
     0x04: scene
     0x0a: diy
     0x13: music
@@ -77,6 +78,7 @@ types:
         type:
           switch-on: sub
           cases:
+            'multi_sub::video': selectors::video_selector
             'multi_sub::scene': selectors::scene_activate
             'multi_sub::diy': selectors::diy_selector
             'multi_sub::music': selectors::music_selector

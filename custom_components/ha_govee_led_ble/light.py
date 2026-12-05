@@ -22,11 +22,11 @@ from homeassistant.util.color import brightness_to_value
 from . import GoveeConfigEntry
 from .const import DOMAIN, EFFECT_OFF
 from .coordinator import GoveeCoordinator
-from .effect_names import Entry, normalise, resolve
+from .effect_names import Entry, normalise, resolve, supported_categories
 from .effects.content import EffectError
 from .entity import GoveeEntity
 from .models.catalogue import scenes
-from .models.vocab import Read
+from .models.vocab import Cap, Read
 from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
 from .runtime.intents import Intent
@@ -66,12 +66,16 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     def __init__(self, coordinator: GoveeCoordinator) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = self.addr
-        model = coordinator.model
+        model = coordinator.resolved  # entities are created once setup has the whole identity
         self._segments = range(1, model.commands.segments + 1)
         self._kelvin = model.commands.kelvin
         self._attr_min_color_temp_kelvin = self._kelvin.low
         self._attr_max_color_temp_kelvin = self._kelvin.high
-        self._attr_supported_color_modes = {ColorMode.RGB, ColorMode.COLOR_TEMP}
+        self._dims = Cap.BRIGHTNESS in model.caps
+        self._colours_supported = Cap.RGB in model.caps
+        self._attr_supported_color_modes = (
+            {ColorMode.RGB, ColorMode.COLOR_TEMP} if self._colours_supported else {ColorMode.ONOFF}
+        )
         self._kelvin_hint: int | None = None  # Kelvin intent whose rendering a uniform RGB readback shows
 
     # --- state -------------------------------------------------------------------------------------
@@ -127,10 +131,12 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     @property
     def brightness(self) -> int | None:
         value = self._value("brightness")
-        return round(value * _HA_BRIGHTNESS_MAX / PERCENT_MAX) if isinstance(value, int) else None
+        return round(value * _HA_BRIGHTNESS_MAX / PERCENT_MAX) if self._dims and isinstance(value, int) else None
 
     @property
     def color_mode(self) -> ColorMode:
+        if not self._colours_supported:
+            return ColorMode.ONOFF
         if self._effect_active:  # colour attributes are hidden while an effect runs
             return ColorMode.BRIGHTNESS if self.effect not in (None, EFFECT_OFF) else ColorMode.UNKNOWN
         colours = self._colours()
@@ -158,6 +164,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     @property
     def effect_list(self) -> list[str]:
+        if not supported_categories(self.coordinator.resolved):  # this lamp's identity runs no effects
+            return []
         listed = self.coordinator.effect_entries()
         if not listed and not self.coordinator.effect_categories:
             return []
@@ -180,12 +188,15 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         model = self.coordinator.resolved
         catalogue = scenes(model.scenes.catalogue) if model.scenes is not None else {}
         modes = model.music.modes if model.music is not None else ()
+        videos = model.video.modes if model.video is not None else ()
         for entry in listed:
             if entry.source != mode[0]:
                 continue
             if entry.source == "scene" and catalogue[entry.value].code == mode[1]:
                 return entry.display_label
             if entry.source == "music" and any(m.slug == entry.value and m.code == mode[1] for m in modes):
+                return entry.display_label
+            if entry.source == "video" and any(v.slug == entry.value and v.source == mode[1] for v in videos):
                 return entry.display_label
         return EFFECT_OFF
 
@@ -277,7 +288,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         await self._submit(power, level, colour, *effect)
         if chosen is not None and chosen.source == "saved":  # through Studio's Apply, as apply_custom_effect
             await self.async_apply_custom_effect(effect_id=chosen.value)
-        if colour is not None or (effect and not isinstance(effect[-1], intents.Scene | intents.MusicIntent)):
+        native = intents.Scene | intents.MusicIntent | intents.VideoIntent
+        if colour is not None or (effect and not isinstance(effect[-1], native)):
             await self._read_mode()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
@@ -288,7 +300,12 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             return self._restore_static() if self._effect_active else []
         if entry.source == "saved":
             return []
-        return [intents.Scene(entry.value) if entry.source == "scene" else intents.MusicIntent(entry.value)]
+        match entry.source:
+            case "scene":
+                return [intents.Scene(entry.value)]
+            case "video":
+                return [intents.VideoIntent(entry.value)]
+        return [intents.MusicIntent(entry.value)]
 
     def _effect_entry(self, name: str) -> Entry | None:
         """The named effect; None is off."""

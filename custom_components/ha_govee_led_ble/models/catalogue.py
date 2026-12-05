@@ -2,6 +2,7 @@
 
 import base64
 import json
+from collections import Counter
 from dataclasses import dataclass
 from enum import IntEnum
 from functools import cache
@@ -63,11 +64,22 @@ def scenes(catalogue: str) -> dict[str, Scene]:
     data = raw_catalogue(catalogue)
     if data.get("schema_version") != 1 or data.get("sku") != catalogue.upper():
         raise ValueError(f"invalid scene catalogue {catalogue}")
+    categories = {category["id"]: category["name"] for category in data["categories"]}
+    names = [
+        effect["name"] if not effect.get("variant") else f"{effect['name']}-{effect['variant']}"
+        for effect in data["effects"]
+    ]
+    keys = [" ".join(name.split()).casefold() for name in names]
+    shared = {key for key, count in Counter(keys).items() if count > 1}
+    in_category = Counter((key, effect["category_id"]) for key, effect in zip(keys, data["effects"], strict=True))
     out: dict[str, Scene] = {}
-    for effect in data["effects"]:
-        name = effect["name"] if not effect.get("variant") else f"{effect['name']}-{effect['variant']}"
-        key = " ".join(name.split()).casefold()
-        # shortcut: duplicate names are refused; qualify them by category when a catalogue needs it.
+    for effect, plain_name, plain_key in zip(data["effects"], names, keys, strict=True):
+        name, key = plain_name, plain_key
+        if key in shared:  # a name several scenes share is qualified by category, then by its ids
+            qualifier = categories[effect["category_id"]]
+            if in_category[key, effect["category_id"]] > 1:
+                qualifier = f"{qualifier}, {effect['scene_id']}:{effect['effect_id']}"
+            name, key = f"{name} [{qualifier}]", f"{key} [{qualifier.casefold()}]"
         if key in out:
             raise ValueError(f"duplicate scene name {key!r} in {catalogue}")
         speed = effect.get("speed")

@@ -9,7 +9,7 @@ from ..models.vocab import Model
 from ..protocol.frame import SharedValues, pack, parse
 from ..protocol.writers.effect_bodies import FULL_WIDTH_TENTHS, EffectBodies, Layer, Movement
 from ..runtime import intents
-from .content import EffectError, integer, rgb
+from .content import PALETTE_DIY_KIND, EffectError, integer, rgb
 
 COMPILER_VERSION = 13
 _BYTE_MAX = 0xFF
@@ -52,6 +52,12 @@ def compile_content(model: Model, content: Mapping[str, Any], diy_code: int | No
         if "segments" in content:
             return Compiled(_paint(content, catalogue, model, speed, code), kind, "diy", code)
         return Compiled(_palette(content, catalogue, speed, code), kind, "diy", code)
+    if kind == PALETTE_DIY_KIND:  # written to a DIY destination the user chooses, not a fixed selector
+        low, high = catalogue["diy_destination_min"], catalogue["diy_destination_max"]
+        if diy_code is None or not low <= diy_code <= high:
+            raise EffectError(f"{model.sku} palette DIY needs a DIY destination from {low} to {high}")
+        speed = integer(content, "speed", limits["speed_min"], limits["speed_max"])
+        return Compiled(_palette(content, catalogue, speed, diy_code), kind, "diy", diy_code)
     if kind == "music_profile":
         return Compiled(_music(content, model, limits), kind, "music", None)
     if kind == "advanced":

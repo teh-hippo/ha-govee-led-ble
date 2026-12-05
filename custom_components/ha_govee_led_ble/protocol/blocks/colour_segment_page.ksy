@@ -21,10 +21,10 @@ seq:
   - id: colours
     type: shared_values::rgb
     repeat: expr
-    repeat-expr: num_segments
+    repeat-expr: num_colours
   - id: unused
     size-eos: true
 instances:
-  num_segments:
+  num_colours:
     doc: Meaningful record count on this page.
     value: 'group * group_size <= segment_count ? group_size : segment_count - (group - 1) * group_size'

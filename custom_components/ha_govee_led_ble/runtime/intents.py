@@ -63,7 +63,12 @@ class Scene:
 @dataclass(frozen=True)
 class MusicIntent:
     mode: str
-    sensitivity: int | None = None  # None: the model's most sensitive
+    sensitivity: int | None = None  # None: the model's default
+
+
+@dataclass(frozen=True)
+class VideoIntent:
+    mode: str  # a video mode slug; the model's default settings go with it
 
 
 @dataclass(frozen=True)
@@ -108,6 +113,7 @@ type Intent = (
     | Query
     | Scene
     | MusicIntent
+    | VideoIntent
     | PaintDiy
     | PaletteDiy
     | LayeredEffect
@@ -123,6 +129,7 @@ CAPS = {
     SegmentColourTemp: Cap.SEGMENT_COLOUR_TEMP,
     Scene: Cap.SCENE,
     MusicIntent: Cap.MUSIC,
+    VideoIntent: Cap.VIDEO,
     PaintDiy: Cap.DIY,
     PaletteDiy: Cap.DIY,
     LayeredEffect: Cap.LAYERED,
@@ -184,6 +191,8 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             return _scene(m, key)
         case MusicIntent(mode, sensitivity):
             return _music(m, mode, sensitivity)
+        case VideoIntent(slug):
+            return [_video(m, slug)]
         case PaintDiy(effect, speed, level, background, groups, code):
             return [
                 *effect_bodies.paint_diy(effect, speed, level, background, groups),
@@ -211,7 +220,7 @@ def _scene(m: Model, key: str) -> list[bytes]:
     scene = scenes(m.scenes.catalogue).get(key)
     if scene is None:
         raise ValueError(f"{m.sku} has no scene {key!r}")
-    if not scene.runs_with(m.scenes.scene_formats):
+    if not m.scenes.accepts(scene):
         raise ValueError(f"{m.sku} scene {key!r} needs a scene format this lamp lacks")
     upload: list[bytes] = []
     if scene.param and scene.scene_type is SceneType.LAYERED:
@@ -224,13 +233,29 @@ def _scene(m: Model, key: str) -> list[bytes]:
     return [*upload, standard_commands.scene_selector(scene.code)]
 
 
+def _video(m: Model, slug: str) -> bytes:
+    assert m.video is not None
+    mode = next((mode for mode in m.video.modes if mode.slug == slug), None)
+    if mode is None:
+        raise ValueError(f"{m.sku} has no video mode {slug}")
+    settings = m.video.defaults
+    return standard_commands.video_selector(
+        mode.source,
+        whole_screen=settings.whole_screen,
+        saturation=settings.saturation,
+        sound_effects=settings.sound_effects,
+        softness=settings.softness,
+        relative_brightness=settings.relative_brightness,
+    )
+
+
 def _music(m: Model, slug: str, sensitivity: int | None) -> list[bytes]:
     assert m.music is not None
     mode = next((mode for mode in m.music.modes if mode.slug == slug), None)
     if mode is None:
         raise ValueError(f"{m.sku} does not support music mode {slug}")
     if sensitivity is None:
-        sensitivity = m.music.sensitivity_max
+        sensitivity = m.music.sensitivity
     if not 0 <= sensitivity <= m.music.sensitivity_max:
         raise ValueError("music sensitivity is outside model limits")
     upload = effect_bodies.music_body(mode.body) if mode.body else []

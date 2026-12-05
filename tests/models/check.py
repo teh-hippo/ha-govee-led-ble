@@ -2,6 +2,7 @@
 
 from dataclasses import MISSING, fields
 
+from custom_components.ha_govee_led_ble.const import FAMILY_CATEGORIES
 from custom_components.ha_govee_led_ble.models.catalogue import scenes, studio
 from custom_components.ha_govee_led_ble.models.versions import parse
 from custom_components.ha_govee_led_ble.models.vocab import ACK, Cap, Model, Read, outcomes
@@ -48,7 +49,7 @@ def check(model: Model) -> list[str]:
             )
         ]
         whens = [when for case in rule.cases for when in case.when]
-        bounds = [b for when in whens for b in (when.firmware_at_least, when.hardware_at_least)]
+        bounds = [b for when in whens for b in (when.firmware_at_least, when.hardware_at_least, when.hardware_below)]
         errors += [f"rule {rule.mirrors!r}: bad version {b!r}" for b in bounds if b and parse(b) is None]
     if len(set(given)) != len(given):
         errors.append("a setting is given by more than one rule")
@@ -63,7 +64,8 @@ def check(model: Model) -> list[str]:
 
 def _settings(model: Model) -> list[str]:
     errors: list[str] = []
-    errors += [f"{cap} has no confirmation evidence" for cap in model.caps - set(model.confirm)]
+    every_cap = frozenset().union(*(m.caps for m in outcomes(model)))
+    errors += [f"{cap} has no confirmation evidence" for cap in every_cap - set(model.confirm)]
     errors += [
         f"{cap} is confirmed by {read}, which the model cannot read"
         for cap, read in model.confirm.items()
@@ -86,19 +88,26 @@ def _settings(model: Model) -> list[str]:
         errors.append("segment capabilities need segments")
     if model.status.segment_group_size < 1:
         errors.append("segment group size must be positive")
-    if Cap.SCENE in model.caps and model.scenes is None:
+    # Axes are checked under every rule outcome: a rule may give a capability and the axis it needs together.
+    resolved = outcomes(model)
+    if any(Cap.SCENE in m.caps and m.scenes is None for m in resolved):
         errors.append("scene capability needs a scene axis")
-    if Cap.MUSIC in model.caps and model.music is None:
+    if any(Cap.MUSIC in m.caps and m.music is None for m in resolved):
         errors.append("music capability needs a music axis")
+    if any(Cap.VIDEO in m.caps for m in resolved) != (model.video is not None):
+        errors.append("video capability and video axis go together")
+    if model.default_effect_families is not None and not model.default_effect_families <= set(FAMILY_CATEGORIES):
+        errors.append("default effect families must be scenes, music or video")
     if model.music is not None:
         modes = model.music.modes
         if len({m.slug for m in modes}) != len(modes) or len({m.code for m in modes}) != len(modes):
             errors.append("music mode slugs and codes must be unique")
 
-    # Entities and the reads that make a device ready are decided before identity, so no rule may change them.
-    fixed = {(m.caps, m.status.reads, m.status.retained_palette) for m in outcomes(model)}
+    # The reads that make a device ready, and the restored state's shape, are decided before identity. Capabilities
+    # may vary: entities are created once setup has the whole identity.
+    fixed = {(m.status.reads, m.status.retained_palette) for m in outcomes(model)}
     if len(fixed) != 1:
-        errors.append("rules must not change capabilities, status reads or retained palette")
+        errors.append("rules must not change status reads or retained palette")
     if not model.studio_categories <= {"effects", "multi_layered", "advanced"}:
         errors.append("unknown Effect Studio category")
     facts = studio(model.folder)
@@ -107,9 +116,9 @@ def _settings(model: Model) -> list[str]:
         if (limits["music_sensitivity_min"], limits["music_sensitivity_max"]) != (0, model.music.sensitivity_max):
             errors.append("Effect Studio music sensitivity must match the model's")
 
-    if model.scenes is not None:
+    for catalogue in {m.scenes.catalogue for m in resolved if m.scenes is not None}:
         try:
-            scenes(model.scenes.catalogue)
+            scenes(catalogue)
         except (OSError, ValueError, KeyError) as error:
-            errors.append(f"scene catalogue {model.scenes.catalogue}: {error}")
+            errors.append(f"scene catalogue {catalogue}: {error}")
     return errors

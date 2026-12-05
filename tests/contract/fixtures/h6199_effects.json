@@ -1,0 +1,5426 @@
+{
+ "pact2-frk-fw1.10.4/categories_empty/plain": {
+  "aliases": {},
+  "effect_list": [],
+  "values": {}
+ },
+ "pact2-frk-fw1.10.4/categories_empty/prefix": {
+  "aliases": {},
+  "effect_list": [],
+  "values": {}
+ },
+ "pact2-frk-fw1.10.4/categories_scenes/plain": {
+  "aliases": {
+   "Action-A": [
+    "action-a",
+    "action-a [scene]",
+    "scene: action-a"
+   ],
+   "Action-B": [
+    "action-b",
+    "action-b [scene]",
+    "scene: action-b"
+   ],
+   "Action-C": [
+    "action-c",
+    "action-c [scene]",
+    "scene: action-c"
+   ],
+   "Action-D": [
+    "action-d",
+    "action-d [scene]",
+    "scene: action-d"
+   ],
+   "Adventure Game-A": [
+    "adventure game-a",
+    "adventure game-a [scene]",
+    "scene: adventure game-a"
+   ],
+   "Adventure Game-B": [
+    "adventure game-b",
+    "adventure game-b [scene]",
+    "scene: adventure game-b"
+   ],
+   "Afternoon": [
+    "afternoon",
+    "afternoon [scene]",
+    "scene: afternoon"
+   ],
+   "Aurora-A": [
+    "aurora-a",
+    "aurora-a [scene]",
+    "scene: aurora-a"
+   ],
+   "Aurora-B": [
+    "aurora-b",
+    "aurora-b [scene]",
+    "scene: aurora-b"
+   ],
+   "Awaken": [
+    "awaken",
+    "awaken [scene]",
+    "scene: awaken"
+   ],
+   "Awaken A": [
+    "awaken a",
+    "awaken a [scene]",
+    "scene: awaken a"
+   ],
+   "Awaken B": [
+    "awaken b",
+    "awaken b [scene]",
+    "scene: awaken b"
+   ],
+   "Awaken C": [
+    "awaken c",
+    "awaken c [scene]",
+    "scene: awaken c"
+   ],
+   "Ballet-A": [
+    "ballet-a",
+    "ballet-a [scene]",
+    "scene: ballet-a"
+   ],
+   "Ballet-B": [
+    "ballet-b",
+    "ballet-b [scene]",
+    "scene: ballet-b"
+   ],
+   "Birthday": [
+    "birthday",
+    "birthday [scene]",
+    "scene: birthday"
+   ],
+   "Breaking-A": [
+    "breaking-a",
+    "breaking-a [scene]",
+    "scene: breaking-a"
+   ],
+   "Breaking-B": [
+    "breaking-b",
+    "breaking-b [scene]",
+    "scene: breaking-b"
+   ],
+   "Breathe": [
+    "breathe",
+    "breathe [scene]",
+    "scene: breathe"
+   ],
+   "Business": [
+    "business",
+    "business [scene]",
+    "scene: business"
+   ],
+   "Candlelight": [
+    "candlelight",
+    "candlelight [scene]",
+    "scene: candlelight"
+   ],
+   "Cards Game": [
+    "cards game",
+    "cards game [scene]",
+    "scene: cards game"
+   ],
+   "Care-A": [
+    "care-a",
+    "care-a [scene]",
+    "scene: care-a"
+   ],
+   "Care-B": [
+    "care-b",
+    "care-b [scene]",
+    "scene: care-b"
+   ],
+   "Carnival": [
+    "carnival",
+    "carnival [scene]",
+    "scene: carnival"
+   ],
+   "Cha-Cha-A": [
+    "cha-cha-a",
+    "cha-cha-a [scene]",
+    "scene: cha-cha-a"
+   ],
+   "Cha-Cha-B": [
+    "cha-cha-b",
+    "cha-cha-b [scene]",
+    "scene: cha-cha-b"
+   ],
+   "Cheerful": [
+    "cheerful",
+    "cheerful [scene]",
+    "scene: cheerful"
+   ],
+   "Christmas Gift": [
+    "christmas gift",
+    "christmas gift [scene]",
+    "scene: christmas gift"
+   ],
+   "Christmas Tree": [
+    "christmas tree",
+    "christmas tree [scene]",
+    "scene: christmas tree"
+   ],
+   "Christmas-A": [
+    "christmas-a",
+    "christmas-a [scene]",
+    "scene: christmas-a"
+   ],
+   "Christmas-B": [
+    "christmas-b",
+    "christmas-b [scene]",
+    "scene: christmas-b"
+   ],
+   "Comedies": [
+    "comedies",
+    "comedies [scene]",
+    "scene: comedies"
+   ],
+   "Cornfield": [
+    "cornfield",
+    "cornfield [scene]",
+    "scene: cornfield"
+   ],
+   "Cosplay": [
+    "cosplay",
+    "cosplay [scene]",
+    "scene: cosplay"
+   ],
+   "Crazy": [
+    "crazy",
+    "crazy [scene]",
+    "scene: crazy"
+   ],
+   "Crossing": [
+    "crossing",
+    "crossing [scene]",
+    "scene: crossing"
+   ],
+   "Dance Party-A": [
+    "dance party-a",
+    "dance party-a [scene]",
+    "scene: dance party-a"
+   ],
+   "Dance Party-B": [
+    "dance party-b",
+    "dance party-b [scene]",
+    "scene: dance party-b"
+   ],
+   "Dancing-A": [
+    "dancing-a",
+    "dancing-a [scene]",
+    "scene: dancing-a"
+   ],
+   "Dancing-B": [
+    "dancing-b",
+    "dancing-b [scene]",
+    "scene: dancing-b"
+   ],
+   "Dancing-C": [
+    "dancing-c",
+    "dancing-c [scene]",
+    "scene: dancing-c"
+   ],
+   "Dating": [
+    "dating",
+    "dating [scene]",
+    "scene: dating"
+   ],
+   "Daze": [
+    "daze",
+    "daze [scene]",
+    "scene: daze"
+   ],
+   "Deep Sea B": [
+    "deep sea b",
+    "deep sea b [scene]",
+    "scene: deep sea b"
+   ],
+   "Deep sea": [
+    "deep sea",
+    "deep sea [scene]",
+    "scene: deep sea"
+   ],
+   "Desert": [
+    "desert",
+    "desert [scene]",
+    "scene: desert"
+   ],
+   "Desert B": [
+    "desert b",
+    "desert b [scene]",
+    "scene: desert b"
+   ],
+   "Disco-A": [
+    "disco-a",
+    "disco-a [scene]",
+    "scene: disco-a"
+   ],
+   "Disco-B": [
+    "disco-b",
+    "disco-b [scene]",
+    "scene: disco-b"
+   ],
+   "Documentaries": [
+    "documentaries",
+    "documentaries [scene]",
+    "scene: documentaries"
+   ],
+   "Downpour": [
+    "downpour",
+    "downpour [scene]",
+    "scene: downpour"
+   ],
+   "Dracarys": [
+    "dracarys",
+    "dracarys [scene]",
+    "scene: dracarys"
+   ],
+   "Dramas": [
+    "dramas",
+    "dramas [scene]",
+    "scene: dramas"
+   ],
+   "Dreamland-A": [
+    "dreamland-a",
+    "dreamland-a [scene]",
+    "scene: dreamland-a"
+   ],
+   "Dreamland-B": [
+    "dreamland-b",
+    "dreamland-b [scene]",
+    "scene: dreamland-b"
+   ],
+   "Dreamland-C": [
+    "dreamland-c",
+    "dreamland-c [scene]",
+    "scene: dreamland-c"
+   ],
+   "Dreamland-D": [
+    "dreamland-d",
+    "dreamland-d [scene]",
+    "scene: dreamland-d"
+   ],
+   "Dreamland-E": [
+    "dreamland-e",
+    "dreamland-e [scene]",
+    "scene: dreamland-e"
+   ],
+   "Dreamland-F": [
+    "dreamland-f",
+    "dreamland-f [scene]",
+    "scene: dreamland-f"
+   ],
+   "Dreamland-G": [
+    "dreamland-g",
+    "dreamland-g [scene]",
+    "scene: dreamland-g"
+   ],
+   "Dreamlike-A": [
+    "dreamlike-a",
+    "dreamlike-a [scene]",
+    "scene: dreamlike-a"
+   ],
+   "Dreamlike-B": [
+    "dreamlike-b",
+    "dreamlike-b [scene]",
+    "scene: dreamlike-b"
+   ],
+   "Easter": [
+    "easter",
+    "easter [scene]",
+    "scene: easter"
+   ],
+   "Electro Dance-A": [
+    "electro dance-a",
+    "electro dance-a [scene]",
+    "scene: electro dance-a"
+   ],
+   "Electro Dance-B": [
+    "electro dance-b",
+    "electro dance-b [scene]",
+    "scene: electro dance-b"
+   ],
+   "Electro Dance-C": [
+    "electro dance-c",
+    "electro dance-c [scene]",
+    "scene: electro dance-c"
+   ],
+   "Electro Dance-D": [
+    "electro dance-d",
+    "electro dance-d [scene]",
+    "scene: electro dance-d"
+   ],
+   "Electro Dance-E": [
+    "electro dance-e",
+    "electro dance-e [scene]",
+    "scene: electro dance-e"
+   ],
+   "Energetic-A": [
+    "energetic-a",
+    "energetic-a [scene]",
+    "scene: energetic-a"
+   ],
+   "Energetic-B": [
+    "energetic-b",
+    "energetic-b [scene]",
+    "scene: energetic-b"
+   ],
+   "Energetic-C": [
+    "energetic-c",
+    "energetic-c [scene]",
+    "scene: energetic-c"
+   ],
+   "Energetic-D": [
+    "energetic-d",
+    "energetic-d [scene]",
+    "scene: energetic-d"
+   ],
+   "Enthusiastic": [
+    "enthusiastic",
+    "enthusiastic [scene]",
+    "scene: enthusiastic"
+   ],
+   "Excited-A": [
+    "excited-a",
+    "excited-a [scene]",
+    "scene: excited-a"
+   ],
+   "Excited-B": [
+    "excited-b",
+    "excited-b [scene]",
+    "scene: excited-b"
+   ],
+   "Excited-C": [
+    "excited-c",
+    "excited-c [scene]",
+    "scene: excited-c"
+   ],
+   "Fall": [
+    "fall",
+    "fall [scene]",
+    "scene: fall"
+   ],
+   "Fascination": [
+    "fascination",
+    "fascination [scene]",
+    "scene: fascination"
+   ],
+   "Father's Day": [
+    "father's day",
+    "father's day [scene]",
+    "scene: father's day"
+   ],
+   "Fight": [
+    "fight",
+    "fight [scene]",
+    "scene: fight"
+   ],
+   "Fighting Game-A": [
+    "fighting game-a",
+    "fighting game-a [scene]",
+    "scene: fighting game-a"
+   ],
+   "Fighting Game-B": [
+    "fighting game-b",
+    "fighting game-b [scene]",
+    "scene: fighting game-b"
+   ],
+   "Fire-A": [
+    "fire-a",
+    "fire-a [scene]",
+    "scene: fire-a"
+   ],
+   "Fire-B": [
+    "fire-b",
+    "fire-b [scene]",
+    "scene: fire-b"
+   ],
+   "Fire-C": [
+    "fire-c",
+    "fire-c [scene]",
+    "scene: fire-c"
+   ],
+   "Fireworks-A": [
+    "fireworks-a",
+    "fireworks-a [scene]",
+    "scene: fireworks-a"
+   ],
+   "Fireworks-B": [
+    "fireworks-b",
+    "fireworks-b [scene]",
+    "scene: fireworks-b"
+   ],
+   "Fire\u00a0&\u00a0Blood": [
+    "fire & blood",
+    "fire & blood [scene]",
+    "scene: fire & blood"
+   ],
+   "Flash [Emotion]": [
+    "flash [emotion]",
+    "flash [emotion] [scene]",
+    "scene: flash [emotion]"
+   ],
+   "Flash [Zootopia 2]": [
+    "flash [zootopia 2]",
+    "flash [zootopia 2] [scene]",
+    "scene: flash [zootopia 2]"
+   ],
+   "Flow-A": [
+    "flow-a",
+    "flow-a [scene]",
+    "scene: flow-a"
+   ],
+   "Flow-B": [
+    "flow-b",
+    "flow-b [scene]",
+    "scene: flow-b"
+   ],
+   "Flower Field-A": [
+    "flower field-a",
+    "flower field-a [scene]",
+    "scene: flower field-a"
+   ],
+   "Flower Field-B": [
+    "flower field-b",
+    "flower field-b [scene]",
+    "scene: flower field-b"
+   ],
+   "Forest": [
+    "forest",
+    "forest [scene]",
+    "scene: forest"
+   ],
+   "Game-A": [
+    "game-a",
+    "game-a [scene]",
+    "scene: game-a"
+   ],
+   "Game-B": [
+    "game-b",
+    "game-b [scene]",
+    "scene: game-b"
+   ],
+   "Game-C": [
+    "game-c",
+    "game-c [scene]",
+    "scene: game-c"
+   ],
+   "Game-D": [
+    "game-d",
+    "game-d [scene]",
+    "scene: game-d"
+   ],
+   "Gary": [
+    "gary",
+    "gary [scene]",
+    "scene: gary"
+   ],
+   "Ghost-A": [
+    "ghost-a",
+    "ghost-a [scene]",
+    "scene: ghost-a"
+   ],
+   "Ghost-B": [
+    "ghost-b",
+    "ghost-b [scene]",
+    "scene: ghost-b"
+   ],
+   "Glacier": [
+    "glacier",
+    "glacier [scene]",
+    "scene: glacier"
+   ],
+   "Gobi Desert": [
+    "gobi desert",
+    "gobi desert [scene]",
+    "scene: gobi desert"
+   ],
+   "Green\u00a0Reign": [
+    "green reign",
+    "green reign [scene]",
+    "scene: green reign"
+   ],
+   "Halloween Night": [
+    "halloween night",
+    "halloween night [scene]",
+    "scene: halloween night"
+   ],
+   "Halloween-A": [
+    "halloween-a",
+    "halloween-a [scene]",
+    "scene: halloween-a"
+   ],
+   "Halloween-B": [
+    "halloween-b",
+    "halloween-b [scene]",
+    "scene: halloween-b"
+   ],
+   "Happy-A": [
+    "happy-a",
+    "happy-a [scene]",
+    "scene: happy-a"
+   ],
+   "Happy-B": [
+    "happy-b",
+    "happy-b [scene]",
+    "scene: happy-b"
+   ],
+   "Heartbeat-A": [
+    "heartbeat-a",
+    "heartbeat-a [scene]",
+    "scene: heartbeat-a"
+   ],
+   "Heartbeat-B": [
+    "heartbeat-b",
+    "heartbeat-b [scene]",
+    "scene: heartbeat-b"
+   ],
+   "High": [
+    "high",
+    "high [scene]",
+    "scene: high"
+   ],
+   "Jazz-A": [
+    "jazz-a",
+    "jazz-a [scene]",
+    "scene: jazz-a"
+   ],
+   "Jazz-B": [
+    "jazz-b",
+    "jazz-b [scene]",
+    "scene: jazz-b"
+   ],
+   "Judy": [
+    "judy",
+    "judy [scene]",
+    "scene: judy"
+   ],
+   "Karst Cave-A": [
+    "karst cave-a",
+    "karst cave-a [scene]",
+    "scene: karst cave-a"
+   ],
+   "Karst Cave-B": [
+    "karst cave-b",
+    "karst cave-b [scene]",
+    "scene: karst cave-b"
+   ],
+   "Karst Cave-C": [
+    "karst cave-c",
+    "karst cave-c [scene]",
+    "scene: karst cave-c"
+   ],
+   "Latin Dance": [
+    "latin dance",
+    "latin dance [scene]",
+    "scene: latin dance"
+   ],
+   "Leisure-A": [
+    "leisure-a",
+    "leisure-a [scene]",
+    "scene: leisure-a"
+   ],
+   "Leisure-B": [
+    "leisure-b",
+    "leisure-b [scene]",
+    "scene: leisure-b"
+   ],
+   "Lightning-A": [
+    "lightning-a",
+    "lightning-a [scene]",
+    "scene: lightning-a"
+   ],
+   "Lightning-B": [
+    "lightning-b",
+    "lightning-b [scene]",
+    "scene: lightning-b"
+   ],
+   "Lightning-C": [
+    "lightning-c",
+    "lightning-c [scene]",
+    "scene: lightning-c"
+   ],
+   "Longing": [
+    "longing",
+    "longing [scene]",
+    "scene: longing"
+   ],
+   "MDL": [
+    "mdl",
+    "mdl [scene]",
+    "scene: mdl"
+   ],
+   "Meditation-A": [
+    "meditation-a",
+    "meditation-a [scene]",
+    "scene: meditation-a"
+   ],
+   "Meditation-B": [
+    "meditation-b",
+    "meditation-b [scene]",
+    "scene: meditation-b"
+   ],
+   "Meditation-C": [
+    "meditation-c",
+    "meditation-c [scene]",
+    "scene: meditation-c"
+   ],
+   "Meteor": [
+    "meteor",
+    "meteor [scene]",
+    "scene: meteor"
+   ],
+   "Meteor shower": [
+    "meteor shower",
+    "meteor shower [scene]",
+    "scene: meteor shower"
+   ],
+   "Moonlight-A": [
+    "moonlight-a",
+    "moonlight-a [scene]",
+    "scene: moonlight-a"
+   ],
+   "Moonlight-B": [
+    "moonlight-b",
+    "moonlight-b [scene]",
+    "scene: moonlight-b"
+   ],
+   "Morning": [
+    "morning",
+    "morning [scene]",
+    "scene: morning"
+   ],
+   "Mother's Day": [
+    "mother's day",
+    "mother's day [scene]",
+    "scene: mother's day"
+   ],
+   "Mother's Hug": [
+    "mother's hug",
+    "mother's hug [scene]",
+    "scene: mother's hug"
+   ],
+   "Movie": [
+    "movie",
+    "movie [scene]",
+    "scene: movie"
+   ],
+   "Mysterious-A": [
+    "mysterious-a",
+    "mysterious-a [scene]",
+    "scene: mysterious-a"
+   ],
+   "Mysterious-B": [
+    "mysterious-b",
+    "mysterious-b [scene]",
+    "scene: mysterious-b"
+   ],
+   "New Years": [
+    "new years",
+    "new years [scene]",
+    "scene: new years"
+   ],
+   "Nick": [
+    "nick",
+    "nick [scene]",
+    "scene: nick"
+   ],
+   "Night-A": [
+    "night-a",
+    "night-a [scene]",
+    "scene: night-a"
+   ],
+   "Night-B": [
+    "night-b",
+    "night-b [scene]",
+    "scene: night-b"
+   ],
+   "Party-A": [
+    "party-a",
+    "party-a [scene]",
+    "scene: party-a"
+   ],
+   "Party-B": [
+    "party-b",
+    "party-b [scene]",
+    "scene: party-b"
+   ],
+   "Party-C": [
+    "party-c",
+    "party-c [scene]",
+    "scene: party-c"
+   ],
+   "Pole dance-A": [
+    "pole dance-a",
+    "pole dance-a [scene]",
+    "scene: pole dance-a"
+   ],
+   "Pole dance-B": [
+    "pole dance-b",
+    "pole dance-b [scene]",
+    "scene: pole dance-b"
+   ],
+   "Poppin-A": [
+    "poppin-a",
+    "poppin-a [scene]",
+    "scene: poppin-a"
+   ],
+   "Poppin-B": [
+    "poppin-b",
+    "poppin-b [scene]",
+    "scene: poppin-b"
+   ],
+   "Poppin-C": [
+    "poppin-c",
+    "poppin-c [scene]",
+    "scene: poppin-c"
+   ],
+   "Poppin-D": [
+    "poppin-d",
+    "poppin-d [scene]",
+    "scene: poppin-d"
+   ],
+   "Poppin-E": [
+    "poppin-e",
+    "poppin-e [scene]",
+    "scene: poppin-e"
+   ],
+   "Poppin-F": [
+    "poppin-f",
+    "poppin-f [scene]",
+    "scene: poppin-f"
+   ],
+   "Poppin-G": [
+    "poppin-g",
+    "poppin-g [scene]",
+    "scene: poppin-g"
+   ],
+   "Poppin-H": [
+    "poppin-h",
+    "poppin-h [scene]",
+    "scene: poppin-h"
+   ],
+   "Poppin-I": [
+    "poppin-i",
+    "poppin-i [scene]",
+    "scene: poppin-i"
+   ],
+   "Profound": [
+    "profound",
+    "profound [scene]",
+    "scene: profound"
+   ],
+   "Puzzle Game-A": [
+    "puzzle game-a",
+    "puzzle game-a [scene]",
+    "scene: puzzle game-a"
+   ],
+   "Puzzle Game-B": [
+    "puzzle game-b",
+    "puzzle game-b [scene]",
+    "scene: puzzle game-b"
+   ],
+   "Puzzle Game-C": [
+    "puzzle game-c",
+    "puzzle game-c [scene]",
+    "scene: puzzle game-c"
+   ],
+   "Puzzle Game-D": [
+    "puzzle game-d",
+    "puzzle game-d [scene]",
+    "scene: puzzle game-d"
+   ],
+   "Puzzle Game-E": [
+    "puzzle game-e",
+    "puzzle game-e [scene]",
+    "scene: puzzle game-e"
+   ],
+   "Quiet-A": [
+    "quiet-a",
+    "quiet-a [scene]",
+    "scene: quiet-a"
+   ],
+   "Quiet-B": [
+    "quiet-b",
+    "quiet-b [scene]",
+    "scene: quiet-b"
+   ],
+   "Racing Game-A": [
+    "racing game-a",
+    "racing game-a [scene]",
+    "scene: racing game-a"
+   ],
+   "Racing Game-B": [
+    "racing game-b",
+    "racing game-b [scene]",
+    "scene: racing game-b"
+   ],
+   "Rainbow-A": [
+    "rainbow-a",
+    "rainbow-a [scene]",
+    "scene: rainbow-a"
+   ],
+   "Rainbow-B": [
+    "rainbow-b",
+    "rainbow-b [scene]",
+    "scene: rainbow-b"
+   ],
+   "Reading": [
+    "reading",
+    "reading [scene]",
+    "scene: reading"
+   ],
+   "Release-A": [
+    "release-a",
+    "release-a [scene]",
+    "scene: release-a"
+   ],
+   "Release-B": [
+    "release-b",
+    "release-b [scene]",
+    "scene: release-b"
+   ],
+   "Ripple": [
+    "ripple",
+    "ripple [scene]",
+    "scene: ripple"
+   ],
+   "Romance-A": [
+    "romance-a",
+    "romance-a [scene]",
+    "scene: romance-a"
+   ],
+   "Romance-B": [
+    "romance-b",
+    "romance-b [scene]",
+    "scene: romance-b"
+   ],
+   "Romantic": [
+    "romantic",
+    "romantic [scene]",
+    "scene: romantic"
+   ],
+   "Rush": [
+    "rush",
+    "rush [scene]",
+    "scene: rush"
+   ],
+   "Rustling leaves": [
+    "rustling leaves",
+    "rustling leaves [scene]",
+    "scene: rustling leaves"
+   ],
+   "Sailboat": [
+    "sailboat",
+    "sailboat [scene]",
+    "scene: sailboat"
+   ],
+   "Sand Grains": [
+    "sand grains",
+    "sand grains [scene]",
+    "scene: sand grains"
+   ],
+   "Science Fiction-A": [
+    "scene: science fiction-a",
+    "science fiction-a",
+    "science fiction-a [scene]"
+   ],
+   "Science Fiction-B": [
+    "scene: science fiction-b",
+    "science fiction-b",
+    "science fiction-b [scene]"
+   ],
+   "Shooting Game-A": [
+    "scene: shooting game-a",
+    "shooting game-a",
+    "shooting game-a [scene]"
+   ],
+   "Shooting Game-B": [
+    "scene: shooting game-b",
+    "shooting game-b",
+    "shooting game-b [scene]"
+   ],
+   "Shooting Game-C": [
+    "scene: shooting game-c",
+    "shooting game-c",
+    "shooting game-c [scene]"
+   ],
+   "Siren-A": [
+    "scene: siren-a",
+    "siren-a",
+    "siren-a [scene]"
+   ],
+   "Siren-B": [
+    "scene: siren-b",
+    "siren-b",
+    "siren-b [scene]"
+   ],
+   "Sky": [
+    "scene: sky",
+    "sky",
+    "sky [scene]"
+   ],
+   "Sled": [
+    "scene: sled",
+    "sled",
+    "sled [scene]"
+   ],
+   "Sleep-A": [
+    "scene: sleep-a",
+    "sleep-a",
+    "sleep-a [scene]"
+   ],
+   "Sleep-B": [
+    "scene: sleep-b",
+    "sleep-b",
+    "sleep-b [scene]"
+   ],
+   "Sleep-C": [
+    "scene: sleep-c",
+    "sleep-c",
+    "sleep-c [scene]"
+   ],
+   "Snow flake-A": [
+    "scene: snow flake-a",
+    "snow flake-a",
+    "snow flake-a [scene]"
+   ],
+   "Snow flake-B": [
+    "scene: snow flake-b",
+    "snow flake-b",
+    "snow flake-b [scene]"
+   ],
+   "Soothing-A": [
+    "scene: soothing-a",
+    "soothing-a",
+    "soothing-a [scene]"
+   ],
+   "Soothing-B": [
+    "scene: soothing-b",
+    "soothing-b",
+    "soothing-b [scene]"
+   ],
+   "Sports": [
+    "scene: sports",
+    "sports",
+    "sports [scene]"
+   ],
+   "Spring": [
+    "scene: spring",
+    "spring",
+    "spring [scene]"
+   ],
+   "Stacking": [
+    "scene: stacking",
+    "stacking",
+    "stacking [scene]"
+   ],
+   "Star": [
+    "scene: star",
+    "star",
+    "star [scene]"
+   ],
+   "Starry Sky": [
+    "scene: starry sky",
+    "starry sky",
+    "starry sky [scene]"
+   ],
+   "Street Dance-A": [
+    "scene: street dance-a",
+    "street dance-a",
+    "street dance-a [scene]"
+   ],
+   "Street Dance-B": [
+    "scene: street dance-b",
+    "street dance-b",
+    "street dance-b [scene]"
+   ],
+   "Study": [
+    "scene: study",
+    "study",
+    "study [scene]"
+   ],
+   "Summer": [
+    "scene: summer",
+    "summer",
+    "summer [scene]"
+   ],
+   "Sunny-A": [
+    "scene: sunny-a",
+    "sunny-a",
+    "sunny-a [scene]"
+   ],
+   "Sunny-B": [
+    "scene: sunny-b",
+    "sunny-b",
+    "sunny-b [scene]"
+   ],
+   "Sunrise": [
+    "scene: sunrise",
+    "sunrise",
+    "sunrise [scene]"
+   ],
+   "Sunset": [
+    "scene: sunset",
+    "sunset",
+    "sunset [scene]"
+   ],
+   "Suspense": [
+    "scene: suspense",
+    "suspense",
+    "suspense [scene]"
+   ],
+   "Sweet": [
+    "scene: sweet",
+    "sweet",
+    "sweet [scene]"
+   ],
+   "Swing": [
+    "scene: swing",
+    "swing",
+    "swing [scene]"
+   ],
+   "Tango": [
+    "scene: tango",
+    "tango",
+    "tango [scene]"
+   ],
+   "Tension-A": [
+    "scene: tension-a",
+    "tension-a",
+    "tension-a [scene]"
+   ],
+   "Tension-B": [
+    "scene: tension-b",
+    "tension-b",
+    "tension-b [scene]"
+   ],
+   "Thanksgiving": [
+    "scene: thanksgiving",
+    "thanksgiving",
+    "thanksgiving [scene]"
+   ],
+   "Thrillers": [
+    "scene: thrillers",
+    "thrillers",
+    "thrillers [scene]"
+   ],
+   "Twinkle-A": [
+    "scene: twinkle-a",
+    "twinkle-a",
+    "twinkle-a [scene]"
+   ],
+   "Undersea King": [
+    "scene: undersea king",
+    "undersea king",
+    "undersea king [scene]"
+   ],
+   "Universe-A": [
+    "scene: universe-a",
+    "universe-a",
+    "universe-a [scene]"
+   ],
+   "Universe-B": [
+    "scene: universe-b",
+    "universe-b",
+    "universe-b [scene]"
+   ],
+   "Valentine's Day": [
+    "scene: valentine's day",
+    "valentine's day",
+    "valentine's day [scene]"
+   ],
+   "Volcano-A": [
+    "scene: volcano-a",
+    "volcano-a",
+    "volcano-a [scene]"
+   ],
+   "Volcano-B": [
+    "scene: volcano-b",
+    "volcano-b",
+    "volcano-b [scene]"
+   ],
+   "Waltz-A": [
+    "scene: waltz-a",
+    "waltz-a",
+    "waltz-a [scene]"
+   ],
+   "Waltz-B": [
+    "scene: waltz-b",
+    "waltz-b",
+    "waltz-b [scene]"
+   ],
+   "War Films-A": [
+    "scene: war films-a",
+    "war films-a",
+    "war films-a [scene]"
+   ],
+   "War Films-B": [
+    "scene: war films-b",
+    "war films-b",
+    "war films-b [scene]"
+   ],
+   "Warm-A": [
+    "scene: warm-a",
+    "warm-a",
+    "warm-a [scene]"
+   ],
+   "Warm-B": [
+    "scene: warm-b",
+    "warm-b",
+    "warm-b [scene]"
+   ],
+   "Watermelon": [
+    "scene: watermelon",
+    "watermelon",
+    "watermelon [scene]"
+   ],
+   "Wave-A": [
+    "scene: wave-a",
+    "wave-a",
+    "wave-a [scene]"
+   ],
+   "Wave-B": [
+    "scene: wave-b",
+    "wave-b",
+    "wave-b [scene]"
+   ],
+   "White Light": [
+    "scene: white light",
+    "white light",
+    "white light [scene]"
+   ],
+   "Winter": [
+    "scene: winter",
+    "winter",
+    "winter [scene]"
+   ],
+   "Work": [
+    "scene: work",
+    "work",
+    "work [scene]"
+   ],
+   "ZDP Duo": [
+    "scene: zdp duo",
+    "zdp duo",
+    "zdp duo [scene]"
+   ],
+   "ZDP Trio": [
+    "scene: zdp trio",
+    "zdp trio",
+    "zdp trio [scene]"
+   ]
+  },
+  "effect_list": [
+   "off",
+   "Action-A",
+   "Action-B",
+   "Action-C",
+   "Action-D",
+   "Adventure Game-A",
+   "Adventure Game-B",
+   "Afternoon",
+   "Aurora-A",
+   "Aurora-B",
+   "Awaken",
+   "Awaken A",
+   "Awaken B",
+   "Awaken C",
+   "Ballet-A",
+   "Ballet-B",
+   "Birthday",
+   "Breaking-A",
+   "Breaking-B",
+   "Breathe",
+   "Business",
+   "Candlelight",
+   "Cards Game",
+   "Care-A",
+   "Care-B",
+   "Carnival",
+   "Cha-Cha-A",
+   "Cha-Cha-B",
+   "Cheerful",
+   "Christmas Gift",
+   "Christmas Tree",
+   "Christmas-A",
+   "Christmas-B",
+   "Comedies",
+   "Cornfield",
+   "Cosplay",
+   "Crazy",
+   "Crossing",
+   "Dance Party-A",
+   "Dance Party-B",
+   "Dancing-A",
+   "Dancing-B",
+   "Dancing-C",
+   "Dating",
+   "Daze",
+   "Deep sea",
+   "Deep Sea B",
+   "Desert",
+   "Desert B",
+   "Disco-A",
+   "Disco-B",
+   "Documentaries",
+   "Downpour",
+   "Dracarys",
+   "Dramas",
+   "Dreamland-A",
+   "Dreamland-B",
+   "Dreamland-C",
+   "Dreamland-D",
+   "Dreamland-E",
+   "Dreamland-F",
+   "Dreamland-G",
+   "Dreamlike-A",
+   "Dreamlike-B",
+   "Easter",
+   "Electro Dance-A",
+   "Electro Dance-B",
+   "Electro Dance-C",
+   "Electro Dance-D",
+   "Electro Dance-E",
+   "Energetic-A",
+   "Energetic-B",
+   "Energetic-C",
+   "Energetic-D",
+   "Enthusiastic",
+   "Excited-A",
+   "Excited-B",
+   "Excited-C",
+   "Fall",
+   "Fascination",
+   "Father's Day",
+   "Fight",
+   "Fighting Game-A",
+   "Fighting Game-B",
+   "Fire-A",
+   "Fire-B",
+   "Fire-C",
+   "Fireworks-A",
+   "Fireworks-B",
+   "Fire\u00a0&\u00a0Blood",
+   "Flash [Emotion]",
+   "Flash [Zootopia 2]",
+   "Flow-A",
+   "Flow-B",
+   "Flower Field-A",
+   "Flower Field-B",
+   "Forest",
+   "Game-A",
+   "Game-B",
+   "Game-C",
+   "Game-D",
+   "Gary",
+   "Ghost-A",
+   "Ghost-B",
+   "Glacier",
+   "Gobi Desert",
+   "Green\u00a0Reign",
+   "Halloween Night",
+   "Halloween-A",
+   "Halloween-B",
+   "Happy-A",
+   "Happy-B",
+   "Heartbeat-A",
+   "Heartbeat-B",
+   "High",
+   "Jazz-A",
+   "Jazz-B",
+   "Judy",
+   "Karst Cave-A",
+   "Karst Cave-B",
+   "Karst Cave-C",
+   "Latin Dance",
+   "Leisure-A",
+   "Leisure-B",
+   "Lightning-A",
+   "Lightning-B",
+   "Lightning-C",
+   "Longing",
+   "MDL",
+   "Meditation-A",
+   "Meditation-B",
+   "Meditation-C",
+   "Meteor",
+   "Meteor shower",
+   "Moonlight-A",
+   "Moonlight-B",
+   "Morning",
+   "Mother's Day",
+   "Mother's Hug",
+   "Movie",
+   "Mysterious-A",
+   "Mysterious-B",
+   "New Years",
+   "Nick",
+   "Night-A",
+   "Night-B",
+   "Party-A",
+   "Party-B",
+   "Party-C",
+   "Pole dance-A",
+   "Pole dance-B",
+   "Poppin-A",
+   "Poppin-B",
+   "Poppin-C",
+   "Poppin-D",
+   "Poppin-E",
+   "Poppin-F",
+   "Poppin-G",
+   "Poppin-H",
+   "Poppin-I",
+   "Profound",
+   "Puzzle Game-A",
+   "Puzzle Game-B",
+   "Puzzle Game-C",
+   "Puzzle Game-D",
+   "Puzzle Game-E",
+   "Quiet-A",
+   "Quiet-B",
+   "Racing Game-A",
+   "Racing Game-B",
+   "Rainbow-A",
+   "Rainbow-B",
+   "Reading",
+   "Release-A",
+   "Release-B",
+   "Ripple",
+   "Romance-A",
+   "Romance-B",
+   "Romantic",
+   "Rush",
+   "Rustling leaves",
+   "Sailboat",
+   "Sand Grains",
+   "Science Fiction-A",
+   "Science Fiction-B",
+   "Shooting Game-A",
+   "Shooting Game-B",
+   "Shooting Game-C",
+   "Siren-A",
+   "Siren-B",
+   "Sky",
+   "Sled",
+   "Sleep-A",
+   "Sleep-B",
+   "Sleep-C",
+   "Snow flake-A",
+   "Snow flake-B",
+   "Soothing-A",
+   "Soothing-B",
+   "Sports",
+   "Spring",
+   "Stacking",
+   "Star",
+   "Starry Sky",
+   "Street Dance-A",
+   "Street Dance-B",
+   "Study",
+   "Summer",
+   "Sunny-A",
+   "Sunny-B",
+   "Sunrise",
+   "Sunset",
+   "Suspense",
+   "Sweet",
+   "Swing",
+   "Tango",
+   "Tension-A",
+   "Tension-B",
+   "Thanksgiving",
+   "Thrillers",
+   "Twinkle-A",
+   "Undersea King",
+   "Universe-A",
+   "Universe-B",
+   "Valentine's Day",
+   "Volcano-A",
+   "Volcano-B",
+   "Waltz-A",
+   "Waltz-B",
+   "War Films-A",
+   "War Films-B",
+   "Warm-A",
+   "Warm-B",
+   "Watermelon",
+   "Wave-A",
+   "Wave-B",
+   "White Light",
+   "Winter",
+   "Work",
+   "ZDP Duo",
+   "ZDP Trio"
+  ],
+  "values": {
+   "Action-A": [
+    "scene",
+    "action-a"
+   ],
+   "Action-B": [
+    "scene",
+    "action-b"
+   ],
+   "Action-C": [
+    "scene",
+    "action-c"
+   ],
+   "Action-D": [
+    "scene",
+    "action-d"
+   ],
+   "Adventure Game-A": [
+    "scene",
+    "adventure game-a"
+   ],
+   "Adventure Game-B": [
+    "scene",
+    "adventure game-b"
+   ],
+   "Afternoon": [
+    "scene",
+    "afternoon"
+   ],
+   "Aurora-A": [
+    "scene",
+    "aurora-a"
+   ],
+   "Aurora-B": [
+    "scene",
+    "aurora-b"
+   ],
+   "Awaken": [
+    "scene",
+    "awaken"
+   ],
+   "Awaken A": [
+    "scene",
+    "awaken a"
+   ],
+   "Awaken B": [
+    "scene",
+    "awaken b"
+   ],
+   "Awaken C": [
+    "scene",
+    "awaken c"
+   ],
+   "Ballet-A": [
+    "scene",
+    "ballet-a"
+   ],
+   "Ballet-B": [
+    "scene",
+    "ballet-b"
+   ],
+   "Birthday": [
+    "scene",
+    "birthday"
+   ],
+   "Breaking-A": [
+    "scene",
+    "breaking-a"
+   ],
+   "Breaking-B": [
+    "scene",
+    "breaking-b"
+   ],
+   "Breathe": [
+    "scene",
+    "breathe"
+   ],
+   "Business": [
+    "scene",
+    "business"
+   ],
+   "Candlelight": [
+    "scene",
+    "candlelight"
+   ],
+   "Cards Game": [
+    "scene",
+    "cards game"
+   ],
+   "Care-A": [
+    "scene",
+    "care-a"
+   ],
+   "Care-B": [
+    "scene",
+    "care-b"
+   ],
+   "Carnival": [
+    "scene",
+    "carnival"
+   ],
+   "Cha-Cha-A": [
+    "scene",
+    "cha-cha-a"
+   ],
+   "Cha-Cha-B": [
+    "scene",
+    "cha-cha-b"
+   ],
+   "Cheerful": [
+    "scene",
+    "cheerful"
+   ],
+   "Christmas Gift": [
+    "scene",
+    "christmas gift"
+   ],
+   "Christmas Tree": [
+    "scene",
+    "christmas tree"
+   ],
+   "Christmas-A": [
+    "scene",
+    "christmas-a"
+   ],
+   "Christmas-B": [
+    "scene",
+    "christmas-b"
+   ],
+   "Comedies": [
+    "scene",
+    "comedies"
+   ],
+   "Cornfield": [
+    "scene",
+    "cornfield"
+   ],
+   "Cosplay": [
+    "scene",
+    "cosplay"
+   ],
+   "Crazy": [
+    "scene",
+    "crazy"
+   ],
+   "Crossing": [
+    "scene",
+    "crossing"
+   ],
+   "Dance Party-A": [
+    "scene",
+    "dance party-a"
+   ],
+   "Dance Party-B": [
+    "scene",
+    "dance party-b"
+   ],
+   "Dancing-A": [
+    "scene",
+    "dancing-a"
+   ],
+   "Dancing-B": [
+    "scene",
+    "dancing-b"
+   ],
+   "Dancing-C": [
+    "scene",
+    "dancing-c"
+   ],
+   "Dating": [
+    "scene",
+    "dating"
+   ],
+   "Daze": [
+    "scene",
+    "daze"
+   ],
+   "Deep Sea B": [
+    "scene",
+    "deep sea b"
+   ],
+   "Deep sea": [
+    "scene",
+    "deep sea"
+   ],
+   "Desert": [
+    "scene",
+    "desert"
+   ],
+   "Desert B": [
+    "scene",
+    "desert b"
+   ],
+   "Disco-A": [
+    "scene",
+    "disco-a"
+   ],
+   "Disco-B": [
+    "scene",
+    "disco-b"
+   ],
+   "Documentaries": [
+    "scene",
+    "documentaries"
+   ],
+   "Downpour": [
+    "scene",
+    "downpour"
+   ],
+   "Dracarys": [
+    "scene",
+    "dracarys"
+   ],
+   "Dramas": [
+    "scene",
+    "dramas"
+   ],
+   "Dreamland-A": [
+    "scene",
+    "dreamland-a"
+   ],
+   "Dreamland-B": [
+    "scene",
+    "dreamland-b"
+   ],
+   "Dreamland-C": [
+    "scene",
+    "dreamland-c"
+   ],
+   "Dreamland-D": [
+    "scene",
+    "dreamland-d"
+   ],
+   "Dreamland-E": [
+    "scene",
+    "dreamland-e"
+   ],
+   "Dreamland-F": [
+    "scene",
+    "dreamland-f"
+   ],
+   "Dreamland-G": [
+    "scene",
+    "dreamland-g"
+   ],
+   "Dreamlike-A": [
+    "scene",
+    "dreamlike-a"
+   ],
+   "Dreamlike-B": [
+    "scene",
+    "dreamlike-b"
+   ],
+   "Easter": [
+    "scene",
+    "easter"
+   ],
+   "Electro Dance-A": [
+    "scene",
+    "electro dance-a"
+   ],
+   "Electro Dance-B": [
+    "scene",
+    "electro dance-b"
+   ],
+   "Electro Dance-C": [
+    "scene",
+    "electro dance-c"
+   ],
+   "Electro Dance-D": [
+    "scene",
+    "electro dance-d"
+   ],
+   "Electro Dance-E": [
+    "scene",
+    "electro dance-e"
+   ],
+   "Energetic-A": [
+    "scene",
+    "energetic-a"
+   ],
+   "Energetic-B": [
+    "scene",
+    "energetic-b"
+   ],
+   "Energetic-C": [
+    "scene",
+    "energetic-c"
+   ],
+   "Energetic-D": [
+    "scene",
+    "energetic-d"
+   ],
+   "Enthusiastic": [
+    "scene",
+    "enthusiastic"
+   ],
+   "Excited-A": [
+    "scene",
+    "excited-a"
+   ],
+   "Excited-B": [
+    "scene",
+    "excited-b"
+   ],
+   "Excited-C": [
+    "scene",
+    "excited-c"
+   ],
+   "Fall": [
+    "scene",
+    "fall"
+   ],
+   "Fascination": [
+    "scene",
+    "fascination"
+   ],
+   "Father's Day": [
+    "scene",
+    "father's day"
+   ],
+   "Fight": [
+    "scene",
+    "fight"
+   ],
+   "Fighting Game-A": [
+    "scene",
+    "fighting game-a"
+   ],
+   "Fighting Game-B": [
+    "scene",
+    "fighting game-b"
+   ],
+   "Fire-A": [
+    "scene",
+    "fire-a"
+   ],
+   "Fire-B": [
+    "scene",
+    "fire-b"
+   ],
+   "Fire-C": [
+    "scene",
+    "fire-c"
+   ],
+   "Fireworks-A": [
+    "scene",
+    "fireworks-a"
+   ],
+   "Fireworks-B": [
+    "scene",
+    "fireworks-b"
+   ],
+   "Fire\u00a0&\u00a0Blood": [
+    "scene",
+    "fire & blood"
+   ],
+   "Flash [Emotion]": [
+    "scene",
+    "flash [emotion]"
+   ],
+   "Flash [Zootopia 2]": [
+    "scene",
+    "flash [zootopia 2]"
+   ],
+   "Flow-A": [
+    "scene",
+    "flow-a"
+   ],
+   "Flow-B": [
+    "scene",
+    "flow-b"
+   ],
+   "Flower Field-A": [
+    "scene",
+    "flower field-a"
+   ],
+   "Flower Field-B": [
+    "scene",
+    "flower field-b"
+   ],
+   "Forest": [
+    "scene",
+    "forest"
+   ],
+   "Game-A": [
+    "scene",
+    "game-a"
+   ],
+   "Game-B": [
+    "scene",
+    "game-b"
+   ],
+   "Game-C": [
+    "scene",
+    "game-c"
+   ],
+   "Game-D": [
+    "scene",
+    "game-d"
+   ],
+   "Gary": [
+    "scene",
+    "gary"
+   ],
+   "Ghost-A": [
+    "scene",
+    "ghost-a"
+   ],
+   "Ghost-B": [
+    "scene",
+    "ghost-b"
+   ],
+   "Glacier": [
+    "scene",
+    "glacier"
+   ],
+   "Gobi Desert": [
+    "scene",
+    "gobi desert"
+   ],
+   "Green\u00a0Reign": [
+    "scene",
+    "green reign"
+   ],
+   "Halloween Night": [
+    "scene",
+    "halloween night"
+   ],
+   "Halloween-A": [
+    "scene",
+    "halloween-a"
+   ],
+   "Halloween-B": [
+    "scene",
+    "halloween-b"
+   ],
+   "Happy-A": [
+    "scene",
+    "happy-a"
+   ],
+   "Happy-B": [
+    "scene",
+    "happy-b"
+   ],
+   "Heartbeat-A": [
+    "scene",
+    "heartbeat-a"
+   ],
+   "Heartbeat-B": [
+    "scene",
+    "heartbeat-b"
+   ],
+   "High": [
+    "scene",
+    "high"
+   ],
+   "Jazz-A": [
+    "scene",
+    "jazz-a"
+   ],
+   "Jazz-B": [
+    "scene",
+    "jazz-b"
+   ],
+   "Judy": [
+    "scene",
+    "judy"
+   ],
+   "Karst Cave-A": [
+    "scene",
+    "karst cave-a"
+   ],
+   "Karst Cave-B": [
+    "scene",
+    "karst cave-b"
+   ],
+   "Karst Cave-C": [
+    "scene",
+    "karst cave-c"
+   ],
+   "Latin Dance": [
+    "scene",
+    "latin dance"
+   ],
+   "Leisure-A": [
+    "scene",
+    "leisure-a"
+   ],
+   "Leisure-B": [
+    "scene",
+    "leisure-b"
+   ],
+   "Lightning-A": [
+    "scene",
+    "lightning-a"
+   ],
+   "Lightning-B": [
+    "scene",
+    "lightning-b"
+   ],
+   "Lightning-C": [
+    "scene",
+    "lightning-c"
+   ],
+   "Longing": [
+    "scene",
+    "longing"
+   ],
+   "MDL": [
+    "scene",
+    "mdl"
+   ],
+   "Meditation-A": [
+    "scene",
+    "meditation-a"
+   ],
+   "Meditation-B": [
+    "scene",
+    "meditation-b"
+   ],
+   "Meditation-C": [
+    "scene",
+    "meditation-c"
+   ],
+   "Meteor": [
+    "scene",
+    "meteor"
+   ],
+   "Meteor shower": [
+    "scene",
+    "meteor shower"
+   ],
+   "Moonlight-A": [
+    "scene",
+    "moonlight-a"
+   ],
+   "Moonlight-B": [
+    "scene",
+    "moonlight-b"
+   ],
+   "Morning": [
+    "scene",
+    "morning"
+   ],
+   "Mother's Day": [
+    "scene",
+    "mother's day"
+   ],
+   "Mother's Hug": [
+    "scene",
+    "mother's hug"
+   ],
+   "Movie": [
+    "scene",
+    "movie"
+   ],
+   "Mysterious-A": [
+    "scene",
+    "mysterious-a"
+   ],
+   "Mysterious-B": [
+    "scene",
+    "mysterious-b"
+   ],
+   "New Years": [
+    "scene",
+    "new years"
+   ],
+   "Nick": [
+    "scene",
+    "nick"
+   ],
+   "Night-A": [
+    "scene",
+    "night-a"
+   ],
+   "Night-B": [
+    "scene",
+    "night-b"
+   ],
+   "Party-A": [
+    "scene",
+    "party-a"
+   ],
+   "Party-B": [
+    "scene",
+    "party-b"
+   ],
+   "Party-C": [
+    "scene",
+    "party-c"
+   ],
+   "Pole dance-A": [
+    "scene",
+    "pole dance-a"
+   ],
+   "Pole dance-B": [
+    "scene",
+    "pole dance-b"
+   ],
+   "Poppin-A": [
+    "scene",
+    "poppin-a"
+   ],
+   "Poppin-B": [
+    "scene",
+    "poppin-b"
+   ],
+   "Poppin-C": [
+    "scene",
+    "poppin-c"
+   ],
+   "Poppin-D": [
+    "scene",
+    "poppin-d"
+   ],
+   "Poppin-E": [
+    "scene",
+    "poppin-e"
+   ],
+   "Poppin-F": [
+    "scene",
+    "poppin-f"
+   ],
+   "Poppin-G": [
+    "scene",
+    "poppin-g"
+   ],
+   "Poppin-H": [
+    "scene",
+    "poppin-h"
+   ],
+   "Poppin-I": [
+    "scene",
+    "poppin-i"
+   ],
+   "Profound": [
+    "scene",
+    "profound"
+   ],
+   "Puzzle Game-A": [
+    "scene",
+    "puzzle game-a"
+   ],
+   "Puzzle Game-B": [
+    "scene",
+    "puzzle game-b"
+   ],
+   "Puzzle Game-C": [
+    "scene",
+    "puzzle game-c"
+   ],
+   "Puzzle Game-D": [
+    "scene",
+    "puzzle game-d"
+   ],
+   "Puzzle Game-E": [
+    "scene",
+    "puzzle game-e"
+   ],
+   "Quiet-A": [
+    "scene",
+    "quiet-a"
+   ],
+   "Quiet-B": [
+    "scene",
+    "quiet-b"
+   ],
+   "Racing Game-A": [
+    "scene",
+    "racing game-a"
+   ],
+   "Racing Game-B": [
+    "scene",
+    "racing game-b"
+   ],
+   "Rainbow-A": [
+    "scene",
+    "rainbow-a"
+   ],
+   "Rainbow-B": [
+    "scene",
+    "rainbow-b"
+   ],
+   "Reading": [
+    "scene",
+    "reading"
+   ],
+   "Release-A": [
+    "scene",
+    "release-a"
+   ],
+   "Release-B": [
+    "scene",
+    "release-b"
+   ],
+   "Ripple": [
+    "scene",
+    "ripple"
+   ],
+   "Romance-A": [
+    "scene",
+    "romance-a"
+   ],
+   "Romance-B": [
+    "scene",
+    "romance-b"
+   ],
+   "Romantic": [
+    "scene",
+    "romantic"
+   ],
+   "Rush": [
+    "scene",
+    "rush"
+   ],
+   "Rustling leaves": [
+    "scene",
+    "rustling leaves"
+   ],
+   "Sailboat": [
+    "scene",
+    "sailboat"
+   ],
+   "Sand Grains": [
+    "scene",
+    "sand grains"
+   ],
+   "Science Fiction-A": [
+    "scene",
+    "science fiction-a"
+   ],
+   "Science Fiction-B": [
+    "scene",
+    "science fiction-b"
+   ],
+   "Shooting Game-A": [
+    "scene",
+    "shooting game-a"
+   ],
+   "Shooting Game-B": [
+    "scene",
+    "shooting game-b"
+   ],
+   "Shooting Game-C": [
+    "scene",
+    "shooting game-c"
+   ],
+   "Siren-A": [
+    "scene",
+    "siren-a"
+   ],
+   "Siren-B": [
+    "scene",
+    "siren-b"
+   ],
+   "Sky": [
+    "scene",
+    "sky"
+   ],
+   "Sled": [
+    "scene",
+    "sled"
+   ],
+   "Sleep-A": [
+    "scene",
+    "sleep-a"
+   ],
+   "Sleep-B": [
+    "scene",
+    "sleep-b"
+   ],
+   "Sleep-C": [
+    "scene",
+    "sleep-c"
+   ],
+   "Snow flake-A": [
+    "scene",
+    "snow flake-a"
+   ],
+   "Snow flake-B": [
+    "scene",
+    "snow flake-b"
+   ],
+   "Soothing-A": [
+    "scene",
+    "soothing-a"
+   ],
+   "Soothing-B": [
+    "scene",
+    "soothing-b"
+   ],
+   "Sports": [
+    "scene",
+    "sports"
+   ],
+   "Spring": [
+    "scene",
+    "spring"
+   ],
+   "Stacking": [
+    "scene",
+    "stacking"
+   ],
+   "Star": [
+    "scene",
+    "star"
+   ],
+   "Starry Sky": [
+    "scene",
+    "starry sky"
+   ],
+   "Street Dance-A": [
+    "scene",
+    "street dance-a"
+   ],
+   "Street Dance-B": [
+    "scene",
+    "street dance-b"
+   ],
+   "Study": [
+    "scene",
+    "study"
+   ],
+   "Summer": [
+    "scene",
+    "summer"
+   ],
+   "Sunny-A": [
+    "scene",
+    "sunny-a"
+   ],
+   "Sunny-B": [
+    "scene",
+    "sunny-b"
+   ],
+   "Sunrise": [
+    "scene",
+    "sunrise"
+   ],
+   "Sunset": [
+    "scene",
+    "sunset"
+   ],
+   "Suspense": [
+    "scene",
+    "suspense"
+   ],
+   "Sweet": [
+    "scene",
+    "sweet"
+   ],
+   "Swing": [
+    "scene",
+    "swing"
+   ],
+   "Tango": [
+    "scene",
+    "tango"
+   ],
+   "Tension-A": [
+    "scene",
+    "tension-a"
+   ],
+   "Tension-B": [
+    "scene",
+    "tension-b"
+   ],
+   "Thanksgiving": [
+    "scene",
+    "thanksgiving"
+   ],
+   "Thrillers": [
+    "scene",
+    "thrillers"
+   ],
+   "Twinkle-A": [
+    "scene",
+    "twinkle-a"
+   ],
+   "Undersea King": [
+    "scene",
+    "undersea king"
+   ],
+   "Universe-A": [
+    "scene",
+    "universe-a"
+   ],
+   "Universe-B": [
+    "scene",
+    "universe-b"
+   ],
+   "Valentine's Day": [
+    "scene",
+    "valentine's day"
+   ],
+   "Volcano-A": [
+    "scene",
+    "volcano-a"
+   ],
+   "Volcano-B": [
+    "scene",
+    "volcano-b"
+   ],
+   "Waltz-A": [
+    "scene",
+    "waltz-a"
+   ],
+   "Waltz-B": [
+    "scene",
+    "waltz-b"
+   ],
+   "War Films-A": [
+    "scene",
+    "war films-a"
+   ],
+   "War Films-B": [
+    "scene",
+    "war films-b"
+   ],
+   "Warm-A": [
+    "scene",
+    "warm-a"
+   ],
+   "Warm-B": [
+    "scene",
+    "warm-b"
+   ],
+   "Watermelon": [
+    "scene",
+    "watermelon"
+   ],
+   "Wave-A": [
+    "scene",
+    "wave-a"
+   ],
+   "Wave-B": [
+    "scene",
+    "wave-b"
+   ],
+   "White Light": [
+    "scene",
+    "white light"
+   ],
+   "Winter": [
+    "scene",
+    "winter"
+   ],
+   "Work": [
+    "scene",
+    "work"
+   ],
+   "ZDP Duo": [
+    "scene",
+    "zdp duo"
+   ],
+   "ZDP Trio": [
+    "scene",
+    "zdp trio"
+   ]
+  }
+ },
+ "pact2-frk-fw1.10.4/categories_scenes/prefix": {
+  "aliases": {
+   "Action-A": [
+    "action-a",
+    "action-a [scene]",
+    "scene: action-a"
+   ],
+   "Action-B": [
+    "action-b",
+    "action-b [scene]",
+    "scene: action-b"
+   ],
+   "Action-C": [
+    "action-c",
+    "action-c [scene]",
+    "scene: action-c"
+   ],
+   "Action-D": [
+    "action-d",
+    "action-d [scene]",
+    "scene: action-d"
+   ],
+   "Adventure Game-A": [
+    "adventure game-a",
+    "adventure game-a [scene]",
+    "scene: adventure game-a"
+   ],
+   "Adventure Game-B": [
+    "adventure game-b",
+    "adventure game-b [scene]",
+    "scene: adventure game-b"
+   ],
+   "Afternoon": [
+    "afternoon",
+    "afternoon [scene]",
+    "scene: afternoon"
+   ],
+   "Aurora-A": [
+    "aurora-a",
+    "aurora-a [scene]",
+    "scene: aurora-a"
+   ],
+   "Aurora-B": [
+    "aurora-b",
+    "aurora-b [scene]",
+    "scene: aurora-b"
+   ],
+   "Awaken": [
+    "awaken",
+    "awaken [scene]",
+    "scene: awaken"
+   ],
+   "Awaken A": [
+    "awaken a",
+    "awaken a [scene]",
+    "scene: awaken a"
+   ],
+   "Awaken B": [
+    "awaken b",
+    "awaken b [scene]",
+    "scene: awaken b"
+   ],
+   "Awaken C": [
+    "awaken c",
+    "awaken c [scene]",
+    "scene: awaken c"
+   ],
+   "Ballet-A": [
+    "ballet-a",
+    "ballet-a [scene]",
+    "scene: ballet-a"
+   ],
+   "Ballet-B": [
+    "ballet-b",
+    "ballet-b [scene]",
+    "scene: ballet-b"
+   ],
+   "Birthday": [
+    "birthday",
+    "birthday [scene]",
+    "scene: birthday"
+   ],
+   "Breaking-A": [
+    "breaking-a",
+    "breaking-a [scene]",
+    "scene: breaking-a"
+   ],
+   "Breaking-B": [
+    "breaking-b",
+    "breaking-b [scene]",
+    "scene: breaking-b"
+   ],
+   "Breathe": [
+    "breathe",
+    "breathe [scene]",
+    "scene: breathe"
+   ],
+   "Business": [
+    "business",
+    "business [scene]",
+    "scene: business"
+   ],
+   "Candlelight": [
+    "candlelight",
+    "candlelight [scene]",
+    "scene: candlelight"
+   ],
+   "Cards Game": [
+    "cards game",
+    "cards game [scene]",
+    "scene: cards game"
+   ],
+   "Care-A": [
+    "care-a",
+    "care-a [scene]",
+    "scene: care-a"
+   ],
+   "Care-B": [
+    "care-b",
+    "care-b [scene]",
+    "scene: care-b"
+   ],
+   "Carnival": [
+    "carnival",
+    "carnival [scene]",
+    "scene: carnival"
+   ],
+   "Cha-Cha-A": [
+    "cha-cha-a",
+    "cha-cha-a [scene]",
+    "scene: cha-cha-a"
+   ],
+   "Cha-Cha-B": [
+    "cha-cha-b",
+    "cha-cha-b [scene]",
+    "scene: cha-cha-b"
+   ],
+   "Cheerful": [
+    "cheerful",
+    "cheerful [scene]",
+    "scene: cheerful"
+   ],
+   "Christmas Gift": [
+    "christmas gift",
+    "christmas gift [scene]",
+    "scene: christmas gift"
+   ],
+   "Christmas Tree": [
+    "christmas tree",
+    "christmas tree [scene]",
+    "scene: christmas tree"
+   ],
+   "Christmas-A": [
+    "christmas-a",
+    "christmas-a [scene]",
+    "scene: christmas-a"
+   ],
+   "Christmas-B": [
+    "christmas-b",
+    "christmas-b [scene]",
+    "scene: christmas-b"
+   ],
+   "Comedies": [
+    "comedies",
+    "comedies [scene]",
+    "scene: comedies"
+   ],
+   "Cornfield": [
+    "cornfield",
+    "cornfield [scene]",
+    "scene: cornfield"
+   ],
+   "Cosplay": [
+    "cosplay",
+    "cosplay [scene]",
+    "scene: cosplay"
+   ],
+   "Crazy": [
+    "crazy",
+    "crazy [scene]",
+    "scene: crazy"
+   ],
+   "Crossing": [
+    "crossing",
+    "crossing [scene]",
+    "scene: crossing"
+   ],
+   "Dance Party-A": [
+    "dance party-a",
+    "dance party-a [scene]",
+    "scene: dance party-a"
+   ],
+   "Dance Party-B": [
+    "dance party-b",
+    "dance party-b [scene]",
+    "scene: dance party-b"
+   ],
+   "Dancing-A": [
+    "dancing-a",
+    "dancing-a [scene]",
+    "scene: dancing-a"
+   ],
+   "Dancing-B": [
+    "dancing-b",
+    "dancing-b [scene]",
+    "scene: dancing-b"
+   ],
+   "Dancing-C": [
+    "dancing-c",
+    "dancing-c [scene]",
+    "scene: dancing-c"
+   ],
+   "Dating": [
+    "dating",
+    "dating [scene]",
+    "scene: dating"
+   ],
+   "Daze": [
+    "daze",
+    "daze [scene]",
+    "scene: daze"
+   ],
+   "Deep Sea B": [
+    "deep sea b",
+    "deep sea b [scene]",
+    "scene: deep sea b"
+   ],
+   "Deep sea": [
+    "deep sea",
+    "deep sea [scene]",
+    "scene: deep sea"
+   ],
+   "Desert": [
+    "desert",
+    "desert [scene]",
+    "scene: desert"
+   ],
+   "Desert B": [
+    "desert b",
+    "desert b [scene]",
+    "scene: desert b"
+   ],
+   "Disco-A": [
+    "disco-a",
+    "disco-a [scene]",
+    "scene: disco-a"
+   ],
+   "Disco-B": [
+    "disco-b",
+    "disco-b [scene]",
+    "scene: disco-b"
+   ],
+   "Documentaries": [
+    "documentaries",
+    "documentaries [scene]",
+    "scene: documentaries"
+   ],
+   "Downpour": [
+    "downpour",
+    "downpour [scene]",
+    "scene: downpour"
+   ],
+   "Dracarys": [
+    "dracarys",
+    "dracarys [scene]",
+    "scene: dracarys"
+   ],
+   "Dramas": [
+    "dramas",
+    "dramas [scene]",
+    "scene: dramas"
+   ],
+   "Dreamland-A": [
+    "dreamland-a",
+    "dreamland-a [scene]",
+    "scene: dreamland-a"
+   ],
+   "Dreamland-B": [
+    "dreamland-b",
+    "dreamland-b [scene]",
+    "scene: dreamland-b"
+   ],
+   "Dreamland-C": [
+    "dreamland-c",
+    "dreamland-c [scene]",
+    "scene: dreamland-c"
+   ],
+   "Dreamland-D": [
+    "dreamland-d",
+    "dreamland-d [scene]",
+    "scene: dreamland-d"
+   ],
+   "Dreamland-E": [
+    "dreamland-e",
+    "dreamland-e [scene]",
+    "scene: dreamland-e"
+   ],
+   "Dreamland-F": [
+    "dreamland-f",
+    "dreamland-f [scene]",
+    "scene: dreamland-f"
+   ],
+   "Dreamland-G": [
+    "dreamland-g",
+    "dreamland-g [scene]",
+    "scene: dreamland-g"
+   ],
+   "Dreamlike-A": [
+    "dreamlike-a",
+    "dreamlike-a [scene]",
+    "scene: dreamlike-a"
+   ],
+   "Dreamlike-B": [
+    "dreamlike-b",
+    "dreamlike-b [scene]",
+    "scene: dreamlike-b"
+   ],
+   "Easter": [
+    "easter",
+    "easter [scene]",
+    "scene: easter"
+   ],
+   "Electro Dance-A": [
+    "electro dance-a",
+    "electro dance-a [scene]",
+    "scene: electro dance-a"
+   ],
+   "Electro Dance-B": [
+    "electro dance-b",
+    "electro dance-b [scene]",
+    "scene: electro dance-b"
+   ],
+   "Electro Dance-C": [
+    "electro dance-c",
+    "electro dance-c [scene]",
+    "scene: electro dance-c"
+   ],
+   "Electro Dance-D": [
+    "electro dance-d",
+    "electro dance-d [scene]",
+    "scene: electro dance-d"
+   ],
+   "Electro Dance-E": [
+    "electro dance-e",
+    "electro dance-e [scene]",
+    "scene: electro dance-e"
+   ],
+   "Energetic-A": [
+    "energetic-a",
+    "energetic-a [scene]",
+    "scene: energetic-a"
+   ],
+   "Energetic-B": [
+    "energetic-b",
+    "energetic-b [scene]",
+    "scene: energetic-b"
+   ],
+   "Energetic-C": [
+    "energetic-c",
+    "energetic-c [scene]",
+    "scene: energetic-c"
+   ],
+   "Energetic-D": [
+    "energetic-d",
+    "energetic-d [scene]",
+    "scene: energetic-d"
+   ],
+   "Enthusiastic": [
+    "enthusiastic",
+    "enthusiastic [scene]",
+    "scene: enthusiastic"
+   ],
+   "Excited-A": [
+    "excited-a",
+    "excited-a [scene]",
+    "scene: excited-a"
+   ],
+   "Excited-B": [
+    "excited-b",
+    "excited-b [scene]",
+    "scene: excited-b"
+   ],
+   "Excited-C": [
+    "excited-c",
+    "excited-c [scene]",
+    "scene: excited-c"
+   ],
+   "Fall": [
+    "fall",
+    "fall [scene]",
+    "scene: fall"
+   ],
+   "Fascination": [
+    "fascination",
+    "fascination [scene]",
+    "scene: fascination"
+   ],
+   "Father's Day": [
+    "father's day",
+    "father's day [scene]",
+    "scene: father's day"
+   ],
+   "Fight": [
+    "fight",
+    "fight [scene]",
+    "scene: fight"
+   ],
+   "Fighting Game-A": [
+    "fighting game-a",
+    "fighting game-a [scene]",
+    "scene: fighting game-a"
+   ],
+   "Fighting Game-B": [
+    "fighting game-b",
+    "fighting game-b [scene]",
+    "scene: fighting game-b"
+   ],
+   "Fire-A": [
+    "fire-a",
+    "fire-a [scene]",
+    "scene: fire-a"
+   ],
+   "Fire-B": [
+    "fire-b",
+    "fire-b [scene]",
+    "scene: fire-b"
+   ],
+   "Fire-C": [
+    "fire-c",
+    "fire-c [scene]",
+    "scene: fire-c"
+   ],
+   "Fireworks-A": [
+    "fireworks-a",
+    "fireworks-a [scene]",
+    "scene: fireworks-a"
+   ],
+   "Fireworks-B": [
+    "fireworks-b",
+    "fireworks-b [scene]",
+    "scene: fireworks-b"
+   ],
+   "Fire\u00a0&\u00a0Blood": [
+    "fire & blood",
+    "fire & blood [scene]",
+    "scene: fire & blood"
+   ],
+   "Flash [Emotion]": [
+    "flash [emotion]",
+    "flash [emotion] [scene]",
+    "scene: flash [emotion]"
+   ],
+   "Flash [Zootopia 2]": [
+    "flash [zootopia 2]",
+    "flash [zootopia 2] [scene]",
+    "scene: flash [zootopia 2]"
+   ],
+   "Flow-A": [
+    "flow-a",
+    "flow-a [scene]",
+    "scene: flow-a"
+   ],
+   "Flow-B": [
+    "flow-b",
+    "flow-b [scene]",
+    "scene: flow-b"
+   ],
+   "Flower Field-A": [
+    "flower field-a",
+    "flower field-a [scene]",
+    "scene: flower field-a"
+   ],
+   "Flower Field-B": [
+    "flower field-b",
+    "flower field-b [scene]",
+    "scene: flower field-b"
+   ],
+   "Forest": [
+    "forest",
+    "forest [scene]",
+    "scene: forest"
+   ],
+   "Game-A": [
+    "game-a",
+    "game-a [scene]",
+    "scene: game-a"
+   ],
+   "Game-B": [
+    "game-b",
+    "game-b [scene]",
+    "scene: game-b"
+   ],
+   "Game-C": [
+    "game-c",
+    "game-c [scene]",
+    "scene: game-c"
+   ],
+   "Game-D": [
+    "game-d",
+    "game-d [scene]",
+    "scene: game-d"
+   ],
+   "Gary": [
+    "gary",
+    "gary [scene]",
+    "scene: gary"
+   ],
+   "Ghost-A": [
+    "ghost-a",
+    "ghost-a [scene]",
+    "scene: ghost-a"
+   ],
+   "Ghost-B": [
+    "ghost-b",
+    "ghost-b [scene]",
+    "scene: ghost-b"
+   ],
+   "Glacier": [
+    "glacier",
+    "glacier [scene]",
+    "scene: glacier"
+   ],
+   "Gobi Desert": [
+    "gobi desert",
+    "gobi desert [scene]",
+    "scene: gobi desert"
+   ],
+   "Green\u00a0Reign": [
+    "green reign",
+    "green reign [scene]",
+    "scene: green reign"
+   ],
+   "Halloween Night": [
+    "halloween night",
+    "halloween night [scene]",
+    "scene: halloween night"
+   ],
+   "Halloween-A": [
+    "halloween-a",
+    "halloween-a [scene]",
+    "scene: halloween-a"
+   ],
+   "Halloween-B": [
+    "halloween-b",
+    "halloween-b [scene]",
+    "scene: halloween-b"
+   ],
+   "Happy-A": [
+    "happy-a",
+    "happy-a [scene]",
+    "scene: happy-a"
+   ],
+   "Happy-B": [
+    "happy-b",
+    "happy-b [scene]",
+    "scene: happy-b"
+   ],
+   "Heartbeat-A": [
+    "heartbeat-a",
+    "heartbeat-a [scene]",
+    "scene: heartbeat-a"
+   ],
+   "Heartbeat-B": [
+    "heartbeat-b",
+    "heartbeat-b [scene]",
+    "scene: heartbeat-b"
+   ],
+   "High": [
+    "high",
+    "high [scene]",
+    "scene: high"
+   ],
+   "Jazz-A": [
+    "jazz-a",
+    "jazz-a [scene]",
+    "scene: jazz-a"
+   ],
+   "Jazz-B": [
+    "jazz-b",
+    "jazz-b [scene]",
+    "scene: jazz-b"
+   ],
+   "Judy": [
+    "judy",
+    "judy [scene]",
+    "scene: judy"
+   ],
+   "Karst Cave-A": [
+    "karst cave-a",
+    "karst cave-a [scene]",
+    "scene: karst cave-a"
+   ],
+   "Karst Cave-B": [
+    "karst cave-b",
+    "karst cave-b [scene]",
+    "scene: karst cave-b"
+   ],
+   "Karst Cave-C": [
+    "karst cave-c",
+    "karst cave-c [scene]",
+    "scene: karst cave-c"
+   ],
+   "Latin Dance": [
+    "latin dance",
+    "latin dance [scene]",
+    "scene: latin dance"
+   ],
+   "Leisure-A": [
+    "leisure-a",
+    "leisure-a [scene]",
+    "scene: leisure-a"
+   ],
+   "Leisure-B": [
+    "leisure-b",
+    "leisure-b [scene]",
+    "scene: leisure-b"
+   ],
+   "Lightning-A": [
+    "lightning-a",
+    "lightning-a [scene]",
+    "scene: lightning-a"
+   ],
+   "Lightning-B": [
+    "lightning-b",
+    "lightning-b [scene]",
+    "scene: lightning-b"
+   ],
+   "Lightning-C": [
+    "lightning-c",
+    "lightning-c [scene]",
+    "scene: lightning-c"
+   ],
+   "Longing": [
+    "longing",
+    "longing [scene]",
+    "scene: longing"
+   ],
+   "MDL": [
+    "mdl",
+    "mdl [scene]",
+    "scene: mdl"
+   ],
+   "Meditation-A": [
+    "meditation-a",
+    "meditation-a [scene]",
+    "scene: meditation-a"
+   ],
+   "Meditation-B": [
+    "meditation-b",
+    "meditation-b [scene]",
+    "scene: meditation-b"
+   ],
+   "Meditation-C": [
+    "meditation-c",
+    "meditation-c [scene]",
+    "scene: meditation-c"
+   ],
+   "Meteor": [
+    "meteor",
+    "meteor [scene]",
+    "scene: meteor"
+   ],
+   "Meteor shower": [
+    "meteor shower",
+    "meteor shower [scene]",
+    "scene: meteor shower"
+   ],
+   "Moonlight-A": [
+    "moonlight-a",
+    "moonlight-a [scene]",
+    "scene: moonlight-a"
+   ],
+   "Moonlight-B": [
+    "moonlight-b",
+    "moonlight-b [scene]",
+    "scene: moonlight-b"
+   ],
+   "Morning": [
+    "morning",
+    "morning [scene]",
+    "scene: morning"
+   ],
+   "Mother's Day": [
+    "mother's day",
+    "mother's day [scene]",
+    "scene: mother's day"
+   ],
+   "Mother's Hug": [
+    "mother's hug",
+    "mother's hug [scene]",
+    "scene: mother's hug"
+   ],
+   "Movie": [
+    "movie",
+    "movie [scene]",
+    "scene: movie"
+   ],
+   "Mysterious-A": [
+    "mysterious-a",
+    "mysterious-a [scene]",
+    "scene: mysterious-a"
+   ],
+   "Mysterious-B": [
+    "mysterious-b",
+    "mysterious-b [scene]",
+    "scene: mysterious-b"
+   ],
+   "New Years": [
+    "new years",
+    "new years [scene]",
+    "scene: new years"
+   ],
+   "Nick": [
+    "nick",
+    "nick [scene]",
+    "scene: nick"
+   ],
+   "Night-A": [
+    "night-a",
+    "night-a [scene]",
+    "scene: night-a"
+   ],
+   "Night-B": [
+    "night-b",
+    "night-b [scene]",
+    "scene: night-b"
+   ],
+   "Party-A": [
+    "party-a",
+    "party-a [scene]",
+    "scene: party-a"
+   ],
+   "Party-B": [
+    "party-b",
+    "party-b [scene]",
+    "scene: party-b"
+   ],
+   "Party-C": [
+    "party-c",
+    "party-c [scene]",
+    "scene: party-c"
+   ],
+   "Pole dance-A": [
+    "pole dance-a",
+    "pole dance-a [scene]",
+    "scene: pole dance-a"
+   ],
+   "Pole dance-B": [
+    "pole dance-b",
+    "pole dance-b [scene]",
+    "scene: pole dance-b"
+   ],
+   "Poppin-A": [
+    "poppin-a",
+    "poppin-a [scene]",
+    "scene: poppin-a"
+   ],
+   "Poppin-B": [
+    "poppin-b",
+    "poppin-b [scene]",
+    "scene: poppin-b"
+   ],
+   "Poppin-C": [
+    "poppin-c",
+    "poppin-c [scene]",
+    "scene: poppin-c"
+   ],
+   "Poppin-D": [
+    "poppin-d",
+    "poppin-d [scene]",
+    "scene: poppin-d"
+   ],
+   "Poppin-E": [
+    "poppin-e",
+    "poppin-e [scene]",
+    "scene: poppin-e"
+   ],
+   "Poppin-F": [
+    "poppin-f",
+    "poppin-f [scene]",
+    "scene: poppin-f"
+   ],
+   "Poppin-G": [
+    "poppin-g",
+    "poppin-g [scene]",
+    "scene: poppin-g"
+   ],
+   "Poppin-H": [
+    "poppin-h",
+    "poppin-h [scene]",
+    "scene: poppin-h"
+   ],
+   "Poppin-I": [
+    "poppin-i",
+    "poppin-i [scene]",
+    "scene: poppin-i"
+   ],
+   "Profound": [
+    "profound",
+    "profound [scene]",
+    "scene: profound"
+   ],
+   "Puzzle Game-A": [
+    "puzzle game-a",
+    "puzzle game-a [scene]",
+    "scene: puzzle game-a"
+   ],
+   "Puzzle Game-B": [
+    "puzzle game-b",
+    "puzzle game-b [scene]",
+    "scene: puzzle game-b"
+   ],
+   "Puzzle Game-C": [
+    "puzzle game-c",
+    "puzzle game-c [scene]",
+    "scene: puzzle game-c"
+   ],
+   "Puzzle Game-D": [
+    "puzzle game-d",
+    "puzzle game-d [scene]",
+    "scene: puzzle game-d"
+   ],
+   "Puzzle Game-E": [
+    "puzzle game-e",
+    "puzzle game-e [scene]",
+    "scene: puzzle game-e"
+   ],
+   "Quiet-A": [
+    "quiet-a",
+    "quiet-a [scene]",
+    "scene: quiet-a"
+   ],
+   "Quiet-B": [
+    "quiet-b",
+    "quiet-b [scene]",
+    "scene: quiet-b"
+   ],
+   "Racing Game-A": [
+    "racing game-a",
+    "racing game-a [scene]",
+    "scene: racing game-a"
+   ],
+   "Racing Game-B": [
+    "racing game-b",
+    "racing game-b [scene]",
+    "scene: racing game-b"
+   ],
+   "Rainbow-A": [
+    "rainbow-a",
+    "rainbow-a [scene]",
+    "scene: rainbow-a"
+   ],
+   "Rainbow-B": [
+    "rainbow-b",
+    "rainbow-b [scene]",
+    "scene: rainbow-b"
+   ],
+   "Reading": [
+    "reading",
+    "reading [scene]",
+    "scene: reading"
+   ],
+   "Release-A": [
+    "release-a",
+    "release-a [scene]",
+    "scene: release-a"
+   ],
+   "Release-B": [
+    "release-b",
+    "release-b [scene]",
+    "scene: release-b"
+   ],
+   "Ripple": [
+    "ripple",
+    "ripple [scene]",
+    "scene: ripple"
+   ],
+   "Romance-A": [
+    "romance-a",
+    "romance-a [scene]",
+    "scene: romance-a"
+   ],
+   "Romance-B": [
+    "romance-b",
+    "romance-b [scene]",
+    "scene: romance-b"
+   ],
+   "Romantic": [
+    "romantic",
+    "romantic [scene]",
+    "scene: romantic"
+   ],
+   "Rush": [
+    "rush",
+    "rush [scene]",
+    "scene: rush"
+   ],
+   "Rustling leaves": [
+    "rustling leaves",
+    "rustling leaves [scene]",
+    "scene: rustling leaves"
+   ],
+   "Sailboat": [
+    "sailboat",
+    "sailboat [scene]",
+    "scene: sailboat"
+   ],
+   "Sand Grains": [
+    "sand grains",
+    "sand grains [scene]",
+    "scene: sand grains"
+   ],
+   "Science Fiction-A": [
+    "scene: science fiction-a",
+    "science fiction-a",
+    "science fiction-a [scene]"
+   ],
+   "Science Fiction-B": [
+    "scene: science fiction-b",
+    "science fiction-b",
+    "science fiction-b [scene]"
+   ],
+   "Shooting Game-A": [
+    "scene: shooting game-a",
+    "shooting game-a",
+    "shooting game-a [scene]"
+   ],
+   "Shooting Game-B": [
+    "scene: shooting game-b",
+    "shooting game-b",
+    "shooting game-b [scene]"
+   ],
+   "Shooting Game-C": [
+    "scene: shooting game-c",
+    "shooting game-c",
+    "shooting game-c [scene]"
+   ],
+   "Siren-A": [
+    "scene: siren-a",
+    "siren-a",
+    "siren-a [scene]"
+   ],
+   "Siren-B": [
+    "scene: siren-b",
+    "siren-b",
+    "siren-b [scene]"
+   ],
+   "Sky": [
+    "scene: sky",
+    "sky",
+    "sky [scene]"
+   ],
+   "Sled": [
+    "scene: sled",
+    "sled",
+    "sled [scene]"
+   ],
+   "Sleep-A": [
+    "scene: sleep-a",
+    "sleep-a",
+    "sleep-a [scene]"
+   ],
+   "Sleep-B": [
+    "scene: sleep-b",
+    "sleep-b",
+    "sleep-b [scene]"
+   ],
+   "Sleep-C": [
+    "scene: sleep-c",
+    "sleep-c",
+    "sleep-c [scene]"
+   ],
+   "Snow flake-A": [
+    "scene: snow flake-a",
+    "snow flake-a",
+    "snow flake-a [scene]"
+   ],
+   "Snow flake-B": [
+    "scene: snow flake-b",
+    "snow flake-b",
+    "snow flake-b [scene]"
+   ],
+   "Soothing-A": [
+    "scene: soothing-a",
+    "soothing-a",
+    "soothing-a [scene]"
+   ],
+   "Soothing-B": [
+    "scene: soothing-b",
+    "soothing-b",
+    "soothing-b [scene]"
+   ],
+   "Sports": [
+    "scene: sports",
+    "sports",
+    "sports [scene]"
+   ],
+   "Spring": [
+    "scene: spring",
+    "spring",
+    "spring [scene]"
+   ],
+   "Stacking": [
+    "scene: stacking",
+    "stacking",
+    "stacking [scene]"
+   ],
+   "Star": [
+    "scene: star",
+    "star",
+    "star [scene]"
+   ],
+   "Starry Sky": [
+    "scene: starry sky",
+    "starry sky",
+    "starry sky [scene]"
+   ],
+   "Street Dance-A": [
+    "scene: street dance-a",
+    "street dance-a",
+    "street dance-a [scene]"
+   ],
+   "Street Dance-B": [
+    "scene: street dance-b",
+    "street dance-b",
+    "street dance-b [scene]"
+   ],
+   "Study": [
+    "scene: study",
+    "study",
+    "study [scene]"
+   ],
+   "Summer": [
+    "scene: summer",
+    "summer",
+    "summer [scene]"
+   ],
+   "Sunny-A": [
+    "scene: sunny-a",
+    "sunny-a",
+    "sunny-a [scene]"
+   ],
+   "Sunny-B": [
+    "scene: sunny-b",
+    "sunny-b",
+    "sunny-b [scene]"
+   ],
+   "Sunrise": [
+    "scene: sunrise",
+    "sunrise",
+    "sunrise [scene]"
+   ],
+   "Sunset": [
+    "scene: sunset",
+    "sunset",
+    "sunset [scene]"
+   ],
+   "Suspense": [
+    "scene: suspense",
+    "suspense",
+    "suspense [scene]"
+   ],
+   "Sweet": [
+    "scene: sweet",
+    "sweet",
+    "sweet [scene]"
+   ],
+   "Swing": [
+    "scene: swing",
+    "swing",
+    "swing [scene]"
+   ],
+   "Tango": [
+    "scene: tango",
+    "tango",
+    "tango [scene]"
+   ],
+   "Tension-A": [
+    "scene: tension-a",
+    "tension-a",
+    "tension-a [scene]"
+   ],
+   "Tension-B": [
+    "scene: tension-b",
+    "tension-b",
+    "tension-b [scene]"
+   ],
+   "Thanksgiving": [
+    "scene: thanksgiving",
+    "thanksgiving",
+    "thanksgiving [scene]"
+   ],
+   "Thrillers": [
+    "scene: thrillers",
+    "thrillers",
+    "thrillers [scene]"
+   ],
+   "Twinkle-A": [
+    "scene: twinkle-a",
+    "twinkle-a",
+    "twinkle-a [scene]"
+   ],
+   "Undersea King": [
+    "scene: undersea king",
+    "undersea king",
+    "undersea king [scene]"
+   ],
+   "Universe-A": [
+    "scene: universe-a",
+    "universe-a",
+    "universe-a [scene]"
+   ],
+   "Universe-B": [
+    "scene: universe-b",
+    "universe-b",
+    "universe-b [scene]"
+   ],
+   "Valentine's Day": [
+    "scene: valentine's day",
+    "valentine's day",
+    "valentine's day [scene]"
+   ],
+   "Volcano-A": [
+    "scene: volcano-a",
+    "volcano-a",
+    "volcano-a [scene]"
+   ],
+   "Volcano-B": [
+    "scene: volcano-b",
+    "volcano-b",
+    "volcano-b [scene]"
+   ],
+   "Waltz-A": [
+    "scene: waltz-a",
+    "waltz-a",
+    "waltz-a [scene]"
+   ],
+   "Waltz-B": [
+    "scene: waltz-b",
+    "waltz-b",
+    "waltz-b [scene]"
+   ],
+   "War Films-A": [
+    "scene: war films-a",
+    "war films-a",
+    "war films-a [scene]"
+   ],
+   "War Films-B": [
+    "scene: war films-b",
+    "war films-b",
+    "war films-b [scene]"
+   ],
+   "Warm-A": [
+    "scene: warm-a",
+    "warm-a",
+    "warm-a [scene]"
+   ],
+   "Warm-B": [
+    "scene: warm-b",
+    "warm-b",
+    "warm-b [scene]"
+   ],
+   "Watermelon": [
+    "scene: watermelon",
+    "watermelon",
+    "watermelon [scene]"
+   ],
+   "Wave-A": [
+    "scene: wave-a",
+    "wave-a",
+    "wave-a [scene]"
+   ],
+   "Wave-B": [
+    "scene: wave-b",
+    "wave-b",
+    "wave-b [scene]"
+   ],
+   "White Light": [
+    "scene: white light",
+    "white light",
+    "white light [scene]"
+   ],
+   "Winter": [
+    "scene: winter",
+    "winter",
+    "winter [scene]"
+   ],
+   "Work": [
+    "scene: work",
+    "work",
+    "work [scene]"
+   ],
+   "ZDP Duo": [
+    "scene: zdp duo",
+    "zdp duo",
+    "zdp duo [scene]"
+   ],
+   "ZDP Trio": [
+    "scene: zdp trio",
+    "zdp trio",
+    "zdp trio [scene]"
+   ]
+  },
+  "effect_list": [
+   "off",
+   "Action-A",
+   "Action-B",
+   "Action-C",
+   "Action-D",
+   "Adventure Game-A",
+   "Adventure Game-B",
+   "Afternoon",
+   "Aurora-A",
+   "Aurora-B",
+   "Awaken",
+   "Awaken A",
+   "Awaken B",
+   "Awaken C",
+   "Ballet-A",
+   "Ballet-B",
+   "Birthday",
+   "Breaking-A",
+   "Breaking-B",
+   "Breathe",
+   "Business",
+   "Candlelight",
+   "Cards Game",
+   "Care-A",
+   "Care-B",
+   "Carnival",
+   "Cha-Cha-A",
+   "Cha-Cha-B",
+   "Cheerful",
+   "Christmas Gift",
+   "Christmas Tree",
+   "Christmas-A",
+   "Christmas-B",
+   "Comedies",
+   "Cornfield",
+   "Cosplay",
+   "Crazy",
+   "Crossing",
+   "Dance Party-A",
+   "Dance Party-B",
+   "Dancing-A",
+   "Dancing-B",
+   "Dancing-C",
+   "Dating",
+   "Daze",
+   "Deep sea",
+   "Deep Sea B",
+   "Desert",
+   "Desert B",
+   "Disco-A",
+   "Disco-B",
+   "Documentaries",
+   "Downpour",
+   "Dracarys",
+   "Dramas",
+   "Dreamland-A",
+   "Dreamland-B",
+   "Dreamland-C",
+   "Dreamland-D",
+   "Dreamland-E",
+   "Dreamland-F",
+   "Dreamland-G",
+   "Dreamlike-A",
+   "Dreamlike-B",
+   "Easter",
+   "Electro Dance-A",
+   "Electro Dance-B",
+   "Electro Dance-C",
+   "Electro Dance-D",
+   "Electro Dance-E",
+   "Energetic-A",
+   "Energetic-B",
+   "Energetic-C",
+   "Energetic-D",
+   "Enthusiastic",
+   "Excited-A",
+   "Excited-B",
+   "Excited-C",
+   "Fall",
+   "Fascination",
+   "Father's Day",
+   "Fight",
+   "Fighting Game-A",
+   "Fighting Game-B",
+   "Fire-A",
+   "Fire-B",
+   "Fire-C",
+   "Fireworks-A",
+   "Fireworks-B",
+   "Fire\u00a0&\u00a0Blood",
+   "Flash [Emotion]",
+   "Flash [Zootopia 2]",
+   "Flow-A",
+   "Flow-B",
+   "Flower Field-A",
+   "Flower Field-B",
+   "Forest",
+   "Game-A",
+   "Game-B",
+   "Game-C",
+   "Game-D",
+   "Gary",
+   "Ghost-A",
+   "Ghost-B",
+   "Glacier",
+   "Gobi Desert",
+   "Green\u00a0Reign",
+   "Halloween Night",
+   "Halloween-A",
+   "Halloween-B",
+   "Happy-A",
+   "Happy-B",
+   "Heartbeat-A",
+   "Heartbeat-B",
+   "High",
+   "Jazz-A",
+   "Jazz-B",
+   "Judy",
+   "Karst Cave-A",
+   "Karst Cave-B",
+   "Karst Cave-C",
+   "Latin Dance",
+   "Leisure-A",
+   "Leisure-B",
+   "Lightning-A",
+   "Lightning-B",
+   "Lightning-C",
+   "Longing",
+   "MDL",
+   "Meditation-A",
+   "Meditation-B",
+   "Meditation-C",
+   "Meteor",
+   "Meteor shower",
+   "Moonlight-A",
+   "Moonlight-B",
+   "Morning",
+   "Mother's Day",
+   "Mother's Hug",
+   "Movie",
+   "Mysterious-A",
+   "Mysterious-B",
+   "New Years",
+   "Nick",
+   "Night-A",
+   "Night-B",
+   "Party-A",
+   "Party-B",
+   "Party-C",
+   "Pole dance-A",
+   "Pole dance-B",
+   "Poppin-A",
+   "Poppin-B",
+   "Poppin-C",
+   "Poppin-D",
+   "Poppin-E",
+   "Poppin-F",
+   "Poppin-G",
+   "Poppin-H",
+   "Poppin-I",
+   "Profound",
+   "Puzzle Game-A",
+   "Puzzle Game-B",
+   "Puzzle Game-C",
+   "Puzzle Game-D",
+   "Puzzle Game-E",
+   "Quiet-A",
+   "Quiet-B",
+   "Racing Game-A",
+   "Racing Game-B",
+   "Rainbow-A",
+   "Rainbow-B",
+   "Reading",
+   "Release-A",
+   "Release-B",
+   "Ripple",
+   "Romance-A",
+   "Romance-B",
+   "Romantic",
+   "Rush",
+   "Rustling leaves",
+   "Sailboat",
+   "Sand Grains",
+   "Science Fiction-A",
+   "Science Fiction-B",
+   "Shooting Game-A",
+   "Shooting Game-B",
+   "Shooting Game-C",
+   "Siren-A",
+   "Siren-B",
+   "Sky",
+   "Sled",
+   "Sleep-A",
+   "Sleep-B",
+   "Sleep-C",
+   "Snow flake-A",
+   "Snow flake-B",
+   "Soothing-A",
+   "Soothing-B",
+   "Sports",
+   "Spring",
+   "Stacking",
+   "Star",
+   "Starry Sky",
+   "Street Dance-A",
+   "Street Dance-B",
+   "Study",
+   "Summer",
+   "Sunny-A",
+   "Sunny-B",
+   "Sunrise",
+   "Sunset",
+   "Suspense",
+   "Sweet",
+   "Swing",
+   "Tango",
+   "Tension-A",
+   "Tension-B",
+   "Thanksgiving",
+   "Thrillers",
+   "Twinkle-A",
+   "Undersea King",
+   "Universe-A",
+   "Universe-B",
+   "Valentine's Day",
+   "Volcano-A",
+   "Volcano-B",
+   "Waltz-A",
+   "Waltz-B",
+   "War Films-A",
+   "War Films-B",
+   "Warm-A",
+   "Warm-B",
+   "Watermelon",
+   "Wave-A",
+   "Wave-B",
+   "White Light",
+   "Winter",
+   "Work",
+   "ZDP Duo",
+   "ZDP Trio"
+  ],
+  "values": {
+   "Action-A": [
+    "scene",
+    "action-a"
+   ],
+   "Action-B": [
+    "scene",
+    "action-b"
+   ],
+   "Action-C": [
+    "scene",
+    "action-c"
+   ],
+   "Action-D": [
+    "scene",
+    "action-d"
+   ],
+   "Adventure Game-A": [
+    "scene",
+    "adventure game-a"
+   ],
+   "Adventure Game-B": [
+    "scene",
+    "adventure game-b"
+   ],
+   "Afternoon": [
+    "scene",
+    "afternoon"
+   ],
+   "Aurora-A": [
+    "scene",
+    "aurora-a"
+   ],
+   "Aurora-B": [
+    "scene",
+    "aurora-b"
+   ],
+   "Awaken": [
+    "scene",
+    "awaken"
+   ],
+   "Awaken A": [
+    "scene",
+    "awaken a"
+   ],
+   "Awaken B": [
+    "scene",
+    "awaken b"
+   ],
+   "Awaken C": [
+    "scene",
+    "awaken c"
+   ],
+   "Ballet-A": [
+    "scene",
+    "ballet-a"
+   ],
+   "Ballet-B": [
+    "scene",
+    "ballet-b"
+   ],
+   "Birthday": [
+    "scene",
+    "birthday"
+   ],
+   "Breaking-A": [
+    "scene",
+    "breaking-a"
+   ],
+   "Breaking-B": [
+    "scene",
+    "breaking-b"
+   ],
+   "Breathe": [
+    "scene",
+    "breathe"
+   ],
+   "Business": [
+    "scene",
+    "business"
+   ],
+   "Candlelight": [
+    "scene",
+    "candlelight"
+   ],
+   "Cards Game": [
+    "scene",
+    "cards game"
+   ],
+   "Care-A": [
+    "scene",
+    "care-a"
+   ],
+   "Care-B": [
+    "scene",
+    "care-b"
+   ],
+   "Carnival": [
+    "scene",
+    "carnival"
+   ],
+   "Cha-Cha-A": [
+    "scene",
+    "cha-cha-a"
+   ],
+   "Cha-Cha-B": [
+    "scene",
+    "cha-cha-b"
+   ],
+   "Cheerful": [
+    "scene",
+    "cheerful"
+   ],
+   "Christmas Gift": [
+    "scene",
+    "christmas gift"
+   ],
+   "Christmas Tree": [
+    "scene",
+    "christmas tree"
+   ],
+   "Christmas-A": [
+    "scene",
+    "christmas-a"
+   ],
+   "Christmas-B": [
+    "scene",
+    "christmas-b"
+   ],
+   "Comedies": [
+    "scene",
+    "comedies"
+   ],
+   "Cornfield": [
+    "scene",
+    "cornfield"
+   ],
+   "Cosplay": [
+    "scene",
+    "cosplay"
+   ],
+   "Crazy": [
+    "scene",
+    "crazy"
+   ],
+   "Crossing": [
+    "scene",
+    "crossing"
+   ],
+   "Dance Party-A": [
+    "scene",
+    "dance party-a"
+   ],
+   "Dance Party-B": [
+    "scene",
+    "dance party-b"
+   ],
+   "Dancing-A": [
+    "scene",
+    "dancing-a"
+   ],
+   "Dancing-B": [
+    "scene",
+    "dancing-b"
+   ],
+   "Dancing-C": [
+    "scene",
+    "dancing-c"
+   ],
+   "Dating": [
+    "scene",
+    "dating"
+   ],
+   "Daze": [
+    "scene",
+    "daze"
+   ],
+   "Deep Sea B": [
+    "scene",
+    "deep sea b"
+   ],
+   "Deep sea": [
+    "scene",
+    "deep sea"
+   ],
+   "Desert": [
+    "scene",
+    "desert"
+   ],
+   "Desert B": [
+    "scene",
+    "desert b"
+   ],
+   "Disco-A": [
+    "scene",
+    "disco-a"
+   ],
+   "Disco-B": [
+    "scene",
+    "disco-b"
+   ],
+   "Documentaries": [
+    "scene",
+    "documentaries"
+   ],
+   "Downpour": [
+    "scene",
+    "downpour"
+   ],
+   "Dracarys": [
+    "scene",
+    "dracarys"
+   ],
+   "Dramas": [
+    "scene",
+    "dramas"
+   ],
+   "Dreamland-A": [
+    "scene",
+    "dreamland-a"
+   ],
+   "Dreamland-B": [
+    "scene",
+    "dreamland-b"
+   ],
+   "Dreamland-C": [
+    "scene",
+    "dreamland-c"
+   ],
+   "Dreamland-D": [
+    "scene",
+    "dreamland-d"
+   ],
+   "Dreamland-E": [
+    "scene",
+    "dreamland-e"
+   ],
+   "Dreamland-F": [
+    "scene",
+    "dreamland-f"
+   ],
+   "Dreamland-G": [
+    "scene",
+    "dreamland-g"
+   ],
+   "Dreamlike-A": [
+    "scene",
+    "dreamlike-a"
+   ],
+   "Dreamlike-B": [
+    "scene",
+    "dreamlike-b"
+   ],
+   "Easter": [
+    "scene",
+    "easter"
+   ],
+   "Electro Dance-A": [
+    "scene",
+    "electro dance-a"
+   ],
+   "Electro Dance-B": [
+    "scene",
+    "electro dance-b"
+   ],
+   "Electro Dance-C": [
+    "scene",
+    "electro dance-c"
+   ],
+   "Electro Dance-D": [
+    "scene",
+    "electro dance-d"
+   ],
+   "Electro Dance-E": [
+    "scene",
+    "electro dance-e"
+   ],
+   "Energetic-A": [
+    "scene",
+    "energetic-a"
+   ],
+   "Energetic-B": [
+    "scene",
+    "energetic-b"
+   ],
+   "Energetic-C": [
+    "scene",
+    "energetic-c"
+   ],
+   "Energetic-D": [
+    "scene",
+    "energetic-d"
+   ],
+   "Enthusiastic": [
+    "scene",
+    "enthusiastic"
+   ],
+   "Excited-A": [
+    "scene",
+    "excited-a"
+   ],
+   "Excited-B": [
+    "scene",
+    "excited-b"
+   ],
+   "Excited-C": [
+    "scene",
+    "excited-c"
+   ],
+   "Fall": [
+    "scene",
+    "fall"
+   ],
+   "Fascination": [
+    "scene",
+    "fascination"
+   ],
+   "Father's Day": [
+    "scene",
+    "father's day"
+   ],
+   "Fight": [
+    "scene",
+    "fight"
+   ],
+   "Fighting Game-A": [
+    "scene",
+    "fighting game-a"
+   ],
+   "Fighting Game-B": [
+    "scene",
+    "fighting game-b"
+   ],
+   "Fire-A": [
+    "scene",
+    "fire-a"
+   ],
+   "Fire-B": [
+    "scene",
+    "fire-b"
+   ],
+   "Fire-C": [
+    "scene",
+    "fire-c"
+   ],
+   "Fireworks-A": [
+    "scene",
+    "fireworks-a"
+   ],
+   "Fireworks-B": [
+    "scene",
+    "fireworks-b"
+   ],
+   "Fire\u00a0&\u00a0Blood": [
+    "scene",
+    "fire & blood"
+   ],
+   "Flash [Emotion]": [
+    "scene",
+    "flash [emotion]"
+   ],
+   "Flash [Zootopia 2]": [
+    "scene",
+    "flash [zootopia 2]"
+   ],
+   "Flow-A": [
+    "scene",
+    "flow-a"
+   ],
+   "Flow-B": [
+    "scene",
+    "flow-b"
+   ],
+   "Flower Field-A": [
+    "scene",
+    "flower field-a"
+   ],
+   "Flower Field-B": [
+    "scene",
+    "flower field-b"
+   ],
+   "Forest": [
+    "scene",
+    "forest"
+   ],
+   "Game-A": [
+    "scene",
+    "game-a"
+   ],
+   "Game-B": [
+    "scene",
+    "game-b"
+   ],
+   "Game-C": [
+    "scene",
+    "game-c"
+   ],
+   "Game-D": [
+    "scene",
+    "game-d"
+   ],
+   "Gary": [
+    "scene",
+    "gary"
+   ],
+   "Ghost-A": [
+    "scene",
+    "ghost-a"
+   ],
+   "Ghost-B": [
+    "scene",
+    "ghost-b"
+   ],
+   "Glacier": [
+    "scene",
+    "glacier"
+   ],
+   "Gobi Desert": [
+    "scene",
+    "gobi desert"
+   ],
+   "Green\u00a0Reign": [
+    "scene",
+    "green reign"
+   ],
+   "Halloween Night": [
+    "scene",
+    "halloween night"
+   ],
+   "Halloween-A": [
+    "scene",
+    "halloween-a"
+   ],
+   "Halloween-B": [
+    "scene",
+    "halloween-b"
+   ],
+   "Happy-A": [
+    "scene",
+    "happy-a"
+   ],
+   "Happy-B": [
+    "scene",
+    "happy-b"
+   ],
+   "Heartbeat-A": [
+    "scene",
+    "heartbeat-a"
+   ],
+   "Heartbeat-B": [
+    "scene",
+    "heartbeat-b"
+   ],
+   "High": [
+    "scene",
+    "high"
+   ],
+   "Jazz-A": [
+    "scene",
+    "jazz-a"
+   ],
+   "Jazz-B": [
+    "scene",
+    "jazz-b"
+   ],
+   "Judy": [
+    "scene",
+    "judy"
+   ],
+   "Karst Cave-A": [
+    "scene",
+    "karst cave-a"
+   ],
+   "Karst Cave-B": [
+    "scene",
+    "karst cave-b"
+   ],
+   "Karst Cave-C": [
+    "scene",
+    "karst cave-c"
+   ],
+   "Latin Dance": [
+    "scene",
+    "latin dance"
+   ],
+   "Leisure-A": [
+    "scene",
+    "leisure-a"
+   ],
+   "Leisure-B": [
+    "scene",
+    "leisure-b"
+   ],
+   "Lightning-A": [
+    "scene",
+    "lightning-a"
+   ],
+   "Lightning-B": [
+    "scene",
+    "lightning-b"
+   ],
+   "Lightning-C": [
+    "scene",
+    "lightning-c"
+   ],
+   "Longing": [
+    "scene",
+    "longing"
+   ],
+   "MDL": [
+    "scene",
+    "mdl"
+   ],
+   "Meditation-A": [
+    "scene",
+    "meditation-a"
+   ],
+   "Meditation-B": [
+    "scene",
+    "meditation-b"
+   ],
+   "Meditation-C": [
+    "scene",
+    "meditation-c"
+   ],
+   "Meteor": [
+    "scene",
+    "meteor"
+   ],
+   "Meteor shower": [
+    "scene",
+    "meteor shower"
+   ],
+   "Moonlight-A": [
+    "scene",
+    "moonlight-a"
+   ],
+   "Moonlight-B": [
+    "scene",
+    "moonlight-b"
+   ],
+   "Morning": [
+    "scene",
+    "morning"
+   ],
+   "Mother's Day": [
+    "scene",
+    "mother's day"
+   ],
+   "Mother's Hug": [
+    "scene",
+    "mother's hug"
+   ],
+   "Movie": [
+    "scene",
+    "movie"
+   ],
+   "Mysterious-A": [
+    "scene",
+    "mysterious-a"
+   ],
+   "Mysterious-B": [
+    "scene",
+    "mysterious-b"
+   ],
+   "New Years": [
+    "scene",
+    "new years"
+   ],
+   "Nick": [
+    "scene",
+    "nick"
+   ],
+   "Night-A": [
+    "scene",
+    "night-a"
+   ],
+   "Night-B": [
+    "scene",
+    "night-b"
+   ],
+   "Party-A": [
+    "scene",
+    "party-a"
+   ],
+   "Party-B": [
+    "scene",
+    "party-b"
+   ],
+   "Party-C": [
+    "scene",
+    "party-c"
+   ],
+   "Pole dance-A": [
+    "scene",
+    "pole dance-a"
+   ],
+   "Pole dance-B": [
+    "scene",
+    "pole dance-b"
+   ],
+   "Poppin-A": [
+    "scene",
+    "poppin-a"
+   ],
+   "Poppin-B": [
+    "scene",
+    "poppin-b"
+   ],
+   "Poppin-C": [
+    "scene",
+    "poppin-c"
+   ],
+   "Poppin-D": [
+    "scene",
+    "poppin-d"
+   ],
+   "Poppin-E": [
+    "scene",
+    "poppin-e"
+   ],
+   "Poppin-F": [
+    "scene",
+    "poppin-f"
+   ],
+   "Poppin-G": [
+    "scene",
+    "poppin-g"
+   ],
+   "Poppin-H": [
+    "scene",
+    "poppin-h"
+   ],
+   "Poppin-I": [
+    "scene",
+    "poppin-i"
+   ],
+   "Profound": [
+    "scene",
+    "profound"
+   ],
+   "Puzzle Game-A": [
+    "scene",
+    "puzzle game-a"
+   ],
+   "Puzzle Game-B": [
+    "scene",
+    "puzzle game-b"
+   ],
+   "Puzzle Game-C": [
+    "scene",
+    "puzzle game-c"
+   ],
+   "Puzzle Game-D": [
+    "scene",
+    "puzzle game-d"
+   ],
+   "Puzzle Game-E": [
+    "scene",
+    "puzzle game-e"
+   ],
+   "Quiet-A": [
+    "scene",
+    "quiet-a"
+   ],
+   "Quiet-B": [
+    "scene",
+    "quiet-b"
+   ],
+   "Racing Game-A": [
+    "scene",
+    "racing game-a"
+   ],
+   "Racing Game-B": [
+    "scene",
+    "racing game-b"
+   ],
+   "Rainbow-A": [
+    "scene",
+    "rainbow-a"
+   ],
+   "Rainbow-B": [
+    "scene",
+    "rainbow-b"
+   ],
+   "Reading": [
+    "scene",
+    "reading"
+   ],
+   "Release-A": [
+    "scene",
+    "release-a"
+   ],
+   "Release-B": [
+    "scene",
+    "release-b"
+   ],
+   "Ripple": [
+    "scene",
+    "ripple"
+   ],
+   "Romance-A": [
+    "scene",
+    "romance-a"
+   ],
+   "Romance-B": [
+    "scene",
+    "romance-b"
+   ],
+   "Romantic": [
+    "scene",
+    "romantic"
+   ],
+   "Rush": [
+    "scene",
+    "rush"
+   ],
+   "Rustling leaves": [
+    "scene",
+    "rustling leaves"
+   ],
+   "Sailboat": [
+    "scene",
+    "sailboat"
+   ],
+   "Sand Grains": [
+    "scene",
+    "sand grains"
+   ],
+   "Science Fiction-A": [
+    "scene",
+    "science fiction-a"
+   ],
+   "Science Fiction-B": [
+    "scene",
+    "science fiction-b"
+   ],
+   "Shooting Game-A": [
+    "scene",
+    "shooting game-a"
+   ],
+   "Shooting Game-B": [
+    "scene",
+    "shooting game-b"
+   ],
+   "Shooting Game-C": [
+    "scene",
+    "shooting game-c"
+   ],
+   "Siren-A": [
+    "scene",
+    "siren-a"
+   ],
+   "Siren-B": [
+    "scene",
+    "siren-b"
+   ],
+   "Sky": [
+    "scene",
+    "sky"
+   ],
+   "Sled": [
+    "scene",
+    "sled"
+   ],
+   "Sleep-A": [
+    "scene",
+    "sleep-a"
+   ],
+   "Sleep-B": [
+    "scene",
+    "sleep-b"
+   ],
+   "Sleep-C": [
+    "scene",
+    "sleep-c"
+   ],
+   "Snow flake-A": [
+    "scene",
+    "snow flake-a"
+   ],
+   "Snow flake-B": [
+    "scene",
+    "snow flake-b"
+   ],
+   "Soothing-A": [
+    "scene",
+    "soothing-a"
+   ],
+   "Soothing-B": [
+    "scene",
+    "soothing-b"
+   ],
+   "Sports": [
+    "scene",
+    "sports"
+   ],
+   "Spring": [
+    "scene",
+    "spring"
+   ],
+   "Stacking": [
+    "scene",
+    "stacking"
+   ],
+   "Star": [
+    "scene",
+    "star"
+   ],
+   "Starry Sky": [
+    "scene",
+    "starry sky"
+   ],
+   "Street Dance-A": [
+    "scene",
+    "street dance-a"
+   ],
+   "Street Dance-B": [
+    "scene",
+    "street dance-b"
+   ],
+   "Study": [
+    "scene",
+    "study"
+   ],
+   "Summer": [
+    "scene",
+    "summer"
+   ],
+   "Sunny-A": [
+    "scene",
+    "sunny-a"
+   ],
+   "Sunny-B": [
+    "scene",
+    "sunny-b"
+   ],
+   "Sunrise": [
+    "scene",
+    "sunrise"
+   ],
+   "Sunset": [
+    "scene",
+    "sunset"
+   ],
+   "Suspense": [
+    "scene",
+    "suspense"
+   ],
+   "Sweet": [
+    "scene",
+    "sweet"
+   ],
+   "Swing": [
+    "scene",
+    "swing"
+   ],
+   "Tango": [
+    "scene",
+    "tango"
+   ],
+   "Tension-A": [
+    "scene",
+    "tension-a"
+   ],
+   "Tension-B": [
+    "scene",
+    "tension-b"
+   ],
+   "Thanksgiving": [
+    "scene",
+    "thanksgiving"
+   ],
+   "Thrillers": [
+    "scene",
+    "thrillers"
+   ],
+   "Twinkle-A": [
+    "scene",
+    "twinkle-a"
+   ],
+   "Undersea King": [
+    "scene",
+    "undersea king"
+   ],
+   "Universe-A": [
+    "scene",
+    "universe-a"
+   ],
+   "Universe-B": [
+    "scene",
+    "universe-b"
+   ],
+   "Valentine's Day": [
+    "scene",
+    "valentine's day"
+   ],
+   "Volcano-A": [
+    "scene",
+    "volcano-a"
+   ],
+   "Volcano-B": [
+    "scene",
+    "volcano-b"
+   ],
+   "Waltz-A": [
+    "scene",
+    "waltz-a"
+   ],
+   "Waltz-B": [
+    "scene",
+    "waltz-b"
+   ],
+   "War Films-A": [
+    "scene",
+    "war films-a"
+   ],
+   "War Films-B": [
+    "scene",
+    "war films-b"
+   ],
+   "Warm-A": [
+    "scene",
+    "warm-a"
+   ],
+   "Warm-B": [
+    "scene",
+    "warm-b"
+   ],
+   "Watermelon": [
+    "scene",
+    "watermelon"
+   ],
+   "Wave-A": [
+    "scene",
+    "wave-a"
+   ],
+   "Wave-B": [
+    "scene",
+    "wave-b"
+   ],
+   "White Light": [
+    "scene",
+    "white light"
+   ],
+   "Winter": [
+    "scene",
+    "winter"
+   ],
+   "Work": [
+    "scene",
+    "work"
+   ],
+   "ZDP Duo": [
+    "scene",
+    "zdp duo"
+   ],
+   "ZDP Trio": [
+    "scene",
+    "zdp trio"
+   ]
+  }
+ },
+ "pact2-frk-fw1.10.4/default/plain": {
+  "aliases": {
+   "Game": [
+    "game",
+    "game [video]",
+    "video: game"
+   ],
+   "Movie": [
+    "movie",
+    "movie [video]",
+    "video: movie"
+   ]
+  },
+  "effect_list": [
+   "off",
+   "Game",
+   "Movie"
+  ],
+  "values": {
+   "Game": [
+    "video",
+    "game"
+   ],
+   "Movie": [
+    "video",
+    "movie"
+   ]
+  }
+ },
+ "pact2-frk-fw1.10.4/default/prefix": {
+  "aliases": {
+   "Game": [
+    "game",
+    "game [video]",
+    "video: game"
+   ],
+   "Movie": [
+    "movie",
+    "movie [video]",
+    "video: movie"
+   ]
+  },
+  "effect_list": [
+   "off",
+   "Game",
+   "Movie"
+  ],
+  "values": {
+   "Game": [
+    "video",
+    "game"
+   ],
+   "Movie": [
+    "video",
+    "movie"
+   ]
+  }
+ },
+ "pact2-frk-fw1.10.4/families_music_only/plain": {
+  "aliases": {
+   "Energetic": [
+    "energetic",
+    "energetic [reactive]",
+    "music: energetic",
+    "reactive: energetic"
+   ],
+   "Rhythm": [
+    "music: rhythm",
+    "reactive: rhythm",
+    "rhythm",
+    "rhythm [reactive]"
+   ],
+   "Rolling": [
+    "music: rolling",
+    "reactive: rolling",
+    "rolling",
+    "rolling [reactive]"
+   ],
+   "Spectrum": [
+    "music: spectrum",
+    "reactive: spectrum",
+    "spectrum",
+    "spectrum [reactive]"
+   ]
+  },
+  "effect_list": [
+   "off",
+   "Energetic",
+   "Rhythm",
+   "Rolling",
+   "Spectrum"
+  ],
+  "values": {
+   "Energetic": [
+    "music",
+    "energetic"
+   ],
+   "Rhythm": [
+    "music",
+    "rhythm"
+   ],
+   "Rolling": [
+    "music",
+    "rolling"
+   ],
+   "Spectrum": [
+    "music",
+    "spectrum"
+   ]
+  }
+ },
+ "pact2-frk-fw1.10.4/families_music_only/prefix": {
+  "aliases": {
+   "Energetic": [
+    "energetic",
+    "energetic [reactive]",
+    "music: energetic",
+    "reactive: energetic"
+   ],
+   "Rhythm": [
+    "music: rhythm",
+    "reactive: rhythm",
+    "rhythm",
+    "rhythm [reactive]"
+   ],
+   "Rolling": [
+    "music: rolling",
+    "reactive: rolling",
+    "rolling",
+    "rolling [reactive]"
+   ],
+   "Spectrum": [
+    "music: spectrum",
+    "reactive: spectrum",
+    "spectrum",
+    "spectrum [reactive]"
+   ]
+  },
+  "effect_list": [
+   "off",
+   "Energetic",
+   "Rhythm",
+   "Rolling",
+   "Spectrum"
+  ],
+  "values": {
+   "Energetic": [
+    "music",
+    "energetic"
+   ],
+   "Rhythm": [
+    "music",
+    "rhythm"
+   ],
+   "Rolling": [
+    "music",
+    "rolling"
+   ],
+   "Spectrum": [
+    "music",
+    "spectrum"
+   ]
+  }
+ },
+ "pact2-fw1.5/categories_empty/plain": {
+  "aliases": {},
+  "effect_list": [],
+  "values": {}
+ },
+ "pact2-fw1.5/categories_empty/prefix": {
+  "aliases": {},
+  "effect_list": [],
+  "values": {}
+ },
+ "pact2-fw1.5/categories_scenes/plain": {
+  "aliases": {
+   "Breathe": [
+    "breathe",
+    "breathe [scene]",
+    "scene: breathe"
+   ],
+   "Candlelight": [
+    "candlelight",
+    "candlelight [scene]",
+    "scene: candlelight"
+   ],
+   "Crossing": [
+    "crossing",
+    "crossing [scene]",
+    "scene: crossing"
+   ],
+   "Dating": [
+    "dating",
+    "dating [scene]",
+    "scene: dating"
+   ],
+   "Energetic-A": [
+    "energetic-a",
+    "energetic-a [scene]",
+    "scene: energetic-a"
+   ],
+   "Movie": [
+    "movie",
+    "movie [scene]",
+    "scene: movie"
+   ],
+   "Rainbow-A": [
+    "rainbow-a",
+    "rainbow-a [scene]",
+    "scene: rainbow-a"
+   ],
+   "Romantic": [
+    "romantic",
+    "romantic [scene]",
+    "scene: romantic"
+   ],
+   "Snow flake-A": [
+    "scene: snow flake-a",
+    "snow flake-a",
+    "snow flake-a [scene]"
+   ],
+   "Sunrise": [
+    "scene: sunrise",
+    "sunrise",
+    "sunrise [scene]"
+   ],
+   "Sunset": [
+    "scene: sunset",
+    "sunset",
+    "sunset [scene]"
+   ],
+   "Twinkle-A": [
+    "scene: twinkle-a",
+    "twinkle-a",
+    "twinkle-a [scene]"
+   ]
+  },
+  "effect_list": [
+   "off",
+   "Breathe",
+   "Candlelight",
+   "Crossing",
+   "Dating",
+   "Energetic-A",
+   "Movie",
+   "Rainbow-A",
+   "Romantic",
+   "Snow flake-A",
+   "Sunrise",
+   "Sunset",
+   "Twinkle-A"
+  ],
+  "values": {
+   "Breathe": [
+    "scene",
+    "breathe"
+   ],
+   "Candlelight": [
+    "scene",
+    "candlelight"
+   ],
+   "Crossing": [
+    "scene",
+    "crossing"
+   ],
+   "Dating": [
+    "scene",
+    "dating"
+   ],
+   "Energetic-A": [
+    "scene",
+    "energetic-a"
+   ],
+   "Movie": [
+    "scene",
+    "movie"
+   ],
+   "Rainbow-A": [
+    "scene",
+    "rainbow-a"
+   ],
+   "Romantic": [
+    "scene",
+    "romantic"
+   ],
+   "Snow flake-A": [
+    "scene",
+    "snow flake-a"
+   ],
+   "Sunrise": [
+    "scene",
+    "sunrise"
+   ],
+   "Sunset": [
+    "scene",
+    "sunset"
+   ],
+   "Twinkle-A": [
+    "scene",
+    "twinkle-a"
+   ]
+  }
+ },
+ "pact2-fw1.5/categories_scenes/prefix": {
+  "aliases": {
+   "Breathe": [
+    "breathe",
+    "breathe [scene]",
+    "scene: breathe"
+   ],
+   "Candlelight": [
+    "candlelight",
+    "candlelight [scene]",
+    "scene: candlelight"
+   ],
+   "Crossing": [
+    "crossing",
+    "crossing [scene]",
+    "scene: crossing"
+   ],
+   "Dating": [
+    "dating",
+    "dating [scene]",
+    "scene: dating"
+   ],
+   "Energetic-A": [
+    "energetic-a",
+    "energetic-a [scene]",
+    "scene: energetic-a"
+   ],
+   "Movie": [
+    "movie",
+    "movie [scene]",
+    "scene: movie"
+   ],
+   "Rainbow-A": [
+    "rainbow-a",
+    "rainbow-a [scene]",
+    "scene: rainbow-a"
+   ],
+   "Romantic": [
+    "romantic",
+    "romantic [scene]",
+    "scene: romantic"
+   ],
+   "Snow flake-A": [
+    "scene: snow flake-a",
+    "snow flake-a",
+    "snow flake-a [scene]"
+   ],
+   "Sunrise": [
+    "scene: sunrise",
+    "sunrise",
+    "sunrise [scene]"
+   ],
+   "Sunset": [
+    "scene: sunset",
+    "sunset",
+    "sunset [scene]"
+   ],
+   "Twinkle-A": [
+    "scene: twinkle-a",
+    "twinkle-a",
+    "twinkle-a [scene]"
+   ]
+  },
+  "effect_list": [
+   "off",
+   "Breathe",
+   "Candlelight",
+   "Crossing",
+   "Dating",
+   "Energetic-A",
+   "Movie",
+   "Rainbow-A",
+   "Romantic",
+   "Snow flake-A",
+   "Sunrise",
+   "Sunset",
+   "Twinkle-A"
+  ],
+  "values": {
+   "Breathe": [
+    "scene",
+    "breathe"
+   ],
+   "Candlelight": [
+    "scene",
+    "candlelight"
+   ],
+   "Crossing": [
+    "scene",
+    "crossing"
+   ],
+   "Dating": [
+    "scene",
+    "dating"
+   ],
+   "Energetic-A": [
+    "scene",
+    "energetic-a"
+   ],
+   "Movie": [
+    "scene",
+    "movie"
+   ],
+   "Rainbow-A": [
+    "scene",
+    "rainbow-a"
+   ],
+   "Romantic": [
+    "scene",
+    "romantic"
+   ],
+   "Snow flake-A": [
+    "scene",
+    "snow flake-a"
+   ],
+   "Sunrise": [
+    "scene",
+    "sunrise"
+   ],
+   "Sunset": [
+    "scene",
+    "sunset"
+   ],
+   "Twinkle-A": [
+    "scene",
+    "twinkle-a"
+   ]
+  }
+ },
+ "pact2-fw1.5/default/plain": {
+  "aliases": {
+   "Game": [
+    "game",
+    "game [video]",
+    "video: game"
+   ],
+   "Movie": [
+    "movie",
+    "movie [video]",
+    "video: movie"
+   ]
+  },
+  "effect_list": [
+   "off",
+   "Game",
+   "Movie"
+  ],
+  "values": {
+   "Game": [
+    "video",
+    "game"
+   ],
+   "Movie": [
+    "video",
+    "movie"
+   ]
+  }
+ },
+ "pact2-fw1.5/default/prefix": {
+  "aliases": {
+   "Game": [
+    "game",
+    "game [video]",
+    "video: game"
+   ],
+   "Movie": [
+    "movie",
+    "movie [video]",
+    "video: movie"
+   ]
+  },
+  "effect_list": [
+   "off",
+   "Game",
+   "Movie"
+  ],
+  "values": {
+   "Game": [
+    "video",
+    "game"
+   ],
+   "Movie": [
+    "video",
+    "movie"
+   ]
+  }
+ },
+ "pact2-fw1.5/families_music_only/plain": {
+  "aliases": {
+   "Energetic": [
+    "energetic",
+    "energetic [reactive]",
+    "music: energetic",
+    "reactive: energetic"
+   ],
+   "Rhythm": [
+    "music: rhythm",
+    "reactive: rhythm",
+    "rhythm",
+    "rhythm [reactive]"
+   ],
+   "Rolling": [
+    "music: rolling",
+    "reactive: rolling",
+    "rolling",
+    "rolling [reactive]"
+   ],
+   "Spectrum": [
+    "music: spectrum",
+    "reactive: spectrum",
+    "spectrum",
+    "spectrum [reactive]"
+   ]
+  },
+  "effect_list": [
+   "off",
+   "Energetic",
+   "Rhythm",
+   "Rolling",
+   "Spectrum"
+  ],
+  "values": {
+   "Energetic": [
+    "music",
+    "energetic"
+   ],
+   "Rhythm": [
+    "music",
+    "rhythm"
+   ],
+   "Rolling": [
+    "music",
+    "rolling"
+   ],
+   "Spectrum": [
+    "music",
+    "spectrum"
+   ]
+  }
+ },
+ "pact2-fw1.5/families_music_only/prefix": {
+  "aliases": {
+   "Energetic": [
+    "energetic",
+    "energetic [reactive]",
+    "music: energetic",
+    "reactive: energetic"
+   ],
+   "Rhythm": [
+    "music: rhythm",
+    "reactive: rhythm",
+    "rhythm",
+    "rhythm [reactive]"
+   ],
+   "Rolling": [
+    "music: rolling",
+    "reactive: rolling",
+    "rolling",
+    "rolling [reactive]"
+   ],
+   "Spectrum": [
+    "music: spectrum",
+    "reactive: spectrum",
+    "spectrum",
+    "spectrum [reactive]"
+   ]
+  },
+  "effect_list": [
+   "off",
+   "Energetic",
+   "Rhythm",
+   "Rolling",
+   "Spectrum"
+  ],
+  "values": {
+   "Energetic": [
+    "music",
+    "energetic"
+   ],
+   "Rhythm": [
+    "music",
+    "rhythm"
+   ],
+   "Rolling": [
+    "music",
+    "rolling"
+   ],
+   "Spectrum": [
+    "music",
+    "spectrum"
+   ]
+  }
+ }
+}

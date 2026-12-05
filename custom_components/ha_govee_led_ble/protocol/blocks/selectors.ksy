@@ -1,6 +1,6 @@
 meta:
   id: selectors
-  title: Scene, DIY and music selector bodies
+  title: Scene, DIY, music and video selector bodies
   endian: le
   imports:
     - shared_values
@@ -18,6 +18,36 @@ types:
     seq:
       - id: code
         type: u2le
+  video_selector:
+    doc: >
+      The lamp follows the picture its camera sees. The same body is read back while the
+      mode runs; the uninterpreted suffix stays opaque.
+    seq:
+      - id: whole_screen
+        type: u1
+        valid:
+          max: 1
+      - id: source
+        type: u1
+        enum: video_source
+      - id: saturation
+        type: u1
+        valid:
+          max: 100
+      - id: sound_effects
+        type: u1
+        valid:
+          max: 1
+      - id: softness
+        type: u1
+        valid:
+          max: 100
+      - id: relative_brightness
+        type: u1
+        valid:
+          max: 100
+      - id: unknown_tail
+        size-eos: true
   music_selector:
     doc: >
       Modes whose parameters travel in an uploaded companion body carry only mode and
@@ -44,6 +74,9 @@ types:
           mode_id == music_mode::rhythm or mode_id == music_mode::spectrum or
           mode_id == music_mode::energetic or mode_id == music_mode::rolling
 enums:
+  video_source:
+    0x00: movie
+    0x01: game
   music_mode:
     0x05: energetic
     0x03: rhythm

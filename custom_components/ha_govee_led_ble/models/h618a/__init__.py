@@ -54,7 +54,7 @@ _PALETTE = "07ff0000ff7f00ffff0000ff000000ff00ffff8b00ff"
 MODEL = Model(
     sku="H618A",
     protocol_ids=frozenset({(2, 1), (3, 1)}),  # spoken the same way
-    caps=frozenset(Cap),
+    caps=frozenset(Cap) - {Cap.VIDEO},
     confirm=_CONFIRM,
     commands=StandardCommands(segments=_IC_COUNT, kelvin=KelvinTable(2000, 9000)),
     status=_THREE_PER_PAGE,

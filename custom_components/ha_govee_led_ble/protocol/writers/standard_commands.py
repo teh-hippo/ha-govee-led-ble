@@ -12,6 +12,7 @@ Selectors = load_generated_class("selectors", "Selectors")
 # Zero bytes after a static body's segment mask, up to the checksum.
 _COLOUR_TAIL = 5
 _BRIGHTNESS_TAIL = 12
+_VIDEO_TAIL = 10  # zero bytes after a video selector, up to the checksum
 
 
 def _frame(opcode: Any, body_type: Any) -> tuple[Any, Any]:
@@ -86,6 +87,20 @@ def music_selector(mode_id: int, sensitivity: int) -> bytes:
     if body.has_inline_style:
         body.style = 0
         body.has_fixed_colour = 0
+    return serialize_frame(root)
+
+
+def video_selector(
+    source: int, *, whole_screen: bool, saturation: int, sound_effects: bool, softness: int, relative_brightness: int
+) -> bytes:
+    root, body = _multi(Cmd.MultiSub.video, Selectors.VideoSelector)
+    body.whole_screen = int(whole_screen)
+    body.source = Selectors.VideoSource(source)
+    body.saturation = saturation
+    body.sound_effects = int(sound_effects)
+    body.softness = softness
+    body.relative_brightness = relative_brightness
+    body.unknown_tail = bytes(_VIDEO_TAIL)
     return serialize_frame(root)
 
 

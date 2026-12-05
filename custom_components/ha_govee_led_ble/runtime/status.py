@@ -75,7 +75,7 @@ def _rgb(colour: Any) -> tuple[int, int, int]:
 def _mode(data: Any) -> tuple[str, int | None]:
     name = getattr(data.mode, "name", str(data.mode))
     inner = data.mode_body
-    value = {"static": "kelvin", "scene": "scene_id", "diy": "code", "music": "mode_id"}.get(name)
+    value = {"static": "kelvin", "scene": "scene_id", "diy": "code", "music": "mode_id", "video": "source"}.get(name)
     raw = getattr(inner, value) if value else None
     return name, None if raw is None else int(getattr(raw, "value", raw))
 

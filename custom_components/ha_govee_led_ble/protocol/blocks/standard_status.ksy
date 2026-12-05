@@ -20,6 +20,7 @@ enums:
     0xa3: gradual
     0xa5: segments
   colour_mode:
+    0x00: video
     0x15: static
     0x04: scene
     0x0a: diy
@@ -51,6 +52,7 @@ types:
         type:
           switch-on: mode
           cases:
+            'colour_mode::video': selectors::video_selector
             'colour_mode::static': static_mode
             'colour_mode::scene': scene_mode
             'colour_mode::diy': selectors::diy_selector

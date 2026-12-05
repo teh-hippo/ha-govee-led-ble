@@ -31,6 +31,10 @@ IDENTITIES: dict[str, dict[str, tuple[str, str, ProtocolId | None]]] = {
         "legacy": ("1.05.00", "1.00.01", None),
         "pact3-hw3": ("1.05.00", "3.00.00", (3, 1)),
     },
+    "H6199": {
+        "pact2-frk-fw1.10.4": ("1.10.04", "3.02.01", (2, 1)),
+        "pact2-fw1.5": ("1.05.00", "3.00.00", (2, 1)),
+    },
 }
 
 

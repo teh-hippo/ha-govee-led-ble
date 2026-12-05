@@ -47,6 +47,7 @@ _QUOTES = "\"'\u201c\u201d\u2018\u2019"  # straight and curly quotes
 def supported_categories(model: Model) -> tuple[str, ...]:
     native = {"scenes"} if Cap.SCENE in model.caps else set()
     native |= {"reactive"} if Cap.MUSIC in model.caps else set()
+    native |= {"video"} if Cap.VIDEO in model.caps else set()
     return tuple(category for category in EFFECT_CATEGORIES if category in native | model.studio_categories)
 
 
@@ -58,11 +59,16 @@ def categories_from_options(model: Model, options: Mapping[str, Any]) -> frozens
 
 
 def native_categories(model: Model, options: Mapping[str, Any]) -> frozenset[str]:
-    """Categories whose built-in names are listed; legacy `effect_families` applies only without categories."""
+    """Categories whose built-in names are listed; legacy `effect_families` applies only without categories, and
+    a model's default families apply when the options name neither."""
     categories = categories_from_options(model, options)
     families = options.get(CONF_EFFECT_FAMILIES)
-    if CONF_EFFECT_CATEGORIES in options or not isinstance(families, list):
+    if CONF_EFFECT_CATEGORIES in options:
         return categories
+    if not isinstance(families, list):
+        if model.default_effect_families is None:
+            return categories
+        families = list(model.default_effect_families)
     kept = {FAMILY_CATEGORIES[family] for family in map(str, families) if family in FAMILY_CATEGORIES}
     return frozenset(
         category for category in categories if category not in FAMILY_CATEGORIES.values() or category in kept
@@ -73,7 +79,7 @@ def normalise(name: str) -> str:
     return " ".join(name.strip().strip(_QUOTES).strip().split()).casefold()
 
 
-type Source = Literal["scene", "music", "saved"]
+type Source = Literal["scene", "video", "music", "saved"]
 
 
 @dataclass(frozen=True)
@@ -104,15 +110,19 @@ def saved_effects(items: Sequence[Any], visible: frozenset[str] | None) -> tuple
 def entries(
     model: Model, native: frozenset[str], *, prefix: bool, saved: Iterable[tuple[str, str, str]] = ()
 ) -> tuple[Entry, ...]:
-    """Effect names: catalogue scenes supported by `model`'s scene axis, music modes, then saved effects."""
+    """Effect names: catalogue scenes supported by `model`'s scene axis, video modes, music modes, then saved
+    effects."""
     candidates: list[tuple[Source, str, str, str, tuple[str, ...]]] = []
     if "scenes" in native and model.scenes is not None and Cap.SCENE in model.caps:
-        formats = model.scenes.scene_formats
         candidates += [
             ("scene", "scenes", scene.label, key, (key,))
             for key, scene in scenes(model.scenes.catalogue).items()
-            if scene.runs_with(formats)
+            if model.scenes.accepts(scene)
         ]
+    if "video" in native and model.video is not None and Cap.VIDEO in model.caps:
+        for video in model.video.modes:
+            label = video.slug.replace("_", " ").title()
+            candidates.append(("video", "video", label, video.slug, (f"Video: {label}",)))
     if "reactive" in native and model.music is not None and Cap.MUSIC in model.caps:
         for mode in model.music.modes:
             label = mode.slug.replace("_", " ").title()

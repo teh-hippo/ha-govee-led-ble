@@ -143,6 +143,8 @@ are:
 
 - protocol ID is one of a list;
 - firmware, hardware or a Wi-Fi version is at least a value;
+- hardware is below a value: with "at least", one hardware range (the reference tells H6199 chip families apart this
+  way);
 - a version is exactly one of a list;
 - chip family or chip model is, or is not, one of a list;
 - the Bluetooth name, the encryption flag or handshake result, or a configured value.

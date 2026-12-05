@@ -30,6 +30,14 @@ Remove an entry when it is fixed; do not mark it done.
   3.08.01, which master observed on a real lamp. The colour-only page (0xa2) and three per page are unobserved, and
   H618A's scene-mode reply is assumed to match the H617A's zero padding.
 - **No lamp yet tests a protocol ID query**: identity takes the protocol ID from advertisements only.
+- **H6199 on protocol 1/1 is power only.** It speaks its own command language (a scaled brightness register, its own
+  colour and music selectors, DIY uploads in another frame), which master built from speculative schemas never
+  confirmed on hardware. Its byte baseline cases are marked pending in `tests/models/test_baseline.py` and fail
+  loudly once that language passes them.
+- **H6199 is missing everything beyond the light** (contract §2.2, §3 and §5): video settings (capture region,
+  saturation, sound effects and softness, relative brightness, blank screen, white balance) and their entities and
+  services, DreamView services and storage, and the camera controls. Video modes run with fixed default settings,
+  and Studio cannot apply video profiles.
 
 ## Research
 
