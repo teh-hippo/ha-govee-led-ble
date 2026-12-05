@@ -18,6 +18,12 @@ Remove an entry when it is fixed; do not mark it done.
   separate check (`tests/contract/test_studio.py`) compares against a fixed snapshot.
 - **Version machinery:** four version numbers kept in step by hand (`studio/contracts.py`, `frontend/src/contracts.ts`)
   plus an asset loader and manifest. Goal: one version, the integration's own.
+- **Studio's catalogue has an H617A at its top** (`LEGACY_CATALOGUE_SKU`), because the panel reads it there and for
+  saved items without a model; generic DIY items take the first model that runs them. Which lamp runs an item is
+  decided per light by its compatibility, so nothing runs on the wrong lamp.
+- **Eight commands the panel offers answer "unavailable"** (`studio/websocket.py`: scene apply, reset and
+  defaults, template defaults, scene Live and music edits): the scene browser and default editing do not work yet.
+- **Preview health is a fixed "healthy"**; the panel decodes it and never shows it. Drop it or make it real.
 - **A DIY destination consent's `authority` is never checked:** the integration grants none, so the panel never
   builds a consent; one sent anyway must name this light, its model's route and its range.
 
