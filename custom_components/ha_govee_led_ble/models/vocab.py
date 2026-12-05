@@ -328,6 +328,7 @@ class Model:
     camera_controls: bool = False  # strip direction, camera position, gradient and camera status
     dreamview: bool = False  # leads a DreamView group of member lamps
     dreamview_same_brightness: bool = False  # one brightness for the whole group
+    dreamview_members: int = 0  # how many member lamps a group holds
     # Effect families (scenes, music, video) an entry lists when its options name none; None: every supported one.
     default_effect_families: frozenset[str] | None = None
     pacing: Pacing = Pacing()

@@ -20,6 +20,12 @@ seq:
       switch-on: command
       cases:
         'command::switch': flag
+        'command::saturation': flag
+        'command::sample': sample
+        'command::sound': sound
+        'command::member_brightness': member_level
+        'command::member_connections': member_connection
+        'command::module': module_state
   - id: checksum
     type: u1
 enums:
@@ -65,6 +71,24 @@ types:
       - id: is_on
         type: u1
       - id: softness
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  member_level:
+    doc: Sets one position's brightness; position 0 is the lamp itself, or the whole group with one brightness.
+    seq:
+      - id: level
+        type: u1
+      - id: position
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  member_connection:
+    doc: Connects or disconnects one member, numbered from 0 in group order.
+    seq:
+      - id: member
+        type: u1
+      - id: connected
         type: u1
       - id: unknown_tail
         size-eos: true

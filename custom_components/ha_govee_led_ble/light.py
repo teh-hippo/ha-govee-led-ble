@@ -364,6 +364,26 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     async def async_set_dreamview_switch(self, enabled: bool) -> None:
         await self._submit(intents.DreamviewSwitch(enabled))
 
+    async def async_set_dreamview_saturation(self, saturation: int) -> None:
+        await self._submit(intents.DreamviewSaturation(saturation))
+
+    async def async_set_dreamview_video_settings(self, apply_area: str, content_mode: str) -> None:
+        await self._submit(intents.DreamviewSample(apply_area, content_mode))
+
+    async def async_set_dreamview_sound_effects(self, enabled: bool, softness: int) -> None:
+        await self._submit(intents.DreamviewSound(enabled, softness))
+
+    async def async_set_dreamview_same_brightness(self, enabled: bool) -> None:
+        await self._submit(intents.DreamviewSameBrightness(enabled))
+
+    async def async_set_dreamview_member_brightness(self, index: int, level: int) -> None:
+        await self._submit(intents.DreamviewMemberBrightness(index, level))
+        await self._submit(intents.Query(Read.DREAMVIEW_BRIGHTNESS))  # the positions are read back, not guessed
+
+    async def async_set_dreamview_member_connect(self, index: int, connected: bool) -> None:
+        await self._submit(intents.DreamviewMemberConnection(index, connected))
+        await self._submit(intents.Query(Read.DREAMVIEW_MEMBERS))
+
     async def async_apply_custom_effect(
         self,
         effect: str | None = None,

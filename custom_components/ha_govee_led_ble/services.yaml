@@ -27,6 +27,34 @@ set_dreamview_switch:
   target: {entity: {integration: ha_govee_led_ble, domain: light}}
   fields:
     enabled: {required: true, selector: {boolean:}}
+set_dreamview_saturation:
+  target: {entity: {integration: ha_govee_led_ble, domain: light}}
+  fields:
+    saturation: {required: true, selector: {number: {min: 0, max: 100, step: 1, unit_of_measurement: "%"}}}
+set_dreamview_video_settings:
+  target: {entity: {integration: ha_govee_led_ble, domain: light}}
+  fields:
+    apply_area: {required: true, selector: {select: {options: [all, part]}}}
+    content_mode: {required: true, selector: {select: {options: [game, movie]}}}
+set_dreamview_sound_effects:
+  target: {entity: {integration: ha_govee_led_ble, domain: light}}
+  fields:
+    enabled: {required: true, selector: {boolean:}}
+    softness: {required: true, selector: {number: {min: 0, max: 100, step: 1, unit_of_measurement: "%"}}}
+set_dreamview_same_brightness:
+  target: {entity: {integration: ha_govee_led_ble, domain: light}}
+  fields:
+    enabled: {required: true, selector: {boolean:}}
+set_dreamview_member_brightness:
+  target: {entity: {integration: ha_govee_led_ble, domain: light}}
+  fields:
+    index: {required: true, selector: {number: {min: 0, max: 255, step: 1, mode: box}}}
+    level: {required: true, selector: {number: {min: 0, max: 100, step: 1, unit_of_measurement: "%"}}}
+set_dreamview_member_connect:
+  target: {entity: {integration: ha_govee_led_ble, domain: light}}
+  fields:
+    index: {required: true, selector: {number: {min: 0, max: 255, step: 1, mode: box}}}
+    connected: {required: true, selector: {boolean:}}
 apply_custom_effect:
   target: {entity: {integration: ha_govee_led_ble, domain: light}}
   fields:

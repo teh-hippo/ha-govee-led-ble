@@ -233,6 +233,37 @@ async def test_dreamview_is_read_with_the_settings_and_switched_by_its_service(
 
 
 @_lamps(UPLOADS)
+async def test_every_dreamview_setting_is_written_as_the_reference_writes_it(
+    hass, hass_client, setup_entry, lamp: Lamp
+) -> None:
+    lamp.dreamview[Domain.dreamview_members] = bytes([1]).ljust(10, b"\0")
+    entry = await setup_entry(title="Govee H6199", data={"model": MODEL.sku})
+    calls: dict[str, dict[str, Any]] = {
+        "set_dreamview_saturation": {"saturation": 70},
+        "set_dreamview_video_settings": {"apply_area": "part", "content_mode": "movie"},
+        "set_dreamview_sound_effects": {"enabled": True, "softness": 40},
+        "set_dreamview_same_brightness": {"enabled": True},
+        "set_dreamview_member_brightness": {"index": 1, "level": 60},
+        "set_dreamview_member_connect": {"index": 0, "connected": False},
+    }
+    mark = len(lamp.written)
+    for name, data in calls.items():
+        await hass.services.async_call(DOMAIN, name, {"entity_id": ENTITY, **data}, blocking=True)
+    sent = [data[:5].hex() for data in lamp.written[mark:] if data[0] == COMMAND_PREFIX]
+    assert sent == ["3351460000", "3352010100", "3353012800", "3360040100", "33503c0100", "3343000000"]
+
+    fields = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]["fields"]
+    assert fields["dreamview_sample"]["requested"] == ["part", "movie"]
+    assert fields["dreamview_brightness"]["observed"][:2] == [100, 60]  # read back after the write
+    assert fields["dreamview_members"]["observed"][0] == 0
+
+    with pytest.raises(ServiceValidationError):  # a group holds five members
+        await hass.services.async_call(
+            DOMAIN, "set_dreamview_member_connect", {"entity_id": ENTITY, "index": 5, "connected": True}, blocking=True
+        )
+
+
+@_lamps(UPLOADS)
 async def test_dreamview_the_lamp_reports_unasked_is_taken(hass, hass_client, setup_entry, lamp: Lamp) -> None:
     entry = await setup_entry(
         title="Govee H6199", data={"model": MODEL.sku}, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD}

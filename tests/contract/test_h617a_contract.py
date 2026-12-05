@@ -255,7 +255,13 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
     assert sorted(services) == [
         "apply_custom_effect",  # registered because Studio storage loaded
         "paint_segments",
+        "set_dreamview_member_brightness",
+        "set_dreamview_member_connect",
+        "set_dreamview_same_brightness",
+        "set_dreamview_saturation",
+        "set_dreamview_sound_effects",
         "set_dreamview_switch",
+        "set_dreamview_video_settings",
         "set_segment_brightness",
         "set_segment_color",
         "set_segment_color_temp",

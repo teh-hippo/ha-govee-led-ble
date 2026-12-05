@@ -18,7 +18,7 @@ from ..models.vocab import (
     VideoSetting,
     VideoSettings,
 )
-from ..protocol.converters import KELVIN_DIRECT_RGB, Rgb
+from ..protocol.converters import KELVIN_DIRECT_RGB, PERCENT_MAX, Rgb
 from ..protocol.frame import guard
 from ..protocol.writers import (
     camera_controls,
@@ -129,6 +129,60 @@ class DreamviewSwitch:
 
 
 @dataclass(frozen=True)
+class DreamviewSaturation:
+    percent: int
+
+
+@dataclass(frozen=True)
+class DreamviewSample:
+    area: str  # all, part
+    content: str  # game, movie
+
+
+@dataclass(frozen=True)
+class DreamviewSound:
+    enabled: bool
+    softness: int
+
+
+@dataclass(frozen=True)
+class DreamviewSameBrightness:
+    enabled: bool
+
+
+@dataclass(frozen=True)
+class DreamviewMemberBrightness:
+    position: int  # 0 is the lamp itself, or the whole group with one brightness; members from 1
+    level: int
+
+
+@dataclass(frozen=True)
+class DreamviewMemberConnection:
+    member: int  # from 0, in group order
+    connected: bool
+
+
+type DreamviewIntent = (
+    DreamviewSwitch
+    | DreamviewSaturation
+    | DreamviewSample
+    | DreamviewSound
+    | DreamviewSameBrightness
+    | DreamviewMemberBrightness
+    | DreamviewMemberConnection
+)
+DREAMVIEW_INTENTS = (
+    DreamviewSwitch,
+    DreamviewSaturation,
+    DreamviewSample,
+    DreamviewSound,
+    DreamviewSameBrightness,
+    DreamviewMemberBrightness,
+    DreamviewMemberConnection,
+)
+
+
+@dataclass(frozen=True)
 class CameraSetting:
     control: CameraControl
     value: int  # 0 or 1: the option's position
@@ -181,7 +235,7 @@ type Intent = (
     | EdgeBrightness
     | BlankScreen
     | CameraSetting
-    | DreamviewSwitch
+    | DreamviewIntent
     | PaintDiy
     | PaletteDiy
     | LayeredEffect
@@ -228,7 +282,7 @@ def evidence(m: Model, intent: Intent) -> Evidence | None:
     """What confirms an intent. A video setting is confirmed by the lamp accepting it, as the reference does."""
     if isinstance(intent, CameraSetting):
         return intent.control.register
-    if isinstance(intent, WhiteBalance | EdgeBrightness | BlankScreen | DreamviewSwitch):
+    if isinstance(intent, (WhiteBalance, EdgeBrightness, BlankScreen, *DREAMVIEW_INTENTS)):
         return ACK
     cap = CAPS.get(type(intent))
     return m.evidence(cap) if cap is not None else None
@@ -269,6 +323,14 @@ def setting_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
             return {Read.BLANK_SCREEN.value: (enabled, policy or _blank_policy(m))}
         case DreamviewSwitch(enabled):
             return {Read.DREAMVIEW.value: enabled}
+        case DreamviewSaturation(percent):
+            return {Read.DREAMVIEW_SATURATION.value: percent}
+        case DreamviewSample(area, content):
+            return {Read.DREAMVIEW_SAMPLE.value: (area, content)}
+        case DreamviewSound(enabled, softness):
+            return {Read.DREAMVIEW_SOUND.value: (enabled, softness)}
+        case DreamviewSameBrightness(enabled):
+            return {Read.DREAMVIEW_SAME_BRIGHTNESS.value: enabled}
     return {}
 
 
@@ -346,10 +408,8 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             if value not in (0, 1):
                 raise ValueError(f"{control} must be 0 or 1")
             return [camera_controls.control(control.register.value, value)]
-        case DreamviewSwitch(enabled):
-            if not m.dreamview:
-                raise ValueError(f"{m.sku} with this identity has no DreamView")
-            return [dreamview.switch(enabled)]
+        case _ if isinstance(intent, DREAMVIEW_INTENTS):
+            return [_dreamview(m, intent)]
         case PaintDiy(effect, speed, level, background, groups, code):
             return [
                 *effect_bodies.paint_diy(effect, speed, level, background, groups),
@@ -414,6 +474,41 @@ def _scene(m: Model, key: str) -> list[bytes]:
     elif param:
         raise ValueError(f"scene type {scene.scene_type} has no writer")
     return [*upload, standard_commands.scene_selector(m.scenes.selector(scene))]
+
+
+def _dreamview(m: Model, intent: Intent) -> bytes:
+    if not m.dreamview:
+        raise ValueError(f"{m.sku} with this identity has no DreamView")
+    match intent:
+        case DreamviewSwitch(enabled):
+            return dreamview.switch(enabled)
+        case DreamviewSaturation(percent):
+            _percent(percent, "saturation")
+            return dreamview.saturation(percent)
+        case DreamviewSample(area, content):
+            return dreamview.sample(area, content)
+        case DreamviewSound(enabled, softness):
+            _percent(softness, "softness")
+            return dreamview.sound(enabled, softness)
+        case DreamviewSameBrightness(enabled):
+            if not m.dreamview_same_brightness:
+                raise ValueError(f"{m.sku} with this identity has no single DreamView brightness")
+            return dreamview.same_brightness(enabled)
+        case DreamviewMemberBrightness(position, level):
+            _percent(level, "brightness")
+            if not 0 <= position <= m.dreamview_members:
+                raise ValueError(f"position must be 0 for the lamp or 1 to {m.dreamview_members} for a member")
+            return dreamview.member_brightness(position, level)
+        case DreamviewMemberConnection(member, connected):
+            if not 0 <= member < m.dreamview_members:
+                raise ValueError(f"member must be from 0 to {m.dreamview_members - 1}")
+            return dreamview.member_connection(member, connected)
+    raise ValueError(f"not a DreamView intent: {intent}")
+
+
+def _percent(value: int, name: str) -> None:
+    if not 0 <= value <= PERCENT_MAX:
+        raise ValueError(f"{name} must be from 0 to {PERCENT_MAX}")
 
 
 def video_source(m: Model, slug: str) -> int:

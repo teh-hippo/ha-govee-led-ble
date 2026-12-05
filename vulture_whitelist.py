@@ -38,6 +38,12 @@ _.async_set_segment_color  # light.py, entity service registered by name in serv
 _.async_set_segment_color_temp  # light.py, entity service
 _.async_set_segment_brightness  # light.py, entity service
 _.async_set_dreamview_switch  # light.py, entity service
+_.async_set_dreamview_saturation  # light.py, entity service
+_.async_set_dreamview_video_settings  # light.py, entity service
+_.async_set_dreamview_sound_effects  # light.py, entity service
+_.async_set_dreamview_same_brightness  # light.py, entity service
+_.async_set_dreamview_member_brightness  # light.py, entity service
+_.async_set_dreamview_member_connect  # light.py, entity service
 overwrite_confirmed  # light.py, apply_custom_effect field accepted for compatibility
 _._attr_translation_key  # select.py
 _._attr_options  # select.py, sensor.py

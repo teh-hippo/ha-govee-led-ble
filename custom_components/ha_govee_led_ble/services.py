@@ -53,6 +53,21 @@ _SERVICES: dict[str, dict[Any, Any]] = {
         vol.Optional("brightness", default=PERCENT_MAX): vol.All(vol.Coerce(int), vol.Range(min=0, max=PERCENT_MAX)),
     },
     "set_dreamview_switch": {vol.Required("enabled"): _strict_bool},
+    "set_dreamview_saturation": {vol.Required("saturation"): _whole(0, PERCENT_MAX)},
+    "set_dreamview_video_settings": {
+        vol.Required("apply_area"): vol.In(["all", "part"]),
+        vol.Required("content_mode"): vol.In(["game", "movie"]),
+    },
+    "set_dreamview_sound_effects": {
+        vol.Required("enabled"): _strict_bool,
+        vol.Required("softness"): _whole(0, PERCENT_MAX),
+    },
+    "set_dreamview_same_brightness": {vol.Required("enabled"): _strict_bool},
+    "set_dreamview_member_brightness": {
+        vol.Required("index"): _whole(0, 255),
+        vol.Required("level"): _whole(0, PERCENT_MAX),
+    },
+    "set_dreamview_member_connect": {vol.Required("index"): _whole(0, 255), vol.Required("connected"): _strict_bool},
 }
 
 

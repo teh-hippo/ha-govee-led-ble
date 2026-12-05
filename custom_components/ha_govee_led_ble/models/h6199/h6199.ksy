@@ -89,6 +89,12 @@ types:
             - standard_commands::command_op::camera_position
             - standard_commands::command_op::gradual
             - standard_commands::command_op::dreamview
+            - standard_commands::command_op::dreamview_members
+            - standard_commands::command_op::dreamview_brightness
+            - standard_commands::command_op::dreamview_saturation
+            - standard_commands::command_op::dreamview_sample
+            - standard_commands::command_op::dreamview_sound
+            - standard_commands::command_op::dreamview_module
       - id: body
         size: 17
         type:
@@ -103,6 +109,12 @@ types:
             'standard_commands::command_op::camera_position': camera_controls::control_value
             'standard_commands::command_op::gradual': camera_controls::control_value
             'standard_commands::command_op::dreamview': dreamview::flag
+            'standard_commands::command_op::dreamview_members': dreamview::member_connection
+            'standard_commands::command_op::dreamview_brightness': dreamview::member_level
+            'standard_commands::command_op::dreamview_saturation': dreamview::flag
+            'standard_commands::command_op::dreamview_sample': dreamview::sample
+            'standard_commands::command_op::dreamview_sound': dreamview::sound
+            'standard_commands::command_op::dreamview_module': dreamview::module_state
   multi:
     seq:
       - id: sub

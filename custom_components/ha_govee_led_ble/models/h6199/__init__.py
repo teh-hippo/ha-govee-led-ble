@@ -30,6 +30,7 @@ _EARLY = frozenset({(1, 1)})  # the early command language
 _STANDARD = frozenset({(2, 1)})  # the standard command language; 3/1 and 4/1 are newer and take scene uploads
 _NEWER = frozenset({(3, 1), (4, 1)})
 _KNOWN = _EARLY | _STANDARD | _NEWER
+_DREAMVIEW_MEMBERS = 5  # the reference's limit for this product type
 _KELVIN = KelvinTable(2000, 9000)
 _REGISTER = BrightnessRegister(20, 254)
 
@@ -237,11 +238,14 @@ MODEL = Model(
             cases=(
                 Case(
                     (When("1.09.00", "3.02.01", protocol_ids=_KNOWN),),
-                    {"dreamview": True, "dreamview_same_brightness": True},
+                    {"dreamview": True, "dreamview_same_brightness": True, "dreamview_members": _DREAMVIEW_MEMBERS},
                 ),
-                Case((When(protocol_ids=_KNOWN),), {"dreamview": True, "dreamview_same_brightness": False}),
+                Case(
+                    (When(protocol_ids=_KNOWN),),
+                    {"dreamview": True, "dreamview_same_brightness": False, "dreamview_members": _DREAMVIEW_MEMBERS},
+                ),
             ),
-            otherwise={"dreamview": False, "dreamview_same_brightness": False},
+            otherwise={"dreamview": False, "dreamview_same_brightness": False, "dreamview_members": 0},
         ),
     ),
     studio_categories=_UPLOAD_CATEGORIES,
