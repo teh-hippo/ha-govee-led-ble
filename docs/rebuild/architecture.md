@@ -158,13 +158,13 @@ value may be in one, the other or both:
   reads after a write (`Model.confirm`) keep values current too. `reread_on` names the events after which the
   connect reads (identity aside) and the settings are made again: today, power changing outside the integration.
 
-Reference behaviour, recorded for a later decision (not adopted): while connected, the reference's only recurring
-read is a heartbeat, a power read every 2 s by default (some models change the interval or the command), skipped
-while a transfer is busy; its reply is ignored until the connect reads have finished. It makes the whole connect list
-again when the heartbeat shows off to on, and after a power-on write is acknowledged; on to off just marks the lamp
-off. Versions are never read again within a connection. Brightness and mode writes trust their acknowledgement, with
-no read back. No parser for reports the lamp sends unasked was found. Our polls, their clocks, our confirmation reads
-and our reading of reports differ from this; whether to adopt the heartbeat, and how it maps onto HA's poll, is open.
+Our poll, not the reference's heartbeat (decided 2026-12-07, a deliberate improvement). While connected, the
+reference's only recurring read is a heartbeat: a power read every 2 s by default, skipped while a transfer is busy,
+and ignored until the connect reads have finished. It makes the connect reads again when the heartbeat shows off to
+on and after a power-on write is acknowledged; versions are never read again within a connection; brightness and mode
+writes trust their acknowledgement. Because the heartbeat carries only power, the reference misses a change made with
+the lamp's wired remote (mode, colour, brightness) until the lamp is switched off and on or reconnects. Our poll reads
+state on its clocks, so Home Assistant follows the remote. `polled` describes that poll; there is no heartbeat support.
 
 **Worked out from the identity as it is now (decided 2026-12-07).** Anything that depends on a lamp's identity (its
 Studio categories, the features and effects it offers, the route an effect starts by and what Studio then expects to
