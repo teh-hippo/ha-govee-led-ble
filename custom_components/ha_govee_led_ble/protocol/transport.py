@@ -2,6 +2,7 @@
 
 import math
 from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 WRITE_UUID = "00010203-0405-0607-0809-0a0b0c0d2b11"
@@ -10,8 +11,17 @@ READ_UUID = "00010203-0405-0607-0809-0a0b0c0d2b10"
 FRAME_SIZE = 20  # every frame, either way, ends with the XOR of the bytes before it
 COMMAND_PREFIX = 0x33  # commands and their acknowledgements
 QUERY_PREFIX = 0xAA  # status queries and their replies
+BULK_PREFIX = 0xAC
+_BULK_FIRST_SIZE = 12
+_BULK_NEXT_SIZE = 17
+_BULK_MAX_FRAMES = 256
 REPORT_PREFIX = 0xEE  # changes the lamp reports unasked
 A3_PREFIX = 0xA3  # upload frames
+A4_PREFIX = 0xA4  # uploads with sixteen-bit indices and short final frames
+A4_FINAL_INDEX = 0xFFFF
+A4_MIN_FRAME_SIZE = 4  # protocol, sixteen-bit index and checksum
+_A4_HEAD = 3  # protocol and a sixteen-bit index
+_A4_ENVELOPE_HEAD = 4  # marker, sixteen-bit count, subtype
 A3_FINAL_INDEX = 0xFF  # the index of an upload's last frame
 A1_PREFIX = 0xA1  # upload frames in the early command language
 A1_UPLOAD = 0x02  # the command every A1 upload frame carries
@@ -27,6 +37,7 @@ class Transfer(StrEnum):
     """How an upload's frames travel."""
 
     A3 = "a3"  # A3 frames carrying an indexed envelope: scenes, music bodies and most effects
+    A4 = "a4"  # sixteen-bit indexed uploads, with an unpadded final frame
     A1 = "a1"  # A1 frames carrying one body for a slot, in the early command language
 
 
@@ -116,3 +127,73 @@ def uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
             pending = []
     if pending:
         raise ValueError("upload has no final frame")
+
+
+def fragment_a4(type_byte: int, body: bytes) -> list[bytes]:
+    """Frame an A4 upload at the minimum supported packet size."""
+    first_size = FRAME_SIZE - _A4_HEAD - _A4_ENVELOPE_HEAD - 1
+    chunk_size = FRAME_SIZE - _A4_HEAD - 1
+    tail = [body[i : i + chunk_size] for i in range(first_size, len(body), chunk_size)] or [b""]
+    count = len(tail) + 1
+    if count > A4_FINAL_INDEX:
+        raise ValueError("A4 upload has too many frames")
+    first = bytes([_ENVELOPE_MARKER]) + count.to_bytes(2, "little") + bytes([type_byte]) + body[:first_size]
+    chunks = [(0, first), *((i, chunk) for i, chunk in enumerate(tail[:-1], 1)), (A4_FINAL_INDEX, tail[-1])]
+    packets = [bytes([A4_PREFIX]) + index.to_bytes(2, "little") + chunk for index, chunk in chunks]
+    return [packet + bytes([xor_checksum(packet)]) for packet in packets]
+
+
+def a4_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
+    """Complete A4 envelopes, without transport padding; reject missing, reordered or miscounted frames."""
+    pending: list[bytes] = []
+    for position, frame in enumerate(frames):
+        if frame[0] != A4_PREFIX:
+            continue
+        index = int.from_bytes(frame[1:_A4_HEAD], "little")
+        if index != A4_FINAL_INDEX and index != len(pending):
+            raise ValueError(f"upload frame {position} has index {index}, expected {len(pending)}")
+        if index == A4_FINAL_INDEX and not pending:
+            raise ValueError("A4 upload has no start frame")
+        pending.append(frame)
+        if index == A4_FINAL_INDEX:
+            envelope = b"".join(part[_A4_HEAD:-1] for part in pending)
+            if int.from_bytes(envelope[1:3], "little") != len(pending):
+                raise ValueError("A4 upload has a bad envelope frame count")
+            yield position, envelope
+            pending = []
+        elif len(frame) != FRAME_SIZE and len(pending) > 1:
+            raise ValueError("A4 continuation frame is short")
+    if pending:
+        raise ValueError("A4 upload has no final frame")
+
+
+@dataclass
+class BulkAssembly:
+    """One bounded response on a subscription; a new start or a broken sequence discards the partial response."""
+
+    chunks: list[bytes] = field(default_factory=list)
+    count: int = 0
+    final_size: int = 0
+
+    def reset(self) -> None:
+        self.chunks.clear()
+        self.count = self.final_size = 0
+
+    def accept(self, index: int, payload: bytes, count: int = 0, final_size: int = 0) -> bytes | None:
+        if index == 0:
+            self.reset()
+            if not 1 <= count <= _BULK_MAX_FRAMES or not 0 <= final_size <= (
+                _BULK_FIRST_SIZE if count == 1 else _BULK_NEXT_SIZE
+            ):
+                raise ValueError("bulk reply exceeds frame bounds")
+            self.count, self.final_size = count, final_size
+        elif not self.chunks or index != (A3_FINAL_INDEX if len(self.chunks) == self.count - 1 else len(self.chunks)):
+            self.reset()
+            raise ValueError("bulk reply is out of order")
+        last = len(self.chunks) == self.count - 1
+        self.chunks.append(payload[: self.final_size] if last else payload)
+        if not last:
+            return None
+        data = b"".join(self.chunks)
+        self.reset()
+        return data

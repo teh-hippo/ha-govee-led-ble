@@ -35,11 +35,13 @@ class Link:
         on_frame: Callable[[bytes], None],
         on_lost: Callable[[], None],  # the link ended without us asking
         idle_release: float,
+        on_subscribe: Callable[[], None],
     ) -> None:
         self.hass = hass
         self.address = address
         self.hold = False
         self.idle_release = idle_release
+        self._on_subscribe = on_subscribe
         self._on_frame = on_frame
         self._on_lost = on_lost
         self._client: BleakClient | None = None
@@ -78,6 +80,7 @@ class Link:
         connected = time.monotonic()
         self._client = client
         try:
+            self._on_subscribe()
             await client.start_notify(READ_UUID, partial(self._receive, client))
         except BaseException as err:
             await self._fail(client, err)

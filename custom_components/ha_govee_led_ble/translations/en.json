@@ -365,6 +365,14 @@
           "off": "Off",
           "on": "On"
         }
+      },
+      "power_on_behaviour": {
+        "name": "Power-on behaviour",
+        "state": {
+          "previous": "Previous state",
+          "on": "On",
+          "off": "Off"
+        }
       }
     },
     "sensor": {

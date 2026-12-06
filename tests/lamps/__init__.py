@@ -6,18 +6,28 @@ if it were a shipped schema.
 """
 
 import sys
+from dataclasses import replace
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
 from custom_components.ha_govee_led_ble.models.vocab import (
+    VERSION_READS,
     Cap,
+    Clock,
+    ConnectRead,
+    EffectKind,
+    EffectRoute,
     Model,
     Part,
+    PolledRead,
+    Read,
     StandardCommands,
     StandardStatus,
+    Start,
     Switch,
 )
 from custom_components.ha_govee_led_ble.protocol.converters import KelvinTable
+from custom_components.ha_govee_led_ble.protocol.transport import Transfer
 
 _GENERATED = Path(__file__).parent / "generated"
 _PACKAGE = "custom_components.ha_govee_led_ble.protocol.generated"
@@ -50,4 +60,24 @@ PARTS = Model(
         Part("ring", _RING, 1, frozenset({Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_BRIGHTNESS})),
     ),
     switches=frozenset({Switch.GRADUAL}),
+)
+
+BULK = replace(PARTS, sku="HBULK", status=replace(PARTS.status, bulk=True), power_on_behaviour=True)
+
+NATIVE = replace(
+    BULK,
+    sku="HNATIVE",
+    lights=4,
+    status=StandardStatus(
+        3,
+        connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
+        polled=(PolledRead(Read.POWER, Clock.EVERY_POLL), PolledRead(Read.COLOUR_MODE, Clock.STATE)),
+        bulk=True,
+    ),
+    effects={
+        EffectKind.NATIVE_DIY: EffectRoute(Transfer.A3, Start.DIY, 254),
+        EffectKind.NATIVE_PAINT: EffectRoute(Transfer.A4, Start.DIY, 254),
+    },
+    switches=frozenset(),
+    native_families={1: EffectKind.NATIVE_DIY, 2: EffectKind.NATIVE_PAINT},
 )

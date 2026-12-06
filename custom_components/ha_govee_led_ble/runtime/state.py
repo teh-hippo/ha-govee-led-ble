@@ -3,7 +3,7 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from ..models.vocab import StandardCommands
+from ..models.vocab import Cap, Model
 from ..protocol.converters import KelvinTable
 from .status import FieldKey
 
@@ -18,8 +18,8 @@ class Field:
 
 
 class DeviceState:
-    def __init__(self, commands: Callable[[], StandardCommands], retained_palette: bool) -> None:
-        self._commands = commands  # the lamp's geometry as its identity gives it now
+    def __init__(self, model: Callable[[], Model], retained_palette: bool) -> None:
+        self._model = model  # the lamp as its identity gives it now
         self.retained_palette = retained_palette
         self.fields: dict[FieldKey, Field] = {}
         self.remembered: dict[FieldKey, object] = {}  # what the lamp reported before Home Assistant restarted
@@ -27,11 +27,11 @@ class DeviceState:
 
     @property
     def segments(self) -> int:
-        return self._commands().segments
+        return self._model().commands.segments
 
     @property
     def kelvin(self) -> KelvinTable:
-        return self._commands().kelvin
+        return self._model().commands.kelvin
 
     def field(self, key: FieldKey) -> Field:
         return self.fields.setdefault(key, Field())
@@ -105,10 +105,15 @@ class DeviceState:
 
     @property
     def baseline(self) -> dict[FieldKey, object] | None:
-        """The complete static appearance, or None while any part of it is unknown."""
+        """The complete static appearance this identity can write back, or None while any part of it is unknown."""
+        caps = self._model().caps
         keys: list[FieldKey] = ["power", "brightness"]
-        for n in range(1, self.segments + 1):
-            keys += [("colour", n), ("level", n)]
+        if Cap.SEGMENT_RGB in caps:
+            keys += [("colour", n) for n in range(1, self.segments + 1)]
+        elif Cap.RGB in caps:
+            keys.append(("colour", 1))  # a whole-lamp colour reports as one section
+        if Cap.SEGMENT_BRIGHTNESS in caps:
+            keys += [("level", n) for n in range(1, self.segments + 1)]
         if any(key not in self._baseline for key in keys):
             return None
         return {key: self._baseline[key] for key in keys}

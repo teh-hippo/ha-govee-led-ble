@@ -6,16 +6,20 @@ from typing import Any
 
 from kaitaistruct import KaitaiStructError
 
-from ..models.vocab import BlankScreenPolicy, Model, VideoSettings
+from ..models.vocab import BlankScreenPolicy, Model, Read, VideoSettings
 from ..protocol.frame import parse, schema_root
 from ..protocol.transport import (
     A1_PREFIX,
     A1_UPLOAD,
     A3_PREFIX,
+    A4_PREFIX,
+    BULK_PREFIX,
     FRAME_SIZE,
     QUERY_PREFIX,
     REPORT_PREFIX,
+    BulkAssembly,
     a1_uploads,
+    a4_uploads,
     uploads,
     xor_checksum,
 )
@@ -39,17 +43,43 @@ class Reply:
     identity: Mapping[str, str] = field(default_factory=dict)  # keyed by the identity read
 
 
-def decode(model: Model, frame: bytes) -> Ack | Reply | None:
+def decode(model: Model, frame: bytes, bulk: BulkAssembly | None = None) -> Ack | Reply | None:
     """None for anything the model's notify type does not accept."""
     if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1]:
+        if bulk is not None and frame and frame[0] == BULK_PREFIX:
+            bulk.reset()
         return None
     try:
         notify = parse(
             schema_root(model.schema).Notify, frame, model.commands.segments, model.status.segment_group_size
         )
     except KaitaiStructError, EOFError, UnicodeDecodeError, ValueError:
+        if bulk is not None and frame[0] == BULK_PREFIX:
+            bulk.reset()
         return None
     body = notify.body
+    if notify.header == BULK_PREFIX:
+        try:
+            first = body.body if body.index == 0 else None
+            data = (bulk if bulk is not None else BulkAssembly()).accept(
+                body.index,
+                first.payload if first is not None else body.body,
+                first.frame_count if first is not None else 0,
+                first.final_size if first is not None else 0,
+            )
+            if data is None:
+                return None
+            return _bulk_reply(
+                model,
+                parse(
+                    schema_root(model.schema).BulkPayload,
+                    data,
+                    model.commands.segments,
+                    model.status.segment_group_size,
+                ),
+            )
+        except KaitaiStructError, EOFError, UnicodeDecodeError, ValueError:
+            return None
     if notify.header == REPORT_PREFIX:
         return Reply((REPORT, int(body.report)), _report(model, body))
     if notify.header != QUERY_PREFIX:
@@ -140,9 +170,11 @@ def _rgb(colour: Any) -> tuple[int, int, int]:
 def _mode(data: Any) -> tuple[str, int | None]:
     name = getattr(data.mode, "name", str(data.mode))
     fields = {"static": "kelvin", "scene": "scene_id", "diy": "code", "music": "mode_id", "video": "source"}
-    value = {**fields, "early_music": "mode_id"}.get(name)  # early static detail stays opaque
+    value = {**fields, "early_music": "mode_id", "whole_static": "kelvin"}.get(name)  # early static detail stays opaque
     raw = getattr(data.mode_body, value) if value else None
-    return _EARLY_MODES.get(name, name), None if raw is None else int(getattr(raw, "value", raw))
+    return {**_EARLY_MODES, "whole_static": "static"}.get(name, name), None if raw is None else int(
+        getattr(raw, "value", raw)
+    )
 
 
 def _video_settings(data: Any) -> dict[FieldKey, object]:
@@ -170,6 +202,7 @@ def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
     """The reply each frame should draw, matching `decode`; upload data frames draw none."""
     root = schema_root(model.schema)
     ends = {end: parse(root.UploadBody, envelope).subtype for end, envelope in uploads(frames)}
+    a4_ends = {end: parse(root.A4UploadBody, envelope).subtype for end, envelope in a4_uploads(frames)}
     a1_ends = {end for end, _body in a1_uploads(frames)}
     keys: list[ReplyKey | None] = []
     for position, frame in enumerate(frames):
@@ -177,8 +210,12 @@ def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
         key: ReplyKey | None = None
         if write.header == A3_PREFIX:
             key = ("ack", A3_PREFIX, ends[position]) if position in ends else None
+        elif write.header == A4_PREFIX:
+            key = ("ack", A4_PREFIX, a4_ends[position]) if position in a4_ends else None
         elif write.header == A1_PREFIX:
             key = ("ack", A1_PREFIX, A1_UPLOAD) if position in a1_ends else None
+        elif write.header == BULK_PREFIX:
+            key = ("bulk_status", 0)
         elif write.header == QUERY_PREFIX:
             query = write.body
             key = (query.domain.name, int(getattr(query.body, "group", getattr(query.body, "setting", 0))))
@@ -186,3 +223,35 @@ def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
             key = ("ack", write.header, int(write.body.opcode.value))
         keys.append(key)
     return keys
+
+
+def _bulk_reply(model: Model, payload: Any) -> Reply:
+    fields: dict[FieldKey, object] = {}
+    seen: set[tuple[int, int]] = set()
+    for record in payload.records:
+        name, body = getattr(record.domain, "name", None), record.body
+        key = (int(record.domain), body.group if name == "segments" else 0)
+        if key in seen:
+            raise ValueError("duplicate bulk record")
+        seen.add(key)
+        if name == "power":
+            fields["power"] = bool(body.is_on)
+        elif name == "brightness":
+            fields["brightness"] = model.commands.brightness_reply(body.percent)
+        elif name == "colour_mode":
+            fields["mode"] = _mode(body)
+            if getattr(body.mode, "name", None) == "whole_static" and model.commands.segments == 1:
+                colour = body.mode_body
+                fields["colour", 1] = model.commands.kelvin(colour.kelvin)[1] if colour.kelvin else _rgb(colour.rgb)
+        elif name == "segments" and Read.SEGMENTS in model.reads:
+            for n, record_ in enumerate(body.segments, _first(model, body.group)):
+                fields["level", n], fields["colour", n] = record_.brightness, _rgb(record_.colour)
+        elif name == "parts":
+            fields.update(
+                (("part", p.enable), bool(body.parts[p.enable].enabled))
+                for p in model.parts
+                if p.enable < len(body.parts)
+            )
+        elif name == "power_on_behaviour" and model.power_on_behaviour:
+            fields[name] = int(body.state)
+    return Reply(("bulk_status", 0), fields)

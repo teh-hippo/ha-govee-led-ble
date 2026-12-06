@@ -1,10 +1,15 @@
 """Uploads that do not join up are refused before anything is sent."""
 
+from dataclasses import replace
+
 import pytest
 
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
-from custom_components.ha_govee_led_ble.protocol.transport import Transfer, xor_checksum
+from custom_components.ha_govee_led_ble.protocol.transport import Transfer, a4_uploads, fragment_a4, xor_checksum
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import music_body, palette_diy, palette_diy_a1
+from custom_components.ha_govee_led_ble.runtime.status import Ack, decode, reply_keys
+from tests.fake_lamp import frame
+from tests.lamps import PARTS
 
 SCHEMA = "h617a"
 PIANO_KEYS = 0x34
@@ -64,3 +69,33 @@ def test_an_upload_travels_only_in_a_transfer_a_route_declares(transfers, taken:
     else:
         with pytest.raises(RefusedFrameError, match="no A1 uploads"):
             guard("h6199", upload, transfers)
+
+
+@pytest.mark.parametrize("size", [0, 1, 12, 13, 28, 29, 44, 4096])
+def test_a4_round_trip_has_no_padding_and_a_short_terminator(size: int) -> None:
+    body = bytes(i % 256 for i in range(size))
+    sent = fragment_a4(0x58, body)
+    assert guard("htransfer", sent, frozenset({Transfer.A4})) == sent
+    [(end, envelope)] = a4_uploads(sent)
+    assert end == len(sent) - 1
+    assert envelope[4:] == body
+    assert sent[-1][1:3] == b"\xff\xff"
+    assert len(sent[-1]) == (4 if size <= 12 else (size - 12 - 1) % 16 + 5)
+
+
+def test_a4_acknowledges_only_the_end_and_uses_the_subtype() -> None:
+    model = replace(PARTS, sku="HTRANSFER")
+    sent = fragment_a4(0x58, bytes(45))
+    key = ("ack", 0xA4, 0x58)
+    assert reply_keys(model, sent) == [None] * (len(sent) - 1) + [key]
+    assert decode(model, frame(0xA4, 0x58, 0)) == Ack(key, True)
+    assert decode(model, frame(0xA4, 0x58, 1)) == Ack(key, False)
+
+
+def test_broken_a4_uploads_are_refused() -> None:
+    sent = fragment_a4(0x58, bytes(45))
+    for broken in (sent[:-1], sent[1:], [sent[0], sent[2], sent[1], sent[3]], [_with(sent[0], 4, 9), *sent[1:]]):
+        with pytest.raises(RefusedFrameError):
+            guard("htransfer", broken, frozenset({Transfer.A4}))
+    with pytest.raises(RefusedFrameError):
+        guard("htransfer", sent)

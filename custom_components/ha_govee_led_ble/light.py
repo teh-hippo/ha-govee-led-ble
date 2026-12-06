@@ -366,7 +366,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         baseline = self.coordinator.device.state.baseline
         if baseline is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recovery_not_ready")
-        return intents.restore(baseline)
+        return intents.restore(self.coordinator.device.identity.current, baseline)
 
     async def _read_mode(self, *also: Read) -> None:
         """A static write leaves any effect; read the mode (and what else it may change) when it is readable."""

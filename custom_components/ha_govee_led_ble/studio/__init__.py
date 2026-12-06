@@ -22,6 +22,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from ..const import CONF_SHOW_EXPERIMENTAL_FEEDBACK, DOMAIN, EFFECT_CATEGORIES, EFFECT_OFF
 from ..effect_names import entries, normalise
+from ..effects import native
 from ..effects.compiler import COMPILER_VERSION, Compiled, compile_content, facts
 from ..effects.content import GENERIC_DIY_KINDS, EffectError, Item, check_document
 from ..models import catalogue
@@ -183,7 +184,14 @@ class Studio:
         if model in MODELS:
             summary["model"] = model
         if item.kind == "native_effect":
-            summary["native_workflow"] = content.get("workflow")
+            data = catalogue.studio(MODELS[model].folder) if model in MODELS else None
+            category = native.category(content, data["catalogue"]) if data is not None else None
+            summary["native_workflow"] = {
+                "effects": "single",
+                "multi_layered": "multi",
+                "advanced": "advanced",
+                "scenes": "native_scenes",
+            }.get(category or "")
         if isinstance(template, dict) and (item.kind.startswith("scene_") or item.kind == "native_effect"):
             summary["template"] = template
         return summary
@@ -489,7 +497,7 @@ class Studio:
         if coordinator.device.commands.generation != session.owned:
             return {**outcome, "outcome": "superseded"}
         try:
-            for intent in _restore(session.baseline):
+            for intent in _restore(coordinator.device.identity.current, session.baseline):
                 await coordinator.submit(intent)
         except (*DEVICE_FAILURES, ValueError) as err:
             return {**outcome, "outcome": "failed", "error_code": _error_code(err), "error_message": str(err)}
@@ -634,10 +642,10 @@ def _activated(coordinator: Any, compiled: Compiled) -> bool:
     return mode.confirmed and expected is not None and mode.observed == expected
 
 
-def _restore(baseline: dict[Any, Any]) -> list[intents.Intent]:
+def _restore(model: Model, baseline: dict[Any, Any]) -> list[intents.Intent]:
     out: list[intents.Intent] = [intents.Power(bool(baseline["power"]))]
     if baseline["power"]:
-        out += [intents.Brightness(int(baseline["brightness"])), *intents.restore(baseline)]
+        out += [intents.Brightness(int(baseline["brightness"])), *intents.restore(model, baseline)]
     return out
 
 

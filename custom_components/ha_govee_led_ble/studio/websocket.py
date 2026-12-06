@@ -37,7 +37,12 @@ from .store import ConflictError, LimitError, NotFoundError, StorageError
 
 CATALOGUE_SCHEMA_VERSION = 12
 PREFIX = f"{DOMAIN}/editor"
-_PARAMETER_KINDS = {SceneType.PLAIN: "none", SceneType.PALETTE: "palette", SceneType.LAYERED: "layers"}
+_PARAMETER_KINDS = {
+    SceneType.PLAIN: "none",
+    SceneType.PALETTE: "palette",
+    SceneType.LAYERED: "layers",
+    SceneType.NATIVE: "opaque",
+}
 
 type Handler = Callable[[HomeAssistant, ActiveConnection, dict[str, Any]], Any]
 type Impl = Callable[[Studio, HomeAssistant, ActiveConnection, dict[str, Any]], Coroutine[Any, Any, Any]]
@@ -269,6 +274,8 @@ def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
             continue
         options = [len(v) for p in scene.speed_pages for v in (p.move_in, p.move_all, p.colour_speed)]
         options += [len(values) for p in scene.speed_pages for _block, values in p.brightness]
+        if scene.native_speeds:
+            options.append(len(scene.native_speeds))
         listed.append(
             {
                 "scene_id": int(effect["scene_id"]),

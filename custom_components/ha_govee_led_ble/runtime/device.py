@@ -6,6 +6,7 @@ from collections.abc import Callable
 from homeassistant.core import HomeAssistant
 
 from ..models.vocab import Model
+from ..protocol.transport import BulkAssembly
 from . import status
 from .commands import Commands
 from .identity import Identity, ProtocolConflictError
@@ -19,10 +20,11 @@ _LOGGER = logging.getLogger(__name__)
 
 class Device:
     def __init__(self, hass: HomeAssistant, address: str, model: Model) -> None:
+        self._bulk = BulkAssembly()
         self.model = model
         self.identity = Identity(model)
-        self.state = DeviceState(lambda: self.identity.current.commands, model.status.retained_palette)
-        self.link = Link(hass, address, self._frame, self._lost, model.pacing.idle_release)
+        self.state = DeviceState(lambda: self.identity.current, model.status.retained_palette)
+        self.link = Link(hass, address, self._frame, self._lost, model.pacing.idle_release, self._bulk.reset)
         self.commands = Commands(model, self.link, self.identity, self.state)
         self.on_change: Callable[[], None] = lambda: None  # observed state or identity changed
         self.on_lost: Callable[[], None] = lambda: None  # the lamp or the path to it ended the link
@@ -42,7 +44,7 @@ class Device:
             model = self.identity.current
         except ProtocolConflictError:
             return  # how the lamp speaks is unknown, so nothing it says is read
-        if (event := status.decode(model, frame)) is None:
+        if (event := status.decode(model, frame, self._bulk)) is None:
             _LOGGER.debug("%s: undecoded frame %s", self.link.address, frame.hex())
             return
         if isinstance(event, Reply):
@@ -57,6 +59,7 @@ class Device:
 
     def _lost(self) -> None:
         # Only waits for replies belong to the link; identity and state belong to the lamp and stay.
+        self._bulk.reset()
         self.commands.reset()
         self.on_lost()
         self.on_change()

@@ -10,7 +10,7 @@ from bleak.exc import BleakError
 
 from ..models.versions import parse
 from ..models.vocab import ACK, IDENTITY_READS, Clock, ConnectRead, Evidence, Model, Read, Reread
-from ..protocol.transport import A1_PREFIX, A3_PREFIX
+from ..protocol.transport import A1_PREFIX, A3_PREFIX, A4_PREFIX
 from . import intents, status
 from .identity import Identity
 from .intents import Intent, Query
@@ -22,7 +22,11 @@ _LOGGER = logging.getLogger(__name__)
 _READS_PER_CHECK = 2  # a mismatch earns one re-read, never acceptance
 # The reference's limit: more unanswered queries in a row than this end the link.
 MISSES_BEFORE_DROP = 10
-_UPLOADS = (A3_PREFIX, A1_PREFIX)  # the transfers whose last frame the lamp acknowledges for the whole upload
+_UPLOADS = (
+    A3_PREFIX,
+    A1_PREFIX,
+    A4_PREFIX,
+)  # the transfers whose last frame the lamp acknowledges for the whole upload
 
 
 class RejectedError(Exception):
@@ -278,8 +282,12 @@ class Commands:
         sends = [(query, frame) for query in queries for frame in intents.frames(self.identity.current, query)]
         fresh: dict[FieldKey, object] = {}
         for query, frame in sends:
+            required = "mode" if query.read is Read.COLOUR_MODE and self.identity.current.status.bulk else None
             while (
-                not _answered(event := (await self._send([frame], self.identity.current.pacing.read))[0]) and not once
+                not _answered(
+                    event := (await self._send([frame], self.identity.current.pacing.read, required=required))[0]
+                )
+                and not once
             ):
                 self._misses += 1
                 if self._misses > MISSES_BEFORE_DROP:
@@ -291,7 +299,7 @@ class Commands:
         return fresh
 
     async def _send(
-        self, frames: list[bytes], wait: float, *, uploads_acknowledged: bool = False
+        self, frames: list[bytes], wait: float, *, uploads_acknowledged: bool = False, required: FieldKey | None = None
     ) -> list[Ack | Reply | None]:
         """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write.
         Where uploads are acknowledged, nothing after an upload goes out until the lamp accepts it."""
@@ -312,6 +320,8 @@ class Commands:
                             event = await waiter
                     except TimeoutError:
                         pass
+                if required is not None and isinstance(event, Reply) and required not in event.fields:
+                    event = None
                 if _answered(event):
                     self._misses = 0
                 _LOGGER.debug(
@@ -368,7 +378,7 @@ class Commands:
                 return intents.setting_fields(m, intent)
             case _ if isinstance(intent, intents.DREAMVIEW_INTENTS):
                 return intents.setting_fields(m, intent)
-            case intents.PaintDiy() | intents.PaletteDiy() | intents.LayeredEffect():
+            case intents.PaintDiy() | intents.PaletteDiy() | intents.LayeredEffect() | intents.NativeEffect():
                 mode = intents.started(m, intent)
                 return {"mode": mode} if mode is not None else {}
         return {}

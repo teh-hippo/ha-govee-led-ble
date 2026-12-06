@@ -25,11 +25,14 @@ from ..models.vocab import (
 )
 from ..protocol.converters import KELVIN_DIRECT_RGB, PERCENT_MAX, Rgb
 from ..protocol.frame import guard
-from ..protocol.transport import Transfer
+from ..protocol.transport import Transfer, fragment_a3, fragment_a4
 from ..protocol.writers import (
+    bulk_status,
     camera_controls,
     dreamview,
     effect_bodies,
+    native_bodies,
+    power_on,
     standard_commands,
     standard_queries,
     video_settings,
@@ -232,6 +235,14 @@ class LayeredEffect:
     code: int
 
 
+@dataclass(frozen=True)
+class NativeEffect:
+    body: native_bodies.Body
+    code: int
+    scene: bool = False
+    speeds: tuple[int, ...] = ()
+
+
 type Intent = (
     Power
     | Brightness
@@ -253,6 +264,7 @@ type Intent = (
     | PaintDiy
     | PaletteDiy
     | LayeredEffect
+    | NativeEffect
 )
 
 CAPS = {
@@ -275,6 +287,8 @@ CAPS = {
 def effect_kind(intent: Intent) -> EffectKind | None:
     """The kind of uploaded effect an intent is, if it is one."""
     match intent:
+        case NativeEffect(body):
+            return EffectKind.NATIVE_PAINT if isinstance(body, native_bodies.PaintBody) else EffectKind.NATIVE_DIY
         case PaintDiy():
             return EffectKind.PAINTED
         case PaletteDiy(combined=combined):
@@ -288,13 +302,17 @@ def started(m: Model, intent: Intent) -> tuple[str, int] | None:
     """The colour mode and code an uploaded effect's start leaves the lamp reporting."""
     kind = effect_kind(intent)
     route = m.effects.get(kind) if kind is not None else None
-    if route is None or not isinstance(intent, PaintDiy | PaletteDiy | LayeredEffect):
+    if route is None or not isinstance(intent, PaintDiy | PaletteDiy | LayeredEffect | NativeEffect):
         return None
+    if isinstance(intent, NativeEffect) and intent.scene:
+        return "scene", intent.code
     return route.start.value, intent.code if route.code is None else route.code
 
 
-def restore(baseline: Mapping[Any, object]) -> list[Intent]:
+def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
     """Intents that write a complete static appearance back, keeping Kelvin intent as Kelvin."""
+    if Cap.SEGMENT_RGB not in m.caps and (whole := baseline.get(("colour", 1))) is not None:
+        return [ColourTemp(whole) if isinstance(whole, int) else Colour(whole)]  # type: ignore[arg-type]
     colours: dict[object, list[int]] = defaultdict(list)
     levels: dict[object, list[int]] = defaultdict(list)
     for key, value in baseline.items():
@@ -403,6 +421,9 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
         case Query(read, group):
             if read not in m.reads:
                 raise ValueError(f"{m.sku} cannot read {read}")
+            if m.status.bulk and read in {Read.COLOUR_MODE, Read.BULK_STATUS, Read.PARTS, Read.POWER_ON_BEHAVIOUR}:
+                domains = m.setting_reads if read in {Read.COLOUR_MODE, Read.BULK_STATUS} else (read,)
+                return [bulk_status.query(r.value for r in domains if r in {Read.PARTS, Read.POWER_ON_BEHAVIOUR})]
             if read in DISPLAY_SETTING_READS:
                 return [standard_queries.query(DISPLAY_SETTING, setting=read.value)]
             if read is Read.DREAMVIEW_SAME_BRIGHTNESS:
@@ -440,6 +461,8 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
         case SetRegister(register, value):
             if register not in m.registers:
                 raise ValueError(f"{m.sku} with this identity has no {register.replace('_', ' ')} setting")
+            if register is Register.POWER_ON_BEHAVIOUR:
+                return [power_on.setting(value)]
             if value not in (0, 1):
                 raise ValueError(f"{register} must be 0 or 1")
             if register is Register.GRADUAL:
@@ -447,6 +470,8 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             return [camera_controls.control(register.value, value)]
         case _ if isinstance(intent, DREAMVIEW_INTENTS):
             return [_dreamview(m, intent)]
+        case NativeEffect():
+            return _native(m, intent)
         case PaintDiy() | PaletteDiy() | LayeredEffect():
             return _uploaded(m, intent)
     raise ValueError(f"unknown intent {intent!r}")
@@ -509,6 +534,13 @@ def _scene(m: Model, key: str) -> list[bytes]:
     if param and scene.scene_type is SceneType.LAYERED:
         speed = scene.speed_default
         upload = effect_bodies.layered_scene(param, scene.speed_pages, speed, m.scenes.geometry)
+    elif param and scene.scene_type is SceneType.NATIVE:
+        kind = m.native_families.get(scene.native_family) if scene.native_family is not None else None
+        if kind is None or kind not in m.effects:
+            raise ValueError("native scene has no qualified family route")
+        if scene.native_speeds and scene.speed_default is not None:
+            param = native_bodies.layer_speeds(param, scene.native_speeds[scene.speed_default])
+        upload = _native_upload(m.effects[kind], param)
     elif param and scene.scene_type is SceneType.PALETTE:
         upload = effect_bodies.palette_scene(param)
     elif param:
@@ -598,3 +630,23 @@ def _music(m: Model, slug: str, sensitivity: int | None) -> tuple[int, int, Musi
         raise ValueError("music sensitivity is outside model limits")
     # A lamp whose scale stops short of 100 runs a higher request at its top.
     return mode.code, min(sensitivity, m.music.sensitivity_max), mode.preset
+
+
+def _native(m: Model, intent: NativeEffect) -> list[bytes]:
+    kind = effect_kind(intent)
+    assert kind is not None
+    route = m.effects[kind]
+    if intent.scene:
+        route = replace(route, start=Start.SCENE, code=None)
+    body = native_bodies.encode(intent.body)
+    if intent.speeds:
+        body = native_bodies.layer_speeds(body, intent.speeds)
+    return [*_native_upload(route, body), _start(route, intent.code)]
+
+
+def _native_upload(route: EffectRoute, body: bytes) -> list[bytes]:
+    if route.transfer is Transfer.A3:
+        return fragment_a3(native_bodies.SUBTYPE, body)
+    if route.transfer is Transfer.A4:
+        return fragment_a4(native_bodies.SUBTYPE, body)
+    raise ValueError("native body has no writer for this transfer")

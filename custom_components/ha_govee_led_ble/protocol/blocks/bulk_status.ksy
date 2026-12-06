@@ -1,0 +1,204 @@
+meta:
+  id: bulk_status
+  title: Indexed bulk device observations
+  endian: le
+  imports:
+    - shared_values
+    - lamp_reports
+    - segment_page
+doc: |
+  Indexed AC03 replies carry length-delimited records. The first frame declares
+  the frame count and final payload size; the final continuation uses index FF.
+  Unknown records, unused flag bits and tails stay opaque.
+seq:
+  - id: header
+    contents: [0xac]
+  - id: body
+    type: frame_body
+  - id: checksum
+    type: u1
+enums:
+  domain:
+    0x01: power
+    0x04: brightness
+    0x05: colour_mode
+    0x07: device_info
+    0x11: sleep
+    0x12: wake
+    0x23: timers
+    0xa5: segments
+    0x30: parts
+    0x41: power_on_behaviour
+  mode:
+    0x04: scene
+    0x0a: diy
+    0x0d: whole_static
+    0x13: music
+    0x15: static
+  power_on_state:
+    0: previous
+    1: "on"
+    2: "off"
+types:
+  frame_body:
+    seq:
+      - id: index
+        type: u1
+      - id: body
+        size: 17
+        type:
+          switch-on: index
+          cases:
+            0: first_frame
+  first_frame:
+    seq:
+      - id: frame_count
+        type: u2
+      - id: final_size
+        type: u1
+      - id: command
+        contents: [0x03]
+      - id: discriminator
+        contents: [0x00]
+      - id: payload
+        size: 12
+  query:
+    seq:
+      - id: header
+        contents: [0xac]
+      - id: body
+        type: query_body
+      - id: checksum
+        type: u1
+  query_body:
+    seq:
+      - id: command
+        contents: [0x03]
+      - id: num_domains
+        type: u1
+        valid:
+          max: 16
+      - id: domains
+        type: u1
+        enum: domain
+        repeat: expr
+        repeat-expr: num_domains
+      - id: padding
+        size: 16 - num_domains
+  record:
+    params:
+      - id: segment_count
+        type: u1
+      - id: group_size
+        type: u1
+    seq:
+      - id: domain
+        type: u1
+        enum: domain
+      - id: length
+        type: u1
+      - id: body
+        size: length
+        type:
+          switch-on: domain
+          cases:
+            'domain::power': power_body
+            'domain::brightness': brightness_body
+            'domain::colour_mode': mode_body
+            'domain::parts': parts_body
+            'domain::power_on_behaviour': power_on_body
+            'domain::segments': segments_body(segment_count, group_size)
+  power_body:
+    seq:
+      - id: is_on
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  brightness_body:
+    seq:
+      - id: percent
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  mode_body:
+    seq:
+      - id: mode
+        type: u1
+        enum: mode
+      - id: mode_body
+        size-eos: true
+        type:
+          switch-on: mode
+          cases:
+            'mode::scene': scene_body
+            'mode::diy': diy_body
+            'mode::music': music_body
+            'mode::static': static_body
+            'mode::whole_static': colour_body
+  scene_body:
+    seq:
+      - id: scene_id
+        type: u2
+      - id: unknown_tail
+        size-eos: true
+  diy_body:
+    seq:
+      - id: code
+        type: u2
+      - id: unknown_tail
+        size-eos: true
+  music_body:
+    seq:
+      - id: mode_id
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  static_body:
+    seq:
+      - id: unknown_flag
+        type: u1
+      - id: kelvin
+        type: u2be
+      - id: unknown_tail
+        size-eos: true
+  colour_body:
+    seq:
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2be
+      - id: unknown_tail
+        size-eos: true
+  parts_body:
+    seq:
+      - id: parts
+        type: lamp_reports::part_status
+        repeat: eos
+  power_on_body:
+    seq:
+      - id: unknown_prefix
+        type: u1
+      - id: state
+        type: u1
+        enum: power_on_state
+      - id: unknown_tail
+        size-eos: true
+
+  segments_body:
+    params:
+      - id: segment_count
+        type: u1
+      - id: group_size
+        type: u1
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+          max: (segment_count + group_size - 1) / group_size
+      - id: segments
+        type: segment_page::segment_record
+        repeat: expr
+        repeat-expr: 'group * group_size <= segment_count ? group_size : segment_count - (group - 1) * group_size'
+      - id: unknown_tail
+        size-eos: true

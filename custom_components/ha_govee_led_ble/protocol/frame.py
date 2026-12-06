@@ -6,7 +6,7 @@ from typing import Any
 from kaitaistruct import KaitaiStream, KaitaiStructError, ReadWriteKaitaiStruct
 
 from . import load_generated_class
-from .transport import FRAME_SIZE, Transfer, a1_uploads, uploads, xor_checksum
+from .transport import A4_MIN_FRAME_SIZE, A4_PREFIX, FRAME_SIZE, Transfer, a1_uploads, a4_uploads, uploads, xor_checksum
 
 SharedValues = load_generated_class("shared_values", "SharedValues")
 
@@ -88,12 +88,21 @@ def guard(schema: str, frames: list[bytes], transfers: frozenset[Transfer] = fro
     the transfers the model's effect routes declare; A3 carries scenes and music bodies on every lamp."""
     root = schema_root(schema)
     for frame in frames:
-        if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1]:
+        if (
+            len(frame) != FRAME_SIZE
+            and not (
+                Transfer.A4 in transfers and A4_MIN_FRAME_SIZE <= len(frame) <= FRAME_SIZE and frame[0] == A4_PREFIX
+            )
+        ) or xor_checksum(frame[:-1]) != frame[-1]:
             raise RefusedFrameError(f"malformed frame {frame.hex()}")
         _parse_refusing(root.Write, frame)
     try:
         for _end, envelope in uploads(frames):
             _parse_refusing(root.UploadBody, envelope)
+        for _end, envelope in a4_uploads(frames):
+            if Transfer.A4 not in transfers or not hasattr(root, "A4UploadBody"):
+                raise RefusedFrameError(f"{schema} takes no A4 uploads")
+            _parse_refusing(root.A4UploadBody, envelope)
         for _end, body in a1_uploads(frames):
             if Transfer.A1 not in transfers or not hasattr(root, "A1UploadBody"):
                 raise RefusedFrameError(f"{schema} takes no A1 uploads")

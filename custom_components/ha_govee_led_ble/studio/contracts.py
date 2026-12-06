@@ -8,8 +8,8 @@ from typing import Final
 from ..effects.compiler import COMPILER_VERSION
 from ..effects.content import EFFECT_SCHEMA_VERSION
 
-EDITOR_API_VERSION: Final = 26
-EDITOR_ASSET_VERSION: Final = 55
+EDITOR_API_VERSION: Final = 27
+EDITOR_ASSET_VERSION: Final = 56
 EFFECT_COMPILER_VERSION: Final = COMPILER_VERSION
 # The catalogue the panel reads at the top level and for saved items without a target model
 # (frontend validation-constants.ts LEGACY_CUSTOM_CATALOGUE_SKU).

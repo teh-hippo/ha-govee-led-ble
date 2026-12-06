@@ -21,6 +21,7 @@ class SceneType(IntEnum):
     PLAIN = 0  # nothing
     PALETTE = 1
     LAYERED = 2
+    NATIVE = 5
 
 
 @dataclass(frozen=True)
@@ -30,8 +31,11 @@ class Scene:
     scene_type: SceneType
     param: bytes
     scene_format: int = 0  # the catalogue calls it "command_version"
+    native_family: int | None = None
+    template: tuple[int, int] | None = None
     speed_default: int | None = None
     speed_pages: tuple[SpeedPage, ...] = ()
+    native_speeds: tuple[tuple[int, ...], ...] = ()
 
     def runs_with(self, scene_formats: frozenset[int]) -> bool:
         """Whether a lamp taking these layered scene formats can run this scene; other scenes have only format 0."""
@@ -39,6 +43,8 @@ class Scene:
 
 
 def _pages(speed: dict[str, Any]) -> tuple[SpeedPage, ...]:
+    if set(speed) == {"default_index", "layer_speeds"}:
+        return ()
     if set(speed) != {"default_index", "pages"}:
         raise ValueError(f"unsupported scene speed shape {sorted(speed)}")
     return tuple(
@@ -90,8 +96,11 @@ def scenes(catalogue: str) -> dict[str, Scene]:
             scene_type=SceneType(effect["scene_type"]),
             param=base64.b64decode(effect.get("param", ""), validate=True),
             scene_format=effect.get("command_version", 0),
+            native_family=effect["diy_effect_codes"][0] if len(effect.get("diy_effect_codes", ())) == 1 else None,
+            template=(effect["scene_id"], effect["effect_id"]),
             speed_default=None if speed is None else speed["default_index"],
             speed_pages=() if speed is None else _pages(speed),
+            native_speeds=() if speed is None else tuple(tuple(row) for row in speed.get("layer_speeds", ())),
         )
     return out
 

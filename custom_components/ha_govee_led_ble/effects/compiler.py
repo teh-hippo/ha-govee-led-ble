@@ -10,9 +10,10 @@ from ..protocol.converters import PERCENT_MAX
 from ..protocol.frame import SharedValues, pack, parse
 from ..protocol.writers.effect_bodies import FULL_WIDTH_TENTHS, EffectBodies, Layer, Movement
 from ..runtime import intents
+from . import native
 from .content import PALETTE_DIY_KIND, VIDEO_KIND, EffectError, integer, rgb
 
-COMPILER_VERSION = 13
+COMPILER_VERSION = 14
 _BYTE_MAX = 0xFF
 _NIBBLE_MAX = 0x0F
 _DIRECTION_MAX = 3  # movement_flags.direction is two bits
@@ -89,6 +90,8 @@ def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None) -> 
             raise EffectError(f"{model.sku} palette DIY needs a DIY destination from {low} to {high}")
         speed = integer(content, "speed", limits["speed_min"], limits["speed_max"])
         return Compiled(_palette(content, catalogue, speed, diy_code), kind, "diy", diy_code)
+    if kind == "native_effect":
+        return _native(model, content, data, diy_code)
     if kind == "music_profile":
         return Compiled(_music(content, model, limits), kind, "music", None)
     if kind == "advanced":
@@ -288,3 +291,35 @@ def _movement(raw: Mapping[str, Any]) -> Movement:
         direction=_byte(raw, "direction", _DIRECTION_MAX),
     )
     return Movement(flags, _byte(raw, "distance"), _byte(raw, "speed"))
+
+
+def _native(model: Model, content: Mapping[str, Any], data: Mapping[str, Any], diy_code: int | None) -> Compiled:
+    body = native.decode(model, content, data)
+    template = content.get("template")
+    code = 0 if diy_code is None else diy_code
+    if not isinstance(code, int) or isinstance(code, bool) or not 0 <= code <= _DIY_CODE_MAX:
+        raise EffectError("native DIY code is outside its range")
+    scene = template is not None
+    speeds: tuple[int, ...] = ()
+    if not scene and content.get("speed_index") is not None:
+        raise EffectError("a native speed index needs a catalogue scene")
+    if scene:
+        if diy_code is not None:
+            raise EffectError("native scenes do not take a DIY destination")
+        if not isinstance(template, Mapping) or template.get("sku") != model.sku or model.scenes is None:
+            raise EffectError("native scene identity belongs to another catalogue")
+        found = next(
+            (
+                s
+                for s in model.scenes.by_name.scenes.values()
+                if s.template == (template.get("scene_id"), template.get("effect_id"))
+            ),
+            None,
+        )
+        if found is None or found.native_family != content["family"] or not model.scenes.accepts(found):
+            raise EffectError("native scene identity is not in the catalogue")
+        code = model.scenes.selector(found)
+        if content.get("speed_index") is not None:
+            index = integer(content, "speed_index", 0, len(found.native_speeds) - 1)
+            speeds = found.native_speeds[index]
+    return Compiled(intents.NativeEffect(body, code, scene, speeds), "native_effect", "scene" if scene else "diy", code)

@@ -80,3 +80,13 @@ _.selector  # protocol/writers/standard_queries.py
 _.zeros
 _.manual  # protocol/writers/video_settings.py
 _.num_edges
+_.marker  # protocol/writers/native_bodies.py; generated body serializer
+_.num_layers
+_.num_backgrounds
+_.num_colours
+_.num_points
+_.num_indices
+_.len_payload
+_.unknown_flag
+_.unknown_parameter
+_.trailing

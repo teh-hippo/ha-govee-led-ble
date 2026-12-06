@@ -298,7 +298,8 @@ Static baseline (issues rank 1: #745, #451/#715/#716, #776, #806) is owned by `D
 observed reply, a delivered-and-acknowledged write, or a declared cold read of the retained palette while an effect
 runs (`retained_palette_readback` capability). A disconnect keeps it: the reads after a new connection correct it,
 and a release we chose is no different from one the lamp chose. One code path, not spread across admission, attach
-and reload.
+and reload. It holds only what this identity can be told (decided 2026-12-07): section colours where it takes them,
+else its one colour; section levels only where it takes section brightness.
 
 ## 5. Spikes before lock-in (cast the net)
 

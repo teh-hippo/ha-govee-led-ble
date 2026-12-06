@@ -19,6 +19,8 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     A1_UPLOAD,
     A3_FINAL_INDEX,
     A3_PREFIX,
+    A4_PREFIX,
+    BULK_PREFIX,
     COMMAND_PREFIX,
     FRAME_SIZE,
     QUERY_PREFIX,
@@ -70,6 +72,8 @@ class Speaks:
     pages: Literal["segments", "colour_segments"]  # the segment query it answers
     group_size: int  # records per page
     advertised: dict[int, bytes] = field(default_factory=dict)  # manufacturer data, keyed as HA keys it
+    part_count: int | None = None
+    native: bool = False  # native A3/58 acknowledgements carry a prefix before the status
     early: bool = False  # speaks the early command language: its own colour and music selectors, A1 uploads
     wifi: tuple[bytes, bytes] | None = None  # the Wi-Fi chip's firmware and hardware, on a lamp that has one
 
@@ -115,7 +119,12 @@ class Lamp:
             Domain.dreamview_brightness: bytes([100]),
             Domain.dreamview_module: bytes([SAME_BRIGHTNESS, 0]),
         }
-        self.parts = [True] * len(speaks.model.parts)  # each part's enable flag, by part number
+        self.bulk_mode_misses = 0
+        self.bulk_settings = {0x41: bytes([2, 0])}
+        self.report_parts_in_bulk = False
+        self.parts = [True] * (
+            len(speaks.model.parts) if speaks.part_count is None else speaks.part_count
+        )  # each part's enable flag, by part number
         self.clients: list[FakeClient] = []
         self.written: list[bytes] = []
         self._upload = 0
@@ -128,15 +137,40 @@ class Lamp:
                 self._upload = write.body.body.subtype
             elif write.body.index == A3_FINAL_INDEX and self.uploads != "unanswered":
                 # Upload status sits one byte later for music bodies.
-                prefix = [0] if self._upload == Subtype.music_body else []
+                prefix = (
+                    [0] if self._upload == Subtype.music_body or (self.speaks.native and self._upload == 0x58) else []
+                )
                 client.notify(frame(A3_PREFIX, self._upload, *prefix, self.uploads == "refused"))
+            return
+        if write.header == BULK_PREFIX:
+            records = {1: bytes([int(self.power)]), 4: bytes([self.brightness]), 5: self.mode or bytes([0x15, 1, 0, 0])}
+            if self.bulk_mode_misses:
+                records.pop(5)
+                self.bulk_mode_misses -= 1
+            extras = dict(self.bulk_settings)
+            if self.report_parts_in_bulk:
+                extras[0x30] = bytes(self.parts)
+            records |= {int(d): extras[int(d)] for d in write.body.domains if int(d) in extras}
+            for bulk_frame in bulk_frames(
+                b"".join(bytes([domain, len(value)]) + value for domain, value in records.items())
+            ):
+                client.notify(bulk_frame)
+            return
+        if write.header == A4_PREFIX:
+            if write.body.index == 0:
+                self._upload = write.body.body.subtype
+            elif write.body.index == 0xFFFF and self.uploads != "unanswered":
+                client.notify(frame(A4_PREFIX, self._upload, self.uploads == "refused"))
             return
         if write.header == A1_PREFIX:
             if write.body.index == A3_FINAL_INDEX and self.uploads != "unanswered":
                 client.notify(frame(A1_PREFIX, A1_UPLOAD, self.uploads == "refused"))
             return
         if write.header == COMMAND_PREFIX:
-            self._apply(write.body, data)
+            if _named(write.body.opcode) == "power_on_behaviour":
+                self.bulk_settings[0x41] = bytes([2, int(write.body.body.state)])
+            else:
+                self._apply(write.body, data)
             echo = (
                 data[2:3] if int(write.body.opcode) == Domain.dreamview_module else b""
             )  # its setting, as an H6199 sent
@@ -280,3 +314,13 @@ class FakeClient(MockBleakClient):  # type: ignore[misc]
     def notify(self, data: bytes) -> None:
         if self.connected:
             self.callback(None, bytearray(data))
+
+
+def bulk_frames(payload: bytes) -> list[bytes]:
+    """A bulk reply, independently framed as the lamp sends it."""
+    first, rest = payload[:12], payload[12:]
+    chunks = [rest[i : i + 17] for i in range(0, len(rest), 17)]
+    count = len(chunks) + 1
+    final_size = len(chunks[-1]) if chunks else len(first)
+    start = frame(0xAC, 0, count.to_bytes(2, "little"), final_size, 3, 0, first)
+    return [start, *(frame(0xAC, 255 if i == len(chunks) else i, chunk) for i, chunk in enumerate(chunks, 1))]

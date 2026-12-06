@@ -1,0 +1,19 @@
+"""The whole-device colour writer carries both direct RGB and a Kelvin companion, without a segment mask."""
+
+import pytest
+
+from custom_components.ha_govee_led_ble.protocol.frame import parse
+from custom_components.ha_govee_led_ble.protocol.writers import whole_colour
+
+
+def test_whole_device_colour_preserves_rgb_and_kelvin_fields() -> None:
+    assert whole_colour.static_colour((255, 0, 0), 0, (0, 0, 0), 1).hex() == (
+        "33050dff000000000000000000000000000000c4"
+    )
+    packet = whole_colour.static_colour((255, 255, 255), 2700, (255, 174, 84), 1)
+    body = parse(whole_colour.Whole, packet).body
+    assert body.kelvin == 2700
+    assert (body.rgb_direct.red, body.rgb_direct.green, body.rgb_direct.blue) == (255, 255, 255)
+    assert (body.rgb_preview.red, body.rgb_preview.green, body.rgb_preview.blue) == (255, 174, 84)
+    with pytest.raises(ValueError, match="cannot select segments"):
+        whole_colour.static_colour((255, 0, 0), 0, (0, 0, 0), 3)

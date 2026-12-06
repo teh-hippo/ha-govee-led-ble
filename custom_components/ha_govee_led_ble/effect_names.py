@@ -12,7 +12,9 @@ from .const import (
     EFFECT_OFF,
     FAMILY_CATEGORIES,
 )
+from .effects import native
 from .effects.content import MULTI_KIND, PAINTED_KIND, SINGLE_KIND
+from .models.catalogue import studio
 from .models.vocab import Cap, Model, outcomes
 
 _LABELS = {
@@ -97,7 +99,9 @@ class Entry:
     aliases: frozenset[str]
 
 
-def saved_effects(items: Sequence[Any], visible: frozenset[str] | None) -> tuple[tuple[str, str, str], ...]:
+def saved_effects(
+    items: Sequence[Any], visible: frozenset[str] | None, model: Model | None = None
+) -> tuple[tuple[str, str, str], ...]:
     """Compatible saved items as (category, name, id); `visible` None lists every category.
 
     Names shared by more than one item are left out: the name alone could not pick one.
@@ -107,7 +111,7 @@ def saved_effects(items: Sequence[Any], visible: frozenset[str] | None) -> tuple
         (category, item.name, item.id)
         for item in items
         if counts[normalise(item.name)] == 1
-        and (category := _KIND_CATEGORIES.get(item.kind)) is not None
+        and (category := _saved_category(item, model)) is not None
         and (visible is None or category in visible)
     )
 
@@ -209,3 +213,9 @@ def resolve(options: Iterable[Entry], name: str) -> Entry | None:
         if matches:
             return matches[0]
     return None
+
+
+def _saved_category(item: Any, model: Model | None) -> str | None:
+    if item.kind == "native_effect" and model is not None and (data := studio(model.folder)) is not None:
+        return native.category(item.content, data["catalogue"])
+    return _KIND_CATEGORIES.get(item.kind)

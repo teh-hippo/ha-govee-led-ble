@@ -31,6 +31,8 @@ class Cap(StrEnum):
 class EffectKind(StrEnum):
     """An effect the lamp takes as an upload."""
 
+    NATIVE_DIY = "native_diy"
+    NATIVE_PAINT = "native_paint"
     PAINTED = "painted"  # a colour for each segment
     PALETTE = "palette"  # one palette DIY effect
     PALETTE_COMBINED = "palette_combined"  # several palette DIY effects at once
@@ -66,6 +68,8 @@ STANDARD_EFFECTS: Mapping[EffectKind, EffectRoute] = MappingProxyType(
 )
 # Effect Studio's categories, each offered where the lamp takes one of its kinds.
 STUDIO_CATEGORIES = {
+    EffectKind.NATIVE_DIY: "effects",
+    EffectKind.NATIVE_PAINT: "effects",
     EffectKind.PAINTED: "effects",
     EffectKind.PALETTE: "effects",
     EffectKind.PALETTE_COMBINED: "multi_layered",
@@ -99,6 +103,9 @@ class Read(StrEnum):
     WIFI_FIRMWARE = "wifi_firmware"  # the Wi-Fi chip's own versions
     WIFI_HARDWARE = "wifi_hardware"
     SEGMENTS = "segments"
+    BULK_STATUS = "bulk_status"
+    PARTS = "parts"
+    POWER_ON_BEHAVIOUR = "power_on_behaviour"
     STRIP_DIRECTION = "strip_direction"
     CAMERA_POSITION = "camera_position"
     CAMERA_STATUS = "camera_status"
@@ -168,6 +175,7 @@ STANDARD_POLLED = (
 class Register(StrEnum):
     """A setting the lamp keeps until told otherwise: one value, written and read back by the same code."""
 
+    POWER_ON_BEHAVIOUR = "power_on_behaviour"
     GRADUAL = "gradual"  # colours blend between sections
     STRIP_DIRECTION = "strip_direction"
     CAMERA_POSITION = "camera_position"
@@ -312,6 +320,7 @@ class StandardStatus:
     # values current too; a value may be read at connect, kept up to date, or both.
     polled: tuple[PolledRead, ...] = STANDARD_POLLED
     reread_on: frozenset[Reread] = frozenset({Reread.POWER_CHANGED_OUTSIDE})
+    bulk: bool = False  # mode and setting reads use indexed bulk replies
     retained_palette: bool = False  # segment pages read during an effect report the retained static colours
     # Which query reads segments: "segments" pages carry brightness and colour, "colour_segments" pages colour only.
     segment_query: Literal["segments", "colour_segments"] = "segments"
@@ -558,10 +567,13 @@ class Model:
     scenes: Scenes | None = None
     music: Music | None = None
     effects: Mapping[EffectKind, EffectRoute] = field(default_factory=dict)  # the uploaded effects it takes
+    lights: int | None = None  # physical lights, independent of logical segments
+    native_families: Mapping[int, EffectKind] = field(default_factory=dict)  # stored native family IDs to body formats
     video: Video | None = None
     video_sound_effects: bool = False  # the video mode command's sound effects take effect
     video_registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
     camera_controls: bool = False  # strip direction, camera position, gradient and camera status
+    power_on_behaviour: bool = False  # previous, on or off after power returns
     switches: frozenset[Switch] = frozenset()  # registers shown as switches, whatever else shows them
     dreamview: bool = False  # leads a DreamView group of member lamps
     dreamview_same_brightness: bool = False  # one brightness for the whole group
@@ -575,7 +587,9 @@ class Model:
     @property
     def studio_categories(self) -> frozenset[str]:
         """Effect Studio's categories for the uploaded effects the lamp takes, besides scenes and music."""
-        return frozenset(STUDIO_CATEGORIES[kind] for kind in self.effects)
+        return frozenset(STUDIO_CATEGORIES[kind] for kind in self.effects) | (
+            frozenset({"advanced", "multi_layered"}) if EffectKind.NATIVE_DIY in self.effects else frozenset()
+        )
 
     @property
     def transfers(self) -> frozenset[Transfer]:
@@ -592,7 +606,11 @@ class Model:
     def registers(self) -> frozenset[Register]:
         """The registers something on the lamp writes: its camera controls and its switches."""
         camera = {control.register for control in CameraControl} if self.camera_controls else set()
-        return frozenset(camera | {switch.register for switch in self.switches})
+        return frozenset(
+            camera
+            | {switch.register for switch in self.switches}
+            | ({Register.POWER_ON_BEHAVIOUR} if self.power_on_behaviour else set())
+        )
 
     @property
     def setting_reads(self) -> tuple[Read, ...]:
@@ -604,11 +622,13 @@ class Model:
             for read in DREAMVIEW_READS
             if self.dreamview and (read is not Read.DREAMVIEW_SAME_BRIGHTNESS or self.dreamview_same_brightness)
         )
-        return tuple(dict.fromkeys((*camera, *switches, *video, *dreamview)))
+        power_on = (Read.POWER_ON_BEHAVIOUR,) if self.power_on_behaviour else ()
+        parts = (Read.PARTS,) if self.parts and self.status.bulk else ()
+        return tuple(dict.fromkeys((*camera, *switches, *video, *dreamview, *power_on, *parts)))
 
     @property
     def reads(self) -> frozenset[Read]:
-        return self.status.reads | frozenset(self.setting_reads)
+        return self.status.reads | frozenset(self.setting_reads) | ({Read.BULK_STATUS} if self.status.bulk else set())
 
     @property
     def video_settings(self) -> frozenset[VideoSetting]:
