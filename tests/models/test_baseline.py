@@ -29,6 +29,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     IdentityValue,
     Model,
     Read,
+    Register,
     VideoSetting,
     every_part,
     required,
@@ -54,6 +55,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SegmentBrightness,
     SegmentColour,
     SegmentColourTemp,
+    SetRegister,
     VideoIntent,
     WhiteBalance,
     frames,
@@ -79,7 +81,7 @@ DREAMVIEW_INTENTS: dict[str, Callable[[dict[str, Any]], Intent]] = {
 }
 # Records the rebuild has no command for, by name prefix. A model that gains one removes its line and is graded.
 UNGRADED = {
-    "boolean.": "the rebuild has no boolean controls",
+    "boolean.": "the rebuild has no other boolean controls",
     "geometry.": "the rebuild has no installed geometry: a model's segment count and IC count are fixed",
     "installation.": "the rebuild has no installation commands",
     "low_blue_light.": "the rebuild has no low blue light",
@@ -97,8 +99,9 @@ UNGRADED = {
     "video.hdmi_": "the rebuild has no HDMI settings",
     "video.color_calibration": "the rebuild has no colour calibration",
 }
-# Cases the rebuild's model does not yet reproduce, as (sku, label prefix, name prefix, reason). Remove one when fixed:
-# each is strict, so a fixed case fails until its line is gone.
+# Cases the rebuild's model does not yet reproduce, as (sku, label prefix, name prefix, kind, reason). Remove one when
+# fixed: each is strict, so a fixed case fails until its line is gone. The kind is the difference the reason predicts:
+# "differs" (other bytes), "refused" (master sent it) or "extra" (master refused or never granted it).
 PACT_1_1_NO_SOUND = (
     "master's 1/1 profile has no video sound effects, so master refuses them; the rebuild grants them to 1/1 from "
     "firmware 1.06.01 on hardware 1.x and 1.07.02 on hardware 3.x"
@@ -119,89 +122,29 @@ FULL_LAYER_OPTIONS_AT_HARDWARE_1_00_02 = (
     "product type, as it does for the H617A and H617F; the rebuild follows the reference (decided 2026-12-07)"
 )
 UNLISTED_PROTOCOL = "master narrows an unlisted protocol ID; the rebuild treats it as the newest listed ID"
-KNOWN_FAILURES: tuple[tuple[str, str, str, str], ...] = (
-    (
-        "H60A6",
-        "pact2.1-fw",
-        "boolean.",
-        UNLISTED_PROTOCOL,
-    ),
-    (
-        "H60A6",
-        "pact2.1-fw",
-        "color_temp.",
-        UNLISTED_PROTOCOL,
-    ),
-    (
-        "H60A6",
-        "pact2.1-fw",
-        "power_on_behaviour.query",
-        UNLISTED_PROTOCOL,
-    ),
-    (
-        "H60A6",
-        "pact2.1-fw",
-        "query.bulk_status",
-        UNLISTED_PROTOCOL,
-    ),
-    (
-        "H60A6",
-        "pact2.1-fw",
-        "query.colour_mode",
-        UNLISTED_PROTOCOL,
-    ),
-    (
-        "H60A6",
-        "pact2.1-fw",
-        "query.segments.",
-        UNLISTED_PROTOCOL,
-    ),
-    (
-        "H60A6",
-        "pact2.1-fw",
-        "rgb.",
-        UNLISTED_PROTOCOL,
-    ),
-    (
-        "H60A6",
-        "pact2.1-fw",
-        "segment.color.all",
-        UNLISTED_PROTOCOL,
-    ),
-    (
-        "H60A6",
-        "pact2.1-fw",
-        "segment.color.first",
-        UNLISTED_PROTOCOL,
-    ),
-    (
-        "H60A6",
-        "pact2.1-fw",
-        "segment.color.half",
-        UNLISTED_PROTOCOL,
-    ),
-    (
-        "H60A6",
-        "pact2.1-fw",
-        "segment.color.two_groups",
-        UNLISTED_PROTOCOL,
-    ),
-    (
-        "H60A6",
-        "pact2.1-fw",
-        "segment.color_temp.",
-        UNLISTED_PROTOCOL,
-    ),
-    ("H6199", "pact1-telink-fw1.6.1", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
-    ("H6199", "pact1.1-fw1.07.02-hw3.02.01", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
-    ("H6199", "pact1.1-fw1.10.04-hw3.03.99", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
-    ("H6199", "pact1.1-fw1.10.04-hw3.05.00", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
-    ("H6199", "pact1.1-fw1.10.04-hw3.03.99", "video.white_balance", PACT_1_1_NO_WHITE_BALANCE),
-    ("H6199", "pact1.1-fw1.10.04-hw3.04.00", "video.white_balance", PACT_1_1_NO_WHITE_BALANCE),
-    ("H6199", "pact1.1-fw1.10.04-hw3.05.00", "video.white_balance", PACT_1_1_NO_WHITE_BALANCE),
-    ("H6199", "pact5.1-", "dreamview.", UNLISTED_DREAMVIEW),
-    ("H618A", "pact3-hw3", "query.segments.5", SEGMENT_PAGE_LIMIT),
-    ("H617E", "fw1.06.00-hw1.00.02", "scene.green reign", FULL_LAYER_OPTIONS_AT_HARDWARE_1_00_02),
+KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
+    ("H60A6", "pact2.1-fw", "boolean.", "extra", UNLISTED_PROTOCOL),
+    ("H60A6", "pact2.1-fw", "color_temp.", "extra", UNLISTED_PROTOCOL),
+    ("H60A6", "pact2.1-fw", "power_on_behaviour.query", "extra", UNLISTED_PROTOCOL),
+    ("H60A6", "pact2.1-fw", "query.bulk_status", "differs", UNLISTED_PROTOCOL),
+    ("H60A6", "pact2.1-fw", "query.colour_mode", "differs", UNLISTED_PROTOCOL),
+    ("H60A6", "pact2.1-fw", "query.segments.", "extra", UNLISTED_PROTOCOL),
+    ("H60A6", "pact2.1-fw", "rgb.", "extra", UNLISTED_PROTOCOL),
+    ("H60A6", "pact2.1-fw", "segment.color.all", "extra", UNLISTED_PROTOCOL),
+    ("H60A6", "pact2.1-fw", "segment.color.first", "extra", UNLISTED_PROTOCOL),
+    ("H60A6", "pact2.1-fw", "segment.color.half", "extra", UNLISTED_PROTOCOL),
+    ("H60A6", "pact2.1-fw", "segment.color.two_groups", "extra", UNLISTED_PROTOCOL),
+    ("H60A6", "pact2.1-fw", "segment.color_temp.", "extra", UNLISTED_PROTOCOL),
+    ("H6199", "pact1-telink-fw1.6.1", "video.mode.part_sound_sat50", "extra", PACT_1_1_NO_SOUND),
+    ("H6199", "pact1.1-fw1.07.02-hw3.02.01", "video.mode.part_sound_sat50", "extra", PACT_1_1_NO_SOUND),
+    ("H6199", "pact1.1-fw1.10.04-hw3.03.99", "video.mode.part_sound_sat50", "extra", PACT_1_1_NO_SOUND),
+    ("H6199", "pact1.1-fw1.10.04-hw3.05.00", "video.mode.part_sound_sat50", "extra", PACT_1_1_NO_SOUND),
+    ("H6199", "pact1.1-fw1.10.04-hw3.03.99", "video.white_balance", "extra", PACT_1_1_NO_WHITE_BALANCE),
+    ("H6199", "pact1.1-fw1.10.04-hw3.04.00", "video.white_balance", "extra", PACT_1_1_NO_WHITE_BALANCE),
+    ("H6199", "pact1.1-fw1.10.04-hw3.05.00", "video.white_balance", "extra", PACT_1_1_NO_WHITE_BALANCE),
+    ("H6199", "pact5.1-", "dreamview.", "extra", UNLISTED_DREAMVIEW),
+    ("H618A", "pact3-hw3", "query.segments.5", "extra", SEGMENT_PAGE_LIMIT),
+    ("H617E", "fw1.06.00-hw1.00.02", "scene.green reign", "differs", FULL_LAYER_OPTIONS_AT_HARDWARE_1_00_02),
 )
 
 
@@ -218,7 +161,7 @@ def _templates(sku: str) -> dict[str, Any]:
 
 def _ungraded(name: str) -> str | None:
     part_prefixes = {f"boolean.{part.key}_enabled." for model in MODELS.values() for part in every_part(model).values()}
-    if name.startswith(tuple(part_prefixes)):
+    if name.startswith((*part_prefixes, "boolean.gradual.")):
         return None
     return next((reason for prefix, reason in UNGRADED.items() if name.startswith(prefix)), None)
 
@@ -304,6 +247,9 @@ def intent(model: Model, name: str, args: dict[str, Any]) -> Intent:
     family, _, rest = name.partition(".")
     kind = rest.split(".")[0]
     match family, kind:
+        case "boolean", "gradual":
+            register = Register.GRADUAL
+            return Query(register.read) if rest.endswith(".query") else SetRegister(register, int(args["on"]))
         case "boolean", _:
             if rest.endswith(".query"):
                 return Query(Read.PARTS)
@@ -372,12 +318,19 @@ def _ready_identities() -> list[tuple[str, str]]:
 
 
 def _known_failures(sku: str, label: str, names: Iterable[str]) -> dict[str, str]:
+    """The kind of difference each known failure predicts, by record name."""
     return {
-        name: reason
+        name: kind
         for name in names
-        for known_sku, label_prefix, name_prefix, reason in KNOWN_FAILURES
+        for known_sku, label_prefix, name_prefix, kind, _reason in KNOWN_FAILURES
         if known_sku == sku and label.startswith(label_prefix) and name.startswith(name_prefix)
     }
+
+
+def _kind(problem: str) -> str:
+    if problem.startswith("refused"):
+        return "refused"
+    return "differs" if problem.startswith("sent [") else "extra"
 
 
 def _graded(record: dict[str, Any], name: str) -> bool:
@@ -431,8 +384,10 @@ def test_matches_baseline(sku: str, label: str) -> None:
     known = _known_failures(sku, label, checked)
     unexpected = {name: problem for name, problem in sorted(found.items()) if name not in known}
     fixed = sorted(name for name in known if name not in found)
+    wrong_kind = {name: found[name] for name, kind in known.items() if name in found and _kind(found[name]) != kind}
     assert not unexpected, "\n".join(f"{name}: {problem}" for name, problem in unexpected.items())
     assert not fixed, f"known failures that now pass, remove them from KNOWN_FAILURES: {fixed}"
+    assert not wrong_kind, f"known failures that differ in another way than their reason says: {wrong_kind}"
 
 
 def _graded_frames(model: Model, name: str, record: dict[str, Any]) -> list[str]:
