@@ -14,12 +14,12 @@ from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
+from custom_components.ha_govee_led_ble.models.catalogue import studio
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX, REPORT_PREFIX
 from tests.conftest import govee_entry
-from tests.e2e.test_studio import apply_custom_effect, saved, ws
-from tests.effects.test_compiler import MOVIE
 from tests.fake_lamp import HEALTHY, Domain, Lamp, Speaks, frame
+from tests.studio_client import apply_custom_effect, saved, ws
 
 ENTITY = "light.govee_h6199"
 NAME = "ihoment_H6199_EEFF"
@@ -46,6 +46,9 @@ CAMERA_ROWS = {
     ("sensor", f"{ADDR}_camera_status"),
 }
 ANTICLOCKWISE = 1
+_STUDIO = studio(MODEL.folder)
+assert _STUDIO is not None
+MOVIE = next(t["content"] for t in _STUDIO["catalogue"]["templates"] if t["id"] == "template:video:movie")
 MOVIE_SELECTOR = 0  # the video mode sub-command
 DETAIL_REPORT, LIGHT_STATUS = 0x30, 0x01  # lamp_reports.ksy
 MEMBERS_REPORT, DREAMVIEW_REPORT, DREAMVIEW_SWITCH = 0x40, 0x60, 0x01

@@ -1,7 +1,8 @@
 """A model's effect names and aliases as the pre-8.0 light lists them: tests/contract/fixtures/<sku>_effects.json.
 
 Run against master's code (see README.md), one argument per identity, any value may be empty:
-effect_names.py SKU LABEL=protocol_type,protocol_code,firmware,hardware ... > OUT.json
+effect_names.py SKU LABEL=protocol_type,protocol_code,firmware,hardware[,wifi_firmware,wifi_hardware] ... > OUT.json
+Wi-Fi versions do not change master's names; they are recorded for the rebuild's rules.
 """
 
 import json
@@ -27,7 +28,7 @@ FAMILY_CATEGORY = {"scenes": "scenes", "music": "reactive", "video": "video"}
 
 
 def names(sku: str, label: str, identity: str) -> dict[str, Any]:
-    protocol_type, protocol_code, firmware, hardware = identity.split(",")
+    protocol_type, protocol_code, firmware, hardware = identity.split(",")[:4]
     profile = device_profile(
         sku,
         int(protocol_type) if protocol_type else None,
@@ -64,9 +65,16 @@ def names(sku: str, label: str, identity: str) -> dict[str, Any]:
 
 if __name__ == "__main__":
     sku, *identities = sys.argv[1:]
-    golden: dict[str, Any] = {}
+    golden: dict[str, Any] = {"identities": {}}
     for spec in identities:
         label, identity = spec.split("=")
         golden |= names(sku, label, identity)
+        protocol_type, protocol_code, firmware, hardware, *wifi = identity.split(",")
+        golden["identities"][label] = {
+            "firmware": firmware,
+            "hardware": hardware,
+            "protocol_id": [int(protocol_type), int(protocol_code)] if protocol_type else None,
+            "wifi": wifi or None,
+        }
     json.dump(golden, sys.stdout, indent=1, sort_keys=True)
     sys.stdout.write("\n")

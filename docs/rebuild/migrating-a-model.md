@@ -16,18 +16,19 @@ first: they win over this page. H617A is the worked example at the end.
 
 ## What a model adds
 
-Only these. The registry finds `models/<sku>/` by itself.
+Only these, all data: no test or build list is edited. The registry finds `models/<sku>/` and `make protocol` finds
+its `.ksy` by themselves.
 
 1. `models/<sku>/__init__.py`: `MODEL`, typed data (no logic).
 2. `models/<sku>/<sku>.ksy`: the SKU's schema, built from `protocol/blocks/`.
 3. `models/<sku>/scenes.json`: master's `scene_catalogues/<SKU>.json`, byte for byte. Skip it if the model has no
    scenes, or point `Scenes.catalogue` at the folder whose catalogue it shares.
 4. `models/<sku>/studio.json`: the output of `studio_facts.py`, unedited. Only if master offers Effect Studio for it.
-5. `manifest.json`: master's `bluetooth` matchers for the SKU, unchanged.
-6. `scripts/kaitai-runtime-roots.txt` (`models/<sku>/<sku>`) and `scripts/kaitai-runtime-outputs.txt` (`<sku>.py`).
-7. `tests/contract/fixtures/<sku>_effects.json` from `effect_names.py`, and its identities in `IDENTITIES` in
-   `tests/contract/test_effect_names.py`: one per distinct rule outcome, taken from the baseline's revisions.
-8. `WIFI` in `tests/models/test_baseline.py`, only if a rule reads Wi-Fi versions the baseline did not record.
+5. `manifest.json`: the SKU's `bluetooth` matchers. The discovery test prints the exact lines to add.
+6. `tests/contract/fixtures/<sku>_effects.json` from `effect_names.py`, one identity per distinct rule outcome, taken
+   from the baseline's revisions. The tool records each identity under `identities`.
+7. Wi-Fi versions, only if a rule reads them: the baseline revision's `context` carries `wifi` (`capture.py` writes
+   it), and `effect_names.py` takes them after the hardware version.
 
 Anything else is a **shared change**: a new block, writer, converter, `Model` field, rule condition or runtime
 behaviour. Make it generic, name it for what it does (never for a model), keep SKU names out of `protocol/`,

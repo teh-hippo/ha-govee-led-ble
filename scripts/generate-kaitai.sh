@@ -5,8 +5,9 @@ cd "$(dirname "$0")/.."
 mode="${1:-runtime}"
 kaitai="custom_components/ha_govee_led_ble"
 compiler_version="$(<.kaitai-version)"
-roots_file="scripts/kaitai-runtime-roots.txt"
-outputs_file="scripts/kaitai-runtime-outputs.txt"
+# Every schema is a root and every root is a runtime module, so a model adds only its own .ksy.
+mapfile -d '' -t specs < <(find "$kaitai" -type f -name '*.ksy' -printf '%P\0' | LC_ALL=C sort -z)
+mapfile -t expected < <({ echo __init__.py; for spec in "${specs[@]}"; do basename "$spec" .ksy; done | sed 's/$/.py/'; } | LC_ALL=C sort)
 
 compiler=()
 resolve_compiler() {
@@ -35,7 +36,6 @@ fi
 case "$mode" in
   runtime)
     output="${2:-custom_components/ha_govee_led_ble/protocol/generated}"
-    mapfile -t specs < <(sed -e '/^[[:space:]]*$/d' -e '/^[[:space:]]*#/d' "$roots_file")
     package_args=(
       --python-package
       custom_components.ha_govee_led_ble.protocol.generated
@@ -47,7 +47,6 @@ case "$mode" in
       exit 2
     fi
     output="$2"
-    mapfile -d '' -t specs < <(find "$kaitai" -type f -name '*.ksy' -printf '%P\0' | LC_ALL=C sort -z)
     package_args=()
     ;;
   runtime-from)
@@ -57,7 +56,6 @@ case "$mode" in
     fi
     source_output="$2"
     output="$3"
-    mapfile -t expected < <(sed -e '/^[[:space:]]*$/d' -e '/^[[:space:]]*#/d' "$outputs_file" | LC_ALL=C sort)
     ;;
   *)
     echo "usage: $0 [runtime|all|runtime-from|verify] [output-directory]" >&2
@@ -146,10 +144,9 @@ fi
 
 if [[ "$mode" == runtime ]]; then
   : >"$stage/__init__.py"
-  mapfile -t expected < <(sed -e '/^[[:space:]]*$/d' -e '/^[[:space:]]*#/d' "$outputs_file" | LC_ALL=C sort)
   mapfile -t actual < <(find "$stage" -maxdepth 1 -type f -name '*.py' -printf '%f\n' | LC_ALL=C sort)
   if ! diff -u <(printf '%s\n' "${expected[@]}") <(printf '%s\n' "${actual[@]}"); then
-    echo "runtime protocol output set differs from $outputs_file" >&2
+    echo "runtime protocol output set differs from the .ksy schemas; check duplicate file names" >&2
     exit 1
   fi
 elif [[ "$mode" == all ]]; then

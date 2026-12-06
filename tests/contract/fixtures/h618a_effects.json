@@ -11122,5 +11122,31 @@
     "spectrum"
    ]
   }
+ },
+ "identities": {
+  "fw1.06.00-hw1.00.02-protocol2.1": {
+   "firmware": "1.06.00",
+   "hardware": "1.00.02",
+   "protocol_id": [
+    2,
+    1
+   ],
+   "wifi": null
+  },
+  "fw1.05.00-hw1.00.01-no-protocol-id": {
+   "firmware": "1.05.00",
+   "hardware": "1.00.01",
+   "protocol_id": null,
+   "wifi": null
+  },
+  "fw1.05.00-hw3.00.00-protocol3.1": {
+   "firmware": "1.05.00",
+   "hardware": "3.00.00",
+   "protocol_id": [
+    3,
+    1
+   ],
+   "wifi": null
+  }
  }
 }

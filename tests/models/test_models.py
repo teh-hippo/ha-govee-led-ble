@@ -42,13 +42,28 @@ def test_segment_action_pickers_offer_every_models_segments() -> None:
     assert pickers and all(options == [str(n) for n in range(1, most + 1)] for options in pickers)
 
 
+def _matchers(sku: str) -> list[str]:
+    """The names a model advertises under, as the manifest matches them."""
+    bare = sku.removeprefix("H")
+    return [
+        *(f"{brand}_{sku}*" for brand in ("ihoment", "Govee", "Minger", "GBK", "GVH")),
+        f"GVH{bare}*",
+        f"GV{bare}*",
+        f"{sku}_*",
+    ]
+
+
 def test_discovery_matchers_name_exactly_the_registered_models() -> None:
     manifest = json.loads((Path(registry.__file__).parents[1] / "manifest.json").read_text(encoding="utf-8"))
-    # A name the matcher accepts: "H617A_*" takes a bare suffix, the other forms an underscore-led one.
-    names = [
-        m["local_name"].replace("*", "1A2B" if m["local_name"].endswith("_*") else "_1A2B")
-        for m in manifest["bluetooth"]
-    ]
+    listed = [m["local_name"] for m in manifest["bluetooth"]]
+    expected = [name for model in MODELS for name in _matchers(model.sku)]
+    missing = "\n".join(
+        f'        {{\n            "local_name": "{name}"\n        }},' for name in expected if name not in listed
+    )
+    assert not missing, f"add to manifest.json bluetooth:\n{missing}"
+    assert sorted(listed) == sorted(expected), "manifest.json matches a model that is not registered"
+    # A name each matcher accepts: "H617A_*" takes a bare suffix, the other forms an underscore-led one.
+    names = [name.replace("*", "1A2B" if name.endswith("_*") else "_1A2B") for name in listed]
     assert {registry.model_from_ble_name(name) for name in names} == {model.sku for model in MODELS}
 
 

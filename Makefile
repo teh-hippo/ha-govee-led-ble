@@ -13,11 +13,10 @@ INTEGRATION_DIR := custom_components/ha_govee_led_ble
 PROTOCOL_DIR := $(INTEGRATION_DIR)/protocol/generated
 FRONTEND_OUTPUT_DIR := $(INTEGRATION_DIR)/frontend
 
-PROTOCOL_ROOTS_FILE := scripts/kaitai-runtime-roots.txt
-PROTOCOL_OUTPUTS_FILE := scripts/kaitai-runtime-outputs.txt
-PROTOCOL_OUTPUT_NAMES := $(shell sed -e '/^[[:space:]]*$$/d' -e '/^[[:space:]]*#/d' $(PROTOCOL_OUTPUTS_FILE))
+PROTOCOL_SCHEMAS := $(sort $(shell find $(INTEGRATION_DIR) -type f -name '*.ksy' -print))
+PROTOCOL_OUTPUT_NAMES := __init__.py $(addsuffix .py,$(basename $(notdir $(PROTOCOL_SCHEMAS))))
 PROTOCOL_OUTPUTS := $(addprefix $(PROTOCOL_DIR)/,$(PROTOCOL_OUTPUT_NAMES))
-PROTOCOL_INPUTS := $(sort $(shell find $(INTEGRATION_DIR) -type f -name '*.ksy' -print)) scripts/generate-kaitai.sh $(PROTOCOL_ROOTS_FILE) $(PROTOCOL_OUTPUTS_FILE) .kaitai-version Makefile
+PROTOCOL_INPUTS := $(PROTOCOL_SCHEMAS) scripts/generate-kaitai.sh .kaitai-version Makefile
 
 FRONTEND_MANIFEST := $(FRONTEND_OUTPUT_DIR)/manifest.json
 FRONTEND_BOOTSTRAP := $(FRONTEND_OUTPUT_DIR)/effect-studio-bootstrap.js
@@ -92,7 +91,7 @@ verify-protocol: verify-kaitai
 			{ echo "Local generated protocol mirror is missing $$output: run make protocol." >&2; exit 1; }; \
 	done
 	LC_ALL=C diff --brief --recursive --no-dereference --exclude='__pycache__' $(BUILD_DIR)/verify-protocol/runtime $(PROTOCOL_DIR) || \
-		{ echo 'Local generated protocol mirror is stale or incompatible: run make protocol. If diff reports "Only in" files absent from scripts/kaitai-runtime-outputs.txt, delete just those ignored files and rerun.' >&2; exit 1; }
+		{ echo 'Local generated protocol mirror is stale or incompatible: run make protocol. If diff reports "Only in" files with no .ksy schema, delete just those ignored files and rerun.' >&2; exit 1; }
 	KAITAI_GENERATED_DIR=$(BUILD_DIR)/verify-protocol/all \
 		uv run --no-sync python scripts/check_kaitai_generated_protocol.py
 

@@ -7494,5 +7494,19 @@
     "spectrum"
    ]
   }
+ },
+ "identities": {
+  "fw1.06.10-hw1.00.05": {
+   "firmware": "1.06.10",
+   "hardware": "1.00.05",
+   "protocol_id": null,
+   "wifi": null
+  },
+  "fw1.05.00-hw1.00.05": {
+   "firmware": "1.05.00",
+   "hardware": "1.00.05",
+   "protocol_id": null,
+   "wifi": null
+  }
  }
 }

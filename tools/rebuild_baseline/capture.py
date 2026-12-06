@@ -72,7 +72,8 @@ FULL = {
         "pact1-telink-fw1.6.0": (1, 1, "1.06.00", "1.00.05"),
         "pact1-telink-fw1.6.1": (1, 1, "1.06.01", "1.00.05"),
         "pact2-fw1.5": (2, 1, "1.05.00", "3.00.00"),
-        "pact2-frk-fw1.10.4": (2, 1, "1.10.04", "3.02.01"),
+        # Wi-Fi versions do not change master's output; the rebuild's rules read them.
+        "pact2-frk-fw1.10.4": (2, 1, "1.10.04", "3.02.01", ("1.00.33", "1.03.00")),
     },
 }
 ITEM_ID = UUID("00000000-0000-4000-8000-000000000001")
@@ -384,12 +385,13 @@ def build() -> dict[str, Any]:
         declared = _capture(sku, MODEL_PROFILES[sku])
         entry: dict[str, Any] = {"declared": declared, "revisions": {}}
         decode_profiles[sku] = (sku, MODEL_PROFILES[sku])
-        for label, (pact_type, pact_code, fw, hw) in revisions.items():
+        for label, (pact_type, pact_code, fw, hw, *wifi) in revisions.items():
             rp = device_profile(sku, pact_type, pact_code, firmware=fw, hardware=hw)
             decode_profiles[f"{sku}@{label}"] = (sku, rp)
             records = _capture(sku, rp)
             entry["revisions"][label] = {
-                "context": {"pact": [pact_type, pact_code], "firmware": fw, "hardware": hw},
+                "context": {"pact": [pact_type, pact_code], "firmware": fw, "hardware": hw}
+                | ({"wifi": list(wifi[0])} if wifi else {}),
                 "changed": {k: v for k, v in records.items() if declared.get(k) != v},
                 "removed": sorted(set(declared) - set(records)),
             }

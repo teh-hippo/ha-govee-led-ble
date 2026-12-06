@@ -873,7 +873,7 @@
     },
     "pact2-frk-fw1.10.4": {
      "changed": {},
-     "context": {"firmware":"1.10.04","hardware":"3.02.01","pact":[2,1]},
+     "context": {"firmware":"1.10.04","hardware":"3.02.01","pact":[2,1],"wifi":["1.00.33","1.03.00"]},
      "removed": []
     },
     "pact2-fw1.5": {

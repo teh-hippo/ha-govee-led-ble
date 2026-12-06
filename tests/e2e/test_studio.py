@@ -8,13 +8,12 @@ from typing import Any
 from homeassistant.util.dt import utcnow
 from pytest_homeassistant.common import async_fire_time_changed
 
-from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models import catalogue
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.studio import LIVE_IDLE_SECONDS
 from tests.fake_lamp import SEGMENTS, WHITE, Domain
+from tests.studio_client import ENTITY, apply_custom_effect, saved, ws
 
-ENTITY = "light.govee_h617a"
 PAINT = {
     "kind": "h617a_painted",
     "effect": "clockwise",
@@ -24,25 +23,6 @@ PAINT = {
 }
 FADE = {"kind": "h617a_single", "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]}
 SESSION = "00000000-0000-4000-8000-00000000000a"
-
-
-async def ws(client: Any, command: str, **fields: Any) -> Any:
-    await client.send_json_auto_id({"type": f"{DOMAIN}/editor/{command}", **fields})
-    return await client.receive_json()
-
-
-async def saved(client: Any, name: str, content: dict[str, Any]) -> dict[str, Any]:
-    result = await ws(client, "library/create", name=name, content=content)
-    item: dict[str, Any] = result["result"]["item"]
-    return item
-
-
-async def apply_custom_effect(hass: Any, entity: str = ENTITY, **data: Any) -> dict[str, Any]:
-    response = await hass.services.async_call(
-        DOMAIN, "apply_custom_effect", {"entity_id": entity, **data}, blocking=True, return_response=True
-    )
-    record: dict[str, Any] = response[entity]
-    return record
 
 
 async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_entry, lamp, hass_ws_client) -> None:

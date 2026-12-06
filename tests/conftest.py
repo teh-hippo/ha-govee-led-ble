@@ -10,7 +10,7 @@ from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_i
 
 from custom_components.ha_govee_led_ble.const import CONFIG_ENTRY_VERSION, DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from tests.fake_lamp import ADDRESS, H617A, FakeClient, Lamp
+from tests.fake_lamp import ADDRESS, DEFAULT_SKU, FakeClient, Lamp, default_lamp
 from tests.pytest_lock import acquire_checkout_lock
 
 _CHECKOUT_LOCK_KEY = "govee_checkout_lock"
@@ -49,7 +49,7 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 def lamp(hass, enable_bluetooth, request):
     """A fake lamp in range of HA's Bluetooth, an H617A unless parametrised with what it `Speaks`; every BLE
     connection reaches it."""
-    speaks = getattr(request, "param", H617A)
+    speaks = getattr(request, "param", None) or default_lamp()
     info = BluetoothServiceInfo(speaks.name, ADDRESS, -60, speaks.advertised, {}, [], "local")
     inject_bluetooth_service_info(hass, info)
     lamp = Lamp(speaks)
@@ -61,21 +61,21 @@ def lamp(hass, enable_bluetooth, request):
 @pytest.fixture
 def quick_reads():
     """An unanswered query is asked many times before the link ends; a short read wait keeps such tests quick."""
-    model = MODELS[H617A.model.sku]
+    model = MODELS[DEFAULT_SKU]
     with patch.dict(MODELS, {model.sku: replace(model, pacing=replace(model.pacing, read=QUICK_READ))}):
         yield
 
 
 def govee_entry(**kwargs) -> MockConfigEntry:
-    """An H617A entry as the config flow writes it, with any field overridden."""
+    """An entry for the default lamp as the config flow writes it, with any field overridden."""
     fields = {
         "domain": DOMAIN,
         "version": CONFIG_ENTRY_VERSION,
         "unique_id": ADDRESS,
-        "title": "Govee H617A",
+        "title": f"Govee {DEFAULT_SKU}",
     }
     return MockConfigEntry(
-        **fields | {"data": {"model": "H617A"}, "options": {"register_effect_studio": True}} | kwargs
+        **fields | {"data": {"model": DEFAULT_SKU}, "options": {"register_effect_studio": True}} | kwargs
     )
 
 

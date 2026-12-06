@@ -10846,5 +10846,46 @@
     "spectrum"
    ]
   }
+ },
+ "identities": {
+  "fw1.10.04-hw3.02.01-protocol2.1": {
+   "firmware": "1.10.04",
+   "hardware": "3.02.01",
+   "protocol_id": [
+    2,
+    1
+   ],
+   "wifi": [
+    "1.00.33",
+    "1.03.00"
+   ]
+  },
+  "fw1.05.00-hw3.00.00-protocol2.1": {
+   "firmware": "1.05.00",
+   "hardware": "3.00.00",
+   "protocol_id": [
+    2,
+    1
+   ],
+   "wifi": null
+  },
+  "fw1.06.00-hw1.00.05-protocol1.1": {
+   "firmware": "1.06.00",
+   "hardware": "1.00.05",
+   "protocol_id": [
+    1,
+    1
+   ],
+   "wifi": null
+  },
+  "fw1.06.01-hw1.00.05-protocol1.1": {
+   "firmware": "1.06.01",
+   "hardware": "1.00.05",
+   "protocol_id": [
+    1,
+    1
+   ],
+   "wifi": null
+  }
  }
 }

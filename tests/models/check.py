@@ -20,8 +20,7 @@ def check(model: Model) -> list[str]:
         ]
     except (ImportError, AttributeError) as error:
         errors.append(
-            f"schema {model.schema} is not generated ({error}): list models/{model.folder}/{model.schema} in"
-            f" scripts/kaitai-runtime-roots.txt and {model.schema}.py in scripts/kaitai-runtime-outputs.txt,"
+            f"schema {model.schema} is not generated ({error}): add models/{model.folder}/{model.schema}.ksy,"
             " then run make protocol"
         )
 

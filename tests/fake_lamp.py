@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from pytest_homeassistant.components.bluetooth import MockBleakClient
 
-from custom_components.ha_govee_led_ble.models.h617a import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Model
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import (
@@ -28,9 +28,9 @@ from custom_components.ha_govee_led_ble.protocol.writers.standard_commands impor
 from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
-NAME = "ihoment_H617A_EEFF"
+DEFAULT_SKU = "H617A"  # the lamp a test gets unless it says what the lamp speaks
+NAME = f"ihoment_{DEFAULT_SKU}_EEFF"
 WHITE = (255, 255, 255)
-SEGMENTS = MODEL.commands.segments
 Domain = Query.Domain
 HARDWARE_PREFIX = b"\x03"  # standard_status.ksy hardware_version_body
 _MODE_SUBS = {Cmd.MultiSub.scene, Cmd.MultiSub.music, Cmd.MultiSub.diy, Cmd.MultiSub.video, Cmd.MultiSub.early_music}
@@ -72,14 +72,22 @@ class Speaks:
     wifi: tuple[bytes, bytes] | None = None  # the Wi-Fi chip's firmware and hardware, on a lamp that has one
 
 
-H617A = Speaks(MODEL, NAME, b"1.06.10", b"1.00.05", "segments", 3)
+def default_lamp() -> Speaks:
+    return Speaks(MODELS[DEFAULT_SKU], NAME, b"1.06.10", b"1.00.05", "segments", 3)
+
+
+def __getattr__(name: str) -> Any:
+    """SEGMENTS is the default lamp's, looked up on use: a suite without that model still collects."""
+    if name == "SEGMENTS":
+        return MODELS[DEFAULT_SKU].commands.segments
+    raise AttributeError(name)
 
 
 class Lamp:
     """Scriptable faults: delayed or dropped replies, ignored writes and failing GATT calls."""
 
-    def __init__(self, speaks: Speaks = H617A) -> None:
-        self.speaks = speaks
+    def __init__(self, speaks: Speaks | None = None) -> None:
+        self.speaks = speaks = speaks or default_lamp()
         self._write = schema_root(speaks.model.schema).Write
         self.power, self.brightness, self.kelvin = False, 100, 0
         self.mode: bytes | None = None  # colour-mode reply body for scene or music; None while static
