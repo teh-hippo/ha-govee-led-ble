@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -8,10 +9,12 @@ from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
 from custom_components.ha_govee_led_ble.const import CONFIG_ENTRY_VERSION, DOMAIN
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from tests.fake_lamp import ADDRESS, H617A, FakeClient, Lamp
 from tests.pytest_lock import acquire_checkout_lock
 
 _CHECKOUT_LOCK_KEY = "govee_checkout_lock"
+QUICK_READ = 0.01  # seconds
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
@@ -53,6 +56,14 @@ def lamp(hass, enable_bluetooth, request):
     FakeClient.lamp = lamp
     with patch("custom_components.ha_govee_led_ble.runtime.ble_connection.BleakClientWithServiceCache", FakeClient):
         yield lamp
+
+
+@pytest.fixture
+def quick_reads():
+    """An unanswered query is asked many times before the link ends; a short read wait keeps such tests quick."""
+    model = MODELS[H617A.model.sku]
+    with patch.dict(MODELS, {model.sku: replace(model, pacing=replace(model.pacing, read=QUICK_READ))}):
+        yield
 
 
 def govee_entry(**kwargs) -> MockConfigEntry:

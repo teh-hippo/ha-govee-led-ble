@@ -139,23 +139,23 @@ async def test_effect_list_follows_identity(hass, setup_entry, lamp) -> None:
     assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN[f"{OLDER}/default/plain"]["effect_list"]
 
 
-async def test_setup_waits_for_identity(hass, setup_entry, lamp) -> None:
+async def test_setup_waits_for_identity(hass, setup_entry, lamp, quick_reads) -> None:
     lamp.drop = {Domain.hardware: 99}  # hardware never answers
     entry = await setup_entry()
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
-    assert "hardware version" in str(entry.reason)
+    assert "hardware" in str(entry.reason)
     assert hass.states.get(ENTITY) is None
 
 
-async def test_diagnostics_explain_an_entry_still_setting_up(hass, hass_client, setup_entry, lamp) -> None:
+async def test_diagnostics_explain_an_entry_still_setting_up(hass, hass_client, setup_entry, lamp, quick_reads) -> None:
     lamp.drop = {Domain.hardware: 99}
     entry = await setup_entry()
 
     diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, entry)
 
     assert diagnostics["entry"]["state"] == "setup_retry"
-    assert "hardware version" in diagnostics["entry"]["reason"]
+    assert "hardware" in diagnostics["entry"]["reason"]
     assert diagnostics["coordinator"] is None
 
 

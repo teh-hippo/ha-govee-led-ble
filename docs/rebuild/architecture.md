@@ -122,9 +122,10 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
    refuse and log it. A protocol ID the model does not list is not refused: it is handled as above, and a lamp that
    advertises none gets each rule's "otherwise".
 3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh reads the whole identity,
-   and if any of it is missing it raises "not ready", so HA retries setup and shows why. A status reply that goes
-   missing does not hold setup back: the lamp has answered, and the next poll reads it again. Until then that value
-   is unknown, as anything the lamp has not reported is. Identity traffic itself (handshake and identity queries) is always allowed. Identity is not stored
+   and if any of it is missing it raises "not ready", so HA retries setup and shows why. As in the reference, an
+   unanswered query is sent again until it is answered; more than ten unanswered in a row end the link (decided
+   2026-12-06), so setup is retried, or the next poll reconnects. A write whose confirmation reads end the link
+   stays requested until a new connection reads it. Identity traffic itself (handshake and identity queries) is always allowed. Identity is not stored
    across restarts (decided 2026-12-04: wait for HA readiness, never jump the gun).
 4. Identity belongs to the lamp, not the connection (decided 2026-12-04, after hardware showed the cost). A
    disconnect never clears it and commands never wait for it again. Every new connection reads it: a firmware update

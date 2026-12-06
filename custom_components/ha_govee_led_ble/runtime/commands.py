@@ -19,10 +19,16 @@ from .status import Ack, FieldKey, Reply, ReplyKey
 
 _LOGGER = logging.getLogger(__name__)
 _READS_PER_CHECK = 2  # a mismatch earns one re-read, never acceptance
+# The reference's limit: more unanswered queries in a row than this end the link.
+MISSES_BEFORE_DROP = 10
 
 
 class RejectedError(Exception):
     """The device acknowledged a write with a failure status."""
+
+
+class UnansweredError(TimeoutError):
+    """The lamp left too many queries in a row unanswered, so the link was ended."""
 
 
 class Commands:
@@ -35,6 +41,7 @@ class Commands:
         self._latest: dict[Hashable, object] = {}
         self._waiters: dict[ReplyKey, asyncio.Future[Ack | Reply | None]] = {}
         self._writes = 0
+        self._misses = 0  # unanswered queries in a row; any reply resets it
         self._recovery: asyncio.Task[None] | None = None
         self._state_due = self._segments_due = 0.0  # monotonic times the slower reads are next due
         self._reread = False  # the lamp reported a power change: read everything at the next poll
@@ -206,20 +213,28 @@ class Commands:
             segments = (key[1] for key in values if isinstance(key, tuple))
             queries = [Query(evidence, group) for group in self._groups(segments)]
         # A mismatch earns one re-read, never acceptance; without a matching fresh reply the value stays requested.
-        for _attempt in range(_READS_PER_CHECK):
-            fresh = await self.read(queries)
-            if all(key in fresh and self.state.matches(key, value, fresh[key]) for key, value in values.items()):
-                self.state.confirm(generations)
-                return
+        try:
+            for _attempt in range(_READS_PER_CHECK):
+                fresh = await self.read(queries)
+                if all(key in fresh and self.state.matches(key, value, fresh[key]) for key, value in values.items()):
+                    self.state.confirm(generations)
+                    return
+        except UnansweredError:
+            return  # the write was sent; the value stays requested until the next connection reads it
 
     async def read(self, queries: list[Query]) -> dict[FieldKey, object]:
-        """Send queries and return the fields their replies carried; missing replies are not an error."""
-        if not queries:
-            return {}
+        """Send queries and return the fields their replies carried. As in the reference, an unanswered query is
+        sent again until it is answered; too many misses in a row end the link, so setup or the next poll retries."""
         # Queries use the identity read so far: the declared model reads identity itself.
-        frames = [frame for query in queries for frame in intents.frames(self.identity.current, query)]
+        sends = [(query, frame) for query in queries for frame in intents.frames(self.identity.current, query)]
         fresh: dict[FieldKey, object] = {}
-        for event in await self._send(frames, self.identity.current.pacing.read):
+        for query, frame in sends:
+            while (event := (await self._send([frame], self.identity.current.pacing.read))[0]) is None:
+                self._misses += 1
+                if self._misses > MISSES_BEFORE_DROP:
+                    self._misses = 0
+                    await self.link.release()
+                    raise UnansweredError(f"no reply to its {query.read.replace('_', ' ')} query")
             if isinstance(event, Reply):
                 fresh.update(event.fields)
         return fresh
@@ -243,6 +258,8 @@ class Commands:
                             event = await waiter
                     except TimeoutError:
                         pass
+                if event is not None:
+                    self._misses = 0
                 _LOGGER.debug(
                     "%s: frame %s answered=%s in %.2fs",
                     self.link.address,

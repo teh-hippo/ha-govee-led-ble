@@ -10,6 +10,7 @@ from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
+from custom_components.ha_govee_led_ble.runtime.commands import MISSES_BEFORE_DROP
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
@@ -53,7 +54,8 @@ async def test_identity_and_baseline_survive_a_lost_link(hass, device, lamp) -> 
 
 async def test_nothing_is_sent_without_identity(device, lamp) -> None:
     lamp.drop = {Domain.hardware: 99}  # hardware never answers
-    await device.refresh()
+    with pytest.raises(TimeoutError, match="hardware"):
+        await device.refresh()
     before = len(lamp.written)
 
     with pytest.raises(ValueError, match="hardware version unknown"):
@@ -185,12 +187,32 @@ async def test_every_failure_closes_the_client(device, lamp, where, error) -> No
     assert device.state.field("power").requested is None  # nothing was delivered
 
 
+async def test_an_unanswered_query_is_asked_again(device, lamp) -> None:
+    lamp.drop = {Domain.brightness: MISSES_BEFORE_DROP}  # answered at the last try before the link would end
+
+    await device.refresh()
+
+    assert device.state.field("brightness").observed is not None
+    assert device.link.connected
+
+
+async def test_a_lamp_that_stops_answering_loses_its_link(device, lamp) -> None:
+    lamp.drop = {Domain.brightness: MISSES_BEFORE_DROP + 1}
+
+    with pytest.raises(TimeoutError, match="brightness"):
+        await device.refresh()
+
+    assert not device.link.connected
+    assert not lamp.clients[-1].connected
+
+
 async def test_later_reply_confirms_a_request_whose_evidence_was_lost(device, lamp) -> None:
     await device.refresh()
-    lamp.drop = {Domain.brightness: 2}  # the lamp applies the write, but both evidence reads go missing
+    lamp.drop = {Domain.brightness: MISSES_BEFORE_DROP + 1}  # the lamp applies the write, then stops answering
 
     await device.submit(Brightness(40))
     assert not device.state.field("brightness").confirmed
+    assert not device.link.connected
 
     await device.refresh()
     item = device.state.field("brightness")

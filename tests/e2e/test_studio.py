@@ -81,11 +81,13 @@ async def test_a_saved_effect_is_listed_and_selected_from_the_light(hass, setup_
     assert hass.states.get(ENTITY).attributes["effect"] == "Red chase"
 
 
-async def test_apply_is_not_confirmed_without_an_activation_reply(hass, setup_entry, lamp, hass_ws_client) -> None:
+async def test_apply_is_not_confirmed_without_an_activation_reply(
+    hass, setup_entry, lamp, quick_reads, hass_ws_client
+) -> None:
     entry = await setup_entry()
     client = await hass_ws_client(hass)
     item = await saved(client, "Blue fade", FADE)
-    lamp.drop[Domain.colour_mode] = 10  # the strip runs the effect but never answers the mode query
+    lamp.drop[Domain.colour_mode] = 99  # the strip runs the effect but never answers the mode query
 
     result = await ws(
         client,
