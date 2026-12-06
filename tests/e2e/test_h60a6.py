@@ -144,10 +144,10 @@ async def test_every_shipped_native_template_runs_as_saved_content(
     client = await hass_ws_client(hass)
     original = deepcopy(content)
     item = await saved(client, "Ceiling programme", content)
-    assert "Ceiling programme" in hass.states.get(ENTITY).attributes["effect_list"]
+    assert "Ceiling programme" not in hass.states.get(ENTITY).attributes["effect_list"]  # it runs from Studio
     record = await apply_custom_effect(hass, ENTITY, effect_id=item["id"])
     assert (record["phase"], record["diy_code"]) == ("confirmed", 254)
-    assert hass.states.get(ENTITY).attributes["effect"] == "Ceiling programme"
+    assert hass.states.get(ENTITY).attributes["effect"] == "off"  # an unlisted effect has no name to report
     assert content == original
 
 

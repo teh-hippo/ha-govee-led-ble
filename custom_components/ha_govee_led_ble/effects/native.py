@@ -23,24 +23,6 @@ def categories(model: Model, catalogue: Mapping[str, Any]) -> frozenset[str]:
     )
 
 
-def category(content: Mapping[str, Any], catalogue: Mapping[str, Any]) -> str:
-    if content.get("template") is not None:
-        return "scenes"
-    preset = content.get("preset_id")
-    if preset is not None:
-        template = next(
-            (
-                t
-                for t in catalogue["templates"]
-                if t["content"].get("preset_id") == preset and t["content"].get("family") == content.get("family")
-            ),
-            None,
-        )
-        if template is not None:
-            return _CATEGORY.get(template["category"], "effects")
-    return "effects"
-
-
 def decode(
     model: Model, content: Mapping[str, Any], catalogue: Mapping[str, Any], *, scene: bool = False
 ) -> bodies.Body:
