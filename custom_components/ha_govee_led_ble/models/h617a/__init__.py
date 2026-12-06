@@ -5,7 +5,8 @@ from dataclasses import replace
 from ...protocol.converters import KelvinTable
 from ...protocol.writers.effect_bodies import SceneGeometry
 from ..vocab import (
-    ACK,
+    MUSIC_PALETTE,
+    STANDARD_MUSIC_MODES,
     Cap,
     Case,
     Model,
@@ -19,13 +20,14 @@ from ..vocab import (
     When,
 )
 
-_FULL_LAYER_OPTIONS = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=15, full_layer_options=True))
+_IC_COUNT = 15
+_FULL_LAYER_OPTIONS = Scenes(
+    "h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=True)
+)
 _OLDER_LAYER_OPTIONS = replace(
-    _FULL_LAYER_OPTIONS, geometry=SceneGeometry(physical_ic_count=15, full_layer_options=False)
+    _FULL_LAYER_OPTIONS, geometry=SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=False)
 )
 _FORMAT_0 = replace(_OLDER_LAYER_OPTIONS, scene_formats=frozenset({0}))
-
-_PALETTE = "07ff0000ff7f00ffff0000ff000000ff00ffff8b00ff"
 
 MODEL = Model(
     sku="H617A",
@@ -36,21 +38,7 @@ MODEL = Model(
             *(Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP),
         }
     ),
-    confirm={
-        Cap.POWER: Read.POWER,
-        Cap.BRIGHTNESS: Read.BRIGHTNESS,
-        # Whole-strip colour trusts the ACK: five page reads cost a second per change; the poll re-reads them.
-        Cap.RGB: ACK,
-        Cap.COLOUR_TEMP: ACK,
-        Cap.SEGMENT_RGB: Read.SEGMENTS,
-        Cap.SEGMENT_BRIGHTNESS: Read.SEGMENTS,
-        Cap.SEGMENT_COLOUR_TEMP: Read.SEGMENTS,
-        Cap.SCENE: Read.COLOUR_MODE,
-        Cap.MUSIC: Read.COLOUR_MODE,
-        Cap.DIY: Read.COLOUR_MODE,
-        Cap.LAYERED: Read.COLOUR_MODE,
-    },
-    commands=StandardCommands(segments=15, kelvin=KelvinTable(2000, 9000)),
+    commands=StandardCommands(segments=_IC_COUNT, kelvin=KelvinTable(2000, 9000)),
     # Segment writes do not publish the pages unasked. During scenes and music the pages report the static colours.
     status=StandardStatus(
         reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
@@ -59,22 +47,19 @@ MODEL = Model(
     ),
     music=Music(
         modes=(
-            MusicMode("energetic", 0x05),
-            MusicMode("rhythm", 0x03),
-            MusicMode("spectrum", 0x04),
-            MusicMode("rolling", 0x06),
+            *STANDARD_MUSIC_MODES,
             MusicMode(
                 "separation", 0x32, bytes.fromhex("3205ff7f00ff0000ffff000000ff00ff0001015e0000000000000000000000")
             ),
             MusicMode(
                 "hopping",
                 0x33,
-                bytes.fromhex(f"33{_PALETTE}ff000032620103020600000000000000000000000000000000"),
+                bytes.fromhex(f"33{MUSIC_PALETTE}ff000032620103020600000000000000000000000000000000"),
             ),
-            MusicMode("piano_keys", 0x34, bytes.fromhex(f"34{_PALETTE}000f0a0407000000")),
-            MusicMode("fountain", 0x35, bytes.fromhex(f"35{_PALETTE}0001055000000000")),
-            MusicMode("day_and_night", 0x37, bytes.fromhex(f"37{_PALETTE}010a000000000000")),
-            MusicMode("bloom", 0x30, bytes.fromhex(f"30{_PALETTE}0a50000000000000")),
+            MusicMode("piano_keys", 0x34, bytes.fromhex(f"34{MUSIC_PALETTE}000f0a0407000000")),
+            MusicMode("fountain", 0x35, bytes.fromhex(f"35{MUSIC_PALETTE}0001055000000000")),
+            MusicMode("day_and_night", 0x37, bytes.fromhex(f"37{MUSIC_PALETTE}010a000000000000")),
+            MusicMode("bloom", 0x30, bytes.fromhex(f"30{MUSIC_PALETTE}0a50000000000000")),
             MusicMode("shiny", 0x31, bytes.fromhex("3105ff0000ff7f00ffff0000ff000000ff05640a0000000000000000000000")),
         )
     ),

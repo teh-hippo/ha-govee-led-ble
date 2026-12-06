@@ -5,12 +5,11 @@ from dataclasses import replace
 from ...protocol.converters import BrightnessRegister, KelvinTable
 from ..catalogue import SceneType
 from ..vocab import (
-    ACK,
     IDENTITY_READS,
+    STANDARD_MUSIC_MODES,
     BlankScreenPolicy,
     Cap,
     Case,
-    Evidence,
     Model,
     Music,
     MusicMode,
@@ -43,12 +42,7 @@ _EARLY_COMMANDS = StandardCommands(
     language="early",
 )
 _STANDARD_MUSIC = Music(
-    modes=(
-        MusicMode("energetic", 0x05),
-        MusicMode("rhythm", 0x03),
-        MusicMode("spectrum", 0x04),
-        MusicMode("rolling", 0x06),
-    ),
+    modes=STANDARD_MUSIC_MODES,
     sensitivity_max=100,
     sensitivity_default=99,
 )
@@ -155,26 +149,10 @@ _POWER_ONLY = {
     "studio_categories": frozenset(),
 }
 
-_CONFIRM: dict[Cap, Evidence] = {
-    Cap.POWER: Read.POWER,
-    Cap.BRIGHTNESS: Read.BRIGHTNESS,
-    # Whole-strip colour trusts the ACK: page reads cost a second per change; the poll re-reads them.
-    Cap.RGB: ACK,
-    Cap.COLOUR_TEMP: ACK,
-    Cap.SEGMENT_RGB: Read.SEGMENTS,
-    Cap.SEGMENT_BRIGHTNESS: Read.SEGMENTS,
-    Cap.SCENE: Read.COLOUR_MODE,
-    Cap.MUSIC: Read.COLOUR_MODE,
-    Cap.DIY: Read.COLOUR_MODE,
-    Cap.LAYERED: Read.COLOUR_MODE,
-    Cap.VIDEO: Read.COLOUR_MODE,
-}
-
 MODEL = Model(
     sku="H6199",
     protocol_ids=_KNOWN,
     caps=_STANDARD_CAPS,
-    confirm=_CONFIRM,
     commands=_STANDARD_COMMANDS,
     status=_FOUR_PER_PAGE,
     video=_VIDEO,

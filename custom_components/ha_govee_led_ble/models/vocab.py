@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from itertools import product
+from types import MappingProxyType
 from typing import Any, Literal
 
 from ..protocol.converters import KelvinTable, brightness_percent, segment_mask_lsb
@@ -108,6 +109,25 @@ VIDEO_SETTING_READS = {
 ACK: Literal["ack"] = "ack"
 # What confirms a capability: an acknowledged write (write-only capabilities), or a fresh reply to a read.
 type Evidence = Literal["ack"] | Read
+
+# How a standard lamp confirms each capability; a model names only where it differs.
+STANDARD_CONFIRM: Mapping[Cap, Evidence] = MappingProxyType(
+    {
+        Cap.POWER: Read.POWER,
+        Cap.BRIGHTNESS: Read.BRIGHTNESS,
+        # Whole-strip colour trusts the ACK: page reads cost a second per change; the poll re-reads them.
+        Cap.RGB: ACK,
+        Cap.COLOUR_TEMP: ACK,
+        Cap.SEGMENT_RGB: Read.SEGMENTS,
+        Cap.SEGMENT_BRIGHTNESS: Read.SEGMENTS,
+        Cap.SEGMENT_COLOUR_TEMP: Read.SEGMENTS,
+        Cap.SCENE: Read.COLOUR_MODE,
+        Cap.MUSIC: Read.COLOUR_MODE,
+        Cap.DIY: Read.COLOUR_MODE,
+        Cap.LAYERED: Read.COLOUR_MODE,
+        Cap.VIDEO: Read.COLOUR_MODE,
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -215,6 +235,16 @@ class MusicMode:
     body: bytes | None = None  # the reference's preset companion body, uploaded before the selector
 
 
+# The music modes of the standard language, and the palette the reference's preset bodies carry.
+STANDARD_MUSIC_MODES = (
+    MusicMode("energetic", 0x05),
+    MusicMode("rhythm", 0x03),
+    MusicMode("spectrum", 0x04),
+    MusicMode("rolling", 0x06),
+)
+MUSIC_PALETTE = "07ff0000ff7f00ffff0000ff000000ff00ffff8b00ff"
+
+
 @dataclass(frozen=True)
 class Music:
     modes: tuple[MusicMode, ...]
@@ -317,12 +347,12 @@ class Model:
     sku: str
     protocol_ids: frozenset[ProtocolId]  # every one the reference lists for this model
     caps: frozenset[Cap]
-    confirm: Mapping[Cap, Evidence]
     commands: StandardCommands
     status: StandardStatus
     # Effect Studio categories the model accepts besides scenes and music: effects, multi_layered, advanced.
     studio_categories: frozenset[str]
     rules: tuple[Rule, ...] = ()
+    confirm: Mapping[Cap, Evidence] = STANDARD_CONFIRM
     scenes: Scenes | None = None
     music: Music | None = None
     video: Video | None = None

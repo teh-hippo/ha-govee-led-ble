@@ -97,7 +97,7 @@ def _settings(model: Model) -> list[str]:
     errors += [
         f"{cap} is confirmed by {read}, which is not in status.reads"
         for cap, read in model.confirm.items()
-        if read != ACK and read not in model.status.reads
+        if cap in every_cap and read != ACK and read not in model.status.reads
     ]
     # An acknowledgement or a colour-mode echo does not show what each segment renders.
     if model.confirm.get(Cap.SEGMENT_COLOUR_TEMP, Read.SEGMENTS) != Read.SEGMENTS:

@@ -74,8 +74,10 @@ reason, stop and report it.
   of flag) never come over. Name things for what they are: "scene format 1", "full scene layer options".
 - **Capabilities are granted by evidence only.** List them explicitly; a cap master lacked needs evidence, and a cap
   some identities lack is removed by a rule, not left on.
-- **Every capability has confirmation evidence.** Prefer a read the lamp answers; `ACK` only for write-only values or
-  where a read costs too much (say why in one comment). Segment colour temperature is always confirmed by pages.
+- **Every capability has confirmation evidence.** `STANDARD_CONFIRM` gives the usual evidence; pass `confirm` only
+  where the lamp differs. Prefer a read the lamp answers; `ACK` only for write-only values or where a read costs too
+  much (say why in one comment). Segment colour temperature is always confirmed by pages.
+- **Shared parts come from `vocab`:** `STANDARD_MUSIC_MODES`, `MUSIC_PALETTE`, `STANDARD_CONFIRM`. Never copy them.
 - **A setting a rule gives** stays at its default on the model (or, if required, one of the rule's own outcomes) and
   is given by one rule only. Rules may not change status reads, retained palette or pacing.
 - **Rules use only what matters.** If firmware does not matter for a feature, no rule mentions it. A rule's
@@ -97,7 +99,7 @@ firmware 1.06.10 and 1.05.00 on hardware 1.00.05: one identity on each side of t
 |---|---|
 | `protocol_ids={(10, 1)}` | Its one supported protocol ID (architecture §3.1). The baseline recorded none, so no rule uses it. |
 | Caps: power, brightness, RGB, Kelvin, segment RGB, brightness and Kelvin, scene, music, DIY, layered | Each is a master feature with baseline bytes behind it; nothing is added. |
-| `confirm`: RGB and Kelvin by `ACK`, the rest by a read | Whole-strip colour would need five page reads, a second per change; the poll re-reads them. Segment values are confirmed by pages, modes by the colour mode reply. |
+| `confirm` left at `STANDARD_CONFIRM`: RGB and Kelvin by `ACK`, the rest by a read | Whole-strip colour would need five page reads, a second per change; the poll re-reads them. Segment values are confirmed by pages, modes by the colour mode reply. |
 | `StandardCommands(segments=15, kelvin=KelvinTable(2000, 9000))` | 15 segments and the 2000–9000 K range, as the baseline's segment and Kelvin intents show. |
 | `StandardStatus(..., segment_group_size=3, retained_palette=True)` | Five pages of three segments. During scenes and music the pages report the static colours, so they are kept, not trusted as the effect. |
 | `Music` modes with codes and preset bodies | Codes from the `music.*` selectors; each body is the upload the baseline sends before the selector. The shared palette is one named constant. |
