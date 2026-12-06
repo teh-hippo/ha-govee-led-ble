@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from functools import cached_property
 from itertools import product
 from types import MappingProxyType
 from typing import Any, Literal
@@ -454,23 +455,37 @@ class When:
                     raise ValueError(f"a rule names version {version!r}, which does not parse")
 
     def holds(self, seen: Seen) -> bool:
+        """Whether every condition holds; a condition already false decides it, whatever else is unknown."""
+        unknown: IdentityValue | None = None
         if self.protocol_ids is not None:
             if not seen.advertised:
-                raise IdentityUnknownError(IdentityValue.PROTOCOL_ID)
-            if seen.protocol_id not in self.protocol_ids:
+                unknown = IdentityValue.PROTOCOL_ID
+            elif seen.protocol_id not in self.protocol_ids:
                 return False
         for name, value, least, below, one_of in self._bounds(seen):
             if least is None and below is None and one_of is None:
                 continue
             if value is None:
-                raise IdentityUnknownError(name)
+                unknown = unknown or name
+                continue
             if least is not None and value < parse(least):  # type: ignore[operator]
                 return False
             if below is not None and value >= parse(below):  # type: ignore[operator]
                 return False
             if one_of is not None and value not in {parse(version) for version in one_of}:
                 return False
+        if unknown is not None:
+            raise IdentityUnknownError(unknown)
         return True
+
+    def versions(self) -> dict[IdentityValue, set[Version]]:
+        """Each version this alternative compares, with the versions it compares it against."""
+        unseen = Seen(None, None, None, advertised=False)
+        named: dict[IdentityValue, set[Version]] = {}
+        for name, _value, least, below, one_of in self._bounds(unseen):
+            for version in (*filter(None, (least, below)), *(one_of or ())):
+                named.setdefault(name, set()).add(parse(version))  # type: ignore[arg-type]
+        return named
 
 
 @dataclass(frozen=True)
@@ -503,6 +518,9 @@ class Rule:
             if unknown is not None:
                 raise unknown
         return self.otherwise
+
+    def protocol_ids(self) -> frozenset[ProtocolId]:
+        return frozenset().union(*(when.protocol_ids or () for case in self.cases for when in case.when))
 
 
 @dataclass(frozen=True)
@@ -597,12 +615,42 @@ class Resolution:
 
     known: Model  # every decided rule applied; an undecided rule leaves its settings as the model declares them
     pending: tuple[tuple[Rule, IdentityValue], ...]  # each undecided rule, with the value it waits for
+    model: Model  # as declared, before any rule
+    seen: Seen
+    settings: Mapping[str, Any]  # what identity gives before any rule: an unlisted protocol ID is experimental
 
-    @property
+    @cached_property
     def candidates(self) -> list[Model]:
-        """The model under each outcome the undecided rules may still have."""
-        choices = [(*(case.then for case in rule.cases), rule.otherwise) for rule, _waiting in self.pending]
-        return [replace(self.known, **{k: v for then in combo for k, v in then.items()}) for combo in product(*choices)]
+        """The model under each identity the lamp may still turn out to have, once per distinct outcome."""
+        waiting = frozenset().union(*(rule.uses() for rule, _value in self.pending))
+        axes = [_possible(self.model, self.seen, value) for value in IdentityValue if value in waiting]
+        found: list[Model] = []
+        for combo in product(*axes):
+            seen = replace(self.seen, **{k: v for change in combo for k, v in change.items()})
+            model = _resolve(self.model, seen, self.settings).known
+            if model not in found:
+                found.append(model)
+        return found
+
+
+_LOWEST: Version = (0, 0, 0)
+
+
+def _possible(model: Model, seen: Seen, value: IdentityValue) -> list[dict[str, Any]]:
+    """One identity value set to each version, or protocol ID, the rules can tell apart: each version a rule
+    names, the next one up, and the lowest; each protocol ID a rule or the model names, and none."""
+    if value is IdentityValue.PROTOCOL_ID:
+        if seen.advertised:
+            return [{}]
+        ids = model.protocol_ids.union(*(rule.protocol_ids() for rule in model.rules))
+        return [{"advertised": True, "protocol_id": protocol_id} for protocol_id in (None, *sorted(ids))]
+    if getattr(seen, value) is not None:
+        return [{}]
+    named = set().union(
+        *(when.versions().get(value, set()) for rule in model.rules for case in rule.cases for when in case.when)
+    )
+    points = {_LOWEST, *named, *((major, minor, patch + 1) for major, minor, patch in named)}
+    return [{value.value: point} for point in sorted(points)]
 
 
 def resolve(
@@ -622,14 +670,18 @@ def resolve(
     unlisted = protocol_id is not None and protocol_id not in model.protocol_ids
     protocol = max(model.protocol_ids) if unlisted else protocol_id
     seen = Seen(parse(firmware), parse(hardware), protocol, advertised, parse(wifi_firmware), parse(wifi_hardware))
-    settings: dict[str, Any] = {"experimental": True} if unlisted else {}
+    return _resolve(model, seen, {"experimental": True} if unlisted else {})
+
+
+def _resolve(model: Model, seen: Seen, base: Mapping[str, Any]) -> Resolution:
+    settings = dict(base)
     pending: list[tuple[Rule, IdentityValue]] = []
     for rule in model.rules:
         try:
             settings.update(rule.outcome(seen))
         except IdentityUnknownError as error:
             pending.append((rule, error.value))
-    return Resolution(replace(model, **settings), tuple(pending))
+    return Resolution(replace(model, **settings), tuple(pending), model, seen, base)
 
 
 def setup_needs(model: Model) -> frozenset[IdentityValue]:

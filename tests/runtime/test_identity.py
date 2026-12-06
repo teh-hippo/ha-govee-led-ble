@@ -6,6 +6,7 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.h618a import MODEL as H618A
+from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     Cap,
@@ -67,7 +68,7 @@ def test_setup_waits_only_for_what_the_model_says_it_needs() -> None:
 
     assert identity.missing == []
     assert identity.current.scenes == BY_PROTOCOL.scenes  # the undecided rule leaves its setting as declared
-    assert [model.scenes for model in identity.resolution.candidates] == [ON_LISTED, OTHERWISE]
+    assert [model.scenes for model in identity.resolution.candidates] == [OTHERWISE, ON_LISTED]  # none, then 10/1
 
 
 @pytest.mark.parametrize(
@@ -134,3 +135,31 @@ def test_a_conflict_is_never_mistaken_for_unknown_identity() -> None:
 )
 def test_segment_brightness_is_confirmed_by_what_the_pages_carry(identity, evidence) -> None:
     assert apply_rules(H618A, *identity).evidence(Cap.SEGMENT_BRIGHTNESS) == evidence
+
+
+STANDARD_LANGUAGE = {0x8803: bytes([0xEC, 0x00, 0x02, 0x01])}  # protocol 2/1
+WIFI = {"wifi_firmware": "1.00.30", "wifi_hardware": "1.03.00"}
+
+
+def test_a_condition_already_false_decides_a_rule_whatever_is_unknown() -> None:
+    identity = Identity(H6199)
+    identity.update({"hardware": "3.04.01", **WIFI})
+    identity.advertisement(STANDARD_LANGUAGE)
+
+    # Hardware 3.04.x takes no scene uploads at any firmware: the language rule is decided without it.
+    assert identity.current.video_sound_effects is False
+    pending = [rule.mirrors for rule, _value in identity.resolution.pending]
+    assert not any(mirrors.startswith("language") for mirrors in pending)
+
+
+def test_only_outcomes_some_identity_can_reach_are_candidates() -> None:
+    identity = Identity(H6199)
+    identity.update({"hardware": "3.02.01", **WIFI})
+    identity.advertisement(STANDARD_LANGUAGE)
+
+    candidates = identity.resolution.candidates
+    assert {model.commands.writers for model in candidates} == {H6199.commands.writers}  # never the early language
+    assert all(Cap.BRIGHTNESS in model.caps for model in candidates)
+    # Firmware decides scene uploads and the group's one brightness together: no identity has the second alone.
+    reach = {(model.video_sound_effects, model.dreamview_same_brightness) for model in candidates}
+    assert reach == {(False, False), (True, False), (True, True)}

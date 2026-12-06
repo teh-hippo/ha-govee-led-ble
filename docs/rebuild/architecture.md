@@ -142,8 +142,10 @@ model declares which values it reads and where from (advertisement, protocol ID 
 handshake, configured value); readiness waits only for those, never for a value the model's lamps cannot deliver.
 
 How it works (built 2026-12-06): `Model.setup_needs` names the values setup waits for (by default every value a rule
-uses). Each rule is decided as soon as what it needs is known; an undecided rule leaves its settings as declared.
-Before an action is sent, it is built under every outcome the undecided rules may still have: if every outcome
+uses). Each rule is decided as soon as what it needs is known, or a condition it needs is already false; an undecided
+rule leaves its settings as declared. Before an action is sent, it is built under every identity the lamp may still
+turn out to have (each version a rule names, the next one up and the lowest; each protocol ID, and none), so rules that
+read the same value move together and no outcome is counted that no lamp could reach: if every outcome
 builds the same frames, it is sent; if not, it is refused, naming the value it waits for (`identity_not_ready`), and
 everything else keeps working. When the value arrives, the entry reloads like any identity change. Rules may vary
 status reads; identity reads and the retained palette stay fixed, since they are used before any rule applies.
