@@ -603,8 +603,10 @@ class Model:
 
     @property
     def restorable(self) -> bool:
-        """Whether leaving an effect can put the lamp back: it needs a static colour write to leave the effect with."""
-        return bool(self.caps & {Cap.RGB, Cap.SEGMENT_RGB, Cap.COLOUR_TEMP})
+        """Whether leaving an effect can put the lamp back: a static colour write to leave the effect with, and a read
+        of the colour it would put back (the section pages, or the combined reply)."""
+        reads_colour = bool(self.reads & {Read.SEGMENTS, Read.BULK_STATUS})
+        return reads_colour and bool(self.caps & {Cap.RGB, Cap.SEGMENT_RGB, Cap.COLOUR_TEMP})
 
     @property
     def transfers(self) -> frozenset[Transfer]:

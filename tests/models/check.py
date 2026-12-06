@@ -118,8 +118,8 @@ def _settings(model: Model) -> list[str]:
         for cap, read in model.confirm.items()
         if cap in given and read != ACK and read not in model.reads
     ]
-    # An acknowledgement or a colour-mode echo does not show what each segment renders.
-    if model.confirm.get(Cap.SEGMENT_COLOUR_TEMP, Read.SEGMENTS) != Read.SEGMENTS:
+    # An acknowledgement or a colour-mode echo does not show what each segment renders, where the pages can be read.
+    if Read.SEGMENTS in model.reads and model.confirm.get(Cap.SEGMENT_COLOUR_TEMP, Read.SEGMENTS) != Read.SEGMENTS:
         errors.append("segment colour temperature must be confirmed by segment pages")
 
     cmd = model.commands

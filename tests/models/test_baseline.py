@@ -122,6 +122,10 @@ FULL_LAYER_OPTIONS_AT_HARDWARE_1_00_02 = (
     "product type, as it does for the H617A and H617F; the rebuild follows the reference (decided 2026-12-07)"
 )
 UNLISTED_PROTOCOL = "master narrows an unlisted protocol ID; the rebuild treats it as the newest listed ID"
+UNREAD_SECTIONS = (
+    "below firmware 1.06.00 / hardware 1.00.03 the reference never reads H617E section pages; the rebuild follows it "
+    "and keeps the section writes (decided 2026-12-07)"
+)
 PRODUCT_TYPE_SETTINGS = (
     "master gave the panel/ring switches and power-on behaviour only to the owner-qualified H60A6; the reference "
     "gives them to the product type whatever the identity, and the rebuild follows it (decided 2026-12-07)"
@@ -149,6 +153,9 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H6199", "pact5.1-", "dreamview.", "extra", UNLISTED_DREAMVIEW),
     ("H618A", "pact3-hw3", "query.segments.5", "extra", SEGMENT_PAGE_LIMIT),
     ("H617E", "fw1.06.00-hw1.00.02", "scene.green reign", "differs", FULL_LAYER_OPTIONS_AT_HARDWARE_1_00_02),
+    ("H617E", "fw1.05.99-hw1.00.02", "query.segments.", "refused", UNREAD_SECTIONS),
+    ("H617E", "fw1.06.00-hw1.00.01", "query.segments.", "refused", UNREAD_SECTIONS),
+    ("H617E", "fw1.06.00-hw1.00.02", "query.segments.", "refused", UNREAD_SECTIONS),
     ("H60A6", "fw1.00.41-hw1.04.02", "boolean.panel_enabled.", "extra", PRODUCT_TYPE_SETTINGS),
     ("H60A6", "fw1.00.41-hw1.04.02", "boolean.ring_enabled.", "extra", PRODUCT_TYPE_SETTINGS),
     ("H60A6", "fw1.00.41-hw1.04.02", "power_on_behaviour.query", "extra", PRODUCT_TYPE_SETTINGS),

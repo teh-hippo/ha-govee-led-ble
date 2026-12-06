@@ -51,6 +51,10 @@ Remove an entry when it is fixed; do not mark it done.
   hardware 1.00.03 with firmware 1.06.00 for its product type, as for the H617A and H617F; master gave them from
   hardware 1.00.02, so scenes on that hardware may look slightly different. The baseline record that shows it (scene
   `green reign` at firmware 1.06.00, hardware 1.00.02) is a known failure in `tests/models/test_baseline.py`.
+- **Older H617E section colours are never read (decided 2026-12-07).** Below firmware 1.06.00 / hardware 1.00.03 the
+  reference skips the section pages but keeps the section writes; the rebuild does the same, so those lamps show what
+  Home Assistant last sent rather than what they report, trust the acknowledgement for section writes, and Studio's
+  Live runs live only there. No H617E owner has posted versions yet, so it is not known whether such lamps answer.
 - **H617E music presets follow master, which differs from the reference's own defaults at 30 lights:** piano keys
   speed 35 (the reference gives 10 at exactly 30 lights and 35 above), day and night five pieces (the reference
   seven) and separation point 1 with gradient on (the reference point 3, gradient off). The H617A's day and night

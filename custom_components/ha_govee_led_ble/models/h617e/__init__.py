@@ -1,17 +1,23 @@
 """H617E LED Strip."""
 
 from dataclasses import replace
+from types import MappingProxyType
 
 from ...protocol.converters import KelvinTable
 from ...protocol.writers.effect_bodies import SceneGeometry
 from ..vocab import (
+    ACK,
     BLUE,
     GREEN,
     MUSIC_PALETTE,
     ORANGE,
     RED,
+    STANDARD_CONFIRM,
     STANDARD_EFFECTS,
     STANDARD_MUSIC_MODES,
+    STANDARD_POLLED,
+    STATE_READS,
+    VERSION_READS,
     YELLOW,
     Cap,
     Case,
@@ -19,6 +25,7 @@ from ..vocab import (
     Music,
     MusicMode,
     MusicPreset,
+    Read,
     Rule,
     Scenes,
     StandardCommands,
@@ -45,6 +52,18 @@ _COMMANDS = StandardCommands(segments=_SEGMENTS, kelvin=_KELVIN)
 _STATUS = StandardStatus(
     segment_group_size=3,
     retained_palette=True,
+)
+# Older identities: the reference never reads the section pages, so neither setup, the poll nor a write relies on them.
+_STATUS_UNREAD_SECTIONS = replace(
+    _STATUS,
+    connect=(*VERSION_READS, *STATE_READS),
+    polled=tuple(step for step in STANDARD_POLLED if step.read is not Read.SEGMENTS),
+)
+_CONFIRM_UNREAD_SECTIONS = MappingProxyType(
+    {
+        **STANDARD_CONFIRM,
+        **dict.fromkeys((Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP), ACK),
+    }
 )
 
 _MUSIC = Music(
@@ -125,6 +144,12 @@ MODEL = Model(
                 Case((When("1.06.00", "1.00.02"),), {"scenes": _SCENES_OLDER_LAYER_OPTIONS}),
             ),
             otherwise={"scenes": _SCENES_FORMAT_0},
+        ),
+        Rule(
+            "section reads: firmware at least 1.06.00 and hardware at least 1.00.03, the reference's section "
+            "brightness check, which gates only reading the section pages; below it the section writes stay",
+            cases=(Case((When("1.06.00", "1.00.03"),), {"status": _STATUS, "confirm": STANDARD_CONFIRM}),),
+            otherwise={"status": _STATUS_UNREAD_SECTIONS, "confirm": _CONFIRM_UNREAD_SECTIONS},
         ),
     ),
 )
