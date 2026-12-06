@@ -318,7 +318,17 @@ def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
     for key, value in baseline.items():
         if isinstance(key, tuple):
             (colours if key[0] == "colour" else levels)[value].append(key[1])
-    out: list[Intent] = [
+    out: list[Intent] = []
+    if Cap.SEGMENT_COLOUR_TEMP not in m.caps and any(isinstance(value, int) for value in colours):
+        if len(colours) == 1:  # one Kelvin across the lamp goes back as whole-lamp Kelvin
+            out.append(ColourTemp(next(iter(colours))))  # type: ignore[arg-type]
+            colours = {}
+        else:  # mixed: sections without their own Kelvin take its colour
+            mixed: dict[object, list[int]] = defaultdict(list)
+            for value, segments in colours.items():
+                mixed[m.commands.kelvin(value)[1] if isinstance(value, int) else value] += segments
+            colours = mixed
+    out += [
         SegmentColourTemp(tuple(segments), value)
         if isinstance(value, int)
         else SegmentColour(((tuple(segments), value),))  # type: ignore[arg-type]

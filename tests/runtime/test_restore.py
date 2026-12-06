@@ -3,7 +3,13 @@
 from custom_components.ha_govee_led_ble.models.h60a6 import MODEL as H60A6
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
 from custom_components.ha_govee_led_ble.models.vocab import Model, resolve
-from custom_components.ha_govee_led_ble.runtime.intents import Colour, SegmentBrightness, SegmentColour, restore
+from custom_components.ha_govee_led_ble.runtime.intents import (
+    Colour,
+    ColourTemp,
+    SegmentBrightness,
+    SegmentColour,
+    restore,
+)
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 
 RED = (255, 0, 0)
@@ -33,3 +39,22 @@ def test_sections_without_section_brightness_restore_colours_only() -> None:
         intents = restore(model, state.baseline)
         assert intents and all(isinstance(i, SegmentColour) for i in intents)
         assert not any(isinstance(i, SegmentBrightness) for i in intents)
+
+
+def test_one_kelvin_goes_back_as_whole_lamp_kelvin_where_sections_take_no_kelvin() -> None:
+    model = resolve(H60A6, "1.00.41", "1.04.03", (1, 2))
+    state = _state(model)
+    state.observe({("colour", n): RED for n in range(1, model.commands.segments + 1)})
+    state.delivered({("colour", n): 4000 for n in range(1, model.commands.segments + 1)})
+    baseline = state.baseline
+    assert baseline is not None
+    assert restore(model, baseline) == [ColourTemp(4000)]
+
+
+def test_a_whole_lamp_kelvin_report_stays_kelvin() -> None:
+    model = resolve(H60A6, "1.00.41", "1.04.03", (1, 1))
+    state = _state(model)
+    state.observe({("colour", 1): 4000})
+    baseline = state.baseline
+    assert baseline is not None
+    assert restore(model, baseline) == [ColourTemp(4000)]

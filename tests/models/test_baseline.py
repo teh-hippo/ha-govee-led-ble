@@ -22,6 +22,7 @@ from typing import Any
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.models.catalogue import studio
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
@@ -332,7 +333,11 @@ def intent(model: Model, name: str, args: dict[str, Any]) -> Intent:
         case "dreamview", _:
             return DREAMVIEW_INTENTS[args["setting"]](args)
         case "effect", _:
-            compiled = compile_content(model, _templates(model.sku.upper())[args["template"]], diy_code=args["slot"])
+            template = _templates(model.sku.upper())[args["template"]]
+            try:
+                compiled = compile_content(model, template, diy_code=args["slot"])
+            except EffectError:  # a fixed-route effect refuses the recorded fallback destination; master took none
+                compiled = compile_content(model, template)
             intent_ = compiled.intent
             return replace(intent_, brightness=BUILDER_BRIGHTNESS) if isinstance(intent_, VideoIntent) else intent_
         case "video", "mode":

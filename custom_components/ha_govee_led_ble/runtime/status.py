@@ -242,7 +242,7 @@ def _bulk_reply(model: Model, payload: Any) -> Reply:
             fields["mode"] = _mode(body)
             if getattr(body.mode, "name", None) == "whole_static" and model.commands.segments == 1:
                 colour = body.mode_body
-                fields["colour", 1] = model.commands.kelvin(colour.kelvin)[1] if colour.kelvin else _rgb(colour.rgb)
+                fields["colour", 1] = int(colour.kelvin) if colour.kelvin else _rgb(colour.rgb)  # Kelvin stays Kelvin
         elif name == "segments" and Read.SEGMENTS in model.reads:
             for n, record_ in enumerate(body.segments, _first(model, body.group)):
                 fields["level", n], fields["colour", n] = record_.brightness, _rgb(record_.colour)

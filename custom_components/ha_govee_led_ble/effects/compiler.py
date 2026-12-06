@@ -300,6 +300,9 @@ def _native(model: Model, content: Mapping[str, Any], data: Mapping[str, Any], d
     if not isinstance(code, int) or isinstance(code, bool) or not 0 <= code <= _DIY_CODE_MAX:
         raise EffectError("native DIY code is outside its range")
     scene = template is not None
+    if not scene and (route := model.effects.get(intents.effect_kind(intents.NativeEffect(body, code)))) is not None:
+        if route.code is not None and diy_code not in (None, route.code):
+            raise EffectError(f"{model.sku} runs saved native effects only from code {route.code}")
     speeds: tuple[int, ...] = ()
     if not scene and content.get("speed_index") is not None:
         raise EffectError("a native speed index needs a catalogue scene")

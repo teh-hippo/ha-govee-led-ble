@@ -72,7 +72,7 @@ class DeviceState:
             item.requested, item.confirmed = None, True
 
     def matches(self, key: FieldKey, requested: object, observed: object) -> bool:
-        if isinstance(key, tuple) and key[0] == "colour" and isinstance(requested, int):
+        if isinstance(key, tuple) and key[0] == "colour" and isinstance(requested, int) and not isinstance(observed, int):
             return self.kelvin(requested)[1] == observed  # a Kelvin request renders as its companion colour
         return requested == observed
 

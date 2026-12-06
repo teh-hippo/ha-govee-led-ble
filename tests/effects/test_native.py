@@ -77,7 +77,9 @@ def _registered():
 @pytest.mark.parametrize(("content", "transfer"), [(DIY, 0xA3), (PAINT, 0xA4)])
 def test_saved_native_content_builds_named_bodies_on_its_family_route(content, transfer) -> None:
     given = deepcopy(content)
-    compiled = compiler.compile_content(NATIVE, content, diy_code=42)
+    with pytest.raises(EffectError, match="only from code 254"):
+        compiler.compile_content(NATIVE, content, diy_code=42)
+    compiled = compiler.compile_content(NATIVE, content)
     sent = frames(NATIVE, compiled.intent)
     assert compiled.signature == "diy:254"
     assert {f[0] for f in sent[:-1]} == {transfer}
