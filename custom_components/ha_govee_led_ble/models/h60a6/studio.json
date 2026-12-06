@@ -1,0 +1,1377 @@
+{
+ "catalogue": {
+  "advanced_create": false,
+  "apply": {
+   "multi": "supported",
+   "painted": "supported",
+   "palette_diy": "unsupported",
+   "single": "supported",
+   "workshop": "unsupported"
+  },
+  "effects": [],
+  "limits": {
+   "brightness_max": 100,
+   "brightness_min": 0,
+   "multi_max": 4,
+   "music_sensitivity_max": 99,
+   "music_sensitivity_min": 0,
+   "palette_max": 8,
+   "palette_min": 1,
+   "speed_max": 100,
+   "speed_min": 0
+  },
+  "music_modes": [],
+  "music_settings": {},
+  "native_actions": [
+   {
+    "id": "1",
+    "label": "Native action 1"
+   },
+   {
+    "id": "2",
+    "label": "Native action 2"
+   },
+   {
+    "id": "3",
+    "label": "Native action 3"
+   },
+   {
+    "id": "4",
+    "label": "Native action 4"
+   },
+   {
+    "id": "5",
+    "label": "Native action 5"
+   },
+   {
+    "id": "6",
+    "label": "Native action 6"
+   },
+   {
+    "id": "7",
+    "label": "Native action 7"
+   }
+  ],
+  "painted_effects": [],
+  "sku": "H60A6",
+  "supports": {
+   "advanced": "supported",
+   "multi": "supported",
+   "workshop": "unsupported"
+  },
+  "templates": [
+   {
+    "category": "single-layer",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 15,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 0,
+       "kind": 1,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 0,
+       "parameters": "ce003232040000000064640101",
+       "points": [],
+       "speed": 50,
+       "type": "diy"
+      },
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 0,
+       "kind": 1,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 0,
+       "parameters": "9c003232040000000064640101",
+       "points": [],
+       "speed": 50,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 1,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:1",
+    "label": "Native preset 1"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 15,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 1,
+       "kind": 2,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 8,
+       "parameters": "6464010100",
+       "points": [
+        1,
+        61
+       ],
+       "speed": 50,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 2,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:2",
+    "label": "Native preset 2"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 15,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 1,
+       "kind": 2,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 9,
+       "parameters": "6464010100",
+       "points": [
+        1,
+        61
+       ],
+       "speed": 50,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 3,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:3",
+    "label": "Native preset 3"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 15,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 1,
+       "kind": 2,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 10,
+       "parameters": "6464010100",
+       "points": [
+        1,
+        61
+       ],
+       "speed": 50,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 4,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:4",
+    "label": "Native preset 4"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 15,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 0,
+       "kind": 3,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 0,
+       "parameters": "01050664640101",
+       "points": [],
+       "speed": 50,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 5,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:5",
+    "label": "Native preset 5"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 15,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 0,
+       "kind": 3,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 0,
+       "parameters": "01050564640101",
+       "points": [],
+       "speed": 50,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 6,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:6",
+    "label": "Native preset 6"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 15,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 90,
+       "direction": 8,
+       "flag": 0,
+       "kind": 4,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 0,
+       "parameters": "",
+       "points": [],
+       "speed": 50,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 7,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:7",
+    "label": "Native preset 7"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 15,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 90,
+       "direction": 8,
+       "flag": 1,
+       "kind": 4,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 0,
+       "parameters": "",
+       "points": [],
+       "speed": 50,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 8,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:8",
+    "label": "Native preset 8"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 5,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 0,
+       "kind": 5,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 0,
+       "parameters": "0a01",
+       "points": [],
+       "speed": 100,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 9,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:9",
+    "label": "Native preset 9"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 15,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 0,
+       "kind": 5,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 0,
+       "parameters": "0a00",
+       "points": [],
+       "speed": 50,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 10,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:10",
+    "label": "Native preset 10"
+   },
+   {
+    "category": "advanced",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 5,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 0,
+       "kind": 6,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 0,
+       "parameters": "0805030501",
+       "points": [],
+       "speed": 100,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 11,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:11",
+    "label": "Native preset 11"
+   },
+   {
+    "category": "advanced",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 5,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 0,
+       "kind": 6,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 0,
+       "parameters": "0805030500",
+       "points": [],
+       "speed": 100,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 12,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:12",
+    "label": "Native preset 12"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 15,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 0,
+       "kind": 7,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 0,
+       "parameters": "010c",
+       "points": [],
+       "speed": 50,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 13,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:13",
+    "label": "Native preset 13"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 15,
+     "backgrounds": [
+      [
+       0,
+       0,
+       255
+      ]
+     ],
+     "family": 797,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "angle": 0,
+       "direction": 0,
+       "flag": 0,
+       "kind": 8,
+       "opaque": "",
+       "palette": [
+        [
+         255,
+         0,
+         0
+        ],
+        [
+         255,
+         127,
+         0
+        ],
+        [
+         255,
+         255,
+         0
+        ],
+        [
+         0,
+         255,
+         0
+        ],
+        [
+         0,
+         0,
+         255
+        ],
+        [
+         0,
+         255,
+         255
+        ],
+        [
+         139,
+         0,
+         255
+        ]
+       ],
+       "parameter": 1,
+       "parameters": "",
+       "points": [],
+       "speed": 50,
+       "type": "diy"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 14,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:14",
+    "label": "Native preset 14"
+   },
+   {
+    "category": "advanced",
+    "content": {
+     "background": [
+      0,
+      0,
+      0
+     ],
+     "background_brightness": 100,
+     "background_flag": 0,
+     "backgrounds": [],
+     "family": 798,
+     "kind": "native_effect",
+     "layers": [
+      {
+       "action": 1,
+       "brightness": 100,
+       "data_opaque": "",
+       "duration": 0,
+       "groups": [],
+       "opaque": "00000000",
+       "priority": 1,
+       "speed": 50,
+       "trailing": "",
+       "type": "paint"
+      }
+     ],
+     "model": "H60A6",
+     "opaque": "",
+     "preset_id": 15,
+     "show_type": 1,
+     "speed_index": null,
+     "template": null
+    },
+    "id": "template:native:15",
+    "label": "Paint"
+   }
+  ],
+  "video_controls": {
+   "blank_screen": {
+    "duration_default": 30,
+    "duration_max": 65535,
+    "duration_min": 0,
+    "representation": "camera"
+   },
+   "brightness_zones": [],
+   "color_calibration": {
+    "channels": [],
+    "default": [
+     50,
+     50,
+     50
+    ],
+    "maximum": 100,
+    "minimum": 1
+   },
+   "hdmi_box_effect_max": 10,
+   "hdmi_input_count": 0,
+   "hdr_contrast": {
+    "maximum": 4,
+    "minimum": 1
+   },
+   "saturation_min": 0,
+   "softness_max": 100,
+   "softness_min": 1,
+   "video_sensitivity": {
+    "default": 50,
+    "maximum": 100,
+    "minimum": 1
+   },
+   "white_balance": {
+    "default": 17,
+    "maximum": 20,
+    "minimum": 1,
+    "representation": "position"
+   }
+  },
+  "video_modes": [],
+  "video_settings": [],
+  "workflows": [
+   {
+    "application": "studio",
+    "content_kind": "scene_builtin",
+    "id": "native_scenes",
+    "label": "Scenes"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "native_effect",
+    "id": "layered_scenes",
+    "label": "Native scenes"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "native_effect",
+    "id": "single",
+    "label": "Native DIY"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "native_effect",
+    "id": "multi",
+    "label": "Native layers"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "native_effect",
+    "id": "painted",
+    "label": "Paint"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "native_effect",
+    "id": "advanced",
+    "label": "Native meteor"
+   }
+  ],
+  "workshop_templates": []
+ },
+ "custom_effects": {
+  "advanced": "supported",
+  "multi": "supported",
+  "painted": "supported",
+  "palette_diy": "unsupported",
+  "single": "supported",
+  "workshop": "unsupported"
+ },
+ "diy_selectors": {},
+ "physical_ic_capacity": null,
+ "physical_ic_count": 133,
+ "profiles": {
+  "music": "unsupported",
+  "video": "unsupported"
+ },
+ "readback": "diy_code_only",
+ "static_composition": false
+}

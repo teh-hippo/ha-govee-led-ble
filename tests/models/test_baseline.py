@@ -29,6 +29,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Model,
     Read,
     VideoSetting,
+    every_part,
     required,
     resolve,
 )
@@ -45,6 +46,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     EdgeBrightness,
     Intent,
     MusicIntent,
+    PartPower,
     Power,
     Query,
     Scene,
@@ -79,10 +81,8 @@ UNGRADED = {
     "boolean.": "the rebuild has no boolean controls",
     "geometry.": "the rebuild has no installed geometry: a model's segment count and IC count are fixed",
     "installation.": "the rebuild has no installation commands",
-    "power_on_behaviour.": "the rebuild has no power-on behaviour",
     "low_blue_light.": "the rebuild has no low blue light",
     "query.pact": "the rebuild takes the protocol ID from advertisements only",
-    "query.bulk_status": "the rebuild has no bulk status query",
     "dreamview.query.": "the rebuild's DreamView reads are not mapped",
     "dreamview.member_": "the rebuild numbers DreamView members from the lamp itself, master from its first member",
     "dreamview.video_settings": "the rebuild names DreamView sample areas and contents, master numbers them",
@@ -117,7 +117,80 @@ FULL_LAYER_OPTIONS_AT_HARDWARE_1_00_02 = (
     "master gave an H617E full scene layer options from hardware 1.00.02, but the reference needs 1.00.03 for its "
     "product type, as it does for the H617A and H617F; the rebuild follows the reference (decided 2026-12-07)"
 )
+UNLISTED_PROTOCOL = "master narrows an unlisted protocol ID; the rebuild treats it as the newest listed ID"
 KNOWN_FAILURES: tuple[tuple[str, str, str, str], ...] = (
+    (
+        "H60A6",
+        "pact2.1-fw",
+        "boolean.",
+        UNLISTED_PROTOCOL,
+    ),
+    (
+        "H60A6",
+        "pact2.1-fw",
+        "color_temp.",
+        UNLISTED_PROTOCOL,
+    ),
+    (
+        "H60A6",
+        "pact2.1-fw",
+        "power_on_behaviour.query",
+        UNLISTED_PROTOCOL,
+    ),
+    (
+        "H60A6",
+        "pact2.1-fw",
+        "query.bulk_status",
+        UNLISTED_PROTOCOL,
+    ),
+    (
+        "H60A6",
+        "pact2.1-fw",
+        "query.colour_mode",
+        UNLISTED_PROTOCOL,
+    ),
+    (
+        "H60A6",
+        "pact2.1-fw",
+        "query.segments.",
+        UNLISTED_PROTOCOL,
+    ),
+    (
+        "H60A6",
+        "pact2.1-fw",
+        "rgb.",
+        UNLISTED_PROTOCOL,
+    ),
+    (
+        "H60A6",
+        "pact2.1-fw",
+        "segment.color.all",
+        UNLISTED_PROTOCOL,
+    ),
+    (
+        "H60A6",
+        "pact2.1-fw",
+        "segment.color.first",
+        UNLISTED_PROTOCOL,
+    ),
+    (
+        "H60A6",
+        "pact2.1-fw",
+        "segment.color.half",
+        UNLISTED_PROTOCOL,
+    ),
+    (
+        "H60A6",
+        "pact2.1-fw",
+        "segment.color.two_groups",
+        UNLISTED_PROTOCOL,
+    ),
+    (
+        "H60A6",
+        "pact2.1-fw",
+        "segment.color_temp.",
+        UNLISTED_PROTOCOL,
+    ),
     ("H6199", "pact1-telink-fw1.6.1", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
     ("H6199", "pact1.1-fw1.07.02-hw3.02.01", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
     ("H6199", "pact1.1-fw1.10.04-hw3.03.99", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
@@ -143,6 +216,9 @@ def _templates(sku: str) -> dict[str, Any]:
 
 
 def _ungraded(name: str) -> str | None:
+    part_prefixes = {f"boolean.{part.key}_enabled." for model in MODELS.values() for part in every_part(model).values()}
+    if name.startswith(tuple(part_prefixes)):
+        return None
     return next((reason for prefix, reason in UNGRADED.items() if name.startswith(prefix)), None)
 
 
@@ -227,6 +303,12 @@ def intent(model: Model, name: str, args: dict[str, Any]) -> Intent:
     family, _, rest = name.partition(".")
     kind = rest.split(".")[0]
     match family, kind:
+        case "boolean", _:
+            if rest.endswith(".query"):
+                return Query(Read.PARTS)
+            return PartPower(args["control"].removesuffix("_enabled"), args["on"])
+        case "power_on_behaviour", "query":
+            return Query(Read.POWER_ON_BEHAVIOUR)
         case "power", _:
             return Power(args["on"])
         case "brightness", _:
@@ -395,6 +477,12 @@ def _video_template(model: Model, name: str, record: dict[str, Any]) -> list[str
 
 # Identities the rules cannot resolve on purpose: master decides them without a value the rebuild waits for.
 NOT_READY_PINNED = {
+    ("H60A6", "pact1.1"): "setup requires firmware and hardware; this recorded identity supplies neither",
+    ("H60A6", "pact1.2"): "setup requires firmware and hardware; this recorded identity supplies neither",
+    ("H60A6", "pact1.3"): "setup requires firmware and hardware; this recorded identity supplies neither",
+    ("H60A6", "pact1.4"): "setup requires firmware and hardware; this recorded identity supplies neither",
+    ("H60A6", "pact2.1"): "setup requires firmware and hardware; this recorded identity supplies neither",
+    ("H60A6", "unidentified"): "setup requires firmware and hardware; this recorded identity supplies neither",
     ("H617A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
     ("H617E", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
     ("H618A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",

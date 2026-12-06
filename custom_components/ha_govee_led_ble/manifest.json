@@ -100,6 +100,30 @@
         },
         {
             "local_name": "H6199_*"
+        },
+        {
+            "local_name": "ihoment_H60A6*"
+        },
+        {
+            "local_name": "Govee_H60A6*"
+        },
+        {
+            "local_name": "Minger_H60A6*"
+        },
+        {
+            "local_name": "GBK_H60A6*"
+        },
+        {
+            "local_name": "GVH_H60A6*"
+        },
+        {
+            "local_name": "GVH60A6*"
+        },
+        {
+            "local_name": "GV60A6*"
+        },
+        {
+            "local_name": "H60A6_*"
         }
     ],
     "codeowners": [

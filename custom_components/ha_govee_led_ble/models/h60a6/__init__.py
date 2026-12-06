@@ -1,0 +1,119 @@
+"""H60A6: a ceiling panel and ring, with native layer and point-group uploads."""
+
+from dataclasses import replace
+
+from ...protocol.converters import KelvinTable
+from ...protocol.transport import Transfer
+from ...protocol.writers import whole_colour
+from ..vocab import (
+    ACK,
+    STANDARD_CONFIRM,
+    VERSION_READS,
+    Cap,
+    Case,
+    Clock,
+    ConnectRead,
+    EffectKind,
+    EffectRoute,
+    Model,
+    Part,
+    PolledRead,
+    Read,
+    Rule,
+    Scenes,
+    StandardCommands,
+    StandardStatus,
+    Start,
+    When,
+    Writers,
+)
+
+_PROTOCOL_IDS = frozenset({(1, 1), (1, 2), (1, 3)})
+_SEGMENTS = 13
+_LIGHTS = 133
+_RING = tuple(range(1, _SEGMENTS))
+_PARTS = (
+    Part("panel", (_SEGMENTS,), 0, frozenset({Cap.RGB, Cap.COLOUR_TEMP, Cap.BRIGHTNESS})),
+    Part("ring", _RING, 1, frozenset({Cap.RGB, Cap.COLOUR_TEMP})),
+)
+_KELVIN = KelvinTable(2700, 6500)
+_CAPS = frozenset({Cap.POWER, Cap.BRIGHTNESS, Cap.SCENE})
+_COMMANDS = StandardCommands(segments=_SEGMENTS, kelvin=_KELVIN)
+_STATUS = StandardStatus(
+    segment_group_size=4,
+    connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
+    polled=(PolledRead(Read.POWER, Clock.EVERY_POLL), PolledRead(Read.COLOUR_MODE, Clock.STATE)),
+    bulk=True,
+)
+_SCENES = Scenes("h60a6", frozenset({0}))
+_EFFECTS = {
+    EffectKind.NATIVE_DIY: EffectRoute(Transfer.A3, Start.DIY, 254),
+    EffectKind.NATIVE_PAINT: EffectRoute(Transfer.A4, Start.DIY, 254),
+}
+_NATIVE_FAMILIES = {797: EffectKind.NATIVE_DIY, 798: EffectKind.NATIVE_PAINT}
+_CONFIRM = {**STANDARD_CONFIRM, Cap.BRIGHTNESS: ACK}  # no standalone brightness read; bulk replies also carry it
+
+_CAPS_SEGMENTS = _CAPS | {Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_RGB, Cap.SEGMENT_COLOUR_TEMP}
+_STATUS_SEGMENTS = replace(
+    _STATUS,
+    connect=(*_STATUS.connect, ConnectRead(Read.SEGMENTS)),
+    polled=(*_STATUS.polled, PolledRead(Read.SEGMENTS, Clock.SEGMENTS)),
+)
+_PARTS_RGB = tuple(replace(p, caps=p.caps - {Cap.COLOUR_TEMP}) for p in _PARTS)
+_COMMANDS_WHOLE = replace(_COMMANDS, segments=1, writers=Writers(static_colour=whole_colour.static_colour))
+_PARTS_WHOLE = (Part("panel", (), 0, frozenset({Cap.BRIGHTNESS})), Part("ring", (), 1))
+_SEGMENTED = {
+    "caps": _CAPS_SEGMENTS,
+    "commands": _COMMANDS,
+    "status": _STATUS_SEGMENTS,
+    "parts": _PARTS,
+    "power_on_behaviour": True,
+}
+_SEGMENTED_RGB = {**_SEGMENTED, "caps": _CAPS_SEGMENTS - {Cap.SEGMENT_COLOUR_TEMP}, "parts": _PARTS_RGB}
+_WHOLE = {
+    "caps": _CAPS | {Cap.RGB, Cap.COLOUR_TEMP},
+    "commands": _COMMANDS_WHOLE,
+    "status": _STATUS,
+    "parts": _PARTS_WHOLE,
+    "power_on_behaviour": True,
+}
+_NO_COLOUR = {
+    "caps": _CAPS,
+    "commands": _COMMANDS,
+    "status": _STATUS,
+    "parts": (),
+    "power_on_behaviour": False,
+}
+
+MODEL = Model(
+    sku="H60A6",
+    protocol_ids=_PROTOCOL_IDS,
+    caps=_CAPS,
+    commands=_COMMANDS,
+    status=_STATUS,
+    confirm=_CONFIRM,
+    scenes=_SCENES,
+    effects=_EFFECTS,
+    lights=_LIGHTS,
+    native_families=_NATIVE_FAMILIES,
+    rules=(
+        Rule(
+            "Deviation: without a protocol ID only firmware 1.00.41 on hardware 1.04.03 gets sections and settings, "
+            "matching the byte baseline and its owner-qualified identity; "
+            "other identities without an ID have no colour. "
+            "With a protocol ID, 1/1 takes whole-device colour, 1/2 has thirteen RGB sections "
+            "and 1/3 adds masked Kelvin. "
+            "All three have independent panel/ring flags and three-state power-on behaviour",
+            cases=(
+                Case((When(protocol_ids=frozenset({(1, 3)})),), _SEGMENTED),
+                Case((When(protocol_ids=frozenset({(1, 2)})),), _SEGMENTED_RGB),
+                Case((When(protocol_ids=frozenset({(1, 1)})),), _WHOLE),
+                Case(
+                    (When(firmware_one_of=frozenset({"1.00.41"}), hardware_one_of=frozenset({"1.04.03"})),),
+                    _SEGMENTED,
+                ),
+            ),
+            otherwise=_NO_COLOUR,
+        ),
+    ),
+)

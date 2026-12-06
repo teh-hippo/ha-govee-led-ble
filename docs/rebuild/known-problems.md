@@ -31,6 +31,17 @@ Remove an entry when it is fixed; do not mark it done.
 
 ## Models
 
+- **H60A6 without a protocol ID has one qualified colour identity.** Firmware 1.00.41 on hardware 1.04.03 gets
+  thirteen sections, independent panel/ring flags and power-on behaviour, matching master's byte records and the
+  owner-qualified identity. Other version pairs without an ID keep scenes and native effects but no colour or part
+  controls. This exact-pair qualification is a deliberate deviation from the protocol-ID checks, not a version range.
+- **H60A6's recorded unlisted 2/1 identity differs from master.** The rebuild treats it as the newest listed ID, 1/3,
+  as the architecture requires, granting sections and settings that master withheld. The baseline names every
+  affected request as a known disagreement; protocol-ID-only records still wait for firmware and hardware.
+- **H60A6 native uploads have no new hardware qualification.** Their layer fields, A4 framing and acknowledgement
+  are qualified by the message definitions and checked against the byte records. Rendering, timing and negative
+  upload verdicts are covered by a fake lamp only. The migration retains the existing Supported status.
+
 - **The byte baseline keeps its recorded labels** (`tools/rebuild_baseline/baseline.json` "revisions": `legacy`,
   `modern`, `pact…`); `tests/models/test_baseline.py` maps each to an identity from its recorded context.
 - **H618A read-back layouts are unqualified**, except four per page on 3/1 with hardware 3.08.01, which was
