@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 
 from bleak.exc import BleakError
 
+from ..models.versions import parse
 from ..models.vocab import ACK, IDENTITY_READS, Clock, ConnectRead, Evidence, Model, Read, Reread
 from ..protocol.transport import A1_PREFIX, A3_PREFIX
 from . import intents, status
@@ -42,7 +43,7 @@ class Commands:
         self._latest: dict[Hashable, object] = {}
         self._waiters: dict[ReplyKey, asyncio.Future[Ack | Reply | None]] = {}
         self._writes = 0
-        self._misses = 0  # unanswered queries in a row; any reply resets it
+        self._misses = 0  # unanswered queries in a row; any readable reply resets it
         self._recovery: asyncio.Task[None] | None = None
         self._state_due = self._segments_due = 0.0  # monotonic times the slower reads are next due
         self._reread = False  # the lamp reported a power change: read everything at the next poll
@@ -277,7 +278,9 @@ class Commands:
         sends = [(query, frame) for query in queries for frame in intents.frames(self.identity.current, query)]
         fresh: dict[FieldKey, object] = {}
         for query, frame in sends:
-            while (event := (await self._send([frame], self.identity.current.pacing.read))[0]) is None and not once:
+            while (
+                not _answered(event := (await self._send([frame], self.identity.current.pacing.read))[0]) and not once
+            ):
                 self._misses += 1
                 if self._misses > MISSES_BEFORE_DROP:
                     self._misses = 0
@@ -309,7 +312,7 @@ class Commands:
                             event = await waiter
                     except TimeoutError:
                         pass
-                if event is not None:
+                if _answered(event):
                     self._misses = 0
                 _LOGGER.debug(
                     "%s: frame %s answered=%s in %.2fs",
@@ -407,3 +410,10 @@ def _control(intent: Intent) -> Hashable:
         case intents.SetRegister(register):
             return "register", register
     return type(intent).__name__
+
+
+def _answered(event: Ack | Reply | None) -> bool:
+    """A reply, and any version it carries is one that can be read: an unreadable version is no answer."""
+    return event is not None and not (
+        isinstance(event, Reply) and any(parse(v) is None for v in event.identity.values())
+    )

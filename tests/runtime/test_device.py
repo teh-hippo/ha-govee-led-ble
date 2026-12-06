@@ -361,3 +361,15 @@ async def test_recovery_waits_for_the_rest_of_the_call(hass, device, lamp) -> No
 
     sent = [data[:2].hex() for data in lamp.written[before:]]
     assert sent.index("3304") < sent.index("aaa5")  # recovery runs after the call, not between its commands
+
+
+async def test_an_unreadable_version_counts_as_no_answer(device, lamp) -> None:
+    device.link.hold = True
+    lamp.versions[Domain.firmware] = b"1.xx.00"
+    with pytest.raises(TimeoutError, match="firmware"):
+        await device.refresh()
+    assert not device.link.connected  # the link ends, as after too many unanswered queries
+
+    lamp.versions[Domain.firmware] = b"1.05.00"
+    await device.refresh()
+    assert device.identity.missing == []
