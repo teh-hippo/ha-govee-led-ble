@@ -463,3 +463,19 @@ async def test_studio_offers_this_lamp_only_the_uploads_it_takes(hass, setup_ent
     assert device["custom_effects"]["palette_diy"] == "supported"
     kinds = {flow["content_kind"] for flow in device["catalogue"]["workflows"]}
     assert "advanced" not in kinds and "palette_diy" in kinds
+
+
+RHYTHM = {"kind": "music_profile", "model": MODEL.sku, "mode": "rhythm", "sensitivity": 99, "parameters": {}}
+
+
+@_lamps(UPLOADS, EARLY_UPLOADS)
+async def test_a_saved_music_profile_shows_as_running(hass, setup_entry, lamp: Lamp, hass_ws_client) -> None:
+    lamp.power = True
+    await _setup(setup_entry, effect_categories=["reactive"], always_include_custom_effects=True)
+    client = await hass_ws_client(hass)
+    await saved(client, "Beat", RHYTHM)
+
+    record = await apply_custom_effect(hass, ENTITY, effect="beat")
+
+    assert record["phase"] == "confirmed"
+    assert hass.states.get(ENTITY).attributes["effect"] == "Beat"

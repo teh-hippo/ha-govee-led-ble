@@ -24,6 +24,7 @@ from . import GoveeConfigEntry
 from .const import DOMAIN, EFFECT_OFF
 from .coordinator import GoveeCoordinator
 from .effect_names import Entry, normalise, resolve, supported_categories
+from .effects.compiler import music_signature
 from .effects.content import EffectError
 from .entity import GoveeEntity
 from .models.vocab import Cap, Part, Read, every_part
@@ -221,6 +222,13 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
                 return entry.display_label
         return EFFECT_OFF
 
+    def _signatures(self, mode: tuple[str, int | None]) -> set[str]:
+        """How a record names what the lamp reports: music by the name of the mode this lamp reports by that code."""
+        music = self.coordinator.resolved.music
+        if mode[0] == "music" and music is not None:
+            return {music_signature(m.slug) for m in music.modes if m.code == mode[1]}
+        return {f"{mode[0]}:{mode[1]}"}
+
     def _active_saved(self, mode: tuple[str, int | None]) -> str | None:
         """The saved item Studio last applied, while the device still runs it unedited."""
         studio, entry = get_studio(self.hass), self.coordinator.config_entry
@@ -229,7 +237,9 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         device = studio.docs[DEVICE_CACHE].data["devices"].get(entry.entry_id) or {}
         active = device.get("active_effect") or {}
         item_id = active.get("item_id")
-        if active.get("source_kind") != "saved_effect" or active.get("observable_signature") != f"{mode[0]}:{mode[1]}":
+        if active.get("source_kind") != "saved_effect" or active.get("observable_signature") not in self._signatures(
+            mode
+        ):
             return None
         stored = studio.library.document.data["items"].get(item_id) or {}  # read on every state write: no parsing
         applied = active.get("content_hash")

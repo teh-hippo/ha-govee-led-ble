@@ -41,7 +41,15 @@ class Compiled:
 
     @property
     def signature(self) -> str:
+        """What the lamp reports once the effect runs. Music is named by its mode, as earlier records name it: the
+        code that mode reports differs between command languages."""
+        if isinstance(self.intent, intents.MusicIntent):
+            return music_signature(self.intent.mode)
         return f"{self.target_mode}:{self.code}"
+
+
+def music_signature(mode: str) -> str:
+    return f"music:{mode}"
 
 
 def facts(model: Model) -> dict[str, Any]:
