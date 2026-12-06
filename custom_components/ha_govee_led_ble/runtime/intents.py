@@ -24,7 +24,6 @@ from ..protocol.frame import guard
 from ..protocol.writers import (
     camera_controls,
     dreamview,
-    early_commands,
     effect_bodies,
     standard_commands,
     standard_queries,
@@ -346,21 +345,19 @@ def frames(m: Model, intent: Intent) -> list[bytes]:
 def _build(m: Model, intent: Intent) -> list[bytes]:
     cmd = m.commands
     every = tuple(range(1, cmd.segments + 1))
-    if cmd.language == "early" and (early := _build_early(m, intent)) is not None:
-        return early
+    write = cmd.writers
     match intent:
         case Power(on):
             return [standard_commands.power(on)]
         case Brightness(percent):
-            return [standard_commands.brightness(cmd.brightness(percent))]
+            return [write.brightness(cmd.brightness(percent))]
         case Colour(rgb):
-            return [standard_commands.static_colour(rgb, 0, (0, 0, 0), cmd.mask(every, cmd.segments))]
+            return [write.static_colour(rgb, 0, (0, 0, 0), cmd.mask(every, cmd.segments))]
         case ColourTemp(kelvin):
             return [_kelvin(m, every, kelvin)]
         case SegmentColour(groups):
             return [
-                standard_commands.static_colour(rgb, 0, (0, 0, 0), cmd.mask(segments, cmd.segments))
-                for segments, rgb in groups
+                write.static_colour(rgb, 0, (0, 0, 0), cmd.mask(segments, cmd.segments)) for segments, rgb in groups
             ]
         case SegmentBrightness(segments, percent):
             return [standard_commands.static_brightness(cmd.brightness(percent), cmd.mask(segments, cmd.segments))]
@@ -380,7 +377,7 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
         case MusicIntent(mode, sensitivity):
             mode_code, value, preset = _music(m, mode, sensitivity)
             upload = effect_bodies.music_body(mode_code, preset.palette, preset.settings) if preset else []
-            return [standard_commands.power(True), *upload, standard_commands.music_selector(mode_code, value)]
+            return [standard_commands.power(True), *upload, write.music_selector(mode_code, value)]
         case VideoIntent():
             return [_video(m, intent)]
         case WhiteBalance(position):
@@ -418,7 +415,7 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             ]
         case PaletteDiy(pairs, speed, palette, combined, code):
             return [
-                *effect_bodies.palette_diy(pairs, speed, palette, combined=combined),
+                *write.palette_diy(pairs, speed, palette, combined=combined),
                 standard_commands.diy_selector(code),
             ]
         case LayeredEffect(layers, code):
@@ -428,34 +425,10 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
     raise ValueError(f"unknown intent {intent!r}")
 
 
-def _build_early(m: Model, intent: Intent) -> list[bytes] | None:
-    """Frames the early language writes its own way; None where it shares the standard frames."""
-    cmd = m.commands
-    every = tuple(range(1, cmd.segments + 1))
-    match intent:
-        case Brightness(percent):
-            return [early_commands.brightness(cmd.brightness(percent))]
-        case Colour(rgb):
-            return [early_commands.static_colour(rgb, 0, cmd.mask(every, cmd.segments))]
-        case ColourTemp(kelvin):
-            value, preview = cmd.kelvin(kelvin)
-            return [early_commands.static_colour(preview, value, cmd.mask(every, cmd.segments))]
-        case SegmentColour(groups):
-            return [early_commands.static_colour(rgb, 0, cmd.mask(segments, cmd.segments)) for segments, rgb in groups]
-        case MusicIntent(mode, sensitivity):
-            mode_code, value, _preset = _music(m, mode, sensitivity)
-            return [standard_commands.power(True), early_commands.music_selector(mode_code, value)]
-        case PaletteDiy(pairs, speed, palette, combined, code) if not combined:
-            return [*effect_bodies.palette_diy_a1(pairs, speed, palette), standard_commands.diy_selector(code)]
-        case PaletteDiy():
-            raise ValueError(f"{m.sku} takes one palette DIY effect at a time")
-    return None
-
-
 def _kelvin(m: Model, segments: tuple[int, ...], kelvin: int) -> bytes:
     value, preview = m.commands.kelvin(kelvin)
     mask = m.commands.mask(segments, m.commands.segments)
-    return standard_commands.static_colour(KELVIN_DIRECT_RGB, value, preview, mask)
+    return m.commands.writers.static_colour(KELVIN_DIRECT_RGB, value, preview, mask)
 
 
 def _scene(m: Model, key: str) -> list[bytes]:

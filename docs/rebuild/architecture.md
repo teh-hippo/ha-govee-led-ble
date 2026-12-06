@@ -191,7 +191,7 @@ code.
 |---|---|---|
 | H617A | 10/1 | Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. Full scene layer options: firmware ≥ 1.06.00 and hardware ≥ 1.00.03. |
 | H618A | 2/1, 3/1 (spoken the same way) | Segment read-back: the three cases above. Scene format 1 and full scene layer options: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. |
-| H6199 | 1/1, 2/1, 3/1, 4/1 | Command language: 1/1 differs from the rest. Several features each mirror their own reference check (uploaded scenes, sound effects, AI effects), using protocol ID, hardware ranges and firmware. |
+| H6199 | 1/1, 2/1, 3/1, 4/1 | Writers: 1/1 uses its own brightness, colour, music and DIY upload writers. Several features each mirror their own reference check (uploaded scenes, sound effects, AI effects), using protocol ID, hardware ranges and firmware. |
 | Original controllers (H6138, H6139, H6159, H6181, H6182) | none, beside their listed IDs | Bluetooth name prefix, exact firmware and hardware, sometimes the handshake's plaintext marker. |
 
 **Product type** stays a documentation hint about which SKUs may behave alike. It is never a rule input.
@@ -339,7 +339,7 @@ Not tested: Kaitai output itself, HA internals, one test per device, one test pe
    baseline held them for 3 of 48, hashes only for the rest). Then migrate one model per gap the first three left,
    each matched byte for byte: another write dialect (H6125), independent light sources (H60A6), configured strings
    and installed IC count (H705A), RGB without Kelvin (H70C2) and identity from the Bluetooth name or handshake
-   (H6181). The mapping selects its writers directly, replacing the runtime's branch on a command language.
+   (H6181). Each action names its writer in the model (`Writers`); the runtime has no branch on a command language.
 5. **Lock-in:** the decisions in §3–§6 become final; then skills and CONTRIBUTING are updated.
 6. **Bulk migration:** all remaining models in one pass, checked against the byte baseline and the generic consistency test.
 7. **Studio rework.**

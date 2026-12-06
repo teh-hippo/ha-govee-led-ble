@@ -1,13 +1,14 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from itertools import product
 from types import MappingProxyType
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from ..protocol.converters import KelvinTable, Rgb, brightness_percent, segment_mask_lsb
+from ..protocol.writers import effect_bodies, standard_commands
 from ..protocol.writers.effect_bodies import SceneGeometry
 from .catalogue import Scene, SceneType
 from .versions import Version, parse
@@ -146,6 +147,22 @@ class Pacing:
     segment_poll: float = 60.0
 
 
+class PaletteDiyWriter(Protocol):
+    def __call__(
+        self, pairs: Sequence[tuple[int, int]], speed: int, palette: Sequence[Rgb], *, combined: bool
+    ) -> list[bytes]: ...
+
+
+@dataclass(frozen=True)
+class Writers:
+    """The writer each action uses, standard unless named; a rule swaps any of them by version."""
+
+    brightness: Callable[[int], bytes] = standard_commands.brightness
+    static_colour: Callable[[Rgb, int, Rgb, int], bytes] = standard_commands.static_colour
+    music_selector: Callable[[int, int], bytes] = standard_commands.music_selector
+    palette_diy: PaletteDiyWriter = effect_bodies.palette_diy
+
+
 @dataclass(frozen=True)
 class StandardCommands:
     """Command axis: the standard "33" frame and its selectors."""
@@ -155,8 +172,7 @@ class StandardCommands:
     brightness: Callable[[int], int] = brightness_percent  # a percentage to what the frame carries
     brightness_reply: Callable[[int], int] = brightness_percent  # what a reply carries to a percentage
     mask: Callable[[Iterable[int], int], int] = segment_mask_lsb
-    # "early": lamps before the standard language take colour, music and DIY uploads in their own frames.
-    language: Literal["standard", "early"] = "standard"
+    writers: Writers = Writers()
 
 
 @dataclass(frozen=True)

@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from ...protocol.converters import BrightnessRegister, KelvinTable
+from ...protocol.writers import early_commands, effect_bodies
 from ..catalogue import SceneType
 from ..vocab import (
     IDENTITY_READS,
@@ -22,6 +23,7 @@ from ..vocab import (
     VideoMode,
     VideoSetting,
     When,
+    Writers,
 )
 
 _EARLY = frozenset({(1, 1)})  # the early command language
@@ -88,12 +90,18 @@ _SCENES = Scenes("h6199", frozenset({0, 1}))
 
 _CAPS_EARLY = _CAPS - {Cap.SEGMENT_BRIGHTNESS}  # its colour-only pages and frames carry no segment level
 _REGISTER = BrightnessRegister(20, 254)
+_WRITERS_EARLY = Writers(
+    brightness=early_commands.brightness,
+    static_colour=early_commands.static_colour,
+    music_selector=early_commands.music_selector,
+    palette_diy=effect_bodies.palette_diy_a1,
+)
 _COMMANDS_EARLY = StandardCommands(
     segments=_SEGMENTS,
     kelvin=_KELVIN,
     brightness=_REGISTER.to_wire,
     brightness_reply=_REGISTER.from_wire,
-    language="early",
+    writers=_WRITERS_EARLY,
 )
 # Pages a lamp outside the standard language answers: colour only, asked with the colour mode selector it uses.
 _STATUS_COLOUR_ONLY = replace(_STATUS, segment_query="colour_segments", colour_mode_selector=1)

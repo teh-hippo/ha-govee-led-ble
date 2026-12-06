@@ -37,10 +37,10 @@ def brightness(register: int) -> bytes:
     return serialize_frame(root)
 
 
-def static_colour(rgb: Rgb, kelvin: int, mask: int) -> bytes:
-    """`rgb` is the colour shown: for a Kelvin write, the temperature's companion."""
+def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
+    """The standard writer's arguments; this frame carries one colour, the preview for a Kelvin write."""
     root, body = _multi(Early.MultiSub.static_colour, Early.StaticColour)
-    body.rgb = rgb_node(body, rgb)
+    body.rgb = rgb_node(body, preview if kelvin else rgb_direct)
     body.kelvin = kelvin
     body.mask = mask
     body.unknown_tail = bytes(_COLOUR_TAIL)

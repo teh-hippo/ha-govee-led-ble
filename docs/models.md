@@ -2,7 +2,7 @@
 
 What a model is made of, and the evidence each part needs. The [architecture](rebuild/architecture.md) owns the
 design; this page owns the files. Examples: `models/h617a/` (one rule, three outcomes), `models/h618a/` (a labelled
-deviation), `models/h6199/` (protocol-ID rules, video and a second command language).
+deviation), `models/h6199/` (protocol-ID rules, video and its own writers on protocol 1/1).
 
 ## A model's files
 
@@ -32,6 +32,8 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
 - **Confirmation:** `STANDARD_CONFIRM` unless the lamp differs. Prefer a read the lamp answers; `ACK` only for
   write-only values or where a read costs too much (one comment says why). Segment colour temperature is always
   confirmed by segment pages.
+- **Writers:** an action with more than one wire form names its writer in `Writers` (in `_COMMANDS`); standard
+  unless named, and a rule swaps them by version. Never a language switch.
 - **Schema:** every command, query and reply the reference has for the lamp, not only the ones a capability uses.
   Unknown bytes stay opaque (`unknown_*`), with no invented validation. Never edit `protocol/generated/`.
 - **Shared parts come from `vocab`** (`STANDARD_CONFIRM`, `STANDARD_MUSIC_MODES`, `MUSIC_PALETTE`); never copy them.
