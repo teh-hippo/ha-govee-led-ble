@@ -16,6 +16,7 @@ from ..models.vocab import (
     Evidence,
     Model,
     MusicPreset,
+    NativeFamily,
     Part,
     Read,
     Register,
@@ -239,7 +240,8 @@ class LayeredEffect:
 class NativeEffect:
     body: native_bodies.Body
     code: int
-    scene: bool = False
+    family: int
+    scene: bool = False  # the lamp's own scene, started as a scene; else authored content, started as its route says
     speeds: tuple[int, ...] = ()
 
 
@@ -301,11 +303,11 @@ def effect_kind(intent: Intent) -> EffectKind | None:
 def started(m: Model, intent: Intent) -> tuple[str, int] | None:
     """The colour mode and code an uploaded effect's start leaves the lamp reporting."""
     kind = effect_kind(intent)
+    if isinstance(intent, NativeEffect) and intent.scene:
+        return "scene", intent.code
     route = m.effects.get(kind) if kind is not None else None
     if route is None or not isinstance(intent, PaintDiy | PaletteDiy | LayeredEffect | NativeEffect):
         return None
-    if isinstance(intent, NativeEffect) and intent.scene:
-        return "scene", intent.code
     return route.start.value, intent.code if route.code is None else route.code
 
 
@@ -545,12 +547,12 @@ def _scene(m: Model, key: str) -> list[bytes]:
         speed = scene.speed_default
         upload = effect_bodies.layered_scene(param, scene.speed_pages, speed, m.scenes.geometry)
     elif param and scene.scene_type is SceneType.NATIVE:
-        kind = m.native_families.get(scene.native_family) if scene.native_family is not None else None
-        if kind is None or kind not in m.effects:
-            raise ValueError("native scene has no qualified family route")
+        family = m.native_families.get(scene.native_family) if scene.native_family is not None else None
+        if family is None:
+            raise ValueError("native scene has no family route on this identity")
         if scene.native_speeds and scene.speed_default is not None:
             param = native_bodies.layer_speeds(param, scene.native_speeds[scene.speed_default])
-        upload = _native_upload(m.effects[kind], param)
+        upload = _native_upload(family, param)
     elif param and scene.scene_type is SceneType.PALETTE:
         upload = effect_bodies.palette_scene(param)
     elif param:
@@ -643,20 +645,24 @@ def _music(m: Model, slug: str, sensitivity: int | None) -> tuple[int, int, Musi
 
 
 def _native(m: Model, intent: NativeEffect) -> list[bytes]:
-    kind = effect_kind(intent)
-    assert kind is not None
-    route = m.effects[kind]
+    family = m.native_families.get(intent.family)
+    if family is None:
+        raise ValueError(f"{m.sku} with this identity has no native family {intent.family}")
     if intent.scene:
-        route = replace(route, start=Start.SCENE, code=None)
+        route = EffectRoute(family.transfer, Start.SCENE)
+    elif (authored := m.effects.get(family.body)) is not None:
+        route = authored
+    else:
+        raise ValueError(f"{m.sku} with this identity takes no authored content of family {intent.family}")
     body = native_bodies.encode(intent.body)
     if intent.speeds:
         body = native_bodies.layer_speeds(body, intent.speeds)
-    return [*_native_upload(route, body), _start(route, intent.code)]
+    return [*_native_upload(family, body), _start(route, intent.code)]
 
 
-def _native_upload(route: EffectRoute, body: bytes) -> list[bytes]:
-    if route.transfer is Transfer.A3:
-        return fragment_a3(native_bodies.SUBTYPE, body)
-    if route.transfer is Transfer.A4:
-        return fragment_a4(native_bodies.SUBTYPE, body)
+def _native_upload(family: NativeFamily, body: bytes) -> list[bytes]:
+    if family.transfer is Transfer.A3:
+        return fragment_a3(family.subtype, body)
+    if family.transfer is Transfer.A4:
+        return fragment_a4(family.subtype, body)
     raise ValueError("native body has no writer for this transfer")

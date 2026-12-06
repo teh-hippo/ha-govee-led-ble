@@ -18,6 +18,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     EffectKind,
     EffectRoute,
     Model,
+    NativeFamily,
     Part,
     PolledRead,
     Read,
@@ -28,6 +29,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 )
 from custom_components.ha_govee_led_ble.protocol.converters import KelvinTable
 from custom_components.ha_govee_led_ble.protocol.transport import Transfer
+from custom_components.ha_govee_led_ble.protocol.writers import native_bodies
 
 _GENERATED = Path(__file__).parent / "generated"
 _PACKAGE = "custom_components.ha_govee_led_ble.protocol.generated"
@@ -79,5 +81,8 @@ NATIVE = replace(
         EffectKind.NATIVE_PAINT: EffectRoute(Transfer.A4, Start.DIY, 254),
     },
     switches=frozenset(),
-    native_families={1: EffectKind.NATIVE_DIY, 2: EffectKind.NATIVE_PAINT},
+    native_families={
+        1: NativeFamily(EffectKind.NATIVE_DIY, Transfer.A3, native_bodies.SUBTYPE),
+        2: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.A4, native_bodies.SUBTYPE),
+    },
 )

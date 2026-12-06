@@ -294,13 +294,14 @@ def _movement(raw: Mapping[str, Any]) -> Movement:
 
 
 def _native(model: Model, content: Mapping[str, Any], data: Mapping[str, Any], diy_code: int | None) -> Compiled:
-    body = native.decode(model, content, data)
     template = content.get("template")
+    body = native.decode(model, content, data, scene=template is not None)
+    family = int(content["family"])
     code = 0 if diy_code is None else diy_code
     if not isinstance(code, int) or isinstance(code, bool) or not 0 <= code <= _DIY_CODE_MAX:
         raise EffectError("native DIY code is outside its range")
     scene = template is not None
-    kind = None if scene else intents.effect_kind(intents.NativeEffect(body, code))
+    kind = None if scene else intents.effect_kind(intents.NativeEffect(body, code, family))
     route = model.effects.get(kind) if kind is not None else None
     if route is not None and route.code is not None and diy_code not in (None, route.code):
         raise EffectError(f"{model.sku} runs saved native effects only from code {route.code}")
@@ -326,4 +327,6 @@ def _native(model: Model, content: Mapping[str, Any], data: Mapping[str, Any], d
         if content.get("speed_index") is not None:
             index = integer(content, "speed_index", 0, len(found.native_speeds) - 1)
             speeds = found.native_speeds[index]
-    return Compiled(intents.NativeEffect(body, code, scene, speeds), "native_effect", "scene" if scene else "diy", code)
+    return Compiled(
+        intents.NativeEffect(body, code, family, scene, speeds), "native_effect", "scene" if scene else "diy", code
+    )

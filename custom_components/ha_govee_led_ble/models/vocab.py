@@ -55,6 +55,15 @@ class EffectRoute:
     code: int | None = None  # the code that starts every such effect, where the lamp fixes one; else the effect's own
 
 
+@dataclass(frozen=True)
+class NativeFamily:
+    """How one native effect family's body travels, for the lamp's own scenes and for content authored for it."""
+
+    body: EffectKind  # the body format: NATIVE_DIY layers or NATIVE_PAINT point groups
+    transfer: Transfer
+    subtype: int  # the upload subtype the body travels under
+
+
 DIY_ROUTE = EffectRoute(Transfer.A3, Start.DIY)
 LAYERED_ROUTE = EffectRoute(Transfer.A3, Start.SCENE)
 # Every uploaded effect of the standard language, each started by its own code.
@@ -68,8 +77,6 @@ STANDARD_EFFECTS: Mapping[EffectKind, EffectRoute] = MappingProxyType(
 )
 # Effect Studio's categories, each offered where the lamp takes one of its kinds.
 STUDIO_CATEGORIES = {
-    EffectKind.NATIVE_DIY: "effects",
-    EffectKind.NATIVE_PAINT: "effects",
     EffectKind.PAINTED: "effects",
     EffectKind.PALETTE: "effects",
     EffectKind.PALETTE_COMBINED: "multi_layered",
@@ -568,7 +575,9 @@ class Model:
     music: Music | None = None
     effects: Mapping[EffectKind, EffectRoute] = field(default_factory=dict)  # the uploaded effects it takes
     lights: int | None = None  # physical lights, independent of logical segments
-    native_families: Mapping[int, EffectKind] = field(default_factory=dict)  # stored native family IDs to body formats
+    # Native effect families by ID: how each body travels. Its scenes need only this; authored content of a family also
+    # needs the family's body format among `effects`.
+    native_families: Mapping[int, NativeFamily] = field(default_factory=dict)
     video: Video | None = None
     video_sound_effects: bool = False  # the video mode command's sound effects take effect
     video_registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
@@ -586,15 +595,15 @@ class Model:
 
     @property
     def studio_categories(self) -> frozenset[str]:
-        """Effect Studio's categories for the uploaded effects the lamp takes, besides scenes and music."""
-        return frozenset(STUDIO_CATEGORIES[kind] for kind in self.effects) | (
-            frozenset({"advanced", "multi_layered"}) if EffectKind.NATIVE_DIY in self.effects else frozenset()
-        )
+        """Effect Studio's categories for the uploaded effects the lamp takes, besides scenes, music and native content
+        (whose categories come from the model's Studio templates)."""
+        return frozenset(STUDIO_CATEGORIES[kind] for kind in self.effects if kind in STUDIO_CATEGORIES)
 
     @property
     def transfers(self) -> frozenset[Transfer]:
         """The transfers its uploads may travel in."""
-        return frozenset({Transfer.A3, *(route.transfer for route in self.effects.values())})
+        effects = {route.transfer for route in self.effects.values()}
+        return frozenset({Transfer.A3, *effects, *(family.transfer for family in self.native_families.values())})
 
     def evidence(self, cap: Cap | EffectKind) -> Evidence | None:
         """What confirms a capability. Colour-only segment pages carry no brightness, so it trusts the ACK there."""

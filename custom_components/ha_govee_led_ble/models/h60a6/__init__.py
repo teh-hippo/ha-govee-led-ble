@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from ...protocol.converters import KelvinTable
 from ...protocol.transport import Transfer
-from ...protocol.writers import whole_colour
+from ...protocol.writers import native_bodies, whole_colour
 from ..vocab import (
     ACK,
     STANDARD_CONFIRM,
@@ -17,6 +17,7 @@ from ..vocab import (
     EffectKind,
     EffectRoute,
     Model,
+    NativeFamily,
     Part,
     PolledRead,
     Read,
@@ -51,7 +52,10 @@ _EFFECTS = {
     EffectKind.NATIVE_DIY: EffectRoute(Transfer.A3, Start.DIY, 254),
     EffectKind.NATIVE_PAINT: EffectRoute(Transfer.A4, Start.DIY, 254),
 }
-_NATIVE_FAMILIES = {797: EffectKind.NATIVE_DIY, 798: EffectKind.NATIVE_PAINT}
+_NATIVE_FAMILIES = {
+    797: NativeFamily(EffectKind.NATIVE_DIY, Transfer.A3, native_bodies.SUBTYPE),
+    798: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.A4, native_bodies.SUBTYPE),
+}
 _CONFIRM = {**STANDARD_CONFIRM, Cap.BRIGHTNESS: ACK}  # no standalone brightness read; bulk replies also carry it
 
 _CAPS_SEGMENTS = _CAPS | {Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_RGB, Cap.SEGMENT_COLOUR_TEMP}

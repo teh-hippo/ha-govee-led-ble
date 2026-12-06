@@ -13,6 +13,16 @@ _PERCENT = 100
 _CATEGORY = {"single-layer": "effects", "multi-layered": "multi_layered", "advanced": "advanced"}
 
 
+def categories(model: Model, catalogue: Mapping[str, Any]) -> frozenset[str]:
+    """Studio's categories for the native templates whose family this identity takes authored content of."""
+    return frozenset(
+        _CATEGORY.get(template["category"], "effects")
+        for template in catalogue["templates"]
+        if (family := model.native_families.get(template["content"].get("family"))) is not None
+        and family.body in model.effects
+    )
+
+
 def category(content: Mapping[str, Any], catalogue: Mapping[str, Any]) -> str:
     if content.get("template") is not None:
         return "scenes"
@@ -31,13 +41,17 @@ def category(content: Mapping[str, Any], catalogue: Mapping[str, Any]) -> str:
     return "effects"
 
 
-def decode(model: Model, content: Mapping[str, Any], catalogue: Mapping[str, Any]) -> bodies.Body:
+def decode(
+    model: Model, content: Mapping[str, Any], catalogue: Mapping[str, Any], *, scene: bool = False
+) -> bodies.Body:
+    """The body of saved native content: a scene needs only its family's route; authored content also the lamp's
+    permission for the family's body format."""
     if content.get("model") != model.sku:
         raise EffectError("native content belongs to another model")
-    family = integer(content, "family", 0, _WORD)
-    kind = model.native_families.get(family)
-    if kind is None or kind not in model.effects:
+    family = model.native_families.get(integer(content, "family", 0, _WORD))
+    if family is None or not (scene or family.body in model.effects):
         raise EffectError("native effect family is not supported by this identity")
+    kind = family.body
     if any(content.get(key) for key in ("projector_layers", "revision", "combined", "section_tail")):
         raise EffectError("native fields do not match this body's format")
     layers = _sequence(content.get("layers"), "layers", 1, _BYTE)

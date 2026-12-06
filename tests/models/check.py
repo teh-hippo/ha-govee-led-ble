@@ -40,6 +40,11 @@ def check(model: Model) -> list[str]:
 
     if not model.protocol_ids:
         errors.append("no supported protocol IDs")
+    for outcome in outcomes(model):  # authored native content travels as its family's route says
+        for family_id, family in outcome.native_families.items():
+            route = outcome.effects.get(family.body)
+            if route is not None and route.transfer is not family.transfer:
+                errors.append(f"native family {family_id} travels in {family.transfer}, its authored route in another")
     # One place per setting: a setting a rule gives is left at its default on the model and given by no other rule.
     # A required setting has no default; the model's value reads identity before rules apply, so it is one of the
     # rule's own outcomes.

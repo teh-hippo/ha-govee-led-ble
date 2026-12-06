@@ -9,12 +9,14 @@ from unittest.mock import patch
 
 import pytest
 
+from custom_components.ha_govee_led_ble.effect_names import supported_categories
 from custom_components.ha_govee_led_ble.effects import compiler
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.models import catalogue
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
+from custom_components.ha_govee_led_ble.models.h60a6 import MODEL as H60A6
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Cap, Scenes
+from custom_components.ha_govee_led_ble.models.vocab import Cap, Scenes, resolve
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import a4_uploads, uploads
 from custom_components.ha_govee_led_ble.protocol.writers import native_bodies
@@ -186,3 +188,12 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
     catalogue.catalogue.cache_clear()
     catalogue.scenes.cache_clear()
     catalogue.raw_catalogue.cache_clear()
+
+
+def test_a_lamp_plays_its_native_scenes_without_taking_authored_content() -> None:
+    full = resolve(H60A6, "1.00.41", "1.04.03", (1, 3))
+    scenes_only = replace(full, effects={})
+    assert frames(scenes_only, Scene("graffiti")) == frames(full, Scene("graffiti"))
+    assert "advanced" not in supported_categories(scenes_only)
+    assert {"effects", "advanced"} <= set(supported_categories(full))
+    assert "multi_layered" not in supported_categories(full)  # no multi-layered template uses a family it runs

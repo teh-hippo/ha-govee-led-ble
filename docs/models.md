@@ -47,6 +47,10 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
 - **Writers:** an action with more than one wire form names its writer in `Writers` (in `_COMMANDS`); standard
   unless named, and a rule swaps them by version. Never a language switch. An uploaded effect names its transfer and
   start in its `EffectRoute` instead.
+- **Native families:** a lamp with its own effect bodies names each family in `native_families`: body format,
+  transfer and upload subtype, as the reference routes it. Its own scenes need only that. Content authored for a
+  family is offered only where the family's body format is also in `effects`, with its start; Studio's categories for
+  it come from the templates whose family the identity runs, never granted wholesale.
 - **Schema:** every command, query and reply the reference has for the lamp, not only the ones a capability uses.
   Unknown bytes stay opaque (`unknown_*`), with no invented validation. Never edit `protocol/generated/`.
 - **Registers:** a setting the lamp keeps (gradual, strip direction, camera position) is shown by what the reference

@@ -12,7 +12,7 @@ from .const import (
     EFFECT_OFF,
     FAMILY_CATEGORIES,
 )
-from .effects import native
+from .effects import native as native_effects
 from .effects.content import MULTI_KIND, PAINTED_KIND, SINGLE_KIND
 from .models.catalogue import studio
 from .models.vocab import Cap, Model, outcomes
@@ -49,6 +49,8 @@ def supported_categories(model: Model) -> tuple[str, ...]:
     native = {"scenes"} if Cap.SCENE in model.caps else set()
     native |= {"reactive"} if Cap.MUSIC in model.caps else set()
     native |= {"video"} if Cap.VIDEO in model.caps else set()
+    if model.native_families and (data := studio(model.folder)) is not None:
+        native |= native_effects.categories(model, data["catalogue"])
     return tuple(category for category in EFFECT_CATEGORIES if category in native | model.studio_categories)
 
 
@@ -217,5 +219,5 @@ def resolve(options: Iterable[Entry], name: str) -> Entry | None:
 
 def _saved_category(item: Any, model: Model | None) -> str | None:
     if item.kind == "native_effect" and model is not None and (data := studio(model.folder)) is not None:
-        return native.category(item.content, data["catalogue"])
+        return native_effects.category(item.content, data["catalogue"])
     return _KIND_CATEGORIES.get(item.kind)
