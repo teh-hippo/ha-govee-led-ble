@@ -132,6 +132,13 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
    reboots the lamp, which ends the link. If the new identity changes what the rules give, or the lamp reports a
    different protocol ID from the one first seen, the entry reloads, as HA does when a device's capabilities change.
 
+**Identity unlocks each action on its own (decided 2026-12-06).** There is no single "qualified" flag. What a
+partly known lamp may do is what its rules give: each setting's cases can require a value to be known, and its
+"otherwise" is that model's fallback for the unknown case (power only on some, basics on others, scenes without music
+on another). So one model can confirm static colour from its protocol ID alone while effects wait for firmware. The
+model declares which values it reads and where from (advertisement, protocol ID query, Bluetooth name, version pair,
+handshake, configured value); readiness waits only for those, never for a value the model's lamps cannot deliver.
+
 Diagnostics and the setup retry message name the missing value and its source. The protocol
 ID is checked again on every connection. An advertisement without a protocol ID (no manufacturer data, broadcast
 version 0, or no magic) never replaces one already seen; a lamp that has never advertised one gets each rule's
@@ -150,7 +157,10 @@ are:
 - hardware is below a value: with "at least", one hardware range. Chip families and chip models are hardware ranges
   (the H6199's chip family 3 except chip model 4 is two ranges), so no rule needs them as separate values;
 - a version is exactly one of a list;
-- the Bluetooth name, the encryption flag or handshake result, or a configured value.
+- the Bluetooth name, the encryption flag or handshake result, or a configured value;
+- protocol type or code in a range (protocol type 10 or later);
+- firmware and hardware in the same family (the first part equal), where the reference compares them that way;
+- a value is known, or unknown.
 
 Conditions inside one alternative must all hold. A rule may list alternatives, and any one passing is enough.
 Versions compare part by part as numbers, the way the reference behaviour compares them, including across chip
@@ -275,6 +285,14 @@ can do: today an H6199 is offered advanced effects even where its rules remove l
 | How to author for it | The model's `studio.json`, in shared vocabulary, varied by the same rules where needed | Effects and their parameters, templates, palette limits, layer fields by name, zone geometry |
 
 `studio.json` repeats nothing the mapping says; today its `profiles`, `custom_effects` and music and video limits do.
+
+**Effect permissions are separate facts per device (decided 2026-12-06).** Playing a built-in scene, editing a palette
+scene, uploading a painted effect, a single or multi DIY, an authored layered effect, and a model's own effect bodies
+are each a separate fact on the mapping, each varied by rules, each with its own upload route and start code. A model
+can play scenes and music with no DIY (H1A43), or take single but not multi DIY (H6022). Studio's categories are
+worked out from these facts, never declared beside them. Where an upload lands (a temporary start code or a slot the
+user consents to overwrite, and the slot range) is a lamp fact too; a mode reply that names a start code does not
+prove what content is there.
 
 **Effects describe their own parameters.** Each effect declares its parameters as data: name, control (slider, choice,
 palette, colour, toggle, segments), range or choices, default, and which layers or zones it applies to. One editor

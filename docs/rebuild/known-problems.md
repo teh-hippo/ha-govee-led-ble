@@ -40,7 +40,7 @@ Remove an entry when it is fixed; do not mark it done.
 - **The early command language (H6199 on protocol 1/1) has no device evidence.** Its brightness register, colour and
   music selectors, A1 uploads and their acknowledgement, and its colour-only pages match the baseline byte for
   byte, but the baseline came from speculative schemas never confirmed on hardware. The `0xfe` before each
-  A1 palette DIY body is kept as an unexplained constant.
+  A1 palette DIY body is kept as an unexplained constant. Not a template for any other model.
 - **Scenes that share a selector are told apart only by what was asked.** On the early language every uploaded scene
   of a type runs through one selector, so the mode reply cannot say which. The light shows the scene it last asked
   for; after a restart, or when the lamp was changed elsewhere, it shows no effect and the scene code.
@@ -54,7 +54,8 @@ Remove an entry when it is fixed; do not mark it done.
   takes it within seconds of release. Disconnecting one member returns it to Home Assistant while DreamView runs.
 - **Camera controls are tested on one identity.** Every H6199 whose command language is known gets them, as the
   reference offers them; only firmware 1.10.04 on hardware 3.02.01 has been tried. Absent and incompatible camera
-  states have never been seen.
+  states have never been seen. A deliberate deviation from master, which offered them on one qualified identity;
+  not a template for any other model.
 - **An H6199 that never reports its Wi-Fi versions is never ready.** They are read with firmware and hardware on
   every connection; one lamp answered both on 15 of 15 connections. A lamp without a Wi-Fi chip is not known to exist.
 - **Video settings read-back is tested on one lamp.** The mode reply's settings, white balance, blank screen and edges
