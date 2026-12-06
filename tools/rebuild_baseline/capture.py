@@ -2,6 +2,7 @@
 
     uv run python -m tools.rebuild_baseline.capture           # rewrite baseline.json
     uv run python -m tools.rebuild_baseline.capture --check   # exit 1 if the current code differs
+    uv run python -m tools.rebuild_baseline.capture --compare OLD.json   # what differs from an earlier capture
 
 Delete this directory once the rebuild has been compared against it.
 """
@@ -10,7 +11,6 @@ from __future__ import annotations
 
 import dataclasses
 import enum
-import hashlib
 import json
 import re
 import sys
@@ -51,31 +51,13 @@ from custom_components.ha_govee_led_ble.music_semantics import music_variant, re
 from custom_components.ha_govee_led_ble.native_scenes import build_native_scene_packets
 from custom_components.ha_govee_led_ble.protocol_admission import require_profile_packet
 from custom_components.ha_govee_led_ble.scenes import MODEL_SCENES
+from tools.rebuild_baseline.identities import identities_for
 
 OUTPUT = Path(__file__).with_name("baseline.json")
-# Full bytes for these SKUs and their revisions; every other SKU records output hashes only.
-FULL = {
-    "H617A": {
-        "unidentified": (None, None, None, None),
-        "fw1.5": (None, None, "1.05.00", "1.00.02"),
-        "fw1.6-hw1.0.2": (None, None, "1.06.00", "1.00.02"),
-        "fw1.6-hw1.0.3": (None, None, "1.06.00", "1.00.03"),
-    },
-    "H618A": {
-        "unidentified": (None, None, None, None),
-        "legacy": (None, None, "1.05.00", "1.00.01"),
-        "pact3-hw3": (3, 1, "1.05.00", "3.00.00"),
-        "modern": (None, None, "1.06.00", "1.00.02"),
-    },
-    "H6199": {
-        "no-pact": (None, None, None, None),
-        "pact1-telink-fw1.6.0": (1, 1, "1.06.00", "1.00.05"),
-        "pact1-telink-fw1.6.1": (1, 1, "1.06.01", "1.00.05"),
-        "pact2-fw1.5": (2, 1, "1.05.00", "3.00.00"),
-        # Wi-Fi versions do not change master's output; the rebuild's rules read them.
-        "pact2-frk-fw1.10.4": (2, 1, "1.10.04", "3.02.01", ("1.00.33", "1.03.00")),
-    },
-}
+MASTER_COMMIT = "7c8d2f9e61b78f2099a266f15af78c691ba3074b"
+FORMAT = 3
+# Status decoding is recorded for these SKUs and their identities.
+DECODED = ("H617A", "H618A", "H6199")
 ITEM_ID = UUID("00000000-0000-4000-8000-000000000001")
 
 
@@ -374,33 +356,41 @@ def _decode(frame: bytes, sku: str, p: ModelProfile) -> dict[str, Any]:
         return {"error": _err(exc)}
 
 
-def _digest(record: dict[str, Any]) -> str:
-    return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()[:16]
-
-
 def build() -> dict[str, Any]:
     full: dict[str, Any] = {}
     decode_profiles: dict[str, tuple[str, ModelProfile]] = {}
-    for sku, revisions in FULL.items():
-        declared = _capture(sku, MODEL_PROFILES[sku])
+    for sku, p in sorted(MODEL_PROFILES.items()):
+        declared = _capture(sku, p)
         entry: dict[str, Any] = {"declared": declared, "revisions": {}}
-        decode_profiles[sku] = (sku, MODEL_PROFILES[sku])
-        for label, (pact_type, pact_code, fw, hw, *wifi) in revisions.items():
-            rp = device_profile(sku, pact_type, pact_code, firmware=fw, hardware=hw)
-            decode_profiles[f"{sku}@{label}"] = (sku, rp)
+        if sku in DECODED:
+            decode_profiles[sku] = (sku, p)
+        for name, identity in identities_for(sku).items():
+            rp = device_profile(
+                sku,
+                identity.pact_type,
+                identity.pact_code,
+                firmware=identity.firmware,
+                hardware=identity.hardware,
+                original_controller=identity.original_controller,
+            )
+            if sku in DECODED:
+                decode_profiles[f"{sku}@{name}"] = (sku, rp)
             records = _capture(sku, rp)
-            entry["revisions"][label] = {
-                "context": {"pact": [pact_type, pact_code], "firmware": fw, "hardware": hw}
-                | ({"wifi": list(wifi[0])} if wifi else {}),
+            context: dict[str, Any] = {
+                "pact": [identity.pact_type, identity.pact_code],
+                "firmware": identity.firmware,
+                "hardware": identity.hardware,
+            }
+            if identity.wifi:
+                context["wifi"] = list(identity.wifi)
+            if identity.original_controller:
+                context["original_controller"] = True
+            entry["revisions"][name] = {
+                "context": context,
                 "changed": {k: v for k, v in records.items() if declared.get(k) != v},
                 "removed": sorted(set(declared) - set(records)),
             }
         full[sku] = entry
-    hashes = {
-        sku: {name: _digest(record) for name, record in _capture(sku, p).items()}
-        for sku, p in sorted(MODEL_PROFILES.items())
-        if sku not in FULL
-    }
     decoding = []
     for frame_hex in _sample_frames():
         groups: dict[str, list[str]] = {}
@@ -408,14 +398,14 @@ def build() -> dict[str, Any]:
             groups.setdefault(json.dumps(_decode(bytes.fromhex(frame_hex), sku, p), sort_keys=True), []).append(label)
         decoded = [json.loads(k) for k in groups]
         if not any(d.get("authorized") and d.get("domain") != "other" for d in decoded):
-            continue  # no full-capture profile would act on this frame
+            continue  # no decoded profile would act on this frame
         decoding.append(
             {
                 "frame": frame_hex,
                 "results": [{"profiles": v, "decoded": json.loads(k)} for k, v in sorted(groups.items())],
             }
         )
-    return {"format": 2, "full": full, "hashes": hashes, "decoding": decoding}
+    return {"format": FORMAT, "master_commit": MASTER_COMMIT, "full": full, "decoding": decoding}
 
 
 def render(data: dict[str, Any]) -> str:
@@ -445,8 +435,60 @@ def render(data: dict[str, Any]) -> str:
     return text
 
 
+SUMMARY_WIDTH = 100
+
+
+def _identity_records(entry: dict[str, Any], name: str | None) -> dict[str, Any]:
+    records = dict(entry["declared"])
+    if name is not None:
+        revision = entry["revisions"][name]
+        records.update(revision["changed"])
+        for removed in revision["removed"]:
+            records.pop(removed, None)
+    return records
+
+
+def _short(record: Any) -> str:
+    text = json.dumps(record, sort_keys=True, separators=(",", ":"))
+    return text if len(text) <= SUMMARY_WIDTH else text[: SUMMARY_WIDTH - 3] + "..."
+
+
+def compare(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+    """Lines naming each SKU, identity and intent whose record differs between two captures."""
+    lines = []
+    if old.get("master_commit") != new["master_commit"]:
+        lines.append(f"master_commit: {old.get('master_commit')} -> {new['master_commit']}")
+    for sku in sorted(old["full"].keys() | new["full"].keys()):
+        if sku not in old["full"] or sku not in new["full"]:
+            lines.append(f"{sku}: {'added' if sku in new['full'] else 'removed'}")
+            continue
+        before, after = old["full"][sku], new["full"][sku]
+        names = {None: "declared", **{n: n for n in before["revisions"].keys() | after["revisions"].keys()}}
+        for key, name in sorted(names.items(), key=lambda item: item[1]):
+            if key is not None and (key not in before["revisions"] or key not in after["revisions"]):
+                lines.append(f"{sku} {name}: {'added' if key in after['revisions'] else 'removed'} identity")
+                continue
+            if key is not None and before["revisions"][key]["context"] != after["revisions"][key]["context"]:
+                lines.append(f"{sku} {name}: context differs")
+            was, now = _identity_records(before, key), _identity_records(after, key)
+            for intent in sorted(was.keys() | now.keys()):
+                if was.get(intent) == now.get(intent):
+                    continue
+                kind = "added" if intent not in was else "removed" if intent not in now else "changed"
+                detail = f": {_short(was.get(intent))} -> {_short(now.get(intent))}" if kind == "changed" else ""
+                lines.append(f"{sku} {name} {intent}: {kind}{detail}")
+    if old.get("decoding") != new["decoding"]:
+        lines.append("decoding differs")
+    return lines
+
+
 def main() -> int:
-    text = render(build())
+    data = build()
+    text = render(data)
+    if "--compare" in sys.argv:
+        lines = compare(json.loads(Path(sys.argv[sys.argv.index("--compare") + 1]).read_text()), data)
+        print("\n".join(lines) if lines else "no differences")
+        return 1 if lines else 0
     if "--check" in sys.argv:
         same = OUTPUT.read_text() == text
         print("baseline matches" if same else "baseline differs", file=sys.stderr)
