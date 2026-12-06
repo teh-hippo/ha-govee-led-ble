@@ -89,7 +89,7 @@ each model brings its own over when it migrates, after a critical review of name
 | Model | A product, named by its SKU. One folder per SKU; no assumed overlap between SKUs. |
 | Device | One user's light in Home Assistant: one config entry, one HA device. Users think only in models ("my H617A"); anything about one device is shown on that device, never as a separate edition of the model. |
 | Product type | The vendor's catalogue number for a product (H617A 73, H618A 74, H6199 24). Several SKUs can share one. Docs only: nothing reads it from the lamp. |
-| Protocol ID | Two numbers the lamp reports, written `10/1`: the **protocol type** and the **protocol code**. Their separate meanings are not established, so they are always compared whole. |
+| Protocol ID | Two numbers the lamp reports, written `10/1`: the **protocol type** and the **protocol code**. Their separate meanings are not established, so a list of supported IDs is matched whole; a rule may still test the type or code as a range where the reference does. |
 | Supported protocol IDs | The exact list a model accepts. Older lamps, which broadcast no protocol ID, are always supported (decided 2026-12-04). The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. A model may list **none** explicitly, for lamps that never report one (see sources below); the checker and the unlisted case learn this with the first model that needs it. |
 | Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. The third number's meaning is unproven. |
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
@@ -121,8 +121,9 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
 2. Check it. Two different protocol IDs at once, or a query that disagrees with the advertisement, is a conflict:
    refuse and log it. A protocol ID the model does not list is not refused: it is handled as above, and a lamp that
    advertises none gets each rule's "otherwise".
-3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh reads the whole identity,
-   and if any of it is missing it raises "not ready", so HA retries setup and shows why. As in the reference, an
+3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh reads the identity values
+   the model declares it needs for setup, and if any of them is missing it raises "not ready", so HA retries setup
+   and shows why. A value only some actions need does not hold setup: those actions wait for it through their rules. As in the reference, an
    unanswered query is sent again until it is answered; more than ten unanswered in a row end the link (decided
    2026-12-06), so setup is retried, or the next poll reconnects. A write whose confirmation reads end the link
    stays requested until a new connection reads it. Identity traffic itself (handshake and identity queries) is always allowed. Identity is not stored
@@ -210,7 +211,7 @@ Small components, each owning one thing, behind one thin `DataUpdateCoordinator`
 | Component | Owns | Replaces |
 |---|---|---|
 | `Link` | HA Bluetooth device lookup, `bleak-retry-connector`, hold/release, encryption session, notify subscription | connection code in `coordinator*.py`, client hygiene (#549, #765) |
-| `Identity` | Gathering the lamp's identity (§3.1) from advertisements and replies; whether it is complete and supported, which gates every write | `PactIdentityState`, revision policies, identity timing (#418, #569, #634) |
+| `Identity` | Gathering the lamp's identity (§3.1) from advertisements and replies; whether the values setup needs are in, and which values each action's rules still wait for | `PactIdentityState`, revision policies, identity timing (#418, #569, #634) |
 | `DeviceState` | Per-field `observed` and `requested` values with confirmation status; last observed static baseline | expectations, verification, "recovery" machinery |
 | `Commands` | intent → mapping → Kaitai writer → frames → send → await declared evidence. The first request goes out at once; later ones coalesce latest-wins per control (CONTRIBUTING:113). Ownership generations let Live/foreground supersede (#812, #708, #740) | builders, transforms, guarded sends |
 | `Status` | Decodes notifications/replies with the status layout the model's rules choose into `status_core` fields → `DeviceState` | 41 status decoders, status code in `coordinator_status.py` |
@@ -288,7 +289,7 @@ can do: today an H6199 is offered advanced effects even where its rules remove l
 
 **Effect permissions are separate facts per device (decided 2026-12-06).** Playing a built-in scene, editing a palette
 scene, uploading a painted effect, a single or multi DIY, an authored layered effect, and a model's own effect bodies
-are each a separate fact on the mapping, each varied by rules, each with its own upload route and start code. A model
+are each a separate fact on the mapping, each varied by rules, each with its own upload route and start code where it has one (a built-in scene may start by its code alone). A model
 can play scenes and music with no DIY (H1A43), or take single but not multi DIY (H6022). Studio's categories are
 worked out from these facts, never declared beside them. Where an upload lands (a temporary start code or a slot the
 user consents to overwrite, and the slot range) is a lamp fact too; a mode reply that names a start code does not

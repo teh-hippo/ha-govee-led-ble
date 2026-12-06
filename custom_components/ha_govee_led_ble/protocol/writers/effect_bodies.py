@@ -223,9 +223,9 @@ def palette_diy(pairs: Sequence[tuple[int, int]], speed: int, palette: Sequence[
 def palette_diy_a1(
     pairs: Sequence[tuple[int, int]], speed: int, palette: Sequence[Rgb], *, combined: bool
 ) -> list[bytes]:
-    """Upload a palette DIY body in A1 frames, which carry one family and variant only."""
+    """Upload a palette DIY body in A1 frames; this writer carries one family and variant only."""
     if combined:
-        raise ValueError("A1 frames take one palette DIY effect at a time")
+        raise ValueError("this writer takes one palette DIY effect at a time")
     return fragment_a1(bytes([A1_DIY_SLOT]) + palette_diy_body(pairs, speed, palette, combined=False))
 
 
