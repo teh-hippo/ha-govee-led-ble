@@ -74,30 +74,30 @@ def _pacts(*pacts: tuple[int, int]) -> list[Identity]:
 
 
 def _h6053() -> list[Identity]:
-    legacy, standard, other = (1, 1), (2, 1), (3, 1)
+    pact_1_1, pact_2_1, pact_3_1 = (1, 1), (2, 1), (3, 1)
     return [
-        _identity(legacy),
-        _identity(standard),
-        _identity(legacy, "1.00.11", "1.00.00"),
-        _identity(legacy, "1.00.12", "1.00.00"),
-        _identity(legacy, "1.00.12", "0.99.99"),
-        _identity(legacy, "1.00.12"),
-        _identity(standard, "1.00.99", "1.00.00"),
-        _identity(standard, "1.01.00", "1.00.00"),
-        _identity(standard, "1.01.00", "0.00.00"),
-        _identity(standard, "1.07.99", "1.00.00"),
-        _identity(standard, "1.08.00", "1.00.00"),
-        _identity(other),
-        _identity(other, "1.01.00", "1.00.00"),
+        _identity(pact_1_1),
+        _identity(pact_2_1),
+        _identity(pact_1_1, "1.00.11", "1.00.00"),
+        _identity(pact_1_1, "1.00.12", "1.00.00"),
+        _identity(pact_1_1, "1.00.12", "0.99.99"),
+        _identity(pact_1_1, "1.00.12"),
+        _identity(pact_2_1, "1.00.99", "1.00.00"),
+        _identity(pact_2_1, "1.01.00", "1.00.00"),
+        _identity(pact_2_1, "1.01.00", "0.00.00"),
+        _identity(pact_2_1, "1.07.99", "1.00.00"),
+        _identity(pact_2_1, "1.08.00", "1.00.00"),
+        _identity(pact_3_1),
+        _identity(pact_3_1, "1.01.00", "1.00.00"),
         _identity(None, "1.00.10", "0.00.00"),
         _identity(None, "1.00.12", "1.00.00"),
         _identity(None, "1.01.00", "0.00.00"),
-        _identity(legacy, "1.01.00", "0.00.00"),
-        _identity(legacy, "1.01.00", "1.00.00"),
-        _identity(legacy, "1.08.00", "0.00.00"),
-        _identity(legacy, "1.08.00", "1.00.00"),
-        _identity(standard, "1.00.10", "0.00.00"),
-        _identity(standard, "1.08.00", "0.00.00"),
+        _identity(pact_1_1, "1.01.00", "0.00.00"),
+        _identity(pact_1_1, "1.01.00", "1.00.00"),
+        _identity(pact_1_1, "1.08.00", "0.00.00"),
+        _identity(pact_1_1, "1.08.00", "1.00.00"),
+        _identity(pact_2_1, "1.00.10", "0.00.00"),
+        _identity(pact_2_1, "1.08.00", "0.00.00"),
     ]
 
 
@@ -167,27 +167,27 @@ def _h6181() -> list[Identity]:
 
 
 def _h6117() -> list[Identity]:
-    older, modern = (1, 1), (2, 1)
+    pact_1_1, pact_2_1 = (1, 1), (2, 1)
     return [
-        _identity(older),
-        _identity(modern),
-        *[_identity(older, fw, "1.00.01") for fw in ("1.02.02", "1.02.03", "1.03.17", "1.03.18", "1.06.00")],
+        _identity(pact_1_1),
+        _identity(pact_2_1),
+        *[_identity(pact_1_1, fw, "1.00.01") for fw in ("1.02.02", "1.02.03", "1.03.17", "1.03.18", "1.06.00")],
         *[
-            _identity(older, fw, "1.00.02")
+            _identity(pact_1_1, fw, "1.00.02")
             for fw in ("1.03.18", "1.03.99", "1.04.00", "1.05.99", "1.06.00", "1.06.99", "1.07.00")
         ],
-        _identity(older, "1.07.00", "1.00.00"),
-        _identity(older, "2.04.00", "1.00.00"),
-        _identity(older, "1.06.00", "2.01.00"),
-        _identity(older, "2.04.00", "2.01.00"),
-        _identity(modern, "1.03.17", "1.00.01"),
-        _identity(modern, "1.03.18", "1.00.01"),
-        _identity(modern, "1.04.00", "1.00.02"),
-        _identity(modern, "1.06.00", "1.00.02"),
-        _identity(modern, "1.07.00", "1.00.02"),
-        _identity(modern, "2.03.99", "2.01.00"),
-        _identity(modern, "3.00.99", "3.00.00"),
-        *_band(modern, matching=True),
+        _identity(pact_1_1, "1.07.00", "1.00.00"),
+        _identity(pact_1_1, "2.04.00", "1.00.00"),
+        _identity(pact_1_1, "1.06.00", "2.01.00"),
+        _identity(pact_1_1, "2.04.00", "2.01.00"),
+        _identity(pact_2_1, "1.03.17", "1.00.01"),
+        _identity(pact_2_1, "1.03.18", "1.00.01"),
+        _identity(pact_2_1, "1.04.00", "1.00.02"),
+        _identity(pact_2_1, "1.06.00", "1.00.02"),
+        _identity(pact_2_1, "1.07.00", "1.00.02"),
+        _identity(pact_2_1, "2.03.99", "2.01.00"),
+        _identity(pact_2_1, "3.00.99", "3.00.00"),
+        *_band(pact_2_1, matching=True),
     ]
 
 
