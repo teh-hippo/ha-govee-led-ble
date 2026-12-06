@@ -27,8 +27,9 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
     try:
         resolved = device.identity.current
         rules = {key: repr(getattr(resolved, key)) for rule in coordinator.model.rules for key in rule.otherwise}
-    except ValueError as err:  # two protocol IDs at once
-        rules = {"unresolved": str(err)}
+        baseline_known: bool | None = device.state.baseline is not None
+    except ValueError as err:  # two protocol IDs at once: the baseline's shape is unknown too
+        rules, baseline_known = {"unresolved": str(err)}, None
     fields = {
         str(key): {
             "observed": item.observed,
@@ -55,7 +56,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
                 "hold": device.link.hold,
                 "available": coordinator.available,
                 "effect_categories": sorted(coordinator.effect_categories),
-                "baseline_known": device.state.baseline is not None,
+                "baseline_known": baseline_known,
                 "fields": fields,
             },
         },

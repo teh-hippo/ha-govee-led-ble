@@ -262,6 +262,16 @@ async def test_a_conflict_after_setup_leaves_the_loaded_light_working(hass, setu
     assert hass.states.get("light.govee_h617a") is not None
 
 
+async def test_diagnostics_report_a_conflict_instead_of_failing(hass, setup_entry, hass_client, lamp) -> None:
+    entry = await setup_entry()
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
+
+    coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
+
+    assert "at once" in coordinator["rule_outcomes"]["unresolved"]
+    assert coordinator["baseline_known"] is None  # unknown while the lamp's identity is in conflict
+
+
 @pytest.mark.parametrize(
     ("dropped", "modes"),
     [
