@@ -237,8 +237,17 @@ settings an identity has (`Model.setting_reads`).
   write changes only what it names. The model's default applies only to a value never reported.
 - **What confirms a write:** the lamp accepting it, as the reference takes it. A mode that carries settings is
   confirmed by its mode reply, which also reports those settings.
-- **Several settings at once:** an intent splits into parts (`intents.parts`), each sent with its own evidence.
-  Every part is built before anything is sent, so a refusal sends nothing.
+- **Several settings at once:** an intent splits into steps (`intents.steps`), each sent with its own evidence.
+  Every step is built before anything is sent, so a refusal sends nothing.
+
+Parts (decided 2026-12-06, as the reference shows a lamp built from separate lights: one device, a control block per
+part). A **part** is a physically separate light of one lamp, such as a panel and a ring, or two bars. The model lists
+its parts (`Model.parts`); each names its segments of the lamp, its number in the part enable command and the light
+status report, and what its light takes (colour, Kelvin, and brightness of its own segments or of the whole lamp).
+Home Assistant shows one device with the main light and one light per part (`{addr}_{key}`, translation key `key`),
+as integrations with segmented lamps do. A part's light is on while the lamp and the part are both on; turning it on
+switches the lamp on where needed and enables the part; colour and brightness go to its segments. Light services act
+on the whole device from any of its lights. Segments stay inside a light: they are never entities.
 
 Static baseline (issues rank 1: #745, #451/#715/#716, #776, #806) is owned by `DeviceState` with three sources: an
 observed reply, a delivered-and-acknowledged write, or a declared cold read of the retained palette while an effect

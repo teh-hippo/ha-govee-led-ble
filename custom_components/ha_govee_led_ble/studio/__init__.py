@@ -192,8 +192,8 @@ class Studio:
         """Whether this lamp's identity runs the item: it compiles, and the lamp's rules build every frame."""
         model = entry.runtime_data.resolved
         try:
-            for part in intents.parts(compile_content(model, item.content).intent):
-                intents.frames(model, part)
+            for step in intents.steps(compile_content(model, item.content).intent):
+                intents.frames(model, step)
         except (EffectError, KeyError, TypeError, ValueError) as err:
             return {"state": "incompatible", "reasons": [str(err)], "version": item.version}
         return {"state": "compatible", "reasons": [], "version": item.version}

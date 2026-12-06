@@ -1,0 +1,89 @@
+"""A lamp built from parts, through HA: one device, the main light and a light per part, each part switched and painted
+on its own."""
+
+from unittest.mock import patch
+
+import pytest
+from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from tests.fake_lamp import ADDRESS, WHITE, Speaks
+from tests.lamps import PARTS
+from tests.models.check import parts
+
+NAME = "ihoment_HPART_EEFF"
+RED = (255, 0, 0)
+MAIN, PANEL, RING = "light.govee_hpart", "light.govee_hpart_panel", "light.govee_hpart_ring"
+LAMP = pytest.mark.parametrize("lamp", [Speaks(PARTS, NAME, b"1.00.00", b"1.00.00", "segments", 3)], indirect=True)
+
+
+@pytest.fixture(autouse=True)
+def _registered():
+    with patch.dict(MODELS, {PARTS.sku: PARTS}):
+        yield
+
+
+async def _setup(setup_entry) -> None:
+    entry = await setup_entry(title="Govee HPART", data={"model": PARTS.sku})
+    assert entry.state.value == "loaded", entry.reason
+
+
+async def _call(hass, service: str, entity: str, **data) -> None:
+    await hass.services.async_call("light", service, {"entity_id": entity, **data}, blocking=True)
+    await hass.async_block_till_done()
+
+
+@LAMP
+async def test_each_part_is_a_light_of_the_one_device(hass, setup_entry, lamp) -> None:
+    assert parts(PARTS) == []
+    lamp.power = True
+    await _setup(setup_entry)
+
+    registry = er.async_get(hass)
+    addr = ADDRESS.replace(":", "").lower()
+    lights = {e.entity_id: (e.unique_id, e.translation_key, e.device_id) for e in registry.entities.values()}
+    device = lights[MAIN][2]
+    assert lights == {
+        MAIN: (addr, None, device),
+        PANEL: (f"{addr}_panel", "panel", device),
+        RING: (f"{addr}_ring", "ring", device),
+    }
+
+
+@LAMP
+async def test_a_part_switches_and_paints_only_itself(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await _setup(setup_entry)
+
+    await _call(hass, "turn_off", PANEL)
+    assert lamp.parts == [False, True]
+    assert hass.states.get(PANEL).state == STATE_OFF
+    assert hass.states.get(RING).state == STATE_ON
+    assert hass.states.get(MAIN).state == STATE_ON  # the lamp itself stays on
+
+    await _call(hass, "turn_on", RING, rgb_color=list(RED), brightness=128)
+    ring = PARTS.parts[1].segments
+    assert [rgb for _level, rgb in lamp.segments] == [RED] * len(ring) + [WHITE]
+    assert {level for level, _rgb in lamp.segments[: len(ring)]} == {50}
+    assert lamp.brightness == 100  # the ring dims its own segments, not the lamp
+    state = hass.states.get(RING)
+    assert (state.attributes["rgb_color"], state.attributes["brightness"]) == (RED, 128)
+
+    await _call(hass, "turn_on", PANEL, color_temp_kelvin=3000, brightness=64)
+    assert lamp.parts == [True, True]
+    assert lamp.brightness == 25  # the panel dims with the lamp
+    state = hass.states.get(PANEL)
+    assert (state.state, state.attributes["color_temp_kelvin"]) == (STATE_ON, 3000)
+
+
+@LAMP
+async def test_device_services_on_a_part_act_on_the_whole_device(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await _setup(setup_entry)
+
+    await hass.services.async_call(
+        DOMAIN, "set_segment_color", {"entity_id": PANEL, "segments": [1], "color": list(RED)}, blocking=True
+    )
+    assert lamp.segments[0][1] == RED  # segment numbers are the lamp's, not the part's

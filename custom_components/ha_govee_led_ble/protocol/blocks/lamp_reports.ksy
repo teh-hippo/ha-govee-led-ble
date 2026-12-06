@@ -74,5 +74,13 @@ types:
         type: b7
       - id: is_on
         type: b1
-      - id: unknown_tail
-        size-eos: true
+      - id: parts
+        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
+        type: part_status
+        repeat: eos
+  part_status:
+    seq:
+      - id: unknown_flags
+        type: b7
+      - id: enabled
+        type: b1

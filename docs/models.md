@@ -36,14 +36,16 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
   unless named, and a rule swaps them by version. Never a language switch.
 - **Schema:** every command, query and reply the reference has for the lamp, not only the ones a capability uses.
   Unknown bytes stay opaque (`unknown_*`), with no invented validation. Never edit `protocol/generated/`.
-- **Shared parts come from `vocab`** (`STANDARD_CONFIRM`, `STANDARD_MUSIC_MODES`, `MUSIC_PALETTE`); never copy them.
+- **Parts:** only lamps built from physically separate lights the reference switches one by one. Each `Part` key is
+  the entity's existing translation key; its segments are the lamp's numbers.
+- **Shared pieces come from `vocab`** (`STANDARD_CONFIRM`, `STANDARD_MUSIC_MODES`, `MUSIC_PALETTE`); never copy them.
 
 ## Layout of `__init__.py`
 
 Every model file has the same sections in the same order, and the same names for the same things:
 
 1. `_PROTOCOL_IDS`, `_SEGMENTS` (sections coloured separately), `_LIGHTS` (lights scenes are fitted to; separate
-   even when equal) and `_KELVIN`.
+   even when equal), `_PARTS` (separate lights of one lamp, each its own entity; most lamps have none) and `_KELVIN`.
 2. `_CAPS`
 3. `_COMMANDS`, `_STATUS`
 4. `_MUSIC`, `_VIDEO`, `_SCENES` (those the model has)

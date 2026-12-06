@@ -53,7 +53,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     VideoIntent,
     WhiteBalance,
     frames,
-    parts,
+    steps,
 )
 
 BASELINE = json.loads((Path(__file__).parents[2] / "tools/rebuild_baseline/baseline.json").read_text())["full"]
@@ -260,7 +260,7 @@ def intent(model: Model, name: str, args: dict[str, Any]) -> Intent:
 
 
 def _frames(model: Model, sent: Intent) -> list[bytes]:
-    return [frame for part in parts(sent) for frame in frames(model, part)]
+    return [frame for step in steps(sent) for frame in frames(model, step)]
 
 
 def _ready_identities() -> list[tuple[str, str]]:

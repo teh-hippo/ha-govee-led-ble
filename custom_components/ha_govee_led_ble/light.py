@@ -1,4 +1,5 @@
-"""The main light: optimistic until the model's declared evidence confirms, with HA restore-state."""
+"""The main light, and a light for each part of a lamp built from separate lights. Optimistic until the model's
+declared evidence confirms, with HA restore-state."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -26,22 +27,26 @@ from .effect_names import Entry, normalise, resolve, supported_categories
 from .effects.content import EffectError
 from .entity import GoveeEntity
 from .models.catalogue import scenes
-from .models.vocab import Cap, Read
+from .models.vocab import Cap, Part, Read
 from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
 from .runtime.intents import Intent
+from .services import DEVICE_SERVICE_METHODS
 from .studio import DEVICE_FAILURES, get_studio, public_record, source
 from .studio.store import DEVICE_CACHE
 
 PARALLEL_UPDATES = 0
 _HA_BRIGHTNESS_MAX = 255  # HA's brightness scale
+_PART_COLOUR_MODES = {Cap.RGB: ColorMode.RGB, Cap.COLOUR_TEMP: ColorMode.COLOR_TEMP}
 _UNCONFIRMED_NAMES = {"power": "is_on", "brightness": "brightness_pct", "mode": "color_mode"}
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    async_add_entities([GoveeLight(entry.runtime_data)])
+    coordinator = entry.runtime_data
+    main = GoveeLight(coordinator)
+    async_add_entities([main, *(GoveePartLight(coordinator, part, main) for part in coordinator.resolved.parts)])
 
 
 _VIDEO = "video"  # the lamp's last reported video settings, which it reports only while a video mode runs
@@ -433,3 +438,100 @@ def _scaled(rgb: Rgb, percent: int) -> Rgb:
     """A colour scaled by a percentage, each channel rounding half up."""
     red, green, blue = ((channel * percent + PERCENT_MAX // 2) // PERCENT_MAX for channel in rgb)
     return red, green, blue
+
+
+class GoveePartLight(GoveeEntity, LightEntity):
+    """One part of the lamp: on while the lamp and the part are both on; its colour and brightness are its segments'
+    (or, where the part says so, the lamp's brightness)."""
+
+    def __init__(self, coordinator: GoveeCoordinator, part: Part, main: GoveeLight) -> None:
+        super().__init__(coordinator)
+        self._part = part
+        self._main = main
+        self._attr_translation_key = part.key
+        self._attr_unique_id = f"{self.addr}_{part.key}"
+        self._kelvin = coordinator.resolved.commands.kelvin
+        self._attr_min_color_temp_kelvin = self._kelvin.low
+        self._attr_max_color_temp_kelvin = self._kelvin.high
+        modes = {mode for cap, mode in _PART_COLOUR_MODES.items() if cap in part.caps}
+        dims = bool(part.caps & {Cap.BRIGHTNESS, Cap.SEGMENT_BRIGHTNESS})
+        self._attr_supported_color_modes = modes or {ColorMode.BRIGHTNESS if dims else ColorMode.ONOFF}
+
+    def __getattr__(self, name: str) -> Any:
+        """Light services act on the whole device, through the main light."""
+        if name in DEVICE_SERVICE_METHODS:
+            return getattr(self._main, name)
+        raise AttributeError(name)
+
+    def _keys(self) -> list[Any]:
+        part = self._part
+        level = [("level", n) for n in part.segments] if Cap.SEGMENT_BRIGHTNESS in part.caps else []
+        lamp = ["brightness"] if Cap.BRIGHTNESS in part.caps else []
+        return ["power", ("part", part.enable), *(("colour", n) for n in part.segments), *level, *lamp]
+
+    @property
+    def assumed_state(self) -> bool:
+        fields = self.coordinator.device.state.fields
+        return any(not item.confirmed for key in self._keys() if (item := fields.get(key)) is not None)
+
+    @property
+    def is_on(self) -> bool | None:
+        power, enabled = self._value("power"), self._value(("part", self._part.enable))
+        if not isinstance(power, bool) or not isinstance(enabled, bool):
+            return None
+        return power and enabled
+
+    def _uniform(self, kind: str) -> object:
+        values = [self._value((kind, n)) for n in self._part.segments]
+        return values[0] if values.count(values[0]) == len(values) else None
+
+    @property
+    def brightness(self) -> int | None:
+        if Cap.BRIGHTNESS in self._part.caps:
+            value = self._value("brightness")
+        elif Cap.SEGMENT_BRIGHTNESS in self._part.caps:
+            value = self._uniform("level")
+        else:
+            return None
+        return round(value * _HA_BRIGHTNESS_MAX / PERCENT_MAX) if isinstance(value, int) else None
+
+    @property
+    def color_mode(self) -> ColorMode:
+        supported = self.supported_color_modes or set()
+        if not supported & set(_PART_COLOUR_MODES.values()):
+            return next(iter(supported))
+        colour = self._uniform("colour")
+        if isinstance(colour, int) and ColorMode.COLOR_TEMP in supported:
+            return ColorMode.COLOR_TEMP
+        if isinstance(colour, tuple) and ColorMode.RGB in supported:
+            return ColorMode.RGB
+        return ColorMode.UNKNOWN
+
+    @property
+    def rgb_color(self) -> Rgb | None:
+        colour = self._uniform("colour")
+        return colour if self.color_mode == ColorMode.RGB and isinstance(colour, tuple) else None
+
+    @property
+    def color_temp_kelvin(self) -> int | None:
+        colour = self._uniform("colour")
+        return colour if self.color_mode == ColorMode.COLOR_TEMP and isinstance(colour, int) else None
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        part, segments = self._part, self._part.segments
+        power = None if self._value("power") is True else intents.Power(True)
+        enable = None if self._value(("part", part.enable)) is True else intents.PartPower(part.key, True)
+        colour: Intent | None = None
+        if ATTR_RGB_COLOR in kwargs:
+            colour = intents.SegmentColour(((segments, tuple(kwargs[ATTR_RGB_COLOR])),))
+        elif ATTR_COLOR_TEMP_KELVIN in kwargs:
+            colour = intents.SegmentColourTemp(segments, kwargs[ATTR_COLOR_TEMP_KELVIN])
+        level: Intent | None = None
+        if ATTR_BRIGHTNESS in kwargs:
+            percent = max(1, round(brightness_to_value((1, PERCENT_MAX), kwargs[ATTR_BRIGHTNESS])))
+            whole = Cap.BRIGHTNESS in part.caps
+            level = intents.Brightness(percent) if whole else intents.SegmentBrightness(segments, percent)
+        await self._submit(power, enable, colour, level, invalid="invalid_segments")
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._submit(intents.PartPower(self._part.key, False))

@@ -22,6 +22,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     COMMAND_PREFIX,
     FRAME_SIZE,
     QUERY_PREFIX,
+    REPORT_PREFIX,
 )
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
@@ -43,6 +44,7 @@ AUTO_GAINS = bytes(3)  # video_settings.ksy white_balance: not manual
 _CAMERA_REGISTERS = (Domain.strip_direction, Domain.camera_position, Domain.gradual)
 HEALTHY = 1  # camera_controls.ksy camera_status
 SAME_BRIGHTNESS = 0x04  # dreamview.ksy module_setting
+LIGHT_STATUS = (0x30, 0x01)  # lamp_reports.ksy: the detail report, then its light status kind
 _DREAMVIEW_BODY = {  # the bytes each setting's command and reply share
     Domain.dreamview: 1,
     Domain.dreamview_saturation: 1,
@@ -112,6 +114,7 @@ class Lamp:
             Domain.dreamview_brightness: bytes([100]),
             Domain.dreamview_module: bytes([SAME_BRIGHTNESS, 0]),
         }
+        self.parts = [True] * len(speaks.model.parts)  # each part's enable flag, by part number
         self.clients: list[FakeClient] = []
         self.written: list[bytes] = []
         self._upload = 0
@@ -124,25 +127,28 @@ class Lamp:
                 self._upload = write.body.body.subtype
             elif write.body.index == A3_FINAL_INDEX:  # upload status sits one byte later for music bodies
                 client.notify(frame(A3_PREFIX, self._upload, *([0] if self._upload == Subtype.music_body else [])))
-            return None
+            return
         if write.header == A1_PREFIX:
             if write.body.index == A3_FINAL_INDEX:
                 client.notify(frame(A1_PREFIX, A1_UPLOAD))
-            return None
+            return
         if write.header == COMMAND_PREFIX:
             self._apply(write.body, data)
             echo = (
                 data[2:3] if int(write.body.opcode) == Domain.dreamview_module else b""
             )  # its setting, as an H6199 sent
-            return client.notify(frame(COMMAND_PREFIX, write.body.opcode, echo))
+            client.notify(frame(COMMAND_PREFIX, write.body.opcode, echo))
+            if _named(write.body.opcode) == "part_enable":  # a lamp with parts reports their state after a change
+                client.notify(frame(REPORT_PREFIX, *LIGHT_STATUS, self.power, *self.parts))
+            return
         domain = write.body.domain
         if self.drop.get(domain):
             self.drop[domain] -= 1
-            return None
+            return
         body = write.body.body
         if (reply := self._reply(domain, int(getattr(body, "group", getattr(body, "setting", 0))))) is not None:
             asyncio.get_running_loop().call_later(self.delay.get(domain, 0), client.notify, reply)
-        return None
+        return
 
     def _apply(self, command: Any, data: bytes) -> None:
         multi = command.body if command.opcode == Cmd.CommandOp.multi else None
@@ -151,7 +157,9 @@ class Lamp:
             self.kelvin = static.static_body.kelvin
         if self.ignore_writes:
             return
-        if int(command.opcode) in _CAMERA_REGISTERS:  # the command and query codes are the same
+        if _named(command.opcode) == "part_enable":  # shares its code with a camera register
+            self.parts[command.body.part] = bool(command.body.enabled)
+        elif int(command.opcode) in _CAMERA_REGISTERS:  # the command and query codes are the same
             self.camera[int(command.opcode)] = command.body.value
         elif command.opcode == _DISPLAY_SETTING:
             payload = data[4 : 4 + data[3]]
@@ -229,6 +237,10 @@ class Lamp:
         if (value := values.get(domain) or self.versions.get(domain)) is None:
             return None  # a query this lamp does not answer
         return frame(QUERY_PREFIX, domain, value)
+
+
+def _named(opcode: Any) -> str | None:
+    return getattr(opcode, "name", None)
 
 
 class FakeClient(MockBleakClient):  # type: ignore[misc]

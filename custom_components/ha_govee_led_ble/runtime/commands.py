@@ -184,12 +184,12 @@ class Commands:
         self, intent: Intent, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
     ) -> None:
         m = self.identity.resolved
-        parts = [(part, intents.frames(m, part)) for part in intents.parts(intent)]  # refuse before sending any
-        for part, frames in parts:
-            keys = self._fields(part).keys()
-            await self._execute_part(part, frames, {k: generations[k] for k in keys}, {k: values[k] for k in keys})
+        steps = [(step, intents.frames(m, step)) for step in intents.steps(intent)]  # refuse before sending any
+        for step, frames in steps:
+            keys = self._fields(step).keys()
+            await self._execute_step(step, frames, {k: generations[k] for k in keys}, {k: values[k] for k in keys})
 
-    async def _execute_part(
+    async def _execute_step(
         self, intent: Intent, frames: list[bytes], generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
     ) -> None:
         m = self.identity.resolved
@@ -299,6 +299,8 @@ class Commands:
                 return {("level", n): cmd.brightness(percent) for n in segments}
             case intents.SegmentColourTemp(segments, kelvin):
                 return {("colour", n): cmd.kelvin(kelvin)[0] for n in segments}
+            case intents.PartPower(key, on):
+                return {("part", intents.lamp_part(m, key).enable): on}
             case intents.Scene(key) if m.scenes is not None and key in (catalogue := scenes(m.scenes.catalogue)):
                 return {"mode": ("scene", m.scenes.selector(catalogue[key]))}
             case intents.MusicIntent(slug) if m.music is not None:

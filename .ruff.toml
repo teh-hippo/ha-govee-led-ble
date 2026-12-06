@@ -1,6 +1,6 @@
 target-version = "py315"
 line-length = 120
-extend-exclude = ["custom_components/ha_govee_led_ble/protocol/generated"]
+extend-exclude = ["custom_components/ha_govee_led_ble/protocol/generated", "tests/lamps/generated"]
 
 [lint]
 select = [

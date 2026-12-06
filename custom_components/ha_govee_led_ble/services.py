@@ -71,6 +71,11 @@ _SERVICES: dict[str, dict[Any, Any]] = {
 }
 
 
+_APPLY_CUSTOM_EFFECT_NAME = "apply_custom_effect"
+# The methods behind every light service: each acts on the whole device, so a part's light hands them to the main one.
+DEVICE_SERVICE_METHODS = frozenset(f"async_{name}" for name in (*_SERVICES, _APPLY_CUSTOM_EFFECT_NAME))
+
+
 @callback
 def async_register_services(hass: HomeAssistant) -> None:
     for name, schema in _SERVICES.items():
@@ -100,9 +105,9 @@ def async_register_studio_services(hass: HomeAssistant) -> None:
     service.async_register_platform_entity_service(
         hass,
         DOMAIN,
-        "apply_custom_effect",
+        _APPLY_CUSTOM_EFFECT_NAME,
         entity_domain=Platform.LIGHT,
         schema=_APPLY_CUSTOM_EFFECT,
-        func="async_apply_custom_effect",
+        func=f"async_{_APPLY_CUSTOM_EFFECT_NAME}",
         supports_response=SupportsResponse.OPTIONAL,
     )

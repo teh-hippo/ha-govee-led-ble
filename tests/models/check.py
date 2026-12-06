@@ -1,6 +1,8 @@
 """Model checks the type system cannot express; run over every model by test_models.py."""
 
+import json
 from dataclasses import MISSING, fields
+from pathlib import Path
 from typing import Any
 
 from custom_components.ha_govee_led_ble.const import FAMILY_CATEGORIES
@@ -9,6 +11,7 @@ from custom_components.ha_govee_led_ble.models.vocab import ACK, Cap, Model, Rea
 from custom_components.ha_govee_led_ble.protocol.frame import schema_root
 
 _SEGMENT_CAPS = {Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP}
+_STRINGS = Path(__file__).parents[2] / "custom_components/ha_govee_led_ble/strings.json"
 
 
 def check(model: Model) -> list[str]:
@@ -145,10 +148,24 @@ def _settings(model: Model) -> list[str]:
             errors.append("Effect Studio music sensitivity must match the model's")
 
     errors += _video(model, frozenset().union(*(m.video_settings for m in resolved)), facts)
+    for outcome in resolved:
+        errors += [error for error in parts(outcome) if error not in errors]
 
     for catalogue in {m.scenes.catalogue for m in resolved if m.scenes is not None}:
         try:
             scenes(catalogue)
         except (OSError, ValueError, KeyError) as error:
             errors.append(f"scene catalogue {catalogue}: {error}")
+    return errors
+
+
+def parts(model: Model) -> list[str]:
+    """Each part is a light with its own name, number and segments of the lamp."""
+    names = json.loads(_STRINGS.read_text(encoding="utf-8"))["entity"]["light"]
+    errors = [f"add a light name for part {part.key} to strings.json" for part in model.parts if part.key not in names]
+    for values, what in (([p.key for p in model.parts], "keys"), ([p.enable for p in model.parts], "numbers")):
+        if len(set(values)) != len(values):
+            errors.append(f"part {what} must be unique")
+    lamp = set(range(1, model.commands.segments + 1))
+    errors += [f"part {p.key} must be made of the lamp's segments" for p in model.parts if not set(p.segments) <= lamp]
     return errors

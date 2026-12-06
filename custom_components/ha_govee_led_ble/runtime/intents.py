@@ -15,6 +15,7 @@ from ..models.vocab import (
     Evidence,
     Model,
     MusicPreset,
+    Part,
     Read,
     VideoSetting,
     VideoSettings,
@@ -67,6 +68,14 @@ class SegmentBrightness:
 class SegmentColourTemp:
     segments: tuple[int, ...]
     kelvin: int
+
+
+@dataclass(frozen=True)
+class PartPower:
+    """Switch one part of the lamp on or off; the lamp's own power is separate."""
+
+    key: str
+    on: bool
 
 
 @dataclass(frozen=True)
@@ -227,6 +236,7 @@ type Intent = (
     | SegmentColour
     | SegmentBrightness
     | SegmentColourTemp
+    | PartPower
     | Query
     | Scene
     | MusicIntent
@@ -282,7 +292,7 @@ def evidence(m: Model, intent: Intent) -> Evidence | None:
     """What confirms an intent. A video setting is confirmed by the lamp accepting it, as the reference does."""
     if isinstance(intent, CameraSetting):
         return intent.control.register
-    if isinstance(intent, (WhiteBalance, EdgeBrightness, BlankScreen, *DREAMVIEW_INTENTS)):
+    if isinstance(intent, (PartPower, WhiteBalance, EdgeBrightness, BlankScreen, *DREAMVIEW_INTENTS)):
         return ACK
     cap = CAPS.get(type(intent))
     return m.evidence(cap) if cap is not None else None
@@ -304,7 +314,7 @@ def complete(intent: Intent, reported: Callable[[FieldKey], object]) -> Intent:
     return intent
 
 
-def parts(intent: Intent) -> tuple[Intent, ...]:
+def steps(intent: Intent) -> tuple[Intent, ...]:
     """The intents run in turn, each with its own evidence."""
     if isinstance(intent, VideoIntent) and intent.settings:
         return (replace(intent, settings=()), *intent.settings)
@@ -363,6 +373,8 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             return [standard_commands.static_brightness(cmd.brightness(percent), cmd.mask(segments, cmd.segments))]
         case SegmentColourTemp(segments, kelvin):
             return [_kelvin(m, segments, kelvin)]
+        case PartPower(key, on):
+            return [write.part_enable(lamp_part(m, key).enable, on)]
         case Query(read, group):
             if read not in m.reads:
                 raise ValueError(f"{m.sku} cannot read {read}")
@@ -423,6 +435,13 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             selector = m.scenes.type_selectors.get(SceneType.LAYERED, code) if m.scenes is not None else code
             return [*effect_bodies.layered_effect(layers, geometry), standard_commands.scene_selector(selector)]
     raise ValueError(f"unknown intent {intent!r}")
+
+
+def lamp_part(m: Model, key: str) -> Part:
+    found = next((part for part in m.parts if part.key == key), None)
+    if found is None:
+        raise ValueError(f"{m.sku} with this identity has no part {key}")
+    return found
 
 
 def _kelvin(m: Model, segments: tuple[int, ...], kelvin: int) -> bytes:

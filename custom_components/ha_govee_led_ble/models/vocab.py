@@ -8,7 +8,7 @@ from types import MappingProxyType
 from typing import Any, Literal, Protocol
 
 from ..protocol.converters import KelvinTable, Rgb, brightness_percent, segment_mask_lsb
-from ..protocol.writers import effect_bodies, standard_commands
+from ..protocol.writers import effect_bodies, parts, standard_commands
 from ..protocol.writers.effect_bodies import SceneGeometry
 from .catalogue import Scene, SceneType
 from .versions import Version, parse
@@ -161,6 +161,7 @@ class Writers:
     static_colour: Callable[[Rgb, int, Rgb, int], bytes] = standard_commands.static_colour
     music_selector: Callable[[int, int], bytes] = standard_commands.music_selector
     palette_diy: PaletteDiyWriter = effect_bodies.palette_diy
+    part_enable: Callable[[int, bool], bytes] = parts.enable
 
 
 @dataclass(frozen=True)
@@ -173,6 +174,25 @@ class StandardCommands:
     brightness_reply: Callable[[int], int] = brightness_percent  # what a reply carries to a percentage
     mask: Callable[[Iterable[int], int], int] = segment_mask_lsb
     writers: Writers = Writers()
+
+
+# What a part's light can take: its colour and Kelvin are its own segments'; its brightness is its own segments'
+# (SEGMENT_BRIGHTNESS) or the whole lamp's (BRIGHTNESS).
+PART_CAPS = frozenset({Cap.RGB, Cap.COLOUR_TEMP, Cap.BRIGHTNESS, Cap.SEGMENT_BRIGHTNESS})
+
+
+@dataclass(frozen=True)
+class Part:
+    """A physically separate light of the lamp, shown as its own light entity beside the main light."""
+
+    key: str  # its entity's translation key and unique ID suffix
+    segments: tuple[int, ...]  # the lamp's segments it is made of, from 1
+    enable: int  # its number in the part enable command and in the light status report
+    caps: frozenset[Cap] = frozenset()  # from PART_CAPS; none: on and off only
+
+    def __post_init__(self) -> None:
+        if not self.caps <= PART_CAPS:
+            raise ValueError(f"part {self.key} names caps a part cannot take: {sorted(self.caps - PART_CAPS)}")
 
 
 @dataclass(frozen=True)
@@ -389,6 +409,7 @@ class Model:
     studio_categories: frozenset[str]
     rules: tuple[Rule, ...] = ()
     confirm: Mapping[Cap, Evidence] = STANDARD_CONFIRM
+    parts: tuple[Part, ...] = ()  # physically separate lights, each its own entity; none: the main light only
     scenes: Scenes | None = None
     music: Music | None = None
     video: Video | None = None

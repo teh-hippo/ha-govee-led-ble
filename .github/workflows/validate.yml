@@ -216,6 +216,7 @@ jobs:
           path: .mypy_cache
           key: mypy-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
           restore-keys: mypy-${{ runner.os }}-${{ runner.arch }}-
+      - uses: ./.github/actions/setup-kaitai  # compiles the test-only lamps
       - run: make check-code
       - run: uv cache prune --ci
 

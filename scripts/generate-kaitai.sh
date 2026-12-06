@@ -49,6 +49,17 @@ case "$mode" in
     output="$2"
     package_args=()
     ;;
+  tests)
+    # Test-only lamps: compiled against the runtime blocks, never shipped.
+    mapfile -d '' -t specs < <(find tests/lamps -maxdepth 1 -type f -name '*.ksy' -printf '%P\0' | LC_ALL=C sort -z)
+    mapfile -t expected < <(for spec in "${specs[@]}"; do basename "$spec" .ksy; done | sed 's/$/.py/')
+    kaitai_inputs="tests/lamps"
+    output="tests/lamps/generated"
+    package_args=(
+      --python-package
+      custom_components.ha_govee_led_ble.protocol.generated
+    )
+    ;;
   runtime-from)
     if [[ -z "${2:-}" || -z "${3:-}" ]]; then
       echo "runtime-from requires a generated source and output directory" >&2
@@ -58,7 +69,7 @@ case "$mode" in
     output="$3"
     ;;
   *)
-    echo "usage: $0 [runtime|all|runtime-from|verify] [output-directory]" >&2
+    echo "usage: $0 [runtime|tests|all|runtime-from|verify] [output-directory]" >&2
     exit 2
     ;;
 esac
@@ -107,7 +118,7 @@ else
   inputs=()
   for spec in "${specs[@]}"; do
     [[ "$spec" == *.ksy ]] || spec="$spec.ksy"
-    inputs+=("$kaitai/$spec")
+    inputs+=("${kaitai_inputs:-$kaitai}/$spec")
   done
 
   "${compiler[@]}" \

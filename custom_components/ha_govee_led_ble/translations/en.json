@@ -294,6 +294,56 @@
     }
   },
   "entity": {
+    "light": {
+      "aurora": {
+        "name": "Aurora"
+      },
+      "coarse_aurora": {
+        "name": "Coarse aurora"
+      },
+      "fine_aurora": {
+        "name": "Fine aurora"
+      },
+      "stars": {
+        "name": "Stars"
+      },
+      "top": {
+        "name": "Top"
+      },
+      "middle": {
+        "name": "Middle"
+      },
+      "side": {
+        "name": "Side"
+      },
+      "bottom": {
+        "name": "Bottom"
+      },
+      "source_0": {
+        "name": "Light source 1"
+      },
+      "source_1": {
+        "name": "Light source 2"
+      },
+      "left_bar": {
+        "name": "Left light bar"
+      },
+      "right_bar": {
+        "name": "Right light bar"
+      },
+      "pole": {
+        "name": "Pole"
+      },
+      "base": {
+        "name": "Base"
+      },
+      "panel": {
+        "name": "Panel"
+      },
+      "ring": {
+        "name": "Ring"
+      }
+    },
     "select": {
       "strip_direction": {
         "name": "Strip direction",

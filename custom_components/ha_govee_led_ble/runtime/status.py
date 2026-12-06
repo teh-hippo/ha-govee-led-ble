@@ -20,7 +20,8 @@ from ..protocol.transport import (
     xor_checksum,
 )
 
-type FieldKey = str | tuple[str, int]  # "power", "brightness", "mode", ("colour", n), ("level", n); n is 1-based
+# "power", "brightness", "mode", ("colour", n), ("level", n) with n from 1, and ("part", n) by the part's number.
+type FieldKey = str | tuple[str, int]
 type ReplyKey = tuple[Any, ...]
 REPORT = "report"  # the first part of a ReplyKey for what the lamp sends unasked
 
@@ -103,7 +104,13 @@ def _report(model: Model, body: Any) -> dict[FieldKey, object]:
     if report == "brightness":
         return {"brightness": model.commands.brightness_reply(body.body.value)}
     if report == "detail" and getattr(body.body.kind, "name", None) == "light_status":
-        return {"power": bool(body.body.body.is_on)}
+        status = body.body.body
+        reported = len(status.parts)
+        fields: dict[FieldKey, object] = {"power": bool(status.is_on)}
+        fields.update(
+            (("part", p.enable), bool(status.parts[p.enable].enabled)) for p in model.parts if p.enable < reported
+        )
+        return fields
     if report == "members":
         return {"dreamview_members": tuple(body.body.connected)}
     if report == "dreamview" and getattr(body.body.kind, "name", None) == "switch":

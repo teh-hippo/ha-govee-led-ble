@@ -17,6 +17,8 @@ PROTOCOL_SCHEMAS := $(sort $(shell find $(INTEGRATION_DIR) -type f -name '*.ksy'
 PROTOCOL_OUTPUT_NAMES := __init__.py $(addsuffix .py,$(basename $(notdir $(PROTOCOL_SCHEMAS))))
 PROTOCOL_OUTPUTS := $(addprefix $(PROTOCOL_DIR)/,$(PROTOCOL_OUTPUT_NAMES))
 PROTOCOL_INPUTS := $(PROTOCOL_SCHEMAS) scripts/generate-kaitai.sh .kaitai-version Makefile
+TEST_LAMP_SCHEMAS := $(sort $(wildcard tests/lamps/*.ksy))
+TEST_LAMP_OUTPUTS := $(addprefix tests/lamps/generated/,$(addsuffix .py,$(basename $(notdir $(TEST_LAMP_SCHEMAS)))))
 
 FRONTEND_MANIFEST := $(FRONTEND_OUTPUT_DIR)/manifest.json
 FRONTEND_BOOTSTRAP := $(FRONTEND_OUTPUT_DIR)/effect-studio-bootstrap.js
@@ -66,7 +68,10 @@ verify-kaitai:
 $(PROTOCOL_OUTPUTS) &: $(PROTOCOL_INPUTS) | verify-kaitai
 	bash scripts/generate-kaitai.sh runtime
 
-protocol: verify-kaitai $(PROTOCOL_OUTPUTS)
+protocol: verify-kaitai $(PROTOCOL_OUTPUTS) $(TEST_LAMP_OUTPUTS)
+
+$(TEST_LAMP_OUTPUTS) &: $(TEST_LAMP_SCHEMAS) $(PROTOCOL_INPUTS) | verify-kaitai
+	bash scripts/generate-kaitai.sh tests
 
 $(FRONTEND_NODE_MODULES_LOCK): frontend/package.json frontend/package-lock.json .node-version | verify-node
 	$(NPM) --prefix frontend ci --ignore-scripts
@@ -139,7 +144,7 @@ check-static:
 	uv run --no-sync vulture $(INTEGRATION_DIR) vulture_whitelist.py --min-confidence 60 --exclude "*/protocol/generated/*"
 	uv run --no-sync mypy custom_components/ha_govee_led_ble tests
 
-check-tests:
+check-tests: $(TEST_LAMP_OUTPUTS)
 	uv run --no-sync pytest tests/ -n $(PYTEST_WORKERS) --dist worksteal --cov=$(INTEGRATION_DIR) --cov-branch --cov-report= -v --tb=short
 	uv run --no-sync coverage report --precision=2 --include='custom_components/ha_govee_led_ble/*'
 
@@ -148,4 +153,4 @@ package: build verify-generated
 
 clean:
 	rm -rf $(BUILD_DIR) $(DIST_DIR)
-	rm -f $(PROTOCOL_OUTPUTS) $(FRONTEND_OUTPUTS) $(FRONTEND_FIXTURE)
+	rm -f $(PROTOCOL_OUTPUTS) $(TEST_LAMP_OUTPUTS) $(FRONTEND_OUTPUTS) $(FRONTEND_FIXTURE)
