@@ -26,7 +26,7 @@ from .coordinator import GoveeCoordinator
 from .effect_names import Entry, normalise, resolve, supported_categories
 from .effects.content import EffectError
 from .entity import GoveeEntity
-from .models.vocab import Cap, Part, Read
+from .models.vocab import Cap, Part, Read, every_part
 from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
 from .runtime.intents import Intent
@@ -36,6 +36,12 @@ from .studio.store import DEVICE_CACHE
 PARALLEL_UPDATES = 0
 _HA_BRIGHTNESS_MAX = 255  # HA's brightness scale
 _PART_COLOUR_MODES = {Cap.RGB: ColorMode.RGB, Cap.COLOUR_TEMP: ColorMode.COLOR_TEMP}
+# What a part must take for each turn-on field; checked before anything is sent.
+_PART_TAKES = {
+    ATTR_RGB_COLOR: {Cap.RGB},
+    ATTR_COLOR_TEMP_KELVIN: {Cap.COLOUR_TEMP},
+    ATTR_BRIGHTNESS: {Cap.BRIGHTNESS, Cap.SEGMENT_BRIGHTNESS},
+}
 _UNCONFIRMED_NAMES = {"power": "is_on", "brightness": "brightness_pct", "mode": "color_mode"}
 
 
@@ -44,7 +50,9 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     main = GoveeLight(coordinator)
-    async_add_entities([main, *(GoveePartLight(coordinator, part, main) for part in coordinator.resolved.parts)])
+    resolved = {part.key: part for part in coordinator.resolved.parts}
+    every = every_part(coordinator.model) | resolved
+    async_add_entities([main, *(GoveePartLight(coordinator, part, main) for part in every.values())])
 
 
 _VIDEO = "video"  # the lamp's last reported video settings, which it reports only while a video mode runs
@@ -455,6 +463,11 @@ class GoveePartLight(GoveeEntity, LightEntity):
         dims = bool(part.caps & {Cap.BRIGHTNESS, Cap.SEGMENT_BRIGHTNESS})
         self._attr_supported_color_modes = modes or {ColorMode.BRIGHTNESS if dims else ColorMode.ONOFF}
 
+    @property
+    def available(self) -> bool:
+        """Only an identity with this part has it."""
+        return super().available and any(part.key == self._part.key for part in self.coordinator.resolved.parts)
+
     def _keys(self) -> list[Any]:
         part = self._part
         level = [("level", n) for n in part.segments] if Cap.SEGMENT_BRIGHTNESS in part.caps else []
@@ -511,6 +524,8 @@ class GoveePartLight(GoveeEntity, LightEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         part, segments = self._part, self._part.segments
+        if any(name in kwargs and not part.caps & caps for name, caps in _PART_TAKES.items()):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_segments")
         power = None if self._value("power") is True else intents.Power(True)
         enable = None if self._value(("part", part.enable)) is True else intents.PartPower(part.key, True)
         colour: Intent | None = None

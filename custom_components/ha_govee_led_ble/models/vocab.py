@@ -695,6 +695,11 @@ def setup_needs(model: Model) -> frozenset[IdentityValue]:
     return frozenset().union(*(rule.uses() for rule in model.rules))
 
 
+def every_part(model: Model) -> dict[str, Part]:
+    """Every part some identity of the model has, by key: each is an entity whatever this lamp's identity."""
+    return {part.key: part for outcome in outcomes(model) for part in outcome.parts}
+
+
 def outcomes(model: Model) -> list[Model]:
     """The model under every combination of rule outcomes, for whatever must cover any identity."""
     choices = [(*(case.then for case in rule.cases), rule.otherwise) for rule in model.rules]

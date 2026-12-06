@@ -384,6 +384,42 @@
     "switch": {
       "gradual": {
         "name": "Gradual"
+      },
+      "top_enabled": {
+        "name": "Top enabled"
+      },
+      "middle_enabled": {
+        "name": "Middle enabled"
+      },
+      "side_enabled": {
+        "name": "Side enabled"
+      },
+      "bottom_enabled": {
+        "name": "Bottom enabled"
+      },
+      "panel_enabled": {
+        "name": "Panel enabled"
+      },
+      "ring_enabled": {
+        "name": "Ring enabled"
+      },
+      "left_bar_enabled": {
+        "name": "Left light bar enabled"
+      },
+      "right_bar_enabled": {
+        "name": "Right light bar enabled"
+      },
+      "pole_enabled": {
+        "name": "Pole enabled"
+      },
+      "base_enabled": {
+        "name": "Base enabled"
+      },
+      "source_0_enabled": {
+        "name": "Light source 1 enabled"
+      },
+      "source_1_enabled": {
+        "name": "Light source 2 enabled"
       }
     }
   }

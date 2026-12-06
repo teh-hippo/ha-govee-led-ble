@@ -267,8 +267,11 @@ its parts (`Model.parts`); each names its segments of the lamp, its number in th
 status report, and what its light takes (colour, Kelvin, and brightness of its own segments or of the whole lamp).
 Home Assistant shows one device with the main light and one light per part (`{addr}_{key}`, translation key `key`),
 as integrations with segmented lamps do. A part's light is on while the lamp and the part are both on; turning it on
-switches the lamp on where needed and enables the part; colour and brightness go to its segments. Light services act
-on the whole device from any of its lights. Segments stay inside a light: they are never entities.
+switches the lamp on where needed and enables the part; colour and brightness go to its segments. A request the part
+cannot take is refused before anything is sent. Every part some identity has is an entity, unavailable on the others;
+each also keeps its hidden `{addr}_{key}_enabled` switch, which writes the same enable flag. Light services act on the
+whole device from any of its lights, once per device however many of them a call targets. Segments stay inside a
+light: they are never entities.
 
 Static baseline (issues rank 1: #745, #451/#715/#716, #776, #806) is owned by `DeviceState` with three sources: an
 observed reply, a delivered-and-acknowledged write, or a declared cold read of the retained palette while an effect

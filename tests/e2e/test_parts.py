@@ -2,14 +2,18 @@
 on its own."""
 
 import asyncio
+from dataclasses import replace
 from unittest.mock import patch
 
 import pytest
-from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Cap, Case, Rule, When
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks
 from tests.lamps import PARTS
 from tests.models.check import parts
@@ -45,8 +49,11 @@ async def test_each_part_is_a_light_of_the_one_device(hass, setup_entry, lamp) -
 
     registry = er.async_get(hass)
     addr = ADDRESS.replace(":", "").lower()
-    lights = {e.entity_id: (e.unique_id, e.translation_key, e.device_id) for e in registry.entities.values()}
-    del lights["switch.govee_hpart_gradual"]
+    lights = {
+        e.entity_id: (e.unique_id, e.translation_key, e.device_id)
+        for e in registry.entities.values()
+        if e.domain == "light"
+    }
     device = lights[MAIN][2]
     assert lights == {
         MAIN: (addr, None, device),
@@ -117,6 +124,56 @@ async def test_queued_writes_to_different_parts_each_land(hass, setup_entry, lam
     )
 
     assert lamp.parts == [False, False]
+
+
+@LAMP
+async def test_a_part_only_some_identities_have_is_a_light_that_is_unavailable_on_others(
+    hass, setup_entry, lamp
+) -> None:
+    later = Rule(
+        "test: parts from firmware 1.01.00",
+        cases=(Case((When(firmware_at_least="1.01.00"),), {"parts": PARTS.parts}),),
+        otherwise={"parts": ()},
+    )
+    with patch.dict(MODELS, {PARTS.sku: replace(PARTS, parts=(), rules=(later,))}):
+        lamp.power = True
+        await _setup(setup_entry)  # the lamp reports firmware 1.00.00
+
+        assert hass.states.get(MAIN).state == STATE_ON
+        assert hass.states.get(PANEL).state == STATE_UNAVAILABLE
+        assert hass.states.get(RING).state == STATE_UNAVAILABLE
+
+
+@LAMP
+async def test_each_part_keeps_its_hidden_enable_switch(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await _setup(setup_entry)
+    registry = er.async_get(hass)
+    addr = ADDRESS.replace(":", "").lower()
+    switch = registry.async_get_entity_id("switch", DOMAIN, f"{addr}_panel_enabled")
+    assert switch is not None
+    entry = registry.async_get(switch)
+    assert entry is not None and entry.hidden_by is er.RegistryEntryHider.INTEGRATION
+
+    await hass.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)
+
+    assert lamp.parts == [False, True]
+    assert hass.states.get(switch).state == STATE_OFF
+    assert hass.states.get(PANEL).state == STATE_OFF
+
+
+@LAMP
+async def test_a_request_a_part_cannot_take_is_refused_before_anything_is_sent(hass, setup_entry, lamp) -> None:
+    undimmed = replace(PARTS.parts[1], caps=frozenset({Cap.RGB}))
+    with patch.dict(MODELS, {PARTS.sku: replace(PARTS, parts=(PARTS.parts[0], undimmed))}):
+        await _setup(setup_entry)  # the lamp is off
+        before = len(lamp.written)
+
+        with pytest.raises(ServiceValidationError):
+            await _call(hass, "turn_on", RING, rgb_color=list(RED), brightness=128)
+
+        assert not [data for data in lamp.written[before:] if data[0] != QUERY_PREFIX]
+        assert not lamp.power
 
 
 @LAMP
