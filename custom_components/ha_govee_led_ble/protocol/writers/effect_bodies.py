@@ -1,6 +1,6 @@
 """Writer for uploaded effect bodies, framed as A3 uploads."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,6 +10,7 @@ from ..frame import SharedValues, child, parse, parse_child, rgb_node, serialize
 from ..transport import fragment_a1, fragment_a3
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
+Selectors = load_generated_class("selectors", "Selectors")
 Subtype = EffectBodies.UploadSubtype
 
 FULL_WIDTH_TENTHS = 10  # an applied area this wide covers the whole strip
@@ -27,6 +28,7 @@ _LAYER_FIXED = 17  # effect_layer without its brightness blocks, palette and exc
 _PAINT_HEAD = 3 + _RGB + 1  # effect, speed, brightness, background, num_groups
 _PAINT_GROUP_HEAD = 1 + _RGB  # num_segment_indices, fill
 _DIY_HEAD = 4  # family, variant, speed, len_palette
+_MUSIC_HEAD = 2  # mode, num_palette
 
 _SEGMENT, _CONTINUOUS, _RANDOM, _CUSTOM = (int(value) for value in SharedValues.SelectType)
 _GRADIENT_GROUPS, _GROUPS = (
@@ -248,6 +250,15 @@ def palette_scene(param: bytes) -> list[bytes]:
     return fragment_a3(Subtype.palette_scene, serialize(parse(EffectBodies.PaletteScene, param), len(param)))
 
 
-def music_body(body: bytes) -> list[bytes]:
-    """Upload a music companion body."""
-    return fragment_a3(Subtype.music_body, serialize(parse(EffectBodies.MusicBody, body), len(body)))
+def music_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | Rgb]) -> list[bytes]:
+    """Upload a music mode's preset: its palette, then its settings by the names the schema gives them."""
+    root = EffectBodies.MusicBody()
+    root.mode = Selectors.MusicMode(code)
+    root.num_palette = len(palette)
+    root.palette = [rgb_node(root, colour) for colour in palette]
+    tail = root.tail = child(getattr(EffectBodies, f"{root.mode.name.title().replace('_', '')}Tail"), root)
+    for name, value in settings.items():
+        setattr(tail, name, rgb_node(tail, value) if isinstance(value, tuple) else value)
+    root.padding = []
+    size = _MUSIC_HEAD + _RGB * len(palette) + sum(_RGB if isinstance(v, tuple) else 1 for v in settings.values())
+    return fragment_a3(Subtype.music_body, serialize(root, size))

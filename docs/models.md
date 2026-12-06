@@ -36,6 +36,30 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
   Unknown bytes stay opaque (`unknown_*`), with no invented validation. Never edit `protocol/generated/`.
 - **Shared parts come from `vocab`** (`STANDARD_CONFIRM`, `STANDARD_MUSIC_MODES`, `MUSIC_PALETTE`); never copy them.
 
+## Layout of `__init__.py`
+
+Every model file has the same sections in the same order, and the same names for the same things:
+
+1. `_PROTOCOL_IDS`, `_IC_COUNT`, `_KELVIN` and any other identity facts.
+2. `_CAPS`
+3. `_COMMANDS`, `_STATUS`
+4. `_MUSIC`, `_VIDEO`, `_SCENES` (those the model has)
+5. The rule outcomes: the same name with what differs, e.g. `_STATUS_COLOUR_ONLY`, `_SCENES_FORMAT_0`, `_CAPS_EARLY`.
+6. `MODEL`, whose fields are names from above: `sku`, `protocol_ids`, `caps`, `commands`, `status`, then `music`,
+   `scenes`, `video`, `rules`, `studio_categories` and the rest.
+
+## No blobs
+
+Every value sent to a lamp is a named setting; never a hex or byte string to decode, and a comment does not count as
+naming it. Colours are named (`RED`, `MUSIC_PALETTE`). A music preset gives its palette and its settings by the names
+the music body's schema uses:
+
+```python
+MusicMode("piano_keys", 0x34, MusicPreset(MUSIC_PALETTE, {"gradient": 0, "key_count": 15, "speed": 10, ...}))
+```
+
+The schema owns the layout and writes the bytes. A field the schema lacks is a schema change first.
+
 ## Rules of the form
 
 - A setting a rule gives stays at its default on the model and comes from one rule only. Rules may not change status

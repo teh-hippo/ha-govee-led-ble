@@ -12,6 +12,7 @@ from ..vocab import (
     Model,
     Music,
     MusicMode,
+    MusicPreset,
     Read,
     Rule,
     Scenes,
@@ -20,64 +21,101 @@ from ..vocab import (
     When,
 )
 
+_PROTOCOL_IDS = frozenset({(2, 1), (3, 1)})  # spoken the same way
 _IC_COUNT = 15
-_SCENE_FORMAT_1 = Scenes(
-    "h618a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=True)
-)
-_SCENE_FORMAT_0 = Scenes("h618a", frozenset({0}), SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=False))
+_KELVIN = KelvinTable(2000, 9000)
+_HOPPING_BACKGROUND = (1, 1, 1)
 
-_THREE_PER_PAGE = StandardStatus(
+_CAPS = frozenset(
+    {
+        *(Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SCENE, Cap.MUSIC, Cap.DIY, Cap.LAYERED),
+        *(Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP),
+    }
+)
+
+_COMMANDS = StandardCommands(segments=_IC_COUNT, kelvin=_KELVIN)
+_STATUS = StandardStatus(
     reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
     segment_group_size=3,
     retained_palette=True,
     colour_mode_selector=1,
 )
-_FOUR_PER_PAGE = replace(_THREE_PER_PAGE, segment_group_size=4)
-_COLOUR_ONLY = replace(_FOUR_PER_PAGE, segment_query="colour_segments")
+_STATUS_FOUR_PER_PAGE = replace(_STATUS, segment_group_size=4)
+# No brightness on these pages: segment brightness trusts the ACK.
+_STATUS_COLOUR_ONLY = replace(_STATUS_FOUR_PER_PAGE, segment_query="colour_segments")
+
+_MUSIC = Music(
+    modes=(
+        *STANDARD_MUSIC_MODES,
+        MusicMode("separation", 0x32, MusicPreset(MUSIC_PALETTE, {"point": 3, "gradient": 0, "speed": 97})),
+        MusicMode(
+            "hopping",
+            0x33,
+            MusicPreset(
+                MUSIC_PALETTE,
+                {
+                    "background": _HOPPING_BACKGROUND,
+                    "rel_brightness": 25,
+                    "speed": 98,
+                    "piece_length_min": 1,
+                    "piece_length_max": 3,
+                    "piece_count_min": 2,
+                    "piece_count_max": 6,
+                },
+            ),
+        ),
+        MusicMode(
+            "piano_keys",
+            0x34,
+            MusicPreset(
+                MUSIC_PALETTE, {"gradient": 0, "key_count": 11, "speed": 10, "off_minimum": 4, "off_maximum": 5}
+            ),
+        ),
+        MusicMode(
+            "fountain",
+            0x35,
+            MusicPreset(MUSIC_PALETTE, {"start_point": 1, "piece_len": 1, "piece_num": 3, "speed": 80}),
+        ),
+        MusicMode("day_and_night", 0x37, MusicPreset(MUSIC_PALETTE, {"piece_count": 7, "speed": 10, "gradient": 0})),
+        MusicMode("bloom", 0x30, MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80})),
+        MusicMode(
+            "shiny",
+            0x31,
+            MusicPreset(MUSIC_PALETTE, {"minimum_brightness": 5, "maximum_brightness": 100, "speed": 10}),
+        ),
+    )
+)
+
+_SCENES = Scenes("h618a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=True))
+_SCENES_FORMAT_0 = replace(
+    _SCENES, scene_formats=frozenset({0}), geometry=SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=False)
+)
 
 MODEL = Model(
     sku="H618A",
-    protocol_ids=frozenset({(2, 1), (3, 1)}),  # spoken the same way
-    caps=frozenset(
-        {
-            *(Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SCENE, Cap.MUSIC, Cap.DIY, Cap.LAYERED),
-            *(Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP),
-        }
-    ),
-    commands=StandardCommands(segments=_IC_COUNT, kelvin=KelvinTable(2000, 9000)),
-    status=_THREE_PER_PAGE,
-    music=Music(
-        modes=(
-            *STANDARD_MUSIC_MODES,
-            MusicMode("separation", 0x32, bytes.fromhex(f"32{MUSIC_PALETTE}0300610000000000")),
-            MusicMode(
-                "hopping", 0x33, bytes.fromhex(f"33{MUSIC_PALETTE}01010119620103020600000000000000000000000000000000")
-            ),
-            MusicMode("piano_keys", 0x34, bytes.fromhex(f"34{MUSIC_PALETTE}000b0a0405000000")),
-            MusicMode("fountain", 0x35, bytes.fromhex(f"35{MUSIC_PALETTE}0101035000000000")),
-            MusicMode("day_and_night", 0x37, bytes.fromhex(f"37{MUSIC_PALETTE}070a000000000000")),
-            MusicMode("bloom", 0x30, bytes.fromhex(f"30{MUSIC_PALETTE}0a50000000000000")),
-            MusicMode("shiny", 0x31, bytes.fromhex(f"31{MUSIC_PALETTE}05640a0000000000")),
-        )
-    ),
+    protocol_ids=_PROTOCOL_IDS,
+    caps=_CAPS,
+    commands=_COMMANDS,
+    status=_STATUS,
+    music=_MUSIC,
     rules=(
         Rule(
             "segment read-back: brightness and colour three per page at firmware 1.06.00 and hardware 1.00.02 or "
             "later, else colour only four per page. Deviation: protocol 3/1 on hardware 3.00.00 or later gives "
             "brightness and colour four per page (an H618A on 3/1, hardware 3.08.01, firmware 1.00.11)",
             cases=(
-                Case((When("1.06.00", "1.00.02"),), {"status": _THREE_PER_PAGE}),
+                Case((When("1.06.00", "1.00.02"),), {"status": _STATUS}),
                 Case(
                     (When(hardware_at_least="3.00.00", protocol_ids=frozenset({(3, 1)})),),
-                    {"status": _FOUR_PER_PAGE},
+                    {"status": _STATUS_FOUR_PER_PAGE},
                 ),
             ),
-            otherwise={"status": _COLOUR_ONLY},  # no brightness on these pages: segment brightness trusts the ACK
+            otherwise={"status": _STATUS_COLOUR_ONLY},
         ),
         Rule(
             "scene format 1 and full scene layer options: firmware at least 1.06.00 and hardware at least 1.00.02",
-            cases=(Case((When("1.06.00", "1.00.02"),), {"scenes": _SCENE_FORMAT_1}),),
-            otherwise={"scenes": _SCENE_FORMAT_0},
+            cases=(Case((When("1.06.00", "1.00.02"),), {"scenes": _SCENES}),),
+            otherwise={"scenes": _SCENES_FORMAT_0},
         ),
     ),
     studio_categories=frozenset({"effects", "multi_layered", "advanced"}),

@@ -28,25 +28,40 @@ _IC_COUNT = 15
 _EARLY = frozenset({(1, 1)})  # the early command language
 _STANDARD = frozenset({(2, 1)})  # the standard command language; 3/1 and 4/1 are newer and take scene uploads
 _NEWER = frozenset({(3, 1), (4, 1)})
-_KNOWN = _EARLY | _STANDARD | _NEWER
+_PROTOCOL_IDS = _EARLY | _STANDARD | _NEWER
 _DREAMVIEW_MEMBERS = 5  # the reference's limit for this product type
 _KELVIN = KelvinTable(2000, 9000)
 _REGISTER = BrightnessRegister(20, 254)
 
-_STANDARD_COMMANDS = StandardCommands(segments=_IC_COUNT, kelvin=_KELVIN)
-_EARLY_COMMANDS = StandardCommands(
+_CAPS = frozenset(
+    {
+        *(Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS),
+        *(Cap.SCENE, Cap.MUSIC, Cap.DIY, Cap.LAYERED, Cap.VIDEO),
+    }
+)
+_CAPS_EARLY = _CAPS - {Cap.SEGMENT_BRIGHTNESS}  # its colour-only pages and frames carry no segment level
+
+_COMMANDS = StandardCommands(segments=_IC_COUNT, kelvin=_KELVIN)
+_COMMANDS_EARLY = StandardCommands(
     segments=_IC_COUNT,
     kelvin=_KELVIN,
     brightness=_REGISTER.to_wire,
     brightness_reply=_REGISTER.from_wire,
     language="early",
 )
-_STANDARD_MUSIC = Music(
+_STATUS = StandardStatus(
+    reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, *IDENTITY_READS, Read.SEGMENTS}),
+    segment_group_size=4,
+)
+# Pages a lamp outside the standard language answers: colour only, asked with the colour mode selector it uses.
+_STATUS_COLOUR_ONLY = replace(_STATUS, segment_query="colour_segments", colour_mode_selector=1)
+
+_MUSIC = Music(
     modes=STANDARD_MUSIC_MODES,
     sensitivity_max=100,
     sensitivity_default=99,
 )
-_EARLY_MUSIC = Music(
+_MUSIC_EARLY = Music(
     modes=(
         MusicMode("energetic", 0x00),
         MusicMode("rhythm", 0x05),
@@ -54,13 +69,6 @@ _EARLY_MUSIC = Music(
         MusicMode("rolling", 0x02),
     )
 )
-
-_FOUR_PER_PAGE = StandardStatus(
-    reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, *IDENTITY_READS, Read.SEGMENTS}),
-    segment_group_size=4,
-)
-# Pages a lamp outside the standard language answers: colour only, asked with the colour mode selector it uses.
-_COLOUR_ONLY = replace(_FOUR_PER_PAGE, segment_query="colour_segments", colour_mode_selector=1)
 
 # (red, blue) gains for each white-balance position from 1.
 _WHITE_BALANCE = (
@@ -96,48 +104,43 @@ _VIDEO = Video(
 )
 _ALL_REGISTERS = frozenset({VideoSetting.WHITE_BALANCE, VideoSetting.RELATIVE_BRIGHTNESS, VideoSetting.BLANK_SCREEN})
 
-_UPLOADED_SCENES = Scenes("h6199", frozenset({0, 1}))
+_SCENES = Scenes("h6199", frozenset({0, 1}))
 # The early language runs every uploaded scene of a type through that type's selector.
-_EARLY_UPLOADED_SCENES = replace(_UPLOADED_SCENES, type_selectors={SceneType.PALETTE: 199, SceneType.LAYERED: 401})
+_SCENES_EARLY = replace(_SCENES, type_selectors={SceneType.PALETTE: 199, SceneType.LAYERED: 401})
 # Firmware without scene uploads runs these built-in scenes by their selector alone.
-_SELECTOR_SCENES = Scenes("h6199", frozenset({0}), selector_codes=frozenset({0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22}))
-
-_STANDARD_CAPS = frozenset(
-    {
-        *(Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS),
-        *(Cap.SCENE, Cap.MUSIC, Cap.DIY, Cap.LAYERED, Cap.VIDEO),
-    }
+_SCENES_SELECTOR_ONLY = Scenes(
+    "h6199", frozenset({0}), selector_codes=frozenset({0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22})
 )
-_EARLY_CAPS = _STANDARD_CAPS - {Cap.SEGMENT_BRIGHTNESS}  # its colour-only pages and frames carry no segment level
+
 _UPLOAD_CATEGORIES = frozenset({"effects", "advanced"})
-_STANDARD_LANGUAGE = {"commands": _STANDARD_COMMANDS, "music": _STANDARD_MUSIC, "status": _FOUR_PER_PAGE}
-_EARLY_LANGUAGE = {"commands": _EARLY_COMMANDS, "music": _EARLY_MUSIC, "status": _COLOUR_ONLY}
+_STANDARD_LANGUAGE = {"commands": _COMMANDS, "music": _MUSIC, "status": _STATUS}
+_EARLY_LANGUAGE = {"commands": _COMMANDS_EARLY, "music": _MUSIC_EARLY, "status": _STATUS_COLOUR_ONLY}
 _UPLOADS = {
     **_STANDARD_LANGUAGE,
-    "caps": _STANDARD_CAPS,
+    "caps": _CAPS,
     "video_sound_effects": True,
-    "scenes": _UPLOADED_SCENES,
+    "scenes": _SCENES,
     "studio_categories": _UPLOAD_CATEGORIES,
 }
 _NO_UPLOADS = {
     **_STANDARD_LANGUAGE,
-    "caps": _STANDARD_CAPS - {Cap.LAYERED},
+    "caps": _CAPS - {Cap.LAYERED},
     "video_sound_effects": False,
-    "scenes": _SELECTOR_SCENES,
+    "scenes": _SCENES_SELECTOR_ONLY,
     "studio_categories": frozenset({"effects"}),
 }
 _EARLY_UPLOADS = {
     **_EARLY_LANGUAGE,
-    "caps": _EARLY_CAPS,
+    "caps": _CAPS_EARLY,
     "video_sound_effects": True,
-    "scenes": _EARLY_UPLOADED_SCENES,
+    "scenes": _SCENES_EARLY,
     "studio_categories": _UPLOAD_CATEGORIES,
 }
 _EARLY_NO_UPLOADS = {
     **_EARLY_LANGUAGE,
-    "caps": _EARLY_CAPS - {Cap.LAYERED},
+    "caps": _CAPS_EARLY - {Cap.LAYERED},
     "video_sound_effects": False,
-    "scenes": _SELECTOR_SCENES,
+    "scenes": _SCENES_SELECTOR_ONLY,
     "studio_categories": frozenset({"effects"}),
 }
 # Without a protocol ID the language is unknown; power is the one write every H6199 language shares.
@@ -145,18 +148,17 @@ _POWER_ONLY = {
     **_EARLY_LANGUAGE,
     "caps": frozenset({Cap.POWER}),
     "video_sound_effects": False,
-    "scenes": _SELECTOR_SCENES,
+    "scenes": _SCENES_SELECTOR_ONLY,
     "studio_categories": frozenset(),
 }
 
 MODEL = Model(
     sku="H6199",
-    protocol_ids=_KNOWN,
-    caps=_STANDARD_CAPS,
-    commands=_STANDARD_COMMANDS,
-    status=_FOUR_PER_PAGE,
+    protocol_ids=_PROTOCOL_IDS,
+    caps=_CAPS,
+    commands=_COMMANDS,
+    status=_STATUS,
     video=_VIDEO,
-    default_effect_families=frozenset({"video"}),
     rules=(
         Rule(
             "language, scene uploads and video sound effects: protocol 1/1 speaks the early language, 2/1 and later "
@@ -212,7 +214,7 @@ MODEL = Model(
         ),
         Rule(
             "camera controls on every H6199 whose command language is known",
-            cases=(Case((When(protocol_ids=_KNOWN),), {"camera_controls": True}),),
+            cases=(Case((When(protocol_ids=_PROTOCOL_IDS),), {"camera_controls": True}),),
             otherwise={"camera_controls": False},
         ),
         Rule(
@@ -220,11 +222,11 @@ MODEL = Model(
             "firmware 1.09.00 on hardware 3.02.01 or later",
             cases=(
                 Case(
-                    (When("1.09.00", "3.02.01", protocol_ids=_KNOWN),),
+                    (When("1.09.00", "3.02.01", protocol_ids=_PROTOCOL_IDS),),
                     {"dreamview": True, "dreamview_same_brightness": True, "dreamview_members": _DREAMVIEW_MEMBERS},
                 ),
                 Case(
-                    (When(protocol_ids=_KNOWN),),
+                    (When(protocol_ids=_PROTOCOL_IDS),),
                     {"dreamview": True, "dreamview_same_brightness": False, "dreamview_members": _DREAMVIEW_MEMBERS},
                 ),
             ),
@@ -232,4 +234,5 @@ MODEL = Model(
         ),
     ),
     studio_categories=_UPLOAD_CATEGORIES,
+    default_effect_families=frozenset({"video"}),
 )

@@ -7,7 +7,7 @@ from itertools import product
 from types import MappingProxyType
 from typing import Any, Literal
 
-from ..protocol.converters import KelvinTable, brightness_percent, segment_mask_lsb
+from ..protocol.converters import KelvinTable, Rgb, brightness_percent, segment_mask_lsb
 from ..protocol.writers.effect_bodies import SceneGeometry
 from .catalogue import Scene, SceneType
 from .versions import Version, parse
@@ -228,21 +228,41 @@ class Video:
     blank_screen: BlankScreenPolicy | None = None  # the policy sent when a profile names none
 
 
+RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET = (
+    (0xFF, 0x00, 0x00),
+    (0xFF, 0x7F, 0x00),
+    (0xFF, 0xFF, 0x00),
+    (0x00, 0xFF, 0x00),
+    (0x00, 0x00, 0xFF),
+    (0x00, 0xFF, 0xFF),
+    (0x8B, 0x00, 0xFF),
+)
+
+
+@dataclass(frozen=True)
+class MusicPreset:
+    """What a music mode is uploaded with before it starts: its palette and its settings, each named as the music
+    body's schema names that mode's fields."""
+
+    palette: tuple[Rgb, ...]
+    settings: Mapping[str, int | Rgb]
+
+
 @dataclass(frozen=True)
 class MusicMode:
     slug: str
     code: int
-    body: bytes | None = None  # the reference's preset companion body, uploaded before the selector
+    preset: MusicPreset | None = None
 
 
-# The music modes of the standard language, and the palette the reference's preset bodies carry.
+# The music modes of the standard language, and the palette most presets carry.
 STANDARD_MUSIC_MODES = (
     MusicMode("energetic", 0x05),
     MusicMode("rhythm", 0x03),
     MusicMode("spectrum", 0x04),
     MusicMode("rolling", 0x06),
 )
-MUSIC_PALETTE = "07ff0000ff7f00ffff0000ff000000ff00ffff8b00ff"
+MUSIC_PALETTE = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 
 @dataclass(frozen=True)

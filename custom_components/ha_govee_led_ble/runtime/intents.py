@@ -14,6 +14,7 @@ from ..models.vocab import (
     Cap,
     Evidence,
     Model,
+    MusicPreset,
     Read,
     VideoSetting,
     VideoSettings,
@@ -377,8 +378,8 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
         case Scene(key):
             return _scene(m, key)
         case MusicIntent(mode, sensitivity):
-            mode_code, value, body = _music(m, mode, sensitivity)
-            upload = effect_bodies.music_body(body) if body else []
+            mode_code, value, preset = _music(m, mode, sensitivity)
+            upload = effect_bodies.music_body(mode_code, preset.palette, preset.settings) if preset else []
             return [standard_commands.power(True), *upload, standard_commands.music_selector(mode_code, value)]
         case VideoIntent():
             return [_video(m, intent)]
@@ -442,7 +443,7 @@ def _build_early(m: Model, intent: Intent) -> list[bytes] | None:
         case SegmentColour(groups):
             return [early_commands.static_colour(rgb, 0, cmd.mask(segments, cmd.segments)) for segments, rgb in groups]
         case MusicIntent(mode, sensitivity):
-            mode_code, value, _body = _music(m, mode, sensitivity)
+            mode_code, value, _preset = _music(m, mode, sensitivity)
             return [standard_commands.power(True), early_commands.music_selector(mode_code, value)]
         case PaletteDiy(pairs, speed, palette, combined, code) if not combined:
             return [*effect_bodies.palette_diy_a1(pairs, speed, palette), standard_commands.diy_selector(code)]
@@ -546,8 +547,8 @@ def _video(m: Model, intent: VideoIntent) -> bytes:
     )
 
 
-def _music(m: Model, slug: str, sensitivity: int | None) -> tuple[int, int, bytes | None]:
-    """The mode's code, the sensitivity to send and its companion body."""
+def _music(m: Model, slug: str, sensitivity: int | None) -> tuple[int, int, MusicPreset | None]:
+    """The mode's code, the sensitivity to send and its preset."""
     assert m.music is not None
     mode = next((mode for mode in m.music.modes if mode.slug == slug), None)
     if mode is None:
@@ -557,4 +558,4 @@ def _music(m: Model, slug: str, sensitivity: int | None) -> tuple[int, int, byte
     if sensitivity < 0:
         raise ValueError("music sensitivity is outside model limits")
     # A lamp whose scale stops short of 100 runs a higher request at its top.
-    return mode.code, min(sensitivity, m.music.sensitivity_max), mode.body
+    return mode.code, min(sensitivity, m.music.sensitivity_max), mode.preset

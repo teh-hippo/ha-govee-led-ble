@@ -25,6 +25,7 @@ the closest existing model.
 - **Authority:** a real lamp, then the reference, then our code. A test or a profile flag proves software, not a lamp.
 - **Byte-compare before calling anything a match.** Without evidence a claim is `unchecked`, never a match.
 - **Our own words.** No pasted vendor code or vendor identifiers in the repo, issues or PRs.
+- **No blobs.** Every value sent is a named setting the schema writes; a byte string to decode is unfinished work.
 
 ## Steps
 

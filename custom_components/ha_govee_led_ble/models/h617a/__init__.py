@@ -5,13 +5,19 @@ from dataclasses import replace
 from ...protocol.converters import KelvinTable
 from ...protocol.writers.effect_bodies import SceneGeometry
 from ..vocab import (
+    BLUE,
+    GREEN,
     MUSIC_PALETTE,
+    ORANGE,
+    RED,
     STANDARD_MUSIC_MODES,
+    YELLOW,
     Cap,
     Case,
     Model,
     Music,
     MusicMode,
+    MusicPreset,
     Read,
     Rule,
     Scenes,
@@ -20,58 +26,95 @@ from ..vocab import (
     When,
 )
 
+_PROTOCOL_IDS = frozenset({(10, 1)})
 _IC_COUNT = 15
-_FULL_LAYER_OPTIONS = Scenes(
-    "h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=True)
+_KELVIN = KelvinTable(2000, 9000)
+
+_CAPS = frozenset(
+    {
+        *(Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SCENE, Cap.MUSIC, Cap.DIY, Cap.LAYERED),
+        *(Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP),
+    }
 )
-_OLDER_LAYER_OPTIONS = replace(
-    _FULL_LAYER_OPTIONS, geometry=SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=False)
+
+_COMMANDS = StandardCommands(segments=_IC_COUNT, kelvin=_KELVIN)
+# Segment writes do not publish the pages unasked. During scenes and music the pages report the static colours.
+_STATUS = StandardStatus(
+    reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
+    segment_group_size=3,
+    retained_palette=True,
 )
-_FORMAT_0 = replace(_OLDER_LAYER_OPTIONS, scene_formats=frozenset({0}))
+
+_MUSIC = Music(
+    modes=(
+        *STANDARD_MUSIC_MODES,
+        MusicMode(
+            "separation",
+            0x32,
+            MusicPreset((ORANGE, RED, YELLOW, BLUE, GREEN), {"point": 1, "gradient": 1, "speed": 94}),
+        ),
+        MusicMode(
+            "hopping",
+            0x33,
+            MusicPreset(
+                MUSIC_PALETTE,
+                {
+                    "background": RED,
+                    "rel_brightness": 50,
+                    "speed": 98,
+                    "piece_length_min": 1,
+                    "piece_length_max": 3,
+                    "piece_count_min": 2,
+                    "piece_count_max": 6,
+                },
+            ),
+        ),
+        MusicMode(
+            "piano_keys",
+            0x34,
+            MusicPreset(
+                MUSIC_PALETTE, {"gradient": 0, "key_count": 15, "speed": 10, "off_minimum": 4, "off_maximum": 7}
+            ),
+        ),
+        MusicMode(
+            "fountain",
+            0x35,
+            MusicPreset(MUSIC_PALETTE, {"start_point": 0, "piece_len": 1, "piece_num": 5, "speed": 80}),
+        ),
+        MusicMode("day_and_night", 0x37, MusicPreset(MUSIC_PALETTE, {"piece_count": 1, "speed": 10, "gradient": 0})),
+        MusicMode("bloom", 0x30, MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80})),
+        MusicMode(
+            "shiny",
+            0x31,
+            MusicPreset(
+                (RED, ORANGE, YELLOW, GREEN, BLUE), {"minimum_brightness": 5, "maximum_brightness": 100, "speed": 10}
+            ),
+        ),
+    )
+)
+
+_SCENES = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=True))
+_SCENES_OLDER_LAYER_OPTIONS = replace(
+    _SCENES, geometry=SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=False)
+)
+_SCENES_FORMAT_0 = replace(_SCENES_OLDER_LAYER_OPTIONS, scene_formats=frozenset({0}))
 
 MODEL = Model(
     sku="H617A",
-    protocol_ids=frozenset({(10, 1)}),
-    caps=frozenset(
-        {
-            *(Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SCENE, Cap.MUSIC, Cap.DIY, Cap.LAYERED),
-            *(Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP),
-        }
-    ),
-    commands=StandardCommands(segments=_IC_COUNT, kelvin=KelvinTable(2000, 9000)),
-    # Segment writes do not publish the pages unasked. During scenes and music the pages report the static colours.
-    status=StandardStatus(
-        reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
-        segment_group_size=3,
-        retained_palette=True,
-    ),
-    music=Music(
-        modes=(
-            *STANDARD_MUSIC_MODES,
-            MusicMode(
-                "separation", 0x32, bytes.fromhex("3205ff7f00ff0000ffff000000ff00ff0001015e0000000000000000000000")
-            ),
-            MusicMode(
-                "hopping",
-                0x33,
-                bytes.fromhex(f"33{MUSIC_PALETTE}ff000032620103020600000000000000000000000000000000"),
-            ),
-            MusicMode("piano_keys", 0x34, bytes.fromhex(f"34{MUSIC_PALETTE}000f0a0407000000")),
-            MusicMode("fountain", 0x35, bytes.fromhex(f"35{MUSIC_PALETTE}0001055000000000")),
-            MusicMode("day_and_night", 0x37, bytes.fromhex(f"37{MUSIC_PALETTE}010a000000000000")),
-            MusicMode("bloom", 0x30, bytes.fromhex(f"30{MUSIC_PALETTE}0a50000000000000")),
-            MusicMode("shiny", 0x31, bytes.fromhex("3105ff0000ff7f00ffff0000ff000000ff05640a0000000000000000000000")),
-        )
-    ),
+    protocol_ids=_PROTOCOL_IDS,
+    caps=_CAPS,
+    commands=_COMMANDS,
+    status=_STATUS,
+    music=_MUSIC,
     rules=(
         Rule(
             "scene format 1: firmware at least 1.06.00 and hardware at least 1.00.02; "
             "full scene layer options: firmware at least 1.06.00 and hardware at least 1.00.03",
             cases=(
-                Case((When("1.06.00", "1.00.03"),), {"scenes": _FULL_LAYER_OPTIONS}),
-                Case((When("1.06.00", "1.00.02"),), {"scenes": _OLDER_LAYER_OPTIONS}),
+                Case((When("1.06.00", "1.00.03"),), {"scenes": _SCENES}),
+                Case((When("1.06.00", "1.00.02"),), {"scenes": _SCENES_OLDER_LAYER_OPTIONS}),
             ),
-            otherwise={"scenes": _FORMAT_0},
+            otherwise={"scenes": _SCENES_FORMAT_0},
         ),
     ),
     studio_categories=frozenset({"effects", "multi_layered", "advanced"}),
