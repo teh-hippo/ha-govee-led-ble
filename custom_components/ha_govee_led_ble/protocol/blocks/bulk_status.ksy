@@ -151,6 +151,7 @@ types:
     seq:
       - id: mode_id
         type: u1
+        if: not _io.eof
       - id: unknown_tail
         size-eos: true
   static_body:

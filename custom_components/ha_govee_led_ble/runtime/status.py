@@ -171,7 +171,7 @@ def _mode(data: Any) -> tuple[str, int | None]:
     name = getattr(data.mode, "name", str(data.mode))
     fields = {"static": "kelvin", "scene": "scene_id", "diy": "code", "music": "mode_id", "video": "source"}
     value = {**fields, "early_music": "mode_id", "whole_static": "kelvin"}.get(name)  # early static detail stays opaque
-    raw = getattr(data.mode_body, value) if value else None
+    raw = getattr(data.mode_body, value, None) if value else None  # a record may stop before it
     return {**_EARLY_MODES, "whole_static": "static"}.get(name, name), None if raw is None else int(
         getattr(raw, "value", raw)
     )
@@ -225,11 +225,16 @@ def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
     return keys
 
 
+_BULK_DECODED = frozenset({"power", "brightness", "colour_mode", "segments", "parts", "power_on_behaviour"})
+
+
 def _bulk_reply(model: Model, payload: Any) -> Reply:
     fields: dict[FieldKey, object] = {}
     seen: set[tuple[int, int]] = set()
     for record in payload.records:
         name, body = getattr(record.domain, "name", None), record.body
+        if name not in _BULK_DECODED:
+            continue  # kept opaque; device information carries one record per controller
         key = (int(record.domain), body.group if name == "segments" else 0)
         if key in seen:
             raise ValueError("duplicate bulk record")

@@ -115,6 +115,13 @@ def test_bulk_segment_pages_can_repeat_the_domain_and_have_a_short_last_page() -
     assert reply.fields[("colour", 4)] == (255, 255, 255) and reply.fields[("level", 4)] == 40
 
 
+def test_both_controllers_device_records_and_a_music_mode_without_submode_still_give_the_mode() -> None:
+    [packet] = bulk_frames(bytes([7, 2, 0x10, 0, 7, 2, 0x11, 0, 5, 1, 0x13]))
+    reply = decode(BULK, packet)
+    assert isinstance(reply, Reply)
+    assert reply.fields == {"mode": ("music", None)}
+
+
 def test_whole_colour_is_observed_without_inventing_segment_levels() -> None:
     model = replace(BULK, commands=replace(BULK.commands, segments=1))
     [packet] = bulk_frames(bytes([5, 6, 0x0D, 255, 0, 0, 0, 0]))
