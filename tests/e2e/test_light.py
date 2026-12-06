@@ -289,3 +289,11 @@ async def test_the_light_offers_each_colour_mode_the_lamp_takes(hass, setup_entr
     state = hass.states.get("light.govee_h617a")
     assert state.attributes["supported_color_modes"] == modes
     assert state.attributes["color_mode"] in (*modes, None)
+
+
+async def test_segment_dimming_alone_does_not_make_the_whole_lamp_a_dimmer(hass, setup_entry, lamp) -> None:
+    model = replace(MODEL, caps=frozenset({Cap.POWER, Cap.SEGMENT_BRIGHTNESS}))
+    with patch.dict(MODELS, {MODEL.sku: model}):
+        await setup_entry()
+
+    assert hass.states.get("light.govee_h617a").attributes["supported_color_modes"] == [ColorMode.ONOFF]

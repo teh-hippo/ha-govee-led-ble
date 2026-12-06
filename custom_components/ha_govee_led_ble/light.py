@@ -37,13 +37,15 @@ from .studio.store import DEVICE_CACHE
 PARALLEL_UPDATES = 0
 _HA_BRIGHTNESS_MAX = 255  # HA's brightness scale
 _COLOUR_MODES = {Cap.RGB: ColorMode.RGB, Cap.COLOUR_TEMP: ColorMode.COLOR_TEMP}
-_DIMMING = frozenset({Cap.BRIGHTNESS, Cap.SEGMENT_BRIGHTNESS})
+# What dims a light: the whole lamp's brightness for the main light; a part also dims through its segments.
+_MAIN_DIMMING = frozenset({Cap.BRIGHTNESS})
+_PART_DIMMING = frozenset({Cap.BRIGHTNESS, Cap.SEGMENT_BRIGHTNESS})
 
 
-def _colour_modes(caps: frozenset[Cap]) -> set[ColorMode]:
+def _colour_modes(caps: frozenset[Cap], dimming: frozenset[Cap]) -> set[ColorMode]:
     """Each colour mode the light takes; one that dims without colour is a dimmer, else on and off."""
     modes = {mode for cap, mode in _COLOUR_MODES.items() if cap in caps}
-    return modes or {ColorMode.BRIGHTNESS if caps & _DIMMING else ColorMode.ONOFF}
+    return modes or {ColorMode.BRIGHTNESS if caps & dimming else ColorMode.ONOFF}
 
 
 # What a part must take for each turn-on field; checked before anything is sent.
@@ -101,7 +103,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         self._attr_min_color_temp_kelvin = self._kelvin.low
         self._attr_max_color_temp_kelvin = self._kelvin.high
         self._dims = Cap.BRIGHTNESS in model.caps
-        self._attr_supported_color_modes = _colour_modes(model.caps)
+        self._attr_supported_color_modes = _colour_modes(model.caps, _MAIN_DIMMING)
         self._kelvin_hint: int | None = None  # Kelvin intent whose rendering a uniform RGB readback shows
         self._scene_asked: str | None = None  # the scene last asked for, where its selector is shared
 
@@ -474,7 +476,7 @@ class GoveePartLight(GoveeEntity, LightEntity):
         self._kelvin = coordinator.resolved.commands.kelvin
         self._attr_min_color_temp_kelvin = self._kelvin.low
         self._attr_max_color_temp_kelvin = self._kelvin.high
-        self._attr_supported_color_modes = _colour_modes(part.caps)
+        self._attr_supported_color_modes = _colour_modes(part.caps, _PART_DIMMING)
 
     @property
     def available(self) -> bool:
