@@ -3,12 +3,12 @@
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator, Hashable, Iterable, Mapping
+from collections.abc import AsyncIterator, Callable, Hashable, Iterable, Mapping
 from contextlib import asynccontextmanager
 
 from bleak.exc import BleakError
 
-from ..models.vocab import ACK, IDENTITY_READS, IdentityUnknownError, IdentityValue, Model, Read, setup_needs
+from ..models.vocab import ACK, IDENTITY_READS, Evidence, IdentityUnknownError, IdentityValue, Model, Read, setup_needs
 from . import intents, status
 from .identity import Identity
 from .intents import Intent, Query
@@ -68,7 +68,8 @@ class Commands:
             self.generation += 1
         owned = self.generation
         intent = intents.complete(intent, self._reported)
-        values = self._fields(intent)
+        m, steps = self._build(intent)  # refuse before requesting or sending anything
+        values = self._fields(m, intent)
         generations = self.state.request(values)
         key = _control(intent)
         token = self._latest[key] = object()
@@ -81,7 +82,7 @@ class Commands:
                         async with self._session():
                             writes = self._writes
                             ready = time.monotonic()
-                            await self._execute(intent, generations, values)
+                            await self._execute(m, steps, generations, values)
                         _LOGGER.debug(
                             "%s: %s took %.2fs (%.2fs before its first write)",
                             self.link.address,
@@ -119,12 +120,12 @@ class Commands:
             return  # the layout of state replies is not known yet; readiness reports what is missing
         now = time.monotonic()
         self._reread = False
-        changed = await self._power_changed(self._state_reads(segments=True))
+        changed = await self._power_changed(self._agreed(lambda m: self._state_reads(m, segments=True)))
         self._state_due = now + self.identity.current.pacing.state_poll
         self._segments_due = now + self.identity.current.pacing.segment_poll
         # Settings change only by command: read them on a new link, and after power changed outside the integration.
         if identity or settings or changed:
-            await self.read([Query(read) for read in self.identity.current.setting_reads])
+            await self.read(self._agreed(lambda m: [Query(read) for read in m.setting_reads]))
 
     def _identity_queries(self, *, needed: bool) -> list[Query]:
         """The version reads setup waits for, or the still unknown ones only some actions need: those are asked
@@ -150,16 +151,21 @@ class Commands:
             self._state_due = now + pacing.state_poll
         if segments:
             self._segments_due = now + pacing.segment_poll
-        queries = self._state_reads(segments=segments)
+        queries = self._agreed(lambda m: self._state_reads(m, segments=segments))
         return queries if state else [query for query in queries if query.read in (Read.POWER, Read.SEGMENTS)]
 
-    def _state_reads(self, *, segments: bool) -> list[Query]:
-        model = self.identity.current
-        reads = model.status.reads
+    def _state_reads(self, m: Model, *, segments: bool) -> list[Query]:
+        reads = m.status.reads
         queries = [Query(read) for read in (Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE) if read in reads]
         if segments and Read.SEGMENTS in reads:
-            queries += [Query(Read.SEGMENTS, group) for group in self._groups(range(1, model.commands.segments + 1))]
+            queries += [Query(Read.SEGMENTS, group) for group in _groups(m, range(1, m.commands.segments + 1))]
         return queries
+
+    def _agreed(self, queries: Callable[[Model], list[Query]]) -> list[Query]:
+        """The reads every identity the lamp may still have makes alike, and reads alike; the rest wait for it."""
+        current = self.identity.current
+        made = [{query: _read(m, query) for query in queries(m)} for m in self.identity.resolution.candidates]
+        return [query for query in queries(current) if all(read.get(query) == _read(current, query) for read in made)]
 
     async def _power_changed(self, queries: list[Query]) -> bool:
         """Read the queries; whether the lamp reports a power state other than the one last observed."""
@@ -195,30 +201,43 @@ class Commands:
             _LOGGER.debug("%s: state recovery failed: %s", self.link.address, err)
 
     async def _execute(
-        self, intent: Intent, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
+        self,
+        m: Model,
+        steps: list[tuple[Intent, list[bytes]]],
+        generations: dict[FieldKey, int],
+        values: Mapping[FieldKey, object],
     ) -> None:
-        m, steps = self._build(intent)  # refuse before sending any
         for step, frames in steps:
-            keys = self._fields(step).keys()
+            keys = self._fields(m, step).keys()
             await self._execute_step(m, step, frames, {k: generations[k] for k in keys}, {k: values[k] for k in keys})
 
     def _build(self, intent: Intent) -> tuple[Model, list[tuple[Intent, list[bytes]]]]:
-        """The intent's frames, when they are the same whatever the rules still waiting for identity decide.
-        Otherwise the intent waits for that value (IdentityUnknownError); the rest of the device keeps working."""
+        """The intent's frames, when the whole operation is the same whatever the rules still waiting for identity
+        decide: the writes, the replies they draw, the fields requested and what confirms them. Otherwise the intent
+        waits for that value (IdentityUnknownError); the rest of the device keeps working."""
         resolution = self.identity.resolution
         steps = intents.steps(intent)
-        built: dict[tuple[tuple[bytes, ...], ...] | str, Model] = {}
+        built: list[tuple[object, Model]] = []
         for model in resolution.candidates:
             try:
-                built.setdefault(tuple(tuple(intents.frames(model, step)) for step in steps), model)
+                outcome: object = tuple(self._operation(model, step) for step in steps)
             except ValueError as error:
-                built.setdefault(str(error), model)
+                outcome = str(error)
+            if all(outcome != other for other, _model in built):
+                built.append((outcome, model))
         if len(built) > 1:
             raise IdentityUnknownError(resolution.pending[0][1])
-        ((outcome, model),) = built.items()
+        ((outcome, model),) = built
         if isinstance(outcome, str):
             raise ValueError(outcome)
-        return model, [(step, list(frames)) for step, frames in zip(steps, outcome, strict=True)]
+        return model, [(step, list(intents.frames(model, step))) for step in steps]
+
+    def _operation(self, m: Model, step: Intent) -> tuple[object, ...]:
+        frames = intents.frames(m, step)
+        values = self._fields(m, step)
+        evidence = intents.evidence(m, step)
+        checks = tuple(_read(m, query) for query in _checks(m, evidence, values))
+        return tuple(frames), tuple(status.reply_keys(m, frames)), tuple(values.items()), evidence, checks
 
     async def _execute_step(
         self,
@@ -243,10 +262,7 @@ class Commands:
             if acknowledged:
                 self.state.confirm(generations)
             return
-        queries = [Query(evidence)]
-        if evidence == Read.SEGMENTS:
-            segments = (key[1] for key in values if isinstance(key, tuple))
-            queries = [Query(evidence, group) for group in self._groups(segments)]
+        queries = _checks(m, evidence, values)
         # A mismatch earns one re-read, never acceptance; without a matching fresh reply the value stays requested.
         try:
             for _attempt in range(_READS_PER_CHECK):
@@ -311,13 +327,8 @@ class Commands:
                 await asyncio.sleep(delay)
         return events
 
-    def _groups(self, segments: Iterable[int]) -> list[int]:
-        size = self.identity.current.status.segment_group_size
-        return sorted({(n - 1) // size + 1 for n in segments})
-
-    def _fields(self, intent: Intent) -> dict[FieldKey, object]:
+    def _fields(self, m: Model, intent: Intent) -> dict[FieldKey, object]:
         """The field values an intent requests, in the form replies report them."""
-        m = self.identity.current
         cmd = m.commands
         every = range(1, cmd.segments + 1)
         match intent:
@@ -354,6 +365,28 @@ class Commands:
                 mode = intents.started(m, intent)
                 return {"mode": mode} if mode is not None else {}
         return {}
+
+
+def _groups(m: Model, segments: Iterable[int]) -> list[int]:
+    size = m.status.segment_group_size
+    return sorted({(n - 1) // size + 1 for n in segments})
+
+
+def _checks(m: Model, evidence: Evidence | None, values: Mapping[FieldKey, object]) -> list[Query]:
+    """The reads that confirm a write, when a read does."""
+    if evidence is None or evidence == ACK:
+        return []
+    if evidence == Read.SEGMENTS:
+        return [
+            Query(Read.SEGMENTS, group) for group in _groups(m, (key[1] for key in values if isinstance(key, tuple)))
+        ]
+    return [Query(evidence)]
+
+
+def _read(m: Model, query: Query) -> tuple[object, ...]:
+    """How a model asks a query and reads its reply: the frames, and for segment pages their layout."""
+    layout = (m.status.segment_query, m.status.segment_group_size) if query.read == Read.SEGMENTS else ()
+    return tuple(intents.frames(m, query)), layout
 
 
 def _control(intent: Intent) -> Hashable:

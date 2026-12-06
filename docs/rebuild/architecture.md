@@ -145,10 +145,16 @@ How it works (built 2026-12-06): `Model.setup_needs` names the values setup wait
 uses). Each rule is decided as soon as what it needs is known, or a condition it needs is already false; an undecided
 rule leaves its settings as declared. Before an action is sent, it is built under every identity the lamp may still
 turn out to have (each version a rule names, the next one up and the lowest; each protocol ID, and none), so rules that
-read the same value move together and no outcome is counted that no lamp could reach: if every outcome
-builds the same frames, it is sent; if not, it is refused, naming the value it waits for (`identity_not_ready`), and
-everything else keeps working. When the value arrives, the entry reloads like any identity change. Rules may vary
-status reads; identity reads and the retained palette stay fixed, since they are used before any rule applies.
+read the same value move together and no outcome is counted that no lamp could reach: if every outcome does the
+same whole operation (the writes, the replies they draw, the fields requested, what confirms them and how those reads
+are laid out), it is sent; if not, it is refused, naming the value it waits for (`identity_not_ready`), and everything
+else keeps working. Polls read only what every outcome reads alike, so a page layout still undecided is not read.
+When the value arrives, the entry reloads like any identity change. Rules may vary status reads; identity reads and
+the retained palette stay fixed, since they are used before any rule applies.
+
+Deliberate relaxation: where the reference refuses an action until it knows a version, but every identity that
+version could give does exactly the same thing, the action goes out. A model whose reference check guards something
+the operation does not show (the lamp's own content behind a selector, say) puts that value in `setup_needs`.
 
 Diagnostics and the setup retry message name the missing value and its source. The protocol
 ID is checked again on every connection. An advertisement without a protocol ID (no manufacturer data, broadcast
