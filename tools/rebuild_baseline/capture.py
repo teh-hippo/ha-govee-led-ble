@@ -19,9 +19,11 @@ ROOT = Path(__file__).resolve().parents[2]
 MASTER_COMMIT = "7c8d2f9e61b78f2099a266f15af78c691ba3074b"
 # What `git archive` of the pinned commit holds that the capture reads: the integration and the Kaitai sources, with
 # what a build adds (generated code, the bundled frontend, bytecode) left out.
-MASTER_TREE_DIGEST = "1b2cbee05b22f24d75ac90ceaa9013968e2fda56db1ca5d0f847a72b883d06ae"
-TREE_ROOTS = ("custom_components/ha_govee_led_ble", "tools/ble/kaitai")
-TREE_BUILD_OUTPUT = frozenset({"__pycache__", "generated_protocol", "frontend"})
+MASTER_TREE_DIGEST = "06b828def4261dcb3fc9f6deaaac49fcf4a457c7072fc2b8247fd9c08e298c33"
+TREE_ROOTS = ("custom_components/ha_govee_led_ble", "tools/ble/kaitai", "tests")
+GENERATED_ROOT = "custom_components/ha_govee_led_ble/generated_protocol"
+GENERATED_DIGEST = "2211a65d306d0c547a9a31892cfef6927f7c9b24db9ce7269ecc09e005ea9ffc"
+TREE_BUILD_OUTPUT = frozenset({"__pycache__", "generated_protocol", "frontend", ".pytest_cache"})
 
 
 def tree_digest(root: Path) -> str:
@@ -34,12 +36,25 @@ def tree_digest(root: Path) -> str:
     return digest.hexdigest()
 
 
+def generated_digest(root: Path) -> str:
+    """What `make protocol` produced, which the capture then imports."""
+    digest = hashlib.sha256()
+    for path in sorted((root / GENERATED_ROOT).rglob("*.py")):
+        digest.update(path.relative_to(root).as_posix().encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
 def require_pinned_tree(root: Path) -> None:
     if tree_digest(root) != MASTER_TREE_DIGEST:
         raise SystemExit(
             f"{root} is not an export of master {MASTER_COMMIT[:8]} (tree digest {tree_digest(root)}): unpack "
             f"`git archive {MASTER_COMMIT[:8]}` into an empty directory, run `make protocol` there, copy "
             "tools/rebuild_baseline in and run the capture from it"
+        )
+    if generated_digest(root) != GENERATED_DIGEST:
+        raise SystemExit(
+            f"the generated protocol code in {root} (digest {generated_digest(root)}) is not what `make protocol` "
+            "makes from the pinned sources: run it again"
         )
 
 
@@ -58,6 +73,8 @@ from operator import xor
 from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
+
+from kaitaistruct import ValidationFailedError
 
 from custom_components.ha_govee_led_ble import dreamview as dv
 from custom_components.ha_govee_led_ble import light_commands as lc
@@ -82,7 +99,7 @@ from custom_components.ha_govee_led_ble.coordinator_status import (
 )
 from custom_components.ha_govee_led_ble.effect_catalogue import MODEL_EFFECT_CATALOGUES
 from custom_components.ha_govee_led_ble.effect_compiler import compile_application
-from custom_components.ha_govee_led_ble.effect_domain import LibraryItem
+from custom_components.ha_govee_led_ble.effect_domain import LibraryItem, VideoProfile
 from custom_components.ha_govee_led_ble.music_commands import prepare_music_profile_writes
 from custom_components.ha_govee_led_ble.music_protocol import music_code_for, music_mode_supports_style
 from custom_components.ha_govee_led_ble.music_semantics import music_variant, retained_music_selector_parameters
@@ -91,6 +108,7 @@ from custom_components.ha_govee_led_ble.protocol_admission import require_profil
 from custom_components.ha_govee_led_ble.scenes import MODEL_SCENES
 from custom_components.ha_govee_led_ble.video_applicability import (
     VideoSaturationRoute,
+    requested_video_controls,
     require_video_controls,
     video_saturation_route,
 )
@@ -156,6 +174,22 @@ STATUS_QUERIES = {
 }
 
 
+# A refusal is master rejecting a request. Any other exception is a fault in master's own code.
+REFUSALS = (ValueError, ValidationFailedError)
+# Faults in master's code the capture records instead of stopping: (SKU, intent name prefix) to the reason.
+KNOWN_MASTER_FAULTS: dict[tuple[str, str], str] = {
+    ("H1771", "query.firmware"): "the query builder looks up a status domain this grammar does not define",
+    ("H1771", "query.hardware"): "the query builder looks up a status domain this grammar does not define",
+    ("H6199", "effect.video."): "the video compiler indexes a white-balance table that the profile lacks",
+}
+UNEXPECTED_FAULTS: list[str] = []
+ROUTE_CONTROLS = ("saturation_register", "saturation_route")
+
+
+class Settings(dict[str, Any]):
+    """A compiled profile: semantic settings, which production turns into frames only when it applies them."""
+
+
 def _err(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {exc}"
 
@@ -197,48 +231,70 @@ def _video_identity(identity: Identity) -> SimpleNamespace:
 
 def _video_refusal(p: ModelProfile, identity: Identity, controls: tuple[str, ...]) -> str | None:
     seen = _video_identity(identity)
-    ordinary = tuple(control for control in controls if control != "saturation_register")
+    ordinary = tuple(control for control in controls if control not in ROUTE_CONTROLS)
     try:
-        if ordinary:
-            require_video_controls(p, seen, ordinary, require_confirmation=False)
-        if len(ordinary) != len(controls) and video_saturation_route(p, seen) is not VideoSaturationRoute.REGISTER:
+        for control in sorted(ordinary):  # one at a time: the first refusal named must not depend on set order
+            require_video_controls(p, seen, (control,), require_confirmation=False)
+        route = video_saturation_route(p, seen)
+        if "saturation_register" in controls and route is not VideoSaturationRoute.REGISTER:
             return "video: the saturation register is not this identity's route"
+        if "saturation_route" in controls and route is VideoSaturationRoute.UNKNOWN:
+            return "video: the saturation route is not known for this identity"
     except ValueError as exc:
         return f"video: {exc}"
     return None
 
 
-def _record(probe: Probe, sku: str, p: ModelProfile, identity: Identity) -> dict[str, Any]:
+def _fault(record: dict[str, Any], exc: Exception, sku: str, name: str) -> dict[str, Any]:
+    fault = _err(exc)
+    reason = next(
+        (why for (known, prefix), why in KNOWN_MASTER_FAULTS.items() if known == sku and name.startswith(prefix)), None
+    )
+    if reason is None:
+        UNEXPECTED_FAULTS.append(f"{sku} {name}: {fault}")
+    return {**record, "fault": fault, "outcome": "master_fault", "reason": reason}
+
+
+def _record(probe: Probe, sku: str, p: ModelProfile, identity: Identity, name: str) -> dict[str, Any]:
     """The request, the builder's bytes, and whether master finally sent it or refused it."""
     record: dict[str, Any] = {"args": probe.args}
     refusals: list[str] = []
     try:
         result = probe.build()
-        packets = [result] if isinstance(result, bytes) else [e[0] if isinstance(e, tuple) else e for e in result]
-    except Exception as exc:
+    except REFUSALS as exc:
         record["error"] = _err(exc)
         record["outcome"] = "refused"
         record["refusal"] = f"builder: {record['error']}"
         return record
-    record["frames"] = [bytes(x).hex() for x in packets]
-    wire, admission = [], []
-    for packet in packets:
+    except Exception as exc:
+        return _fault(record, exc, sku, name)
+    if isinstance(result, Settings):
+        record["settings"] = _plain(result)
+    else:
+        wire: list[str] = []
+        admission: list[str] = []
         try:
-            wire.append(_wire(packet, sku, p).hex())
+            packets = [result] if isinstance(result, bytes) else [e[0] if isinstance(e, tuple) else e for e in result]
+            record["frames"] = [bytes(x).hex() for x in packets]
+            for packet in packets:
+                try:
+                    wire.append(_wire(packet, sku, p).hex())
+                except REFUSALS as exc:
+                    wire.append(_err(exc))
+                    refusals.append(f"wire: {wire[-1]}")
+                try:
+                    if probe.admitted:
+                        require_profile_packet(packet, p)
+                    admission.append("ok")
+                except REFUSALS as exc:
+                    admission.append(_err(exc))
+                    refusals.append(f"admission: {admission[-1]}")
         except Exception as exc:
-            wire.append(_err(exc))
-            refusals.append(f"wire: {wire[-1]}")
-        try:
-            if probe.admitted:
-                require_profile_packet(packet, p)
-            admission.append("ok")
-        except Exception as exc:
-            admission.append(_err(exc))
-            refusals.append(f"admission: {admission[-1]}")
-    if wire != record["frames"]:
-        record["wire"] = wire
-    if set(admission) != {"ok"} and admission:
-        record["admission"] = admission
+            return _fault(record, exc, sku, name)
+        if wire != record["frames"]:
+            record["wire"] = wire
+        if set(admission) != {"ok"} and admission:
+            record["admission"] = admission
     if probe.controls and (refusal := _video_refusal(p, identity, probe.controls)):
         refusals.append(refusal)
     record["outcome"] = "refused" if refusals else "sent"
@@ -284,7 +340,7 @@ def _segment_probes(sku: str, p: ModelProfile, mid: int | None) -> dict[str, Pro
     return i
 
 
-def _intents(sku: str, p: ModelProfile) -> dict[str, Probe]:
+def _intents(sku: str, p: ModelProfile, identity: Identity) -> dict[str, Probe]:
     """Intents the profile exposes, built through the same entry points production uses."""
     i: dict[str, Probe] = {}
     for on in (True, False):
@@ -342,7 +398,7 @@ def _intents(sku: str, p: ModelProfile) -> dict[str, Probe]:
     i.update(_scene_probes(sku, p))
     i.update(_effect_probes(sku, p))
     i.update(_music_probes(sku, p))
-    i.update(_video_probes(sku, p))
+    i.update(_video_probes(sku, p, identity))
     i.update(_setting_probes(p))
     return i
 
@@ -386,8 +442,9 @@ def _effect_probes(sku: str, p: ModelProfile) -> dict[str, Probe]:
         if (t.category, type(t.content).__name__) not in seen:
             seen.add((t.category, type(t.content).__name__))
             args = {"template": t.id, "category": t.category, "slot": catalogue.diy_destination_min}
+            controls = tuple(sorted(requested_video_controls(t.content))) if isinstance(t.content, VideoProfile) else ()
             i[f"effect.{t.category}.{t.id}"] = Probe(
-                args, lambda t=t: _compile(t, sku, p, catalogue.diy_destination_min)
+                args, lambda t=t: _compile(t, sku, p, catalogue.diy_destination_min), controls
             )
     return i
 
@@ -411,7 +468,7 @@ def _music_probes(sku: str, p: ModelProfile) -> dict[str, Probe]:
     return i
 
 
-def _video_probes(sku: str, p: ModelProfile) -> dict[str, Probe]:
+def _video_probes(sku: str, p: ModelProfile, identity: Identity) -> dict[str, Probe]:
     i: dict[str, Probe] = {}
     if p.supports_video_mode and p.video_modes:
         softness = min(VIDEO_SOFTNESS_CAP, p.video_softness_max)
@@ -426,6 +483,20 @@ def _video_probes(sku: str, p: ModelProfile) -> dict[str, Probe]:
             )
             if supported
         )
+        registered = any(c.control == "saturation_register" for c in p.video_firmware_conditions)
+        if registered:
+            mode_controls = (*mode_controls, "saturation_route")
+        route = video_saturation_route(p, _video_identity(identity)) if registered else VideoSaturationRoute.MODE
+
+        def mode_frames(mode: str, whole: bool, saturation: int, sound: bool) -> list[bytes]:
+            """On the register route the mode keeps its entry byte and the requested value is a separate write."""
+            on_register = route is VideoSaturationRoute.REGISTER
+            inline = p.video_mode_saturation_entry_byte if on_register else saturation
+            frames = [pc.build_video_mode(mode, whole, inline, sound, softness, sku, values=params, profile=p)]
+            if on_register:
+                frames.append(ps.build_video_saturation(saturation, sku, profile=p))
+            return frames
+
         for mode in p.video_modes:
             args = {
                 "mode": mode,
@@ -436,9 +507,7 @@ def _video_probes(sku: str, p: ModelProfile) -> dict[str, Probe]:
             }
             i[f"video.mode.{mode}"] = Probe(
                 args,
-                lambda mode=mode: pc.build_video_mode(
-                    mode, True, VIDEO_SATURATION, False, softness, sku, values=params, profile=p
-                ),
+                lambda mode=mode: mode_frames(mode, True, VIDEO_SATURATION, False),
                 mode_controls,
             )
         first = p.video_modes[0]
@@ -451,14 +520,13 @@ def _video_probes(sku: str, p: ModelProfile) -> dict[str, Probe]:
                 "sound_effects": True,
                 "softness": softness,
             },
-            lambda: pc.build_video_mode(first, False, SAMPLE_PERCENT, True, softness, sku, values=params, profile=p),
+            lambda: mode_frames(first, False, SAMPLE_PERCENT, True),
             sound_controls,
         )
     scalar = p.video_white_balance_representation == "scalar"
     hdmi = p.blank_screen_representation == "hdmi"
     gains = (SCALAR_WHITE_BALANCE, None) if scalar else (RAW_WHITE_BALANCE_GAIN, RAW_WHITE_BALANCE_GAIN)
     zones = EDGE_LEVELS if len(p.video_brightness_zones) == VIDEO_SIX_ZONES else EDGE_LEVELS[:4]
-    relative = "inline_relative_brightness" if p.video_embeds_relative_brightness else "relative_brightness"
     blank_args = {"duration_seconds": BLANK_SCREEN_SECONDS} if hdmi else {}
     for flag, name, args, controls, build in (
         (
@@ -493,7 +561,7 @@ def _video_probes(sku: str, p: ModelProfile) -> dict[str, Probe]:
             p.supports_relative_brightness,
             "relative_brightness",
             {"levels": list(zones)},
-            (relative,),
+            ("relative_brightness",),
             lambda: pc.build_relative_brightness(*zones[:4], sku, *zones[4:]),
         ),
         (
@@ -574,7 +642,7 @@ def _setting_probes(p: ModelProfile) -> dict[str, Probe]:
     return i
 
 
-def _compile(template: Any, sku: str, p: ModelProfile, slot: int) -> list[bytes]:
+def _compile(template: Any, sku: str, p: ModelProfile, slot: int) -> list[bytes] | Settings:
     item = LibraryItem(ITEM_ID, 1, "2026-01-01T00:00:00+00:00", "Template", template.content)
     try:
         compiled = compile_application(item, sku, profile=p)
@@ -583,7 +651,7 @@ def _compile(template: Any, sku: str, p: ModelProfile, slot: int) -> list[bytes]
     if hasattr(compiled, "packets"):
         return list(compiled.packets)
     # Static and video profiles compile to semantic state; production builds their bytes at apply time.
-    return [json.dumps(_plain(compiled), sort_keys=True).encode()]
+    return Settings(_plain(compiled))
 
 
 def _music(sku: str, p: ModelProfile, slug: str, state: Any, sensitivity: int) -> Any:
@@ -624,13 +692,27 @@ def _geometry(sku: str, p: ModelProfile) -> dict[str, tuple[ModelProfile, dict[s
 
 
 def _capture(sku: str, p: ModelProfile, identity: Identity) -> dict[str, Any]:
-    records = {name: _record(probe, sku, p, identity) for name, probe in _intents(sku, p).items()}
+    records = {name: _record(probe, sku, p, identity, name) for name, probe in _intents(sku, p, identity).items()}
     for label, (installed, geometry) in _geometry(sku, p).items():
-        for name, probe in _intents(sku, installed).items():
+        for name, probe in _intents(sku, installed, identity).items():
             if name.startswith(GEOMETRY_INTENTS):
                 with_geometry = dataclasses.replace(probe, args={**probe.args, "geometry": geometry})
-                records[f"geometry.{label}.{name}"] = _record(with_geometry, sku, installed, identity)
+                label_name = f"geometry.{label}.{name}"
+                records[label_name] = _record(with_geometry, sku, installed, identity, label_name)
     return records
+
+
+def original_controller_qualified(sku: str, identity: Identity) -> bool:
+    """The coordinator qualifies by the advertised name, or by the profile's own versions (and marker) without an ID."""
+    if identity.original_controller != "versions":
+        return identity.original_controller == "name"
+    revision = get_profile(sku).original_controller_revision
+    assert revision is not None, f"{sku} has no original-controller versions"
+    return (
+        (identity.pact_type, identity.pact_code) == (None, None)
+        and (identity.firmware, identity.hardware) == (revision.firmware, revision.hardware)
+        and (identity.plaintext_marker or not revision.requires_plaintext_marker)
+    )
 
 
 def revision_profile(sku: str, identity: Identity) -> ModelProfile:
@@ -639,9 +721,12 @@ def revision_profile(sku: str, identity: Identity) -> ModelProfile:
     if identity.configured:
         policy = get_profile(sku).configured_identity
         assert policy is not None, f"{sku} has no configured identity"
-        source = "configured"
-        if (identity.pact_type, identity.pact_code) not in policy.configured_authorization_pacts:
-            firmware = hardware = None
+        authorised = (identity.pact_type, identity.pact_code) in policy.configured_authorization_pacts
+        if "firmware" in identity.configured:
+            source = "configured"
+            firmware = firmware if authorised else None
+        if "hardware" in identity.configured and not authorised:
+            hardware = None
     return device_profile(
         sku,
         identity.pact_type,
@@ -649,7 +734,7 @@ def revision_profile(sku: str, identity: Identity) -> ModelProfile:
         firmware=firmware,
         firmware_source=source if firmware is not None else None,
         hardware=hardware,
-        original_controller=identity.original_controller,
+        original_controller=original_controller_qualified(sku, identity),
     )
 
 
@@ -714,9 +799,9 @@ def _context(identity: Identity) -> dict[str, Any]:
     }
     optional = {
         "wifi": list(identity.wifi) if identity.wifi else None,
-        "original_controller": identity.original_controller or None,
+        "original_controller": identity.original_controller,
         "plaintext_marker": identity.plaintext_marker or None,
-        "configured": identity.configured or None,
+        "configured": list(identity.configured) or None,
     }
     return context | {key: value for key, value in optional.items() if value is not None}
 
@@ -745,6 +830,11 @@ def build() -> dict[str, Any]:
                 "removed": sorted(set(declared) - set(records)),
             }
         full[sku] = entry
+    if UNEXPECTED_FAULTS:
+        raise SystemExit(
+            "master raised outside its validation errors; fix the capture or list each in KNOWN_MASTER_FAULTS with "
+            "a reason:\n" + "\n".join(sorted(set(UNEXPECTED_FAULTS)))
+        )
     decoding = []
     for frame_hex in _sample_frames():
         groups: dict[str, list[str]] = {}
@@ -843,6 +933,18 @@ def _compare_hashes(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _compare_entry_fields(sku: str, before: dict[str, Any] | None, after: dict[str, Any] | None) -> list[str]:
+    """Everything an entry holds besides its records, such as the flag that changes how it is graded."""
+    if before is None or after is None:
+        return []
+    keys = (before.keys() | after.keys()) - {"declared", "revisions"}
+    return [
+        f"{sku}: {key} {before.get(key)} -> {after.get(key)}"
+        for key in sorted(keys)
+        if before.get(key) != after.get(key)
+    ]
+
+
 def compare(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
     """Lines naming each SKU, identity and intent whose record differs between two captures."""
     lines = []
@@ -853,6 +955,7 @@ def compare(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
         lines.append(f"master_commit: {old.get('master_commit')} -> {new['master_commit']}")
     lines.extend(_compare_hashes(old, new))
     for sku in sorted(old["full"].keys() | new["full"].keys()):
+        lines.extend(_compare_entry_fields(sku, old["full"].get(sku), new["full"].get(sku)))
         if sku not in old["full"] or sku not in new["full"]:
             if sku not in old.get("hashes", {}):
                 lines.append(f"{sku}: {'added' if sku in new['full'] else 'removed'}")

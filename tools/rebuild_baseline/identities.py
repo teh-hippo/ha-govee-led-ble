@@ -16,9 +16,9 @@ class Identity(NamedTuple):
     firmware: str | None = None
     hardware: str | None = None
     wifi: tuple[str, str] | None = None  # Wi-Fi firmware, Wi-Fi hardware
-    original_controller: bool = False  # the coordinator qualified the lamp as an original controller
-    plaintext_marker: bool = False  # the lamp answered in plaintext, which one original-controller route requires
-    configured: bool = False  # the versions were entered by hand, not read from the lamp
+    original_controller: str | None = None  # how the coordinator qualified it: "name" or "versions"
+    plaintext_marker: bool = False  # the lamp answered in plaintext, which the versions route may require
+    configured: tuple[str, ...] = ()  # which of firmware and hardware were entered by hand, not read
 
 
 UNIDENTIFIED = Identity()
@@ -26,17 +26,18 @@ UNIDENTIFIED_LABEL = "unidentified"
 ORIGINAL_CONTROLLER_LABEL = "original-controller"
 PLAINTEXT_MARKER_LABEL = "plaintext-marker"
 CONFIGURED_LABEL = "configured"
+BOTH = ("firmware", "hardware")
 NO_VALUE = "none"
 
 
 def label(identity: Identity) -> str:
     parts = []
     if identity.original_controller:
-        parts.append(ORIGINAL_CONTROLLER_LABEL)
+        parts.append(f"{ORIGINAL_CONTROLLER_LABEL}-{identity.original_controller}")
     if identity.plaintext_marker:
         parts.append(PLAINTEXT_MARKER_LABEL)
     if identity.configured:
-        parts.append(CONFIGURED_LABEL)
+        parts.append("-".join((CONFIGURED_LABEL, *identity.configured)))
     if identity.pact_type is not None or identity.pact_code is not None:
         pact_type = NO_VALUE if identity.pact_type is None else identity.pact_type
         pact_code = NO_VALUE if identity.pact_code is None else identity.pact_code
@@ -56,9 +57,9 @@ def _identity(
     hw: str | None = None,
     *,
     wifi: tuple[str, str] | None = None,
-    original: bool = False,
+    original: str | None = None,
     marker: bool = False,
-    configured: bool = False,
+    configured: tuple[str, ...] = (),
 ) -> Identity:
     pact_type, pact_code = pact or (None, None)
     return Identity(pact_type, pact_code, fw, hw, wifi, original, marker, configured)
@@ -96,11 +97,14 @@ def _pacts(*pacts: tuple[int, int]) -> list[Identity]:
 
 
 def _original_controller(firmware: str, hardware: str, *, marker: bool = False) -> list[Identity]:
-    """Master's own identifying versions: qualified, unqualified, and a protocol ID with its code missing."""
+    """Master's own identifying versions: qualified by name, by versions (with the marker where one is needed),
+    not qualified, and with a protocol ID missing its code."""
     return [
-        _identity(None, firmware, hardware, original=True, marker=marker),
+        _identity(None, firmware, hardware, original="name"),
+        _identity(None, firmware, hardware, original="versions", marker=marker),
+        *([_identity(None, firmware, hardware, original="versions")] if marker else []),
         _identity(None, firmware, hardware),
-        _identity((1, None), firmware, hardware, original=True, marker=marker),
+        _identity((1, None), firmware, hardware, original="name"),
     ]
 
 
@@ -135,8 +139,8 @@ def _h6053() -> list[Identity]:
 def _h6139() -> list[Identity]:
     pact_1_1, pact_10_0, pact_10_1 = (1, 1), (10, 0), (10, 1)
     return [
-        _identity(original=True),
-        _identity(original=True, fw="1.03.00", hw="1.00.00"),
+        _identity(original="name"),
+        _identity(original="name", fw="1.03.00", hw="1.00.00"),
         *_original_controller("1.07.02", "1.00.01"),
         _identity(pact_1_1),
         *[_identity(pact_1_1, fw, "1.00.00") for fw in ("1.02.99", "1.03.00", "1.06.99", "1.07.00")],
@@ -153,12 +157,12 @@ def _h6139() -> list[Identity]:
 def _h6159() -> list[Identity]:
     pact_1_1, pact_2_1 = (1, 1), (2, 1)
     return [
-        _identity(original=True),
-        _identity(original=True, fw="1.03.00", hw="1.00.00"),
+        _identity(original="name"),
+        _identity(original="name", fw="1.03.00", hw="1.00.00"),
         _identity(pact_1_1),
         _identity(pact_2_1),
-        _identity(original=True, fw="1.00.10", hw="0.00.00"),
-        _identity(original=True, fw="1.03.00", hw="0.00.00"),
+        _identity(original="name", fw="1.00.10", hw="0.00.00"),
+        _identity(original="name", fw="1.03.00", hw="0.00.00"),
         *_original_controller("1.07.02", "1.00.02"),
         *[
             _identity(pact_1_1, fw, "1.00.00")
@@ -177,9 +181,9 @@ def _h6159() -> list[Identity]:
 def _h6182() -> list[Identity]:
     pact_1_1, pact_2_1 = (1, 1), (2, 1)
     return [
-        _identity(original=True),
-        _identity(original=True, hw="1.00.00"),
-        _identity(original=True, hw="2.01.00"),
+        _identity(original="name"),
+        _identity(original="name", hw="1.00.00"),
+        _identity(original="name", hw="2.01.00"),
         *_original_controller("1.02.16", "1.00.01"),
         _identity(pact_1_1),
         _identity(pact_2_1),
@@ -196,7 +200,7 @@ def _h6182() -> list[Identity]:
 def _h6181() -> list[Identity]:
     pact_1_1, pact_10_1 = (1, 1), (10, 1)
     return [
-        _identity(original=True),
+        _identity(original="name"),
         *_original_controller("1.03.00", "1.00.03", marker=True),
         _identity(pact_1_1),
         _identity(pact_1_1, "1.03.00", "1.00.03"),
@@ -341,8 +345,13 @@ def _h6102() -> list[Identity]:
         *_band(pact_10_1, matching=True),
         *_band(pact_10_2, matching=True),
         # Versions entered by hand are authorised on 1/1 and 1/2 only; the same values read from the lamp are not.
-        *[_identity(pact, "1.06.00", "1.00.03", configured=True) for pact in (pact_1_1, pact_1_2)],
-        *[_identity(pact, "2.04.00", "2.01.00", configured=True) for pact in (pact_10_1, pact_10_2)],
+        *[_identity(pact, "1.06.00", "1.00.03", configured=BOTH) for pact in (pact_1_1, pact_1_2)],
+        *[_identity(pact, "2.04.00", "2.01.00", configured=BOTH) for pact in (pact_10_1, pact_10_2)],
+        # Each version is checked on its own source, and a malformed one is not a version.
+        _identity(pact_10_1, "2.04.00", "2.01.00", configured=("firmware",)),
+        _identity(pact_10_1, "2.04.00", "2.01.00", configured=("hardware",)),
+        _identity(pact_1_1, "1.06.00", "1.00.03", configured=("firmware",)),
+        _identity(pact_1_1, "1.6.0", "1.00.03", configured=BOTH),
     ]
 
 

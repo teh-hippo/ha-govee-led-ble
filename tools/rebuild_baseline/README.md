@@ -18,7 +18,7 @@ The capture imports the code it runs beside, so the committed `baseline.json` co
 copy this directory into an unpacked tree of that commit (`git archive <commit> | tar -x -C "$MASTER"`, then `make -C "$MASTER" protocol`),
 run the capture there with master's virtual environment, and copy `baseline.json` back.
 The capture refuses any tree whose digest differs from `MASTER_TREE_DIGEST`, the digest of that commit's export
-(the integration and the Kaitai sources, without generated code, the bundled frontend or bytecode); the refusal prints the digest it found.
+(the integration, the Kaitai sources and `tests/`, which supplies the decoding frames; without generated code, the bundled frontend or bytecode), and any whose generated protocol code differs from `GENERATED_DIGEST`; the refusal prints the digest it found.
 `--compare` takes the earlier file's path and exits 1 when anything differs, including the format.
 Against a file of another format it compares only the byte fields, and it checks an older file's `hashes` against the new declared records.
 A SKU with a master revision policy that `identities.py` does not list stops the capture.
@@ -47,10 +47,12 @@ Both reproduce the content of H617A's committed files (key order aside).
 - `master_commit`: the master commit the bytes were captured from.
 - `full`: every SKU in master's `MODEL_PROFILES`. `declared` holds every intent for the declared profile.
   Each intent holds the request's `args` (what the grader replays), builder `frames` (hex), `wire` when the coordinator's outbound transform changes them, `admission` when `require_profile_packet` rejects a frame, or `error` (exception class and message) when the builder rejects the intent.
+  A compiled template or video profile keeps its semantic `settings` instead of `frames`.
+  Only master's validation errors (`ValueError`, Kaitai validation) are refusals. Any other exception is a fault in master's code: the capture stops unless `KNOWN_MASTER_FAULTS` lists it with a reason, and the record has `outcome` `master_fault` and is not graded.
   Its `outcome` is `sent` or `refused`; a refused intent also holds the first `refusal` reason. A video setting is refused when master's video gates (`video_applicability`) do not support it for the identity's firmware, hardware, Wi-Fi versions and protocol ID.
   `identity_independent` marks a SKU whose output reads no version or protocol ID.
   `revisions` resolves `device_profile` for each identity in `identities.py` and stores only the intents that `changed` or were `removed` from the declared result.
-  An identity is a protocol ID, firmware, hardware, the Wi-Fi chip's versions and, where master reads them, the original-controller qualification (with the plaintext marker one route requires) and whether the versions were entered by hand.
+  An identity is a protocol ID, firmware, hardware, the Wi-Fi chip's versions and, where master reads them, the original-controller qualification (`name`, or `versions` with the plaintext marker where the profile needs one; the capture resolves it as the coordinator does) and which of firmware and hardware were entered by hand.
   Each SKU has `unidentified` plus one identity on each side of every boundary in master's own revision logic for it, and identities that move one input at a time; labels name the values.
   A SKU whose revision logic reads nothing has `unidentified` only. H617A, H618A and H6199 keep their earlier labels for the identities they had.
 - `decoding`: AA/EE status literals found in `tests/`, decoded for H617A, H618A, H6199 and their identities by `decode_status_frame_result`.

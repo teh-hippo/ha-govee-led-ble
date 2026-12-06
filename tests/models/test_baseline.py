@@ -11,6 +11,7 @@ settings, not frames; video.* frames are recorded with a video mode brightness o
 lamp's own.
 """
 
+import inspect
 import json
 from collections.abc import Callable
 from dataclasses import replace
@@ -57,8 +58,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 
 BASELINE = json.loads((Path(__file__).parents[2] / "tools/rebuild_baseline/baseline.json").read_text())["full"]
 VIDEO_TEMPLATES = "effect.video."
-# The baseline's context keys the rules can take; any other key is an input the rebuild lacks, which fails the test.
-RULE_INPUTS = {"pact", "firmware", "hardware", "wifi"}
 # A lamp newer than any rule's cut-off: the identity a model gets where master reads no version or protocol ID.
 READY_VERSION = "99.99.99"
 # video.* builders were called without the lamp's video brightness, so their frames carry 0.
@@ -98,11 +97,11 @@ UNGRADED = {
 }
 # Cases the rebuild's model does not yet reproduce, as (sku, label prefix, name prefix, reason). Remove one when fixed:
 # each is strict, so a fixed case fails until its line is gone.
-EARLY_NO_SOUND = (
+PACT_1_1_NO_SOUND = (
     "master's 1/1 profile has no video sound effects, so master refuses them; the rebuild grants them to 1/1 from "
     "firmware 1.06.01 on hardware 1.x and 1.07.02 on hardware 3.x"
 )
-EARLY_NO_WHITE_BALANCE = (
+PACT_1_1_NO_WHITE_BALANCE = (
     "master's 1/1 profile exposes no video white balance; the rebuild grants it by version on any protocol ID"
 )
 UNLISTED_DREAMVIEW = (
@@ -114,13 +113,13 @@ SEGMENT_PAGE_LIMIT = (
     "accepts any page number"
 )
 KNOWN_FAILURES: tuple[tuple[str, str, str, str], ...] = (
-    ("H6199", "pact1-telink-fw1.6.1", "video.mode.part_sound_sat50", EARLY_NO_SOUND),
-    ("H6199", "pact1.1-fw1.07.02-hw3.02.01", "video.mode.part_sound_sat50", EARLY_NO_SOUND),
-    ("H6199", "pact1.1-fw1.10.04-hw3.03.99", "video.mode.part_sound_sat50", EARLY_NO_SOUND),
-    ("H6199", "pact1.1-fw1.10.04-hw3.05.00", "video.mode.part_sound_sat50", EARLY_NO_SOUND),
-    ("H6199", "pact1.1-fw1.10.04-hw3.03.99", "video.white_balance", EARLY_NO_WHITE_BALANCE),
-    ("H6199", "pact1.1-fw1.10.04-hw3.04.00", "video.white_balance", EARLY_NO_WHITE_BALANCE),
-    ("H6199", "pact1.1-fw1.10.04-hw3.05.00", "video.white_balance", EARLY_NO_WHITE_BALANCE),
+    ("H6199", "pact1-telink-fw1.6.1", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
+    ("H6199", "pact1.1-fw1.07.02-hw3.02.01", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
+    ("H6199", "pact1.1-fw1.10.04-hw3.03.99", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
+    ("H6199", "pact1.1-fw1.10.04-hw3.05.00", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
+    ("H6199", "pact1.1-fw1.10.04-hw3.03.99", "video.white_balance", PACT_1_1_NO_WHITE_BALANCE),
+    ("H6199", "pact1.1-fw1.10.04-hw3.04.00", "video.white_balance", PACT_1_1_NO_WHITE_BALANCE),
+    ("H6199", "pact1.1-fw1.10.04-hw3.05.00", "video.white_balance", PACT_1_1_NO_WHITE_BALANCE),
     ("H6199", "pact5.1-", "dreamview.", UNLISTED_DREAMVIEW),
     ("H618A", "pact3-hw3", "query.segments.5", SEGMENT_PAGE_LIMIT),
 )
@@ -150,29 +149,56 @@ def _records(sku: str, label: str) -> dict[str, dict[str, Any]]:
     return records
 
 
-def _removed(sku: str, label: str) -> dict[str, dict[str, Any]]:
-    return {name: BASELINE[sku]["declared"][name] for name in BASELINE[sku]["revisions"][label]["removed"]}
+def _union(sku: str) -> dict[str, dict[str, Any]]:
+    """A representative record of every request any identity of the SKU, or its declaration, made."""
+    union = dict(BASELINE[sku]["declared"])
+    for entry in BASELINE[sku]["revisions"].values():
+        for name, record in entry["changed"].items():
+            union.setdefault(name, record)
+    return union
+
+
+def _absent(sku: str, label: str) -> dict[str, dict[str, Any]]:
+    """Requests master never granted this identity, whether or not the declaration did."""
+    granted = _records(sku, label)
+    return {
+        name: record
+        for name, record in _union(sku).items()
+        if name not in granted and record["outcome"] != "master_fault"
+    }
 
 
 def _inputs(sku: str, label: str) -> dict[str, Any]:
+    """The identity as the rules' inputs: whatever master was given, with no invented value."""
     context = BASELINE[sku]["revisions"][label]["context"]
-    unknown = context.keys() - RULE_INPUTS
-    assert not unknown, f"{sku} {label} depends on {sorted(unknown)}, which the rebuild's rules cannot take yet"
     protocol_type, protocol_code = context["pact"]
-    assert (protocol_type is None) == (protocol_code is None), f"{sku} {label} has a partial protocol ID"
     wifi_firmware, wifi_hardware = context.get("wifi", (None, None))
-    return {
+    inputs: dict[str, Any] = {
         "firmware": context["firmware"],
         "hardware": context["hardware"],
-        "protocol_id": None if protocol_type is None else (protocol_type, protocol_code),
+        "protocol_id": None if protocol_type is protocol_code is None else (protocol_type, protocol_code),
         "wifi_firmware": wifi_firmware,
         "wifi_hardware": wifi_hardware,
     }
+    qualification = {
+        "original_controller": context.get("original_controller"),  # "name", "versions" or absent
+        "plaintext_marker": context.get("plaintext_marker"),
+        "configured": context.get("configured"),  # which of firmware and hardware were entered by hand
+    }
+    return inputs | {key: value for key, value in qualification.items() if value is not None}
+
+
+def _missing_inputs(sku: str, label: str) -> list[str]:
+    taken = inspect.signature(apply_rules).parameters
+    return sorted(key for key in _inputs(sku, label) if key not in taken)
 
 
 @cache
 def _resolved(sku: str, label: str) -> Model | None:
-    """The model with the identity's rules applied; None where a rule needs a value the identity lacks."""
+    """The model with the identity's rules applied; None where a rule needs a value the identity lacks, or an input
+    the rebuild cannot take yet (which fails test_the_rebuild_takes_every_recorded_input)."""
+    if _missing_inputs(sku, label):
+        return None
     inputs = _inputs(sku, label)
     try:
         return apply_rules(MODELS[sku], **inputs)
@@ -243,8 +269,8 @@ def _ready_cases() -> list[tuple[str, str, str]]:
         for sku in sorted(MODELS.keys() & BASELINE.keys())
         for label in BASELINE[sku]["revisions"]
         if _resolved(sku, label) is not None
-        for name in sorted(_records(sku, label))
-        if _ungraded(name) is None
+        for name, record in sorted(_records(sku, label).items())
+        if _ungraded(name) is None and record["outcome"] != "master_fault"
     ]
 
 
@@ -270,7 +296,8 @@ def test_matches_baseline(sku: str, label: str, name: str) -> None:
         with pytest.raises(ValueError):  # noqa: PT011 - the baseline's messages differ
             _graded_frames(model, name, record)
         return
-    assert _graded_frames(model, name, record) == record.get("wire", record["frames"])
+    sent = _graded_frames(model, name, record)
+    assert sent == ([] if "settings" in record else record.get("wire", record["frames"]))
 
 
 def _graded_frames(model: Model, name: str, record: dict[str, Any]) -> list[str]:
@@ -297,7 +324,7 @@ def _video_template(model: Model, name: str, record: dict[str, Any]) -> list[str
     if record["outcome"] == "refused":
         return [frame.hex() for frame in _frames(model, profile)]
     assert isinstance(profile, VideoIntent) and model.video is not None
-    payload = json.loads(bytes.fromhex(record["frames"][0]))
+    payload = record["settings"]
     given = {type(setting): setting for setting in profile.settings}
     white_balance, edges, blank = given[WhiteBalance], given[EdgeBrightness], given[BlankScreen]
     assert isinstance(white_balance, WhiteBalance) and isinstance(edges, EdgeBrightness)
@@ -315,58 +342,79 @@ def _video_template(model: Model, name: str, record: dict[str, Any]) -> list[str
     )
     assert model.video.white_balance[white_balance.position - 1] == tuple(payload["white_balance_wire"])
     assert edges.levels == tuple(payload["relative_brightness"])
-    return json.loads(json.dumps(record["frames"]))
+    return []
 
 
-def _removed_cases() -> list[tuple[str, str, str]]:
+def _absent_cases(*, settings: bool) -> list[tuple[str, str, str]]:
     return [
         (sku, label, name)
         for sku in sorted(MODELS.keys() & BASELINE.keys())
         for label in BASELINE[sku]["revisions"]
         if _resolved(sku, label) is not None
-        for name in sorted(_removed(sku, label))
-        if _ungraded(name) is None and not name.startswith(VIDEO_TEMPLATES) and name not in VIDEO_SETTINGS
+        for name in sorted(_absent(sku, label))
+        if _ungraded(name) is None and not name.startswith(VIDEO_TEMPLATES) and (name in VIDEO_SETTINGS) is settings
     ]
 
 
-@pytest.mark.parametrize(("sku", "label", "name"), [_param(case) for case in _removed_cases()])
-def test_commands_the_baseline_removed_are_refused(sku: str, label: str, name: str) -> None:
+@pytest.mark.parametrize(("sku", "label", "name"), [_param(case) for case in _absent_cases(settings=False)])
+def test_commands_master_never_granted_are_refused(sku: str, label: str, name: str) -> None:
     model = _resolved(sku, label)
     assert model is not None
     with pytest.raises(ValueError):  # noqa: PT011 - the baseline's messages differ
-        _frames(model, intent(model, name, _removed(sku, label)[name]["args"]))
+        _frames(model, intent(model, name, _absent(sku, label)[name]["args"]))
 
 
-def _removed_video_settings() -> list[tuple[str, str, str]]:
-    return [
-        (sku, label, name)
-        for sku in sorted(MODELS.keys() & BASELINE.keys())
-        for label in BASELINE[sku]["revisions"]
-        if _resolved(sku, label) is not None
-        for name in sorted(_removed(sku, label))
-        if name in VIDEO_SETTINGS
-    ]
-
-
-@pytest.mark.parametrize(("sku", "label", "name"), [_param(case) for case in _removed_video_settings()])
-def test_video_settings_the_baseline_removed_are_not_granted(sku: str, label: str, name: str) -> None:
+@pytest.mark.parametrize(("sku", "label", "name"), [_param(case) for case in _absent_cases(settings=True)])
+def test_video_settings_master_never_granted_are_not_granted(sku: str, label: str, name: str) -> None:
     model = _resolved(sku, label)
     assert model is not None
     assert VIDEO_SETTINGS[name] not in model.video_settings
 
 
-NOT_READY = [
+# Identities the rules cannot resolve on purpose: master decides them without a value the rebuild waits for.
+NOT_READY_PINNED = {
+    ("H617A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
+    ("H618A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
+    ("H6199", "no-pact"): "its language rule reads the protocol ID, firmware and hardware, none of them reported",
+    ("H6199", "pact2.1-fw1.10.04-hw3.02.01"): "its video-register rule waits for the Wi-Fi versions master calls a gap",
+}
+NOT_READY = sorted(
     (sku, label)
     for sku in sorted(MODELS.keys() & BASELINE.keys())
     for label in BASELINE[sku]["revisions"]
-    if _resolved(sku, label) is None
-]
+    if _resolved(sku, label) is None and not _missing_inputs(sku, label)
+)
 
 
-@pytest.mark.parametrize(("sku", "label"), NOT_READY)
-def test_an_identity_missing_what_the_rules_need_is_not_ready(sku: str, label: str) -> None:
+def test_only_the_pinned_identities_are_not_ready() -> None:
+    assert sorted(NOT_READY_PINNED) == NOT_READY
+
+
+@pytest.mark.parametrize(("sku", "label"), sorted(NOT_READY_PINNED))
+def test_a_pinned_identity_is_not_ready(sku: str, label: str) -> None:
     with pytest.raises(IdentityUnknownError):
         apply_rules(MODELS[sku], **_inputs(sku, label))
+
+
+def test_the_rebuild_takes_every_recorded_input() -> None:
+    missing = {
+        f"{sku} {label}": _missing_inputs(sku, label)
+        for sku in sorted(MODELS.keys() & BASELINE.keys())
+        for label in BASELINE[sku]["revisions"]
+        if _missing_inputs(sku, label)
+    }
+    assert not missing, f"apply_rules lacks these inputs; add them, never drop them: {missing}"
+
+
+def test_every_ready_identity_contributes_byte_cases() -> None:
+    graded = {(sku, label) for sku, label, name in CASES if "frames" in _records(sku, label)[name]}
+    ready = {
+        (sku, label)
+        for sku in MODELS.keys() & BASELINE.keys()
+        for label in BASELINE[sku]["revisions"]
+        if _resolved(sku, label) is not None
+    }
+    assert graded == ready
 
 
 def test_every_registered_model_contributes_byte_cases() -> None:
