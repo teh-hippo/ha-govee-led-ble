@@ -104,12 +104,13 @@ def _video(model: Model, settings: frozenset[VideoSetting], facts: dict[str, Any
 
 def _settings(model: Model) -> list[str]:
     errors: list[str] = []
-    every_cap = frozenset().union(*(m.caps | m.effects.keys() for m in outcomes(model)))
-    errors += [f"{cap} has no confirmation evidence: add it to confirm" for cap in every_cap - set(model.confirm)]
+    # Checked within this identity: a capability and the read confirming it may come with the same rule.
+    given = model.caps | model.effects.keys()
+    errors += [f"{cap} has no confirmation evidence: add it to confirm" for cap in given - set(model.confirm)]
     errors += [
         f"{cap} is confirmed by {read}, which is not in status.reads"
         for cap, read in model.confirm.items()
-        if cap in every_cap and read != ACK and read not in model.status.reads
+        if cap in given and read != ACK and read not in model.status.reads
     ]
     # An acknowledgement or a colour-mode echo does not show what each segment renders.
     if model.confirm.get(Cap.SEGMENT_COLOUR_TEMP, Read.SEGMENTS) != Read.SEGMENTS:

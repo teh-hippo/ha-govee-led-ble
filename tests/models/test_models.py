@@ -1,6 +1,7 @@
 """Generic consistency over every model in models/."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -8,7 +9,16 @@ from homeassistant.util.yaml import load_yaml_dict
 
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
-from custom_components.ha_govee_led_ble.models.vocab import DISPLAY_SETTING_READS, Cap, Model, Read, outcomes
+from custom_components.ha_govee_led_ble.models.vocab import (
+    DISPLAY_SETTING_READS,
+    Cap,
+    Case,
+    Model,
+    Read,
+    Rule,
+    When,
+    outcomes,
+)
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
 from custom_components.ha_govee_led_ble.protocol.writers import standard_queries
 from custom_components.ha_govee_led_ble.runtime.intents import (
@@ -101,3 +111,29 @@ def _query(read: Read) -> bytes:
     if read is Read.DREAMVIEW_SAME_BRIGHTNESS:
         return standard_queries.query(DREAMVIEW_MODULE, setting=DREAMVIEW_SAME_BRIGHTNESS)
     return standard_queries.query(read.value)
+
+
+H617A = registry.MODELS["H617A"]
+_SEGMENT_CAPS = frozenset({Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP})
+
+
+def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identity() -> None:
+    one_zone = (H617A.caps - _SEGMENT_CAPS, replace(H617A.status, reads=H617A.status.reads - {Read.SEGMENTS}))
+    model = replace(
+        H617A,
+        rules=(
+            Rule(
+                "test: segments and their pages from protocol 1/3; one zone on 1/1",
+                cases=(Case((When(protocol_ids=frozenset({(1, 3)})),), {"caps": H617A.caps, "status": H617A.status}),),
+                otherwise={"caps": one_zone[0], "status": one_zone[1]},
+            ),
+        ),
+        protocol_ids=frozenset({(1, 1), (1, 3)}),
+    )
+
+    assert not [error for error in check(model) if "status.reads" in error]
+
+    # A capability given without the read that confirms it is still caught.
+    segmented = Case((When(protocol_ids=frozenset({(1, 3)})),), {"caps": H617A.caps, "status": one_zone[1]})
+    broken = replace(model, status=one_zone[1], rules=(replace(model.rules[0], cases=(segmented,)),))
+    assert any("status.reads" in error for error in check(broken))
