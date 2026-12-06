@@ -9,7 +9,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util.hass_dict import HassKey
 
 from ..const import CONF_MODEL, CONF_REGISTER_EFFECT_STUDIO, DOMAIN
-from ..effect_names import supported_categories
+from ..effect_names import every_category
 from ..models.registry import MODELS, resolve_model
 from .contracts import EDITOR_API_VERSION, EDITOR_ASSET_VERSION, EFFECT_COMPILER_VERSION, EFFECT_SCHEMA_VERSION
 
@@ -52,7 +52,7 @@ def studio_visible(hass: HomeAssistant, excluding: str | None = None) -> bool:
         and entry.disabled_by is None
         and entry.options.get(CONF_REGISTER_EFFECT_STUDIO, True)
         and (sku := resolve_model(entry.data.get(CONF_MODEL))) is not None
-        and bool(supported_categories(MODELS[sku]))
+        and bool(every_category(MODELS[sku]))
         for entry in hass.config_entries.async_entries(DOMAIN)
     )
 

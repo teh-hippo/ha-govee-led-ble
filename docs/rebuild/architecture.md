@@ -152,6 +152,13 @@ else keeps working. Polls read only what every outcome reads alike, so a page la
 When the value arrives, the entry reloads like any identity change. Rules may vary status reads; identity reads and
 the retained palette stay fixed, since they are used before any rule applies.
 
+**Worked out from the identity as it is now (decided 2026-12-07).** Anything that depends on a lamp's identity (its
+Studio categories, the features and effects it offers, the route an effect starts by and what Studio then expects to
+see) is worked out from that lamp's resolved identity, never from the model as declared and never kept from before
+setup read it. The resolved identity is fixed while the entry is loaded because any change to it reloads the entry.
+Choices made before any lamp is known (setup and option forms, entry migration, whether Studio is registered, which
+entities exist) offer what some identity of the model takes, and the lamp's identity then narrows them.
+
 Deliberate relaxation: where the reference refuses an action until it knows a version, but every identity that
 version could give does exactly the same thing, the action goes out. A model whose reference check guards something
 the operation does not show (the lamp's own content behind a selector, say) puts that value in `setup_needs`.

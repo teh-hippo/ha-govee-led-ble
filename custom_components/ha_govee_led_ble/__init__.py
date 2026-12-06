@@ -26,7 +26,7 @@ from .const import (
     ISSUES_URL,
 )
 from .coordinator import GoveeCoordinator
-from .effect_names import supported_categories
+from .effect_names import every_category
 from .models.catalogue import catalogue, studio
 from .models.registry import MODELS, model_from_ble_name, resolve_model
 from .models.vocab import Model, Switch, outcomes
@@ -89,7 +89,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if sku is not None:
         data[CONF_MODEL] = sku
         options.pop(CONF_EFFECT_FAMILIES, None)
-        options.setdefault(CONF_EFFECT_CATEGORIES, list(supported_categories(MODELS[sku])))
+        options.setdefault(CONF_EFFECT_CATEGORIES, list(every_category(MODELS[sku])))
         options.setdefault(CONF_PREFIX_EFFECT_NAMES, False)
         options.setdefault(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS, False)
     hass.config_entries.async_update_entry(entry, data=data, options=options, version=CONFIG_ENTRY_VERSION)
@@ -168,7 +168,7 @@ def _switch_model(hass: HomeAssistant, entry: ConfigEntry, old: str, new: str) -
     options = dict(entry.options)
     options.pop(CONF_EFFECT_FAMILIES, None)
     if CONF_EFFECT_CATEGORIES in options:
-        supported = supported_categories(MODELS[new])
+        supported = every_category(MODELS[new])
         selected = options[CONF_EFFECT_CATEGORIES]
         kept = [c for c in supported if c in selected] if isinstance(selected, list) else []
         if supported:

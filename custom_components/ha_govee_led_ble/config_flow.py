@@ -28,7 +28,7 @@ from .const import (
     DOMAIN,
     ISSUES_URL,
 )
-from .effect_names import supported_categories
+from .effect_names import every_category
 from .models.registry import MODELS, model_from_ble_name, resolve_model
 from .runtime.ble_connection import async_validate_ble_connection
 from .studio import entry_removed
@@ -114,7 +114,7 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_effect_studio(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         options = {}
-        if supported_categories(MODELS[self._model]):
+        if every_category(MODELS[self._model]):
             if user_input is None:
                 return self.async_show_form(
                     step_id="effect_studio",
@@ -164,7 +164,7 @@ class GoveeOptionsFlow(OptionsFlowWithReload):
         if sku is None:
             return self.async_abort(reason="not_supported")
         model = MODELS[sku]
-        supported = supported_categories(model)
+        supported = every_category(model)
         feedback = model.experimental and model.confirmation_issue is not None  # Studio shows it for these only
         current = self.config_entry.options
         if user_input is not None:

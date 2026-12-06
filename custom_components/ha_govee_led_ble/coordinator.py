@@ -53,8 +53,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self._protocol_id: ProtocolId | None = None  # the first one seen; a change to another reloads the entry too
         self.device.link.hold = entry.options.get(CONF_CONNECTION_MODE) == CONNECTION_MODE_HOLD
         options = entry.options
-        self.effect_categories = categories_from_options(model, options)
-        self._native = native_categories(model, options)
+        self._options = options
         self._prefix = options.get(CONF_PREFIX_EFFECT_NAMES) is True
         self._all_saved = options.get(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS) is True
         self._saved: tuple[int, tuple[tuple[str, str, str], ...]] = (-1, ())  # library generation, listed items
@@ -113,6 +112,11 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         return self._resolved
 
     @property
+    def effect_categories(self) -> frozenset[str]:
+        """The categories chosen in the options that this lamp's identity takes."""
+        return categories_from_options(self.resolved, self._options)
+
+    @property
     def experimental(self) -> bool:
         """The model is experimental, or this device reports a protocol ID the model does not list."""
         return (self._resolved or self.model).experimental
@@ -138,7 +142,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         if (cached := self._entries.get(key)) is None:
             # Built once per saved list: every state write reads this list, and identity is fixed while loaded.
             models = outcomes(self.model) if ceiling else [self.resolved]
-            found = (entries(model, self._native, prefix=self._prefix, saved=saved) for model in models)
+            native = native_categories(self.resolved, self._options)
+            found = (entries(model, native, prefix=self._prefix, saved=saved) for model in models)
             cached = self._entries[key] = tuple(dict.fromkeys(entry for listed in found for entry in listed))
         return cached
 

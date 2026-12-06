@@ -421,3 +421,20 @@ async def test_an_unknown_language_has_camera_controls_unavailable(hass, setup_e
     assert rows.keys() >= CAMERA_ROWS  # the entities exist for every identity; only this one cannot use them
     assert {hass.states.get(rows[row].entity_id).state for row in CAMERA_ROWS} == {STATE_UNAVAILABLE}
     assert not [data for data in lamp.written if data[0] == QUERY_PREFIX and data[1] in lamp.camera]
+
+
+@_lamps(EARLY_UPLOADS)
+async def test_categories_follow_this_lamps_identity_not_the_models_declaration(hass, setup_entry, lamp) -> None:
+    await _setup(setup_entry, effect_categories=["advanced"])  # only this identity takes layered effects
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+
+    assert entry.runtime_data.effect_categories == {"advanced"}
+
+
+async def test_the_options_offer_what_any_identity_of_the_model_takes(hass) -> None:
+    entry = govee_entry(title="Govee H6199", data={"model": MODEL.sku})
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    assert {"effects", "advanced"} <= {str(key) for key in result["data_schema"].schema}

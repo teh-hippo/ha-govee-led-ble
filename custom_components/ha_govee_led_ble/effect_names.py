@@ -13,7 +13,7 @@ from .const import (
     FAMILY_CATEGORIES,
 )
 from .effects.content import MULTI_KIND, PAINTED_KIND, SINGLE_KIND
-from .models.vocab import Cap, Model
+from .models.vocab import Cap, Model, outcomes
 
 _LABELS = {
     "scenes": "Scene",
@@ -48,6 +48,12 @@ def supported_categories(model: Model) -> tuple[str, ...]:
     native |= {"reactive"} if Cap.MUSIC in model.caps else set()
     native |= {"video"} if Cap.VIDEO in model.caps else set()
     return tuple(category for category in EFFECT_CATEGORIES if category in native | model.studio_categories)
+
+
+def every_category(model: Model) -> tuple[str, ...]:
+    """What some identity of the model takes: the choices offered before any lamp's identity is known."""
+    found = {category for outcome in outcomes(model) for category in supported_categories(outcome)}
+    return tuple(category for category in EFFECT_CATEGORIES if category in found)
 
 
 def categories_from_options(model: Model, options: Mapping[str, Any]) -> frozenset[str]:

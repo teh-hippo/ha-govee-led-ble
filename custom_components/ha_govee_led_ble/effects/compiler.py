@@ -1,7 +1,7 @@
 """Saved-effect content to one runtime intent, checked against the model's Studio facts."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ..models.catalogue import studio
@@ -52,6 +52,15 @@ def facts(model: Model) -> dict[str, Any]:
 
 
 def compile_content(model: Model, content: Mapping[str, Any], diy_code: int | None = None) -> Compiled:
+    """The content as the model runs it; the record expects what the effect's route starts, where it has one."""
+    compiled = _compile(model, content, diy_code)
+    if (start := intents.started(model, compiled.intent)) is None:
+        return compiled
+    mode, code = start
+    return replace(compiled, target_mode=mode, code=code)
+
+
+def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None) -> Compiled:
     data = facts(model)
     catalogue = data["catalogue"]
     kind = content["kind"]
