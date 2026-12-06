@@ -412,6 +412,7 @@ RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET = (
     (0x00, 0xFF, 0xFF),
     (0x8B, 0x00, 0xFF),
 )
+NO_COLOUR = (0x01, 0x01, 0x01)  # how a music preset says a setting carries no colour
 
 
 @dataclass(frozen=True)

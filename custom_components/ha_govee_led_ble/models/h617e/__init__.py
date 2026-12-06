@@ -10,6 +10,7 @@ from ..vocab import (
     BLUE,
     GREEN,
     MUSIC_PALETTE,
+    NO_COLOUR,
     ORANGE,
     RED,
     STANDARD_CONFIRM,
@@ -66,13 +67,14 @@ _CONFIRM_UNREAD_SECTIONS = MappingProxyType(
     }
 )
 
+# The reference's own defaults for 30 lights, each mode's default parameters at this light count.
 _MUSIC = Music(
     modes=(
         *STANDARD_MUSIC_MODES,
         MusicMode(
             "separation",
             0x32,
-            MusicPreset((ORANGE, RED, YELLOW, BLUE, GREEN), {"point": 1, "gradient": 1, "speed": 98}),
+            MusicPreset(MUSIC_PALETTE, {"point": 3, "gradient": 0, "speed": 99}),
         ),
         MusicMode(
             "hopping",
@@ -80,8 +82,8 @@ _MUSIC = Music(
             MusicPreset(
                 MUSIC_PALETTE,
                 {
-                    "background": RED,
-                    "rel_brightness": 50,
+                    "background": NO_COLOUR,
+                    "rel_brightness": 25,
                     "speed": 98,
                     "piece_length_min": 1,
                     "piece_length_max": 3,
@@ -94,13 +96,13 @@ _MUSIC = Music(
             "piano_keys",
             0x34,
             MusicPreset(
-                MUSIC_PALETTE, {"gradient": 0, "key_count": 15, "speed": 35, "off_minimum": 1, "off_maximum": 7}
+                MUSIC_PALETTE, {"gradient": 0, "key_count": 9, "speed": 35, "off_minimum": 1, "off_maximum": 10}
             ),
         ),
         MusicMode(
             "fountain",
             0x35,
-            MusicPreset(MUSIC_PALETTE, {"start_point": 0, "piece_len": 3, "piece_num": 5, "speed": 85}),
+            MusicPreset(MUSIC_PALETTE, {"start_point": 1, "piece_len": 2, "piece_num": 3, "speed": 85}),
         ),
         MusicMode("day_and_night", 0x37, MusicPreset(MUSIC_PALETTE, {"piece_count": 5, "speed": 20, "gradient": 0})),
         MusicMode("bloom", 0x30, MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80})),

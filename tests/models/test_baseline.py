@@ -122,6 +122,9 @@ FULL_LAYER_OPTIONS_AT_HARDWARE_1_00_02 = (
     "product type, as it does for the H617A and H617F; the rebuild follows the reference (decided 2026-12-07)"
 )
 UNLISTED_PROTOCOL = "master narrows an unlisted protocol ID; the rebuild treats it as the newest listed ID"
+REFERENCE_MUSIC_DEFAULTS = (
+    "H617E music presets follow the reference's own defaults at 30 lights, not master's (decided 2026-12-07)"
+)
 UNREAD_SECTIONS = (
     "below firmware 1.06.00 / hardware 1.00.03 the reference never reads H617E section pages; the rebuild follows it "
     "and keeps the section writes (decided 2026-12-07)"
@@ -156,6 +159,18 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H617E", "fw1.05.99-hw1.00.02", "query.segments.", "refused", UNREAD_SECTIONS),
     ("H617E", "fw1.06.00-hw1.00.01", "query.segments.", "refused", UNREAD_SECTIONS),
     ("H617E", "fw1.06.00-hw1.00.02", "query.segments.", "refused", UNREAD_SECTIONS),
+    ("H617E", "fw1.05.99-hw1.00.02", "music.hopping", "differs", REFERENCE_MUSIC_DEFAULTS),
+    ("H617E", "fw1.05.99-hw1.00.02", "music.piano_keys", "differs", REFERENCE_MUSIC_DEFAULTS),
+    ("H617E", "fw1.05.99-hw1.00.02", "music.separation", "differs", REFERENCE_MUSIC_DEFAULTS),
+    ("H617E", "fw1.05.99-hw1.00.02", "music.fountain", "differs", REFERENCE_MUSIC_DEFAULTS),
+    ("H617E", "fw1.06.00-hw1.00.01", "music.hopping", "differs", REFERENCE_MUSIC_DEFAULTS),
+    ("H617E", "fw1.06.00-hw1.00.01", "music.piano_keys", "differs", REFERENCE_MUSIC_DEFAULTS),
+    ("H617E", "fw1.06.00-hw1.00.01", "music.separation", "differs", REFERENCE_MUSIC_DEFAULTS),
+    ("H617E", "fw1.06.00-hw1.00.01", "music.fountain", "differs", REFERENCE_MUSIC_DEFAULTS),
+    ("H617E", "fw1.06.00-hw1.00.02", "music.hopping", "differs", REFERENCE_MUSIC_DEFAULTS),
+    ("H617E", "fw1.06.00-hw1.00.02", "music.piano_keys", "differs", REFERENCE_MUSIC_DEFAULTS),
+    ("H617E", "fw1.06.00-hw1.00.02", "music.separation", "differs", REFERENCE_MUSIC_DEFAULTS),
+    ("H617E", "fw1.06.00-hw1.00.02", "music.fountain", "differs", REFERENCE_MUSIC_DEFAULTS),
     ("H60A6", "fw1.00.41-hw1.04.02", "boolean.panel_enabled.", "extra", PRODUCT_TYPE_SETTINGS),
     ("H60A6", "fw1.00.41-hw1.04.02", "boolean.ring_enabled.", "extra", PRODUCT_TYPE_SETTINGS),
     ("H60A6", "fw1.00.41-hw1.04.02", "power_on_behaviour.query", "extra", PRODUCT_TYPE_SETTINGS),

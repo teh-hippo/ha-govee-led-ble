@@ -55,10 +55,10 @@ Remove an entry when it is fixed; do not mark it done.
   reference skips the section pages but keeps the section writes; the rebuild does the same, so those lamps show what
   Home Assistant last sent rather than what they report, trust the acknowledgement for section writes, and Studio's
   Live runs live only there. No H617E owner has posted versions yet, so it is not known whether such lamps answer.
-- **H617E music presets follow master, which differs from the reference's own defaults at 30 lights:** piano keys
-  speed 35 (the reference gives 10 at exactly 30 lights and 35 above), day and night five pieces (the reference
-  seven) and separation point 1 with gradient on (the reference point 3, gradient off). The H617A's day and night
-  (one piece, speed 10) and separation differ the same way.
+- **H617E music presets follow the reference's own defaults at 30 lights, not master (decided 2026-12-07):** piano keys
+  9 keys, keys off 1 to 10; hopping on no background colour at brightness 25; fountain from both ends, pieces 2 long,
+  3 of them; separation at point 3, gradient off, speed 99, on the standard palette. Day and night already matched.
+  The H617A still sends master's presets, which differ from the reference the same way.
 - **No lamp yet tests a protocol ID query**: identity takes the protocol ID from advertisements only.
 - **The early command language (H6199 on protocol 1/1) has no device evidence.** Its brightness register, colour and
   music selectors, A1 uploads and their acknowledgement, and its colour-only pages match the baseline byte for
