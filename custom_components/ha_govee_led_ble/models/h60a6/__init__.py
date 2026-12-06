@@ -9,6 +9,7 @@ from ..vocab import (
     ACK,
     STANDARD_CONFIRM,
     VERSION_READS,
+    WIFI_VERSION_READS,
     Cap,
     Case,
     Clock,
@@ -41,7 +42,7 @@ _CAPS = frozenset({Cap.POWER, Cap.BRIGHTNESS, Cap.SCENE})
 _COMMANDS = StandardCommands(segments=_SEGMENTS, kelvin=_KELVIN)
 _STATUS = StandardStatus(
     segment_group_size=4,
-    connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
+    connect=(*VERSION_READS, *WIFI_VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
     polled=(PolledRead(Read.POWER, Clock.EVERY_POLL), PolledRead(Read.COLOUR_MODE, Clock.STATE)),
     bulk=True,
 )

@@ -15,12 +15,13 @@ from tests.studio_client import apply_custom_effect, saved, ws
 
 ENTITY = "light.govee_h60a6"
 PANEL, RING = f"{ENTITY}_panel", f"{ENTITY}_ring"
+WIFI = (b"1.00.10", b"1.00.01")  # the Wi-Fi chip answers its own version queries
 FACTS = studio(MODEL.folder)
 assert FACTS is not None
 TEMPLATES = FACTS["catalogue"]["templates"]
 LAMP = pytest.mark.parametrize(
     "lamp",
-    [Speaks(MODEL, "ihoment_H60A6_EEFF", b"1.00.41", b"1.04.03", "segments", 4, native=True, part_count=2)],
+    [Speaks(MODEL, "ihoment_H60A6_EEFF", b"1.00.41", b"1.04.03", "segments", 4, native=True, part_count=2, wifi=WIFI)],
     indirect=True,
 )
 
@@ -123,6 +124,7 @@ async def test_scene_browser_describes_native_scenes_and_their_speed_options(
                 {0x8803: bytes([0xEC, 0, 1, code])},
                 native=True,
                 part_count=2,
+                wifi=WIFI,
             ),
             code,
         )

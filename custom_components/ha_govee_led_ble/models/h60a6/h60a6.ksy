@@ -123,6 +123,8 @@ types:
             - standard_queries::domain::power
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
+            - standard_queries::domain::wifi_hardware
+            - standard_queries::domain::wifi_firmware
             - standard_queries::domain::segments
       - id: body
         size: 17
@@ -132,6 +134,8 @@ types:
             'standard_queries::domain::power': standard_queries::zero_body
             'standard_queries::domain::firmware': standard_queries::zero_body
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
+            'standard_queries::domain::wifi_hardware': standard_queries::zero_body
+            'standard_queries::domain::wifi_firmware': standard_queries::zero_body
             'standard_queries::domain::segments': standard_queries::segment_query_body(5)
   status_reply:
     params:
@@ -148,6 +152,8 @@ types:
             - standard_status::domain::power
             - standard_status::domain::firmware
             - standard_status::domain::hardware
+            - standard_status::domain::wifi_hardware
+            - standard_status::domain::wifi_firmware
             - standard_status::domain::segments
       - id: body
         size: 17
@@ -157,6 +163,8 @@ types:
             'standard_status::domain::power': standard_status::power_body
             'standard_status::domain::firmware': standard_status::version_body
             'standard_status::domain::hardware': standard_status::hardware_version_body
+            'standard_status::domain::wifi_hardware': standard_status::version_body
+            'standard_status::domain::wifi_firmware': standard_status::version_body
             'standard_status::domain::segments': segment_page::segment_page(segment_count, segment_group_size, false)
   bulk_payload:
     params:
