@@ -1,0 +1,1146 @@
+{
+ "catalogue": {
+  "apply": {
+   "multi": "supported",
+   "painted": "supported",
+   "palette_diy": "unsupported",
+   "single": "supported",
+   "workshop": "supported"
+  },
+  "effects": [
+   {
+    "category": "single_layer",
+    "family": 0,
+    "id": "fade",
+    "label": "Fade",
+    "rate": "speed",
+    "rate_max": 100,
+    "rate_min": 0,
+    "supports_multi": true,
+    "variations": [
+     {
+      "id": "whole",
+      "label": "Whole strip",
+      "variant": 0
+     },
+     {
+      "id": "sections",
+      "label": "Sections",
+      "variant": 1
+     },
+     {
+      "id": "cycle",
+      "label": "Cycle",
+      "variant": 2
+     }
+    ]
+   },
+   {
+    "category": "single_layer",
+    "family": 1,
+    "id": "jumping",
+    "label": "Jumping",
+    "rate": "speed",
+    "rate_max": 100,
+    "rate_min": 0,
+    "supports_multi": true,
+    "variations": [
+     {
+      "id": "whole",
+      "label": "Whole strip",
+      "variant": 0
+     },
+     {
+      "id": "cycle",
+      "label": "Cycle",
+      "variant": 2
+     }
+    ]
+   },
+   {
+    "category": "single_layer",
+    "family": 2,
+    "id": "blinking",
+    "label": "Blinking",
+    "rate": "speed",
+    "rate_max": 100,
+    "rate_min": 0,
+    "supports_multi": true,
+    "variations": [
+     {
+      "id": "whole",
+      "label": "Whole strip",
+      "variant": 0
+     },
+     {
+      "id": "sections",
+      "label": "Sections",
+      "variant": 1
+     },
+     {
+      "id": "cycle",
+      "label": "Cycle",
+      "variant": 2
+     }
+    ]
+   },
+   {
+    "category": "single_layer",
+    "family": 3,
+    "id": "marquee",
+    "label": "Marquee",
+    "rate": "speed",
+    "rate_max": 100,
+    "rate_min": 0,
+    "supports_multi": true,
+    "variations": [
+     {
+      "id": "all",
+      "label": "Together",
+      "variant": 3
+     },
+     {
+      "id": "gathered",
+      "label": "Gather",
+      "variant": 4
+     },
+     {
+      "id": "dispersive",
+      "label": "Disperse",
+      "variant": 5
+     }
+    ]
+   },
+   {
+    "category": "single_layer",
+    "family": 4,
+    "id": "music",
+    "label": "Music",
+    "rate": "sensitivity",
+    "rate_max": 100,
+    "rate_min": 0,
+    "supports_multi": false,
+    "variations": [
+     {
+      "id": "rhythm",
+      "label": "Rhythm",
+      "variant": 8
+     },
+     {
+      "id": "spectrum",
+      "label": "Spectrum",
+      "variant": 6
+     },
+     {
+      "id": "rolling",
+      "label": "Rolling",
+      "variant": 7
+     }
+    ]
+   },
+   {
+    "category": "single_layer",
+    "family": 8,
+    "id": "stream",
+    "label": "Stream",
+    "rate": "speed",
+    "rate_max": 100,
+    "rate_min": 0,
+    "supports_multi": true,
+    "variations": [
+     {
+      "id": "clockwise",
+      "label": "Clockwise",
+      "variant": 9
+     },
+     {
+      "id": "counter_clockwise",
+      "label": "Counterclockwise",
+      "variant": 10
+     }
+    ]
+   },
+   {
+    "category": "single_layer",
+    "family": 9,
+    "id": "flow",
+    "label": "Flow",
+    "rate": "speed",
+    "rate_max": 100,
+    "rate_min": 0,
+    "supports_multi": true,
+    "variations": [
+     {
+      "id": "clockwise",
+      "label": "Clockwise",
+      "variant": 9
+     },
+     {
+      "id": "counter_clockwise",
+      "label": "Counterclockwise",
+      "variant": 10
+     }
+    ]
+   },
+   {
+    "category": "single_layer",
+    "family": 10,
+    "id": "chase",
+    "label": "Chase",
+    "rate": "speed",
+    "rate_max": 100,
+    "rate_min": 0,
+    "supports_multi": false,
+    "variations": [
+     {
+      "id": "default",
+      "label": "Default",
+      "variant": 0
+     }
+    ]
+   }
+  ],
+  "limits": {
+   "brightness_max": 100,
+   "brightness_min": 0,
+   "multi_max": 4,
+   "music_sensitivity_max": 99,
+   "music_sensitivity_min": 0,
+   "palette_max": 8,
+   "palette_min": 1,
+   "speed_max": 100,
+   "speed_min": 0
+  },
+  "music_modes": [
+   {
+    "id": "energetic",
+    "label": "Energetic"
+   },
+   {
+    "id": "rhythm",
+    "label": "Rhythm"
+   },
+   {
+    "id": "spectrum",
+    "label": "Spectrum"
+   },
+   {
+    "id": "rolling",
+    "label": "Rolling"
+   },
+   {
+    "id": "separation",
+    "label": "Separation"
+   },
+   {
+    "id": "hopping",
+    "label": "Hopping"
+   },
+   {
+    "id": "piano_keys",
+    "label": "Piano Keys"
+   },
+   {
+    "id": "fountain",
+    "label": "Fountain"
+   },
+   {
+    "id": "day_and_night",
+    "label": "Day And Night"
+   },
+   {
+    "id": "bloom",
+    "label": "Bloom"
+   },
+   {
+    "id": "shiny",
+    "label": "Shiny"
+   }
+  ],
+  "music_settings": {
+   "bloom": {
+    "available": true,
+    "calm_default": false,
+    "colour": true,
+    "evidence": "H617E owner-qualified shared music semantics",
+    "palette_size": 7,
+    "parameters": {},
+    "style": true
+   },
+   "day_and_night": {
+    "available": true,
+    "calm_default": false,
+    "colour": true,
+    "evidence": "H617E owner-qualified shared music semantics",
+    "palette_size": 7,
+    "parameters": {
+     "gradient": {
+      "default": false,
+      "kind": "switch",
+      "max": 0,
+      "min": 0,
+      "options": []
+     },
+     "segment_count": {
+      "default": 5,
+      "kind": "number",
+      "max": 6,
+      "min": 1,
+      "options": []
+     },
+     "speed": {
+      "default": 20,
+      "kind": "number",
+      "max": 50,
+      "min": 1,
+      "options": []
+     }
+    },
+    "style": false
+   },
+   "energetic": {
+    "available": true,
+    "calm_default": false,
+    "colour": false,
+    "evidence": null,
+    "palette_size": 0,
+    "parameters": {},
+    "style": false
+   },
+   "fountain": {
+    "available": true,
+    "calm_default": false,
+    "colour": true,
+    "evidence": "H617E owner-qualified shared music semantics",
+    "palette_size": 7,
+    "parameters": {
+     "direction": {
+      "default": "clockwise",
+      "kind": "select",
+      "max": 0,
+      "min": 0,
+      "options": [
+       "clockwise",
+       "counterclockwise",
+       "two_way"
+      ]
+     }
+    },
+    "style": false
+   },
+   "hopping": {
+    "available": true,
+    "calm_default": false,
+    "colour": true,
+    "evidence": "H617E owner-qualified shared music semantics",
+    "palette_size": 7,
+    "parameters": {
+     "relative_brightness": {
+      "default": 50,
+      "kind": "number",
+      "max": 50,
+      "min": 0,
+      "options": []
+     }
+    },
+    "style": false
+   },
+   "piano_keys": {
+    "available": true,
+    "calm_default": false,
+    "colour": true,
+    "evidence": "H617E owner-qualified shared music semantics",
+    "palette_size": 7,
+    "parameters": {
+     "key_count": {
+      "default": 15,
+      "kind": "number",
+      "max": 18,
+      "min": 9,
+      "options": []
+     }
+    },
+    "style": false
+   },
+   "rhythm": {
+    "available": true,
+    "calm_default": false,
+    "colour": true,
+    "evidence": "H617E owner-qualified shared music semantics",
+    "palette_size": 0,
+    "parameters": {},
+    "style": true
+   },
+   "rolling": {
+    "available": true,
+    "calm_default": false,
+    "colour": false,
+    "evidence": null,
+    "palette_size": 0,
+    "parameters": {},
+    "style": false
+   },
+   "separation": {
+    "available": true,
+    "calm_default": false,
+    "colour": true,
+    "evidence": "H617E owner-qualified shared music semantics",
+    "palette_size": 5,
+    "parameters": {
+     "gradient": {
+      "default": true,
+      "kind": "switch",
+      "max": 0,
+      "min": 0,
+      "options": []
+     },
+     "point": {
+      "default": 1,
+      "kind": "number",
+      "max": 5,
+      "min": 1,
+      "options": []
+     }
+    },
+    "style": false
+   },
+   "shiny": {
+    "available": true,
+    "calm_default": false,
+    "colour": true,
+    "evidence": "H617E owner-qualified shared music semantics",
+    "palette_size": 5,
+    "parameters": {},
+    "style": true
+   },
+   "spectrum": {
+    "available": true,
+    "calm_default": false,
+    "colour": false,
+    "evidence": null,
+    "palette_size": 0,
+    "parameters": {},
+    "style": false
+   }
+  },
+  "painted_effects": [
+   {
+    "id": "cycle",
+    "label": "Cycle"
+   },
+   {
+    "id": "clockwise",
+    "label": "Clockwise"
+   },
+   {
+    "id": "counter_clockwise",
+    "label": "Counterclockwise"
+   },
+   {
+    "id": "twinkle",
+    "label": "Twinkle"
+   },
+   {
+    "id": "gradient",
+    "label": "Gradient"
+   },
+   {
+    "id": "breathe",
+    "label": "Breathe"
+   }
+  ],
+  "sku": "H617E",
+  "supports": {
+   "advanced": "supported",
+   "multi": "supported",
+   "workshop": "supported"
+  },
+  "templates": [
+   {
+    "category": "single-layer",
+    "content": {
+     "brightness": 100,
+     "effect": "clockwise",
+     "kind": "h617a_painted",
+     "segments": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     "speed": 50
+    },
+    "id": "template:paint",
+    "label": "Paint"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "family": 0,
+     "kind": "h617a_single",
+     "palette": [
+      [
+       255,
+       0,
+       0
+      ],
+      [
+       255,
+       127,
+       0
+      ],
+      [
+       255,
+       255,
+       0
+      ],
+      [
+       0,
+       255,
+       0
+      ],
+      [
+       0,
+       0,
+       255
+      ],
+      [
+       0,
+       255,
+       255
+      ],
+      [
+       139,
+       0,
+       255
+      ]
+     ],
+     "speed": 50,
+     "variant": 0
+    },
+    "id": "template:single:0:0",
+    "label": "Fade"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "family": 1,
+     "kind": "h617a_single",
+     "palette": [
+      [
+       255,
+       0,
+       0
+      ],
+      [
+       255,
+       127,
+       0
+      ],
+      [
+       255,
+       255,
+       0
+      ],
+      [
+       0,
+       255,
+       0
+      ],
+      [
+       0,
+       0,
+       255
+      ],
+      [
+       0,
+       255,
+       255
+      ],
+      [
+       139,
+       0,
+       255
+      ]
+     ],
+     "speed": 50,
+     "variant": 0
+    },
+    "id": "template:single:1:0",
+    "label": "Jumping"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "family": 2,
+     "kind": "h617a_single",
+     "palette": [
+      [
+       255,
+       0,
+       0
+      ],
+      [
+       255,
+       127,
+       0
+      ],
+      [
+       255,
+       255,
+       0
+      ],
+      [
+       0,
+       255,
+       0
+      ],
+      [
+       0,
+       0,
+       255
+      ],
+      [
+       0,
+       255,
+       255
+      ],
+      [
+       139,
+       0,
+       255
+      ]
+     ],
+     "speed": 50,
+     "variant": 0
+    },
+    "id": "template:single:2:0",
+    "label": "Blinking"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "family": 3,
+     "kind": "h617a_single",
+     "palette": [
+      [
+       255,
+       0,
+       0
+      ],
+      [
+       255,
+       127,
+       0
+      ],
+      [
+       255,
+       255,
+       0
+      ],
+      [
+       0,
+       255,
+       0
+      ],
+      [
+       0,
+       0,
+       255
+      ],
+      [
+       0,
+       255,
+       255
+      ],
+      [
+       139,
+       0,
+       255
+      ]
+     ],
+     "speed": 50,
+     "variant": 3
+    },
+    "id": "template:single:3:3",
+    "label": "Marquee"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "family": 4,
+     "kind": "h617a_single",
+     "palette": [
+      [
+       255,
+       0,
+       0
+      ],
+      [
+       255,
+       127,
+       0
+      ],
+      [
+       255,
+       255,
+       0
+      ],
+      [
+       0,
+       255,
+       0
+      ],
+      [
+       0,
+       0,
+       255
+      ],
+      [
+       0,
+       255,
+       255
+      ],
+      [
+       139,
+       0,
+       255
+      ]
+     ],
+     "speed": 50,
+     "variant": 8
+    },
+    "id": "template:single:4:8",
+    "label": "Music"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "family": 8,
+     "kind": "h617a_single",
+     "palette": [
+      [
+       255,
+       0,
+       0
+      ],
+      [
+       255,
+       127,
+       0
+      ],
+      [
+       255,
+       255,
+       0
+      ],
+      [
+       0,
+       255,
+       0
+      ],
+      [
+       0,
+       0,
+       255
+      ],
+      [
+       0,
+       255,
+       255
+      ],
+      [
+       139,
+       0,
+       255
+      ]
+     ],
+     "speed": 50,
+     "variant": 9
+    },
+    "id": "template:single:8:9",
+    "label": "Stream"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "family": 9,
+     "kind": "h617a_single",
+     "palette": [
+      [
+       255,
+       0,
+       0
+      ],
+      [
+       255,
+       127,
+       0
+      ],
+      [
+       255,
+       255,
+       0
+      ],
+      [
+       0,
+       255,
+       0
+      ],
+      [
+       0,
+       0,
+       255
+      ],
+      [
+       0,
+       255,
+       255
+      ],
+      [
+       139,
+       0,
+       255
+      ]
+     ],
+     "speed": 50,
+     "variant": 9
+    },
+    "id": "template:single:9:9",
+    "label": "Flow"
+   },
+   {
+    "category": "single-layer",
+    "content": {
+     "family": 10,
+     "kind": "h617a_single",
+     "palette": [
+      [
+       255,
+       0,
+       0
+      ],
+      [
+       255,
+       127,
+       0
+      ],
+      [
+       255,
+       255,
+       0
+      ],
+      [
+       0,
+       255,
+       0
+      ],
+      [
+       0,
+       0,
+       255
+      ],
+      [
+       0,
+       255,
+       255
+      ],
+      [
+       139,
+       0,
+       255
+      ]
+     ],
+     "speed": 50,
+     "variant": 0
+    },
+    "id": "template:single:10:0",
+    "label": "Chase"
+   },
+   {
+    "category": "music",
+    "content": {
+     "calm": null,
+     "colour": null,
+     "kind": "music_profile",
+     "mode": "energetic",
+     "model": "H617E",
+     "parameters": {},
+     "sensitivity": 99
+    },
+    "id": "template:music:energetic",
+    "label": "Energetic"
+   },
+   {
+    "category": "music",
+    "content": {
+     "calm": false,
+     "colour": null,
+     "kind": "music_profile",
+     "mode": "rhythm",
+     "model": "H617E",
+     "parameters": {},
+     "sensitivity": 99
+    },
+    "id": "template:music:rhythm",
+    "label": "Rhythm"
+   },
+   {
+    "category": "music",
+    "content": {
+     "calm": null,
+     "colour": null,
+     "kind": "music_profile",
+     "mode": "spectrum",
+     "model": "H617E",
+     "parameters": {},
+     "sensitivity": 99
+    },
+    "id": "template:music:spectrum",
+    "label": "Spectrum"
+   },
+   {
+    "category": "music",
+    "content": {
+     "calm": null,
+     "colour": null,
+     "kind": "music_profile",
+     "mode": "rolling",
+     "model": "H617E",
+     "parameters": {},
+     "sensitivity": 99
+    },
+    "id": "template:music:rolling",
+    "label": "Rolling"
+   },
+   {
+    "category": "music",
+    "content": {
+     "calm": null,
+     "colour": null,
+     "kind": "music_profile",
+     "mode": "separation",
+     "model": "H617E",
+     "parameters": {},
+     "sensitivity": 99
+    },
+    "id": "template:music:separation",
+    "label": "Separation"
+   },
+   {
+    "category": "music",
+    "content": {
+     "calm": null,
+     "colour": null,
+     "kind": "music_profile",
+     "mode": "hopping",
+     "model": "H617E",
+     "parameters": {},
+     "sensitivity": 99
+    },
+    "id": "template:music:hopping",
+    "label": "Hopping"
+   },
+   {
+    "category": "music",
+    "content": {
+     "calm": null,
+     "colour": null,
+     "kind": "music_profile",
+     "mode": "piano_keys",
+     "model": "H617E",
+     "parameters": {},
+     "sensitivity": 99
+    },
+    "id": "template:music:piano_keys",
+    "label": "Piano Keys"
+   },
+   {
+    "category": "music",
+    "content": {
+     "calm": null,
+     "colour": null,
+     "kind": "music_profile",
+     "mode": "fountain",
+     "model": "H617E",
+     "parameters": {},
+     "sensitivity": 99
+    },
+    "id": "template:music:fountain",
+    "label": "Fountain"
+   },
+   {
+    "category": "music",
+    "content": {
+     "calm": null,
+     "colour": null,
+     "kind": "music_profile",
+     "mode": "day_and_night",
+     "model": "H617E",
+     "parameters": {},
+     "sensitivity": 99
+    },
+    "id": "template:music:day_and_night",
+    "label": "Day And Night"
+   },
+   {
+    "category": "music",
+    "content": {
+     "calm": false,
+     "colour": null,
+     "kind": "music_profile",
+     "mode": "bloom",
+     "model": "H617E",
+     "parameters": {},
+     "sensitivity": 99
+    },
+    "id": "template:music:bloom",
+    "label": "Bloom"
+   },
+   {
+    "category": "music",
+    "content": {
+     "calm": false,
+     "colour": null,
+     "kind": "music_profile",
+     "mode": "shiny",
+     "model": "H617E",
+     "parameters": {},
+     "sensitivity": 99
+    },
+    "id": "template:music:shiny",
+    "label": "Shiny"
+   }
+  ],
+  "video_controls": {
+   "blank_screen": {
+    "duration_default": 30,
+    "duration_max": 65535,
+    "duration_min": 0,
+    "representation": "camera"
+   },
+   "brightness_zones": [],
+   "color_calibration": {
+    "channels": [],
+    "default": [
+     50,
+     50,
+     50
+    ],
+    "maximum": 100,
+    "minimum": 1
+   },
+   "hdmi_box_effect_max": 10,
+   "hdmi_input_count": 0,
+   "hdr_contrast": {
+    "maximum": 4,
+    "minimum": 1
+   },
+   "saturation_min": 0,
+   "softness_max": 100,
+   "softness_min": 1,
+   "video_sensitivity": {
+    "default": 50,
+    "maximum": 100,
+    "minimum": 1
+   },
+   "white_balance": {
+    "default": 17,
+    "maximum": 20,
+    "minimum": 1,
+    "representation": "position"
+   }
+  },
+  "video_modes": [],
+  "video_settings": [],
+  "workflows": [
+   {
+    "application": "studio",
+    "content_kind": "scene_builtin",
+    "id": "native_scenes",
+    "label": "Scenes"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "scene_palette",
+    "id": "edited_palette_scenes",
+    "label": "Edited palette scenes"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "scene_layered",
+    "id": "layered_scenes",
+    "label": "Layered scenes"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "h617a_painted",
+    "id": "painted",
+    "label": "Painted"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "h617a_single",
+    "id": "single",
+    "label": "Single"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "h617a_multi",
+    "id": "multi",
+    "label": "Multi"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "music_profile",
+    "id": "native_music",
+    "label": "Music"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "advanced",
+    "id": "advanced",
+    "label": "Advanced"
+   },
+   {
+    "application": "home_assistant",
+    "content_kind": "workshop",
+    "id": "workshop",
+    "label": "Workshop"
+   }
+  ],
+  "workshop_templates": []
+ },
+ "custom_effects": {
+  "advanced": "supported",
+  "multi": "supported",
+  "painted": "supported",
+  "palette_diy": "unsupported",
+  "single": "supported",
+  "workshop": "supported"
+ },
+ "diy_selectors": {
+  "h617a_multi": 24,
+  "h617a_painted": 800,
+  "h617a_single": 24
+ },
+ "physical_ic_capacity": null,
+ "physical_ic_count": 30,
+ "profiles": {
+  "music": "supported",
+  "video": "unsupported"
+ },
+ "readback": "diy_code_only",
+ "static_composition": true
+}

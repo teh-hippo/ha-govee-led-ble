@@ -113,6 +113,11 @@ SEGMENT_PAGE_LIMIT = (
     "master offers four segment pages on 3/1 hardware 3.x, which answers four records per page; the rebuild's query "
     "accepts any page number"
 )
+FULL_LAYER_OPTIONS_AT_HARDWARE_1_00_02 = (
+    "master gave an H617E full scene layer options from hardware 1.00.02, but the reference needs 1.00.03 for its "
+    "product type, as it does for the H617A and H617F: awaiting the maintainer's choice between matching master and "
+    "this fix (known-problems)"
+)
 KNOWN_FAILURES: tuple[tuple[str, str, str, str], ...] = (
     ("H6199", "pact1-telink-fw1.6.1", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
     ("H6199", "pact1.1-fw1.07.02-hw3.02.01", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
@@ -123,6 +128,7 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str], ...] = (
     ("H6199", "pact1.1-fw1.10.04-hw3.05.00", "video.white_balance", PACT_1_1_NO_WHITE_BALANCE),
     ("H6199", "pact5.1-", "dreamview.", UNLISTED_DREAMVIEW),
     ("H618A", "pact3-hw3", "query.segments.5", SEGMENT_PAGE_LIMIT),
+    ("H617E", "fw1.06.00-hw1.00.02", "scene.green reign", FULL_LAYER_OPTIONS_AT_HARDWARE_1_00_02),
 )
 
 
@@ -391,6 +397,7 @@ def _video_template(model: Model, name: str, record: dict[str, Any]) -> list[str
 # Identities the rules cannot resolve on purpose: master decides them without a value the rebuild waits for.
 NOT_READY_PINNED = {
     ("H617A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
+    ("H617E", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
     ("H618A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
     ("H6199", "no-pact"): "setup waits for its firmware and hardware, neither of them reported",
 }
