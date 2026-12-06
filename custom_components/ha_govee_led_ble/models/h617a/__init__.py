@@ -27,7 +27,8 @@ from ..vocab import (
 )
 
 _PROTOCOL_IDS = frozenset({(10, 1)})
-_IC_COUNT = 15
+_SEGMENTS = 15
+_LIGHTS = 15
 _KELVIN = KelvinTable(2000, 9000)
 
 _CAPS = frozenset(
@@ -37,7 +38,8 @@ _CAPS = frozenset(
     }
 )
 
-_COMMANDS = StandardCommands(segments=_IC_COUNT, kelvin=_KELVIN)
+_COMMANDS = StandardCommands(segments=_SEGMENTS, kelvin=_KELVIN)
+
 # Segment writes do not publish the pages unasked. During scenes and music the pages report the static colours.
 _STATUS = StandardStatus(
     reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
@@ -93,11 +95,13 @@ _MUSIC = Music(
     )
 )
 
-_SCENES = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=True))
+_SCENES = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_LIGHTS, full_layer_options=True))
+
 _SCENES_OLDER_LAYER_OPTIONS = replace(
-    _SCENES, geometry=SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=False)
+    _SCENES, geometry=SceneGeometry(physical_ic_count=_LIGHTS, full_layer_options=False)
 )
 _SCENES_FORMAT_0 = replace(_SCENES_OLDER_LAYER_OPTIONS, scene_formats=frozenset({0}))
+
 
 MODEL = Model(
     sku="H617A",

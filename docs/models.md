@@ -40,11 +40,14 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
 
 Every model file has the same sections in the same order, and the same names for the same things:
 
-1. `_PROTOCOL_IDS`, `_IC_COUNT`, `_KELVIN` and any other identity facts.
+1. `_PROTOCOL_IDS`, `_SEGMENTS` (sections coloured separately), `_LIGHTS` (lights scenes are fitted to; separate
+   even when equal) and `_KELVIN`.
 2. `_CAPS`
 3. `_COMMANDS`, `_STATUS`
 4. `_MUSIC`, `_VIDEO`, `_SCENES` (those the model has)
 5. The rule outcomes: the same name with what differs, e.g. `_STATUS_COLOUR_ONLY`, `_SCENES_FORMAT_0`, `_CAPS_EARLY`.
+A fact only one section uses sits just before it.
+
 6. `MODEL`, whose fields are names from above: `sku`, `protocol_ids`, `caps`, `commands`, `status`, then `music`,
    `scenes`, `video`, `rules`, `studio_categories` and the rest.
 
@@ -66,7 +69,7 @@ The schema owns the layout and writes the bytes. A field the schema lacks is a s
   reads, retained palette or pacing.
 - A rule mentions only what matters to it. Its `otherwise` is a real outcome, never a catch-all for unknown lamps.
 - Names say what a thing is ("scene format 1", "full scene layer options"), never a version label or a model.
-- Name meaningful literals (`_IC_COUNT = 15`); tables of wire values are data. Comments only for a why the data cannot
+- Name meaningful literals (`_SEGMENTS = 15`); tables of wire values are data. Comments only for a why the data cannot
   show.
 
 ## Done

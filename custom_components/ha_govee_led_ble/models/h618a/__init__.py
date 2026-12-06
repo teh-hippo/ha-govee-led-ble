@@ -22,9 +22,9 @@ from ..vocab import (
 )
 
 _PROTOCOL_IDS = frozenset({(2, 1), (3, 1)})  # spoken the same way
-_IC_COUNT = 15
+_SEGMENTS = 15
+_LIGHTS = 15
 _KELVIN = KelvinTable(2000, 9000)
-_HOPPING_BACKGROUND = (1, 1, 1)
 
 _CAPS = frozenset(
     {
@@ -33,17 +33,16 @@ _CAPS = frozenset(
     }
 )
 
-_COMMANDS = StandardCommands(segments=_IC_COUNT, kelvin=_KELVIN)
+_COMMANDS = StandardCommands(segments=_SEGMENTS, kelvin=_KELVIN)
+
 _STATUS = StandardStatus(
     reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
     segment_group_size=3,
     retained_palette=True,
     colour_mode_selector=1,
 )
-_STATUS_FOUR_PER_PAGE = replace(_STATUS, segment_group_size=4)
-# No brightness on these pages: segment brightness trusts the ACK.
-_STATUS_COLOUR_ONLY = replace(_STATUS_FOUR_PER_PAGE, segment_query="colour_segments")
 
+_HOPPING_BACKGROUND = (1, 1, 1)
 _MUSIC = Music(
     modes=(
         *STANDARD_MUSIC_MODES,
@@ -86,10 +85,15 @@ _MUSIC = Music(
     )
 )
 
-_SCENES = Scenes("h618a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=True))
+_SCENES = Scenes("h618a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_LIGHTS, full_layer_options=True))
+
+_STATUS_FOUR_PER_PAGE = replace(_STATUS, segment_group_size=4)
+# No brightness on these pages: segment brightness trusts the ACK.
+_STATUS_COLOUR_ONLY = replace(_STATUS_FOUR_PER_PAGE, segment_query="colour_segments")
 _SCENES_FORMAT_0 = replace(
-    _SCENES, scene_formats=frozenset({0}), geometry=SceneGeometry(physical_ic_count=_IC_COUNT, full_layer_options=False)
+    _SCENES, scene_formats=frozenset({0}), geometry=SceneGeometry(physical_ic_count=_LIGHTS, full_layer_options=False)
 )
+
 
 MODEL = Model(
     sku="H618A",

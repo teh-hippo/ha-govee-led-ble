@@ -24,14 +24,12 @@ from ..vocab import (
     When,
 )
 
-_IC_COUNT = 15
 _EARLY = frozenset({(1, 1)})  # the early command language
 _STANDARD = frozenset({(2, 1)})  # the standard command language; 3/1 and 4/1 are newer and take scene uploads
 _NEWER = frozenset({(3, 1), (4, 1)})
 _PROTOCOL_IDS = _EARLY | _STANDARD | _NEWER
-_DREAMVIEW_MEMBERS = 5  # the reference's limit for this product type
+_SEGMENTS = 15
 _KELVIN = KelvinTable(2000, 9000)
-_REGISTER = BrightnessRegister(20, 254)
 
 _CAPS = frozenset(
     {
@@ -39,37 +37,21 @@ _CAPS = frozenset(
         *(Cap.SCENE, Cap.MUSIC, Cap.DIY, Cap.LAYERED, Cap.VIDEO),
     }
 )
-_CAPS_EARLY = _CAPS - {Cap.SEGMENT_BRIGHTNESS}  # its colour-only pages and frames carry no segment level
 
-_COMMANDS = StandardCommands(segments=_IC_COUNT, kelvin=_KELVIN)
-_COMMANDS_EARLY = StandardCommands(
-    segments=_IC_COUNT,
-    kelvin=_KELVIN,
-    brightness=_REGISTER.to_wire,
-    brightness_reply=_REGISTER.from_wire,
-    language="early",
-)
+_COMMANDS = StandardCommands(segments=_SEGMENTS, kelvin=_KELVIN)
+
 _STATUS = StandardStatus(
     reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, *IDENTITY_READS, Read.SEGMENTS}),
     segment_group_size=4,
 )
-# Pages a lamp outside the standard language answers: colour only, asked with the colour mode selector it uses.
-_STATUS_COLOUR_ONLY = replace(_STATUS, segment_query="colour_segments", colour_mode_selector=1)
 
 _MUSIC = Music(
     modes=STANDARD_MUSIC_MODES,
     sensitivity_max=100,
     sensitivity_default=99,
 )
-_MUSIC_EARLY = Music(
-    modes=(
-        MusicMode("energetic", 0x00),
-        MusicMode("rhythm", 0x05),
-        MusicMode("spectrum", 0x03),
-        MusicMode("rolling", 0x02),
-    )
-)
 
+_SAME_TONE = 2
 # (red, blue) gains for each white-balance position from 1.
 _WHITE_BALANCE = (
     (7, 10),
@@ -93,7 +75,6 @@ _WHITE_BALANCE = (
     (18, 4),
     (21, 5),
 )
-_SAME_TONE = 2
 # The policy observed on a lamp: a single tone for 120 s blanks the strip; low brightness would after 10 s.
 _BLANK_SCREEN = BlankScreenPolicy(_SAME_TONE, 10, 120)
 _VIDEO = Video(
@@ -102,9 +83,28 @@ _VIDEO = Video(
     edges=("left", "top", "right", "bottom"),
     blank_screen=_BLANK_SCREEN,
 )
-_ALL_REGISTERS = frozenset({VideoSetting.WHITE_BALANCE, VideoSetting.RELATIVE_BRIGHTNESS, VideoSetting.BLANK_SCREEN})
 
 _SCENES = Scenes("h6199", frozenset({0, 1}))
+
+_CAPS_EARLY = _CAPS - {Cap.SEGMENT_BRIGHTNESS}  # its colour-only pages and frames carry no segment level
+_REGISTER = BrightnessRegister(20, 254)
+_COMMANDS_EARLY = StandardCommands(
+    segments=_SEGMENTS,
+    kelvin=_KELVIN,
+    brightness=_REGISTER.to_wire,
+    brightness_reply=_REGISTER.from_wire,
+    language="early",
+)
+# Pages a lamp outside the standard language answers: colour only, asked with the colour mode selector it uses.
+_STATUS_COLOUR_ONLY = replace(_STATUS, segment_query="colour_segments", colour_mode_selector=1)
+_MUSIC_EARLY = Music(
+    modes=(
+        MusicMode("energetic", 0x00),
+        MusicMode("rhythm", 0x05),
+        MusicMode("spectrum", 0x03),
+        MusicMode("rolling", 0x02),
+    )
+)
 # The early language runs every uploaded scene of a type through that type's selector.
 _SCENES_EARLY = replace(_SCENES, type_selectors={SceneType.PALETTE: 199, SceneType.LAYERED: 401})
 # Firmware without scene uploads runs these built-in scenes by their selector alone.
@@ -112,9 +112,11 @@ _SCENES_SELECTOR_ONLY = Scenes(
     "h6199", frozenset({0}), selector_codes=frozenset({0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22})
 )
 
-_UPLOAD_CATEGORIES = frozenset({"effects", "advanced"})
 _STANDARD_LANGUAGE = {"commands": _COMMANDS, "music": _MUSIC, "status": _STATUS}
 _EARLY_LANGUAGE = {"commands": _COMMANDS_EARLY, "music": _MUSIC_EARLY, "status": _STATUS_COLOUR_ONLY}
+_DREAMVIEW_MEMBERS = 5  # the reference's limit for this product type
+_ALL_REGISTERS = frozenset({VideoSetting.WHITE_BALANCE, VideoSetting.RELATIVE_BRIGHTNESS, VideoSetting.BLANK_SCREEN})
+_UPLOAD_CATEGORIES = frozenset({"effects", "advanced"})
 _UPLOADS = {
     **_STANDARD_LANGUAGE,
     "caps": _CAPS,
