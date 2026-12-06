@@ -207,6 +207,9 @@ export function decodeDevices(value: unknown): DeviceCapabilities[] {
       ...(device.show_experimental_feedback === undefined ? {} : {
         show_experimental_feedback: booleanValue(device.show_experimental_feedback, "experimental feedback preference"),
       }),
+      ...(device.live_restore === undefined ? {} : {
+        live_restore: booleanValue(device.live_restore, "Live restore support"),
+      }),
       hw_version: device.hw_version == null ? null : boundedString(device.hw_version, "hardware version", MAX_IDENTIFIER_LENGTH),
       fw_version: device.fw_version == null ? null : boundedString(device.fw_version, "firmware version", MAX_IDENTIFIER_LENGTH),
       subordinate_20_version: device.subordinate_20_version == null

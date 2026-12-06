@@ -602,6 +602,11 @@ class Model:
         return frozenset(STUDIO_CATEGORIES[kind] for kind in self.effects if kind in STUDIO_CATEGORIES)
 
     @property
+    def restorable(self) -> bool:
+        """Whether leaving an effect can put the lamp back: it needs a static colour write to leave the effect with."""
+        return bool(self.caps & {Cap.RGB, Cap.SEGMENT_RGB, Cap.COLOUR_TEMP})
+
+    @property
     def transfers(self) -> frozenset[Transfer]:
         """The transfers its uploads may travel in."""
         effects = {route.transfer for route in self.effects.values()}

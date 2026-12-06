@@ -299,7 +299,9 @@ observed reply, a delivered-and-acknowledged write, or a declared cold read of t
 runs (`retained_palette_readback` capability). A disconnect keeps it: the reads after a new connection correct it,
 and a release we chose is no different from one the lamp chose. One code path, not spread across admission, attach
 and reload. It holds only what this identity can be told (decided 2026-12-07): section colours where it takes them,
-else its one colour; section levels only where it takes section brightness.
+else its one colour; section levels only where it takes section brightness; part flags only once the lamp has
+reported them. An identity with no static colour write cannot be put back (`Model.restorable`): Studio's Live runs
+there as live only, says so on the Live control, and turning it off leaves the effect (outcome `live_only`).
 
 ## 5. Spikes before lock-in (cast the net)
 

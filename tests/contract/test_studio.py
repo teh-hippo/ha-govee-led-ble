@@ -97,7 +97,7 @@ async def test_panel_device_fields_and_scene_list_match_the_previous_release(has
     client = await hass_ws_client(hass)
 
     info = await _ws(hass, client, "info")
-    assert (info["result"]["api_version"], info["result"]["compiler_version"]) == (27, 14)
+    assert (info["result"]["api_version"], info["result"]["compiler_version"]) == (28, 14)
     devices = await _ws(hass, client, "devices")
     assert len(json.dumps(devices)) < 262_144  # the whole device list fits a WebSocket message (#441)
     (device,) = devices["result"]["devices"]

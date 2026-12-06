@@ -655,7 +655,9 @@ export class GoveeLedEffectStudio extends LitElement {
           (!this.model.liveApplyEnabled && missingDiyDestination)}
           title=${missingDiyDestination
             ? this.model.diyDestinationApprovalMessage
-            : "Apply committed changes automatically"}
+            : this.model.selectedDevice?.live_restore === false
+              ? "Apply committed changes automatically. This light cannot be put back: changes stay when Live turns off"
+              : "Apply committed changes automatically"}
           @click=${() =>
             void this.controller.toggleLive(this.currentScenePreviewRequest())}
         >

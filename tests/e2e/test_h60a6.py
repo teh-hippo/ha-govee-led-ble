@@ -1,6 +1,7 @@
 """The ceiling panel and ring, native uploads and catalogue replies through Home Assistant."""
 
 from copy import deepcopy
+from typing import Any
 
 import pytest
 from homeassistant.const import STATE_ON, STATE_UNKNOWN
@@ -70,6 +71,66 @@ async def test_native_live_cancel_restores_the_static_appearance(hass, setup_ent
     assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["restored"], cancelled
     assert lamp.segments == [(100, (0, 255, 0))] * 13
     assert (lamp.power, lamp.brightness) == (True, 60)
+
+
+async def _preview_then_cancel(hass, entry, client) -> dict[str, Any]:
+    session = "22222222-2222-2222-2222-222222222222"
+    result = await ws(
+        client,
+        "preview/apply_snapshot",
+        session_id=session,
+        sequence=1,
+        config_entry_id=entry.entry_id,
+        updated_at="2026-12-01T00:00:00+00:00",
+        name="Draft",
+        content=TEMPLATES[0]["content"],
+    )
+    assert result["success"], result
+    await hass.async_block_till_done(wait_background_tasks=True)  # the Live write runs in the background
+    cancelled = await ws(client, "preview/cancel", session_id=session)
+    await hass.async_block_till_done()
+    return cancelled["result"]["devices"][0]
+
+
+@LAMP
+async def test_cancel_puts_back_the_known_panel_and_ring_flags(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power, lamp.report_parts_in_bulk, lamp.parts = True, True, [1, 0]
+    entry = await setup_entry(title="Govee H60A6", data={"model": MODEL.sku})
+    client = await hass_ws_client(hass)
+    session = "22222222-2222-2222-2222-222222222222"
+    await ws(
+        client,
+        "preview/apply_snapshot",
+        session_id=session,
+        sequence=1,
+        config_entry_id=entry.entry_id,
+        updated_at="2026-12-01T00:00:00+00:00",
+        name="Draft",
+        content=TEMPLATES[0]["content"],
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    lamp.parts = [0, 1]  # the preview left the panel off and the ring on
+    cancelled = await ws(client, "preview/cancel", session_id=session)
+    await hass.async_block_till_done()
+    assert cancelled["result"]["devices"][0]["outcome"] == "restored"
+    assert list(lamp.parts) == [1, 0]
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [Speaks(MODEL, "ihoment_H60A6_EEFF", b"1.00.42", b"1.04.03", "segments", 4, native=True, part_count=2, wifi=WIFI)],
+    indirect=True,
+)
+async def test_a_lamp_that_cannot_be_put_back_previews_live_only(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    entry = await setup_entry(title="Govee H60A6", data={"model": MODEL.sku})
+    assert entry.state.value == "loaded", entry.reason
+    client = await hass_ws_client(hass)
+    (device,) = (await ws(client, "devices"))["result"]["devices"]
+    assert device["live_restore"] is False
+    outcome = await _preview_then_cancel(hass, entry, client)
+    assert outcome["outcome"] == "live_only"
+    assert lamp.mode is not None  # the effect stays on the lamp
 
 
 @LAMP

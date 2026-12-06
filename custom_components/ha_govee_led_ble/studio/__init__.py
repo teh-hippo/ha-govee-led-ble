@@ -287,6 +287,7 @@ class Studio:
             subordinate_21_version=None,
             can_read=can_read,
             can_control=can_control,
+            live_restore=coordinator.resolved.restorable,  # turning Live off can put this lamp back
             active_state=self.docs[DEVICE_CACHE].data["devices"].get(entry.entry_id),
             effect_compatibilities=self.compatibilities(entry),
             compatibility_revision=str(self.library.generation),
@@ -457,11 +458,12 @@ class Studio:
         state = coordinator.device.state
         try:
             if session.owned is None:
-                if state.baseline is None:  # acquire the static appearance before the first Live write
-                    await coordinator.device.refresh()
-                if state.baseline is None:
-                    raise SessionError("recovery_not_ready", "the light's static appearance is not known yet")
-                session.baseline = state.baseline
+                if coordinator.resolved.restorable:  # else Live only: this lamp cannot be put back
+                    if state.baseline is None:  # acquire the static appearance before the first Live write
+                        await coordinator.device.refresh()
+                    if state.baseline is None:
+                        raise SessionError("recovery_not_ready", "the light's static appearance is not known yet")
+                    session.baseline = state.baseline
             elif coordinator.device.commands.generation != session.owned:
                 return  # something else changed the light since our last write: Live is over
             self._status(session, "writing", compiled.kind)
@@ -483,8 +485,10 @@ class Studio:
             await asyncio.gather(session.task, return_exceptions=True)
         outcome: dict[str, Any] = {"config_entry_id": session.entry_id, "error_code": None, "error_message": None}
         entry = loaded_entry(self.hass, session.entry_id) if session.entry_id else None
-        if entry is None or session.owned is None or session.baseline is None:
+        if entry is None or session.owned is None:
             return {**outcome, "outcome": "not_written"}
+        if session.baseline is None:
+            return {**outcome, "outcome": "live_only"}  # the effect stays: this lamp cannot be put back
         coordinator = entry.runtime_data
         if coordinator.device.commands.generation != session.owned:
             return {**outcome, "outcome": "superseded"}

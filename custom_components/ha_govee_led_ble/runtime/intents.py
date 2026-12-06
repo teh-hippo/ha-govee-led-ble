@@ -314,11 +314,11 @@ def started(m: Model, intent: Intent) -> tuple[str, int] | None:
 def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
     """Intents that write a complete static appearance back, keeping Kelvin intent as Kelvin."""
     if Cap.SEGMENT_RGB not in m.caps and (whole := baseline.get(("colour", 1))) is not None:
-        return [ColourTemp(whole) if isinstance(whole, int) else Colour(whole)]  # type: ignore[arg-type]
+        return [ColourTemp(whole) if isinstance(whole, int) else Colour(whole), *_parts(m, baseline)]  # type: ignore[arg-type]
     colours: dict[object, list[int]] = defaultdict(list)
     levels: dict[object, list[int]] = defaultdict(list)
     for key, value in baseline.items():
-        if isinstance(key, tuple):
+        if isinstance(key, tuple) and key[0] in ("colour", "level"):
             (colours if key[0] == "colour" else levels)[value].append(key[1])
     out: list[Intent] = []
     if Cap.SEGMENT_COLOUR_TEMP not in m.caps and any(isinstance(value, int) for value in colours):
@@ -337,7 +337,16 @@ def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
         for value, segments in colours.items()
     ]
     out += [SegmentBrightness(tuple(segments), value) for value, segments in levels.items()]  # type: ignore[arg-type]
-    return out
+    return out + _parts(m, baseline)
+
+
+def _parts(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
+    """The panel/ring-style part flags the baseline knows, put back as they were."""
+    return [
+        PartPower(part.key, bool(baseline["part", part.enable]))
+        for part in m.parts
+        if ("part", part.enable) in baseline
+    ]
 
 
 def evidence(m: Model, intent: Intent) -> Evidence | None:

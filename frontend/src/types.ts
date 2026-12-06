@@ -60,6 +60,7 @@ export interface DeviceCapabilities {
   light_entity_id: string | null;
   can_read: boolean;
   can_control: boolean;
+  live_restore?: boolean;
   model: string;
   support_quality: SupportQuality;
   confirmation_issue?: number | null;

@@ -89,7 +89,8 @@ class DeviceState:
         mode = self.field("mode").observed
         segments = self.retained_palette or (isinstance(mode, tuple) and mode[0] == "static")
         for key, value in values.items():
-            tracked = key in ("power", "brightness") or (segments and isinstance(key, tuple))
+            part = isinstance(key, tuple) and key[0] == "part"  # part flags hold whatever the mode
+            tracked = key in ("power", "brightness") or part or (segments and isinstance(key, tuple))
             if tracked and not self.matches(key, self._baseline.get(key), value):  # keep the Kelvin it rendered
                 self._baseline[key] = value
         return changed
@@ -117,4 +118,7 @@ class DeviceState:
             keys += [("level", n) for n in range(1, self.segments + 1)]
         if any(key not in self._baseline for key in keys):
             return None
-        return {key: self._baseline[key] for key in keys}
+        known_parts: dict[FieldKey, object] = {
+            key: value for key, value in self._baseline.items() if isinstance(key, tuple) and key[0] == "part"
+        }
+        return {**{key: self._baseline[key] for key in keys}, **known_parts}  # never a part flag it has not seen
