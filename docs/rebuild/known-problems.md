@@ -36,11 +36,10 @@ Remove an entry when it is fixed; do not mark it done.
 - **H618A read-back layouts are unqualified**, except four per page on 3/1 with hardware 3.08.01, which was
   observed on a real lamp. The colour-only page (0xa2) and three per page are unobserved, and
   H618A's scene-mode reply is assumed to match the H617A's zero padding.
-- **H617E full scene layer options follow the reference, not master (awaiting a choice).** The reference needs hardware
-  1.00.03 with firmware 1.06.00 for its product type, as for the H617A and H617F; master gave them from hardware
-  1.00.02. The one baseline record that shows it (scene `green reign` at firmware 1.06.00, hardware 1.00.02) is a known
-  failure in `tests/models/test_baseline.py`. To match master instead, drop that line and give the H617E's
-  `1.06.00` / `1.00.02` case the full layer options.
+- **H617E full scene layer options follow the reference, not master (decided 2026-12-07).** The reference needs
+  hardware 1.00.03 with firmware 1.06.00 for its product type, as for the H617A and H617F; master gave them from
+  hardware 1.00.02, so scenes on that hardware may look slightly different. The baseline record that shows it (scene
+  `green reign` at firmware 1.06.00, hardware 1.00.02) is a known failure in `tests/models/test_baseline.py`.
 - **H617E music presets follow master, which differs from the reference's own defaults at 30 lights:** piano keys
   speed 35 (the reference gives 10 at exactly 30 lights and 35 above), day and night five pieces (the reference
   seven) and separation point 1 with gradient on (the reference point 3, gradient off). The H617A's day and night

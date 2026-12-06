@@ -115,8 +115,7 @@ SEGMENT_PAGE_LIMIT = (
 )
 FULL_LAYER_OPTIONS_AT_HARDWARE_1_00_02 = (
     "master gave an H617E full scene layer options from hardware 1.00.02, but the reference needs 1.00.03 for its "
-    "product type, as it does for the H617A and H617F: awaiting the maintainer's choice between matching master and "
-    "this fix (known-problems)"
+    "product type, as it does for the H617A and H617F; the rebuild follows the reference (decided 2026-12-07)"
 )
 KNOWN_FAILURES: tuple[tuple[str, str, str, str], ...] = (
     ("H6199", "pact1-telink-fw1.6.1", "video.mode.part_sound_sat50", PACT_1_1_NO_SOUND),
