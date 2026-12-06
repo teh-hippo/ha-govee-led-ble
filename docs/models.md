@@ -29,8 +29,9 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
   `mirrors` says in plain words which check it copies. Where we follow a real lamp against the reference, the text
   starts "Deviation:" with the evidence, and `known-problems.md` lists it.
 - **Capabilities:** granted only by evidence, listed explicitly. One that some lamps lack is removed by a rule.
-- **Connect reads:** `StandardStatus.connect`, what a new connection reads once, in the reference's order for the
-  model's device: firmware and hardware first, then its extras, then power, brightness and mode. Each is required
+- **Connect reads:** `StandardStatus.connect`, what a new connection reads once: the reads the reference makes when
+  adding the lamp and opening its page, in our standard order, not the page's (architecture §3.1): versions first
+  (firmware, hardware, then version extras), then power, brightness and mode, then other extras. Each is required
   unless the reference goes on without its reply (`optional=True`: the Wi-Fi versions). A model on the standard
   sequence (`STANDARD_READS`) names nothing; one with extras builds it from `VERSION_READS`, its extras,
   `STATE_READS` and `SEGMENT_READS`. Setup is ready after the last required read.

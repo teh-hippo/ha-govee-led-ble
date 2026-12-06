@@ -31,7 +31,8 @@ the closest existing model.
 
 1. **Identify:** SKU, product type, protocol IDs and every version check that changes what the lamp takes.
 2. **Brief:** every command, query, reply and capability the reference has for it, each check as a rule. Say its
-   connect reads, in the reference's order, and which are optional; what it keeps up to date afterwards; which
+   connect reads (what the reference reads when adding the lamp and opening its page; we keep our standard order),
+   and which are optional; what it keeps up to date afterwards; which
    parts it has; how each uploaded effect travels and starts; which registers it shows and how; whose scene names
    users know it by.
 3. **Compare** with the model folder, its `.ksy` and the routes that use them. For `repair`, start at the reported

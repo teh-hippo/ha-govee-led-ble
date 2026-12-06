@@ -134,9 +134,11 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
    reboots the lamp, which ends the link. If the new identity changes what the rules give, or the lamp reports a
    different protocol ID from the one first seen, the entry reloads, as HA does when a device's capabilities change.
 
-**Identity is complete before any action (decided 2026-12-07, a deliberate return to the reference).** Every
-reference device reads its firmware and then its hardware first on every connection, then its own extras, then power,
-brightness and mode; its control page is ready after the mode reply. At add time a missing firmware or hardware reply
+**Identity is complete before any action (decided 2026-12-07, a deliberate return to the reference).** The
+reference reads in two places. Adding a lamp reads its versions only (firmware, hardware, then a model's extras such
+as the H6199's Wi-Fi versions) and keeps them with the account. Opening its control page sets the lamp's clock, then
+reads the state in that device's own order (an H6199 reads brightness and gradual before power), using the stored
+versions until the lamp reports them again; the page is ready after the mode reply. At add time a missing firmware or hardware reply
 fails the connection; only the Wi-Fi versions (and the Wi-Fi MAC) may go unanswered. We do the same: firmware and
 hardware, and the protocol ID where a rule names it, are required; HA's "not ready" retry covers a missing reply. The
 earlier decision that identity unlocks each action on its own (2026-12-06) is narrowed to this: rules still choose
@@ -149,9 +151,11 @@ before any rule applies.
 **A model's reads (decided 2026-12-07).** `StandardStatus` keeps two declarations apart, named for what they are; a
 value may be in one, the other or both:
 
-- `connect`: what a new connection reads once, in the reference's order, each read required or optional. The standard
-  sequence is firmware, hardware, power, brightness, mode, then the segment pages; a model inserts its extras where
-  the reference reads them (an H6199 reads its Wi-Fi versions, optional, after its hardware). A model on the standard
+- `connect`: what a new connection reads once, each read required or optional. Which reads, and which are required,
+  come from the reference; the order is ours (decided 2026-12-07, a deliberate deviation): firmware, hardware and a
+  model's version extras first, because we keep no stored copy and the versions decide how replies are read; then
+  power, brightness, mode and the segment pages, the same for every model, with a model's other extras after them.
+  We do not set the clock: we offer no timers, so connecting changes nothing on the lamp. A model on the standard
   sequence names nothing.
 - `polled`: what a held connection keeps up to date by asking again, each read on a clock from the model's pacing
   (power every poll; brightness and mode, and the segment pages, on their own clocks). The lamp's own reports and the

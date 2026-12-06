@@ -120,8 +120,9 @@ IDENTITY_READS = (Read.FIRMWARE, Read.HARDWARE, Read.WIFI_FIRMWARE, Read.WIFI_HA
 
 @dataclass(frozen=True)
 class ConnectRead:
-    """One read a new connection makes, in the reference's order. A required read is asked until it is answered,
-    and the device is ready after the last one; an optional one is asked once, as the reference goes on without it."""
+    """One read a new connection makes, in our standard order (architecture §3.1). A required read is asked until it
+    is answered, and the device is ready after the last one; an optional one is asked once, as the reference goes on
+    without it."""
 
     read: Read
     optional: bool = False
@@ -305,7 +306,7 @@ class StandardStatus:
     """Status axis: standard "aa" queries; segment pages hold `segment_group_size` records."""
 
     segment_group_size: int
-    # Read once when a connection opens, in the reference's order: identity, then the initial state.
+    # Read once when a connection opens, versions first, then the initial state (our order, architecture §3.1).
     connect: tuple[ConnectRead, ...] = STANDARD_READS
     # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write (Model.confirm) keep
     # values current too; a value may be read at connect, kept up to date, or both.
