@@ -29,7 +29,7 @@ from ..effects.content import (
     check_document,
     check_timestamp,
 )
-from ..models.catalogue import SceneType, raw_catalogue, scenes
+from ..models.catalogue import SceneType, raw_catalogue, scenes, studio
 from ..models.registry import MODELS
 from . import SavedNameError, SessionError, Studio, get_studio, loaded_entry, public_record, source
 from .contracts import EDITOR_API_VERSION, LEGACY_CATALOGUE_SKU
@@ -242,7 +242,7 @@ async def _device_subscribe(
 
 
 def _catalogues() -> dict[str, Any]:
-    return {sku: facts(model)["catalogue"] for sku, model in MODELS.items() if model.studio_categories}
+    return {sku: data["catalogue"] for sku, model in MODELS.items() if (data := studio(model.folder)) is not None}
 
 
 @_command({"type": "custom/catalogue"})

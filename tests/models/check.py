@@ -104,7 +104,7 @@ def _video(model: Model, settings: frozenset[VideoSetting], facts: dict[str, Any
 
 def _settings(model: Model) -> list[str]:
     errors: list[str] = []
-    every_cap = frozenset().union(*(m.caps for m in outcomes(model)))
+    every_cap = frozenset().union(*(m.caps | m.effects.keys() for m in outcomes(model)))
     errors += [f"{cap} has no confirmation evidence: add it to confirm" for cap in every_cap - set(model.confirm)]
     errors += [
         f"{cap} is confirmed by {read}, which is not in status.reads"
@@ -144,9 +144,9 @@ def _settings(model: Model) -> list[str]:
             errors.append("music mode slugs and codes must be unique")
 
     errors += _identity(model)
-    if not model.studio_categories <= {"effects", "multi_layered", "advanced"}:
-        errors.append("unknown Effect Studio category")
     facts = studio(model.folder)
+    if facts is None and any(m.effects for m in resolved):
+        errors.append("uploaded effects need Effect Studio facts: add studio.json")
     maxima = {m.music.sensitivity_max for m in resolved if m.music is not None}
     if facts is not None and maxima:  # Studio offers the widest scale; a lamp with a shorter one runs its top
         limits = facts["catalogue"]["limits"]

@@ -311,6 +311,14 @@ worked out from these facts, never declared beside them. Where an upload lands (
 user consents to overwrite, and the slot range) is a lamp fact too; a mode reply that names a start code does not
 prove what content is there.
 
+How it is built (2026-12-06): `Model.effects` maps each uploaded effect kind the lamp takes (painted, palette,
+combined palette, layered) to its `EffectRoute`: the transfer its body travels in (`Transfer.A3`, or `A1` on the
+early language) and the selector that starts it (`Start.DIY` or `Start.SCENE`), with a fixed start code where the lamp
+has one. Rules vary the map like any setting. Studio's categories come from it (`STUDIO_CATEGORIES`). The frame guard
+lets an upload travel only in a transfer one of the model's routes declares; A3 also carries scenes and music bodies
+on every lamp. A route needing another framing (a frame that is not 20 bytes) is added with the first model that
+needs it, never ahead of it.
+
 **Effects describe their own parameters.** Each effect declares its parameters as data: name, control (slider, choice,
 palette, colour, toggle, segments), range or choices, default, and which layers or zones it applies to. One editor
 renders any effect from that. This replaces the per-model editors and the panel's per-model policy table: a quantity

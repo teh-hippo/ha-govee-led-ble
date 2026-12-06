@@ -12,16 +12,20 @@ from ..models.vocab import (
     BlankScreenPolicy,
     CameraControl,
     Cap,
+    EffectKind,
+    EffectRoute,
     Evidence,
     Model,
     MusicPreset,
     Part,
     Read,
+    Start,
     VideoSetting,
     VideoSettings,
 )
 from ..protocol.converters import KELVIN_DIRECT_RGB, PERCENT_MAX, Rgb
 from ..protocol.frame import guard
+from ..protocol.transport import Transfer
 from ..protocol.writers import (
     camera_controls,
     dreamview,
@@ -265,10 +269,28 @@ CAPS = {
     WhiteBalance: Cap.VIDEO,
     EdgeBrightness: Cap.VIDEO,
     BlankScreen: Cap.VIDEO,
-    PaintDiy: Cap.DIY,
-    PaletteDiy: Cap.DIY,
-    LayeredEffect: Cap.LAYERED,
 }
+
+
+def effect_kind(intent: Intent) -> EffectKind | None:
+    """The kind of uploaded effect an intent is, if it is one."""
+    match intent:
+        case PaintDiy():
+            return EffectKind.PAINTED
+        case PaletteDiy(combined=combined):
+            return EffectKind.PALETTE_COMBINED if combined else EffectKind.PALETTE
+        case LayeredEffect():
+            return EffectKind.LAYERED
+    return None
+
+
+def started(m: Model, intent: Intent) -> tuple[str, int] | None:
+    """The colour mode and code an uploaded effect's start leaves the lamp reporting."""
+    kind = effect_kind(intent)
+    route = m.effects.get(kind) if kind is not None else None
+    if route is None or not isinstance(intent, PaintDiy | PaletteDiy | LayeredEffect):
+        return None
+    return route.start.value, intent.code if route.code is None else route.code
 
 
 def restore(baseline: Mapping[Any, object]) -> list[Intent]:
@@ -294,7 +316,7 @@ def evidence(m: Model, intent: Intent) -> Evidence | None:
         return intent.control.register
     if isinstance(intent, (PartPower, WhiteBalance, EdgeBrightness, BlankScreen, *DREAMVIEW_INTENTS)):
         return ACK
-    cap = CAPS.get(type(intent))
+    cap = CAPS.get(type(intent)) or effect_kind(intent)
     return m.evidence(cap) if cap is not None else None
 
 
@@ -349,7 +371,10 @@ def frames(m: Model, intent: Intent) -> list[bytes]:
     cap = CAPS.get(type(intent))
     if cap is not None and cap not in m.caps:
         raise ValueError(f"{m.sku} does not support {cap}")
-    return guard(m.schema, _build(m, intent))
+    kind = effect_kind(intent)
+    if kind is not None and kind not in m.effects:
+        raise ValueError(f"{m.sku} with this identity takes no {kind.replace('_', ' ')} effects")
+    return guard(m.schema, _build(m, intent), m.transfers)
 
 
 def _build(m: Model, intent: Intent) -> list[bytes]:
@@ -420,21 +445,40 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             return [camera_controls.control(control.register.value, value)]
         case _ if isinstance(intent, DREAMVIEW_INTENTS):
             return [_dreamview(m, intent)]
-        case PaintDiy(effect, speed, level, background, groups, code):
-            return [
-                *effect_bodies.paint_diy(effect, speed, level, background, groups),
-                standard_commands.diy_selector(code),
-            ]
-        case PaletteDiy(pairs, speed, palette, combined, code):
-            return [
-                *write.palette_diy(pairs, speed, palette, combined=combined),
-                standard_commands.diy_selector(code),
-            ]
-        case LayeredEffect(layers, code):
-            geometry = m.scenes.geometry if m.scenes is not None else None
-            selector = m.scenes.type_selectors.get(SceneType.LAYERED, code) if m.scenes is not None else code
-            return [*effect_bodies.layered_effect(layers, geometry), standard_commands.scene_selector(selector)]
+        case PaintDiy() | PaletteDiy() | LayeredEffect():
+            return _uploaded(m, intent)
     raise ValueError(f"unknown intent {intent!r}")
+
+
+def _uploaded(m: Model, intent: PaintDiy | PaletteDiy | LayeredEffect) -> list[bytes]:
+    """An uploaded effect through the lamp's route for its kind: its body, then what starts it."""
+    match intent:
+        case PaintDiy(effect, speed, level, background, groups, code):
+            route = _transferred(m, EffectKind.PAINTED, Transfer.A3)
+            return [*effect_bodies.paint_diy(effect, speed, level, background, groups), _start(route, code)]
+        case PaletteDiy(pairs, speed, palette, combined, code):
+            route = m.effects[EffectKind.PALETTE_COMBINED if combined else EffectKind.PALETTE]
+            body = _PALETTE_UPLOADS[route.transfer](pairs, speed, palette, combined=combined)
+            return [*body, _start(route, code)]
+    route = _transferred(m, EffectKind.LAYERED, Transfer.A3)
+    geometry = m.scenes.geometry if m.scenes is not None else None
+    return [*effect_bodies.layered_effect(intent.layers, geometry), _start(route, intent.code)]
+
+
+_PALETTE_UPLOADS = {Transfer.A3: effect_bodies.palette_diy, Transfer.A1: effect_bodies.palette_diy_a1}
+
+
+def _transferred(m: Model, kind: EffectKind, transfer: Transfer) -> EffectRoute:
+    """The lamp's route for a kind whose only writer uses this transfer."""
+    route = m.effects[kind]
+    if route.transfer is not transfer:
+        raise ValueError(f"{kind.replace('_', ' ')} effects have no {route.transfer} writer")
+    return route
+
+
+def _start(route: EffectRoute, code: int) -> bytes:
+    code = code if route.code is None else route.code
+    return standard_commands.diy_selector(code) if route.start is Start.DIY else standard_commands.scene_selector(code)
 
 
 def lamp_part(m: Model, key: str) -> Part:

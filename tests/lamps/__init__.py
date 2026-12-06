@@ -42,5 +42,4 @@ PARTS = Model(
         Part("panel", (_SEGMENTS,), 0, frozenset({Cap.RGB, Cap.COLOUR_TEMP, Cap.BRIGHTNESS})),
         Part("ring", _RING, 1, frozenset({Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_BRIGHTNESS})),
     ),
-    studio_categories=frozenset(),
 )

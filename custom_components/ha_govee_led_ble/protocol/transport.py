@@ -2,6 +2,7 @@
 
 import math
 from collections.abc import Iterator, Sequence
+from enum import StrEnum
 
 WRITE_UUID = "00010203-0405-0607-0809-0a0b0c0d2b11"
 READ_UUID = "00010203-0405-0607-0809-0a0b0c0d2b10"
@@ -20,6 +21,13 @@ _FRAME_HEAD = 2  # a header, then an opcode, domain or upload index
 BODY_SIZE = FRAME_SIZE - _FRAME_HEAD - 1  # what remains before the checksum
 _ENVELOPE_MARKER = 0x01
 _ENVELOPE_HEAD = 2  # marker and frame count
+
+
+class Transfer(StrEnum):
+    """How an upload's frames travel."""
+
+    A3 = "a3"  # A3 frames carrying an indexed envelope: scenes, music bodies and most effects
+    A1 = "a1"  # A1 frames carrying one body for a slot, in the early command language
 
 
 def xor_checksum(data: bytes | bytearray) -> int:

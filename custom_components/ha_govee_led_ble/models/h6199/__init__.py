@@ -3,14 +3,19 @@
 from dataclasses import replace
 
 from ...protocol.converters import BrightnessRegister, KelvinTable
-from ...protocol.writers import early_commands, effect_bodies
+from ...protocol.transport import Transfer
+from ...protocol.writers import early_commands
 from ..catalogue import SceneType
 from ..vocab import (
+    DIY_ROUTE,
     IDENTITY_READS,
+    LAYERED_ROUTE,
     STANDARD_MUSIC_MODES,
     BlankScreenPolicy,
     Cap,
     Case,
+    EffectKind,
+    EffectRoute,
     Model,
     Music,
     MusicMode,
@@ -19,6 +24,7 @@ from ..vocab import (
     Scenes,
     StandardCommands,
     StandardStatus,
+    Start,
     Video,
     VideoMode,
     VideoSetting,
@@ -36,7 +42,7 @@ _KELVIN = KelvinTable(2000, 9000)
 _CAPS = frozenset(
     {
         *(Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS),
-        *(Cap.SCENE, Cap.MUSIC, Cap.DIY, Cap.LAYERED, Cap.VIDEO),
+        *(Cap.SCENE, Cap.MUSIC, Cap.VIDEO),
     }
 )
 
@@ -88,13 +94,14 @@ _VIDEO = Video(
 
 _SCENES = Scenes("h6199", frozenset({0, 1}))
 
+_EFFECTS = {EffectKind.PALETTE: DIY_ROUTE, EffectKind.LAYERED: LAYERED_ROUTE}
+
 _CAPS_EARLY = _CAPS - {Cap.SEGMENT_BRIGHTNESS}  # its colour-only pages and frames carry no segment level
 _REGISTER = BrightnessRegister(20, 254)
 _WRITERS_EARLY = Writers(
     brightness=early_commands.brightness,
     static_colour=early_commands.static_colour,
     music_selector=early_commands.music_selector,
-    palette_diy=effect_bodies.palette_diy_a1,
 )
 _COMMANDS_EARLY = StandardCommands(
     segments=_SEGMENTS,
@@ -113,8 +120,15 @@ _MUSIC_EARLY = Music(
         MusicMode("rolling", 0x02),
     )
 )
-# The early language runs every uploaded scene of a type through that type's selector.
-_SCENES_EARLY = replace(_SCENES, type_selectors={SceneType.PALETTE: 199, SceneType.LAYERED: 401})
+# The early language runs every uploaded scene, and every uploaded layered effect, of a type through one selector.
+_LAYERED_SELECTOR = 401
+_SCENES_EARLY = replace(_SCENES, type_selectors={SceneType.PALETTE: 199, SceneType.LAYERED: _LAYERED_SELECTOR})
+# Its palette DIY travels in A1 frames.
+_PALETTE_EARLY = EffectRoute(Transfer.A1, Start.DIY)
+_EFFECTS_EARLY = {
+    EffectKind.PALETTE: _PALETTE_EARLY,
+    EffectKind.LAYERED: replace(LAYERED_ROUTE, code=_LAYERED_SELECTOR),
+}
 # Firmware without scene uploads runs these built-in scenes by their selector alone.
 _SCENES_SELECTOR_ONLY = Scenes(
     "h6199", frozenset({0}), selector_codes=frozenset({0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22})
@@ -124,34 +138,33 @@ _STANDARD_LANGUAGE = {"commands": _COMMANDS, "music": _MUSIC, "status": _STATUS}
 _EARLY_LANGUAGE = {"commands": _COMMANDS_EARLY, "music": _MUSIC_EARLY, "status": _STATUS_COLOUR_ONLY}
 _DREAMVIEW_MEMBERS = 5  # the reference's limit for this product type
 _ALL_REGISTERS = frozenset({VideoSetting.WHITE_BALANCE, VideoSetting.RELATIVE_BRIGHTNESS, VideoSetting.BLANK_SCREEN})
-_UPLOAD_CATEGORIES = frozenset({"effects", "advanced"})
 _UPLOADS = {
     **_STANDARD_LANGUAGE,
     "caps": _CAPS,
     "video_sound_effects": True,
     "scenes": _SCENES,
-    "studio_categories": _UPLOAD_CATEGORIES,
+    "effects": _EFFECTS,
 }
 _NO_UPLOADS = {
     **_STANDARD_LANGUAGE,
-    "caps": _CAPS - {Cap.LAYERED},
+    "caps": _CAPS,
     "video_sound_effects": False,
     "scenes": _SCENES_SELECTOR_ONLY,
-    "studio_categories": frozenset({"effects"}),
+    "effects": {EffectKind.PALETTE: DIY_ROUTE},
 }
 _EARLY_UPLOADS = {
     **_EARLY_LANGUAGE,
     "caps": _CAPS_EARLY,
     "video_sound_effects": True,
     "scenes": _SCENES_EARLY,
-    "studio_categories": _UPLOAD_CATEGORIES,
+    "effects": _EFFECTS_EARLY,
 }
 _EARLY_NO_UPLOADS = {
     **_EARLY_LANGUAGE,
-    "caps": _CAPS_EARLY - {Cap.LAYERED},
+    "caps": _CAPS_EARLY,
     "video_sound_effects": False,
     "scenes": _SCENES_SELECTOR_ONLY,
-    "studio_categories": frozenset({"effects"}),
+    "effects": {EffectKind.PALETTE: _PALETTE_EARLY},
 }
 # Without a protocol ID the language is unknown; power is the one write every H6199 language shares.
 _POWER_ONLY = {
@@ -159,7 +172,7 @@ _POWER_ONLY = {
     "caps": frozenset({Cap.POWER}),
     "video_sound_effects": False,
     "scenes": _SCENES_SELECTOR_ONLY,
-    "studio_categories": frozenset(),
+    "effects": {},
 }
 
 MODEL = Model(
@@ -243,6 +256,5 @@ MODEL = Model(
             otherwise={"dreamview": False, "dreamview_same_brightness": False, "dreamview_members": 0},
         ),
     ),
-    studio_categories=_UPLOAD_CATEGORIES,
     default_effect_families=frozenset({"video"}),
 )

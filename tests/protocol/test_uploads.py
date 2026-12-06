@@ -3,8 +3,8 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
-from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
-from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import music_body, palette_diy
+from custom_components.ha_govee_led_ble.protocol.transport import Transfer, xor_checksum
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import music_body, palette_diy, palette_diy_a1
 
 SCHEMA = "h617a"
 PIANO_KEYS = 0x34
@@ -48,3 +48,19 @@ def test_a_broken_upload_is_refused(frames: list[bytes], reason: str) -> None:
 def test_music_settings_must_be_the_modes_own(settings: dict[str, int]) -> None:
     with pytest.raises(Exception):  # noqa: B017, PT011  # the schema refuses the tail whichever way it is wrong
         music_body(PIANO_KEYS, [(255, 0, 0)], settings)
+
+
+@pytest.mark.parametrize(
+    ("transfers", "taken"),
+    [
+        pytest.param(frozenset({Transfer.A3, Transfer.A1}), True, id="a-route-takes-a1"),
+        pytest.param(frozenset({Transfer.A3}), False, id="no-route-takes-a1"),
+    ],
+)
+def test_an_upload_travels_only_in_a_transfer_a_route_declares(transfers, taken: bool) -> None:
+    upload = palette_diy_a1([(1, 0)], 50, [(255, 0, 0)], combined=False)
+    if taken:
+        assert guard("h6199", upload, transfers) == upload
+    else:
+        with pytest.raises(RefusedFrameError, match="no A1 uploads"):
+            guard("h6199", upload, transfers)

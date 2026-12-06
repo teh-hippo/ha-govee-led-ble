@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 
 from bleak.exc import BleakError
 
-from ..models.catalogue import SceneType, scenes
+from ..models.catalogue import scenes
 from ..models.vocab import ACK, IDENTITY_READS, IdentityUnknownError, Model, Read
 from . import intents, status
 from .identity import Identity
@@ -335,11 +335,9 @@ class Commands:
                 return intents.setting_fields(m, intent)
             case _ if isinstance(intent, intents.DREAMVIEW_INTENTS):
                 return intents.setting_fields(m, intent)
-            case intents.PaintDiy(code=code) | intents.PaletteDiy(code=code):
-                return {"mode": ("diy", code)}
-            case intents.LayeredEffect(code=code):
-                selectors = m.scenes.type_selectors if m.scenes is not None else {}
-                return {"mode": ("scene", selectors.get(SceneType.LAYERED, code))}
+            case intents.PaintDiy() | intents.PaletteDiy() | intents.LayeredEffect():
+                mode = intents.started(m, intent)
+                return {"mode": mode} if mode is not None else {}
         return {}
 
 

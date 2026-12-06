@@ -33,7 +33,8 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
   write-only values or where a read costs too much (one comment says why). Segment colour temperature is always
   confirmed by segment pages.
 - **Writers:** an action with more than one wire form names its writer in `Writers` (in `_COMMANDS`); standard
-  unless named, and a rule swaps them by version. Never a language switch.
+  unless named, and a rule swaps them by version. Never a language switch. An uploaded effect names its transfer and
+  start in its `EffectRoute` instead.
 - **Schema:** every command, query and reply the reference has for the lamp, not only the ones a capability uses.
   Unknown bytes stay opaque (`unknown_*`), with no invented validation. Never edit `protocol/generated/`.
 - **Parts:** only lamps built from physically separate lights the reference switches one by one. Each `Part` key is
@@ -48,12 +49,13 @@ Every model file has the same sections in the same order, and the same names for
    even when equal), `_PARTS` (separate lights of one lamp, each its own entity; most lamps have none) and `_KELVIN`.
 2. `_CAPS`
 3. `_COMMANDS`, `_STATUS`
-4. `_MUSIC`, `_VIDEO`, `_SCENES` (those the model has)
+4. `_MUSIC`, `_VIDEO`, `_SCENES`, `_EFFECTS` (those the model has; `STANDARD_EFFECTS` where it takes every
+   uploaded effect the standard way)
 5. The rule outcomes: the same name with what differs, e.g. `_STATUS_COLOUR_ONLY`, `_SCENES_FORMAT_0`, `_CAPS_EARLY`.
 A fact only one section uses sits just before it.
 
 6. `MODEL`, whose fields are names from above: `sku`, `protocol_ids`, `caps`, `commands`, `status`, then `music`,
-   `scenes`, `video`, `rules`, `studio_categories` and the rest.
+   `effects`, `scenes`, `video`, `rules` and the rest. Effect Studio's categories follow from `effects`.
 
 ## No blobs
 

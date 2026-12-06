@@ -6,7 +6,7 @@ from typing import Any
 from kaitaistruct import KaitaiStream, KaitaiStructError, ReadWriteKaitaiStruct
 
 from . import load_generated_class
-from .transport import FRAME_SIZE, a1_uploads, uploads, xor_checksum
+from .transport import FRAME_SIZE, Transfer, a1_uploads, uploads, xor_checksum
 
 SharedValues = load_generated_class("shared_values", "SharedValues")
 
@@ -83,8 +83,9 @@ def _parse_refusing(struct_type: Any, data: bytes) -> None:
         raise RefusedFrameError(f"{struct_type.__name__} refuses {data.hex()}: {error}") from error
 
 
-def guard(schema: str, frames: list[bytes]) -> list[bytes]:
-    """Parse every frame, and every reassembled upload, back with the model's root schema."""
+def guard(schema: str, frames: list[bytes], transfers: frozenset[Transfer] = frozenset({Transfer.A3})) -> list[bytes]:
+    """Parse every frame, and every reassembled upload, back with the model's root schema. An upload travels only in
+    the transfers the model's effect routes declare; A3 carries scenes and music bodies on every lamp."""
     root = schema_root(schema)
     for frame in frames:
         if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1]:
@@ -94,7 +95,7 @@ def guard(schema: str, frames: list[bytes]) -> list[bytes]:
         for _end, envelope in uploads(frames):
             _parse_refusing(root.UploadBody, envelope)
         for _end, body in a1_uploads(frames):
-            if not hasattr(root, "A1UploadBody"):
+            if Transfer.A1 not in transfers or not hasattr(root, "A1UploadBody"):
                 raise RefusedFrameError(f"{schema} takes no A1 uploads")
             _parse_refusing(root.A1UploadBody, body)
     except RefusedFrameError:

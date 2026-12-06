@@ -24,6 +24,7 @@ from ..const import CONF_SHOW_EXPERIMENTAL_FEEDBACK, DOMAIN, EFFECT_CATEGORIES, 
 from ..effect_names import entries, normalise
 from ..effects.compiler import COMPILER_VERSION, Compiled, compile_content, facts
 from ..effects.content import GENERIC_DIY_KINDS, EffectError, Item, check_document
+from ..models import catalogue
 from ..models.registry import MODELS
 from ..models.vocab import Model, VideoSetting, outcomes
 from ..runtime import intents
@@ -549,7 +550,7 @@ def source(item: Any, kind: str) -> dict[str, Any]:
 
 
 def _runs(model: Any, kind: str) -> bool:
-    data = facts(model) if model.studio_categories else None
+    data = catalogue.studio(model.folder)
     return data is not None and any(flow["content_kind"] == kind for flow in data["catalogue"]["workflows"])
 
 

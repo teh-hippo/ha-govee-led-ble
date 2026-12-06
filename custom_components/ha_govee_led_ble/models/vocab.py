@@ -1,14 +1,15 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from itertools import product
 from types import MappingProxyType
-from typing import Any, Literal, Protocol
+from typing import Any, Literal
 
 from ..protocol.converters import KelvinTable, Rgb, brightness_percent, segment_mask_lsb
-from ..protocol.writers import effect_bodies, parts, standard_commands
+from ..protocol.transport import Transfer
+from ..protocol.writers import parts, standard_commands
 from ..protocol.writers.effect_bodies import SceneGeometry
 from .catalogue import Scene, SceneType
 from .versions import Version, parse
@@ -24,9 +25,52 @@ class Cap(StrEnum):
     SEGMENT_COLOUR_TEMP = "segment_colour_temp"
     SCENE = "scene"
     MUSIC = "music"
-    DIY = "diy"  # uploaded paint or palette DIY bodies, activated by their DIY code
-    LAYERED = "layered"  # uploaded authored layers, activated through a scene code
     VIDEO = "video"  # the lamp follows a screen through its camera
+
+
+class EffectKind(StrEnum):
+    """An effect the lamp takes as an upload."""
+
+    PAINTED = "painted"  # a colour for each segment
+    PALETTE = "palette"  # one palette DIY effect
+    PALETTE_COMBINED = "palette_combined"  # several palette DIY effects at once
+    LAYERED = "layered"  # authored layers
+
+
+class Start(StrEnum):
+    """The selector that starts an uploaded effect; values are the colour mode the lamp then reports."""
+
+    DIY = "diy"
+    SCENE = "scene"
+
+
+@dataclass(frozen=True)
+class EffectRoute:
+    """How a lamp takes one kind of uploaded effect: the transfer its body travels in, and what starts it."""
+
+    transfer: Transfer
+    start: Start
+    code: int | None = None  # the code that starts every such effect, where the lamp fixes one; else the effect's own
+
+
+DIY_ROUTE = EffectRoute(Transfer.A3, Start.DIY)
+LAYERED_ROUTE = EffectRoute(Transfer.A3, Start.SCENE)
+# Every uploaded effect of the standard language, each started by its own code.
+STANDARD_EFFECTS: Mapping[EffectKind, EffectRoute] = MappingProxyType(
+    {
+        EffectKind.PAINTED: DIY_ROUTE,
+        EffectKind.PALETTE: DIY_ROUTE,
+        EffectKind.PALETTE_COMBINED: DIY_ROUTE,
+        EffectKind.LAYERED: LAYERED_ROUTE,
+    }
+)
+# Effect Studio's categories, each offered where the lamp takes one of its kinds.
+STUDIO_CATEGORIES = {
+    EffectKind.PAINTED: "effects",
+    EffectKind.PALETTE: "effects",
+    EffectKind.PALETTE_COMBINED: "multi_layered",
+    EffectKind.LAYERED: "advanced",
+}
 
 
 class VideoSetting(StrEnum):
@@ -112,7 +156,7 @@ ACK: Literal["ack"] = "ack"
 type Evidence = Literal["ack"] | Read
 
 # How a standard lamp confirms each capability; a model names only where it differs.
-STANDARD_CONFIRM: Mapping[Cap, Evidence] = MappingProxyType(
+STANDARD_CONFIRM: Mapping[Cap | EffectKind, Evidence] = MappingProxyType(
     {
         Cap.POWER: Read.POWER,
         Cap.BRIGHTNESS: Read.BRIGHTNESS,
@@ -124,9 +168,8 @@ STANDARD_CONFIRM: Mapping[Cap, Evidence] = MappingProxyType(
         Cap.SEGMENT_COLOUR_TEMP: Read.SEGMENTS,
         Cap.SCENE: Read.COLOUR_MODE,
         Cap.MUSIC: Read.COLOUR_MODE,
-        Cap.DIY: Read.COLOUR_MODE,
-        Cap.LAYERED: Read.COLOUR_MODE,
         Cap.VIDEO: Read.COLOUR_MODE,
+        **dict.fromkeys(EffectKind, Read.COLOUR_MODE),
     }
 )
 
@@ -147,12 +190,6 @@ class Pacing:
     segment_poll: float = 60.0
 
 
-class PaletteDiyWriter(Protocol):
-    def __call__(
-        self, pairs: Sequence[tuple[int, int]], speed: int, palette: Sequence[Rgb], *, combined: bool
-    ) -> list[bytes]: ...
-
-
 @dataclass(frozen=True)
 class Writers:
     """The writer each action uses, standard unless named; a rule swaps any of them by version."""
@@ -160,7 +197,6 @@ class Writers:
     brightness: Callable[[int], bytes] = standard_commands.brightness
     static_colour: Callable[[Rgb, int, Rgb, int], bytes] = standard_commands.static_colour
     music_selector: Callable[[int, int], bytes] = standard_commands.music_selector
-    palette_diy: PaletteDiyWriter = effect_bodies.palette_diy
     part_enable: Callable[[int, bool], bytes] = parts.enable
 
 
@@ -448,16 +484,15 @@ class Model:
     caps: frozenset[Cap]
     commands: StandardCommands
     status: StandardStatus
-    # Effect Studio categories the model accepts besides scenes and music: effects, multi_layered, advanced.
-    studio_categories: frozenset[str]
     rules: tuple[Rule, ...] = ()
-    confirm: Mapping[Cap, Evidence] = STANDARD_CONFIRM
+    confirm: Mapping[Cap | EffectKind, Evidence] = STANDARD_CONFIRM
     parts: tuple[Part, ...] = ()  # physically separate lights, each its own entity; none: the main light only
     # The identity values setup waits for; None: every value a rule uses. A value only some actions need may be
     # left out: until the lamp reports it, those actions are refused and the rest of the device works.
     setup_needs: frozenset[IdentityValue] | None = None
     scenes: Scenes | None = None
     music: Music | None = None
+    effects: Mapping[EffectKind, EffectRoute] = field(default_factory=dict)  # the uploaded effects it takes
     video: Video | None = None
     video_sound_effects: bool = False  # the video mode command's sound effects take effect
     video_registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
@@ -471,7 +506,17 @@ class Model:
     experimental: bool = False
     confirmation_issue: int | None = None  # the model's support request, linked from setup and Studio
 
-    def evidence(self, cap: Cap) -> Evidence | None:
+    @property
+    def studio_categories(self) -> frozenset[str]:
+        """Effect Studio's categories for the uploaded effects the lamp takes, besides scenes and music."""
+        return frozenset(STUDIO_CATEGORIES[kind] for kind in self.effects)
+
+    @property
+    def transfers(self) -> frozenset[Transfer]:
+        """The transfers its uploads may travel in."""
+        return frozenset({Transfer.A3, *(route.transfer for route in self.effects.values())})
+
+    def evidence(self, cap: Cap | EffectKind) -> Evidence | None:
         """What confirms a capability. Colour-only segment pages carry no brightness, so it trusts the ACK there."""
         if cap is Cap.SEGMENT_BRIGHTNESS and self.status.segment_query == "colour_segments":
             return ACK

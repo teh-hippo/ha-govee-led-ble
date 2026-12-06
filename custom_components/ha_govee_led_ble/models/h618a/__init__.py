@@ -6,6 +6,7 @@ from ...protocol.converters import KelvinTable
 from ...protocol.writers.effect_bodies import SceneGeometry
 from ..vocab import (
     MUSIC_PALETTE,
+    STANDARD_EFFECTS,
     STANDARD_MUSIC_MODES,
     Cap,
     Case,
@@ -28,7 +29,7 @@ _KELVIN = KelvinTable(2000, 9000)
 
 _CAPS = frozenset(
     {
-        *(Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SCENE, Cap.MUSIC, Cap.DIY, Cap.LAYERED),
+        *(Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SCENE, Cap.MUSIC),
         *(Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP),
     }
 )
@@ -102,6 +103,7 @@ MODEL = Model(
     commands=_COMMANDS,
     status=_STATUS,
     music=_MUSIC,
+    effects=STANDARD_EFFECTS,
     rules=(
         Rule(
             "segment read-back: brightness and colour three per page at firmware 1.06.00 and hardware 1.00.02 or "
@@ -122,6 +124,5 @@ MODEL = Model(
             otherwise={"scenes": _SCENES_FORMAT_0},
         ),
     ),
-    studio_categories=frozenset({"effects", "multi_layered", "advanced"}),
     confirmation_issue=690,
 )
