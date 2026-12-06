@@ -3,8 +3,6 @@
 import ast
 from pathlib import Path
 
-import pytest
-
 PACKAGE = Path(__file__).parents[1] / "custom_components" / "ha_govee_led_ble"
 # Lowest first; the integration root and studio/ are the HA layer, above them all.
 LAYERS = ("protocol", "models", "runtime", "effects")
@@ -29,8 +27,11 @@ def _imported(path: Path) -> set[tuple[str, ...]]:
 SOURCES = sorted(p for p in PACKAGE.rglob("*.py") if "generated" not in p.parts)
 
 
-@pytest.mark.parametrize("path", SOURCES, ids=lambda p: str(p.relative_to(PACKAGE)))
-def test_imports_point_downward(path: Path) -> None:
+def _upward(path: Path) -> list[str]:
     own = _layer(path.relative_to(PACKAGE).parts[:-1])
-    upward = [".".join(parts) for parts in _imported(path) if _layer(parts) > own]
-    assert not upward, f"{path.name} imports from a higher layer: {upward}"
+    return sorted(".".join(parts) for parts in _imported(path) if _layer(parts) > own)
+
+
+def test_imports_point_downward() -> None:
+    upward = {str(path.relative_to(PACKAGE)): found for path in SOURCES if (found := _upward(path))}
+    assert not upward, f"imports from a higher layer: {upward}"

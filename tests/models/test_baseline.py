@@ -13,7 +13,7 @@ lamp's own.
 
 import inspect
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from functools import cache
 from pathlib import Path
@@ -263,41 +263,77 @@ def _frames(model: Model, sent: Intent) -> list[bytes]:
     return [frame for part in parts(sent) for frame in frames(model, part)]
 
 
-def _ready_cases() -> list[tuple[str, str, str]]:
+def _ready_identities() -> list[tuple[str, str]]:
     return [
-        (sku, label, name)
+        (sku, label)
         for sku in sorted(MODELS.keys() & BASELINE.keys())
         for label in BASELINE[sku]["revisions"]
         if _resolved(sku, label) is not None
-        for name, record in sorted(_records(sku, label).items())
-        if _ungraded(name) is None and record["outcome"] != "master_fault"
     ]
 
 
-def _known_failure(sku: str, label: str, name: str) -> Any:
-    for known_sku, label_prefix, name_prefix, reason in KNOWN_FAILURES:
-        if (known_sku, label.startswith(label_prefix), name.startswith(name_prefix)) == (sku, True, True):
-            return pytest.mark.xfail(reason=reason, strict=True)
-    return ()
+def _known_failures(sku: str, label: str, names: Iterable[str]) -> dict[str, str]:
+    return {
+        name: reason
+        for name in names
+        for known_sku, label_prefix, name_prefix, reason in KNOWN_FAILURES
+        if known_sku == sku and label.startswith(label_prefix) and name.startswith(name_prefix)
+    }
 
 
-def _param(case: tuple[str, str, str]) -> Any:
-    return pytest.param(*case, marks=_known_failure(*case))
+def _graded(record: dict[str, Any], name: str) -> bool:
+    return _ungraded(name) is None and record["outcome"] != "master_fault"
 
 
-CASES = _ready_cases()
+def _mismatches(model: Model, sku: str, label: str) -> dict[str, str]:
+    """Every record the rebuild gets wrong for this identity, and every request it grants that master never did."""
+    found: dict[str, str] = {}
+    for name, record in _records(sku, label).items():
+        if not _graded(record, name):
+            continue
+        try:
+            sent = _graded_frames(model, name, record)
+        except ValueError as exc:
+            if record["outcome"] != "refused":
+                found[name] = f"refused ({exc}); master sent it"
+            continue
+        except AssertionError as exc:
+            found[name] = f"compiled settings differ: {exc}"
+            continue
+        expected = [] if "settings" in record else record.get("wire", record["frames"])
+        if record["outcome"] == "refused":
+            found[name] = "sent; master refused it"
+        elif sent != expected:
+            found[name] = f"sent {sent}; master sent {expected}"
+    for name, record in _absent(sku, label).items():
+        if _ungraded(name) is not None or name.startswith(VIDEO_TEMPLATES):
+            continue
+        if name in VIDEO_SETTINGS:
+            if VIDEO_SETTINGS[name] in model.video_settings:
+                found[name] = "granted; master never granted it to this identity"
+            continue
+        try:
+            _frames(model, intent(model, name, record["args"]))
+        except ValueError:
+            continue
+        found[name] = "sent; master never granted it to this identity"
+    return found
 
 
-@pytest.mark.parametrize(("sku", "label", "name"), [_param(case) for case in CASES])
-def test_matches_baseline(sku: str, label: str, name: str) -> None:
-    record, model = _records(sku, label)[name], _resolved(sku, label)
+@pytest.mark.parametrize(("sku", "label"), _ready_identities())
+def test_matches_baseline(sku: str, label: str) -> None:
+    """Every graded record for one identity, reported together; a known failure that passes is reported too."""
+    model = _resolved(sku, label)
     assert model is not None
-    if record["outcome"] == "refused":
-        with pytest.raises(ValueError):  # noqa: PT011 - the baseline's messages differ
-            _graded_frames(model, name, record)
-        return
-    sent = _graded_frames(model, name, record)
-    assert sent == ([] if "settings" in record else record.get("wire", record["frames"]))
+    found = _mismatches(model, sku, label)
+    checked = {name for name, record in _records(sku, label).items() if _graded(record, name)} | {
+        name for name in _absent(sku, label) if _ungraded(name) is None and not name.startswith(VIDEO_TEMPLATES)
+    }
+    known = _known_failures(sku, label, checked)
+    unexpected = {name: problem for name, problem in sorted(found.items()) if name not in known}
+    fixed = sorted(name for name in known if name not in found)
+    assert not unexpected, "\n".join(f"{name}: {problem}" for name, problem in unexpected.items())
+    assert not fixed, f"known failures that now pass, remove them from KNOWN_FAILURES: {fixed}"
 
 
 def _graded_frames(model: Model, name: str, record: dict[str, Any]) -> list[str]:
@@ -345,32 +381,6 @@ def _video_template(model: Model, name: str, record: dict[str, Any]) -> list[str
     return []
 
 
-def _absent_cases(*, settings: bool) -> list[tuple[str, str, str]]:
-    return [
-        (sku, label, name)
-        for sku in sorted(MODELS.keys() & BASELINE.keys())
-        for label in BASELINE[sku]["revisions"]
-        if _resolved(sku, label) is not None
-        for name in sorted(_absent(sku, label))
-        if _ungraded(name) is None and not name.startswith(VIDEO_TEMPLATES) and (name in VIDEO_SETTINGS) is settings
-    ]
-
-
-@pytest.mark.parametrize(("sku", "label", "name"), [_param(case) for case in _absent_cases(settings=False)])
-def test_commands_master_never_granted_are_refused(sku: str, label: str, name: str) -> None:
-    model = _resolved(sku, label)
-    assert model is not None
-    with pytest.raises(ValueError):  # noqa: PT011 - the baseline's messages differ
-        _frames(model, intent(model, name, _absent(sku, label)[name]["args"]))
-
-
-@pytest.mark.parametrize(("sku", "label", "name"), [_param(case) for case in _absent_cases(settings=True)])
-def test_video_settings_master_never_granted_are_not_granted(sku: str, label: str, name: str) -> None:
-    model = _resolved(sku, label)
-    assert model is not None
-    assert VIDEO_SETTINGS[name] not in model.video_settings
-
-
 # Identities the rules cannot resolve on purpose: master decides them without a value the rebuild waits for.
 NOT_READY_PINNED = {
     ("H617A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
@@ -406,19 +416,16 @@ def test_the_rebuild_takes_every_recorded_input() -> None:
     assert not missing, f"apply_rules lacks these inputs; add them, never drop them: {missing}"
 
 
+def _byte_cases(sku: str, label: str) -> list[str]:
+    return [name for name, record in _records(sku, label).items() if _graded(record, name) and "frames" in record]
+
+
 def test_every_ready_identity_contributes_byte_cases() -> None:
-    graded = {(sku, label) for sku, label, name in CASES if "frames" in _records(sku, label)[name]}
-    ready = {
-        (sku, label)
-        for sku in MODELS.keys() & BASELINE.keys()
-        for label in BASELINE[sku]["revisions"]
-        if _resolved(sku, label) is not None
-    }
-    assert graded == ready
+    assert [identity for identity in _ready_identities() if not _byte_cases(*identity)] == []
 
 
 def test_every_registered_model_contributes_byte_cases() -> None:
-    assert {sku for sku, _label, name in CASES if "frames" in _records(sku, _label)[name]} == set(MODELS)
+    assert {sku for sku, label in _ready_identities() if _byte_cases(sku, label)} == set(MODELS)
 
 
 def test_every_record_is_graded_or_listed_as_ungraded() -> None:
