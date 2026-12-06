@@ -118,7 +118,13 @@ _SEGMENT_CAPS = frozenset({Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_
 
 
 def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identity() -> None:
-    one_zone = (H617A.caps - _SEGMENT_CAPS, replace(H617A.status, reads=H617A.status.reads - {Read.SEGMENTS}))
+    status = H617A.status
+    unpaged = replace(
+        status,
+        connect=tuple(step for step in status.connect if step.read is not Read.SEGMENTS),
+        polled=tuple(step for step in status.polled if step.read is not Read.SEGMENTS),
+    )
+    one_zone = (H617A.caps - _SEGMENT_CAPS, unpaged)
     model = replace(
         H617A,
         rules=(

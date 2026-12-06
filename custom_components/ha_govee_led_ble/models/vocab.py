@@ -3,7 +3,6 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from functools import cached_property
 from itertools import product
 from types import MappingProxyType
 from typing import Any, Literal
@@ -116,8 +115,53 @@ class Read(StrEnum):
     DREAMVIEW_BRIGHTNESS = "dreamview_brightness"  # the lamp's then each member's
 
 
-# Versions read when a connection opens, before anything else; a model reads those its status lists.
 IDENTITY_READS = (Read.FIRMWARE, Read.HARDWARE, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE)
+
+
+@dataclass(frozen=True)
+class ConnectRead:
+    """One read a new connection makes, in the reference's order. A required read is asked until it is answered,
+    and the device is ready after the last one; an optional one is asked once, as the reference goes on without it."""
+
+    read: Read
+    optional: bool = False
+
+
+VERSION_READS = (ConnectRead(Read.FIRMWARE), ConnectRead(Read.HARDWARE))  # first on every connection
+WIFI_VERSION_READS = (ConnectRead(Read.WIFI_FIRMWARE, optional=True), ConnectRead(Read.WIFI_HARDWARE, optional=True))
+STATE_READS = (ConnectRead(Read.POWER), ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.COLOUR_MODE))
+SEGMENT_READS = (ConnectRead(Read.SEGMENTS),)
+STANDARD_READS = (*VERSION_READS, *STATE_READS, *SEGMENT_READS)
+
+
+class Clock(StrEnum):
+    """When a held connection's poll reads a value: the clocks are the model's pacing."""
+
+    EVERY_POLL = "every_poll"
+    STATE = "state"  # pacing.state_poll
+    SEGMENTS = "segments"  # pacing.segment_poll
+
+
+@dataclass(frozen=True)
+class PolledRead:
+    """A value kept up to date on a held connection by asking for it again."""
+
+    read: Read
+    clock: Clock
+
+
+class Reread(StrEnum):
+    """An event after which a held connection reads the connect reads again (identity aside) and the settings."""
+
+    POWER_CHANGED_OUTSIDE = "power_changed_outside"  # a poll or a report shows power changed without a command
+
+
+STANDARD_POLLED = (
+    PolledRead(Read.POWER, Clock.EVERY_POLL),
+    PolledRead(Read.BRIGHTNESS, Clock.STATE),
+    PolledRead(Read.COLOUR_MODE, Clock.STATE),
+    PolledRead(Read.SEGMENTS, Clock.SEGMENTS),
+)
 
 
 class Register(StrEnum):
@@ -260,12 +304,21 @@ class Part:
 class StandardStatus:
     """Status axis: standard "aa" queries; segment pages hold `segment_group_size` records."""
 
-    reads: frozenset[Read]
     segment_group_size: int
+    # Read once when a connection opens, in the reference's order: identity, then the initial state.
+    connect: tuple[ConnectRead, ...] = STANDARD_READS
+    # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write (Model.confirm) keep
+    # values current too; a value may be read at connect, kept up to date, or both.
+    polled: tuple[PolledRead, ...] = STANDARD_POLLED
+    reread_on: frozenset[Reread] = frozenset({Reread.POWER_CHANGED_OUTSIDE})
     retained_palette: bool = False  # segment pages read during an effect report the retained static colours
     # Which query reads segments: "segments" pages carry brightness and colour, "colour_segments" pages colour only.
     segment_query: Literal["segments", "colour_segments"] = "segments"
     colour_mode_selector: Literal[0, 1] = 0  # the byte the colour mode query carries; its meaning is not established
+
+    @property
+    def reads(self) -> frozenset[Read]:
+        return frozenset(step.read for step in self.connect) | frozenset(step.read for step in self.polled)
 
 
 @dataclass(frozen=True)
@@ -398,14 +451,6 @@ class IdentityValue(StrEnum):
         return f"{self.replace('wifi_', 'Wi-Fi ').replace('_', ' ')} version"
 
 
-class IdentityUnknownError(ValueError):
-    """A rule needs an identity value the lamp has not reported yet."""
-
-    def __init__(self, value: IdentityValue) -> None:
-        super().__init__(f"{value.described} unknown")
-        self.value = value
-
-
 @dataclass(frozen=True)
 class Seen:
     """What the lamp reported: its versions, and its protocol ID once an advertisement has been seen."""
@@ -457,37 +502,22 @@ class When:
                     raise ValueError(f"a rule names version {version!r}, which does not parse")
 
     def holds(self, seen: Seen) -> bool:
-        """Whether every condition holds; a condition already false decides it, whatever else is unknown."""
-        unknown: IdentityValue | None = None
-        if self.protocol_ids is not None:
-            if not seen.advertised:
-                unknown = IdentityValue.PROTOCOL_ID
-            elif seen.protocol_id not in self.protocol_ids:
-                return False
-        for name, value, least, below, one_of in self._bounds(seen):
+        """Whether every condition holds. A value the lamp has not reported holds none: setup waits for the required
+        values, so only an optional one (the Wi-Fi versions) can be missing, and its feature is then not offered."""
+        if self.protocol_ids is not None and (not seen.advertised or seen.protocol_id not in self.protocol_ids):
+            return False
+        for _name, value, least, below, one_of in self._bounds(seen):
             if least is None and below is None and one_of is None:
                 continue
             if value is None:
-                unknown = unknown or name
-                continue
+                return False
             if least is not None and value < parse(least):  # type: ignore[operator]
                 return False
             if below is not None and value >= parse(below):  # type: ignore[operator]
                 return False
             if one_of is not None and value not in {parse(version) for version in one_of}:
                 return False
-        if unknown is not None:
-            raise IdentityUnknownError(unknown)
         return True
-
-    def versions(self) -> dict[IdentityValue, set[Version]]:
-        """Each version this alternative compares, with the versions it compares it against."""
-        unseen = Seen(None, None, None, advertised=False)
-        named: dict[IdentityValue, set[Version]] = {}
-        for name, _value, least, below, one_of in self._bounds(unseen):
-            for version in (*filter(None, (least, below)), *(one_of or ())):
-                named.setdefault(name, set()).add(parse(version))  # type: ignore[arg-type]
-        return named
 
 
 @dataclass(frozen=True)
@@ -508,21 +538,8 @@ class Rule:
         return frozenset().union(*(when.uses() for case in self.cases for when in case.when))
 
     def outcome(self, seen: Seen) -> Mapping[str, Any]:
-        """The settings for this identity; IdentityUnknownError while a case before the one that holds is undecided."""
-        for case in self.cases:
-            unknown: IdentityUnknownError | None = None
-            for when in case.when:
-                try:
-                    if when.holds(seen):
-                        return case.then
-                except IdentityUnknownError as error:
-                    unknown = unknown or error
-            if unknown is not None:
-                raise unknown
-        return self.otherwise
-
-    def protocol_ids(self) -> frozenset[ProtocolId]:
-        return frozenset().union(*(when.protocol_ids or () for case in self.cases for when in case.when))
+        case = next((case for case in self.cases if any(when.holds(seen) for when in case.when)), None)
+        return self.otherwise if case is None else case.then
 
 
 @dataclass(frozen=True)
@@ -537,9 +554,6 @@ class Model:
     # Uploads the lamp acknowledges: a refused or unanswered one is never started, since the slot holds what it held.
     upload_acks: frozenset[Cap | EffectKind] = STANDARD_UPLOAD_ACKS
     parts: tuple[Part, ...] = ()  # physically separate lights, each its own entity; none: the main light only
-    # The identity values setup waits for; None: every value a rule uses. A value only some actions need may be
-    # left out: until the lamp reports it, those actions are refused and the rest of the device works.
-    setup_needs: frozenset[IdentityValue] | None = None
     scenes: Scenes | None = None
     music: Music | None = None
     effects: Mapping[EffectKind, EffectRoute] = field(default_factory=dict)  # the uploaded effects it takes
@@ -613,50 +627,6 @@ class Model:
         return self.folder
 
 
-@dataclass(frozen=True)
-class Resolution:
-    """A model as far as the lamp's identity is known."""
-
-    known: Model  # every decided rule applied; an undecided rule leaves its settings as the model declares them
-    pending: tuple[tuple[Rule, IdentityValue], ...]  # each undecided rule, with the value it waits for
-    model: Model  # as declared, before any rule
-    seen: Seen
-    settings: Mapping[str, Any]  # what identity gives before any rule: an unlisted protocol ID is experimental
-
-    @cached_property
-    def candidates(self) -> list[Model]:
-        """The model under each identity the lamp may still turn out to have, once per distinct outcome."""
-        waiting = frozenset().union(*(rule.uses() for rule, _value in self.pending))
-        axes = [_possible(self.model, self.seen, value) for value in IdentityValue if value in waiting]
-        found: list[Model] = []
-        for combo in product(*axes):
-            seen = replace(self.seen, **{k: v for change in combo for k, v in change.items()})
-            model = _resolve(self.model, seen, self.settings).known
-            if model not in found:
-                found.append(model)
-        return found
-
-
-_LOWEST: Version = (0, 0, 0)
-
-
-def _possible(model: Model, seen: Seen, value: IdentityValue) -> list[dict[str, Any]]:
-    """One identity value set to each version, or protocol ID, the rules can tell apart: each version a rule
-    names, the next one up, and the lowest; each protocol ID a rule or the model names, and none."""
-    if value is IdentityValue.PROTOCOL_ID:
-        if seen.advertised:
-            return [{}]
-        ids = model.protocol_ids.union(*(rule.protocol_ids() for rule in model.rules))
-        return [{"advertised": True, "protocol_id": protocol_id} for protocol_id in (None, *sorted(ids))]
-    if getattr(seen, value) is not None:
-        return [{}]
-    named = set().union(
-        *(when.versions().get(value, set()) for rule in model.rules for case in rule.cases for when in case.when)
-    )
-    points = {_LOWEST, *named, *((major, minor, patch + 1) for major, minor, patch in named)}
-    return [{value.value: point} for point in sorted(points)]
-
-
 def resolve(
     model: Model,
     firmware: str | None,
@@ -666,32 +636,33 @@ def resolve(
     advertised: bool = True,
     wifi_firmware: str | None = None,
     wifi_hardware: str | None = None,
-) -> Resolution:
-    """Each rule's outcome for this identity, where what it needs is known.
+) -> Model:
+    """The model with each rule's outcome for this identity.
 
     An unlisted protocol ID is our miss: the lamp is treated like the model's newest listed one and marked experimental.
     """
     unlisted = protocol_id is not None and protocol_id not in model.protocol_ids
     protocol = max(model.protocol_ids) if unlisted else protocol_id
     seen = Seen(parse(firmware), parse(hardware), protocol, advertised, parse(wifi_firmware), parse(wifi_hardware))
-    return _resolve(model, seen, {"experimental": True} if unlisted else {})
-
-
-def _resolve(model: Model, seen: Seen, base: Mapping[str, Any]) -> Resolution:
-    settings = dict(base)
-    pending: list[tuple[Rule, IdentityValue]] = []
+    settings: dict[str, Any] = {"experimental": True} if unlisted else {}
     for rule in model.rules:
-        try:
-            settings.update(rule.outcome(seen))
-        except IdentityUnknownError as error:
-            pending.append((rule, error.value))
-    return Resolution(replace(model, **settings), tuple(pending), model, seen, base)
+        settings.update(rule.outcome(seen))
+    return replace(model, **settings)
 
 
-def setup_needs(model: Model) -> frozenset[IdentityValue]:
-    """The identity values setup waits for."""
-    if model.setup_needs is not None:
-        return model.setup_needs
+def required(model: Model) -> frozenset[IdentityValue]:
+    """The identity values setup waits for: the versions the model's connect reads require, and the protocol ID
+    where a rule names it."""
+    versions = {
+        IdentityValue(step.read.value)
+        for step in model.status.connect
+        if step.read in IDENTITY_READS and not step.optional
+    }
+    advertised = {IdentityValue.PROTOCOL_ID} if IdentityValue.PROTOCOL_ID in _uses(model) else set()
+    return frozenset(versions | advertised)
+
+
+def _uses(model: Model) -> frozenset[IdentityValue]:
     return frozenset().union(*(rule.uses() for rule in model.rules))
 
 

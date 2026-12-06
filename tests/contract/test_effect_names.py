@@ -12,9 +12,9 @@ from typing import Any
 import pytest
 
 from custom_components.ha_govee_led_ble.effect_names import entries, native_categories, normalise, resolve
+from custom_components.ha_govee_led_ble.models import vocab
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Model
-from tests.rules import apply_rules
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OPTIONS = {
@@ -37,7 +37,7 @@ def identity(sku: str, label: str) -> Model:
     found = _fixture(sku)["identities"][label]
     protocol_id = tuple(found["protocol_id"]) if found["protocol_id"] else None
     wifi_firmware, wifi_hardware = found["wifi"] or (None, None)
-    return apply_rules(
+    return vocab.resolve(
         MODELS[sku],
         found["firmware"],
         found["hardware"],

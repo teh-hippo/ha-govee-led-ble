@@ -121,36 +121,50 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
 2. Check it. Two different protocol IDs at once, or a query that disagrees with the advertisement, is a conflict:
    refuse and log it. A protocol ID the model does not list is not refused: it is handled as above, and a lamp that
    advertises none gets each rule's "otherwise".
-3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh reads the identity values
-   the model declares it needs for setup, and if any of them is missing it raises "not ready", so HA retries setup
-   and shows why. A value only some actions need does not hold setup: those actions wait for it through their rules,
-   and its query is asked once at each new connection and poll until the lamp answers it. As in the reference, any
-   other unanswered query is sent again until it is answered; more than ten unanswered in a row end the link (decided
-   2026-12-06), so setup is retried, or the next poll reconnects. A write whose confirmation reads end the link
-   stays requested until a new connection reads it. Identity traffic itself (handshake and identity queries) is always allowed. Identity is not stored
-   across restarts (decided 2026-12-04: wait for HA readiness, never jump the gun).
+3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh makes the model's
+   connect reads, and if a required one goes unanswered it raises "not ready", so HA retries setup and shows why.
+   As in the reference, an unanswered required query is sent again until it is answered; more than ten unanswered
+   in a row end the link (decided 2026-12-06), so setup is retried, or the next poll reconnects. An optional read
+   (the Wi-Fi versions) is asked once per connection and never holds setup. A write whose confirmation reads end
+   the link stays requested until a new connection reads it. Identity traffic itself (handshake and identity
+   queries) is always allowed. Identity is not stored across restarts (decided 2026-12-04: wait for HA readiness,
+   never jump the gun).
 4. Identity belongs to the lamp, not the connection (decided 2026-12-04, after hardware showed the cost). A
    disconnect never clears it and commands never wait for it again. Every new connection reads it: a firmware update
    reboots the lamp, which ends the link. If the new identity changes what the rules give, or the lamp reports a
    different protocol ID from the one first seen, the entry reloads, as HA does when a device's capabilities change.
 
-**Identity unlocks each action on its own (decided 2026-12-06).** There is no single "qualified" flag. What a
-partly known lamp may do is what its rules give: each setting's cases can require a value to be known, and its
-"otherwise" is that model's fallback for the unknown case (power only on some, basics on others, scenes without music
-on another). So one model can confirm static colour from its protocol ID alone while effects wait for firmware. The
-model declares which values it reads and where from (advertisement, protocol ID query, Bluetooth name, version pair,
-handshake, configured value); readiness waits only for those, never for a value the model's lamps cannot deliver.
+**Identity is complete before any action (decided 2026-12-07, a deliberate return to the reference).** Every
+reference device reads its firmware and then its hardware first on every connection, then its own extras, then power,
+brightness and mode; its control page is ready after the mode reply. At add time a missing firmware or hardware reply
+fails the connection; only the Wi-Fi versions (and the Wi-Fi MAC) may go unanswered. We do the same: firmware and
+hardware, and the protocol ID where a rule names it, are required; HA's "not ready" retry covers a missing reply. The
+earlier decision that identity unlocks each action on its own (2026-12-06) is narrowed to this: rules still choose
+each setting from the identity, but the identity is complete before any action, so no action is ever built while a
+required value is unknown. A version the lamp has not reported (only an optional one can be missing by then) holds
+no condition, so its feature is not offered until the lamp reports it, and its arrival reloads the entry like any
+identity change. Rules may vary status reads; identity reads and the retained palette stay fixed, since they are used
+before any rule applies.
 
-How it works (built 2026-12-06): `Model.setup_needs` names the values setup waits for (by default every value a rule
-uses). Each rule is decided as soon as what it needs is known, or a condition it needs is already false; an undecided
-rule leaves its settings as declared. Before an action is sent, it is built under every identity the lamp may still
-turn out to have (each version a rule names, the next one up and the lowest; each protocol ID, and none), so rules that
-read the same value move together and no outcome is counted that no lamp could reach: if every outcome does the
-same whole operation (the writes, the replies they draw, the fields requested, what confirms them and how those reads
-are laid out), it is sent; if not, it is refused, naming the value it waits for (`identity_not_ready`), and everything
-else keeps working. Polls read only what every outcome reads alike, so a page layout still undecided is not read.
-When the value arrives, the entry reloads like any identity change. Rules may vary status reads; identity reads and
-the retained palette stay fixed, since they are used before any rule applies.
+**A model's reads (decided 2026-12-07).** `StandardStatus` keeps two declarations apart, named for what they are; a
+value may be in one, the other or both:
+
+- `connect`: what a new connection reads once, in the reference's order, each read required or optional. The standard
+  sequence is firmware, hardware, power, brightness, mode, then the segment pages; a model inserts its extras where
+  the reference reads them (an H6199 reads its Wi-Fi versions, optional, after its hardware). A model on the standard
+  sequence names nothing.
+- `polled`: what a held connection keeps up to date by asking again, each read on a clock from the model's pacing
+  (power every poll; brightness and mode, and the segment pages, on their own clocks). The lamp's own reports and the
+  reads after a write (`Model.confirm`) keep values current too. `reread_on` names the events after which the
+  connect reads (identity aside) and the settings are made again: today, power changing outside the integration.
+
+Reference behaviour, recorded for a later decision (not adopted): while connected, the reference's only recurring
+read is a heartbeat, a power read every 2 s by default (some models change the interval or the command), skipped
+while a transfer is busy; its reply is ignored until the connect reads have finished. It makes the whole connect list
+again when the heartbeat shows off to on, and after a power-on write is acknowledged; on to off just marks the lamp
+off. Versions are never read again within a connection. Brightness and mode writes trust their acknowledgement, with
+no read back. No parser for reports the lamp sends unasked was found. Our polls, their clocks, our confirmation reads
+and our reading of reports differ from this; whether to adopt the heartbeat, and how it maps onto HA's poll, is open.
 
 **Worked out from the identity as it is now (decided 2026-12-07).** Anything that depends on a lamp's identity (its
 Studio categories, the features and effects it offers, the route an effect starts by and what Studio then expects to
@@ -158,10 +172,6 @@ see) is worked out from that lamp's resolved identity, never from the model as d
 setup read it. The resolved identity is fixed while the entry is loaded because any change to it reloads the entry.
 Choices made before any lamp is known (setup and option forms, entry migration, whether Studio is registered, which
 entities exist) offer what some identity of the model takes, and the lamp's identity then narrows them.
-
-Deliberate relaxation: where the reference refuses an action until it knows a version, but every identity that
-version could give does exactly the same thing, the action goes out. A model whose reference check guards something
-the operation does not show (the lamp's own content behind a selector, say) puts that value in `setup_needs`.
 
 Diagnostics and the setup retry message name the missing value and its source. The protocol
 ID is checked again on every connection. An advertisement without a protocol ID (no manufacturer data, broadcast

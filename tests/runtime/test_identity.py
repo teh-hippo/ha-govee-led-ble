@@ -1,4 +1,4 @@
-"""Identity: one protocol ID per lamp; unlisted IDs work as the newest listed; rules wait only for what they use."""
+"""Identity: one protocol ID per lamp; unlisted IDs work as the newest listed; setup waits for what is required."""
 
 from dataclasses import replace
 
@@ -11,15 +11,14 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     Cap,
     Case,
-    IdentityValue,
     Model,
     Read,
     Rule,
     Scenes,
     When,
+    resolve,
 )
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
-from tests.rules import apply_rules
 
 LISTED, UNLISTED = (10, 1), (11, 1)
 ON_LISTED, OTHERWISE = (Scenes("h617a", frozenset({n})) for n in (1, 0))
@@ -35,6 +34,8 @@ BY_PROTOCOL = replace(
 )
 
 
+STANDARD_LANGUAGE = {0x8803: bytes([0xEC, 0x00, 0x02, 0x01])}  # protocol 2/1
+WIFI = {"wifi_firmware": "1.00.30", "wifi_hardware": "1.03.00"}
 OLDER_LAMP = {0x8800: bytes.fromhex("ec000a01")}  # broadcast version 0 carries no protocol ID
 
 
@@ -55,20 +56,10 @@ def test_a_rule_on_the_protocol_id_waits_for_an_advertisement() -> None:
     identity = _identified()
 
     assert identity.missing == ["protocol ID (from its advertisement)"]
-    assert [value for _rule, value in identity.resolution.pending] == [IdentityValue.PROTOCOL_ID]
 
 
 def test_a_model_without_such_a_rule_does_not_wait() -> None:
     assert _identified(MODEL).missing == []
-
-
-def test_setup_waits_only_for_what_the_model_says_it_needs() -> None:
-    versions = frozenset({IdentityValue.FIRMWARE, IdentityValue.HARDWARE})
-    identity = _identified(replace(BY_PROTOCOL, setup_needs=versions))
-
-    assert identity.missing == []
-    assert identity.current.scenes == BY_PROTOCOL.scenes  # the undecided rule leaves its setting as declared
-    assert [model.scenes for model in identity.resolution.candidates] == [OTHERWISE, ON_LISTED]  # none, then 10/1
 
 
 @pytest.mark.parametrize(
@@ -95,9 +86,15 @@ def test_two_protocol_ids_at_once_refuse() -> None:
         _ = identity.current
 
 
-def test_rules_need_firmware_and_hardware() -> None:
-    with pytest.raises(ValueError, match="version unknown"):
-        apply_rules(MODEL, "1.06.00", None)
+def test_firmware_and_hardware_are_required_and_the_wifi_versions_are_not() -> None:
+    identity = Identity(H6199)
+    identity.advertisement(STANDARD_LANGUAGE)
+    assert identity.missing == ["firmware version", "hardware version"]
+    assert identity.current == H6199  # identity is still being read with the declared model
+
+    identity.update({"firmware": "1.10.04", "hardware": "3.02.01"})
+
+    assert identity.missing == []
 
 
 def test_an_advertisement_without_manufacturer_data_is_an_older_lamp() -> None:
@@ -134,32 +131,14 @@ def test_a_conflict_is_never_mistaken_for_unknown_identity() -> None:
     ],
 )
 def test_segment_brightness_is_confirmed_by_what_the_pages_carry(identity, evidence) -> None:
-    assert apply_rules(H618A, *identity).evidence(Cap.SEGMENT_BRIGHTNESS) == evidence
+    assert resolve(H618A, *identity).evidence(Cap.SEGMENT_BRIGHTNESS) == evidence
 
 
-STANDARD_LANGUAGE = {0x8803: bytes([0xEC, 0x00, 0x02, 0x01])}  # protocol 2/1
-WIFI = {"wifi_firmware": "1.00.30", "wifi_hardware": "1.03.00"}
-
-
-def test_a_condition_already_false_decides_a_rule_whatever_is_unknown() -> None:
+def test_a_version_the_lamp_has_not_reported_holds_no_condition() -> None:
     identity = Identity(H6199)
-    identity.update({"hardware": "3.04.01", **WIFI})
+    identity.update({"firmware": "1.10.04", "hardware": "3.02.01"})
     identity.advertisement(STANDARD_LANGUAGE)
 
-    # Hardware 3.04.x takes no scene uploads at any firmware: the language rule is decided without it.
-    assert identity.current.video_sound_effects is False
-    pending = [rule.mirrors for rule, _value in identity.resolution.pending]
-    assert not any(mirrors.startswith("language") for mirrors in pending)
-
-
-def test_only_outcomes_some_identity_can_reach_are_candidates() -> None:
-    identity = Identity(H6199)
-    identity.update({"hardware": "3.02.01", **WIFI})
-    identity.advertisement(STANDARD_LANGUAGE)
-
-    candidates = identity.resolution.candidates
-    assert {model.commands.writers for model in candidates} == {H6199.commands.writers}  # never the early language
-    assert all(Cap.BRIGHTNESS in model.caps for model in candidates)
-    # Firmware decides scene uploads and the group's one brightness together: no identity has the second alone.
-    reach = {(model.video_sound_effects, model.dreamview_same_brightness) for model in candidates}
-    assert reach == {(False, False), (True, False), (True, True)}
+    assert identity.current.video_registers == frozenset()  # they need the Wi-Fi versions
+    identity.update(WIFI)
+    assert identity.current.video_registers  # offered once the lamp reports them

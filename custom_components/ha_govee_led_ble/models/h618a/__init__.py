@@ -14,7 +14,6 @@ from ..vocab import (
     Music,
     MusicMode,
     MusicPreset,
-    Read,
     Rule,
     Scenes,
     StandardCommands,
@@ -37,7 +36,6 @@ _CAPS = frozenset(
 _COMMANDS = StandardCommands(segments=_SEGMENTS, kelvin=_KELVIN)
 
 _STATUS = StandardStatus(
-    reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
     segment_group_size=3,
     retained_palette=True,
     colour_mode_selector=1,

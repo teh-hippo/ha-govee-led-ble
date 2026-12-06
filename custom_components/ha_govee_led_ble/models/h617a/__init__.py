@@ -19,7 +19,6 @@ from ..vocab import (
     Music,
     MusicMode,
     MusicPreset,
-    Read,
     Rule,
     Scenes,
     StandardCommands,
@@ -43,7 +42,6 @@ _COMMANDS = StandardCommands(segments=_SEGMENTS, kelvin=_KELVIN)
 
 # Segment writes do not publish the pages unasked. During scenes and music the pages report the static colours.
 _STATUS = StandardStatus(
-    reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
     segment_group_size=3,
     retained_palette=True,
 )

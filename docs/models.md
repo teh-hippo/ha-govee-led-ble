@@ -29,6 +29,14 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
   `mirrors` says in plain words which check it copies. Where we follow a real lamp against the reference, the text
   starts "Deviation:" with the evidence, and `known-problems.md` lists it.
 - **Capabilities:** granted only by evidence, listed explicitly. One that some lamps lack is removed by a rule.
+- **Connect reads:** `StandardStatus.connect`, what a new connection reads once, in the reference's order for the
+  model's device: firmware and hardware first, then its extras, then power, brightness and mode. Each is required
+  unless the reference goes on without its reply (`optional=True`: the Wi-Fi versions). A model on the standard
+  sequence (`STANDARD_READS`) names nothing; one with extras builds it from `VERSION_READS`, its extras,
+  `STATE_READS` and `SEGMENT_READS`. Setup is ready after the last required read.
+- **Kept up to date:** `StandardStatus.polled`, what a held connection asks again and on which clock, and `reread_on`,
+  the events after which the connect reads are made again. Both are `STANDARD_POLLED` and today's events unless the
+  evidence says otherwise; they are separate from the connect reads, and a value may be in either or both.
 - **Confirmation:** `STANDARD_CONFIRM` unless the lamp differs. Prefer a read the lamp answers; `ACK` only for
   write-only values or where a read costs too much (one comment says why). Segment colour temperature is always
   confirmed by segment pages.
@@ -79,8 +87,9 @@ The schema owns the layout and writes the bytes. A field the schema lacks is a s
 
 - A setting a rule gives stays at its default on the model and comes from one rule only. Rules may change status
   reads, but not identity reads, retained palette or pacing.
-- Setup waits for every value a rule uses unless `setup_needs` names fewer: leave out a value only some actions need
-  (scenes, say), so the rest of the lamp works while it is unknown; its query is asked once per connection and poll.
+- Identity is complete before any action: setup waits for the required connect reads (firmware and hardware) and,
+  where a rule names it, the protocol ID. A version the lamp has not reported holds no condition, so a feature that
+  needs an optional one (the Wi-Fi versions) is not offered until the lamp reports it.
 - A rule mentions only what matters to it. Its `otherwise` is a real outcome, never a catch-all for unknown lamps.
 - Names say what a thing is ("scene format 1", "full scene layer options"), never a version label or a model.
 - Name meaningful literals (`_SEGMENTS = 15`); tables of wire values are data. Comments only for a why the data cannot

@@ -78,9 +78,6 @@
     },
     "effect_apply_failed": {
       "message": "The saved effect could not be applied."
-    },
-    "identity_not_ready": {
-      "message": "The light has not reported its {values} yet, and this action depends on it. Try again once it has connected."
     }
   },
   "issues": {

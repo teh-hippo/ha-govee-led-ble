@@ -25,10 +25,11 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.catalogue import studio
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
-    IdentityUnknownError,
+    IdentityValue,
     Model,
     Read,
     VideoSetting,
+    required,
     resolve,
 )
 from custom_components.ha_govee_led_ble.protocol.writers import video_settings
@@ -55,7 +56,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
     steps,
 )
-from tests.rules import apply_rules
 
 BASELINE = json.loads((Path(__file__).parents[2] / "tools/rebuild_baseline/baseline.json").read_text())["full"]
 VIDEO_TEMPLATES = "effect.video."
@@ -189,6 +189,13 @@ def _inputs(sku: str, label: str) -> dict[str, Any]:
     return inputs | {key: value for key, value in qualification.items() if value is not None}
 
 
+def _missing_required(sku: str, label: str) -> list[IdentityValue]:
+    """The values setup waits for that the identity lacks (the protocol ID is always known: master was told it)."""
+    inputs = _inputs(sku, label)
+    needs = required(MODELS[sku]) - {IdentityValue.PROTOCOL_ID}
+    return [value for value in sorted(needs) if inputs[value.value] is None]
+
+
 def _missing_inputs(sku: str, label: str) -> list[str]:
     taken = inspect.signature(resolve).parameters
     return sorted(key for key in _inputs(sku, label) if key not in taken)
@@ -201,14 +208,13 @@ def _resolved(sku: str, label: str) -> Model | None:
     if _missing_inputs(sku, label):
         return None
     inputs = _inputs(sku, label)
-    try:
-        return apply_rules(MODELS[sku], **inputs)
-    except IdentityUnknownError:
-        if not BASELINE[sku]["identity_independent"]:
-            return None
+    if not _missing_required(sku, label):
+        return resolve(MODELS[sku], **inputs)
+    if not BASELINE[sku]["identity_independent"]:
+        return None
     protocol_ids = MODELS[sku].protocol_ids
     ready = inputs | {"firmware": READY_VERSION, "hardware": READY_VERSION}
-    return apply_rules(MODELS[sku], **ready | {"protocol_id": max(protocol_ids, default=None)})
+    return resolve(MODELS[sku], **ready | {"protocol_id": max(protocol_ids, default=None)})
 
 
 def intent(model: Model, name: str, args: dict[str, Any]) -> Intent:
@@ -386,8 +392,7 @@ def _video_template(model: Model, name: str, record: dict[str, Any]) -> list[str
 NOT_READY_PINNED = {
     ("H617A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
     ("H618A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
-    ("H6199", "no-pact"): "its language rule reads the protocol ID, firmware and hardware, none of them reported",
-    ("H6199", "pact2.1-fw1.10.04-hw3.02.01"): "its video-register rule waits for the Wi-Fi versions master calls a gap",
+    ("H6199", "no-pact"): "setup waits for its firmware and hardware, neither of them reported",
 }
 NOT_READY = sorted(
     (sku, label)
@@ -403,8 +408,7 @@ def test_only_the_pinned_identities_are_not_ready() -> None:
 
 @pytest.mark.parametrize(("sku", "label"), sorted(NOT_READY_PINNED))
 def test_a_pinned_identity_is_not_ready(sku: str, label: str) -> None:
-    with pytest.raises(IdentityUnknownError):
-        apply_rules(MODELS[sku], **_inputs(sku, label))
+    assert _missing_required(sku, label)
 
 
 def test_the_rebuild_takes_every_recorded_input() -> None:

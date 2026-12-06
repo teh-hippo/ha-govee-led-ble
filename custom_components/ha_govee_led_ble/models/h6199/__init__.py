@@ -8,9 +8,12 @@ from ...protocol.writers import early_commands
 from ..catalogue import SceneType
 from ..vocab import (
     DIY_ROUTE,
-    IDENTITY_READS,
     LAYERED_ROUTE,
+    SEGMENT_READS,
     STANDARD_MUSIC_MODES,
+    STATE_READS,
+    VERSION_READS,
+    WIFI_VERSION_READS,
     BlankScreenPolicy,
     Cap,
     Case,
@@ -19,7 +22,6 @@ from ..vocab import (
     Model,
     Music,
     MusicMode,
-    Read,
     Rule,
     Scenes,
     StandardCommands,
@@ -49,8 +51,8 @@ _CAPS = frozenset(
 _COMMANDS = StandardCommands(segments=_SEGMENTS, kelvin=_KELVIN)
 
 _STATUS = StandardStatus(
-    reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, *IDENTITY_READS, Read.SEGMENTS}),
     segment_group_size=4,
+    connect=(*VERSION_READS, *WIFI_VERSION_READS, *STATE_READS, *SEGMENT_READS),
 )
 
 _MUSIC = Music(

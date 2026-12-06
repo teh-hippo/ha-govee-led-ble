@@ -13,7 +13,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Cap,
     Model,
     Part,
-    Read,
     StandardCommands,
     StandardStatus,
     Switch,
@@ -44,7 +43,6 @@ PARTS = Model(
     ),
     commands=StandardCommands(segments=_SEGMENTS, kelvin=KelvinTable(2700, 6500)),
     status=StandardStatus(
-        reads=frozenset({Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.FIRMWARE, Read.HARDWARE, Read.SEGMENTS}),
         segment_group_size=3,
     ),
     parts=(

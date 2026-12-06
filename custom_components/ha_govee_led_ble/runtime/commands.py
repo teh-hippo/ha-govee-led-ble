@@ -3,12 +3,12 @@
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator, Callable, Hashable, Iterable, Mapping
+from collections.abc import AsyncIterator, Hashable, Iterable, Mapping
 from contextlib import asynccontextmanager
 
 from bleak.exc import BleakError
 
-from ..models.vocab import ACK, IDENTITY_READS, Evidence, IdentityUnknownError, IdentityValue, Model, Read, setup_needs
+from ..models.vocab import ACK, IDENTITY_READS, Clock, ConnectRead, Evidence, Model, Read, Reread
 from ..protocol.transport import A1_PREFIX, A3_PREFIX
 from . import intents, status
 from .identity import Identity
@@ -70,7 +70,8 @@ class Commands:
             self.generation += 1
         owned = self.generation
         intent = intents.complete(intent, self._reported)
-        m, steps = self._build(intent)  # refuse before requesting or sending anything
+        m = self.identity.current
+        steps = [(step, list(intents.frames(m, step))) for step in intents.steps(intent)]  # refused before anything
         values = self._fields(m, intent)
         generations = self.state.request(values)
         key = _control(intent)
@@ -102,78 +103,83 @@ class Commands:
         return owned
 
     async def refresh(self) -> None:
-        """The routine poll. A new connection reads everything, identity too: a firmware update reboots the lamp,
-        which ends the link. A held one reads what is due, and everything once power changed outside the integration."""
+        """The routine poll. A new connection reads everything, identity first, as the reference does: a firmware
+        update reboots the lamp, which ends the link. A held one reads what is due, and everything once power changed
+        outside the integration."""
         async with self._lock, self.link.session() as new:
             if new:
                 await self.recover(identity=True)
-            elif not self.identity.missing:
-                await self.read(self._identity_queries(needed=False), once=True)
-                if self._reread or await self._power_changed(self._due()):
-                    await self.recover(identity=False, settings=True)
+            elif not self.identity.missing and (self._reread or await self._rereads(self._due())):
+                await self.recover(identity=False, settings=True)
         self.state.settle()
 
     async def recover(self, *, identity: bool, settings: bool = False) -> None:
-        """Re-query identity when asked, then state in the form the identity gives. Nothing is inferred."""
-        if identity:
-            await self.read(self._identity_queries(needed=True))
-            await self.read(self._identity_queries(needed=False), once=True)
+        """Read the model's connect reads in their order, identity first, as the reference does on a new link; with
+        identity already read, just the rest. Nothing is inferred."""
+        before = self.state.field("power").observed
+        fresh: dict[FieldKey, object] = {}
+        done: set[Read] = set()
+        while (step := self._next_connect_read(done, identity=identity)) is not None:
+            done.add(step.read)
+            if self.identity.missing and step.read not in IDENTITY_READS:
+                return  # the layout of state replies is not known yet; readiness reports what is missing
+            fresh |= await self.read(self._queries(self.identity.current, step.read), once=step.optional)
         if self.identity.missing:
-            return  # the layout of state replies is not known yet; readiness reports what is missing
+            return
+        m = self.identity.current
         now = time.monotonic()
         self._reread = False
-        changed = await self._power_changed(self._agreed(lambda m: self._state_reads(m, segments=True)))
-        self._state_due = now + self.identity.current.pacing.state_poll
-        self._segments_due = now + self.identity.current.pacing.segment_poll
+        self._state_due = now + m.pacing.state_poll
+        self._segments_due = now + m.pacing.segment_poll
+        changed = before is not None and "power" in fresh and fresh["power"] != before
+        changed = changed and Reread.POWER_CHANGED_OUTSIDE in m.status.reread_on
         # Settings change only by command: read them on a new link, and after power changed outside the integration.
         if identity or settings or changed:
-            await self.read(self._agreed(lambda m: [Query(read) for read in m.setting_reads]))
+            await self.read([Query(read) for read in m.setting_reads])
 
-    def _identity_queries(self, *, needed: bool) -> list[Query]:
-        """The version reads setup waits for, or the still unknown ones only some actions need: those are asked
-        once per connection and poll, and an unanswered one leaves just those actions waiting."""
-        wanted = setup_needs(self.model)
-        return [
-            Query(read)
-            for read in IDENTITY_READS
-            if read in self.model.status.reads
-            and (IdentityValue(read) in wanted) == needed
-            and (needed or IdentityValue(read) not in self.identity.known)
-        ]
+    def _next_connect_read(self, done: set[Read], *, identity: bool) -> ConnectRead | None:
+        """The next connect read not yet made: the declared model's while identity is read, then its rules' outcome's
+        (rules never change the identity reads, so the order holds across the switch)."""
+        return next(
+            (
+                step
+                for step in self.identity.current.status.connect
+                if step.read not in done and (identity or step.read not in IDENTITY_READS)
+            ),
+            None,
+        )
 
     def power_changed_outside(self) -> None:
-        """As after a poll that saw power change: everything is read at the next poll."""
-        self._reread = True
+        """As after a poll that saw power change: everything is read at the next poll, where the model says so."""
+        self._reread = Reread.POWER_CHANGED_OUTSIDE in self.identity.current.status.reread_on
 
     def _due(self) -> list[Query]:
-        """Power on every poll; brightness and mode, then the segment pages, when their clocks come round."""
-        now, pacing = time.monotonic(), self.identity.current.pacing
-        state, segments = now >= self._state_due, now >= self._segments_due
-        if state:
+        """What the model polls whose clock has come round: power on every poll by default; brightness and mode, then
+        the segment pages, when their clocks do."""
+        m = self.identity.current
+        now, pacing = time.monotonic(), m.pacing
+        due = {Clock.EVERY_POLL}
+        if now >= self._state_due:
             self._state_due = now + pacing.state_poll
-        if segments:
+            due.add(Clock.STATE)
+        if now >= self._segments_due:
             self._segments_due = now + pacing.segment_poll
-        queries = self._agreed(lambda m: self._state_reads(m, segments=segments))
-        return queries if state else [query for query in queries if query.read in (Read.POWER, Read.SEGMENTS)]
+            due.add(Clock.SEGMENTS)
+        return [query for step in m.status.polled if step.clock in due for query in self._queries(m, step.read)]
 
-    def _state_reads(self, m: Model, *, segments: bool) -> list[Query]:
-        reads = m.status.reads
-        queries = [Query(read) for read in (Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE) if read in reads]
-        if segments and Read.SEGMENTS in reads:
-            queries += [Query(Read.SEGMENTS, group) for group in _groups(m, range(1, m.commands.segments + 1))]
-        return queries
+    @staticmethod
+    def _queries(m: Model, read: Read) -> list[Query]:
+        if read is Read.SEGMENTS:
+            return [Query(Read.SEGMENTS, group) for group in _groups(m, range(1, m.commands.segments + 1))]
+        return [Query(read)]
 
-    def _agreed(self, queries: Callable[[Model], list[Query]]) -> list[Query]:
-        """The reads every identity the lamp may still have makes alike, and reads alike; the rest wait for it."""
-        current = self.identity.current
-        made = [{query: _read(m, query) for query in queries(m)} for m in self.identity.resolution.candidates]
-        return [query for query in queries(current) if all(read.get(query) == _read(current, query) for read in made)]
-
-    async def _power_changed(self, queries: list[Query]) -> bool:
-        """Read the queries; whether the lamp reports a power state other than the one last observed."""
+    async def _rereads(self, queries: list[Query]) -> bool:
+        """Read the queries; whether they show an event after which the model reads everything again: power other
+        than last observed."""
         before = self.state.field("power").observed
         fresh = await self.read(queries)
-        return before is not None and "power" in fresh and fresh["power"] != before
+        changed = before is not None and "power" in fresh and fresh["power"] != before
+        return changed and Reread.POWER_CHANGED_OUTSIDE in self.identity.current.status.reread_on
 
     def cancel(self) -> None:
         if self._recovery is not None:
@@ -212,35 +218,6 @@ class Commands:
         for step, frames in steps:
             keys = self._fields(m, step).keys()
             await self._execute_step(m, step, frames, {k: generations[k] for k in keys}, {k: values[k] for k in keys})
-
-    def _build(self, intent: Intent) -> tuple[Model, list[tuple[Intent, list[bytes]]]]:
-        """The intent's frames, when the whole operation is the same whatever the rules still waiting for identity
-        decide: the writes, the replies they draw, the fields requested and what confirms them. Otherwise the intent
-        waits for that value (IdentityUnknownError); the rest of the device keeps working."""
-        resolution = self.identity.resolution
-        steps = intents.steps(intent)
-        built: list[tuple[object, Model]] = []
-        for model in resolution.candidates:
-            try:
-                outcome: object = tuple(self._operation(model, step) for step in steps)
-            except ValueError as error:
-                outcome = str(error)
-            if all(outcome != other for other, _model in built):
-                built.append((outcome, model))
-        if len(built) > 1:
-            raise IdentityUnknownError(resolution.pending[0][1])
-        ((outcome, model),) = built
-        if isinstance(outcome, str):
-            raise ValueError(outcome)
-        return model, [(step, list(intents.frames(model, step))) for step in steps]
-
-    def _operation(self, m: Model, step: Intent) -> tuple[object, ...]:
-        frames = intents.frames(m, step)
-        values = self._fields(m, step)
-        evidence = intents.evidence(m, step)
-        checks = tuple(_read(m, query) for query in _checks(m, evidence, values))
-        keys = tuple(status.reply_keys(m, frames))
-        return tuple(frames), keys, tuple(values.items()), evidence, checks, _upload_acked(m, step)
 
     async def _execute_step(
         self,
@@ -400,12 +377,6 @@ def _checks(m: Model, evidence: Evidence | None, values: Mapping[FieldKey, objec
             Query(Read.SEGMENTS, group) for group in _groups(m, (key[1] for key in values if isinstance(key, tuple)))
         ]
     return [Query(evidence)]
-
-
-def _read(m: Model, query: Query) -> tuple[object, ...]:
-    """How a model asks a query and reads its reply: the frames, and for segment pages their layout."""
-    layout = (m.status.segment_query, m.status.segment_group_size) if query.read == Read.SEGMENTS else ()
-    return tuple(intents.frames(m, query)), layout
 
 
 def _control(intent: Intent) -> Hashable:

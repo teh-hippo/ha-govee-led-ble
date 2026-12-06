@@ -46,6 +46,7 @@ CAMERA_ROWS = {
     ("sensor", f"{ADDR}_camera_status"),
 }
 ANTICLOCKWISE = 1
+NEVER = 10**6  # replies dropped: the lamp never answers
 _STUDIO = studio(MODEL.folder)
 assert _STUDIO is not None
 MOVIE = next(t["content"] for t in _STUDIO["catalogue"]["templates"] if t["id"] == "template:video:movie")
@@ -438,3 +439,14 @@ async def test_the_options_offer_what_any_identity_of_the_model_takes(hass) -> N
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     assert {"effects", "advanced"} <= {str(key) for key in result["data_schema"].schema}
+
+
+@_lamps(UPLOADS)
+async def test_a_lamp_that_never_reports_its_wifi_versions_is_set_up(hass, setup_entry, lamp: Lamp) -> None:
+    lamp.drop = {Domain.wifi_firmware: NEVER, Domain.wifi_hardware: NEVER}
+
+    await _setup(setup_entry)
+
+    assert hass.states.get(ENTITY).state != STATE_UNAVAILABLE
+    await _turn_on(hass, effect="Game")
+    assert lamp.mode is not None and lamp.mode[0] == MOVIE_SELECTOR  # the video selector

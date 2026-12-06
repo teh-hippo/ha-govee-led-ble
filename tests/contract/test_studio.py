@@ -18,10 +18,10 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import resolve
 from custom_components.ha_govee_led_ble.studio import get_studio
 from custom_components.ha_govee_led_ble.studio.contracts import LEGACY_CATALOGUE_SKU
 from tests.fake_lamp import ADDRESS, SEGMENTS
-from tests.rules import apply_rules
 
 FIXTURES = Path(__file__).parent / "fixtures"
 STORES = json.loads((FIXTURES / "studio_stores.json").read_text(encoding="utf-8"))
@@ -113,7 +113,7 @@ async def test_panel_device_fields_and_scene_list_match_the_previous_release(has
     assert {key: catalogue["result"]["catalogue"][key] for key in legacy} == legacy
     scenes = await _ws(hass, client, "scene/catalogue/list", config_entry_id=entry.entry_id)
     assert scenes["result"]["catalogue"] == GOLDEN["scenes"]["fw1.06.10-hw1.00.05"]
-    with patch.object(type(entry.runtime_data), "resolved", apply_rules(MODEL, "1.05.00", "1.00.05")):
+    with patch.object(type(entry.runtime_data), "resolved", resolve(MODEL, "1.05.00", "1.00.05")):
         scenes = await _ws(hass, client, "scene/catalogue/list", config_entry_id=entry.entry_id)
     assert scenes["result"]["catalogue"] == GOLDEN["scenes"]["fw1.05.00-hw1.00.05"]
 

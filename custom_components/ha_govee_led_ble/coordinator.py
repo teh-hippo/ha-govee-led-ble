@@ -71,8 +71,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         entry.async_on_unload(bluetooth.async_track_unavailable(hass, self._gone, self.address, connectable=True))
 
     async def _async_update_data(self) -> None:
-        """Read the device: at setup, on each poll and on explicit refresh. Setup waits for the identity values the
-        model says it needs; an action whose rules wait for another value is refused until the lamp reports it."""
+        """Read the device: at setup, on each poll and on explicit refresh. Setup waits for the lamp's firmware and
+        hardware, and its protocol ID where a rule names it, as the reference does; HA retries until they arrive."""
         if not self.device.link.connected and not bluetooth.async_address_present(self.hass, self.address):
             raise UpdateFailed(f"{self.model.sku} is not in range of any Bluetooth adapter or proxy")
         try:
@@ -93,7 +93,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         if self._resolved is None:
             self._resolved = resolved
         elif (resolved, protocol_id) != (self._resolved, self._protocol_id) and self.config_entry is not None:
-            # A firmware update, or a value setup did not wait for, changed what the lamp supports or reports: set it
+            # A firmware update, or an optional Wi-Fi version arriving, changed what the lamp supports: set it
             # up again, as HA does for new capabilities, so everything built at setup (entities, repairs) follows.
             _LOGGER.info(
                 "%s: identity changed to %s / %s, protocol ID %s; reloading",

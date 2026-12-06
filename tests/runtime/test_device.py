@@ -6,9 +6,9 @@ from dataclasses import replace
 import pytest
 from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 
-from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import IdentityValue, Pacing
+from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
+from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.protocol.transport import A3_PREFIX, COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import MISSES_BEFORE_DROP, RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -17,10 +17,9 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Colour,
     PaletteDiy,
     Power,
-    Scene,
     SegmentColourTemp,
 )
-from tests.fake_lamp import ADDRESS, SEGMENTS, Domain, Lamp
+from tests.fake_lamp import ADDRESS, SEGMENTS, Domain, Lamp, Speaks
 
 FAST = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0))  # every poll reads all
 SLOW = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1))
@@ -54,19 +53,59 @@ async def test_identity_and_baseline_survive_a_lost_link(hass, device, lamp) -> 
     assert lamp.written[before][:2] == b"\x33\x01"  # no identity reads ahead of the command
 
 
-async def test_only_what_waits_for_identity_is_refused(device, lamp) -> None:
+async def test_a_lamp_that_does_not_answer_its_hardware_version_is_not_ready(device, lamp) -> None:
     lamp.drop = {Domain.hardware: 99}  # hardware never answers
     with pytest.raises(TimeoutError, match="hardware"):
         await device.refresh()
-    before = len(lamp.written)
-    layered = next(key for key, scene in scenes("h617a").items() if scene.scene_format == 1)
+    assert device.identity.missing == ["hardware version"]
+    assert queries(lamp, Domain.power) == 0  # nothing after the versions is read before they are known
 
-    with pytest.raises(ValueError, match="hardware version unknown"):
-        await device.submit(Scene(layered))  # the scene format waits for the hardware version
-    assert not lamp.written[before:]
 
-    await device.submit(Power(True))  # the same frames whatever the hardware version: it goes out
-    assert lamp.power
+async def test_a_new_connection_reads_in_the_reference_order(device, lamp) -> None:
+    await device.refresh()
+
+    asked = list(dict.fromkeys(data[1] for data in lamp.written if data[0] == QUERY_PREFIX))
+    order = [Domain.firmware, Domain.hardware, Domain.power, Domain.brightness, Domain.colour_mode, Domain.segments]
+    assert asked == order
+
+
+STANDARD_PROTOCOL = {0x8803: bytes.fromhex("ec000201")}  # protocol 2/1, keyed as HA keys manufacturer data
+H6199_LAMP = Speaks(
+    H6199, "ihoment_H6199_EEFF", b"1.10.04", b"3.02.01", "segments", 4, STANDARD_PROTOCOL, wifi=(b"1.00.30", b"1.03.00")
+)
+
+
+def _h6199(hass, lamp: Lamp) -> Device:
+    device = Device(hass, ADDRESS, replace(H6199, pacing=FAST.pacing))
+    device.identity.advertisement(lamp.speaks.advertised)
+    return device
+
+
+@pytest.mark.parametrize("lamp", [H6199_LAMP], indirect=True)
+async def test_a_lamp_that_never_answers_its_wifi_versions_is_ready(hass, lamp) -> None:
+    device = _h6199(hass, lamp)
+    lamp.drop = {Domain.wifi_firmware: 99, Domain.wifi_hardware: 99}
+
+    await device.refresh()
+
+    assert device.identity.missing == []
+    assert (queries(lamp, Domain.wifi_firmware), queries(lamp, Domain.wifi_hardware)) == (1, 1)  # asked once
+    assert device.identity.current.video_registers == frozenset()  # not offered without them
+    assert device.state.field("power").observed is not None
+    await device.release()
+
+
+@pytest.mark.parametrize("lamp", [H6199_LAMP], indirect=True)
+async def test_versions_are_read_again_on_every_new_connection(hass, lamp) -> None:
+    device = _h6199(hass, lamp)
+    await device.refresh()
+    await device.release()
+    lamp.versions[Domain.wifi_firmware] = b"1.00.31"  # updated while disconnected
+
+    await device.refresh()
+
+    assert device.identity.wifi_firmware == "1.00.31"
+    await device.release()
 
 
 @pytest.mark.parametrize(
@@ -139,24 +178,6 @@ async def test_a_held_poll_reads_power_until_power_changes_outside(hass, lamp) -
     await device.refresh()
     read = {data[1] for data in lamp.written}
     assert {Domain.power, Domain.brightness, Domain.colour_mode, Domain.segments} <= read
-    await device.release()
-
-
-async def test_a_value_only_some_actions_need_is_asked_again_at_each_held_poll(hass, lamp) -> None:
-    model = replace(SLOW, setup_needs=frozenset({IdentityValue.HARDWARE}))
-    device = Device(hass, ADDRESS, model)
-    device.link.hold = True
-    lamp.drop = {Domain.firmware: 1}  # the first ask goes unanswered
-
-    await device.refresh()
-    assert (device.identity.firmware, device.identity.missing) == (None, [])
-    assert device.state.field("power").observed is not None
-
-    await device.refresh()
-    assert device.identity.firmware is not None
-    lamp.written.clear()
-    await device.refresh()
-    assert Domain.firmware not in {data[1] for data in lamp.written}  # known: never asked again on this link
     await device.release()
 
 

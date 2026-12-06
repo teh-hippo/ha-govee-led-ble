@@ -58,8 +58,6 @@ Remove an entry when it is fixed; do not mark it done.
   reference offers them; only firmware 1.10.04 on hardware 3.02.01 has been tried. Absent and incompatible camera
   states have never been seen. A deliberate deviation from master, which offered them on one qualified identity;
   not a template for any other model.
-- **An H6199 that never reports its Wi-Fi versions is never ready.** They are read with firmware and hardware on
-  every connection; one lamp answered both on 15 of 15 connections. A lamp without a Wi-Fi chip is not known to exist.
 - **Video settings read-back is tested on one lamp.** The mode reply's settings, white balance, blank screen and edges
   decode on an H6199 with firmware 1.10.04 and hardware 3.02.01, which reports a video mode brightness of 0; a mode
   write there kept the lamp's own softness and brightness. A lamp reports them only while a video mode runs, so a

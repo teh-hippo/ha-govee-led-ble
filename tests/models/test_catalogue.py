@@ -3,12 +3,12 @@
 from dataclasses import replace
 
 from custom_components.ha_govee_led_ble.effect_names import entries, resolve
+from custom_components.ha_govee_led_ble.models import vocab
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
 from custom_components.ha_govee_led_ble.runtime.intents import Scene, frames
-from tests.rules import apply_rules
 
-STANDARD_UPLOADS = apply_rules(H6199, "1.06.01", "1.00.05", (2, 1))
+STANDARD_UPLOADS = vocab.resolve(H6199, "1.06.01", "1.00.05", (2, 1))
 assert STANDARD_UPLOADS.scenes is not None
 MODEL = replace(STANDARD_UPLOADS, scenes=replace(STANDARD_UPLOADS.scenes, compatible="h617a"))
 OWN, OTHER = scenes("h6199"), scenes("h617a")

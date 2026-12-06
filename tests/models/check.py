@@ -10,13 +10,14 @@ from custom_components.ha_govee_led_ble.models.catalogue import scenes, studio
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     IDENTITY_READS,
+    VERSION_READS,
     Cap,
     IdentityValue,
     Model,
     Read,
     VideoSetting,
     outcomes,
-    setup_needs,
+    required,
 )
 from custom_components.ha_govee_led_ble.protocol.frame import schema_root
 
@@ -182,14 +183,19 @@ def parts(model: Model) -> list[str]:
 def _identity(model: Model) -> list[str]:
     errors: list[str] = []
     # Identity is read, and the restored state shaped, before any rule applies. Other reads and capabilities may vary.
-    fixed = {(m.status.reads & set(IDENTITY_READS), m.status.retained_palette) for m in outcomes(model)}
+    fixed = {
+        (tuple(step for step in m.status.connect if step.read in IDENTITY_READS), m.status.retained_palette)
+        for m in outcomes(model)
+    }
     if len(fixed) != 1:
         errors.append("rules must not change identity reads or retained palette")
+    if [step.read for step in model.status.connect[: len(VERSION_READS)]] != [step.read for step in VERSION_READS]:
+        errors.append("a connection reads firmware, then hardware, before anything else")
     readable = {IdentityValue(read.value) for read in model.status.reads & set(IDENTITY_READS)}
     readable.add(IdentityValue.PROTOCOL_ID)
     used = frozenset().union(*(rule.uses() for rule in model.rules))
     errors += [
         f"a rule or setup needs the {value.described}, which status.reads never reads"
-        for value in sorted((used | setup_needs(model)) - readable)
+        for value in sorted((used | required(model)) - readable)
     ]
     return errors

@@ -3,15 +3,7 @@
 from collections.abc import Mapping
 
 from ..models.versions import parse
-from ..models.vocab import (
-    IdentityValue,
-    Model,
-    ProtocolId,
-    Read,
-    Resolution,
-    resolve,
-    setup_needs,
-)
+from ..models.vocab import IdentityValue, Model, ProtocolId, Read, required, resolve
 from ..protocol.advertisement import protocol_ids
 
 
@@ -30,7 +22,7 @@ class Identity:
         self.wifi_hardware: str | None = None
         self.protocol_ids: frozenset[ProtocolId] = frozenset()
         self.advertised = False  # an advertisement has been seen, so `protocol_ids` is known
-        self._resolution: tuple[tuple[object, ...], Resolution] | None = None  # and what it was for
+        self._resolved: tuple[tuple[object, ...], Model] | None = None  # and what it was for
 
     def update(self, values: Mapping[str, str]) -> None:
         self.firmware = values.get(Read.FIRMWARE, self.firmware)
@@ -57,25 +49,23 @@ class Identity:
         return parse(getattr(self, value)) is not None
 
     @property
-    def known(self) -> frozenset[IdentityValue]:
-        return frozenset(value for value in IdentityValue if self._known(value))
-
-    @property
     def missing(self) -> list[str]:
-        """The values setup waits for that are still unknown; the device is not ready until this is empty."""
-        needs = setup_needs(self.model)
+        """The required values still unknown; the device is not ready, and nothing is sent, until this is empty."""
         return [
             f"{value.described} (from its advertisement)" if value is IdentityValue.PROTOCOL_ID else value.described
             for value in IdentityValue
-            if value in needs and not self._known(value)
+            if value in required(self.model) and not self._known(value)
         ]
 
     @property
-    def resolution(self) -> Resolution:
-        """The rules as far as identity is known. ProtocolConflictError while the lamp reports two protocol IDs."""
+    def current(self) -> Model:
+        """How to speak to the lamp now: the declared model while identity is being read, then the rules' outcome.
+        ProtocolConflictError while the lamp reports two protocol IDs."""
+        if self.missing:
+            return self.model
         key = (self.firmware, self.hardware, self.wifi_firmware, self.wifi_hardware, self.protocol_ids, self.advertised)
-        if self._resolution is None or self._resolution[0] != key:
-            resolution = resolve(
+        if self._resolved is None or self._resolved[0] != key:
+            model = resolve(
                 self.model,
                 self.firmware,
                 self.hardware,
@@ -84,13 +74,8 @@ class Identity:
                 wifi_firmware=self.wifi_firmware,
                 wifi_hardware=self.wifi_hardware,
             )
-            self._resolution = (key, resolution)
-        return self._resolution[1]
-
-    @property
-    def current(self) -> Model:
-        """How to speak to the lamp now: every decided rule applied; an undecided one leaves its settings declared."""
-        return self.resolution.known
+            self._resolved = (key, model)
+        return self._resolved[1]
 
 
 def _written(ids: frozenset[ProtocolId]) -> str:

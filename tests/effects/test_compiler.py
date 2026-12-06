@@ -10,9 +10,8 @@ from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.models.catalogue import studio
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
-from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, EffectKind
+from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, EffectKind, resolve
 from custom_components.ha_govee_led_ble.runtime.intents import BlankScreen, VideoIntent
-from tests.rules import apply_rules
 
 FIXED_CODE = 7
 
@@ -62,7 +61,7 @@ def test_a_video_profile_keeps_its_own_blank_screen_policy() -> None:
 
 
 def test_a_route_that_fixes_its_start_code_is_what_the_record_expects() -> None:
-    early = apply_rules(H6199, "1.06.01", "1.00.05", (1, 1), wifi_firmware="1.00.30", wifi_hardware="1.03.00")
+    early = resolve(H6199, "1.06.01", "1.00.05", (1, 1), wifi_firmware="1.00.30", wifi_hardware="1.03.00")
     fixed = replace(early.effects[EffectKind.PALETTE], code=FIXED_CODE)  # a lamp that starts every such effect alike
     model = replace(early, effects={**early.effects, EffectKind.PALETTE: fixed})
     facts = studio(H6199.folder)
