@@ -21,7 +21,7 @@ class Device:
     def __init__(self, hass: HomeAssistant, address: str, model: Model) -> None:
         self.model = model
         self.identity = Identity(model)
-        self.state = DeviceState(model.commands.segments, model.commands.kelvin, model.status.retained_palette)
+        self.state = DeviceState(lambda: self.identity.current.commands, model.status.retained_palette)
         self.link = Link(hass, address, self._frame, self._lost, model.pacing.idle_release)
         self.commands = Commands(model, self.link, self.identity, self.state)
         self.on_change: Callable[[], None] = lambda: None  # observed state or identity changed

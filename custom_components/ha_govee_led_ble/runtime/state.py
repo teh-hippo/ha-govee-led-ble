@@ -1,8 +1,9 @@
 """Per-field observed and requested values, and the last complete static appearance."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
+from ..models.vocab import StandardCommands
 from ..protocol.converters import KelvinTable
 from .status import FieldKey
 
@@ -17,13 +18,20 @@ class Field:
 
 
 class DeviceState:
-    def __init__(self, segments: int, kelvin: KelvinTable, retained_palette: bool) -> None:
-        self.segments = segments
-        self.kelvin = kelvin
+    def __init__(self, commands: Callable[[], StandardCommands], retained_palette: bool) -> None:
+        self._commands = commands  # the lamp's geometry as its identity gives it now
         self.retained_palette = retained_palette
         self.fields: dict[FieldKey, Field] = {}
         self.remembered: dict[FieldKey, object] = {}  # what the lamp reported before Home Assistant restarted
         self._baseline: dict[FieldKey, object] = {}
+
+    @property
+    def segments(self) -> int:
+        return self._commands().segments
+
+    @property
+    def kelvin(self) -> KelvinTable:
+        return self._commands().kelvin
 
     def field(self, key: FieldKey) -> Field:
         return self.fields.setdefault(key, Field())

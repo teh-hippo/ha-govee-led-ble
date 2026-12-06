@@ -8,7 +8,7 @@ from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
-from custom_components.ha_govee_led_ble.models.vocab import Pacing
+from custom_components.ha_govee_led_ble.models.vocab import Case, Pacing, Rule, When
 from custom_components.ha_govee_led_ble.protocol.transport import A3_PREFIX, COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import MISSES_BEFORE_DROP, RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -67,6 +67,32 @@ async def test_a_new_connection_reads_in_the_reference_order(device, lamp) -> No
     asked = list(dict.fromkeys(data[1] for data in lamp.written if data[0] == QUERY_PREFIX))
     order = [Domain.firmware, Domain.hardware, Domain.power, Domain.brightness, Domain.colour_mode, Domain.segments]
     assert asked == order
+
+
+ONE_PAGE = 3  # segments: the default lamp's page holds three
+
+
+async def test_the_baseline_takes_its_geometry_from_the_lamps_identity(hass, lamp) -> None:
+    """A rule may give some lamps of a model fewer segments: the baseline waits only for this lamp's."""
+    one_page = replace(FAST.commands, segments=ONE_PAGE)
+    model = replace(
+        FAST,
+        rules=(
+            *FAST.rules,
+            Rule(
+                "test: one page of segments below firmware 9.00.00",
+                cases=(Case((When("9.00.00"),), {"commands": FAST.commands}),),
+                otherwise={"commands": one_page},
+            ),
+        ),
+    )
+    device = Device(hass, ADDRESS, model)
+
+    await device.refresh()
+
+    baseline = device.state.baseline
+    assert baseline is not None and ("colour", ONE_PAGE + 1) not in baseline
+    await device.release()
 
 
 STANDARD_PROTOCOL = {0x8803: bytes.fromhex("ec000201")}  # protocol 2/1, keyed as HA keys manufacturer data
