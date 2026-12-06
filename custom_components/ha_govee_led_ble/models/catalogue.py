@@ -114,8 +114,8 @@ class Catalogue:
 @cache
 def catalogue(own: str, compatible: str | None = None) -> Catalogue:
     """A model's own scenes, accepting the compatible catalogue's names too: a scene of the same name is the same
-    scene; another is the own scene with its body (or, with none, its type and code) when exactly one matches; any
-    other runs as the compatible catalogue has it."""
+    scene; another is the own scene with its body (or, when no body matches, its type and code) when exactly one
+    matches; any other runs as the compatible catalogue has it."""
     mine = scenes(own)
     merged, aliases = dict(mine), {}
     former: dict[str, tuple[str, ...]] = {}

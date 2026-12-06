@@ -35,3 +35,14 @@ def test_a_scene_only_the_other_catalogue_has_runs_as_it_has_it() -> None:
     assert added
     assert all(named.scenes[key] == OTHER[key] for key in added)
     assert {key: named.scenes[key] for key in OWN} == OWN
+
+
+def test_every_spelling_the_other_catalogues_name_was_known_by_still_resolves() -> None:
+    assert MODEL.scenes is not None
+    former, own = next(iter(MODEL.scenes.by_name.aliases.items()))
+    label = OTHER[former].label
+    listed = entries(MODEL, frozenset({"scenes"}), prefix=False)
+
+    for spelling in (f"Scene: {label}", f"{label} [Scene]", f"Scene: {label} [Built-in]", f"{label} [Scene, Built-in]"):
+        found = resolve(listed, spelling)
+        assert found is not None and found.value == own, spelling
