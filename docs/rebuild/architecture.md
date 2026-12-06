@@ -104,7 +104,7 @@ Retired: **revision**, **partition**, **variant**, **pact**, **goods type**, and
 **Cover a model completely (maintainer, 2026-12-04).** Supporting a model means supporting every protocol ID the
 reference lists for it and every feature its lamps have. A feature is on for all of the model's lamps unless a rule
 backed by evidence says otherwise, and a rule limits only on factors that actually matter: if firmware does not
-matter, nothing waits or blocks on firmware. A model reads only the identity values its rules use. A protocol ID we
+matter, nothing waits or blocks on firmware. A protocol ID we
 do not list is a miss on our side, not an expected case. If one appears anyway, the device is treated like the
 model's newest listed protocol ID (highest protocol type, then code), keeps working, and is marked experimental
 (decided 2026-12-04). This is a deliberate deviation: the reference hides the controls and asks the user to update,

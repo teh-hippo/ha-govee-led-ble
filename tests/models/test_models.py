@@ -13,7 +13,10 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     DISPLAY_SETTING_READS,
     Cap,
     Case,
+    Clock,
+    ConnectRead,
     Model,
+    PolledRead,
     Read,
     Rule,
     When,
@@ -143,3 +146,24 @@ def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identit
     segmented = Case((When(protocol_ids=frozenset({(1, 3)})),), {"caps": H617A.caps, "status": one_zone[1]})
     broken = replace(model, status=one_zone[1], rules=(replace(model.rules[0], cases=(segmented,)),))
     assert any("status.reads" in error for error in check(broken))
+
+
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [
+        pytest.param(
+            lambda connect, polled: ((ConnectRead(Read.FIRMWARE, optional=True), *connect[1:]), polled),
+            "firmware, then hardware",
+            id="optional-firmware",
+        ),
+        pytest.param(
+            lambda connect, polled: (connect, (*polled, PolledRead(Read.FIRMWARE, Clock.EVERY_POLL))),
+            "only when a connection opens",
+            id="polled-firmware",
+        ),
+    ],
+)
+def test_identity_is_read_required_and_first_on_every_connection(change, error: str) -> None:
+    connect, polled = change(H617A.status.connect, H617A.status.polled)
+    model = replace(H617A, status=replace(H617A.status, connect=connect, polled=polled))
+    assert any(error in found for found in check(model))

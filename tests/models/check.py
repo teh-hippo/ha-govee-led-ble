@@ -189,9 +189,14 @@ def _identity(model: Model) -> list[str]:
     }
     if len(fixed) != 1:
         errors.append("rules must not change identity reads or retained palette")
-    if [step.read for step in model.status.connect[: len(VERSION_READS)]] != [step.read for step in VERSION_READS]:
-        errors.append("a connection reads firmware, then hardware, before anything else")
-    readable = {IdentityValue(read.value) for read in model.status.reads & set(IDENTITY_READS)}
+    if model.status.connect[: len(VERSION_READS)] != VERSION_READS:
+        errors.append("a connection reads firmware, then hardware, before anything else, both required")
+    errors += [
+        f"the {step.read.replace('_', ' ')} is read only when a connection opens, never polled"
+        for step in model.status.polled
+        if step.read in IDENTITY_READS
+    ]
+    readable = {IdentityValue(step.read.value) for step in model.status.connect if step.read in IDENTITY_READS}
     readable.add(IdentityValue.PROTOCOL_ID)
     used = frozenset().union(*(rule.uses() for rule in model.rules))
     errors += [
