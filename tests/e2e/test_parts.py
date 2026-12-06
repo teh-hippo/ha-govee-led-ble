@@ -19,6 +19,7 @@ from tests.lamps import PARTS
 from tests.models.check import parts
 
 NAME = "ihoment_HPART_EEFF"
+_ADDR = ADDRESS.replace(":", "").lower()
 RED = (255, 0, 0)
 SEGMENT_COLOUR = bytes([0x33, 0x05])  # a command, then the multi opcode that carries colour
 MAIN, PANEL, RING = "light.govee_hpart", "light.govee_hpart_panel", "light.govee_hpart_ring"
@@ -188,3 +189,47 @@ async def test_the_gradual_register_is_a_switch_without_a_camera(hass, setup_ent
 
     assert lamp.camera[Domain.gradual] == 1
     assert hass.states.get(switch).state == STATE_ON
+
+
+@LAMP
+async def test_a_part_switch_shows_the_part_this_lamp_numbers_so(hass, setup_entry, lamp) -> None:
+    """Another identity numbers the parts the other way round; the switch follows this lamp's numbering."""
+    panel, ring = PARTS.parts
+    swapped = (replace(panel, enable=ring.enable), replace(ring, enable=panel.enable))
+    numbered = Rule(
+        "test: parts numbered as declared from firmware 1.00.00",
+        cases=(Case((When("1.00.00"),), {"parts": PARTS.parts}),),
+        otherwise={"parts": swapped},
+    )
+    with patch.dict(MODELS, {PARTS.sku: replace(PARTS, rules=(numbered,))}):
+        lamp.power = True
+        await _setup(setup_entry)
+        switch = er.async_get(hass).async_get_entity_id("switch", DOMAIN, f"{_ADDR}_ring_enabled")
+
+        await hass.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)
+
+        assert lamp.parts == [True, False]
+        assert hass.states.get(switch).state == STATE_OFF
+
+
+@LAMP
+async def test_a_part_switch_survives_setting_up_again(hass, setup_entry, lamp) -> None:
+    middle = replace(PARTS, parts=(replace(PARTS.parts[0], key="middle"), PARTS.parts[1]))
+    with patch.dict(MODELS, {PARTS.sku: middle}):
+        entry = await setup_entry(title="Govee HPART", data={"model": PARTS.sku})
+        registry = er.async_get(hass)
+        switch = registry.async_get_entity_id("switch", DOMAIN, f"{_ADDR}_middle_enabled")
+        assert switch is not None
+        registry.async_update_entity(switch, name="Shelf")  # the user's own name
+        removed: list[str] = []
+        hass.bus.async_listen(
+            er.EVENT_ENTITY_REGISTRY_UPDATED,
+            lambda event: removed.append(event.data["entity_id"]) if event.data["action"] == "remove" else None,
+        )
+
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+
+        row = registry.async_get(switch)
+        assert row is not None and row.name == "Shelf"
+        assert switch not in removed  # never removed and created again

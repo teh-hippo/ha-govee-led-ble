@@ -29,7 +29,7 @@ from .coordinator import GoveeCoordinator
 from .effect_names import every_category
 from .models.catalogue import catalogue, studio
 from .models.registry import MODELS, model_from_ble_name, resolve_model
-from .models.vocab import Model, Switch, outcomes
+from .models.vocab import Model, Switch, every_part, outcomes
 from .protocol.frame import schema_root
 from .services import async_register_services, async_register_studio_services
 from .studio import async_setup_studio, entry_removed, get_studio
@@ -233,7 +233,10 @@ def _cleanup_legacy_entities(hass: HomeAssistant, entry: ConfigEntry, model: Mod
     camera = any(resolved.camera_controls for resolved in outcomes(model))
     shown = frozenset().union(*(resolved.switches for resolved in outcomes(model)))
     switches = tuple(f"_{switch.value}" for switch in Switch if switch not in shown)
-    retired = (*_LEGACY_SUFFIXES, *switches, *(() if camera else _CAMERA_SUFFIXES))
+    live = {f"_{key}_enabled" for key in every_part(model)}  # a part's switch, whose old name it keeps
+    retired = tuple(
+        suffix for suffix in (*_LEGACY_SUFFIXES, *switches, *(() if camera else _CAMERA_SUFFIXES)) if suffix not in live
+    )
     registry = er.async_get(hass)
     for row in er.async_entries_for_config_entry(registry, entry.entry_id):
         if row.unique_id.endswith(retired):

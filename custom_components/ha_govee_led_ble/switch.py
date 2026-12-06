@@ -22,10 +22,12 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     shown = frozenset().union(*(model.switches for model in outcomes(coordinator.model)))  # every identity's entities
+    # Every identity's parts, each as this lamp numbers it where it has it.
+    every = every_part(coordinator.model) | {part.key: part for part in coordinator.resolved.parts}
     async_add_entities(
         [
             *(GoveeSwitch(coordinator, switch) for switch in Switch if switch in shown),
-            *(GoveePartSwitch(coordinator, part) for part in every_part(coordinator.model).values()),
+            *(GoveePartSwitch(coordinator, part) for part in every.values()),
         ]
     )
 
@@ -67,7 +69,7 @@ class GoveePartSwitch(GoveeEntity, SwitchEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self._part.key in {part.key for part in self.coordinator.resolved.parts}
+        return super().available and self._part in self.coordinator.resolved.parts
 
     @property
     def is_on(self) -> bool | None:

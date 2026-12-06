@@ -43,6 +43,8 @@ def _colour_modes(caps: frozenset[Cap]) -> set[ColorMode]:
     """Each colour mode the light takes; one that dims without colour is a dimmer, else on and off."""
     modes = {mode for cap, mode in _COLOUR_MODES.items() if cap in caps}
     return modes or {ColorMode.BRIGHTNESS if caps & _DIMMING else ColorMode.ONOFF}
+
+
 # What a part must take for each turn-on field; checked before anything is sent.
 _PART_TAKES = {
     ATTR_RGB_COLOR: {Cap.RGB},
