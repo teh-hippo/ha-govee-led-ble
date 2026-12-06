@@ -350,9 +350,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if name.strip().casefold() == EFFECT_OFF:
             return None
         try:
-            entry = resolve(self.coordinator.effect_entries(), name) or resolve(
-                self.coordinator.effect_entries(ceiling=True), name
-            )
+            entry = resolve(self.coordinator.effect_entries(), name)
         except ValueError:
             entry = None
         if entry is None:

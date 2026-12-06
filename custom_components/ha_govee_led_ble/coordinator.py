@@ -58,7 +58,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self._all_saved = options.get(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS) is True
         self._saved: tuple[int, tuple[tuple[str, str, str], ...]] = (-1, ())  # library generation, listed items
         # Keyed by whether every identity's names are wanted, and the saved list.
-        self._entries: dict[tuple[bool, tuple[tuple[str, str, str], ...]], tuple[Entry, ...]] = {}
+        self._entries: dict[tuple[tuple[str, str, str], ...], tuple[Entry, ...]] = {}
         self._present = True
         entry.async_on_unload(
             bluetooth.async_register_callback(
@@ -135,16 +135,13 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
     def available(self) -> bool:
         return self.device.link.connected or self._present
 
-    def effect_entries(self, *, ceiling: bool = False) -> tuple[Entry, ...]:
-        """Effect names for this lamp's identity, or every name some identity of the model allows."""
+    def effect_entries(self) -> tuple[Entry, ...]:
+        """Effect names for this lamp's identity."""
         saved = self._saved_effects()
-        key = (ceiling, saved)
-        if (cached := self._entries.get(key)) is None:
+        if (cached := self._entries.get(saved)) is None:
             # Built once per saved list: every state write reads this list, and identity is fixed while loaded.
-            models = outcomes(self.model) if ceiling else [self.resolved]
             native = native_categories(self.resolved, self._options)
-            found = (entries(model, native, prefix=self._prefix, saved=saved) for model in models)
-            cached = self._entries[key] = tuple(dict.fromkeys(entry for listed in found for entry in listed))
+            cached = self._entries[saved] = entries(self.resolved, native, prefix=self._prefix, saved=saved)
         return cached
 
     def _saved_effects(self) -> tuple[tuple[str, str, str], ...]:

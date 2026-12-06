@@ -109,6 +109,18 @@ async def test_scenes_follow_the_firmware(hass, setup_entry, lamp: Lamp, listed:
     assert "unconfirmed_state_fields" not in state.attributes
 
 
+@_lamps(NO_UPLOADS)
+async def test_an_effect_this_lamp_does_not_take_is_refused_before_anything_is_sent(hass, setup_entry, lamp) -> None:
+    await _setup(setup_entry, effect_categories=["scenes"])
+    before = len(lamp.written)
+
+    with pytest.raises(ServiceValidationError):
+        await _turn_on(hass, effect="Dracarys")  # another identity of the model plays it
+
+    assert not lamp.power
+    assert not [data for data in lamp.written[before:] if data[0] == COMMAND_PREFIX]
+
+
 @_lamps(EARLY, EARLY_UPLOADS)
 async def test_the_early_language_drives_the_light(hass, setup_entry, lamp: Lamp) -> None:
     lamp.power = True
