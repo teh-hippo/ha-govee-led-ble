@@ -315,8 +315,28 @@ class Music:
 type ProtocolId = tuple[int, int]  # protocol type, protocol code; always compared whole
 
 
+class IdentityValue(StrEnum):
+    """What a rule can depend on: the lamp's versions, read from it, and its advertised protocol ID."""
+
+    FIRMWARE = "firmware"
+    HARDWARE = "hardware"
+    WIFI_FIRMWARE = "wifi_firmware"
+    WIFI_HARDWARE = "wifi_hardware"
+    PROTOCOL_ID = "protocol_id"
+
+    @property
+    def described(self) -> str:
+        if self is IdentityValue.PROTOCOL_ID:
+            return "protocol ID"
+        return f"{self.replace('wifi_', 'Wi-Fi ').replace('_', ' ')} version"
+
+
 class IdentityUnknownError(ValueError):
     """A rule needs an identity value the lamp has not reported yet."""
+
+    def __init__(self, value: IdentityValue) -> None:
+        super().__init__(f"{value.described} unknown")
+        self.value = value
 
 
 @dataclass(frozen=True)
@@ -347,14 +367,20 @@ class When:
 
     def _bounds(
         self, seen: Seen
-    ) -> tuple[tuple[str, Version | None, str | None, str | None, frozenset[str] | None], ...]:
+    ) -> tuple[tuple[IdentityValue, Version | None, str | None, str | None, frozenset[str] | None], ...]:
         """Each version with its lower bound, upper bound and allowed values."""
+        value = IdentityValue
         return (
-            ("firmware", seen.firmware, self.firmware_at_least, None, self.firmware_one_of),
-            ("hardware", seen.hardware, self.hardware_at_least, self.hardware_below, self.hardware_one_of),
-            ("Wi-Fi firmware", seen.wifi_firmware, self.wifi_firmware_at_least, None, None),
-            ("Wi-Fi hardware", seen.wifi_hardware, self.wifi_hardware_at_least, None, self.wifi_hardware_one_of),
+            (value.FIRMWARE, seen.firmware, self.firmware_at_least, None, self.firmware_one_of),
+            (value.HARDWARE, seen.hardware, self.hardware_at_least, self.hardware_below, self.hardware_one_of),
+            (value.WIFI_FIRMWARE, seen.wifi_firmware, self.wifi_firmware_at_least, None, None),
+            (value.WIFI_HARDWARE, seen.wifi_hardware, self.wifi_hardware_at_least, None, self.wifi_hardware_one_of),
         )
+
+    def uses(self) -> frozenset[IdentityValue]:
+        unseen = Seen(None, None, None, advertised=False)
+        versions = {name for name, _value, *bounds in self._bounds(unseen) if bounds != [None, None, None]}
+        return frozenset(versions | ({IdentityValue.PROTOCOL_ID} if self.protocol_ids is not None else set()))
 
     def __post_init__(self) -> None:
         unseen = Seen(None, None, None, advertised=False)
@@ -366,14 +392,14 @@ class When:
     def holds(self, seen: Seen) -> bool:
         if self.protocol_ids is not None:
             if not seen.advertised:
-                raise IdentityUnknownError("protocol ID unknown")
+                raise IdentityUnknownError(IdentityValue.PROTOCOL_ID)
             if seen.protocol_id not in self.protocol_ids:
                 return False
         for name, value, least, below, one_of in self._bounds(seen):
             if least is None and below is None and one_of is None:
                 continue
             if value is None:
-                raise IdentityUnknownError(f"{name} version unknown")
+                raise IdentityUnknownError(name)
             if least is not None and value < parse(least):  # type: ignore[operator]
                 return False
             if below is not None and value >= parse(below):  # type: ignore[operator]
@@ -397,6 +423,23 @@ class Rule:
     cases: tuple[Case, ...]
     otherwise: Mapping[str, Any]
 
+    def uses(self) -> frozenset[IdentityValue]:
+        return frozenset().union(*(when.uses() for case in self.cases for when in case.when))
+
+    def outcome(self, seen: Seen) -> Mapping[str, Any]:
+        """The settings for this identity; IdentityUnknownError while a case before the one that holds is undecided."""
+        for case in self.cases:
+            unknown: IdentityUnknownError | None = None
+            for when in case.when:
+                try:
+                    if when.holds(seen):
+                        return case.then
+                except IdentityUnknownError as error:
+                    unknown = unknown or error
+            if unknown is not None:
+                raise unknown
+        return self.otherwise
+
 
 @dataclass(frozen=True)
 class Model:
@@ -410,6 +453,9 @@ class Model:
     rules: tuple[Rule, ...] = ()
     confirm: Mapping[Cap, Evidence] = STANDARD_CONFIRM
     parts: tuple[Part, ...] = ()  # physically separate lights, each its own entity; none: the main light only
+    # The identity values setup waits for; None: every value a rule uses. A value only some actions need may be
+    # left out: until the lamp reports it, those actions are refused and the rest of the device works.
+    setup_needs: frozenset[IdentityValue] | None = None
     scenes: Scenes | None = None
     music: Music | None = None
     video: Video | None = None
@@ -464,7 +510,21 @@ class Model:
         return self.folder
 
 
-def apply_rules(
+@dataclass(frozen=True)
+class Resolution:
+    """A model as far as the lamp's identity is known."""
+
+    known: Model  # every decided rule applied; an undecided rule leaves its settings as the model declares them
+    pending: tuple[tuple[Rule, IdentityValue], ...]  # each undecided rule, with the value it waits for
+
+    @property
+    def candidates(self) -> list[Model]:
+        """The model under each outcome the undecided rules may still have."""
+        choices = [(*(case.then for case in rule.cases), rule.otherwise) for rule, _waiting in self.pending]
+        return [replace(self.known, **{k: v for then in combo for k, v in then.items()}) for combo in product(*choices)]
+
+
+def resolve(
     model: Model,
     firmware: str | None,
     hardware: str | None,
@@ -473,8 +533,8 @@ def apply_rules(
     advertised: bool = True,
     wifi_firmware: str | None = None,
     wifi_hardware: str | None = None,
-) -> Model:
-    """The model with each rule's outcome for this identity; ValueError when a value a rule needs is unknown.
+) -> Resolution:
+    """Each rule's outcome for this identity, where what it needs is known.
 
     An unlisted protocol ID is our miss: the lamp is treated like the model's newest listed one and marked experimental.
     """
@@ -482,15 +542,20 @@ def apply_rules(
     protocol = max(model.protocol_ids) if unlisted else protocol_id
     seen = Seen(parse(firmware), parse(hardware), protocol, advertised, parse(wifi_firmware), parse(wifi_hardware))
     settings: dict[str, Any] = {"experimental": True} if unlisted else {}
+    pending: list[tuple[Rule, IdentityValue]] = []
     for rule in model.rules:
-        case = next((case for case in rule.cases if any(when.holds(seen) for when in case.when)), None)
-        settings.update(rule.otherwise if case is None else case.then)
-    return replace(model, **settings)
+        try:
+            settings.update(rule.outcome(seen))
+        except IdentityUnknownError as error:
+            pending.append((rule, error.value))
+    return Resolution(replace(model, **settings), tuple(pending))
 
 
-def uses_protocol_id(model: Model) -> bool:
-    """Whether a rule needs the protocol ID, so the device waits for an advertisement."""
-    return any(when.protocol_ids is not None for rule in model.rules for case in rule.cases for when in case.when)
+def setup_needs(model: Model) -> frozenset[IdentityValue]:
+    """The identity values setup waits for."""
+    if model.setup_needs is not None:
+        return model.setup_needs
+    return frozenset().union(*(rule.uses() for rule in model.rules))
 
 
 def outcomes(model: Model) -> list[Model]:

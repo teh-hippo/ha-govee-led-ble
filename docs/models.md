@@ -69,8 +69,10 @@ The schema owns the layout and writes the bytes. A field the schema lacks is a s
 
 ## Rules of the form
 
-- A setting a rule gives stays at its default on the model and comes from one rule only. Rules may not change status
-  reads, retained palette or pacing.
+- A setting a rule gives stays at its default on the model and comes from one rule only. Rules may change status
+  reads, but not identity reads, retained palette or pacing.
+- Setup waits for every value a rule uses unless `setup_needs` names fewer: leave out a value only some actions need
+  (scenes, say), so the rest of the lamp works while it is unknown.
 - A rule mentions only what matters to it. Its `otherwise` is a real outcome, never a catch-all for unknown lamps.
 - Names say what a thing is ("scene format 1", "full scene layer options"), never a version label or a model.
 - Name meaningful literals (`_SEGMENTS = 15`); tables of wire values are data. Comments only for a why the data cannot

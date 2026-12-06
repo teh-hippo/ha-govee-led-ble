@@ -18,10 +18,10 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import apply_rules
 from custom_components.ha_govee_led_ble.studio import get_studio
 from custom_components.ha_govee_led_ble.studio.contracts import LEGACY_CATALOGUE_SKU
 from tests.fake_lamp import ADDRESS, SEGMENTS
+from tests.rules import apply_rules
 
 FIXTURES = Path(__file__).parent / "fixtures"
 STORES = json.loads((FIXTURES / "studio_stores.json").read_text(encoding="utf-8"))

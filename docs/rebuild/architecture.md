@@ -140,6 +140,13 @@ on another). So one model can confirm static colour from its protocol ID alone w
 model declares which values it reads and where from (advertisement, protocol ID query, Bluetooth name, version pair,
 handshake, configured value); readiness waits only for those, never for a value the model's lamps cannot deliver.
 
+How it works (built 2026-12-06): `Model.setup_needs` names the values setup waits for (by default every value a rule
+uses). Each rule is decided as soon as what it needs is known; an undecided rule leaves its settings as declared.
+Before an action is sent, it is built under every outcome the undecided rules may still have: if every outcome
+builds the same frames, it is sent; if not, it is refused, naming the value it waits for (`identity_not_ready`), and
+everything else keeps working. When the value arrives, the entry reloads like any identity change. Rules may vary
+status reads; identity reads and the retained palette stay fixed, since they are used before any rule applies.
+
 Diagnostics and the setup retry message name the missing value and its source. The protocol
 ID is checked again on every connection. An advertisement without a protocol ID (no manufacturer data, broadcast
 version 0, or no magic) never replaces one already seen; a lamp that has never advertised one gets each rule's

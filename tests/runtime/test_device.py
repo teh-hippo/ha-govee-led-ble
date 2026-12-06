@@ -6,16 +6,17 @@ from dataclasses import replace
 import pytest
 from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 
+from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Pacing
-from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
-from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import MISSES_BEFORE_DROP
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
     Colour,
     Power,
+    Scene,
     SegmentColourTemp,
 )
 from tests.fake_lamp import ADDRESS, SEGMENTS, Domain, Lamp
@@ -52,15 +53,19 @@ async def test_identity_and_baseline_survive_a_lost_link(hass, device, lamp) -> 
     assert lamp.written[before][:2] == b"\x33\x01"  # no identity reads ahead of the command
 
 
-async def test_nothing_is_sent_without_identity(device, lamp) -> None:
+async def test_only_what_waits_for_identity_is_refused(device, lamp) -> None:
     lamp.drop = {Domain.hardware: 99}  # hardware never answers
     with pytest.raises(TimeoutError, match="hardware"):
         await device.refresh()
     before = len(lamp.written)
+    layered = next(key for key, scene in scenes("h617a").items() if scene.scene_format == 1)
 
     with pytest.raises(ValueError, match="hardware version unknown"):
-        await device.submit(Power(True))
-    assert not any(data[:2] == bytes([COMMAND_PREFIX, Cmd.CommandOp.power]) for data in lamp.written[before:])
+        await device.submit(Scene(layered))  # the scene format waits for the hardware version
+    assert not lamp.written[before:]
+
+    await device.submit(Power(True))  # the same frames whatever the hardware version: it goes out
+    assert lamp.power
 
 
 @pytest.mark.parametrize(

@@ -10,14 +10,15 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     Cap,
     Case,
+    IdentityValue,
     Model,
     Read,
     Rule,
     Scenes,
     When,
-    apply_rules,
 )
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
+from tests.rules import apply_rules
 
 LISTED, UNLISTED = (10, 1), (11, 1)
 ON_LISTED, OTHERWISE = (Scenes("h617a", frozenset({n})) for n in (1, 0))
@@ -53,12 +54,20 @@ def test_a_rule_on_the_protocol_id_waits_for_an_advertisement() -> None:
     identity = _identified()
 
     assert identity.missing == ["protocol ID (from its advertisement)"]
-    with pytest.raises(ValueError, match="protocol ID unknown"):
-        _ = identity.resolved
+    assert [value for _rule, value in identity.resolution.pending] == [IdentityValue.PROTOCOL_ID]
 
 
 def test_a_model_without_such_a_rule_does_not_wait() -> None:
     assert _identified(MODEL).missing == []
+
+
+def test_setup_waits_only_for_what_the_model_says_it_needs() -> None:
+    versions = frozenset({IdentityValue.FIRMWARE, IdentityValue.HARDWARE})
+    identity = _identified(replace(BY_PROTOCOL, setup_needs=versions))
+
+    assert identity.missing == []
+    assert identity.current.scenes == BY_PROTOCOL.scenes  # the undecided rule leaves its setting as declared
+    assert [model.scenes for model in identity.resolution.candidates] == [ON_LISTED, OTHERWISE]
 
 
 @pytest.mark.parametrize(
@@ -74,7 +83,7 @@ def test_rules_follow_the_advertised_protocol_id(advertised, scenes, experimenta
     identity.advertisement(_advertising(*advertised))
 
     assert identity.missing == []
-    assert (identity.resolved.scenes, identity.resolved.experimental) == (scenes, experimental)
+    assert (identity.current.scenes, identity.current.experimental) == (scenes, experimental)
 
 
 def test_two_protocol_ids_at_once_refuse() -> None:
@@ -82,7 +91,7 @@ def test_two_protocol_ids_at_once_refuse() -> None:
     identity.advertisement(_advertising(LISTED, UNLISTED))
 
     with pytest.raises(ProtocolConflictError, match="10/1 and 11/1 at once"):
-        _ = identity.resolved
+        _ = identity.current
 
 
 def test_rules_need_firmware_and_hardware() -> None:
@@ -97,7 +106,7 @@ def test_an_advertisement_without_manufacturer_data_is_an_older_lamp() -> None:
     identity.advertisement({})
 
     assert identity.missing == []
-    assert identity.resolved.scenes == OTHERWISE
+    assert identity.current.scenes == OTHERWISE
 
 
 def test_a_known_protocol_id_is_not_forgotten() -> None:
@@ -105,7 +114,7 @@ def test_a_known_protocol_id_is_not_forgotten() -> None:
     identity.advertisement(_advertising(LISTED))
     identity.advertisement(OLDER_LAMP)
 
-    assert identity.resolved.scenes == ON_LISTED
+    assert identity.current.scenes == ON_LISTED
 
 
 def test_a_conflict_is_never_mistaken_for_unknown_identity() -> None:

@@ -79,7 +79,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     def __init__(self, coordinator: GoveeCoordinator) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = self.addr
-        model = coordinator.resolved  # entities are created once setup has the whole identity
+        model = coordinator.resolved  # entities are created once setup has the identity values it needs
         self._segments = range(1, model.commands.segments + 1)
         self._kelvin = model.commands.kelvin
         self._attr_min_color_temp_kelvin = self._kelvin.low
@@ -347,7 +347,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     async def _read_mode(self, *also: Read) -> None:
         """A static write leaves any effect; read the mode (and what else it may change) when it is readable."""
-        reads = self.coordinator.model.status.reads
+        reads = self.coordinator.resolved.status.reads
         wanted = [*also, *([Read.COLOUR_MODE] if self._effect_active else [])]
         await self._submit(*(intents.Query(read) for read in wanted if read in reads))
 

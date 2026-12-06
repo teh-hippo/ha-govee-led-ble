@@ -29,7 +29,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Model,
     Read,
     VideoSetting,
-    apply_rules,
+    resolve,
 )
 from custom_components.ha_govee_led_ble.protocol.writers import video_settings
 from custom_components.ha_govee_led_ble.runtime.intents import (
@@ -55,6 +55,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
     steps,
 )
+from tests.rules import apply_rules
 
 BASELINE = json.loads((Path(__file__).parents[2] / "tools/rebuild_baseline/baseline.json").read_text())["full"]
 VIDEO_TEMPLATES = "effect.video."
@@ -189,7 +190,7 @@ def _inputs(sku: str, label: str) -> dict[str, Any]:
 
 
 def _missing_inputs(sku: str, label: str) -> list[str]:
-    taken = inspect.signature(apply_rules).parameters
+    taken = inspect.signature(resolve).parameters
     return sorted(key for key in _inputs(sku, label) if key not in taken)
 
 
@@ -413,7 +414,7 @@ def test_the_rebuild_takes_every_recorded_input() -> None:
         for label in BASELINE[sku]["revisions"]
         if _missing_inputs(sku, label)
     }
-    assert not missing, f"apply_rules lacks these inputs; add them, never drop them: {missing}"
+    assert not missing, f"resolve lacks these inputs; add them, never drop them: {missing}"
 
 
 def _byte_cases(sku: str, label: str) -> list[str]:

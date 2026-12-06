@@ -7,7 +7,17 @@ from typing import Any
 
 from custom_components.ha_govee_led_ble.const import FAMILY_CATEGORIES
 from custom_components.ha_govee_led_ble.models.catalogue import scenes, studio
-from custom_components.ha_govee_led_ble.models.vocab import ACK, Cap, Model, Read, VideoSetting, outcomes
+from custom_components.ha_govee_led_ble.models.vocab import (
+    ACK,
+    IDENTITY_READS,
+    Cap,
+    IdentityValue,
+    Model,
+    Read,
+    VideoSetting,
+    outcomes,
+    setup_needs,
+)
 from custom_components.ha_govee_led_ble.protocol.frame import schema_root
 
 _SEGMENT_CAPS = {Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP}
@@ -133,11 +143,7 @@ def _settings(model: Model) -> list[str]:
         if len({m.slug for m in modes}) != len(modes) or len({m.code for m in modes}) != len(modes):
             errors.append("music mode slugs and codes must be unique")
 
-    # The reads that make a device ready, and the restored state's shape, are decided before identity. Capabilities
-    # may vary: entities are created once setup has the whole identity.
-    fixed = {(m.status.reads, m.status.retained_palette) for m in outcomes(model)}
-    if len(fixed) != 1:
-        errors.append("rules must not change status reads or retained palette")
+    errors += _identity(model)
     if not model.studio_categories <= {"effects", "multi_layered", "advanced"}:
         errors.append("unknown Effect Studio category")
     facts = studio(model.folder)
@@ -168,4 +174,20 @@ def parts(model: Model) -> list[str]:
             errors.append(f"part {what} must be unique")
     lamp = set(range(1, model.commands.segments + 1))
     errors += [f"part {p.key} must be made of the lamp's segments" for p in model.parts if not set(p.segments) <= lamp]
+    return errors
+
+
+def _identity(model: Model) -> list[str]:
+    errors: list[str] = []
+    # Identity is read, and the restored state shaped, before any rule applies. Other reads and capabilities may vary.
+    fixed = {(m.status.reads & set(IDENTITY_READS), m.status.retained_palette) for m in outcomes(model)}
+    if len(fixed) != 1:
+        errors.append("rules must not change identity reads or retained palette")
+    readable = {IdentityValue(read.value) for read in model.status.reads & set(IDENTITY_READS)}
+    readable.add(IdentityValue.PROTOCOL_ID)
+    used = frozenset().union(*(rule.uses() for rule in model.rules))
+    errors += [
+        f"a rule or setup needs the {value.described}, which status.reads never reads"
+        for value in sorted((used | setup_needs(model)) - readable)
+    ]
     return errors

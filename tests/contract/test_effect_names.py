@@ -13,7 +13,8 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effect_names import entries, native_categories, normalise, resolve
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Model, apply_rules
+from custom_components.ha_govee_led_ble.models.vocab import Model
+from tests.rules import apply_rules
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OPTIONS = {

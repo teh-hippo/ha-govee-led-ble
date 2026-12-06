@@ -4,13 +4,13 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models.h618a import MODEL
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
-from custom_components.ha_govee_led_ble.models.vocab import apply_rules
 from custom_components.ha_govee_led_ble.protocol.transport import A1_PREFIX, A1_UPLOAD, COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
 from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
 from custom_components.ha_govee_led_ble.runtime.intents import PaletteDiy, frames
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import frame
+from tests.rules import apply_rules
 
 RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
 PAGE = [(10, RED), (20, GREEN), (30, BLUE), (40, WHITE)]

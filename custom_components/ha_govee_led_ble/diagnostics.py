@@ -25,9 +25,14 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
         return async_redact_data({"entry": summary, "coordinator": None}, REDACT_KEYS)
     device = coordinator.device
     try:
-        resolved = device.identity.resolved
-        rules = {key: repr(getattr(resolved, key)) for rule in coordinator.model.rules for key in rule.otherwise}
-    except ValueError as err:  # identity still unknown, or two protocol IDs at once
+        resolution = device.identity.resolution
+        waiting = {key: value for rule, value in resolution.pending for key in rule.otherwise}
+        rules = {
+            key: f"waiting for its {waiting[key].described}" if key in waiting else repr(getattr(resolution.known, key))
+            for rule in coordinator.model.rules
+            for key in rule.otherwise
+        }
+    except ValueError as err:  # two protocol IDs at once
         rules = {"unresolved": str(err)}
     fields = {
         str(key): {

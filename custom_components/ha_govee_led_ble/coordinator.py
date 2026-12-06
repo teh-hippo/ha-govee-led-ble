@@ -28,7 +28,7 @@ _RELEASE_POLL = timedelta(seconds=30)  # release mode connects for each poll, so
 
 def _poll(model: Model, hold: bool) -> timedelta | None:
     """A lamp reports few outside changes itself, so the poll is how HA sees them; a held poll keeps the link busy."""
-    if not model.status.reads:
+    if not any(outcome.status.reads for outcome in outcomes(model)):
         return None
     return timedelta(seconds=model.pacing.hold_poll) if hold else _RELEASE_POLL
 
@@ -72,7 +72,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         entry.async_on_unload(bluetooth.async_track_unavailable(hass, self._gone, self.address, connectable=True))
 
     async def _async_update_data(self) -> None:
-        """Read the device: at setup, on each poll and on explicit refresh. Setup waits for the whole identity."""
+        """Read the device: at setup, on each poll and on explicit refresh. Setup waits for the identity values the
+        model says it needs; an action whose rules wait for another value is refused until the lamp reports it."""
         if not self.device.link.connected and not bluetooth.async_address_present(self.hass, self.address):
             raise UpdateFailed(f"{self.model.sku} is not in range of any Bluetooth adapter or proxy")
         try:
@@ -85,7 +86,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         if missing := identity.missing:
             raise UpdateFailed(f"{self.model.sku} has not reported its {' and '.join(missing)}")
         try:
-            resolved, protocol_id = identity.resolved, identity.protocol_id
+            resolved, protocol_id = identity.current, identity.protocol_id
         except ProtocolConflictError as err:
             raise UpdateFailed(f"{self.model.sku}: {err}") from err
         if self._protocol_id is None:
@@ -93,8 +94,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         if self._resolved is None:
             self._resolved = resolved
         elif (resolved, protocol_id) != (self._resolved, self._protocol_id) and self.config_entry is not None:
-            # A firmware update changed what the lamp supports or reports: set it up again, as HA does for new
-            # capabilities, so everything built at setup (entities, repairs) follows.
+            # A firmware update, or a value setup did not wait for, changed what the lamp supports or reports: set it
+            # up again, as HA does for new capabilities, so everything built at setup (entities, repairs) follows.
             _LOGGER.info(
                 "%s: identity changed to %s / %s, protocol ID %s; reloading",
                 self.address,
@@ -106,7 +107,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
 
     @property
     def resolved(self) -> Model:
-        """The model for this lamp's identity, fixed at setup; a change of identity reloads the entry."""
+        """The model as far as this lamp's identity was known at setup; a change of identity reloads the entry."""
         if self._resolved is None:
             raise RuntimeError("identity is read before the entry is set up")
         return self._resolved

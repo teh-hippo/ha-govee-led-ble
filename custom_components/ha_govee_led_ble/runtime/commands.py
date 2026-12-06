@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from bleak.exc import BleakError
 
 from ..models.catalogue import SceneType, scenes
-from ..models.vocab import ACK, IDENTITY_READS, Model, Read
+from ..models.vocab import ACK, IDENTITY_READS, IdentityUnknownError, Model, Read
 from . import intents, status
 from .identity import Identity
 from .intents import Intent, Query
@@ -183,16 +183,37 @@ class Commands:
     async def _execute(
         self, intent: Intent, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
     ) -> None:
-        m = self.identity.resolved
-        steps = [(step, intents.frames(m, step)) for step in intents.steps(intent)]  # refuse before sending any
+        m, steps = self._build(intent)  # refuse before sending any
         for step, frames in steps:
             keys = self._fields(step).keys()
-            await self._execute_step(step, frames, {k: generations[k] for k in keys}, {k: values[k] for k in keys})
+            await self._execute_step(m, step, frames, {k: generations[k] for k in keys}, {k: values[k] for k in keys})
+
+    def _build(self, intent: Intent) -> tuple[Model, list[tuple[Intent, list[bytes]]]]:
+        """The intent's frames, when they are the same whatever the rules still waiting for identity decide.
+        Otherwise the intent waits for that value (IdentityUnknownError); the rest of the device keeps working."""
+        resolution = self.identity.resolution
+        steps = intents.steps(intent)
+        built: dict[tuple[tuple[bytes, ...], ...] | str, Model] = {}
+        for model in resolution.candidates:
+            try:
+                built.setdefault(tuple(tuple(intents.frames(model, step)) for step in steps), model)
+            except ValueError as error:
+                built.setdefault(str(error), model)
+        if len(built) > 1:
+            raise IdentityUnknownError(resolution.pending[0][1])
+        ((outcome, model),) = built.items()
+        if isinstance(outcome, str):
+            raise ValueError(outcome)
+        return model, [(step, list(frames)) for step, frames in zip(steps, outcome, strict=True)]
 
     async def _execute_step(
-        self, intent: Intent, frames: list[bytes], generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
+        self,
+        m: Model,
+        intent: Intent,
+        frames: list[bytes],
+        generations: dict[FieldKey, int],
+        values: Mapping[FieldKey, object],
     ) -> None:
-        m = self.identity.resolved
         events = await self._send(frames, m.pacing.reply)
         acks = [event for event in events if isinstance(event, Ack)]
         if any(not ack.ok for ack in acks):
@@ -281,7 +302,7 @@ class Commands:
 
     def _fields(self, intent: Intent) -> dict[FieldKey, object]:
         """The field values an intent requests, in the form replies report them."""
-        m = self.identity.resolved
+        m = self.identity.current
         cmd = m.commands
         every = range(1, cmd.segments + 1)
         match intent:

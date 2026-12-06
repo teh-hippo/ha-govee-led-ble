@@ -7,6 +7,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import GoveeCoordinator
+from .models.vocab import IdentityUnknownError
 from .runtime.commands import RejectedError
 from .runtime.intents import Intent
 from .runtime.status import FieldKey
@@ -49,6 +50,15 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
                 continue
             try:
                 await self.coordinator.submit(intent)
+            except IdentityUnknownError as err:
+                waiting = sorted(
+                    {value.described for _rule, value in self.coordinator.device.identity.resolution.pending}
+                )
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="identity_not_ready",
+                    translation_placeholders={"values": " and ".join(waiting) or err.value.described},
+                ) from err
             except ValueError as err:
                 raise ServiceValidationError(translation_domain=DOMAIN, translation_key=invalid) from err
             except (BleakError, TimeoutError, RejectedError) as err:
