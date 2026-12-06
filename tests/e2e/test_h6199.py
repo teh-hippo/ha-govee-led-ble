@@ -473,8 +473,11 @@ async def test_studio_offers_this_lamp_only_the_uploads_it_takes(hass, setup_ent
 
     assert device["custom_effects"]["advanced"] == "unsupported"  # this firmware takes no layered uploads
     assert device["custom_effects"]["palette_diy"] == "supported"
+    assert device["catalogue"]["supports"]["advanced"] == "unsupported"  # the panel reads this one
     kinds = {flow["content_kind"] for flow in device["catalogue"]["workflows"]}
     assert "advanced" not in kinds and "palette_diy" in kinds
+    assert "scene_layered" not in kinds and "scene_palette" not in kinds  # this firmware takes no scene uploads
+    assert "scene_builtin" in kinds
 
 
 RHYTHM = {"kind": "music_profile", "model": MODEL.sku, "mode": "rhythm", "sensitivity": 99, "parameters": {}}

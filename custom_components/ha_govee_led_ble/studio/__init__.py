@@ -67,15 +67,41 @@ def _uploaded(kind: str) -> EffectKind | None:
     return _UPLOADED.get(kind) or _UPLOADED.get(kind.rpartition("_")[2])
 
 
+# Scene workflows that upload a scene's body, so need a lamp that takes scene uploads.
+_SCENE_UPLOADS = frozenset({"scene_palette", "scene_layered"})
+
+
 def _offered(data: Mapping[str, Any], model: Model) -> dict[str, Any]:
-    """Studio's model facts narrowed to the uploads this lamp's identity takes; authoring facts stay whole."""
+    """Studio's model facts narrowed to the uploads and scenes this lamp's identity takes; authoring facts stay
+    whole."""
     taken = model.effects.keys()
-    custom = {
-        kind: "unsupported" if (uploaded := _uploaded(kind)) is not None and uploaded not in taken else support
-        for kind, support in data["custom_effects"].items()
+    scenes = model.scenes is not None
+    scene_uploads = model.scenes is not None and model.scenes.selector_codes is None
+
+    def narrowed(flags: Mapping[str, str]) -> dict[str, str]:
+        return {
+            kind: "unsupported" if (uploaded := _uploaded(kind)) is not None and uploaded not in taken else support
+            for kind, support in flags.items()
+        }
+
+    def offered(kind: str) -> bool:
+        if kind in _SCENE_UPLOADS:
+            return scene_uploads
+        if kind == "scene_builtin":
+            return scenes
+        return _uploaded(kind) in (None, *taken)
+
+    catalogue = data["catalogue"]
+    return {
+        **data,
+        "custom_effects": narrowed(data["custom_effects"]),
+        "catalogue": {
+            **catalogue,
+            "supports": narrowed(catalogue["supports"]),
+            "apply": narrowed(catalogue["apply"]),
+            "workflows": [flow for flow in catalogue["workflows"] if offered(flow["content_kind"])],
+        },
     }
-    flows = [flow for flow in data["catalogue"]["workflows"] if _uploaded(flow["content_kind"]) in (None, *taken)]
-    return {**data, "custom_effects": custom, "catalogue": {**data["catalogue"], "workflows": flows}}
 
 
 def now() -> str:
