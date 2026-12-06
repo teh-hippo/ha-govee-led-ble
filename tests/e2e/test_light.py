@@ -1,5 +1,9 @@
 """A fake H617A driven through Home Assistant services: frames out, replies in, entity state."""
 
+from dataclasses import replace
+from unittest.mock import patch
+
+import pytest
 from homeassistant.components.bluetooth import BluetoothServiceInfo
 from homeassistant.components.light import ColorMode
 from homeassistant.config_entries import ConfigEntryState
@@ -15,6 +19,8 @@ from pytest_homeassistant.components.diagnostics import get_diagnostics_for_conf
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Cap
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
 from tests.fake_lamp import ADDRESS, NAME, SEGMENTS, Domain, frame
 
@@ -254,3 +260,22 @@ async def test_a_conflict_after_setup_leaves_the_loaded_light_working(hass, setu
 
     assert (await client.receive_json())["success"]  # the identity fixed at setup holds until the entry reloads
     assert hass.states.get("light.govee_h617a") is not None
+
+
+@pytest.mark.parametrize(
+    ("dropped", "modes"),
+    [
+        pytest.param({Cap.RGB, Cap.COLOUR_TEMP}, [ColorMode.BRIGHTNESS], id="dims-without-colour"),
+        pytest.param({Cap.COLOUR_TEMP}, [ColorMode.RGB], id="colour-without-kelvin"),
+        pytest.param({Cap.RGB, Cap.COLOUR_TEMP, Cap.BRIGHTNESS}, [ColorMode.ONOFF], id="on-off-only"),
+    ],
+)
+async def test_the_light_offers_each_colour_mode_the_lamp_takes(hass, setup_entry, lamp, dropped, modes) -> None:
+    segment_caps = {Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP}
+    model = replace(MODEL, caps=MODEL.caps - dropped - segment_caps)
+    with patch.dict(MODELS, {MODEL.sku: model}):
+        await setup_entry()
+
+    state = hass.states.get("light.govee_h617a")
+    assert state.attributes["supported_color_modes"] == modes
+    assert state.attributes["color_mode"] in (*modes, None)

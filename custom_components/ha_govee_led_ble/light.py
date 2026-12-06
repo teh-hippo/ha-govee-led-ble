@@ -35,7 +35,14 @@ from .studio.store import DEVICE_CACHE
 
 PARALLEL_UPDATES = 0
 _HA_BRIGHTNESS_MAX = 255  # HA's brightness scale
-_PART_COLOUR_MODES = {Cap.RGB: ColorMode.RGB, Cap.COLOUR_TEMP: ColorMode.COLOR_TEMP}
+_COLOUR_MODES = {Cap.RGB: ColorMode.RGB, Cap.COLOUR_TEMP: ColorMode.COLOR_TEMP}
+_DIMMING = frozenset({Cap.BRIGHTNESS, Cap.SEGMENT_BRIGHTNESS})
+
+
+def _colour_modes(caps: frozenset[Cap]) -> set[ColorMode]:
+    """Each colour mode the light takes; one that dims without colour is a dimmer, else on and off."""
+    modes = {mode for cap, mode in _COLOUR_MODES.items() if cap in caps}
+    return modes or {ColorMode.BRIGHTNESS if caps & _DIMMING else ColorMode.ONOFF}
 # What a part must take for each turn-on field; checked before anything is sent.
 _PART_TAKES = {
     ATTR_RGB_COLOR: {Cap.RGB},
@@ -91,10 +98,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         self._attr_min_color_temp_kelvin = self._kelvin.low
         self._attr_max_color_temp_kelvin = self._kelvin.high
         self._dims = Cap.BRIGHTNESS in model.caps
-        self._colours_supported = Cap.RGB in model.caps
-        self._attr_supported_color_modes = (
-            {ColorMode.RGB, ColorMode.COLOR_TEMP} if self._colours_supported else {ColorMode.ONOFF}
-        )
+        self._attr_supported_color_modes = _colour_modes(model.caps)
         self._kelvin_hint: int | None = None  # Kelvin intent whose rendering a uniform RGB readback shows
         self._scene_asked: str | None = None  # the scene last asked for, where its selector is shared
 
@@ -139,8 +143,9 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     @property
     def color_mode(self) -> ColorMode:
-        if not self._colours_supported:
-            return ColorMode.ONOFF
+        supported = self._attr_supported_color_modes or set()
+        if not supported & set(_COLOUR_MODES.values()):
+            return next(iter(supported))
         if self._effect_active:  # colour attributes are hidden while an effect runs
             return ColorMode.BRIGHTNESS if self.effect not in (None, EFFECT_OFF) else ColorMode.UNKNOWN
         colours = self._colours()
@@ -150,8 +155,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if colours.count(first) == len(colours) and (
             isinstance(first, int) or (self._kelvin_hint is not None and self._kelvin(self._kelvin_hint)[1] == first)
         ):
-            return ColorMode.COLOR_TEMP
-        return ColorMode.RGB
+            return ColorMode.COLOR_TEMP if ColorMode.COLOR_TEMP in supported else ColorMode.RGB
+        return ColorMode.RGB if ColorMode.RGB in supported else ColorMode.UNKNOWN
 
     @property
     def rgb_color(self) -> Rgb | None:
@@ -459,9 +464,7 @@ class GoveePartLight(GoveeEntity, LightEntity):
         self._kelvin = coordinator.resolved.commands.kelvin
         self._attr_min_color_temp_kelvin = self._kelvin.low
         self._attr_max_color_temp_kelvin = self._kelvin.high
-        modes = {mode for cap, mode in _PART_COLOUR_MODES.items() if cap in part.caps}
-        dims = bool(part.caps & {Cap.BRIGHTNESS, Cap.SEGMENT_BRIGHTNESS})
-        self._attr_supported_color_modes = modes or {ColorMode.BRIGHTNESS if dims else ColorMode.ONOFF}
+        self._attr_supported_color_modes = _colour_modes(part.caps)
 
     @property
     def available(self) -> bool:
@@ -503,7 +506,7 @@ class GoveePartLight(GoveeEntity, LightEntity):
     @property
     def color_mode(self) -> ColorMode:
         supported = self.supported_color_modes or set()
-        if not supported & set(_PART_COLOUR_MODES.values()):
+        if not supported & set(_COLOUR_MODES.values()):
             return next(iter(supported))
         colour = self._uniform("colour")
         if isinstance(colour, int) and ColorMode.COLOR_TEMP in supported:
