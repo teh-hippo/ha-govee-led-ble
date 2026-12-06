@@ -9,12 +9,13 @@ from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import IdentityValue, Pacing
-from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
-from custom_components.ha_govee_led_ble.runtime.commands import MISSES_BEFORE_DROP
+from custom_components.ha_govee_led_ble.protocol.transport import A3_PREFIX, COMMAND_PREFIX, QUERY_PREFIX
+from custom_components.ha_govee_led_ble.runtime.commands import MISSES_BEFORE_DROP, RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
     Colour,
+    PaletteDiy,
     Power,
     Scene,
     SegmentColourTemp,
@@ -172,6 +173,22 @@ async def test_a_held_poll_reads_the_segment_pages_when_their_clock_comes_round(
     await device.refresh()
     assert Domain.segments in {data[1] for data in lamp.written}
     await device.release()
+
+
+@pytest.mark.parametrize(
+    ("answer", "error"), [("refused", RejectedError), ("unanswered", TimeoutError)], ids=["refused", "unanswered"]
+)
+async def test_an_upload_the_lamp_does_not_accept_is_never_started(device, lamp, answer, error) -> None:
+    await device.refresh()
+    lamp.uploads = answer
+    before = len(lamp.written)
+
+    with pytest.raises(error):
+        await device.submit(PaletteDiy(((0, 0),), 50, ((255, 0, 0),), combined=False, code=1))
+
+    assert lamp.written[before][0] == A3_PREFIX
+    assert not [data for data in lamp.written[before:] if data[0] == COMMAND_PREFIX]  # the selector never went out
+    assert lamp.mode is None
 
 
 async def test_latest_request_wins(device, lamp) -> None:

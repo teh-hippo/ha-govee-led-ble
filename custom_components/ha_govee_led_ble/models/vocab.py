@@ -195,6 +195,8 @@ STANDARD_CONFIRM: Mapping[Cap | EffectKind, Evidence] = MappingProxyType(
         **dict.fromkeys(EffectKind, Read.COLOUR_MODE),
     }
 )
+# What a standard lamp acknowledges once an upload lands: a scene, a music body and every uploaded effect.
+STANDARD_UPLOAD_ACKS: frozenset[Cap | EffectKind] = frozenset({Cap.SCENE, Cap.MUSIC, *EffectKind})
 
 
 @dataclass(frozen=True)
@@ -532,6 +534,8 @@ class Model:
     status: StandardStatus
     rules: tuple[Rule, ...] = ()
     confirm: Mapping[Cap | EffectKind, Evidence] = STANDARD_CONFIRM
+    # Uploads the lamp acknowledges: a refused or unanswered one is never started, since the slot holds what it held.
+    upload_acks: frozenset[Cap | EffectKind] = STANDARD_UPLOAD_ACKS
     parts: tuple[Part, ...] = ()  # physically separate lights, each its own entity; none: the main light only
     # The identity values setup waits for; None: every value a rule uses. A value only some actions need may be
     # left out: until the lamp reports it, those actions are refused and the rest of the device works.

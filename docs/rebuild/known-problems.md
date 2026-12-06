@@ -52,6 +52,8 @@ Remove an entry when it is fixed; do not mark it done.
   disconnected by command, 1 when wanted but not connected, 2 while driven. A lamp takes one connection, so whoever
   connects first keeps the member: Home Assistant holding it leaves DreamView running without it, and the H6199
   takes it within seconds of release. Disconnecting one member returns it to Home Assistant while DreamView runs.
+- **An H6199 starts an upload without waiting for its acknowledgement.** Earlier code never waited on this model,
+  so a refused upload starts what the slot already held. Whether the lamp acknowledges every upload is untested.
 - **Camera controls are tested on one identity.** Every H6199 whose command language is known gets them, as the
   reference offers them; only firmware 1.10.04 on hardware 3.02.01 has been tried. Absent and incompatible camera
   states have never been seen. A deliberate deviation from master, which offered them on one qualified identity;

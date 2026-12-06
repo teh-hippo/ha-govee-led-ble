@@ -181,6 +181,7 @@ MODEL = Model(
     caps=_CAPS,
     commands=_COMMANDS,
     status=_STATUS,
+    upload_acks=frozenset(),  # starts an upload whatever its acknowledgement says, as the integration always has
     video=_VIDEO,
     rules=(
         Rule(

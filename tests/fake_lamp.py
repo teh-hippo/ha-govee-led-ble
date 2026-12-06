@@ -100,6 +100,7 @@ class Lamp:
         self.delay: dict[int, float] = {}  # query domain -> reply delay
         self.drop: dict[int, int] = {}  # query domain -> replies to drop
         self.ignore_writes = False  # acknowledge, update only the colour-mode echo
+        self.uploads: Literal["accepted", "refused", "unanswered"] = "accepted"  # how it answers a finished upload
         self.fail: dict[str, BaseException] = {}  # "notify" or "write" -> error
         self.camera: dict[int, int] = dict.fromkeys(_CAMERA_REGISTERS, 0) | {Domain.camera_status: HEALTHY}
         self.white_balance = AUTO_GAINS
@@ -125,12 +126,14 @@ class Lamp:
         if write.header == A3_PREFIX:
             if write.body.index == 0:
                 self._upload = write.body.body.subtype
-            elif write.body.index == A3_FINAL_INDEX:  # upload status sits one byte later for music bodies
-                client.notify(frame(A3_PREFIX, self._upload, *([0] if self._upload == Subtype.music_body else [])))
+            elif write.body.index == A3_FINAL_INDEX and self.uploads != "unanswered":
+                # Upload status sits one byte later for music bodies.
+                prefix = [0] if self._upload == Subtype.music_body else []
+                client.notify(frame(A3_PREFIX, self._upload, *prefix, self.uploads == "refused"))
             return
         if write.header == A1_PREFIX:
-            if write.body.index == A3_FINAL_INDEX:
-                client.notify(frame(A1_PREFIX, A1_UPLOAD))
+            if write.body.index == A3_FINAL_INDEX and self.uploads != "unanswered":
+                client.notify(frame(A1_PREFIX, A1_UPLOAD, self.uploads == "refused"))
             return
         if write.header == COMMAND_PREFIX:
             self._apply(write.body, data)

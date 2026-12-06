@@ -32,6 +32,9 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
 - **Confirmation:** `STANDARD_CONFIRM` unless the lamp differs. Prefer a read the lamp answers; `ACK` only for
   write-only values or where a read costs too much (one comment says why). Segment colour temperature is always
   confirmed by segment pages.
+- **Upload acknowledgement:** `upload_acks` names the uploads (scene, music, each effect kind) the lamp acknowledges
+  before its start command; a refused or unanswered one is never started. All of them unless the evidence says the
+  lamp does not answer one.
 - **Writers:** an action with more than one wire form names its writer in `Writers` (in `_COMMANDS`); standard
   unless named, and a rule swaps them by version. Never a language switch. An uploaded effect names its transfer and
   start in its `EffectRoute` instead.

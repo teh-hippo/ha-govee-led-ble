@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from bleak.exc import BleakError
 
 from ..models.vocab import ACK, IDENTITY_READS, Evidence, IdentityUnknownError, IdentityValue, Model, Read, setup_needs
+from ..protocol.transport import A1_PREFIX, A3_PREFIX
 from . import intents, status
 from .identity import Identity
 from .intents import Intent, Query
@@ -20,6 +21,7 @@ _LOGGER = logging.getLogger(__name__)
 _READS_PER_CHECK = 2  # a mismatch earns one re-read, never acceptance
 # The reference's limit: more unanswered queries in a row than this end the link.
 MISSES_BEFORE_DROP = 10
+_UPLOADS = (A3_PREFIX, A1_PREFIX)  # the transfers whose last frame the lamp acknowledges for the whole upload
 
 
 class RejectedError(Exception):
@@ -237,7 +239,8 @@ class Commands:
         values = self._fields(m, step)
         evidence = intents.evidence(m, step)
         checks = tuple(_read(m, query) for query in _checks(m, evidence, values))
-        return tuple(frames), tuple(status.reply_keys(m, frames)), tuple(values.items()), evidence, checks
+        keys = tuple(status.reply_keys(m, frames))
+        return tuple(frames), keys, tuple(values.items()), evidence, checks, _upload_acked(m, step)
 
     async def _execute_step(
         self,
@@ -247,7 +250,11 @@ class Commands:
         generations: dict[FieldKey, int],
         values: Mapping[FieldKey, object],
     ) -> None:
-        events = await self._send(frames, m.pacing.reply)
+        try:
+            events = await self._send(frames, m.pacing.reply, uploads_acknowledged=_upload_acked(m, intent))
+        except RejectedError, UnansweredError:
+            self.state.withdraw(generations)  # nothing started it
+            raise
         acks = [event for event in events if isinstance(event, Ack)]
         if any(not ack.ok for ack in acks):
             self.state.withdraw(generations)
@@ -291,8 +298,11 @@ class Commands:
                 fresh.update(event.fields)
         return fresh
 
-    async def _send(self, frames: list[bytes], wait: float) -> list[Ack | Reply | None]:
-        """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write."""
+    async def _send(
+        self, frames: list[bytes], wait: float, *, uploads_acknowledged: bool = False
+    ) -> list[Ack | Reply | None]:
+        """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write.
+        Where uploads are acknowledged, nothing after an upload goes out until the lamp accepts it."""
         loop = asyncio.get_running_loop()
         events: list[Ack | Reply | None] = []
         for frame, key in zip(frames, status.reply_keys(self.identity.current, frames), strict=True):
@@ -323,6 +333,11 @@ class Commands:
                 if key is not None and self._waiters.get(key) is waiter:
                     del self._waiters[key]
             events.append(event)
+            if uploads_acknowledged and key is not None and key[1] in _UPLOADS and key[0] == "ack":
+                if event is None:
+                    raise UnansweredError("the lamp did not acknowledge the upload")
+                if isinstance(event, Ack) and not event.ok:
+                    raise RejectedError("the lamp refused the upload")
             if (delay := self.identity.current.pacing.write_delay) > 0:
                 await asyncio.sleep(delay)
         return events
@@ -365,6 +380,10 @@ class Commands:
                 mode = intents.started(m, intent)
                 return {"mode": mode} if mode is not None else {}
         return {}
+
+
+def _upload_acked(m: Model, intent: Intent) -> bool:
+    return (intents.CAPS.get(type(intent)) or intents.effect_kind(intent)) in m.upload_acks
 
 
 def _groups(m: Model, segments: Iterable[int]) -> list[int]:
