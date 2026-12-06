@@ -101,8 +101,12 @@ async def test_scene_browser_describes_native_scenes_and_their_speed_options(
     assert result["success"], result
     scenes = result["result"]["catalogue"]["scenes"]
     native = [s for s in scenes if s["scene_type"] == 5]
-    assert native and all(s["parameter_kind"] == "opaque" for s in native)
-    assert any(s["speed"] == {"option_count": 3, "default_index": 1} for s in native)
+    assert native and all(s["parameter_kind"] == "layers" for s in native)  # editable, as master offered them
+    assert any(
+        s["speed"]["option_count"] == 3 and s["speed"]["default_index"] == 1 and len(s["speed"]["layer_speeds"]) == 3
+        for s in native
+        if s["speed"]
+    )
 
 
 @pytest.mark.parametrize(

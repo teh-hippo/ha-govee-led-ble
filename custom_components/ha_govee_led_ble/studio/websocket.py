@@ -41,7 +41,7 @@ _PARAMETER_KINDS = {
     SceneType.PLAIN: "none",
     SceneType.PALETTE: "palette",
     SceneType.LAYERED: "layers",
-    SceneType.NATIVE: "opaque",
+    SceneType.NATIVE: "layers",
 }
 
 type Handler = Callable[[HomeAssistant, ActiveConnection, dict[str, Any]], Any]
@@ -290,7 +290,11 @@ def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
                 "parameter_kind": _PARAMETER_KINDS[scene.scene_type],
                 "speed": None
                 if scene.speed_default is None
-                else {"option_count": max(options), "default_index": scene.speed_default},
+                else {
+                    "option_count": max(options),
+                    "default_index": scene.speed_default,
+                    **({"layer_speeds": [list(row) for row in scene.native_speeds]} if scene.native_speeds else {}),
+                },
             }
         )
     used = {scene["category_id"] for scene in listed}
