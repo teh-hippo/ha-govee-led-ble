@@ -50,7 +50,7 @@ async def test_identity_and_baseline_survive_a_lost_link(hass, device, lamp) -> 
 
     before = len(lamp.written)
     await device.submit(Power(True))
-    assert lamp.written[before][:2] == b"\x33\x01"  # no identity reads ahead of the command
+    assert lamp.written[before][:2] == bytes([QUERY_PREFIX, Domain.firmware])  # identity first on the new link
 
 
 async def test_a_lamp_that_does_not_answer_its_hardware_version_is_not_ready(device, lamp) -> None:
@@ -319,20 +319,22 @@ async def test_an_idle_link_is_released_and_the_next_command_reconnects(hass, la
     await device.release()
 
 
-async def test_a_reconnect_sends_the_command_first(hass, device, lamp) -> None:
+async def test_a_reconnect_reads_identity_before_the_command_and_state_after(hass, device, lamp) -> None:
     await device.refresh()
     await device.release()
+    lamp.versions[Domain.firmware] = b"1.09.00"  # updated while disconnected
     before = len(lamp.written)
 
     await device.submit(Power(True))
 
     sent = [data[:2].hex() for data in lamp.written[before:]]
-    assert sent[0] == "3301"  # no identity reads ahead of the command
+    assert sent.index("aa06") < sent.index("3301")  # the lamp's identity is read before the command is built
+    assert device.identity.firmware == "1.09.00"
     assert "aaa5" not in sent  # the call returned before state recovery finished
     await hass.async_block_till_done()
     sent = [data[:2].hex() for data in lamp.written[before:]]
-    assert sent.index("3301") < sent.index("aa06") < sent.index("aaa5")  # recovery reads identity and state after
-    assert device.identity.missing == []
+    assert sent.index("3301") < sent.index("aaa5")  # state is read after the command
+    assert sent.count("aa06") == 1  # identity is read once per connection
 
 
 async def test_only_a_new_connection_reads_identity(device, lamp) -> None:

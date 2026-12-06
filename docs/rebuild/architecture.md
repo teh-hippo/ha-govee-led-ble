@@ -249,7 +249,7 @@ Small components, each owning one thing, behind one thin `DataUpdateCoordinator`
 | `Commands` | intent → mapping → Kaitai writer → frames → send → await declared evidence. The first request goes out at once; later ones coalesce latest-wins per control (CONTRIBUTING:113). Ownership generations let Live/foreground supersede (#812, #708, #740) | builders, transforms, guarded sends |
 | `Status` | Decodes notifications/replies with the status layout the model's rules choose into `status_core` fields → `DeviceState` | 41 status decoders, status code in `coordinator_status.py` |
 | `Effects` (runtime side) | Uploads run through `Commands` as intents that `effects/` compiles; effect readback where the device supports it | upload paths in the coordinator |
-| `Recovery` (inside `Commands`) | Only what HA does not already do: re-subscribe after reconnect, re-query state after the waiting command is sent. It never infers state. A disconnect ends only the waits for replies; identity and state belong to the lamp. A held link the lamp ends is reconnected through the routine refresh | reconnect/rebaseline chains |
+| `Recovery` (inside `Commands`) | Only what HA does not already do: re-subscribe after reconnect, read identity before the waiting command is built and state after it is sent. It never infers state. A disconnect ends only the waits for replies; identity and state belong to the lamp. A held link the lamp ends is reconnected through the routine refresh | reconnect/rebaseline chains |
 
 Confirmation rule: the mapping declares, per capability, what confirms it: an ACK, a field reply or segment pages.
 A mismatch is never accepted: the evidence is read again at once. An ACK or `aa 05` echo does not

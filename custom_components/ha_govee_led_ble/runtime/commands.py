@@ -82,8 +82,14 @@ class Commands:
                     writes = None
                     started = time.monotonic()
                     try:
-                        async with self._session():
+                        async with self._session() as new:
                             writes = self._writes
+                            if new:  # the lamp may have changed while disconnected: read who it is, then build again
+                                await self._read_identity()
+                                m = self.identity.current
+                                steps = [(step, list(intents.frames(m, step))) for step in intents.steps(intent)]
+                                if (fresh := self._fields(m, intent)) != values:
+                                    values, generations = fresh, self.state.request(fresh)
                             ready = time.monotonic()
                             await self._execute(m, steps, generations, values)
                         _LOGGER.debug(
@@ -137,6 +143,12 @@ class Commands:
         if identity or settings or changed:
             await self.read([Query(read) for read in m.setting_reads])
 
+    async def _read_identity(self) -> None:
+        """The connect reads that say who the lamp is, in their order."""
+        for step in self.identity.model.status.connect:
+            if step.read in IDENTITY_READS:
+                await self.read(self._queries(self.identity.current, step.read), once=step.optional)
+
     def _next_connect_read(self, done: set[Read], *, identity: bool) -> ConnectRead | None:
         """The next connect read not yet made: the declared model's while identity is read, then its rules' outcome's
         (rules never change the identity reads, so the order holds across the switch)."""
@@ -187,8 +199,8 @@ class Commands:
 
     @asynccontextmanager
     async def _session(self) -> AsyncIterator[bool]:
-        """The command first; a new link recovers state afterwards, outside the caller, so the service call returns
-        once the command lands."""
+        """A new link recovers state after the command, outside the caller, so the service call returns once the
+        command lands; the caller reads identity first."""
         async with self.link.session() as new:
             yield new
             if new and (self._recovery is None or self._recovery.done()):
@@ -204,7 +216,7 @@ class Commands:
                 if not self.link.connected:
                     return  # the next session is new and recovers then
                 async with self.link.session():
-                    await self.recover(identity=True)  # the command opened this link
+                    await self.recover(identity=False, settings=True)  # the command opened this link, reading identity
         except (BleakError, TimeoutError) as err:
             _LOGGER.debug("%s: state recovery failed: %s", self.link.address, err)
 
