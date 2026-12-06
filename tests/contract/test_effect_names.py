@@ -71,7 +71,9 @@ def matches_golden(projected: tuple[Any, ...], expected: dict[str, Any]) -> None
 
 
 def test_every_model_has_golden_effect_names() -> None:
-    assert set(IDENTITIES) == set(MODELS)
+    missing = set(MODELS) - set(IDENTITIES)
+    assert not missing, f"add {sorted(missing)} to IDENTITIES and capture fixtures/<sku>_effects.json"
+    assert set(IDENTITIES) <= set(MODELS)
 
 
 @pytest.mark.parametrize(("sku", "key"), [(sku, key) for sku in sorted(IDENTITIES) for key in sorted(golden(sku))])

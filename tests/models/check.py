@@ -19,7 +19,11 @@ def check(model: Model) -> list[str]:
             f"schema has no {name} type" for name in ("Write", "Notify", "UploadBody") if not hasattr(root, name)
         ]
     except (ImportError, AttributeError) as error:
-        errors.append(f"schema {model.schema} is not generated: {error}")
+        errors.append(
+            f"schema {model.schema} is not generated ({error}): list models/{model.folder}/{model.schema} in"
+            f" scripts/kaitai-runtime-roots.txt and {model.schema}.py in scripts/kaitai-runtime-outputs.txt,"
+            " then run make protocol"
+        )
 
     if not model.protocol_ids:
         errors.append("no supported protocol IDs")
@@ -40,7 +44,7 @@ def check(model: Model) -> list[str]:
             errors.append(f"rule {rule.mirrors!r}: pacing cannot depend on identity")
         given_by_rule = [rule.otherwise, *(case.then for case in rule.cases)]
         errors += [
-            f"{key} is set on the model and by a rule"
+            f"{key} is set on the model and by a rule: leave it at its default on the model"
             for key in keys & defaults.keys()
             if (
                 getattr(model, key) not in [outcome[key] for outcome in given_by_rule]
@@ -89,9 +93,9 @@ def _video(model: Model, settings: frozenset[VideoSetting], facts: dict[str, Any
 def _settings(model: Model) -> list[str]:
     errors: list[str] = []
     every_cap = frozenset().union(*(m.caps for m in outcomes(model)))
-    errors += [f"{cap} has no confirmation evidence" for cap in every_cap - set(model.confirm)]
+    errors += [f"{cap} has no confirmation evidence: add it to confirm" for cap in every_cap - set(model.confirm)]
     errors += [
-        f"{cap} is confirmed by {read}, which the model cannot read"
+        f"{cap} is confirmed by {read}, which is not in status.reads"
         for cap, read in model.confirm.items()
         if read != ACK and read not in model.status.reads
     ]

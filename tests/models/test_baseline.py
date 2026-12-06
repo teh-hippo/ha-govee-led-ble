@@ -252,4 +252,5 @@ def test_video_registers_the_baseline_removed_are_refused(sku: str, label: str) 
 
 
 def test_every_model_has_a_baseline() -> None:
-    assert set(MODELS) <= set(BASELINE)
+    missing = set(MODELS) - set(BASELINE)
+    assert not missing, f"no full baseline for {sorted(missing)}: capture it first (tools/rebuild_baseline)"

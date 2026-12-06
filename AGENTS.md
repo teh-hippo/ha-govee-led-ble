@@ -8,6 +8,8 @@ On the `rebuild` branch (the 8.0 rebuild), read these before planning; earlier o
 2. [Architecture](docs/rebuild/architecture.md): principles (§1), layers, terms and decisions.
 3. [Known problems](docs/rebuild/known-problems.md): what is knowingly wrong; check it before changing an area.
 
+Migrating a model from master follows [Migrating a model](docs/rebuild/migrating-a-model.md).
+
 [`CONTRIBUTING.md`](CONTRIBUTING.md) owns the development workflow, commands and
 [code standards](CONTRIBUTING.md#code-standards); every change meets the standards. Its Architecture section and the
 Govee skills describe master until rebuild lock-in: never use them for design here.

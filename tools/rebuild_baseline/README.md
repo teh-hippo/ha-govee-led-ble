@@ -15,6 +15,22 @@ git diff --word-diff tools/rebuild_baseline/baseline.json
 Output is deterministic (sorted keys, one line per intent or frame), so a plain diff shows each changed intent.
 After the rebuild, point `capture.py` at the new entry points and run `--check`, or regenerate and review the diff.
 
+## A model's goldens from master
+
+`studio_facts.py` writes a model's `studio.json`; `effect_names.py` writes its `tests/contract/fixtures/<sku>_effects.json`.
+Both import master's code, so run them against an unpacked master tree with master's virtual environment:
+
+```sh
+git archive master | tar -x -C "$MASTER"                 # an empty scratch directory
+make -C "$MASTER" protocol
+cd "$MASTER"
+PYTHONPATH=. "$VENV/bin/python" "$REBUILD/tools/rebuild_baseline/studio_facts.py" H617A out.json
+PYTHONPATH=. "$VENV/bin/python" "$REBUILD/tools/rebuild_baseline/effect_names.py" H617A \
+  fw1.06.10-hw1.00.05=,,1.06.10,1.00.05 > effects.json  # LABEL=protocol_type,protocol_code,firmware,hardware
+```
+
+Both reproduce H617A's committed files exactly.
+
 ## Contents
 
 - `full`: H617A, H618A and H6199. `declared` holds every intent for the declared profile.
