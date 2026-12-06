@@ -30,7 +30,9 @@ the closest existing model.
 ## Steps
 
 1. **Identify:** SKU, product type, protocol IDs and every version check that changes what the lamp takes.
-2. **Brief:** every command, query, reply and capability the reference has for it, each check as a rule.
+2. **Brief:** every command, query, reply and capability the reference has for it, each check as a rule. Say which
+   identity values setup needs and which only some actions need; which parts it has; how each uploaded effect
+   travels and starts; which registers it shows and how; whose scene names users know it by.
 3. **Compare** with the model folder, its `.ksy` and the routes that use them. For `repair`, start at the reported
    operation and identity and find the earliest divergence; a fresh agent traces it again before you call it the cause.
 4. **Act:**

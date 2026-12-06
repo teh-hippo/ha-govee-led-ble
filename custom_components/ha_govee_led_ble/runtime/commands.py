@@ -8,7 +8,6 @@ from contextlib import asynccontextmanager
 
 from bleak.exc import BleakError
 
-from ..models.catalogue import scenes
 from ..models.vocab import ACK, IDENTITY_READS, IdentityUnknownError, Model, Read
 from . import intents, status
 from .identity import Identity
@@ -322,8 +321,8 @@ class Commands:
                 return {("colour", n): cmd.kelvin(kelvin)[0] for n in segments}
             case intents.PartPower(key, on):
                 return {("part", intents.lamp_part(m, key).enable): on}
-            case intents.Scene(key) if m.scenes is not None and key in (catalogue := scenes(m.scenes.catalogue)):
-                return {"mode": ("scene", m.scenes.selector(catalogue[key]))}
+            case intents.Scene(key) if m.scenes is not None and (found := m.scenes.by_name.find(key)) is not None:
+                return {"mode": ("scene", m.scenes.selector(found[1]))}
             case intents.MusicIntent(slug) if m.music is not None:
                 code = next((mode.code for mode in m.music.modes if mode.slug == slug), None)
                 return {"mode": ("music", code)} if code is not None else {}

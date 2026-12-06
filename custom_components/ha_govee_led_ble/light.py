@@ -26,7 +26,6 @@ from .coordinator import GoveeCoordinator
 from .effect_names import Entry, normalise, resolve, supported_categories
 from .effects.content import EffectError
 from .entity import GoveeEntity
-from .models.catalogue import scenes
 from .models.vocab import Cap, Part, Read
 from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
@@ -184,7 +183,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if (item_id := self._active_saved(mode)) is not None:  # a saved effect wins over a scene sharing its code
             return next((e.display_label for e in listed if e.source == "saved" and e.value == item_id), EFFECT_OFF)
         model = self.coordinator.resolved
-        catalogue = scenes(model.scenes.catalogue) if model.scenes is not None else {}
+        catalogue = model.scenes.by_name.scenes if model.scenes is not None else {}
         modes = model.music.modes if model.music is not None else ()
         videos = model.video.modes if model.video is not None else ()
         # Some lamps run every uploaded scene of a type through one selector: the scene asked for is the one that runs.

@@ -13,7 +13,6 @@ from .const import (
     FAMILY_CATEGORIES,
 )
 from .effects.content import MULTI_KIND, PAINTED_KIND, SINGLE_KIND
-from .models.catalogue import scenes
 from .models.vocab import Cap, Model
 
 _LABELS = {
@@ -114,9 +113,10 @@ def entries(
     effects."""
     candidates: list[tuple[Source, str, str, str, tuple[str, ...]]] = []
     if "scenes" in native and model.scenes is not None and Cap.SCENE in model.caps:
+        named = model.scenes.by_name
         candidates += [
-            ("scene", "scenes", scene.label, key, (key,))
-            for key, scene in scenes(model.scenes.catalogue).items()
+            ("scene", "scenes", scene.label, key, (key, *named.former.get(key, ())))
+            for key, scene in named.scenes.items()
             if model.scenes.accepts(scene)
         ]
     if "video" in native and model.video is not None and Cap.VIDEO in model.caps:

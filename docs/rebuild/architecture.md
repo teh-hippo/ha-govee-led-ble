@@ -324,6 +324,11 @@ lets an upload travel only in a transfer one of the model's routes declares; A3 
 on every lamp. A route needing another framing (a frame that is not 20 bytes) is added with the first model that
 needs it, never ahead of it.
 
+**A lamp's scenes are its own catalogue's (decided 2026-12-06).** Where users know a lamp's scenes by another
+model's names, `Scenes.compatible` names that catalogue: a name both have is the lamp's own scene; another name
+reaches the lamp's own scene with the same body (or, without one, the same type and code) when exactly one matches,
+and is accepted but not listed; any other runs as the compatible catalogue has it, and is listed.
+
 **Effects describe their own parameters.** Each effect declares its parameters as data: name, control (slider, choice,
 palette, colour, toggle, segments), range or choices, default, and which layers or zones it applies to. One editor
 renders any effect from that. This replaces the per-model editors and the panel's per-model policy table: a quantity

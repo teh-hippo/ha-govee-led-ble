@@ -13,7 +13,7 @@ is edited.
 |---|---|
 | `models/<sku>/__init__.py` | `MODEL`: typed data, no logic. Everything it may say is in `models/vocab.py`. |
 | `models/<sku>/<sku>.ksy` | Every frame the lamp takes and sends, built from `protocol/blocks/`. |
-| `models/<sku>/scenes.json` | Its scene catalogue, or none: `Scenes.catalogue` may name a model it shares one with. |
+| `models/<sku>/scenes.json` | Its scene catalogue, or none: `Scenes.catalogue` may name a model it shares one with, and `Scenes.compatible` another model's catalogue whose scene names it also accepts. |
 | `models/<sku>/studio.json` | What Effect Studio offers it, if anything. |
 | `manifest.json` | Its Bluetooth name matchers. The discovery test prints the exact lines. |
 | `tests/contract/fixtures/<sku>_effects.json` | Its effect names, one identity per distinct rule outcome, under `identities`. |

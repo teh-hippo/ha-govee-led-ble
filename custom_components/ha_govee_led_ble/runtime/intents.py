@@ -5,7 +5,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
 from typing import Any
 
-from ..models.catalogue import SceneType, scenes
+from ..models.catalogue import SceneType
 from ..models.vocab import (
     ACK,
     DISPLAY_SETTING_READS,
@@ -498,9 +498,10 @@ def _kelvin(m: Model, segments: tuple[int, ...], kelvin: int) -> bytes:
 
 def _scene(m: Model, key: str) -> list[bytes]:
     assert m.scenes is not None
-    scene = scenes(m.scenes.catalogue).get(key)
-    if scene is None:
+    found = m.scenes.by_name.find(key)
+    if found is None:
         raise ValueError(f"{m.sku} has no scene {key!r}")
+    scene = found[1]
     if not m.scenes.accepts(scene):
         raise ValueError(f"{m.sku} scene {key!r} needs a scene format this lamp lacks")
     upload: list[bytes] = []
