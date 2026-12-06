@@ -32,9 +32,9 @@ Remove an entry when it is fixed; do not mark it done.
 ## Models
 
 - **H60A6 without a protocol ID has one qualified colour identity.** Firmware 1.00.41 on hardware 1.04.03 gets
-  thirteen sections, independent panel/ring flags and power-on behaviour, matching master's byte records and the
-  owner-qualified identity. Other version pairs without an ID keep scenes and native effects but no colour or part
-  controls. This exact-pair qualification is a deliberate deviation from the protocol-ID checks, not a version range.
+  thirteen sections, matching master's byte records and the owner-qualified identity. Other version pairs without an
+  ID keep scenes, native effects, the panel/ring switches and power-on behaviour (the reference offers those to the
+  product type), but no colour. This exact-pair qualification is a deliberate deviation from the protocol-ID checks, not a version range.
 - **H60A6's recorded unlisted 2/1 identity differs from master.** The rebuild treats it as the newest listed ID, 1/3,
   as the architecture requires, granting sections and settings that master withheld. The baseline names every
   affected request as a known disagreement; protocol-ID-only records still wait for firmware and hardware.

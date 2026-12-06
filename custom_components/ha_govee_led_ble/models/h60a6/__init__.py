@@ -70,28 +70,27 @@ _STATUS_PAGES = replace(
 _PARTS_RGB = tuple(replace(p, caps=p.caps - {Cap.COLOUR_TEMP}) for p in _PARTS)
 _COMMANDS_WHOLE = replace(_COMMANDS, segments=1, writers=Writers(static_colour=whole_colour.static_colour))
 _PARTS_WHOLE = (Part("panel", (), 0, frozenset({Cap.BRIGHTNESS})), Part("ring", (), 1))
-_SEGMENTED = {
-    "caps": _CAPS_SEGMENTS,
+_PARTS_SWITCHED = (Part("panel", (), 0), Part("ring", (), 1))  # on/off only where colour is not qualified
+# 1/2 and 1/3 also take relative section brightness (the reference's section brightness check for this product type).
+_SECTIONS = {
+    "caps": _CAPS_SEGMENTS | {Cap.SEGMENT_BRIGHTNESS},
     "commands": _COMMANDS,
     "status": _STATUS_COMBINED,
     "parts": _PARTS,
-    "power_on_behaviour": True,
 }
-_SEGMENTED_RGB = {**_SEGMENTED, "caps": _CAPS_SEGMENTS - {Cap.SEGMENT_COLOUR_TEMP}, "parts": _PARTS_RGB}
+_SECTIONS_RGB = {
+    **_SECTIONS,
+    "caps": _CAPS_SEGMENTS - {Cap.SEGMENT_COLOUR_TEMP} | {Cap.SEGMENT_BRIGHTNESS},
+    "parts": _PARTS_RGB,
+}
 _WHOLE = {
     "caps": _CAPS | {Cap.RGB, Cap.COLOUR_TEMP},
     "commands": _COMMANDS_WHOLE,
     "status": _STATUS,
     "parts": _PARTS_WHOLE,
-    "power_on_behaviour": True,
 }
-_NO_COLOUR = {
-    "caps": _CAPS,
-    "commands": _COMMANDS,
-    "status": _STATUS,
-    "parts": (),
-    "power_on_behaviour": False,
-}
+_OWNER_QUALIFIED = {"caps": _CAPS_SEGMENTS, "commands": _COMMANDS, "status": _STATUS_PAGES, "parts": _PARTS}
+_NO_COLOUR = {"caps": _CAPS, "commands": _COMMANDS, "status": _STATUS, "parts": _PARTS_SWITCHED}
 
 MODEL = Model(
     sku="H60A6",
@@ -104,21 +103,22 @@ MODEL = Model(
     effects=_EFFECTS,
     lights=_LIGHTS,
     native_families=_NATIVE_FAMILIES,
+    power_on_behaviour=True,  # the reference offers it to the product type, whatever the identity
     rules=(
         Rule(
-            "Deviation: without a protocol ID only firmware 1.00.41 on hardware 1.04.03 gets sections and settings, "
-            "matching the byte baseline and its owner-qualified identity; "
-            "other identities without an ID have no colour. "
-            "With a protocol ID, 1/1 takes whole-device colour, 1/2 has thirteen RGB sections "
-            "and 1/3 adds masked Kelvin. "
-            "All three have independent panel/ring flags and three-state power-on behaviour",
+            "Colour by protocol ID, the reference's colour checks for this product type: 1/1 takes whole-device "
+            "colour, 1/2 thirteen RGB sections and 1/3 adds masked Kelvin; its section brightness check grants "
+            "relative section brightness on 1/2 and 1/3 only. "
+            "Deviation: without a protocol ID only firmware 1.00.41 on hardware 1.04.03 gets sections, matching "
+            "the byte baseline and its owner-qualified identity, which answers standalone section pages; other "
+            "identities without an ID keep the panel and ring switches but no colour",
             cases=(
-                Case((When(protocol_ids=frozenset({(1, 3)})),), _SEGMENTED),
-                Case((When(protocol_ids=frozenset({(1, 2)})),), _SEGMENTED_RGB),
+                Case((When(protocol_ids=frozenset({(1, 3)})),), _SECTIONS),
+                Case((When(protocol_ids=frozenset({(1, 2)})),), _SECTIONS_RGB),
                 Case((When(protocol_ids=frozenset({(1, 1)})),), _WHOLE),
                 Case(
                     (When(firmware_one_of=frozenset({"1.00.41"}), hardware_one_of=frozenset({"1.04.03"})),),
-                    {**_SEGMENTED, "status": _STATUS_PAGES},
+                    _OWNER_QUALIFIED,
                 ),
             ),
             otherwise=_NO_COLOUR,
