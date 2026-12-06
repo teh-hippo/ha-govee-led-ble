@@ -34,7 +34,7 @@ the closest existing model.
 3. **Compare** with the model folder, its `.ksy` and the routes that use them. For `repair`, start at the reported
    operation and identity and find the earliest divergence; a fresh agent traces it again before you call it the cause.
 4. **Act:**
-   - `add`: write the model's files as [models](../../../docs/models.md) says, `experimental=True`.
+   - `add`: write the model's files as [models](../../../docs/models.md) says, `experimental=True` for a new model; a model moving over from earlier code keeps its support status.
    - `repair`: fix the root cause where it lives (model data before shared code), with a test that fails without it.
    - `affirm`: change nothing; report.
 5. **Findings:** each difference as `match`, `defect`, `missing support`, `evidence conflict`, `deviation` (we follow
