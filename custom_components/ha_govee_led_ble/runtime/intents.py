@@ -10,7 +10,6 @@ from ..models.vocab import (
     ACK,
     DISPLAY_SETTING_READS,
     BlankScreenPolicy,
-    CameraControl,
     Cap,
     EffectKind,
     EffectRoute,
@@ -19,6 +18,7 @@ from ..models.vocab import (
     MusicPreset,
     Part,
     Read,
+    Register,
     Start,
     VideoSetting,
     VideoSettings,
@@ -196,9 +196,9 @@ DREAMVIEW_INTENTS = (
 
 
 @dataclass(frozen=True)
-class CameraSetting:
-    control: CameraControl
-    value: int  # 0 or 1: the option's position
+class SetRegister:
+    register: Register
+    value: int  # 0 or 1
 
 
 @dataclass(frozen=True)
@@ -248,7 +248,7 @@ type Intent = (
     | WhiteBalance
     | EdgeBrightness
     | BlankScreen
-    | CameraSetting
+    | SetRegister
     | DreamviewIntent
     | PaintDiy
     | PaletteDiy
@@ -312,8 +312,8 @@ def restore(baseline: Mapping[Any, object]) -> list[Intent]:
 
 def evidence(m: Model, intent: Intent) -> Evidence | None:
     """What confirms an intent. A video setting is confirmed by the lamp accepting it, as the reference does."""
-    if isinstance(intent, CameraSetting):
-        return intent.control.register
+    if isinstance(intent, SetRegister):
+        return intent.register.read
     if isinstance(intent, (PartPower, WhiteBalance, EdgeBrightness, BlankScreen, *DREAMVIEW_INTENTS)):
         return ACK
     cap = CAPS.get(type(intent)) or effect_kind(intent)
@@ -437,12 +437,14 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
                     enabled, policy.detection, policy.low_brightness_seconds, policy.same_tone_seconds
                 )
             ]
-        case CameraSetting(control, value):
-            if not m.camera_controls:
-                raise ValueError(f"{m.sku} with this identity has no camera controls")
+        case SetRegister(register, value):
+            if register not in m.registers:
+                raise ValueError(f"{m.sku} with this identity has no {register.replace('_', ' ')} setting")
             if value not in (0, 1):
-                raise ValueError(f"{control} must be 0 or 1")
-            return [camera_controls.control(control.register.value, value)]
+                raise ValueError(f"{register} must be 0 or 1")
+            if register is Register.GRADUAL:
+                return [standard_commands.gradual(value)]
+            return [camera_controls.control(register.value, value)]
         case _ if isinstance(intent, DREAMVIEW_INTENTS):
             return [_dreamview(m, intent)]
         case PaintDiy() | PaletteDiy() | LayeredEffect():

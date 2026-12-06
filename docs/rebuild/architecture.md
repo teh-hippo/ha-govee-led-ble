@@ -238,6 +238,11 @@ that changes only by command, such as white balance, blank screen or a camera re
 a shared Kaitai query, reply and write, a `Read` named after the reply field, and an intent. The rules say which
 settings an identity has (`Model.setting_reads`).
 
+A one-value setting is a `Register` (gradual, strip direction, camera position), written with `SetRegister` and
+read back by its own query. A register is independent of how it is shown: H6199's camera gradient select and a
+strip's gradual switch (`Model.switches`) both write the gradual register, and neither brings the other. A
+register's entity exists while any identity of the model shows it, and is unavailable on one that does not.
+
 - **When to read:** when a link opens, and after the routine poll sees power change outside the integration (a
   remote, the lamp's button, a schedule). The routine poll never reads settings.
 - **How to write:** fill everything the intent leaves open from the last reported value (`intents.complete`), so a

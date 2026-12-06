@@ -37,6 +37,9 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
   start in its `EffectRoute` instead.
 - **Schema:** every command, query and reply the reference has for the lamp, not only the ones a capability uses.
   Unknown bytes stay opaque (`unknown_*`), with no invented validation. Never edit `protocol/generated/`.
+- **Registers:** a setting the lamp keeps (gradual, strip direction, camera position) is shown by what the reference
+  shows: `camera_controls` for a camera lamp's installation selects, `switches` for an on/off switch. Each says only
+  how it is shown; the register underneath is shared.
 - **Parts:** only lamps built from physically separate lights the reference switches one by one. Each `Part` key is
   the entity's existing translation key; its segments are the lamp's numbers.
 - **Shared pieces come from `vocab`** (`STANDARD_CONFIRM`, `STANDARD_MUSIC_MODES`, `MUSIC_PALETTE`); never copy them.

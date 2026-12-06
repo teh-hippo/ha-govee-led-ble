@@ -327,8 +327,8 @@ class Commands:
             case intents.MusicIntent(slug) if m.music is not None:
                 code = next((mode.code for mode in m.music.modes if mode.slug == slug), None)
                 return {"mode": ("music", code)} if code is not None else {}
-            case intents.CameraSetting(control, value):
-                return {control.register.value: value}
+            case intents.SetRegister(register, value):
+                return {register.value: value}
             case intents.VideoIntent(slug) if m.video is not None:
                 return {"mode": ("video", intents.video_source(m, slug)), **intents.setting_fields(m, intent)}
             case intents.WhiteBalance() | intents.EdgeBrightness() | intents.BlankScreen():

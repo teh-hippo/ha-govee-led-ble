@@ -9,7 +9,7 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from tests.fake_lamp import ADDRESS, WHITE, Speaks
+from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks
 from tests.lamps import PARTS
 from tests.models.check import parts
 
@@ -44,6 +44,7 @@ async def test_each_part_is_a_light_of_the_one_device(hass, setup_entry, lamp) -
     registry = er.async_get(hass)
     addr = ADDRESS.replace(":", "").lower()
     lights = {e.entity_id: (e.unique_id, e.translation_key, e.device_id) for e in registry.entities.values()}
+    del lights["switch.govee_hpart_gradual"]
     device = lights[MAIN][2]
     assert lights == {
         MAIN: (addr, None, device),
@@ -87,3 +88,17 @@ async def test_device_services_on_a_part_act_on_the_whole_device(hass, setup_ent
         DOMAIN, "set_segment_color", {"entity_id": PANEL, "segments": [1], "color": list(RED)}, blocking=True
     )
     assert lamp.segments[0][1] == RED  # segment numbers are the lamp's, not the part's
+
+
+@LAMP
+async def test_the_gradual_register_is_a_switch_without_a_camera(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await _setup(setup_entry)
+    switch = "switch.govee_hpart_gradual"
+    assert hass.states.get(switch).state == STATE_OFF
+    assert not hass.states.async_entity_ids("select")  # the gradual register brings no camera controls
+
+    await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
+
+    assert lamp.camera[Domain.gradual] == 1
+    assert hass.states.get(switch).state == STATE_ON

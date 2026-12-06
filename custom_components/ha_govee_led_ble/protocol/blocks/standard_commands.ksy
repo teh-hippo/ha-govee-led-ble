@@ -75,7 +75,7 @@ types:
       produced no visible difference. The raw state is retained as a device register
       rather than exposed as a capability.
     seq:
-      - id: flag
+      - id: value
         type: u1
       - id: padding
         type: u1

@@ -1,4 +1,4 @@
-"""Writer for the camera control commands: strip direction, camera position and gradient."""
+"""Writer for the camera control commands: strip direction and camera position."""
 
 from .. import load_generated_class
 from ..frame import child, serialize_frame

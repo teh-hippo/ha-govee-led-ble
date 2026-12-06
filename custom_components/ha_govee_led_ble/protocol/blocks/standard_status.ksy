@@ -136,7 +136,7 @@ types:
       Readback of the gradual-change register. The value is persistent device state;
       paired physical comparisons found no visible behaviour for true.
     seq:
-      - id: flag
+      - id: value
         type: u1
       - id: padding
         type: u1

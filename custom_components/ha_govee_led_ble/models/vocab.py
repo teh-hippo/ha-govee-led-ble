@@ -119,6 +119,18 @@ class Read(StrEnum):
 IDENTITY_READS = (Read.FIRMWARE, Read.HARDWARE, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE)
 
 
+class Register(StrEnum):
+    """A setting the lamp keeps until told otherwise: one value, written and read back by the same code."""
+
+    GRADUAL = "gradual"  # colours blend between sections
+    STRIP_DIRECTION = "strip_direction"
+    CAMERA_POSITION = "camera_position"
+
+    @property
+    def read(self) -> Read:
+        return Read(self.value)
+
+
 class CameraControl(StrEnum):
     """How a camera lamp is installed; values are the controls' entity keys."""
 
@@ -127,9 +139,19 @@ class CameraControl(StrEnum):
     GRADIENT = "gradient"
 
     @property
-    def register(self) -> Read:
-        """The register the control writes and reads back: the gradient is the shared gradual register."""
-        return Read.GRADUAL if self is CameraControl.GRADIENT else Read(self.value)
+    def register(self) -> Register:
+        """The register the control writes and reads back: the gradient is the gradual register."""
+        return Register.GRADUAL if self is CameraControl.GRADIENT else Register(self.value)
+
+
+class Switch(StrEnum):
+    """A register shown as an on/off switch; values are the switches' entity keys."""
+
+    GRADUAL = "gradual"
+
+    @property
+    def register(self) -> Register:
+        return Register(self.value)
 
 
 # In the reference's order: settings, then the members' connections and brightness.
@@ -142,7 +164,7 @@ DREAMVIEW_READS = (
     Read.DREAMVIEW_MEMBERS,
     Read.DREAMVIEW_BRIGHTNESS,
 )
-CAMERA_READS = (*(control.register for control in CameraControl), Read.CAMERA_STATUS)
+CAMERA_READS = (*(control.register.read for control in CameraControl), Read.CAMERA_STATUS)
 DISPLAY_SETTING_READS = frozenset({Read.WHITE_BALANCE, Read.BLANK_SCREEN})
 VIDEO_SETTING_READS = {
     VideoSetting.WHITE_BALANCE: Read.WHITE_BALANCE,
@@ -497,6 +519,7 @@ class Model:
     video_sound_effects: bool = False  # the video mode command's sound effects take effect
     video_registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
     camera_controls: bool = False  # strip direction, camera position, gradient and camera status
+    switches: frozenset[Switch] = frozenset()  # registers shown as switches, whatever else shows them
     dreamview: bool = False  # leads a DreamView group of member lamps
     dreamview_same_brightness: bool = False  # one brightness for the whole group
     dreamview_members: int = 0  # how many member lamps a group holds
@@ -523,15 +546,22 @@ class Model:
         return self.confirm.get(cap)
 
     @property
+    def registers(self) -> frozenset[Register]:
+        """The registers something on the lamp writes: its camera controls and its switches."""
+        camera = {control.register for control in CameraControl} if self.camera_controls else set()
+        return frozenset(camera | {switch.register for switch in self.switches})
+
+    @property
     def setting_reads(self) -> tuple[Read, ...]:
         camera = CAMERA_READS if self.camera_controls else ()
+        switches = tuple(switch.register.read for switch in Switch if switch in self.switches)
         video = tuple(read for setting, read in VIDEO_SETTING_READS.items() if setting in self.video_registers)
         dreamview = tuple(
             read
             for read in DREAMVIEW_READS
             if self.dreamview and (read is not Read.DREAMVIEW_SAME_BRIGHTNESS or self.dreamview_same_brightness)
         )
-        return (*camera, *video, *dreamview)
+        return tuple(dict.fromkeys((*camera, *switches, *video, *dreamview)))
 
     @property
     def reads(self) -> frozenset[Read]:

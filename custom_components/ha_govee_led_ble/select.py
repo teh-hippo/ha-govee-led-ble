@@ -9,7 +9,7 @@ from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
 from .models.vocab import CameraControl, outcomes
-from .runtime.intents import CameraSetting
+from .runtime.intents import SetRegister
 
 PARALLEL_UPDATES = 0
 # Option names are what automations compare; each one's position is the value the lamp takes.
@@ -50,4 +50,4 @@ class GoveeCameraSelect(GoveeEntity, SelectEntity):
         return self.options[value] if isinstance(value, int) and 0 <= value < len(self.options) else None
 
     async def async_select_option(self, option: str) -> None:
-        await self._submit(CameraSetting(self._control, self.options.index(option)))
+        await self._submit(SetRegister(self._control.register, self.options.index(option)))

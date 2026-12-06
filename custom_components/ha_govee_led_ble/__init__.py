@@ -29,7 +29,7 @@ from .coordinator import GoveeCoordinator
 from .effect_names import supported_categories
 from .models.catalogue import scenes, studio
 from .models.registry import MODELS, model_from_ble_name, resolve_model
-from .models.vocab import Model, outcomes
+from .models.vocab import Model, Switch, outcomes
 from .protocol.frame import schema_root
 from .services import async_register_services, async_register_studio_services
 from .studio import async_setup_studio, entry_removed, get_studio
@@ -39,7 +39,7 @@ from .studio.websocket import async_register as async_register_studio_websocket
 type GoveeConfigEntry = ConfigEntry[GoveeCoordinator]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS = [Platform.LIGHT, Platform.SELECT, Platform.SENSOR]
+PLATFORMS = [Platform.LIGHT, Platform.SELECT, Platform.SENSOR, Platform.SWITCH]
 _LOGGER = logging.getLogger(__name__)
 _EXPERIMENTAL_OPTION_RETIRED = 2  # entries before this version may carry the retired "experimental" option
 
@@ -55,7 +55,7 @@ _LEGACY_SUFFIXES = (
     *("_video_sound_effects", "_video_sound_effects_softness", "_wakeup_timer", "_wakeup_timer_time"),
     *("_white_brightness", "_white_balance_blue", "_white_balance", "_white_balance_preset", "_white_balance_red"),
     *("_music_calm", "_music_mode"),
-    *("_gradual", "_limit", "_power_off_memory", "_left_bar_enabled", "_middle_enabled", "_right_bar_enabled"),
+    *("_limit", "_power_off_memory", "_left_bar_enabled", "_middle_enabled", "_right_bar_enabled"),
     "_configured_strings",
 )
 # Rows a model keeps where any identity gives camera controls, though setup creates them for some identities only.
@@ -231,7 +231,9 @@ def _flag_unlisted_protocol_id(hass: HomeAssistant, entry: ConfigEntry, coordina
 
 def _cleanup_legacy_entities(hass: HomeAssistant, entry: ConfigEntry, model: Model) -> None:
     camera = any(resolved.camera_controls for resolved in outcomes(model))
-    retired = _LEGACY_SUFFIXES if camera else (*_LEGACY_SUFFIXES, *_CAMERA_SUFFIXES)
+    shown = frozenset().union(*(resolved.switches for resolved in outcomes(model)))
+    switches = tuple(f"_{switch.value}" for switch in Switch if switch not in shown)
+    retired = (*_LEGACY_SUFFIXES, *switches, *(() if camera else _CAMERA_SUFFIXES))
     registry = er.async_get(hass)
     for row in er.async_entries_for_config_entry(registry, entry.entry_id):
         if row.unique_id.endswith(retired):

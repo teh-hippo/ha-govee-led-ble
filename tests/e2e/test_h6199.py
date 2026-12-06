@@ -394,6 +394,7 @@ async def test_camera_controls_write_and_read_back(hass, setup_entry, lamp: Lamp
 
     rows = {(r.domain, r.unique_id): r for r in er.async_entries_for_config_entry(registry, entry.entry_id)}
     assert rows.keys() >= CAMERA_ROWS
+    assert not [row for row in rows if row[0] == "switch"]  # its gradual register is the gradient select alone
     assert rows["select", f"{ADDR}_gradient"].disabled_by is er.RegistryEntryDisabler.INTEGRATION
     assert rows["sensor", f"{ADDR}_camera_status"].entity_category is er.EntityCategory.DIAGNOSTIC
     assert hass.states.get(kept.entity_id).state == "clockwise"

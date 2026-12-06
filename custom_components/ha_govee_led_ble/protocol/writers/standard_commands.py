@@ -13,6 +13,7 @@ Selectors = load_generated_class("selectors", "Selectors")
 _COLOUR_TAIL = 5
 _BRIGHTNESS_TAIL = 12
 _VIDEO_TAIL = 10  # zero bytes after a video selector, up to the checksum
+_GRADUAL_PADDING = 16  # validated zero bytes after the gradual value, up to the checksum
 
 
 def _frame(opcode: Any, body_type: Any) -> tuple[Any, Any]:
@@ -46,6 +47,13 @@ def _mask(parent: Any, bits: int) -> Any:
 def power(on: bool) -> bytes:
     root, body = _frame(Cmd.CommandOp.power, Cmd.PowerCmd)
     body.is_on = int(on)
+    return serialize_frame(root)
+
+
+def gradual(value: int) -> bytes:
+    """The gradual register: whether colours blend between sections."""
+    root, body = _frame(Cmd.CommandOp.gradual, Cmd.FlagCmd)
+    body.value, body.padding = value, [0] * _GRADUAL_PADDING
     return serialize_frame(root)
 
 

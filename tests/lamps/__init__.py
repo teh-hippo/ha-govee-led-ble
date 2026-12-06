@@ -9,7 +9,15 @@ import sys
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
-from custom_components.ha_govee_led_ble.models.vocab import Cap, Model, Part, Read, StandardCommands, StandardStatus
+from custom_components.ha_govee_led_ble.models.vocab import (
+    Cap,
+    Model,
+    Part,
+    Read,
+    StandardCommands,
+    StandardStatus,
+    Switch,
+)
 from custom_components.ha_govee_led_ble.protocol.converters import KelvinTable
 
 _GENERATED = Path(__file__).parent / "generated"
@@ -25,7 +33,8 @@ for _path in sorted(_GENERATED.glob("*.py")):
 _SEGMENTS = 15
 _RING = tuple(range(1, _SEGMENTS))
 
-# A panel (part 0, the last segment, dimmed with the lamp) and a ring (part 1, the rest, dimmed by its segments).
+# A panel (part 0, the last segment, dimmed with the lamp) and a ring (part 1, the rest, dimmed by its segments);
+# its gradual register is a switch, with no camera.
 PARTS = Model(
     sku="HPART",
     protocol_ids=frozenset(),
@@ -42,4 +51,5 @@ PARTS = Model(
         Part("panel", (_SEGMENTS,), 0, frozenset({Cap.RGB, Cap.COLOUR_TEMP, Cap.BRIGHTNESS})),
         Part("ring", _RING, 1, frozenset({Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_BRIGHTNESS})),
     ),
+    switches=frozenset({Switch.GRADUAL}),
 )

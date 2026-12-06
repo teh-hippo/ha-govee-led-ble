@@ -380,6 +380,11 @@
           "unknown": "Unknown"
         }
       }
+    },
+    "switch": {
+      "gradual": {
+        "name": "Gradual"
+      }
     }
   }
 }
