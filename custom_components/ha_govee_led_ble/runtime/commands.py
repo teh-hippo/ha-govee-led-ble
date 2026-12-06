@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 
 from bleak.exc import BleakError
 
-from ..models.vocab import ACK, IDENTITY_READS, IdentityUnknownError, Model, Read
+from ..models.vocab import ACK, IDENTITY_READS, IdentityUnknownError, IdentityValue, Model, Read, setup_needs
 from . import intents, status
 from .identity import Identity
 from .intents import Intent, Query
@@ -104,14 +104,17 @@ class Commands:
         async with self._lock, self.link.session() as new:
             if new:
                 await self.recover(identity=True)
-            elif not self.identity.missing and (self._reread or await self._power_changed(self._due())):
-                await self.recover(identity=False, settings=True)
+            elif not self.identity.missing:
+                await self.read(self._identity_queries(needed=False), once=True)
+                if self._reread or await self._power_changed(self._due()):
+                    await self.recover(identity=False, settings=True)
         self.state.settle()
 
     async def recover(self, *, identity: bool, settings: bool = False) -> None:
         """Re-query identity when asked, then state in the form the identity gives. Nothing is inferred."""
         if identity:
-            await self.read([Query(read) for read in IDENTITY_READS if read in self.model.status.reads])
+            await self.read(self._identity_queries(needed=True))
+            await self.read(self._identity_queries(needed=False), once=True)
         if self.identity.missing:
             return  # the layout of state replies is not known yet; readiness reports what is missing
         now = time.monotonic()
@@ -122,6 +125,18 @@ class Commands:
         # Settings change only by command: read them on a new link, and after power changed outside the integration.
         if identity or settings or changed:
             await self.read([Query(read) for read in self.identity.current.setting_reads])
+
+    def _identity_queries(self, *, needed: bool) -> list[Query]:
+        """The version reads setup waits for, or the still unknown ones only some actions need: those are asked
+        once per connection and poll, and an unanswered one leaves just those actions waiting."""
+        wanted = setup_needs(self.model)
+        return [
+            Query(read)
+            for read in IDENTITY_READS
+            if read in self.model.status.reads
+            and (IdentityValue(read) in wanted) == needed
+            and (needed or IdentityValue(read) not in self.identity.known)
+        ]
 
     def power_changed_outside(self) -> None:
         """As after a poll that saw power change: everything is read at the next poll."""
@@ -242,14 +257,15 @@ class Commands:
         except UnansweredError:
             return  # the write was sent; the value stays requested until the next connection reads it
 
-    async def read(self, queries: list[Query]) -> dict[FieldKey, object]:
+    async def read(self, queries: list[Query], *, once: bool = False) -> dict[FieldKey, object]:
         """Send queries and return the fields their replies carried. As in the reference, an unanswered query is
-        sent again until it is answered; too many misses in a row end the link, so setup or the next poll retries."""
+        sent again until it is answered; too many misses in a row end the link, so setup or the next poll retries.
+        Sent `once`, an unanswered query is left unanswered."""
         # Queries use the identity read so far: the declared model reads identity itself.
         sends = [(query, frame) for query in queries for frame in intents.frames(self.identity.current, query)]
         fresh: dict[FieldKey, object] = {}
         for query, frame in sends:
-            while (event := (await self._send([frame], self.identity.current.pacing.read))[0]) is None:
+            while (event := (await self._send([frame], self.identity.current.pacing.read))[0]) is None and not once:
                 self._misses += 1
                 if self._misses > MISSES_BEFORE_DROP:
                     self._misses = 0

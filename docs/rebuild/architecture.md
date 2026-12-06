@@ -123,8 +123,9 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
    advertises none gets each rule's "otherwise".
 3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh reads the identity values
    the model declares it needs for setup, and if any of them is missing it raises "not ready", so HA retries setup
-   and shows why. A value only some actions need does not hold setup: those actions wait for it through their rules. As in the reference, an
-   unanswered query is sent again until it is answered; more than ten unanswered in a row end the link (decided
+   and shows why. A value only some actions need does not hold setup: those actions wait for it through their rules,
+   and its query is asked once at each new connection and poll until the lamp answers it. As in the reference, any
+   other unanswered query is sent again until it is answered; more than ten unanswered in a row end the link (decided
    2026-12-06), so setup is retried, or the next poll reconnects. A write whose confirmation reads end the link
    stays requested until a new connection reads it. Identity traffic itself (handshake and identity queries) is always allowed. Identity is not stored
    across restarts (decided 2026-12-04: wait for HA readiness, never jump the gun).

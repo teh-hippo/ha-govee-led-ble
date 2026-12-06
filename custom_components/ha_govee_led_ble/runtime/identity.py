@@ -57,6 +57,10 @@ class Identity:
         return parse(getattr(self, value)) is not None
 
     @property
+    def known(self) -> frozenset[IdentityValue]:
+        return frozenset(value for value in IdentityValue if self._known(value))
+
+    @property
     def missing(self) -> list[str]:
         """The values setup waits for that are still unknown; the device is not ready until this is empty."""
         needs = setup_needs(self.model)

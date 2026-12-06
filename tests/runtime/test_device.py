@@ -8,7 +8,7 @@ from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Pacing
+from custom_components.ha_govee_led_ble.models.vocab import IdentityValue, Pacing
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import MISSES_BEFORE_DROP
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -138,6 +138,24 @@ async def test_a_held_poll_reads_power_until_power_changes_outside(hass, lamp) -
     await device.refresh()
     read = {data[1] for data in lamp.written}
     assert {Domain.power, Domain.brightness, Domain.colour_mode, Domain.segments} <= read
+    await device.release()
+
+
+async def test_a_value_only_some_actions_need_is_asked_again_at_each_held_poll(hass, lamp) -> None:
+    model = replace(SLOW, setup_needs=frozenset({IdentityValue.HARDWARE}))
+    device = Device(hass, ADDRESS, model)
+    device.link.hold = True
+    lamp.drop = {Domain.firmware: 1}  # the first ask goes unanswered
+
+    await device.refresh()
+    assert (device.identity.firmware, device.identity.missing) == (None, [])
+    assert device.state.field("power").observed is not None
+
+    await device.refresh()
+    assert device.identity.firmware is not None
+    lamp.written.clear()
+    await device.refresh()
+    assert Domain.firmware not in {data[1] for data in lamp.written}  # known: never asked again on this link
     await device.release()
 
 
