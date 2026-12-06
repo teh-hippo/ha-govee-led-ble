@@ -419,4 +419,8 @@ def _control(intent: Intent) -> Hashable:
             return "segment_colour", (segments,)
         case intents.SegmentBrightness(segments):
             return "segment_level", segments
+        case intents.PartPower(key):
+            return "part", key
+        case intents.SetRegister(register):
+            return "register", register
     return type(intent).__name__

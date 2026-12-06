@@ -30,7 +30,6 @@ from .models.vocab import Cap, Part, Read
 from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
 from .runtime.intents import Intent
-from .services import DEVICE_SERVICE_METHODS
 from .studio import DEVICE_FAILURES, get_studio, public_record, source
 from .studio.store import DEVICE_CACHE
 
@@ -446,7 +445,7 @@ class GoveePartLight(GoveeEntity, LightEntity):
     def __init__(self, coordinator: GoveeCoordinator, part: Part, main: GoveeLight) -> None:
         super().__init__(coordinator)
         self._part = part
-        self._main = main
+        self.device_light = main  # light services act on the whole device, through the main light
         self._attr_translation_key = part.key
         self._attr_unique_id = f"{self.addr}_{part.key}"
         self._kelvin = coordinator.resolved.commands.kelvin
@@ -455,12 +454,6 @@ class GoveePartLight(GoveeEntity, LightEntity):
         modes = {mode for cap, mode in _PART_COLOUR_MODES.items() if cap in part.caps}
         dims = bool(part.caps & {Cap.BRIGHTNESS, Cap.SEGMENT_BRIGHTNESS})
         self._attr_supported_color_modes = modes or {ColorMode.BRIGHTNESS if dims else ColorMode.ONOFF}
-
-    def __getattr__(self, name: str) -> Any:
-        """Light services act on the whole device, through the main light."""
-        if name in DEVICE_SERVICE_METHODS:
-            return getattr(self._main, name)
-        raise AttributeError(name)
 
     def _keys(self) -> list[Any]:
         part = self._part

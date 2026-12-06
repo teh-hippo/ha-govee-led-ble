@@ -1,6 +1,7 @@
 """A lamp built from parts, through HA: one device, the main light and a light per part, each part switched and painted
 on its own."""
 
+import asyncio
 from unittest.mock import patch
 
 import pytest
@@ -15,6 +16,7 @@ from tests.models.check import parts
 
 NAME = "ihoment_HPART_EEFF"
 RED = (255, 0, 0)
+SEGMENT_COLOUR = bytes([0x33, 0x05])  # a command, then the multi opcode that carries colour
 MAIN, PANEL, RING = "light.govee_hpart", "light.govee_hpart_panel", "light.govee_hpart_ring"
 LAMP = pytest.mark.parametrize("lamp", [Speaks(PARTS, NAME, b"1.00.00", b"1.00.00", "segments", 3)], indirect=True)
 
@@ -88,6 +90,33 @@ async def test_device_services_on_a_part_act_on_the_whole_device(hass, setup_ent
         DOMAIN, "set_segment_color", {"entity_id": PANEL, "segments": [1], "color": list(RED)}, blocking=True
     )
     assert lamp.segments[0][1] == RED  # segment numbers are the lamp's, not the part's
+
+
+@LAMP
+async def test_a_device_service_on_several_of_its_lights_runs_once(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await _setup(setup_entry)
+    before = len(lamp.written)
+
+    await hass.services.async_call(
+        DOMAIN, "set_segment_color", {"entity_id": [MAIN, RING], "segments": [1], "color": list(RED)}, blocking=True
+    )
+
+    assert len([data for data in lamp.written[before:] if data[:2] == SEGMENT_COLOUR]) == 1
+
+
+@LAMP
+async def test_queued_writes_to_different_parts_each_land(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await _setup(setup_entry)
+
+    await asyncio.gather(
+        _call(hass, "turn_on", MAIN, brightness=128),  # holds the device while both parts queue behind it
+        _call(hass, "turn_off", PANEL),
+        _call(hass, "turn_off", RING),
+    )
+
+    assert lamp.parts == [False, False]
 
 
 @LAMP

@@ -1,10 +1,11 @@
 """Light entity services, registered once for the domain."""
 
+import asyncio
 from typing import Any
 
 import probatio as vol
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, SupportsResponse, callback
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import service
 
@@ -72,16 +73,43 @@ _SERVICES: dict[str, dict[Any, Any]] = {
 
 
 _APPLY_CUSTOM_EFFECT_NAME = "apply_custom_effect"
-# The methods behind every light service: each acts on the whole device, so a part's light hands them to the main one.
-DEVICE_SERVICE_METHODS = frozenset(f"async_{name}" for name in (*_SERVICES, _APPLY_CUSTOM_EFFECT_NAME))
+
+
+def _device_service(func: str) -> Any:
+    """Each light service acts on the whole device: once per device, through its main light, however many of its
+    lights the call targets. A response is keyed by the main light."""
+
+    async def dispatch(entities: list[Any], call: ServiceCall) -> dict[str, Any] | None:
+        owners = list({id(owner): owner for e in entities if (owner := getattr(e, "device_light", e))}.values())
+
+        async def run(owner: Any) -> Any:
+            owner.async_set_context(call.context)
+            return await owner.async_request_call(getattr(owner, func)(**call.data))
+
+        results = await asyncio.gather(*(run(owner) for owner in owners))
+        if not call.return_response:
+            return None
+        return {owner.entity_id: result for owner, result in zip(owners, results, strict=True)}
+
+    return dispatch
+
+
+def _register(hass: HomeAssistant, name: str, schema: dict[Any, Any], **kwargs: Any) -> None:
+    service.async_register_batched_platform_entity_service(
+        hass,
+        DOMAIN,
+        name,
+        entity_domain=Platform.LIGHT,
+        schema=schema,
+        func=_device_service(f"async_{name}"),
+        **kwargs,
+    )
 
 
 @callback
 def async_register_services(hass: HomeAssistant) -> None:
     for name, schema in _SERVICES.items():
-        service.async_register_platform_entity_service(
-            hass, DOMAIN, name, entity_domain=Platform.LIGHT, schema=schema, func=f"async_{name}"
-        )
+        _register(hass, name, schema)
 
 
 def _confirmed(value: object) -> bool:
@@ -102,12 +130,4 @@ _APPLY_CUSTOM_EFFECT: dict[Any, Any] = {
 @callback
 def async_register_studio_services(hass: HomeAssistant) -> None:
     """Registered only when Effect Studio storage loaded."""
-    service.async_register_platform_entity_service(
-        hass,
-        DOMAIN,
-        _APPLY_CUSTOM_EFFECT_NAME,
-        entity_domain=Platform.LIGHT,
-        schema=_APPLY_CUSTOM_EFFECT,
-        func=f"async_{_APPLY_CUSTOM_EFFECT_NAME}",
-        supports_response=SupportsResponse.OPTIONAL,
-    )
+    _register(hass, _APPLY_CUSTOM_EFFECT_NAME, _APPLY_CUSTOM_EFFECT, supports_response=SupportsResponse.OPTIONAL)
