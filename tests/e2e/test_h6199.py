@@ -450,3 +450,16 @@ async def test_a_lamp_that_never_reports_its_wifi_versions_is_set_up(hass, setup
     assert hass.states.get(ENTITY).state != STATE_UNAVAILABLE
     await _turn_on(hass, effect="Game")
     assert lamp.mode is not None and lamp.mode[0] == MOVIE_SELECTOR  # the video selector
+
+
+@_lamps(NO_UPLOADS)
+async def test_studio_offers_this_lamp_only_the_uploads_it_takes(hass, setup_entry, lamp: Lamp, hass_ws_client) -> None:
+    await _setup(setup_entry)
+    client = await hass_ws_client(hass)
+
+    (device,) = (await ws(client, "devices"))["result"]["devices"]
+
+    assert device["custom_effects"]["advanced"] == "unsupported"  # this firmware takes no layered uploads
+    assert device["custom_effects"]["palette_diy"] == "supported"
+    kinds = {flow["content_kind"] for flow in device["catalogue"]["workflows"]}
+    assert "advanced" not in kinds and "palette_diy" in kinds

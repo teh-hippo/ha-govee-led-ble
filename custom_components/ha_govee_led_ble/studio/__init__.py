@@ -7,7 +7,7 @@ since its own last write.
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -26,7 +26,7 @@ from ..effects.compiler import COMPILER_VERSION, Compiled, compile_content, fact
 from ..effects.content import GENERIC_DIY_KINDS, EffectError, Item, check_document
 from ..models import catalogue
 from ..models.registry import MODELS
-from ..models.vocab import Model, VideoSetting, outcomes
+from ..models.vocab import EffectKind, Model, VideoSetting, outcomes
 from ..runtime import intents
 from ..runtime.commands import RejectedError
 from .store import (
@@ -53,6 +53,29 @@ DEVICE_FIELDS = (
     "static_composition",
 )
 DEVICE_FAILURES = (BleakError, TimeoutError, RejectedError)
+# Studio's kinds of uploaded effect, by the name its support flags use and its workflows end with.
+_UPLOADED = {
+    "painted": EffectKind.PAINTED,
+    "single": EffectKind.PALETTE,
+    "multi": EffectKind.PALETTE_COMBINED,
+    "palette_diy": EffectKind.PALETTE,
+    "advanced": EffectKind.LAYERED,
+}
+
+
+def _uploaded(kind: str) -> EffectKind | None:
+    return _UPLOADED.get(kind) or _UPLOADED.get(kind.rpartition("_")[2])
+
+
+def _offered(data: Mapping[str, Any], model: Model) -> dict[str, Any]:
+    """Studio's model facts narrowed to the uploads this lamp's identity takes; authoring facts stay whole."""
+    taken = model.effects.keys()
+    custom = {
+        kind: "unsupported" if (uploaded := _uploaded(kind)) is not None and uploaded not in taken else support
+        for kind, support in data["custom_effects"].items()
+    }
+    flows = [flow for flow in data["catalogue"]["workflows"] if _uploaded(flow["content_kind"]) in (None, *taken)]
+    return {**data, "custom_effects": custom, "catalogue": {**data["catalogue"], "workflows": flows}}
 
 
 def now() -> str:
@@ -218,7 +241,7 @@ class Studio:
     ) -> dict[str, Any]:
         coordinator = entry.runtime_data
         model = coordinator.resolved
-        data = facts(model)
+        data = _offered(facts(model), model)
         identity = coordinator.device.identity
         payload = {name: data[name] for name in DEVICE_FIELDS}
         payload.update(
