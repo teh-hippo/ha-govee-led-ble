@@ -169,17 +169,25 @@ def a4_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
 
 @dataclass
 class BulkAssembly:
-    """One bounded response on a subscription; a new start or a broken sequence discards the partial response."""
+    """One bounded response to the question being asked; a new start, a broken sequence or the end of the wait
+    discards the partial response, so a late piece never answers a later question."""
 
     chunks: list[bytes] = field(default_factory=list)
     count: int = 0
     final_size: int = 0
+    asking: bool = True  # pieces count only while their question is outstanding
 
     def reset(self) -> None:
         self.chunks.clear()
         self.count = self.final_size = 0
 
+    def ask(self, asking: bool) -> None:
+        self.reset()
+        self.asking = asking
+
     def accept(self, index: int, payload: bytes, count: int = 0, final_size: int = 0) -> bytes | None:
+        if not self.asking:
+            return None  # a late piece of a question we stopped waiting for
         if index == 0:
             self.reset()
             if not 1 <= count <= _BULK_MAX_FRAMES or not 0 <= final_size <= (

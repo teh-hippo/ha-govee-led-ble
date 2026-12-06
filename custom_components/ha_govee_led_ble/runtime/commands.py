@@ -10,7 +10,7 @@ from bleak.exc import BleakError
 
 from ..models.versions import parse
 from ..models.vocab import ACK, IDENTITY_READS, Clock, ConnectRead, Evidence, Model, Read, Reread
-from ..protocol.transport import A1_PREFIX, A3_PREFIX, A4_PREFIX
+from ..protocol.transport import A1_PREFIX, A3_PREFIX, A4_PREFIX, BULK_PREFIX, BulkAssembly
 from . import intents, status
 from .identity import Identity
 from .intents import Intent, Query
@@ -41,8 +41,11 @@ class Commands:
     """One operation at a time per device. The first request starts at once; queued requests for the
     same control are skipped when a newer one arrives before their turn, so the latest wins."""
 
-    def __init__(self, model: Model, link: Link, identity: Identity, state: DeviceState) -> None:
+    def __init__(
+        self, model: Model, link: Link, identity: Identity, state: DeviceState, bulk: BulkAssembly | None = None
+    ) -> None:
         self.model, self.link, self.identity, self.state = model, link, identity, state
+        self._bulk = bulk if bulk is not None else BulkAssembly(asking=False)
         self._lock = asyncio.Lock()
         self._latest: dict[Hashable, object] = {}
         self._waiters: dict[ReplyKey, asyncio.Future[Ack | Reply | None]] = {}
@@ -282,7 +285,7 @@ class Commands:
         sends = [(query, frame) for query in queries for frame in intents.frames(self.identity.current, query)]
         fresh: dict[FieldKey, object] = {}
         for query, frame in sends:
-            required = "mode" if query.read is Read.COLOUR_MODE and self.identity.current.status.bulk else None
+            required = _combined(self.identity.current, query.read)
             while (
                 not _answered(
                     event := (await self._send([frame], self.identity.current.pacing.read, required=required))[0]
@@ -299,7 +302,12 @@ class Commands:
         return fresh
 
     async def _send(
-        self, frames: list[bytes], wait: float, *, uploads_acknowledged: bool = False, required: FieldKey | None = None
+        self,
+        frames: list[bytes],
+        wait: float,
+        *,
+        uploads_acknowledged: bool = False,
+        required: frozenset[FieldKey] = frozenset(),
     ) -> list[Ack | Reply | None]:
         """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write.
         Where uploads are acknowledged, nothing after an upload goes out until the lamp accepts it."""
@@ -309,7 +317,10 @@ class Commands:
             waiter = None
             if key is not None:
                 waiter = self._waiters[key] = loop.create_future()
+            asking = frame[0] == BULK_PREFIX
             try:
+                if asking:
+                    self._bulk.ask(True)
                 sent = time.monotonic()
                 await self.link.write(frame)
                 self._writes += 1
@@ -320,8 +331,8 @@ class Commands:
                             event = await waiter
                     except TimeoutError:
                         pass
-                if required is not None and isinstance(event, Reply) and required not in event.fields:
-                    event = None
+                if required and isinstance(event, Reply) and not required <= event.fields.keys():
+                    event = None  # a combined reply without everything asked of it
                 if _answered(event):
                     self._misses = 0
                 _LOGGER.debug(
@@ -332,6 +343,8 @@ class Commands:
                     time.monotonic() - sent,
                 )
             finally:
+                if asking:
+                    self._bulk.ask(False)
                 if key is not None and self._waiters.get(key) is waiter:
                     del self._waiters[key]
             events.append(event)
@@ -420,6 +433,14 @@ def _control(intent: Intent) -> Hashable:
         case intents.SetRegister(register):
             return "register", register
     return type(intent).__name__
+
+
+def _combined(m: Model, read: Read) -> frozenset[FieldKey]:
+    """What a combined read must carry to count as answered: the mode, and every segment it was asked for."""
+    if not m.status.bulk or read not in (Read.COLOUR_MODE, Read.BULK_STATUS):
+        return frozenset()
+    segments = {("colour", n) for n in range(1, m.commands.segments + 1)} if Read.SEGMENTS in m.status.bulk else set()
+    return frozenset({"mode", *segments})
 
 
 def _answered(event: Ack | Reply | None) -> bool:

@@ -344,6 +344,8 @@ def evidence(m: Model, intent: Intent) -> Evidence | None:
     """What confirms an intent. A video setting is confirmed by the lamp accepting it, as the reference does."""
     if isinstance(intent, SetRegister):
         return intent.register.read
+    if isinstance(intent, PartPower) and Read.PARTS in m.reads:
+        return Read.PARTS  # the lamp's fresh part flags, not a bare acknowledgement
     if isinstance(intent, (PartPower, WhiteBalance, EdgeBrightness, BlankScreen, *DREAMVIEW_INTENTS)):
         return ACK
     cap = CAPS.get(type(intent)) or effect_kind(intent)
@@ -433,9 +435,10 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
         case Query(read, group):
             if read not in m.reads:
                 raise ValueError(f"{m.sku} cannot read {read}")
-            if m.status.bulk and read in {Read.COLOUR_MODE, Read.BULK_STATUS, Read.PARTS, Read.POWER_ON_BEHAVIOUR}:
-                domains = m.setting_reads if read in {Read.COLOUR_MODE, Read.BULK_STATUS} else (read,)
-                return [bulk_status.query(r.value for r in domains if r in {Read.PARTS, Read.POWER_ON_BEHAVIOUR})]
+            if m.status.bulk and read in {Read.COLOUR_MODE, Read.BULK_STATUS}:
+                return [bulk_status.query(r.value for r in m.bulk_domains)]
+            if read in m.status.bulk:
+                return [bulk_status.query((read.value,))]
             if read in DISPLAY_SETTING_READS:
                 return [standard_queries.query(DISPLAY_SETTING, setting=read.value)]
             if read is Read.DREAMVIEW_SAME_BRIGHTNESS:

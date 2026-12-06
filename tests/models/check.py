@@ -114,9 +114,9 @@ def _settings(model: Model) -> list[str]:
     given = model.caps | model.effects.keys()
     errors += [f"{cap} has no confirmation evidence: add it to confirm" for cap in given - set(model.confirm)]
     errors += [
-        f"{cap} is confirmed by {read}, which is not in status.reads"
+        f"{cap} is confirmed by {read}, which this identity does not read"
         for cap, read in model.confirm.items()
-        if cap in given and read != ACK and read not in model.status.reads
+        if cap in given and read != ACK and read not in model.reads
     ]
     # An acknowledgement or a colour-mode echo does not show what each segment renders.
     if model.confirm.get(Cap.SEGMENT_COLOUR_TEMP, Read.SEGMENTS) != Read.SEGMENTS:

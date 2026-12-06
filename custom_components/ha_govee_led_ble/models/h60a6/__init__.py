@@ -45,7 +45,7 @@ _STATUS = StandardStatus(
     segment_group_size=4,
     connect=(*VERSION_READS, *WIFI_VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
     polled=(PolledRead(Read.POWER, Clock.EVERY_POLL), PolledRead(Read.COLOUR_MODE, Clock.STATE)),
-    bulk=True,
+    bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}),
 )
 _SCENES = Scenes("h60a6", frozenset({0}))
 _EFFECTS = {
@@ -59,7 +59,10 @@ _NATIVE_FAMILIES = {
 _CONFIRM = {**STANDARD_CONFIRM, Cap.BRIGHTNESS: ACK}  # no standalone brightness read; bulk replies also carry it
 
 _CAPS_SEGMENTS = _CAPS | {Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_RGB, Cap.SEGMENT_COLOUR_TEMP}
-_STATUS_SEGMENTS = replace(
+# Listed IDs: the reference asks for the sections in the same combined read as the settings.
+_STATUS_COMBINED = replace(_STATUS, bulk=_STATUS.bulk | {Read.SEGMENTS})
+# The owner-qualified identity without an ID answers standalone section pages, as captured.
+_STATUS_PAGES = replace(
     _STATUS,
     connect=(*_STATUS.connect, ConnectRead(Read.SEGMENTS)),
     polled=(*_STATUS.polled, PolledRead(Read.SEGMENTS, Clock.SEGMENTS)),
@@ -70,7 +73,7 @@ _PARTS_WHOLE = (Part("panel", (), 0, frozenset({Cap.BRIGHTNESS})), Part("ring", 
 _SEGMENTED = {
     "caps": _CAPS_SEGMENTS,
     "commands": _COMMANDS,
-    "status": _STATUS_SEGMENTS,
+    "status": _STATUS_COMBINED,
     "parts": _PARTS,
     "power_on_behaviour": True,
 }
@@ -115,7 +118,7 @@ MODEL = Model(
                 Case((When(protocol_ids=frozenset({(1, 1)})),), _WHOLE),
                 Case(
                     (When(firmware_one_of=frozenset({"1.00.41"}), hardware_one_of=frozenset({"1.04.03"})),),
-                    _SEGMENTED,
+                    {**_SEGMENTED, "status": _STATUS_PAGES},
                 ),
             ),
             otherwise=_NO_COLOUR,

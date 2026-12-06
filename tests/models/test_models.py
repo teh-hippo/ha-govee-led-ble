@@ -142,12 +142,12 @@ def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identit
         protocol_ids=frozenset({(1, 1), (1, 3)}),
     )
 
-    assert not [error for error in check(model) if "status.reads" in error]
+    assert not [error for error in check(model) if "does not read" in error]
 
     # A capability given without the read that confirms it is still caught.
     segmented = Case((When(protocol_ids=frozenset({(1, 3)})),), {"caps": H617A.caps, "status": one_zone[1]})
     broken = replace(model, status=one_zone[1], rules=(replace(model.rules[0], cases=(segmented,)),))
-    assert any("status.reads" in error for error in check(broken))
+    assert any("does not read" in error for error in check(broken))
 
 
 @pytest.mark.parametrize(

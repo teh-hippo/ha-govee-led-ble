@@ -151,8 +151,14 @@ class Lamp:
             if self.report_parts_in_bulk:
                 extras[0x30] = bytes(self.parts)
             records |= {int(d): extras[int(d)] for d in write.body.domains if int(d) in extras}
+            pages = []  # sections asked for come as one record per page, as on listed IDs
+            if Domain.segments in (int(d) for d in write.body.domains):
+                size = self.speaks.group_size
+                for group in range(1, (len(self.segments) + size - 1) // size + 1):
+                    page = self.segments[(group - 1) * size : group * size]
+                    pages.append((int(Domain.segments), bytes([group, *(b for lvl, rgb in page for b in (lvl, *rgb))])))
             for bulk_frame in bulk_frames(
-                b"".join(bytes([domain, len(value)]) + value for domain, value in records.items())
+                b"".join(bytes([domain, len(value)]) + value for domain, value in [*records.items(), *pages])
             ):
                 client.notify(bulk_frame)
             return

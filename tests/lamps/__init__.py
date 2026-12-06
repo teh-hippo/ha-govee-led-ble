@@ -64,7 +64,12 @@ PARTS = Model(
     switches=frozenset({Switch.GRADUAL}),
 )
 
-BULK = replace(PARTS, sku="HBULK", status=replace(PARTS.status, bulk=True), power_on_behaviour=True)
+BULK = replace(
+    PARTS,
+    sku="HBULK",
+    status=replace(PARTS.status, bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS})),
+    power_on_behaviour=True,
+)
 
 NATIVE = replace(
     BULK,
@@ -74,7 +79,7 @@ NATIVE = replace(
         3,
         connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
         polled=(PolledRead(Read.POWER, Clock.EVERY_POLL), PolledRead(Read.COLOUR_MODE, Clock.STATE)),
-        bulk=True,
+        bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}),
     ),
     effects={
         EffectKind.NATIVE_DIY: EffectRoute(Transfer.A3, Start.DIY, 254),

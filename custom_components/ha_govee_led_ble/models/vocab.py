@@ -327,7 +327,9 @@ class StandardStatus:
     # values current too; a value may be read at connect, kept up to date, or both.
     polled: tuple[PolledRead, ...] = STANDARD_POLLED
     reread_on: frozenset[Reread] = frozenset({Reread.POWER_CHANGED_OUTSIDE})
-    bulk: bool = False  # mode and setting reads use indexed bulk replies
+    # What the lamp's combined reply carries beyond power, brightness and mode, when asked for it: the mode read then
+    # asks for these too, and is answered only when all of them came. Empty: no combined reply.
+    bulk: frozenset[Read] = frozenset()
     retained_palette: bool = False  # segment pages read during an effect report the retained static colours
     # Which query reads segments: "segments" pages carry brightness and colour, "colour_segments" pages colour only.
     segment_query: Literal["segments", "colour_segments"] = "segments"
@@ -632,12 +634,19 @@ class Model:
             if self.dreamview and (read is not Read.DREAMVIEW_SAME_BRIGHTNESS or self.dreamview_same_brightness)
         )
         power_on = (Read.POWER_ON_BEHAVIOUR,) if self.power_on_behaviour else ()
-        parts = (Read.PARTS,) if self.parts and self.status.bulk else ()
+        parts = (Read.PARTS,) if self.parts and Read.PARTS in self.status.bulk else ()
         return tuple(dict.fromkeys((*camera, *switches, *video, *dreamview, *power_on, *parts)))
 
     @property
     def reads(self) -> frozenset[Read]:
-        return self.status.reads | frozenset(self.setting_reads) | ({Read.BULK_STATUS} if self.status.bulk else set())
+        bulk = {Read.BULK_STATUS, *self.bulk_domains} if self.status.bulk else set()
+        return self.status.reads | frozenset(self.setting_reads) | bulk
+
+    @property
+    def bulk_domains(self) -> tuple[Read, ...]:
+        """What the combined read asks for on this identity, in the reference's order: settings, then segments."""
+        settings = tuple(read for read in self.setting_reads if read in self.status.bulk)
+        return (*settings, *((Read.SEGMENTS,) if Read.SEGMENTS in self.status.bulk else ()))
 
     @property
     def video_settings(self) -> frozenset[VideoSetting]:

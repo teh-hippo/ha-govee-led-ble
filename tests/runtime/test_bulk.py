@@ -115,6 +115,17 @@ def test_bulk_segment_pages_can_repeat_the_domain_and_have_a_short_last_page() -
     assert reply.fields[("colour", 4)] == (255, 255, 255) and reply.fields[("level", 4)] == 40
 
 
+def test_a_piece_arriving_after_we_stopped_waiting_answers_nothing() -> None:
+    first, last = bulk_frames(bytes([4, 1, 50, 0x99, 15, *range(15)]))
+    pending = BulkAssembly(asking=False)
+    pending.ask(True)
+    assert decode(BULK, first, pending) is None
+    pending.ask(False)  # the wait ended
+    assert decode(BULK, last, pending) is None
+    pending.ask(True)  # the next question starts clean
+    assert decode(BULK, last, pending) is None
+
+
 def test_both_controllers_device_records_and_a_music_mode_without_submode_still_give_the_mode() -> None:
     [packet] = bulk_frames(bytes([7, 2, 0x10, 0, 7, 2, 0x11, 0, 5, 1, 0x13]))
     reply = decode(BULK, packet)

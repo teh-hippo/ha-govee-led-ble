@@ -145,6 +145,10 @@ async def test_geometry_and_part_colour_modes_come_from_the_complete_identity(
     await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "rgb_color": [255, 0, 0]}, blocking=True)
     colour_frames = [f for f in lamp.written if f[:2] == bytes([0x33, 5])]
     assert colour_frames[-1][2] == (0x0D if protocol == 1 else 0x15)
+    # Listed IDs with sections read them in the combined read, as the reference does; never page by page.
+    assert not [f for f in lamp.written if f[:2] == bytes([0xAA, 0xA5])]
+    combined = [f for f in lamp.written if f[:2] == bytes([0xAC, 3])]
+    assert combined and (0xA5 in combined[0][3 : 3 + combined[0][2]]) == (protocol >= 2)
 
 
 def test_the_schema_admits_only_the_report_domains_this_lamp_sends() -> None:

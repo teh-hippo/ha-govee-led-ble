@@ -20,12 +20,12 @@ _LOGGER = logging.getLogger(__name__)
 
 class Device:
     def __init__(self, hass: HomeAssistant, address: str, model: Model) -> None:
-        self._bulk = BulkAssembly()
+        self._bulk = BulkAssembly(asking=False)
         self.model = model
         self.identity = Identity(model)
         self.state = DeviceState(lambda: self.identity.current, model.status.retained_palette)
         self.link = Link(hass, address, self._frame, self._lost, model.pacing.idle_release, self._bulk.reset)
-        self.commands = Commands(model, self.link, self.identity, self.state)
+        self.commands = Commands(model, self.link, self.identity, self.state, self._bulk)
         self.on_change: Callable[[], None] = lambda: None  # observed state or identity changed
         self.on_lost: Callable[[], None] = lambda: None  # the lamp or the path to it ended the link
 

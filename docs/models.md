@@ -35,6 +35,10 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
   unless the reference goes on without its reply (`optional=True`: the Wi-Fi versions). A model on the standard
   sequence (`STANDARD_READS`) names nothing; one with extras builds it from `VERSION_READS`, its extras,
   `STATE_READS` and `SEGMENT_READS`. Setup is ready after the last required read.
+- **Combined reads:** a lamp whose reference asks for several values in one request names what that reply carries
+  in `StandardStatus.bulk` (settings, part flags, segment pages). Its mode read then asks for them together and counts
+  as answered only when all came; nothing it carries is read again on its own. Each identity declares its own set, as
+  the reference asks it.
 - **Kept up to date:** `StandardStatus.polled`, what a held connection asks again and on which clock, and `reread_on`,
   the events after which the connect reads are made again. Both are `STANDARD_POLLED` and today's events unless the
   evidence says otherwise; they are separate from the connect reads, and a value may be in either or both.
