@@ -92,6 +92,8 @@ def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None) -> 
         return Compiled(_palette(content, catalogue, speed, diy_code), kind, "diy", diy_code)
     if kind == "native_effect":
         return _native(model, content, data, diy_code)
+    if kind == "scene_builtin":
+        return _builtin_scene(model, content)
     if kind == "music_profile":
         return Compiled(_music(content, model, limits), kind, "music", None)
     if kind == "advanced":
@@ -291,6 +293,21 @@ def _movement(raw: Mapping[str, Any]) -> Movement:
         direction=_byte(raw, "direction", _DIRECTION_MAX),
     )
     return Movement(flags, _byte(raw, "distance"), _byte(raw, "speed"))
+
+
+def _builtin_scene(model: Model, content: Mapping[str, Any]) -> Compiled:
+    """A saved built-in scene runs as the scene itself, at its saved speed option."""
+    template = content.get("template")
+    if model.scenes is None or not isinstance(template, Mapping) or template.get("sku") != model.sku:
+        raise EffectError("the saved scene belongs to another catalogue")
+    ids = (template.get("scene_id"), template.get("effect_id"))
+    found = next(((k, s) for k, s in model.scenes.by_name.scenes.items() if s.template == ids), None)
+    if found is None or not model.scenes.accepts(found[1]):
+        raise EffectError("the saved scene is not in this lamp's catalogue")
+    speed = content.get("speed_index")
+    if speed is not None and (not isinstance(speed, int) or isinstance(speed, bool)):
+        raise EffectError("a scene speed index must be an integer")
+    return Compiled(intents.Scene(found[0], speed), "scene_builtin", "scene", model.scenes.selector(found[1]))
 
 
 def _native(model: Model, content: Mapping[str, Any], data: Mapping[str, Any], diy_code: int | None) -> Compiled:

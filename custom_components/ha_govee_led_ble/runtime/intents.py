@@ -95,6 +95,7 @@ class Query:
 @dataclass(frozen=True)
 class Scene:
     key: str  # catalogue selector name
+    speed: int | None = None  # a speed option the scene offers; None: its default
 
 
 @dataclass(frozen=True)
@@ -454,8 +455,8 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
                 return [standard_queries.query(DREAMVIEW_MODULE, setting=DREAMVIEW_SAME_BRIGHTNESS)]
             domain = m.status.segment_query if read is Read.SEGMENTS else read.value
             return [standard_queries.query(domain, group, m.status.colour_mode_selector)]
-        case Scene(key):
-            return _scene(m, key)
+        case Scene(key, speed):
+            return _scene(m, key, speed)
         case MusicIntent(mode, sensitivity):
             mode_code, value, preset = _music(m, mode, sensitivity)
             upload = effect_bodies.music_body(mode_code, preset.palette, preset.settings) if preset else []
@@ -545,7 +546,7 @@ def _kelvin(m: Model, segments: tuple[int, ...], kelvin: int) -> bytes:
     return m.commands.writers.static_colour(KELVIN_DIRECT_RGB, value, preview, mask)
 
 
-def _scene(m: Model, key: str) -> list[bytes]:
+def _scene(m: Model, key: str, speed_option: int | None = None) -> list[bytes]:
     assert m.scenes is not None
     found = m.scenes.by_name.find(key)
     if found is None:
@@ -555,15 +556,19 @@ def _scene(m: Model, key: str) -> list[bytes]:
         raise ValueError(f"{m.sku} scene {key!r} needs a scene format this lamp lacks")
     upload: list[bytes] = []
     param = scene.param if m.scenes.selector_codes is None else b""  # selector-only scenes upload nothing
+    if speed_option is not None and scene.speed_default is None:
+        raise ValueError(f"{m.sku} scene {key!r} has no speed options")
+    speed = scene.speed_default if speed_option is None else speed_option
     if param and scene.scene_type is SceneType.LAYERED:
-        speed = scene.speed_default
         upload = effect_bodies.layered_scene(param, scene.speed_pages, speed, m.scenes.geometry)
     elif param and scene.scene_type is SceneType.NATIVE:
         family = m.native_families.get(scene.native_family) if scene.native_family is not None else None
         if family is None:
             raise ValueError("native scene has no family route on this identity")
-        if scene.native_speeds and scene.speed_default is not None:
-            param = native_bodies.layer_speeds(param, scene.native_speeds[scene.speed_default])
+        if scene.native_speeds and speed is not None:
+            if not 0 <= speed < len(scene.native_speeds):
+                raise ValueError(f"{m.sku} scene {key!r} has no speed option {speed}")
+            param = native_bodies.layer_speeds(param, scene.native_speeds[speed])
         upload = _native_upload(family, param)
     elif param and scene.scene_type is SceneType.PALETTE:
         upload = effect_bodies.palette_scene(param)
