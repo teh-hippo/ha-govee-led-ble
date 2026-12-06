@@ -29,7 +29,7 @@ PYTHONPATH=. "$VENV/bin/python" "$REBUILD/tools/rebuild_baseline/effect_names.py
   fw1.06.10-hw1.00.05=,,1.06.10,1.00.05 > effects.json  # LABEL=protocol_type,protocol_code,firmware,hardware[,wifi_firmware,wifi_hardware]
 ```
 
-Both reproduce H617A's committed files exactly.
+Both reproduce the content of H617A's committed files (key order aside).
 
 ## Contents
 

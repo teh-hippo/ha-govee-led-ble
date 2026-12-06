@@ -89,7 +89,7 @@ Use available evidence to confirm the active operation and revision; an issue, c
 Distinguish evidence strength from the conclusion, and a software comparison from hardware confirmation.
 Record competing routes and the observation that would distinguish them.
 Keep private references out of the repository and public discussion.
-The [shared evidence method](.github/skills/govee-shared.md) covers model investigation and reporting.
+The [`govee-model` skill](.github/skills/govee-model/SKILL.md) covers model investigation and reporting.
 
 ### Identity qualification
 

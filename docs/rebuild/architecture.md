@@ -331,7 +331,7 @@ Not tested: Kaitai output itself, HA internals, one test per device, one test pe
 
 - **Decided: unowned models (maintainer, 2026-12-03).** During migration, every model must match the byte baseline. Each
   mismatch is traced through old and new code and resolved as either a new-code mistake or a deliberate fix of an
-  old bug. At the audit gate, `govee-audit` checks each model against the evidence. After that, the baseline is deleted
+  old bug. At the audit gate, `govee-model affirm` checks each model against the evidence. After that, the baseline is deleted
   and the owner evidence replays (§7) stay as the permanent guard.
 - **Proxy slots under hold:** dropped (maintainer, 2026-12-06). HA's Bluetooth integration already reports each adapter's and proxy's connection slots.
 - **Polling (decided 2026-12-05, after the reference):** one mechanism, HA's coordinator poll. A held link is polled
