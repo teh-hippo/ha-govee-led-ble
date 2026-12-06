@@ -87,6 +87,8 @@ types:
         type: u1
       - id: num_points
         type: u1
+        valid:
+          min: 1
       - id: points
         type: u1
         repeat: expr

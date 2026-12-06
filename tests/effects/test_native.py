@@ -92,7 +92,7 @@ def test_saved_native_content_builds_named_bodies_on_its_family_route(content, t
     assert end == len(sent) - 2
 
 
-@pytest.mark.parametrize("fault", ["model", "family", "point", "parameters", "layer"])
+@pytest.mark.parametrize("fault", ["model", "family", "point", "parameters", "layer", "line_flow_without_points"])
 def test_invalid_native_content_is_refused_before_any_write(fault) -> None:
     content = deepcopy(PAINT if fault == "point" else DIY)
     if fault == "model":
@@ -103,6 +103,8 @@ def test_invalid_native_content_is_refused_before_any_write(fault) -> None:
         content["layers"][0]["groups"][0]["indices"] = [NATIVE.lights]
     elif fault == "parameters":
         content["layers"][0] |= {"kind": 1, "parameters": "00"}
+    elif fault == "line_flow_without_points":  # the reference builds a line flow from at least one point
+        content["layers"][0] |= {"kind": 2, "points": [], "parameters": "0000000000"}
     else:
         content["layers"][0]["type"] = "paint"
     with pytest.raises((ValueError, EffectError)):
