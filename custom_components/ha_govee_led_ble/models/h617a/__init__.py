@@ -1,7 +1,5 @@
 """H617A LED Strip."""
 
-from dataclasses import replace
-
 from ...protocol.converters import KelvinTable
 from ...protocol.writers.effect_bodies import SceneGeometry
 from ..vocab import (
@@ -96,11 +94,6 @@ _MUSIC = Music(
 
 _SCENES = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_LIGHTS, full_layer_options=True))
 
-_SCENES_OLDER_LAYER_OPTIONS = replace(
-    _SCENES, geometry=SceneGeometry(physical_ic_count=_LIGHTS, full_layer_options=False)
-)
-_SCENES_FORMAT_0 = replace(_SCENES_OLDER_LAYER_OPTIONS, scene_formats=frozenset({0}))
-
 
 MODEL = Model(
     sku="H617A",
@@ -109,16 +102,18 @@ MODEL = Model(
     commands=_COMMANDS,
     status=_STATUS,
     music=_MUSIC,
+    scenes=_SCENES,
     effects=STANDARD_EFFECTS,
     rules=(
         Rule(
-            "scene format 1: firmware at least 1.06.00 and hardware at least 1.00.02; "
+            "scene format 1: firmware at least 1.06.00 and hardware at least 1.00.02",
+            cases=(Case((When("1.06.00", "1.00.02"),), {"scenes.scene_formats": _SCENES.scene_formats}),),
+            otherwise={"scenes.scene_formats": frozenset({0})},
+        ),
+        Rule(
             "full scene layer options: firmware at least 1.06.00 and hardware at least 1.00.03",
-            cases=(
-                Case((When("1.06.00", "1.00.03"),), {"scenes": _SCENES}),
-                Case((When("1.06.00", "1.00.02"),), {"scenes": _SCENES_OLDER_LAYER_OPTIONS}),
-            ),
-            otherwise={"scenes": _SCENES_FORMAT_0},
+            cases=(Case((When("1.06.00", "1.00.03"),), {"scenes.geometry.full_layer_options": True}),),
+            otherwise={"scenes.geometry.full_layer_options": False},
         ),
     ),
     confirmation_issue=443,

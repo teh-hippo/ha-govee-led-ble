@@ -119,35 +119,49 @@ def _query(read: Read) -> bytes:
 
 
 H617A = registry.MODELS["H617A"]
-_SEGMENT_CAPS = frozenset({Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP})
 
 
 def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identity() -> None:
     status = H617A.status
-    unpaged = replace(
+    unread = replace(
         status,
-        connect=tuple(step for step in status.connect if step.read is not Read.SEGMENTS),
-        polled=tuple(step for step in status.polled if step.read is not Read.SEGMENTS),
+        connect=tuple(step for step in status.connect if step.read is not Read.BRIGHTNESS),
+        polled=tuple(step for step in status.polled if step.read is not Read.BRIGHTNESS),
     )
-    one_zone = (H617A.caps - _SEGMENT_CAPS, unpaged)
+    on_1_3 = (When(protocol_ids=frozenset({(1, 3)})),)
     model = replace(
         H617A,
+        caps=H617A.caps - {Cap.BRIGHTNESS},
+        protocol_ids=frozenset({(1, 1), (1, 3)}),
         rules=(
             Rule(
-                "test: segments and their pages from protocol 1/3; one zone on 1/1",
-                cases=(Case((When(protocol_ids=frozenset({(1, 3)})),), {"caps": H617A.caps, "status": H617A.status}),),
-                otherwise={"caps": one_zone[0], "status": one_zone[1]},
+                "test: brightness and its read from protocol 1/3",
+                cases=(Case(on_1_3, {"caps.brightness": True, "status": status}),),
+                otherwise={"caps.brightness": False, "status": unread},
             ),
         ),
-        protocol_ids=frozenset({(1, 1), (1, 3)}),
     )
 
     assert not [error for error in check(model) if "does not read" in error]
 
     # A capability given without the read that confirms it is still caught.
-    segmented = Case((When(protocol_ids=frozenset({(1, 3)})),), {"caps": H617A.caps, "status": one_zone[1]})
-    broken = replace(model, status=one_zone[1], rules=(replace(model.rules[0], cases=(segmented,)),))
-    assert any("does not read" in error for error in check(broken))
+    broken = Case(on_1_3, {"caps.brightness": True, "status": unread})
+    rule = replace(model.rules[0], cases=(broken,), otherwise={"caps.brightness": False, "status": status})
+    assert any("does not read" in error for error in check(replace(model, rules=(rule,))))
+
+
+def test_a_rule_copying_two_checks_is_flagged() -> None:
+    formats = {"scenes.scene_formats": frozenset({0, 1})}
+    welded = Rule(
+        "test: scene format 1 and full scene layer options in one rule",
+        cases=(
+            Case((When("1.06.00", "1.00.03"),), {**formats, "scenes.geometry.full_layer_options": True}),
+            Case((When("1.06.00", "1.00.02"),), {**formats, "scenes.geometry.full_layer_options": False}),
+        ),
+        otherwise={"scenes.scene_formats": frozenset({0}), "scenes.geometry.full_layer_options": False},
+    )
+
+    assert any("copies two checks" in error for error in check(replace(H617A, rules=(welded,))))
 
 
 @pytest.mark.parametrize(

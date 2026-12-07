@@ -1,11 +1,11 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from itertools import product
 from types import MappingProxyType
-from typing import Any, Literal
+from typing import Any, Literal, get_args, get_type_hints
 
 from ..protocol.converters import KelvinTable, Rgb, brightness_percent, segment_mask_lsb
 from ..protocol.transport import Transfer
@@ -471,6 +471,9 @@ class IdentityValue(StrEnum):
         return f"{self.replace('wifi_', 'Wi-Fi ').replace('_', ' ')} version"
 
 
+_VERSIONS = (IdentityValue.FIRMWARE, IdentityValue.HARDWARE, IdentityValue.WIFI_FIRMWARE, IdentityValue.WIFI_HARDWARE)
+
+
 @dataclass(frozen=True)
 class Seen:
     """What the lamp reported: its versions, and its protocol ID once an advertisement has been seen."""
@@ -543,12 +546,12 @@ class When:
 @dataclass(frozen=True)
 class Case:
     when: tuple[When, ...]  # any one alternative holding is enough
-    then: Mapping[str, Any]  # the Model settings this case gives; check.py proves the names
+    then: Mapping[str, Any]  # each facet this case gives (see `facet`); check.py proves the paths
 
 
 @dataclass(frozen=True)
 class Rule:
-    """Model settings that depend on identity: the first case that holds applies, else `otherwise`."""
+    """The facets one reference check decides: the first case that holds applies, else `otherwise`."""
 
     mirrors: str  # the reference check this copies, or the evidence for a labelled deviation
     cases: tuple[Case, ...]
@@ -616,10 +619,14 @@ class Model:
         return frozenset({Transfer.A3, *effects, *(family.transfer for family in self.native_families.values())})
 
     def evidence(self, cap: Cap | EffectKind) -> Evidence | None:
-        """What confirms a capability. Colour-only segment pages carry no brightness, so it trusts the ACK there."""
+        """What confirms a capability. A section write trusts its ACK where the section pages are not read, and a
+        section level where the pages carry colour only."""
+        found = self.confirm.get(cap)
+        if found == Read.SEGMENTS and Read.SEGMENTS not in self.reads:
+            return ACK
         if cap is Cap.SEGMENT_BRIGHTNESS and self.status.segment_query == "colour_segments":
             return ACK
-        return self.confirm.get(cap)
+        return found
 
     @property
     def registers(self) -> frozenset[Register]:
@@ -691,10 +698,49 @@ def resolve(
     unlisted = protocol_id is not None and protocol_id not in model.protocol_ids
     protocol = max(model.protocol_ids) if unlisted else protocol_id
     seen = Seen(parse(firmware), parse(hardware), protocol, advertised, parse(wifi_firmware), parse(wifi_hardware))
-    settings: dict[str, Any] = {"experimental": True} if unlisted else {}
-    for rule in model.rules:
-        settings.update(rule.outcome(seen))
-    return replace(model, **settings)
+    resolved = _given(model, [rule.outcome(seen) for rule in model.rules])
+    return replace(resolved, experimental=True) if unlisted else resolved
+
+
+def facet(owner: Any, path: str) -> Any:
+    """What a rule gives: a setting, a field of one (`scenes.scene_formats`), or whether a set holds a member or what
+    a mapping holds for a key, named by its value (`caps.segment_brightness`, `effects.layered`; None: no entry)."""
+    name, _, rest = path.partition(".")
+    value = getattr(owner, name)
+    if not rest:
+        return value
+    if isinstance(value, frozenset):
+        return _member(owner, name, rest) in value
+    if isinstance(value, Mapping):
+        return value.get(_member(owner, name, rest))
+    return facet(value, rest)
+
+
+def _with(owner: Any, path: str, given: Any) -> Any:
+    name, _, rest = path.partition(".")
+    value = getattr(owner, name)
+    if not rest:
+        return replace(owner, **{name: given})
+    if isinstance(value, frozenset | Mapping):
+        member = _member(owner, name, rest)
+        if isinstance(value, frozenset):
+            return replace(owner, **{name: value | {member} if given else value - {member}})
+        kept = {key: entry for key, entry in value.items() if key != member}
+        return replace(owner, **{name: kept if given is None else kept | {member: given}})
+    return replace(owner, **{name: _with(value, rest, given)})
+
+
+def _member(owner: Any, name: str, value: str) -> Any:
+    """A set's member or a mapping's key, by its enum value."""
+    kind = get_args(get_type_hints(type(owner))[name])[0]
+    return kind(value)
+
+
+def _given(model: Model, outcomes: Iterable[Mapping[str, Any]]) -> Model:
+    for outcome in outcomes:
+        for path, value in outcome.items():
+            model = _with(model, path, value)
+    return model
 
 
 def required(model: Model) -> frozenset[IdentityValue]:
@@ -718,7 +764,33 @@ def every_part(model: Model) -> dict[str, Part]:
     return {part.key: part for outcome in outcomes(model) for part in outcome.parts}
 
 
-def outcomes(model: Model) -> list[Model]:
-    """The model under every combination of rule outcomes, for whatever must cover any identity."""
-    choices = [(*(case.then for case in rule.cases), rule.otherwise) for rule in model.rules]
-    return [replace(model, **{k: v for then in combo for k, v in then.items()}) for combo in product(*choices)]
+_OUTCOMES: dict[int, tuple[Model, tuple[Model, ...]]] = {}  # each model held, so its id stays its own
+
+
+def outcomes(model: Model) -> tuple[Model, ...]:
+    """The model as each identity a lamp can have resolves it, once each, for whatever must cover any identity."""
+    if (cached := _OUTCOMES.get(id(model))) is None:
+        chosen: dict[tuple[int, ...], list[Mapping[str, Any]]] = {}
+        for seen in _samples(model):
+            picked = [rule.outcome(seen) for rule in model.rules]
+            chosen.setdefault(tuple(map(id, picked)), picked)
+        cached = _OUTCOMES[id(model)] = (model, tuple(_given(model, picked) for picked in chosen.values()))
+    return cached[1]
+
+
+def _samples(model: Model) -> Iterator[Seen]:
+    """One identity for each way the rules tell lamps apart: each version a rule names, the one just above an exact
+    one, the lowest, an optional version unreported, and each listed protocol ID or none."""
+    unseen = Seen(None, None, None, advertised=False)
+    points: dict[IdentityValue, set[Version | None]] = {value: {(0, 0, 0)} for value in _VERSIONS}
+    for when in (when for rule in model.rules for case in rule.cases for when in case.when):
+        for value, _seen, least, below, one_of in when._bounds(unseen):
+            points[value] |= {parse(version) for version in filter(None, (least, below))}
+            points[value] |= {
+                (*version[:2], version[2] + bump) for version in map(parse, one_of or ()) if version for bump in (0, 1)
+            }
+    for value in set(_VERSIONS) - required(model):
+        points[value].add(None)
+    firmware, hardware, wifi_firmware, wifi_hardware = (points[value] for value in _VERSIONS)
+    for found in product(firmware, hardware, (*model.protocol_ids, None), wifi_firmware, wifi_hardware):
+        yield Seen(found[0], found[1], found[2], True, found[3], found[4])

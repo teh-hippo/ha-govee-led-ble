@@ -1,19 +1,16 @@
 """H617E LED Strip."""
 
 from dataclasses import replace
-from types import MappingProxyType
 
 from ...protocol.converters import KelvinTable
 from ...protocol.writers.effect_bodies import SceneGeometry
 from ..vocab import (
-    ACK,
     BLUE,
     GREEN,
     MUSIC_PALETTE,
     NO_COLOUR,
     ORANGE,
     RED,
-    STANDARD_CONFIRM,
     STANDARD_EFFECTS,
     STANDARD_MUSIC_MODES,
     STANDARD_POLLED,
@@ -59,12 +56,6 @@ _STATUS_UNREAD_SECTIONS = replace(
     _STATUS,
     connect=(*VERSION_READS, *STATE_READS),
     polled=tuple(step for step in STANDARD_POLLED if step.read is not Read.SEGMENTS),
-)
-_CONFIRM_UNREAD_SECTIONS = MappingProxyType(
-    {
-        **STANDARD_CONFIRM,
-        **dict.fromkeys((Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP), ACK),
-    }
 )
 
 # The reference's own defaults for 30 lights, each mode's default parameters at this light count.
@@ -120,11 +111,6 @@ _SCENES = Scenes(
     "h617e", frozenset({0, 1}), SceneGeometry(physical_ic_count=_LIGHTS, full_layer_options=True), compatible="h617a"
 )
 
-_SCENES_OLDER_LAYER_OPTIONS = replace(
-    _SCENES, geometry=SceneGeometry(physical_ic_count=_LIGHTS, full_layer_options=False)
-)
-_SCENES_FORMAT_0 = replace(_SCENES_OLDER_LAYER_OPTIONS, scene_formats=frozenset({0}))
-
 
 MODEL = Model(
     sku="H617E",
@@ -133,25 +119,27 @@ MODEL = Model(
     commands=_COMMANDS,
     status=_STATUS,
     music=_MUSIC,
+    scenes=_SCENES,
     effects=STANDARD_EFFECTS,
     switches=frozenset({Switch.GRADUAL}),
     rules=(
         Rule(
             "scene format 1: firmware at least 1.06.00 and hardware at least 1.00.02, the reference's scene admission "
-            "check, which gives this product type no exemption; full scene layer options: firmware at least 1.06.00 "
-            "and hardware at least 1.00.03, the reference's older layer options check, which lists this product type "
-            "with the H617A's",
-            cases=(
-                Case((When("1.06.00", "1.00.03"),), {"scenes": _SCENES}),
-                Case((When("1.06.00", "1.00.02"),), {"scenes": _SCENES_OLDER_LAYER_OPTIONS}),
-            ),
-            otherwise={"scenes": _SCENES_FORMAT_0},
+            "check, which gives this product type no exemption",
+            cases=(Case((When("1.06.00", "1.00.02"),), {"scenes.scene_formats": _SCENES.scene_formats}),),
+            otherwise={"scenes.scene_formats": frozenset({0})},
+        ),
+        Rule(
+            "full scene layer options: firmware at least 1.06.00 and hardware at least 1.00.03, the reference's older "
+            "layer options check, which lists this product type with the H617A's",
+            cases=(Case((When("1.06.00", "1.00.03"),), {"scenes.geometry.full_layer_options": True}),),
+            otherwise={"scenes.geometry.full_layer_options": False},
         ),
         Rule(
             "section reads: firmware at least 1.06.00 and hardware at least 1.00.03, the reference's section "
             "brightness check, which gates only reading the section pages; below it the section writes stay",
-            cases=(Case((When("1.06.00", "1.00.03"),), {"status": _STATUS, "confirm": STANDARD_CONFIRM}),),
-            otherwise={"status": _STATUS_UNREAD_SECTIONS, "confirm": _CONFIRM_UNREAD_SECTIONS},
+            cases=(Case((When("1.06.00", "1.00.03"),), {"status": _STATUS}),),
+            otherwise={"status": _STATUS_UNREAD_SECTIONS},
         ),
     ),
 )

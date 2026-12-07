@@ -89,9 +89,6 @@ _SCENES = Scenes("h618a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_LI
 _STATUS_FOUR_PER_PAGE = replace(_STATUS, segment_group_size=4)
 # No brightness on these pages: segment brightness trusts the ACK.
 _STATUS_COLOUR_ONLY = replace(_STATUS_FOUR_PER_PAGE, segment_query="colour_segments")
-_SCENES_FORMAT_0 = replace(
-    _SCENES, scene_formats=frozenset({0}), geometry=SceneGeometry(physical_ic_count=_LIGHTS, full_layer_options=False)
-)
 
 
 MODEL = Model(
@@ -101,6 +98,7 @@ MODEL = Model(
     commands=_COMMANDS,
     status=_STATUS,
     music=_MUSIC,
+    scenes=_SCENES,
     effects=STANDARD_EFFECTS,
     rules=(
         Rule(
@@ -118,8 +116,13 @@ MODEL = Model(
         ),
         Rule(
             "scene format 1 and full scene layer options: firmware at least 1.06.00 and hardware at least 1.00.02",
-            cases=(Case((When("1.06.00", "1.00.02"),), {"scenes": _SCENES}),),
-            otherwise={"scenes": _SCENES_FORMAT_0},
+            cases=(
+                Case(
+                    (When("1.06.00", "1.00.02"),),
+                    {"scenes.scene_formats": _SCENES.scene_formats, "scenes.geometry.full_layer_options": True},
+                ),
+            ),
+            otherwise={"scenes.scene_formats": frozenset({0}), "scenes.geometry.full_layer_options": False},
         ),
     ),
     confirmation_issue=690,

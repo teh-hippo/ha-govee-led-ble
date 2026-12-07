@@ -17,7 +17,6 @@ from ..vocab import (
     BlankScreenPolicy,
     Cap,
     Case,
-    EffectKind,
     EffectRoute,
     Model,
     Music,
@@ -29,7 +28,6 @@ from ..vocab import (
     Start,
     Video,
     VideoMode,
-    VideoSetting,
     When,
     Writers,
 )
@@ -96,8 +94,6 @@ _VIDEO = Video(
 
 _SCENES = Scenes("h6199", frozenset({0, 1}))
 
-_EFFECTS = {EffectKind.PALETTE: DIY_ROUTE, EffectKind.LAYERED: LAYERED_ROUTE}
-
 _CAPS_EARLY = _CAPS - {Cap.SEGMENT_BRIGHTNESS}  # its colour-only pages and frames carry no segment level
 _REGISTER = BrightnessRegister(20, 254)
 _WRITERS_EARLY = Writers(
@@ -123,59 +119,12 @@ _MUSIC_EARLY = Music(
     )
 )
 # The early language runs every uploaded scene, and every uploaded layered effect, of a type through one selector.
-_LAYERED_SELECTOR = 401
-_SCENES_EARLY = replace(_SCENES, type_selectors={SceneType.PALETTE: 199, SceneType.LAYERED: _LAYERED_SELECTOR})
-# Its palette DIY travels in A1 frames.
-_PALETTE_EARLY = EffectRoute(Transfer.A1, Start.DIY)
-_EFFECTS_EARLY = {
-    EffectKind.PALETTE: _PALETTE_EARLY,
-    EffectKind.LAYERED: replace(LAYERED_ROUTE, code=_LAYERED_SELECTOR),
-}
+_TYPE_SELECTORS_EARLY = {SceneType.PALETTE: 199, SceneType.LAYERED: 401}
+_PALETTE_EARLY = EffectRoute(Transfer.A1, Start.DIY)  # its palette DIY travels in A1 frames
 # Firmware without scene uploads runs these built-in scenes by their selector alone.
-_SCENES_SELECTOR_ONLY = Scenes(
-    "h6199", frozenset({0}), selector_codes=frozenset({0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22})
-)
-
-_STANDARD_LANGUAGE = {"commands": _COMMANDS, "music": _MUSIC, "status": _STATUS}
-_EARLY_LANGUAGE = {"commands": _COMMANDS_EARLY, "music": _MUSIC_EARLY, "status": _STATUS_COLOUR_ONLY}
+_SELECTOR_CODES = frozenset({0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22})
 _DREAMVIEW_MEMBERS = 5  # the reference's limit for this product type
-_ALL_REGISTERS = frozenset({VideoSetting.WHITE_BALANCE, VideoSetting.RELATIVE_BRIGHTNESS, VideoSetting.BLANK_SCREEN})
-_UPLOADS = {
-    **_STANDARD_LANGUAGE,
-    "caps": _CAPS,
-    "video_sound_effects": True,
-    "scenes": _SCENES,
-    "effects": _EFFECTS,
-}
-_NO_UPLOADS = {
-    **_STANDARD_LANGUAGE,
-    "caps": _CAPS,
-    "video_sound_effects": False,
-    "scenes": _SCENES_SELECTOR_ONLY,
-    "effects": {EffectKind.PALETTE: DIY_ROUTE},
-}
-_EARLY_UPLOADS = {
-    **_EARLY_LANGUAGE,
-    "caps": _CAPS_EARLY,
-    "video_sound_effects": True,
-    "scenes": _SCENES_EARLY,
-    "effects": _EFFECTS_EARLY,
-}
-_EARLY_NO_UPLOADS = {
-    **_EARLY_LANGUAGE,
-    "caps": _CAPS_EARLY,
-    "video_sound_effects": False,
-    "scenes": _SCENES_SELECTOR_ONLY,
-    "effects": {EffectKind.PALETTE: _PALETTE_EARLY},
-}
-# Without a protocol ID the language is unknown; power is the one write every H6199 language shares.
-_POWER_ONLY = {
-    **_EARLY_LANGUAGE,
-    "caps": frozenset({Cap.POWER}),
-    "video_sound_effects": False,
-    "scenes": _SCENES_SELECTOR_ONLY,
-    "effects": {},
-}
+_KNOWN_LANGUAGE = When(protocol_ids=_PROTOCOL_IDS)
 
 MODEL = Model(
     sku="H6199",
@@ -183,42 +132,76 @@ MODEL = Model(
     caps=_CAPS,
     commands=_COMMANDS,
     status=_STATUS,
+    scenes=_SCENES,
     upload_acks=frozenset(),  # starts an upload whatever its acknowledgement says, as the integration always has
     video=_VIDEO,
+    dreamview_members=_DREAMVIEW_MEMBERS,
     rules=(
         Rule(
-            "language, scene uploads and video sound effects: protocol 1/1 speaks the early language, 2/1 and later "
-            "the standard one; 1/1 and 2/1 take scene uploads and sound effects from firmware 1.06.01 on hardware "
-            "1.x, or 1.07.02 on hardware 3.x except 3.04.x; 3/1 and 4/1 always do. Without a protocol ID the lamp is "
-            "power only",
+            "command language: protocol 1/1 speaks the early language, 2/1 and later the standard one. Without a "
+            "protocol ID the language is unknown, and power, the one write every language shares, is all it takes",
+            cases=(
+                Case(
+                    (When(protocol_ids=_STANDARD | _NEWER),),
+                    {
+                        "caps": _CAPS,
+                        "commands": _COMMANDS,
+                        "status": _STATUS,
+                        "music": _MUSIC,
+                        "scenes.type_selectors": {},
+                        "effects.palette": DIY_ROUTE,
+                    },
+                ),
+                Case(
+                    (When(protocol_ids=_EARLY),),
+                    {
+                        "caps": _CAPS_EARLY,
+                        "commands": _COMMANDS_EARLY,
+                        "status": _STATUS_COLOUR_ONLY,
+                        "music": _MUSIC_EARLY,
+                        "scenes.type_selectors": _TYPE_SELECTORS_EARLY,
+                        "effects.palette": _PALETTE_EARLY,
+                    },
+                ),
+            ),
+            otherwise={
+                "caps": frozenset({Cap.POWER}),
+                "commands": _COMMANDS_EARLY,
+                "status": _STATUS_COLOUR_ONLY,
+                "music": _MUSIC_EARLY,
+                "scenes.type_selectors": {},
+                "effects.palette": None,
+            },
+        ),
+        Rule(
+            "scene uploads and video sound effects: 1/1 and 2/1 take them from firmware 1.06.01 on hardware 1.x, or "
+            "1.07.02 on hardware 3.x except 3.04.x; 3/1 and 4/1 always do",
             cases=(
                 Case(
                     (
-                        When("1.06.01", "1.00.00", "2.00.00", _STANDARD),
-                        When("1.07.02", "3.00.00", "3.04.00", _STANDARD),
-                        When("1.07.02", "3.05.00", "4.00.00", _STANDARD),
+                        When("1.06.01", "1.00.00", "2.00.00", _EARLY | _STANDARD),
+                        When("1.07.02", "3.00.00", "3.04.00", _EARLY | _STANDARD),
+                        When("1.07.02", "3.05.00", "4.00.00", _EARLY | _STANDARD),
                         When(protocol_ids=_NEWER),
                     ),
-                    _UPLOADS,
+                    {
+                        "scenes.scene_formats": _SCENES.scene_formats,
+                        "scenes.selector_codes": None,
+                        "video_sound_effects": True,
+                        "effects.layered": LAYERED_ROUTE,
+                    },
                 ),
-                Case((When(protocol_ids=_STANDARD),), _NO_UPLOADS),
-                Case(
-                    (
-                        When("1.06.01", "1.00.00", "2.00.00", _EARLY),
-                        When("1.07.02", "3.00.00", "3.04.00", _EARLY),
-                        When("1.07.02", "3.05.00", "4.00.00", _EARLY),
-                    ),
-                    _EARLY_UPLOADS,
-                ),
-                Case((When(protocol_ids=_EARLY),), _EARLY_NO_UPLOADS),
             ),
-            otherwise=_POWER_ONLY,
+            otherwise={
+                "scenes.scene_formats": frozenset({0}),
+                "scenes.selector_codes": _SELECTOR_CODES,
+                "video_sound_effects": False,
+                "effects.layered": None,
+            },
         ),
         Rule(
-            "video registers: relative brightness and blank screen from firmware 1.10.02 on hardware 3.02.01 or "
-            "3.02.10 with Wi-Fi firmware 1.00.30 or later on Wi-Fi hardware 1.03.00; white balance from firmware "
-            "1.08.11 on hardware 3.02.01 or later with Wi-Fi firmware 1.00.23 or later on Wi-Fi hardware 1.03.00 or "
-            "later",
+            "relative brightness and blank screen: firmware 1.10.02 on hardware 3.02.01 or 3.02.10 with Wi-Fi firmware "
+            "1.00.30 or later on Wi-Fi hardware 1.03.00",
             cases=(
                 Case(
                     (
@@ -229,34 +212,36 @@ MODEL = Model(
                             wifi_hardware_one_of=frozenset({"1.03.00"}),
                         ),
                     ),
-                    {"video_registers": _ALL_REGISTERS},
-                ),
-                Case(
-                    (When("1.08.11", "3.02.01", wifi_firmware_at_least="1.00.23", wifi_hardware_at_least="1.03.00"),),
-                    {"video_registers": frozenset({VideoSetting.WHITE_BALANCE})},
+                    {"video_registers.relative_brightness": True, "video_registers.blank_screen": True},
                 ),
             ),
-            otherwise={"video_registers": frozenset()},
+            otherwise={"video_registers.relative_brightness": False, "video_registers.blank_screen": False},
+        ),
+        Rule(
+            "white balance: firmware 1.08.11 on hardware 3.02.01 or later with Wi-Fi firmware 1.00.23 or later on "
+            "Wi-Fi hardware 1.03.00 or later",
+            cases=(
+                Case(
+                    (When("1.08.11", "3.02.01", wifi_firmware_at_least="1.00.23", wifi_hardware_at_least="1.03.00"),),
+                    {"video_registers.white_balance": True},
+                ),
+            ),
+            otherwise={"video_registers.white_balance": False},
         ),
         Rule(
             "camera controls on every H6199 whose command language is known",
-            cases=(Case((When(protocol_ids=_PROTOCOL_IDS),), {"camera_controls": True}),),
+            cases=(Case((_KNOWN_LANGUAGE,), {"camera_controls": True}),),
             otherwise={"camera_controls": False},
         ),
         Rule(
-            "DreamView on every H6199 whose command language is known; one brightness for the whole group from "
-            "firmware 1.09.00 on hardware 3.02.01 or later",
-            cases=(
-                Case(
-                    (When("1.09.00", "3.02.01", protocol_ids=_PROTOCOL_IDS),),
-                    {"dreamview": True, "dreamview_same_brightness": True, "dreamview_members": _DREAMVIEW_MEMBERS},
-                ),
-                Case(
-                    (When(protocol_ids=_PROTOCOL_IDS),),
-                    {"dreamview": True, "dreamview_same_brightness": False, "dreamview_members": _DREAMVIEW_MEMBERS},
-                ),
-            ),
-            otherwise={"dreamview": False, "dreamview_same_brightness": False, "dreamview_members": 0},
+            "DreamView on every H6199 whose command language is known",
+            cases=(Case((_KNOWN_LANGUAGE,), {"dreamview": True}),),
+            otherwise={"dreamview": False},
+        ),
+        Rule(
+            "one DreamView brightness for the whole group: firmware 1.09.00 on hardware 3.02.01 or later",
+            cases=(Case((When("1.09.00", "3.02.01"),), {"dreamview_same_brightness": True}),),
+            otherwise={"dreamview_same_brightness": False},
         ),
     ),
     default_effect_families=frozenset({"video"}),

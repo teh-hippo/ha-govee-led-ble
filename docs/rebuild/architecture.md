@@ -195,9 +195,10 @@ setting, one field of it (`scenes.scene_formats`) or one member of a set (`caps.
 decide several facets (the H6199's command language decides its writers, music and status). No two rules give the
 same facet, so rules never conflict and their order does not matter. A value that follows from another is worked out,
 never stated: where an identity does not read its section pages, its section writes are confirmed by acknowledgement.
-The checker resolves each model for sample identities (each version a rule names, the version just above it, no
-version, every listed protocol ID and none), never for combinations no lamp can have. It flags a rule whose facets
-change independently across its cases: that is two checks welded into one.
+Whatever must cover every identity (entities, effect names, the checker) resolves the model for sample identities
+(each version a rule names, the one just above an exact one, the lowest, an optional version unreported, every
+listed protocol ID and none), never for combinations no lamp can have. The checker flags a rule whose facets change
+independently across its cases: that is two checks welded into one.
 
 The conditions a rule may use are:
 
@@ -249,7 +250,6 @@ code.
 
 | Where | Becomes |
 |---|---|
-| `models/vocab.py`, `tests/models/check.py`, the five models | Rules give facets, one rule per reference check; the checker samples identities and flags welded rules (decided 2026-12-07) |
 | `runtime/`, `light.py`, `studio/` | Putting a lamp back is one runtime request; a call is checked whole before sending; Live needs the lamp on and Cancel restores everything the snapshot holds (§4, decided 2026-12-07) |
 | `runtime/identity.py`, `coordinator.py` | A protocol ID query, refused when it disagrees with the advertisement: with the first model that declares one |
 | `protocol/blocks/advertisement.ksy` | The encryption flag (bit 6 of the first byte): with the first model whose rules use it |

@@ -1,7 +1,9 @@
 """Model checks the type system cannot express; run over every model by test_models.py."""
 
 import json
+from collections.abc import Iterable, Mapping
 from dataclasses import MISSING, fields
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +18,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Model,
     Read,
     VideoSetting,
+    facet,
     outcomes,
     required,
 )
@@ -45,40 +48,80 @@ def check(model: Model) -> list[str]:
             route = outcome.effects.get(family.body)
             if route is not None and route.transfer is not family.transfer:
                 errors.append(f"native family {family_id} travels in {family.transfer}, its authored route in another")
-    # One place per setting: a setting a rule gives is left at its default on the model and given by no other rule.
-    # A required setting has no default; the model's value reads identity before rules apply, so it is one of the
-    # rule's own outcomes.
-    defaults = {f.name: f.default for f in fields(Model)}
-    given: list[str] = []
+    # One rule per reference check: each facet it gives comes from it alone, varies with the check, and keeps its
+    # default on the model. A required setting has none: identity is read with the model's own value, so that is one of
+    # the rule's outcomes.
+    paths = [path for rule in model.rules for path in rule.otherwise]
+    errors += [
+        f"{first} and {second} overlap: give each facet from one rule"
+        for first, second in combinations(paths, 2)
+        if f"{first}.".startswith(f"{second}.") or f"{second}.".startswith(f"{first}.")
+    ]
     for rule in model.rules:
-        keys = rule.otherwise.keys()
-        given += keys
+        given = [rule.otherwise, *(case.then for case in rule.cases)]
         if not rule.mirrors.strip():
             errors.append("every rule names the reference check it copies")
-        if not keys or any(case.then.keys() != keys for case in rule.cases):
-            errors.append(f"rule {rule.mirrors!r}: every case must give the same settings")
-        errors += [f"{key} is not a model setting" for key in keys if key not in defaults]
-        if "pacing" in keys:  # identity is read with the model's own pacing, before any rule can apply
-            errors.append(f"rule {rule.mirrors!r}: pacing cannot depend on identity")
-        given_by_rule = [rule.otherwise, *(case.then for case in rule.cases)]
-        errors += [
-            f"{key} is set on the model and by a rule: leave it at its default on the model"
-            for key in keys & defaults.keys()
-            if (
-                getattr(model, key) not in [outcome[key] for outcome in given_by_rule]
-                if defaults[key] is MISSING
-                else getattr(model, key) != defaults[key]
-            )
-        ]
-    if len(set(given)) != len(given):
-        errors.append("a setting is given by more than one rule")
-
+        if not rule.otherwise or any(then.keys() != rule.otherwise.keys() for then in given):
+            errors.append(f"rule {rule.mirrors!r}: every case must give the same facets")
+            continue
+        for path in rule.otherwise:
+            try:
+                value = facet(model, path)
+            except AttributeError, TypeError, ValueError:
+                errors.append(f"{path} is not a model setting")
+                continue
+            if path.partition(".")[0] == "pacing":  # identity is read with the model's own pacing, before any rule
+                errors.append(f"rule {rule.mirrors!r}: pacing cannot depend on identity")
+            if not _unset(model, path, value, [then[path] for then in given]):
+                errors.append(f"{path} is set on the model and by a rule: leave it at its default on the model")
+            if _told_apart(given, [path]) < 2:
+                errors.append(f"rule {rule.mirrors!r} gives {path} the same in every case")
+        if _welded(given):
+            errors.append(f"rule {rule.mirrors!r} copies two checks: its facets change independently")
     if errors:
         return errors
-    # Every combination of rule outcomes must make a whole model.
+    errors += [
+        f"rule {rule.mirrors!r} has a case no identity reaches"
+        for rule in model.rules
+        for then in (*(case.then for case in rule.cases), rule.otherwise)
+        if not any(all(facet(m, path) == value for path, value in then.items()) for m in outcomes(model))
+    ]
+    # Every identity a lamp can have must make a whole model.
     for resolved in outcomes(model):
         errors += [error for error in _settings(resolved) if error not in errors]
     return errors
+
+
+def _unset(model: Model, path: str, value: object, given: list[Any]) -> bool:
+    """Whether the model leaves a facet to its rule: a set member or mapping key left out, a field at its default, or
+    one without a default holding one of the rule's outcomes."""
+    owner_path, _, name = path.rpartition(".")
+    owner = facet(model, owner_path) if owner_path else model
+    if isinstance(owner, frozenset | Mapping):
+        return value in (False, None)
+    found = next(f for f in fields(owner) if f.name == name)
+    default = found.default if found.default_factory is MISSING else found.default_factory()
+    return value in given if default is MISSING else value == default
+
+
+def _told_apart(given: list[Mapping[str, Any]], paths: Iterable[str]) -> int:
+    """How many of a rule's outcomes these facets tell apart."""
+    found: list[tuple[Any, ...]] = []
+    for then in given:
+        if (values := tuple(then[path] for path in paths)) not in found:
+            found.append(values)
+    return len(found)
+
+
+def _welded(given: list[Mapping[str, Any]]) -> bool:
+    """Two checks in one rule: its facets split into two groups that each tell fewer of its outcomes apart."""
+    paths = list(given[0])
+    whole = _told_apart(given, paths)
+    return any(
+        _told_apart(given, group) < whole and _told_apart(given, set(paths) - set(group)) < whole
+        for size in range(1, len(paths))
+        for group in combinations(paths, size)
+    )
 
 
 def _video(model: Model, settings: frozenset[VideoSetting], facts: dict[str, Any] | None) -> list[str]:
@@ -115,8 +158,8 @@ def _settings(model: Model) -> list[str]:
     errors += [f"{cap} has no confirmation evidence: add it to confirm" for cap in given - set(model.confirm)]
     errors += [
         f"{cap} is confirmed by {read}, which this identity does not read"
-        for cap, read in model.confirm.items()
-        if cap in given and read != ACK and read not in model.reads
+        for cap in given
+        if (read := model.evidence(cap)) not in (ACK, None) and read not in model.reads
     ]
     # An acknowledgement or a colour-mode echo does not show what each segment renders, where the pages can be read.
     if Read.SEGMENTS in model.reads and model.confirm.get(Cap.SEGMENT_COLOUR_TEMP, Read.SEGMENTS) != Read.SEGMENTS:

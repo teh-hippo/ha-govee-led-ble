@@ -6,6 +6,7 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import GoveeConfigEntry
+from .models.vocab import facet
 
 REDACT_KEYS = {"address", "unique_id"}
 
@@ -26,7 +27,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
     device = coordinator.device
     try:
         resolved = device.identity.current
-        rules = {key: repr(getattr(resolved, key)) for rule in coordinator.model.rules for key in rule.otherwise}
+        rules = {path: repr(facet(resolved, path)) for rule in coordinator.model.rules for path in rule.otherwise}
         baseline_known: bool | None = device.state.baseline is not None
     except ValueError as err:  # two protocol IDs at once: the baseline's shape is unknown too
         rules, baseline_known = {"unresolved": str(err)}, None

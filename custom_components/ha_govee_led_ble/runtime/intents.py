@@ -309,7 +309,7 @@ def started(m: Model, intent: Intent) -> tuple[str, int] | None:
     route = m.effects.get(kind) if kind is not None else None
     if route is None or not isinstance(intent, PaintDiy | PaletteDiy | LayeredEffect | NativeEffect):
         return None
-    return route.start.value, intent.code if route.code is None else route.code
+    return route.start.value, _start_code(m, route, intent)
 
 
 def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
@@ -505,16 +505,16 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
 def _uploaded(m: Model, intent: PaintDiy | PaletteDiy | LayeredEffect) -> list[bytes]:
     """An uploaded effect through the lamp's route for its kind: its body, then what starts it."""
     match intent:
-        case PaintDiy(effect, speed, level, background, groups, code):
+        case PaintDiy(effect, speed, level, background, groups):
             route = _transferred(m, EffectKind.PAINTED, Transfer.A3)
-            return [*effect_bodies.paint_diy(effect, speed, level, background, groups), _start(route, code)]
-        case PaletteDiy(pairs, speed, palette, combined, code):
+            return [*effect_bodies.paint_diy(effect, speed, level, background, groups), _start(m, route, intent)]
+        case PaletteDiy(pairs, speed, palette, combined):
             route = m.effects[EffectKind.PALETTE_COMBINED if combined else EffectKind.PALETTE]
             body = _PALETTE_UPLOADS[route.transfer](pairs, speed, palette, combined=combined)
-            return [*body, _start(route, code)]
+            return [*body, _start(m, route, intent)]
     route = _transferred(m, EffectKind.LAYERED, Transfer.A3)
     geometry = m.scenes.geometry if m.scenes is not None else None
-    return [*effect_bodies.layered_effect(intent.layers, geometry), _start(route, intent.code)]
+    return [*effect_bodies.layered_effect(intent.layers, geometry), _start(m, route, intent)]
 
 
 _PALETTE_UPLOADS = {Transfer.A3: effect_bodies.palette_diy, Transfer.A1: effect_bodies.palette_diy_a1}
@@ -528,9 +528,17 @@ def _transferred(m: Model, kind: EffectKind, transfer: Transfer) -> EffectRoute:
     return route
 
 
-def _start(route: EffectRoute, code: int) -> bytes:
-    code = code if route.code is None else route.code
+def _start(m: Model, route: EffectRoute, intent: PaintDiy | PaletteDiy | LayeredEffect | NativeEffect) -> bytes:
+    code = _start_code(m, route, intent)
     return standard_commands.diy_selector(code) if route.start is Start.DIY else standard_commands.scene_selector(code)
+
+
+def _start_code(m: Model, route: EffectRoute, intent: PaintDiy | PaletteDiy | LayeredEffect | NativeEffect) -> int:
+    """The route's fixed code, else the one selector a lamp runs every uploaded layered scene through, else its own."""
+    if route.code is not None:
+        return route.code
+    selectors = m.scenes.type_selectors if m.scenes is not None and isinstance(intent, LayeredEffect) else {}
+    return selectors.get(SceneType.LAYERED, intent.code)
 
 
 def lamp_part(m: Model, key: str) -> Part:
@@ -674,7 +682,7 @@ def _native(m: Model, intent: NativeEffect) -> list[bytes]:
     body = native_bodies.encode(intent.body)
     if intent.speeds:
         body = native_bodies.layer_speeds(body, intent.speeds)
-    return [*_native_upload(family, body), _start(route, intent.code)]
+    return [*_native_upload(family, body), _start(m, route, intent)]
 
 
 def _native_upload(family: NativeFamily, body: bytes) -> list[bytes]:

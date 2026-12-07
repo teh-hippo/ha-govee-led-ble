@@ -77,7 +77,7 @@ Every model file has the same sections in the same order, and the same names for
 3. `_COMMANDS`, `_STATUS`
 4. `_MUSIC`, `_VIDEO`, `_SCENES`, `_EFFECTS` (those the model has; `STANDARD_EFFECTS` where it takes every
    uploaded effect the standard way)
-5. The rule outcomes: the same name with what differs, e.g. `_STATUS_COLOUR_ONLY`, `_SCENES_FORMAT_0`, `_CAPS_EARLY`.
+5. The rule outcomes: the same name with what differs, e.g. `_STATUS_COLOUR_ONLY`, `_TYPE_SELECTORS_EARLY`, `_CAPS_EARLY`.
 A fact only one section uses sits just before it.
 
 6. `MODEL`, whose fields are names from above: `sku`, `protocol_ids`, `caps`, `commands`, `status`, then `music`,
@@ -97,8 +97,9 @@ The schema owns the layout and writes the bytes. A field the schema lacks is a s
 
 ## Rules of the form
 
-- A facet a rule gives stays at its default on the model and comes from one rule only. Rules may change status
-  reads, but not identity reads, retained palette or pacing.
+- A facet a rule gives comes from that rule only and stays at its default on the model: a set member or mapping key
+  left out, a setting with no default holding one of the rule's outcomes. Every case is reached by some identity, and
+  each facet differs between cases. Rules may change status reads, but not identity reads, retained palette or pacing.
 - Identity is complete before any action: setup waits for the required connect reads (firmware and hardware) and,
   where a rule names it, the protocol ID. A version the lamp has not reported holds no condition, so a feature that
   needs an optional one (the Wi-Fi versions) is not offered until the lamp reports it.
