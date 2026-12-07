@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from ..models.catalogue import studio
+from ..models.catalogue import Scene, scenes, studio
 from ..models.vocab import BlankScreenPolicy, Model, outcomes
 from ..protocol.converters import PERCENT_MAX
 from ..protocol.frame import SharedValues, pack, parse
@@ -298,16 +298,31 @@ def _movement(raw: Mapping[str, Any]) -> Movement:
 def _builtin_scene(model: Model, content: Mapping[str, Any]) -> Compiled:
     """A saved built-in scene runs as the scene itself, at its saved speed option."""
     template = content.get("template")
-    if model.scenes is None or not isinstance(template, Mapping) or template.get("sku") != model.sku:
-        raise EffectError("the saved scene belongs to another catalogue")
-    ids = (template.get("scene_id"), template.get("effect_id"))
-    found = next(((k, s) for k, s in model.scenes.by_name.scenes.items() if s.template == ids), None)
+    if model.scenes is None or not isinstance(template, Mapping):
+        raise EffectError("a saved scene names its catalogue entry")
+    found = _saved_scene(model.scenes.by_name.scenes, template)
     if found is None or not model.scenes.accepts(found[1]):
         raise EffectError("the saved scene is not in this lamp's catalogue")
     speed = content.get("speed_index")
     if speed is not None and (not isinstance(speed, int) or isinstance(speed, bool)):
         raise EffectError("a scene speed index must be an integer")
     return Compiled(intents.Scene(found[0], speed), "scene_builtin", "scene", model.scenes.selector(found[1]))
+
+
+def _saved_scene(own: Mapping[str, Scene], template: Mapping[str, Any]) -> tuple[str, Scene] | None:
+    """The lamp's scene a saved one names. Catalogue IDs name one scene whichever model lists it; a scene saved for
+    another model whose IDs this lamp does not list is the one scene of this lamp's with the same body."""
+    ids = (template.get("scene_id"), template.get("effect_id"))
+    found = [(key, scene) for key, scene in own.items() if scene.template == ids]
+    sku = template.get("sku")
+    if not found and isinstance(sku, str) and sku.isalnum():
+        try:
+            saved = [scene for scene in scenes(sku.lower()).values() if scene.template == ids and scene.param]
+        except OSError, ValueError, KeyError:
+            saved = []
+        bodies = {(scene.scene_type, scene.param) for scene in saved}
+        found = [(key, scene) for key, scene in own.items() if (scene.scene_type, scene.param) in bodies]
+    return found[0] if len(found) == 1 else None
 
 
 def _native(model: Model, content: Mapping[str, Any], data: Mapping[str, Any], diy_code: int | None) -> Compiled:

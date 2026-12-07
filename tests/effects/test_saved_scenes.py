@@ -27,6 +27,7 @@ def _saved(sku: str, scene_id: int, effect_id: int, speed: int | None = None) ->
     [
         (LISTED_H60A6, _saved("H60A6", 18444, 28608), "sunrise"),
         (CURRENT_H617E, _saved("H617E", 29884, 41599), "dracarys"),
+        (CURRENT_H617E, _saved("H617A", 1013, 11836), "forest"),  # saved for another model: the scene with its body
     ],
 )
 def test_a_saved_builtin_scene_sends_what_choosing_the_scene_sends(model: Model, item, scene: str) -> None:
