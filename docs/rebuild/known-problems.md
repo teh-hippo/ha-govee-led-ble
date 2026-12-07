@@ -26,8 +26,8 @@ Remove an entry when it is fixed; do not mark it done.
 - **Eight commands the panel offers answer "unavailable"** (`studio/websocket.py`: scene apply, reset and
   defaults, template defaults, scene Live and music edits): the scene browser and default editing do not work yet.
 - **Cancel cannot put back everything a lamp reports as unknown.** A white balance the lamp chose itself has no
-  position to write, so a preview's white balance stays; music starts again at the model's default sensitivity, which
-  the lamp does not report. The panel shows only a failed Cancel, so `restored_static` goes unseen.
+  position to write, so a preview's white balance stays; a scene starts again at its default speed and music at the
+  model's default sensitivity, which the lamp does not report. The panel shows only a failed Cancel, so `restored_static` goes unseen.
 - **Preview health is a fixed "healthy"**; the panel decodes it and never shows it. Drop it or make it real.
 - **A DIY destination consent's `authority` is never checked:** the integration grants none, so the panel never
   builds a consent; one sent anyway must name this light, its model's route and its range.

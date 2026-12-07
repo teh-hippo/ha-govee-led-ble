@@ -76,7 +76,7 @@ class Commands:
         intent = intents.complete(intent, self.state.reported)
         m = self.identity.current
         steps = self._built(m, intent)  # refused before anything is sent
-        values = self._fields(m, intent)
+        values = self._values(m, intent, steps)
         generations = self.state.request(values)
         key = _control(intent)
         token = self._latest[key] = object()
@@ -91,8 +91,8 @@ class Commands:
                             if new:  # the lamp may have changed while disconnected: read who it is, then build again
                                 await self._read_identity()
                                 m = self.identity.current
-                                steps = self._built(m, intent)
-                                if (fresh := self._fields(m, intent)) != values:
+                                steps = [(step, list(intents.frames(m, step))) for step, _frames in steps]
+                                if (fresh := self._values(m, intent, steps)) != values:
                                     values, generations = fresh, self.state.request(fresh)
                             ready = time.monotonic()
                             await self._execute(m, intent, steps, generations, values)
@@ -240,10 +240,16 @@ class Commands:
         values: Mapping[FieldKey, object],
     ) -> None:
         covered: set[FieldKey] = set()
-        for step, frames in steps:
-            keys = self._fields(m, step).keys()
-            covered |= keys
-            await self._execute_step(m, step, frames, {k: generations[k] for k in keys}, {k: values[k] for k in keys})
+        try:
+            for step, frames in steps:
+                # A step answers for the values it leaves as the request's: not one a later step replaces.
+                keys = [key for key, value in self._fields(m, step).items() if values[key] == value]
+                owned = {k: generations[k] for k in keys}
+                await self._execute_step(m, step, frames, owned, {k: values[k] for k in keys})
+                covered.update(keys)
+        except BaseException:
+            self.state.withdraw({k: generations[k] for k in values.keys() - covered})  # what was never sent
+            raise
         if rest := values.keys() - covered:  # what the request's own evidence shows, such as the effect it left
             evidence = intents.evidence(m, intent)
             await self._confirm(m, evidence, {k: generations[k] for k in rest}, {k: values[k] for k in rest})
@@ -282,7 +288,7 @@ class Commands:
     ) -> None:
         """Read what confirms a write. A mismatch earns one re-read, never acceptance; without a matching fresh reply
         the value stays requested."""
-        if evidence is None or evidence == ACK:
+        if evidence is None or evidence == ACK or not values:
             return
         queries = _checks(m, evidence, values)
         try:
@@ -374,6 +380,14 @@ class Commands:
                 await asyncio.sleep(delay)
         return events
 
+    def _values(self, m: Model, intent: Intent, steps: list[tuple[Intent, list[bytes]]]) -> dict[FieldKey, object]:
+        """What a request leaves the lamp reporting: each step's values, the later one where two name the same, and
+        for putting back the static appearance, the static mode the effect is left for."""
+        values = {key: value for step, _frames in steps for key, value in self._fields(m, step).items()}
+        if isinstance(intent, intents.PutBack) and intent.snapshot.effect is None and Read.COLOUR_MODE in m.reads:
+            values["mode"] = ("static", None)
+        return values
+
     def _fields(self, m: Model, intent: Intent) -> dict[FieldKey, object]:
         """The field values an intent requests, in the form replies report them."""
         cmd = m.commands
@@ -408,14 +422,6 @@ class Commands:
                 return intents.setting_fields(m, intent)
             case _ if isinstance(intent, intents.DREAMVIEW_INTENTS):
                 return intents.setting_fields(m, intent)
-            case intents.PutBack(snapshot):
-                written = {
-                    key: value
-                    for step in intents.steps(m, intent, self.state.reported)
-                    for key, value in self._fields(m, step).items()
-                }
-                static = snapshot.effect is None and Read.COLOUR_MODE in m.reads
-                return written | ({"mode": ("static", None)} if static else {})
             case intents.PaintDiy() | intents.PaletteDiy() | intents.LayeredEffect() | intents.NativeEffect():
                 mode = intents.started(m, intent)
                 return {"mode": mode} if mode is not None else {}

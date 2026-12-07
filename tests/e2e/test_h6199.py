@@ -357,6 +357,7 @@ async def test_cancel_puts_back_the_video_mode_and_settings_live_changed(
     assert applied["success"], applied
     await hass.async_block_till_done()
     assert (lamp.mode, lamp.edges, lamp.blank_screen) != before
+    await entry.runtime_data.device.link.release()  # Cancel reconnects, as after an idle release
 
     cancelled = await ws(client, "preview/cancel", session_id=session)
 
