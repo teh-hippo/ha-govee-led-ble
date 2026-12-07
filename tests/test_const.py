@@ -483,6 +483,7 @@ def test_support_quality_has_only_supported_and_experimental_states():
         "H6117",
         "H6139",
         "H6179",
+        "H6195",
         "H61E5",
         "H705A",
         "H70C2",

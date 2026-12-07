@@ -1581,3 +1581,109 @@ def test_legacy_profile_does_not_admit_later_or_painted_uploads(subtype):
     profile = device_profile("H6181", 1, 1)
     with pytest.raises(ValueError):
         require_profile_packet(fragment_a3(subtype, b"\0")[0], profile)
+
+
+_H6195_IDENTITY = {"firmware": "1.07.01", "hardware": "1.00.01"}
+
+
+@pytest.mark.parametrize(
+    "pact,original_controller",
+    [((1, 1), False), ((None, None), True)],
+)
+def test_h6195_keeps_mode_0d_colour_and_a_full_scale_brightness_register(pact, original_controller):
+    profile = device_profile("H6195", *pact, original_controller=original_controller, **_H6195_IDENTITY)
+    assert profile.command_operations == frozenset({"power", "brightness", "static"})
+    assert profile.outbound_transform is not None
+    rgb = build_color_rgb(255, 0, 0, "H6195")
+    kelvin = build_color_temp(9000, "H6195")
+    assert profile.outbound_transform(rgb) == rgb == frame(bytes.fromhex("33050dff0000"))
+    assert profile.outbound_transform(kelvin) == kelvin
+    assert kelvin == frame(bytes.fromhex("33050dffffff2328") + bytes(table_kelvin_rgb(9000)))
+    assert profile.outbound_transform(build_brightness(100, "H6195")) == frame(bytes([0x33, 4, 0xFF]))
+
+
+@pytest.mark.parametrize("pact", [(None, None), (1, 2), (2, 1), (10, 1)])
+def test_h6195_without_original_controller_or_pact_1_1_is_power_only(pact):
+    profile = device_profile("H6195", *pact, **_H6195_IDENTITY)
+    assert profile.command_operations == frozenset({"power"})
+    assert not profile.supports_rgb and not profile.supports_color_temperature
+
+
+def _h6195_original_advertisement():
+    return SimpleNamespace(
+        name="ihoment_H6195_EEFF",
+        advertisement=SimpleNamespace(local_name="ihoment_H6195_EEFF"),
+        manufacturer_data={},
+        source="hci0",
+        time=time.monotonic(),
+        raw=None,
+    )
+
+
+async def test_h6195_exact_protocol_identity_grants_mode_0d_colour_writes(hass):
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H6195", configuration_url=None)
+    coordinator._note_advertisement(_h6195_original_advertisement())
+    client = MagicMock(is_connected=True, start_notify=AsyncMock(), write_gatt_char=AsyncMock())
+    coordinator._client = client
+    coordinator._reply_gate.timeout = 0
+    await coordinator._start_notify()
+    receive = client.start_notify.call_args.args[1]
+    assert not coordinator._authorization_profile().supports_rgb
+
+    receive(None, bytearray(frame(b"\xaa\x06" + b"1.07.01")))
+    receive(None, bytearray(frame(b"\xaa\x07\x03" + b"1.00.01")))
+    assert coordinator._original_controller_qualified
+
+    await coordinator._async_write_packet(client, build_color_rgb(255, 0, 0, "H6195"))
+    assert client.write_gatt_char.await_args.args[1] == frame(bytes.fromhex("33050dff0000"))
+
+
+@pytest.mark.parametrize("firmware,hardware", [("1.07.01", "1.00.02"), ("1.07.02", "1.00.01")])
+async def test_unconfirmed_h6195_protocol_identity_cannot_grant_colour_writes(hass, firmware, hardware):
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H6195", configuration_url=None)
+    coordinator._note_advertisement(_h6195_original_advertisement())
+    client = MagicMock(is_connected=True, start_notify=AsyncMock(), write_gatt_char=AsyncMock())
+    coordinator._client = client
+    await coordinator._start_notify()
+    receive = client.start_notify.call_args.args[1]
+    receive(None, bytearray(frame(b"\xaa\x06" + firmware.encode())))
+    receive(None, bytearray(frame(b"\xaa\x07\x03" + hardware.encode())))
+
+    assert not coordinator._original_controller_qualified
+    assert not coordinator._authorization_profile().supports_rgb
+
+
+async def test_h6195_captured_status_replies_observe_rgb_kelvin_and_brightness(hass):
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H6195", configuration_url=None)
+    coordinator._note_advertisement(_h6195_original_advertisement())
+    client = MagicMock(is_connected=True, start_notify=AsyncMock())
+    coordinator._client = client
+    await coordinator._start_notify()
+    receive = client.start_notify.call_args.args[1]
+    receive(None, bytearray(frame(b"\xaa\x06" + b"1.07.01")))
+    receive(None, bytearray(frame(b"\xaa\x07\x03" + b"1.00.01")))
+
+    receive(None, bytearray(frame(bytes.fromhex("aa04ff"))))
+    assert coordinator.brightness_pct == 100
+    receive(None, bytearray(frame(bytes.fromhex("aa050dff0000000000000000"))))
+    assert coordinator.rgb_color == (255, 0, 0) and coordinator.rgb_color_source == "observed"
+    receive(None, bytearray(frame(bytes.fromhex("aa050dffffff2328d2dfff"))))
+    assert coordinator.color_temp_kelvin == 9000 and coordinator.color_temp_kelvin_source == "observed"
+
+
+async def test_h6195_advertised_pact_1_1_grants_mode_0d_colour_and_raw_brightness(hass):
+    coordinator = GoveeBLECoordinator(hass, "AA:BB:CC:DD:EE:FF", "H6195", configuration_url=None)
+    client = MagicMock(is_connected=True, start_notify=AsyncMock(), write_gatt_char=AsyncMock())
+    coordinator._client = client
+    coordinator._reply_gate.timeout = 0
+    await coordinator._start_notify()
+    coordinator._note_advertisement(
+        advertisement_record("ihoment_H6195_EEFF", manufacturer_data={0x8801: bytes.fromhex("ec000101")})
+    )
+
+    assert (coordinator.pact_type, coordinator.pact_code) == (1, 1)
+    assert not coordinator._original_controller_qualified
+    await coordinator._async_write_packet(client, build_color_rgb(255, 0, 0, "H6195"))
+    assert client.write_gatt_char.await_args.args[1] == frame(bytes.fromhex("33050dff0000"))
+    await coordinator._async_write_packet(client, build_brightness(1, "H6195"))
+    assert client.write_gatt_char.await_args.args[1] == frame(bytes.fromhex("330401"))

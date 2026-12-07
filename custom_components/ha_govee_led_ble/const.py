@@ -268,6 +268,9 @@ KELVIN_RANGE_2300_6700 = (2300, 6700)
 KELVIN_RANGE_2700_6500 = (2700, 6500)
 KELVIN_RANGE_1000_10000 = (1000, 10000)
 
+# H6195 renders register 0x01 dimly and 0x00 dark, and reports full brightness as 0xFF (#855).
+H6195_BRIGHTNESS_WIRE_RANGE = (1, 255)
+
 _GRAMMAR_TRAITS: Mapping[str, frozenset[str]] = {
     "H1771": frozenset(
         {
@@ -4389,6 +4392,35 @@ MODEL_PROFILES: dict[str, ModelProfile] = {
         supports_music_color=True,
         connection_idle_timeout=IDLE_TIMEOUT_STANDARD,
     ),
+    "H6195": ModelProfile(
+        "H6195 RGB LED Strip",
+        confirmation_issue=855,
+        reconciles_marker_pact=True,
+        command_grammar="H6181",
+        command_ack_grammar="H6181",
+        command_operations=frozenset({"power", "brightness", "static"}),
+        status_grammar="H6181-modern",
+        profile_pact_dependent=True,
+        requires_qualified_identity=True,
+        requires_pact_confirmation=True,
+        original_controller_name_prefix="ihoment_",
+        original_controller_revision=OriginalControllerRevision("1.07.01", "1.00.01"),
+        colour_mode_query_selector=1,
+        read_domains=frozenset(
+            {ReadDomain.POWER, ReadDomain.BRIGHTNESS, ReadDomain.COLOUR_MODE, ReadDomain.FIRMWARE, ReadDomain.HARDWARE}
+        ),
+        setup_required_read_domains=frozenset({ReadDomain.POWER}),
+        supports_rgb=True,
+        supports_color_temperature=True,
+        color_temp_range=KELVIN_RANGE_2000_9000,
+        static_readback_echoes_color=True,
+        static_readback_kelvin=True,
+        static_readback_kelvin_suppresses_rgb=True,
+        static_readback_zero_kelvin_is_rgb=True,
+        # Scenes, music and DIY are offered by the Govee app but have no Bluetooth evidence yet.
+        effect_workflows=frozenset(),
+        connection_idle_timeout=IDLE_TIMEOUT_STANDARD,
+    ),
     "H6179": ModelProfile(
         "H6179 RGB TV Backlight",
         color_temp_range=KELVIN_RANGE_2000_9000,
@@ -4756,6 +4788,7 @@ MODEL_REVISION_POLICY_REGISTRATIONS = (
     ModelRevisionPolicyRegistration("H6139", "h6139"),
     ModelRevisionPolicyRegistration("H6159", "h6159"),
     ModelRevisionPolicyRegistration("H6182", "h6182"),
+    ModelRevisionPolicyRegistration("H6195", "h6195"),
     ModelRevisionPolicyRegistration("H6181", "h6181"),
     ModelRevisionPolicyRegistration("H60B0", "h60b0"),
     ModelRevisionPolicyRegistration("H705A", "h705a"),
@@ -4796,7 +4829,7 @@ MODEL_PROFILES = {
 }
 
 BLE_DISCOVERABLE_MODELS = frozenset(MODEL_PROFILES)
-PACT_WIRE_ROUTE_MODELS = frozenset({"H6138", "H6139", "H6159", "H6181", "H6182", "H6199"})
+PACT_WIRE_ROUTE_MODELS = frozenset({"H6138", "H6139", "H6159", "H6181", "H6182", "H6195", "H6199"})
 
 UNSUPPORTED_PROFILE = ModelProfile("Unsupported Govee device")
 
@@ -5797,6 +5830,23 @@ def _h6182_revision_policy(context: ModelRevisionContext) -> ModelProfile:
     )
 
 
+def _h6195_revision_policy(context: ModelRevisionContext) -> ModelProfile:
+    from .protocol_transforms import whole_rgb_outbound_transform
+
+    profile = get_profile(context.model)
+    pact = (context.pact_type, context.pact_code)
+    if pact != (1, 1) and not (pact == (None, None) and context.original_controller):
+        return power_only_pact_revision_profile(profile)
+    # Pact 1/1 and the original controller keep mode 0D colour with a full-scale brightness register.
+    return replace(
+        profile,
+        brightness_wire_range=H6195_BRIGHTNESS_WIRE_RANGE,
+        outbound_transform=whole_rgb_outbound_transform(
+            H6195_BRIGHTNESS_WIRE_RANGE, legacy_colour=False, music_version=None
+        ),
+    )
+
+
 def _h6181_revision_policy(context: ModelRevisionContext) -> ModelProfile:
     profile = get_profile(context.model)
     if (context.pact_type is None or context.pact_code is None) and not (
@@ -6212,6 +6262,7 @@ _MODEL_REVISION_POLICIES: Mapping[str, Callable[[ModelRevisionContext], ModelPro
     "h6139": _h6139_revision_policy,
     "h6159": _h6159_revision_policy,
     "h6182": _h6182_revision_policy,
+    "h6195": _h6195_revision_policy,
     "h6181": _h6181_revision_policy,
     "h60b0": _h60b0_revision_policy,
     "h705a": _h705a_revision_policy,
