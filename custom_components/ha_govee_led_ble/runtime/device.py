@@ -7,10 +7,10 @@ from homeassistant.core import HomeAssistant
 
 from ..models.vocab import Model
 from ..protocol.transport import BulkAssembly
-from . import status
+from . import intents, status
 from .commands import Commands
 from .identity import Identity, ProtocolConflictError
-from .intents import Intent
+from .intents import Intent, Snapshot
 from .link import Link
 from .state import DeviceState
 from .status import REPORT, Reply
@@ -31,6 +31,21 @@ class Device:
 
     async def submit(self, intent: Intent) -> int:
         return await self.commands.submit(intent)
+
+    def check(self, intent: Intent) -> None:
+        self.commands.check(intent)
+
+    def snapshot(self) -> Snapshot | None:
+        """What putting the lamp back would write, from what it reports now; None where it cannot be put back: it runs
+        no effect a request starts again, and its static appearance is not known or cannot be read back."""
+        m, state = self.identity.current, self.state
+        mode = state.field("mode").observed
+        effect = intents.resumed(m, mode, state.scene, state.reported)
+        appearance = state.baseline if m.restorable else None
+        if effect is None and appearance is None:
+            return None
+        static = isinstance(mode, tuple) and mode[0] == "static"
+        return Snapshot(appearance, effect, intents.settings(m, state.reported), exact=static or effect is not None)
 
     async def refresh(self) -> None:
         await self.commands.refresh()

@@ -250,7 +250,6 @@ code.
 
 | Where | Becomes |
 |---|---|
-| `runtime/`, `light.py`, `studio/` | Putting a lamp back is one runtime request; a call is checked whole before sending; Live needs the lamp on and Cancel restores everything the snapshot holds (§4, decided 2026-12-07) |
 | `runtime/identity.py`, `coordinator.py` | A protocol ID query, refused when it disagrees with the advertisement: with the first model that declares one |
 | `protocol/blocks/advertisement.ksy` | The encryption flag (bit 6 of the first byte): with the first model whose rules use it |
 
@@ -315,19 +314,23 @@ and reload. It holds only what this identity can be told (decided 2026-12-07): s
 else its one colour; section levels only where it takes section brightness; part flags only once the lamp has
 reported them.
 
-**Putting a lamp back (decided 2026-12-07).** Leaving an effect is one runtime request, the same for the light's effect
-off and Studio's Cancel: it writes the static appearance back, is refused before anything is sent where the identity
-has no static colour write, and is confirmed by the mode read reporting static. Effect off with a colour sends only
-the colour, which leaves the effect itself. Every request a call makes is checked before any is sent, so a refused
-part sends nothing.
+**Putting a lamp back (decided 2026-12-07).** One runtime request (`PutBack`) puts a lamp back as a snapshot found
+it, the same for the light's effect off and Studio's Cancel, and never touches power. A snapshot (`Device.snapshot`)
+holds what the lamp reports and a request can write again: the scene, music or video it ran, where one request starts
+it again exactly (a scene sharing its selector is the one last asked for), else its static appearance; and its
+brightness, registers, display settings and video mode settings, each written back only where it changed. The light's
+effect off puts back the static appearance alone. Leaving an effect for the static appearance is refused before
+anything is sent where the identity has no static colour write, and is confirmed by the mode read reporting static.
+Effect off with a colour sends only the colour, which leaves the effect itself. Every request a call makes is checked
+before any is sent, so a refused part sends nothing.
 
 **Live preview is one mechanism for every model (decided 2026-12-07).** It is never worked out per lamp: a model is
 Studio-compatible by describing itself. Live runs only while the lamp is on; the reference never sends an effect to a
-lamp that is off, and has no preview restore of its own. Its snapshot is everything the identity reports and can write
-back: the static appearance and every setting a preview may change (such as the video settings). Cancel writes all of
-it back and never touches power. An identity that cannot be put back (`Model.restorable`: no static colour write, or
-no read of the colours it would write back) runs Live as live only, says so on the Live control, and turning it off
-leaves the effect (outcome `live_only`).
+lamp that is off, and has no preview restore of its own. The first Live write takes a snapshot, and Cancel puts it
+back (outcome `restored`). Where the lamp ran an effect no request starts again, Cancel puts back its static
+appearance instead (outcome `restored_static`). An identity that runs no such effect and cannot be put back
+(`Model.restorable`: no static colour write, or no section pages to read the colours it would write back) runs Live
+as live only, says so on the Live control, and turning it off leaves the effect (outcome `live_only`).
 
 ## 5. Spikes before lock-in (cast the net)
 

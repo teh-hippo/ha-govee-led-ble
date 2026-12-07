@@ -23,6 +23,7 @@ class DeviceState:
         self.retained_palette = retained_palette
         self.fields: dict[FieldKey, Field] = {}
         self.remembered: dict[FieldKey, object] = {}  # what the lamp reported before Home Assistant restarted
+        self.scene: str | None = None  # the scene last asked for, which a selector several scenes share cannot name
         self._baseline: dict[FieldKey, object] = {}
 
     @property
@@ -49,6 +50,11 @@ class DeviceState:
             return item.requested
         return item.observed
 
+    def reported(self, key: FieldKey) -> object:
+        """The value now, else what the lamp reported before Home Assistant restarted."""
+        value = self.value(key)
+        return self.remembered.get(key) if value is None else value
+
     def request(self, values: Mapping[FieldKey, object]) -> dict[FieldKey, int]:
         """Record requested values; the returned generations let a newer request supersede this one."""
         generations = {}
@@ -72,6 +78,8 @@ class DeviceState:
             item.requested, item.confirmed = None, True
 
     def matches(self, key: FieldKey, requested: object, observed: object) -> bool:
+        if key == "mode" and isinstance(requested, tuple) and requested[1] is None:  # any code of the mode asked for
+            return isinstance(observed, tuple) and observed[0] == requested[0]
         colour = isinstance(key, tuple) and key[0] == "colour"
         if colour and isinstance(requested, int) and not isinstance(observed, int):
             return self.kelvin(requested)[1] == observed  # a Kelvin request renders as its companion colour

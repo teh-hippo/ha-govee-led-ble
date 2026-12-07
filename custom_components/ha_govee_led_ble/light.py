@@ -105,7 +105,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         self._dims = Cap.BRIGHTNESS in model.caps
         self._attr_supported_color_modes = _colour_modes(model.caps, _MAIN_DIMMING)
         self._kelvin_hint: int | None = None  # Kelvin intent whose rendering a uniform RGB readback shows
-        self._scene_asked: str | None = None  # the scene last asked for, where its selector is shared
 
     def _unconfirmed(self) -> list[str]:
         names = {
@@ -211,7 +210,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             if e.source == "scene" and axis is not None and axis.selector(catalogue[e.value]) == mode[1]
         ]
         if mode[0] == "scene" and len(running) > 1:
-            asked = next((e for e in running if e.value == self._scene_asked), None)
+            asked = next((e for e in running if e.value == self.coordinator.device.state.scene), None)
             return asked.display_label if asked is not None else EFFECT_OFF
         for entry in listed:
             if entry.source != mode[0]:
@@ -317,9 +316,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         elif ATTR_COLOR_TEMP_KELVIN in kwargs:
             colour = intents.ColourTemp(kwargs[ATTR_COLOR_TEMP_KELVIN])
         chosen = self._effect_entry(str(kwargs[ATTR_EFFECT])) if ATTR_EFFECT in kwargs else None
-        if chosen is not None and chosen.source == "scene":
-            self._scene_asked = chosen.value
-        effect = self._effect_intents(chosen) if ATTR_EFFECT in kwargs else []
+        effect = self._effect_intents(chosen, colour) if ATTR_EFFECT in kwargs else []
         level = None
         if ATTR_BRIGHTNESS in kwargs:
             level = intents.Brightness(max(1, round(brightness_to_value((1, PERCENT_MAX), kwargs[ATTR_BRIGHTNESS]))))
@@ -328,16 +325,16 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         await self._submit(power, level, colour, *effect)
         if chosen is not None and chosen.source == "saved":  # through Studio's Apply, as apply_custom_effect
             await self.async_apply_custom_effect(effect_id=chosen.value)
-        native = intents.Scene | intents.MusicIntent | intents.VideoIntent
-        if colour is not None or (effect and not isinstance(effect[-1], native)):
+        confirmed = intents.Scene | intents.MusicIntent | intents.VideoIntent | intents.PutBack  # by their own reads
+        if colour is not None or (effect and not isinstance(effect[-1], confirmed)):
             await self._read_mode()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._submit(intents.Power(False))
 
-    def _effect_intents(self, entry: Entry | None) -> list[Intent]:
-        if entry is None:
-            return self._restore_static() if self._effect_active else []
+    def _effect_intents(self, entry: Entry | None, colour: Intent | None) -> list[Intent]:
+        if entry is None:  # effect off: a colour asked for leaves the effect itself
+            return [self._put_back()] if self._effect_active and colour is None else []
         if entry.source == "saved":
             return []
         match entry.source:
@@ -361,12 +358,12 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             )
         return entry
 
-    def _restore_static(self) -> list[Intent]:
+    def _put_back(self) -> Intent:
         """Leave an effect by writing back the last complete static appearance."""
         baseline = self.coordinator.device.state.baseline
         if baseline is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recovery_not_ready")
-        return intents.restore(self.coordinator.device.identity.current, baseline)
+        return intents.PutBack(intents.Snapshot(baseline))
 
     async def _read_mode(self, *also: Read) -> None:
         """A static write leaves any effect; read the mode (and what else it may change) when it is readable."""

@@ -43,13 +43,15 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
         return self.coordinator.device.state.value(key)
 
     async def _submit(self, *intents: Intent | None, invalid: str = "invalid_control_request") -> None:
-        """Send intents in order; refused input and device failures become HA errors."""
-        for intent in intents:
-            if intent is None:
-                continue
-            try:
+        """Send intents in order, once every one of them is built, so a refused one sends nothing; refused input and
+        device failures become HA errors."""
+        sent = [intent for intent in intents if intent is not None]
+        try:
+            for intent in sent:
+                self.coordinator.device.check(intent)
+            for intent in sent:
                 await self.coordinator.submit(intent)
-            except ValueError as err:
-                raise ServiceValidationError(translation_domain=DOMAIN, translation_key=invalid) from err
-            except (BleakError, TimeoutError, RejectedError) as err:
-                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="device_command_failed") from err
+        except ValueError as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key=invalid) from err
+        except (BleakError, TimeoutError, RejectedError) as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="device_command_failed") from err

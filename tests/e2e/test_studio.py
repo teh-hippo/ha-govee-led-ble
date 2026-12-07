@@ -139,6 +139,37 @@ async def test_live_then_cancel_restores_the_static_appearance(hass, setup_entry
     assert (lamp.power, lamp.brightness) == (True, 60)
 
 
+async def test_cancel_starts_again_the_scene_the_lamp_ran(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    entry = await setup_entry()
+    client = await hass_ws_client(hass)
+    await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "effect": "Forest"}, blocking=True)
+    running = lamp.mode
+    assert (await live(client, entry, 1, PAINT))["success"]
+    await hass.async_block_till_done()
+    assert lamp.mode != running
+
+    cancelled = await ws(client, "preview/cancel", session_id=SESSION)
+
+    assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["restored"]
+    assert lamp.mode == running
+    assert hass.states.get(ENTITY).attributes["effect"] == "Forest"
+
+
+async def test_live_runs_only_while_the_light_is_on(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = False
+    entry = await setup_entry()
+    client = await hass_ws_client(hass)
+    mark = len(lamp.written)
+
+    assert (await live(client, entry, 1, PAINT))["success"]
+    await hass.async_block_till_done()
+
+    assert not [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+    cancelled = await ws(client, "preview/cancel", session_id=SESSION)
+    assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["not_written"]
+
+
 async def test_a_foreground_control_supersedes_live(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     entry = await setup_entry()

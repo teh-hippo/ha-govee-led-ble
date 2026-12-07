@@ -340,6 +340,31 @@ async def test_a_video_write_keeps_what_the_lamp_reports(hass, setup_entry, lamp
 
 
 @_lamps(UPLOADS)
+async def test_cancel_puts_back_the_video_mode_and_settings_live_changed(
+    hass, setup_entry, lamp: Lamp, hass_ws_client
+) -> None:
+    lamp.power = True
+    lamp.mode = bytes([MOVIE_SELECTOR, 0, 1, 30, 0, 40, 70])  # game, part of the screen, saturation 30, brightness 70
+    lamp.edges = bytes([1, 4, 50, 60, 70, 80])
+    lamp.blank_screen = bytes([1, 1, 5, 0, 60, 0])
+    before = (lamp.mode, lamp.edges, lamp.blank_screen)
+    await _setup(setup_entry)
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    client = await hass_ws_client(hass)
+    session = "00000000-0000-4000-8000-00000000000b"
+    preview = {"sequence": 1, "updated_at": "2026-12-01T00:00:00+00:00", "name": "Draft", "content": MOVIE}
+    applied = await ws(client, "preview/apply_snapshot", session_id=session, config_entry_id=entry.entry_id, **preview)
+    assert applied["success"], applied
+    await hass.async_block_till_done()
+    assert (lamp.mode, lamp.edges, lamp.blank_screen) != before
+
+    cancelled = await ws(client, "preview/cancel", session_id=session)
+
+    assert cancelled["result"]["devices"][0]["outcome"] == "restored", cancelled
+    assert (lamp.mode, lamp.edges, lamp.blank_screen) == before
+
+
+@_lamps(UPLOADS)
 async def test_a_video_write_starts_from_the_reference_values(hass, setup_entry, lamp: Lamp) -> None:
     await _setup(setup_entry)
     await _turn_on(hass, effect="Game")

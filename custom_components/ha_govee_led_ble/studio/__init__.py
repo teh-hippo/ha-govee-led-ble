@@ -126,7 +126,7 @@ class Session:
     id: str
     owner: object
     entry_id: str | None = None
-    baseline: dict[Any, Any] | None = None  # the static appearance from before the first Live write
+    snapshot: intents.Snapshot | None = None  # what Cancel puts back, taken before the first Live write
     owned: int | None = None  # the ownership generation of our last write; None before any write
     sequence: int = 0
     revision: int = 0
@@ -240,10 +240,9 @@ class Studio:
 
     def compatibility(self, entry: ConfigEntry, item: Item) -> dict[str, Any]:
         """Whether this lamp's identity runs the item: it compiles, and the lamp's rules build every frame."""
-        model = entry.runtime_data.resolved
+        coordinator = entry.runtime_data
         try:
-            for step in intents.steps(compile_content(model, item.content).intent):
-                intents.frames(model, step)
+            coordinator.device.check(compile_content(coordinator.resolved, item.content).intent)
         except (EffectError, KeyError, TypeError, ValueError) as err:
             return {"state": "incompatible", "reasons": [str(err)], "version": item.version}
         return {"state": "compatible", "reasons": [], "version": item.version}
@@ -458,12 +457,14 @@ class Studio:
         state = coordinator.device.state
         try:
             if session.owned is None:
-                if coordinator.resolved.restorable:  # else Live only: this lamp cannot be put back
-                    if state.baseline is None:  # acquire the static appearance before the first Live write
-                        await coordinator.device.refresh()
-                    if state.baseline is None:
+                if state.value("power") is not True:  # as the reference, which sends no effect to a light that is off
+                    raise SessionError("preview_target_off", "Live runs only while the light is on")
+                session.snapshot = coordinator.device.snapshot()  # None: Live only, this lamp cannot be put back
+                if session.snapshot is None and coordinator.resolved.restorable:  # read its static appearance first
+                    await coordinator.device.refresh()
+                    session.snapshot = coordinator.device.snapshot()
+                    if session.snapshot is None:
                         raise SessionError("recovery_not_ready", "the light's static appearance is not known yet")
-                    session.baseline = state.baseline
             elif coordinator.device.commands.generation != session.owned:
                 return  # something else changed the light since our last write: Live is over
             self._status(session, "writing", compiled.kind)
@@ -487,18 +488,18 @@ class Studio:
         entry = loaded_entry(self.hass, session.entry_id) if session.entry_id else None
         if entry is None or session.owned is None:
             return {**outcome, "outcome": "not_written"}
-        if session.baseline is None:
+        if session.snapshot is None:
             return {**outcome, "outcome": "live_only"}  # the effect stays: this lamp cannot be put back
         coordinator = entry.runtime_data
         if coordinator.device.commands.generation != session.owned:
             return {**outcome, "outcome": "superseded"}
         try:
-            for intent in _restore(coordinator.device.identity.current, session.baseline):
-                await coordinator.submit(intent)
+            await coordinator.submit(intents.PutBack(session.snapshot))
         except (*DEVICE_FAILURES, ValueError) as err:
             return {**outcome, "outcome": "failed", "error_code": _error_code(err), "error_message": str(err)}
         self._status(session, "cancelled", session.status["content_kind"] if session.status else "unknown")
-        return {**outcome, "outcome": "restored"}
+        # Not exact: the effect it ran before cannot be started again, so its static appearance is back instead.
+        return {**outcome, "outcome": "restored" if session.snapshot.exact else "restored_static"}
 
     async def supersede(self, entry_id: str, reason: str) -> None:
         """A committed Apply takes ownership: Live sessions on the light stop without restoring."""
@@ -636,13 +637,6 @@ def _activated(coordinator: Any, compiled: Compiled) -> bool:
     mode = coordinator.device.state.field("mode")
     expected = mode.requested
     return mode.confirmed and expected is not None and mode.observed == expected
-
-
-def _restore(model: Model, baseline: dict[Any, Any]) -> list[intents.Intent]:
-    out: list[intents.Intent] = [intents.Power(bool(baseline["power"]))]
-    if baseline["power"]:
-        out += [intents.Brightness(int(baseline["brightness"])), *intents.restore(model, baseline)]
-    return out
 
 
 def _error_code(err: BaseException) -> str:

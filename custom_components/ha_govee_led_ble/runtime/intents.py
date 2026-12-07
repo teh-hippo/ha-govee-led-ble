@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
 from ..models.catalogue import SceneType
@@ -246,6 +246,24 @@ class NativeEffect:
     speeds: tuple[int, ...] = ()
 
 
+@dataclass(frozen=True)
+class Snapshot:
+    """What putting the lamp back writes: the effect it ran, where one request starts it again exactly, else its static
+    appearance (a baseline); and the settings it reported, each written back where it has changed since."""
+
+    appearance: Mapping[FieldKey, object] | None
+    effect: Scene | MusicIntent | VideoIntent | None = None
+    settings: Mapping[FieldKey, object] = field(default_factory=dict)
+    exact: bool = True  # False: it ran an effect no request starts again, so its static appearance goes back instead
+
+
+@dataclass(frozen=True)
+class PutBack:
+    """Leave whatever runs and put a snapshot back, as one request. Power is never touched."""
+
+    snapshot: Snapshot
+
+
 type Intent = (
     Power
     | Brightness
@@ -268,6 +286,7 @@ type Intent = (
     | PaletteDiy
     | LayeredEffect
     | NativeEffect
+    | PutBack
 )
 
 CAPS = {
@@ -312,8 +331,79 @@ def started(m: Model, intent: Intent) -> tuple[str, int] | None:
     return route.start.value, _start_code(m, route, intent)
 
 
+def resumed(
+    m: Model, mode: object, scene: str | None, reported: Callable[[FieldKey], object]
+) -> Scene | MusicIntent | VideoIntent | None:
+    """The request that starts what the lamp reports running again, where one names it exactly: a scene sharing its
+    selector with others is the one last asked for."""
+    match mode:
+        case ("scene", int(code)) if m.scenes is not None and Cap.SCENE in m.caps:
+            axis = m.scenes
+            found = axis.by_name.scenes.items()
+            keys = [key for key, each in found if axis.accepts(each) and axis.selector(each) == code]
+            key = scene if scene in keys else keys[0] if len(keys) == 1 else None
+            return None if key is None else Scene(key)
+        case ("music", int(code)) if m.music is not None and Cap.MUSIC in m.caps:
+            slug = next((each.slug for each in m.music.modes if each.code == code), None)
+            return None if slug is None else MusicIntent(slug)
+        case ("video", int(source)) if m.video is not None and Cap.VIDEO in m.caps:
+            slug = next((each.slug for each in m.video.modes if each.source == source), None)
+            return None if slug is None else complete(VideoIntent(slug), reported)
+    return None
+
+
+def settings(m: Model, reported: Callable[[FieldKey], object]) -> dict[FieldKey, object]:
+    """What the lamp reports that putting it back writes again where it changed: its brightness, its registers and
+    display settings, and the video mode's own settings."""
+    keys = ["brightness", *(read.value for read in m.setting_reads)]
+    found: dict[FieldKey, object] = {
+        key: value for key in keys if (value := reported(key)) is not None and _written(key, value) is not None
+    }
+    video = (f"video_{name}" for name in VIDEO_MODE_FIELDS) if m.video is not None else ()
+    return found | {key: value for key in video if (value := reported(key)) is not None}
+
+
+def _written(key: FieldKey, value: Any) -> Intent | None:
+    match key:
+        case "brightness":
+            return Brightness(value)
+        case Read.WHITE_BALANCE.value:
+            return WhiteBalance(value)
+        case Read.RELATIVE_BRIGHTNESS.value:
+            return EdgeBrightness(value)
+        case Read.BLANK_SCREEN.value:
+            return BlankScreen(*value)
+        case str() if key in Register:
+            return SetRegister(Register(key), value)
+    return None
+
+
+def put_back(m: Model, snapshot: Snapshot, reported: Callable[[FieldKey], object]) -> list[Intent]:
+    """The writes that put a snapshot back: the settings changed since, then the effect it ran or its static
+    appearance. A video mode keeps its own settings, so where a preview changed them they are written back too."""
+    writes = [
+        write
+        for key, value in snapshot.settings.items()
+        if reported(key) != value and (write := _written(key, value)) is not None
+    ]
+    video: dict[str, Any] = {
+        name: snapshot.settings[f"video_{name}"] for name in VIDEO_MODE_FIELDS if f"video_{name}" in snapshot.settings
+    }
+    running = resumed(m, reported("mode"), None, reported)
+    changed = any(reported(f"video_{name}") != value for name, value in video.items())
+    if isinstance(running, VideoIntent) and not isinstance(snapshot.effect, VideoIntent) and changed:
+        writes.append(replace(running, **video))
+    if snapshot.effect is not None:
+        return [*writes, snapshot.effect]
+    if snapshot.appearance is None:
+        raise ValueError(f"{m.sku} has nothing to put back")
+    return [*writes, *restore(m, snapshot.appearance)]
+
+
 def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
     """Intents that write a complete static appearance back, keeping Kelvin intent as Kelvin."""
+    if not m.caps & {Cap.RGB, Cap.SEGMENT_RGB, Cap.COLOUR_TEMP}:
+        raise ValueError(f"{m.sku} with this identity has no static colour to leave an effect with")
     if Cap.SEGMENT_RGB not in m.caps and (whole := baseline.get(("colour", 1))) is not None:
         return [ColourTemp(whole) if isinstance(whole, int) else Colour(whole), *_parts(m, baseline)]  # type: ignore[arg-type]
     colours: dict[object, list[int]] = defaultdict(list)
@@ -358,11 +448,13 @@ def evidence(m: Model, intent: Intent) -> Evidence | None:
         return Read.PARTS  # the lamp's fresh part flags, not a bare acknowledgement
     if isinstance(intent, (PartPower, WhiteBalance, EdgeBrightness, BlankScreen, *DREAMVIEW_INTENTS)):
         return ACK
+    if isinstance(intent, PutBack):  # the mode reply shows the effect left
+        return Read.COLOUR_MODE if Read.COLOUR_MODE in m.reads else None
     cap = CAPS.get(type(intent)) or effect_kind(intent)
     return m.evidence(cap) if cap is not None else None
 
 
-def complete(intent: Intent, reported: Callable[[FieldKey], object]) -> Intent:
+def complete[I: Intent](intent: I, reported: Callable[[FieldKey], object]) -> I:
     """Fill what an intent leaves open from what the lamp last reported, so a write changes only what it names."""
     match intent:
         case VideoIntent():
@@ -373,13 +465,16 @@ def complete(intent: Intent, reported: Callable[[FieldKey], object]) -> Intent:
             }
             settings = tuple(complete(setting, reported) for setting in intent.settings)
             return replace(intent, **kept, settings=settings)  # type: ignore[arg-type]
-        case BlankScreen(enabled, None) if isinstance(state := reported(Read.BLANK_SCREEN.value), tuple):
-            return BlankScreen(enabled, state[1])
+        case BlankScreen(_enabled, None) if isinstance(state := reported(Read.BLANK_SCREEN.value), tuple):
+            return replace(intent, policy=state[1])
     return intent
 
 
-def steps(intent: Intent) -> tuple[Intent, ...]:
+def steps(m: Model, intent: Intent, reported: Callable[[FieldKey], object]) -> tuple[Intent, ...]:
     """The intents run in turn, each with its own evidence."""
+    if isinstance(intent, PutBack):
+        writes = put_back(m, intent.snapshot, reported)
+        return tuple(step for write in writes for step in steps(m, complete(write, reported), reported))
     if isinstance(intent, VideoIntent) and intent.settings:
         return (replace(intent, settings=()), *intent.settings)
     return (intent,)

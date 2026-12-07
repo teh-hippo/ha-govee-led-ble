@@ -101,6 +101,12 @@ async def test_scene_and_music_then_back_to_static(hass, setup_entry, lamp) -> N
     assert writes(lamp, mark) == ["33051501ff", "3305150264"]  # the retained white palette, then its levels
     assert (state.attributes["effect"], state.attributes["rgb_color"]) == ("off", (255, 255, 255))
 
+    await turn_on(hass, effect="Forest")
+    mark = len(lamp.written)
+    state = await turn_on(hass, effect="off", rgb_color=(255, 0, 0))
+    assert writes(lamp, mark) == ["33051501ff"]  # the colour alone leaves the effect
+    assert (state.attributes["effect"], state.attributes["rgb_color"]) == ("off", (255, 0, 0))
+
 
 async def test_requested_state_is_assumed_until_its_evidence_arrives(hass, setup_entry, lamp) -> None:
     await setup_entry()

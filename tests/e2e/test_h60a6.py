@@ -5,16 +5,21 @@ from typing import Any
 
 import pytest
 from homeassistant.const import STATE_ON, STATE_UNKNOWN
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.catalogue import studio
 from custom_components.ha_govee_led_ble.models.h60a6 import MODEL
+from custom_components.ha_govee_led_ble.models.vocab import Cap
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.status import decode
 from tests.fake_lamp import Speaks, frame
 from tests.studio_client import apply_custom_effect, saved, ws
 
 ENTITY = "light.govee_h60a6"
+NAME = "ihoment_H60A6_EEFF"
+WHOLE_COLOUR = {0x8803: bytes.fromhex("ec000101")}  # protocol 1/1: one colour for the whole lamp
 PANEL, RING = f"{ENTITY}_panel", f"{ENTITY}_ring"
 WIFI = (b"1.00.10", b"1.00.01")  # the Wi-Fi chip answers its own version queries
 FACTS = studio(MODEL.folder)
@@ -118,8 +123,14 @@ async def test_cancel_puts_back_the_known_panel_and_ring_flags(hass, setup_entry
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(MODEL, "ihoment_H60A6_EEFF", b"1.00.42", b"1.04.03", "segments", 4, native=True, part_count=2, wifi=WIFI)],
+    [
+        Speaks(
+            MODEL, "ihoment_H60A6_EEFF", b"1.00.42", b"1.04.03", "segments", 4, native=True, part_count=2, wifi=WIFI
+        ),
+        Speaks(MODEL, NAME, b"1.00.41", b"1.04.03", "segments", 4, WHOLE_COLOUR, native=True, part_count=2, wifi=WIFI),
+    ],
     indirect=True,
+    ids=["no-colour", "whole-colour"],
 )
 async def test_a_lamp_that_cannot_be_put_back_previews_live_only(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
@@ -131,6 +142,13 @@ async def test_a_lamp_that_cannot_be_put_back_previews_live_only(hass, setup_ent
     outcome = await _preview_then_cancel(hass, entry, client)
     assert outcome["outcome"] == "live_only"
     assert lamp.mode is not None  # the effect stays on the lamp
+    if entry.runtime_data.resolved.caps & {Cap.RGB, Cap.COLOUR_TEMP}:
+        return
+    await hass.services.async_call("light", "turn_off", {"entity_id": ENTITY}, blocking=True)
+    mark = len(lamp.written)
+    with pytest.raises(ServiceValidationError):  # no colour to leave the effect with: nothing is sent, not even power
+        await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "effect": "off"}, blocking=True)
+    assert all(data[0] == QUERY_PREFIX for data in lamp.written[mark:])
 
 
 @LAMP

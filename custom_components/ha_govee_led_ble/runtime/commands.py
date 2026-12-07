@@ -57,10 +57,6 @@ class Commands:
         # Every state-changing request takes appearance ownership; reads never do.
         self.generation = 0
 
-    def _reported(self, key: FieldKey) -> object:
-        value = self.state.value(key)
-        return self.state.remembered.get(key) if value is None else value
-
     def observe(self, event: Ack | Reply) -> None:
         if (waiter := self._waiters.pop(event.key, None)) is not None and not waiter.done():
             waiter.set_result(event)
@@ -77,9 +73,9 @@ class Commands:
         if not isinstance(intent, Query):
             self.generation += 1
         owned = self.generation
-        intent = intents.complete(intent, self._reported)
+        intent = intents.complete(intent, self.state.reported)
         m = self.identity.current
-        steps = [(step, list(intents.frames(m, step))) for step in intents.steps(intent)]  # refused before anything
+        steps = self._built(m, intent)  # refused before anything is sent
         values = self._fields(m, intent)
         generations = self.state.request(values)
         key = _control(intent)
@@ -95,11 +91,11 @@ class Commands:
                             if new:  # the lamp may have changed while disconnected: read who it is, then build again
                                 await self._read_identity()
                                 m = self.identity.current
-                                steps = [(step, list(intents.frames(m, step))) for step in intents.steps(intent)]
+                                steps = self._built(m, intent)
                                 if (fresh := self._fields(m, intent)) != values:
                                     values, generations = fresh, self.state.request(fresh)
                             ready = time.monotonic()
-                            await self._execute(m, steps, generations, values)
+                            await self._execute(m, intent, steps, generations, values)
                         _LOGGER.debug(
                             "%s: %s took %.2fs (%.2fs before its first write)",
                             self.link.address,
@@ -115,6 +111,13 @@ class Commands:
             if self._latest.get(key) is token:
                 del self._latest[key]
         return owned
+
+    def check(self, intent: Intent) -> None:
+        """Build an intent as `submit` would, sending nothing: raises what it would refuse."""
+        self._built(self.identity.current, intents.complete(intent, self.state.reported))
+
+    def _built(self, m: Model, intent: Intent) -> list[tuple[Intent, list[bytes]]]:
+        return [(step, list(intents.frames(m, step))) for step in intents.steps(m, intent, self.state.reported)]
 
     async def refresh(self) -> None:
         """The routine poll. A new connection reads everything, identity first, as the reference does: a firmware
@@ -231,13 +234,19 @@ class Commands:
     async def _execute(
         self,
         m: Model,
+        intent: Intent,
         steps: list[tuple[Intent, list[bytes]]],
         generations: dict[FieldKey, int],
         values: Mapping[FieldKey, object],
     ) -> None:
+        covered: set[FieldKey] = set()
         for step, frames in steps:
             keys = self._fields(m, step).keys()
+            covered |= keys
             await self._execute_step(m, step, frames, {k: generations[k] for k in keys}, {k: values[k] for k in keys})
+        if rest := values.keys() - covered:  # what the request's own evidence shows, such as the effect it left
+            evidence = intents.evidence(m, intent)
+            await self._confirm(m, evidence, {k: generations[k] for k in rest}, {k: values[k] for k in rest})
 
     async def _execute_step(
         self,
@@ -256,18 +265,26 @@ class Commands:
         if any(not ack.ok for ack in acks):
             self.state.withdraw(generations)
             raise RejectedError(f"{m.sku} refused {type(intent).__name__}")
+        if isinstance(intent, intents.Scene):
+            self.state.scene = intent.key
         acknowledged = bool(acks) and len(acks) == sum(key is not None for key in status.reply_keys(m, frames))
         if acknowledged:
             self.state.delivered(values)
         evidence = intents.evidence(m, intent)
-        if evidence is None:
-            return
         if evidence == ACK:
             if acknowledged:
                 self.state.confirm(generations)
             return
+        await self._confirm(m, evidence, generations, values)
+
+    async def _confirm(
+        self, m: Model, evidence: Evidence | None, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
+    ) -> None:
+        """Read what confirms a write. A mismatch earns one re-read, never acceptance; without a matching fresh reply
+        the value stays requested."""
+        if evidence is None or evidence == ACK:
+            return
         queries = _checks(m, evidence, values)
-        # A mismatch earns one re-read, never acceptance; without a matching fresh reply the value stays requested.
         try:
             for _attempt in range(_READS_PER_CHECK):
                 fresh = await self.read(queries)
@@ -391,6 +408,14 @@ class Commands:
                 return intents.setting_fields(m, intent)
             case _ if isinstance(intent, intents.DREAMVIEW_INTENTS):
                 return intents.setting_fields(m, intent)
+            case intents.PutBack(snapshot):
+                written = {
+                    key: value
+                    for step in intents.steps(m, intent, self.state.reported)
+                    for key, value in self._fields(m, step).items()
+                }
+                static = snapshot.effect is None and Read.COLOUR_MODE in m.reads
+                return written | ({"mode": ("static", None)} if static else {})
             case intents.PaintDiy() | intents.PaletteDiy() | intents.LayeredEffect() | intents.NativeEffect():
                 mode = intents.started(m, intent)
                 return {"mode": mode} if mode is not None else {}

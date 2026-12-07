@@ -341,7 +341,7 @@ def intent(model: Model, name: str, args: dict[str, Any]) -> Intent:
 
 
 def _frames(model: Model, sent: Intent) -> list[bytes]:
-    return [frame for step in steps(sent) for frame in frames(model, step)]
+    return [frame for step in steps(model, sent, lambda _key: None) for frame in frames(model, step)]
 
 
 def _ready_identities() -> list[tuple[str, str]]:

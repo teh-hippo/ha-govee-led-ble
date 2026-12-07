@@ -25,6 +25,9 @@ Remove an entry when it is fixed; do not mark it done.
   decided per light by its compatibility, so nothing runs on the wrong lamp.
 - **Eight commands the panel offers answer "unavailable"** (`studio/websocket.py`: scene apply, reset and
   defaults, template defaults, scene Live and music edits): the scene browser and default editing do not work yet.
+- **Cancel cannot put back everything a lamp reports as unknown.** A white balance the lamp chose itself has no
+  position to write, so a preview's white balance stays; music starts again at the model's default sensitivity, which
+  the lamp does not report. The panel shows only a failed Cancel, so `restored_static` goes unseen.
 - **Preview health is a fixed "healthy"**; the panel decodes it and never shows it. Drop it or make it real.
 - **A DIY destination consent's `authority` is never checked:** the integration grants none, so the panel never
   builds a consent; one sent anyway must name this light, its model's route and its range.
@@ -35,9 +38,8 @@ Remove an entry when it is fixed; do not mark it done.
   thirteen sections, matching master's byte records and the owner-qualified identity. Other version pairs without an
   ID keep scenes, native effects, the panel/ring switches and power-on behaviour (the reference offers those to the
   product type), but no colour. This exact-pair qualification is a deliberate deviation from the protocol-ID checks, not a version range.
-  With no colour to write back, effect off there cannot leave a scene, yet reports success until architecture §4's
-  refusal is applied. What those
-  lamps should really take is decided at the H60A6 audit.
+  With no colour to write back, effect off there is refused: it cannot leave a scene. What those lamps should really
+  take is decided at the H60A6 audit.
 - **H60A6's recorded unlisted 2/1 identity differs from master.** The rebuild treats it as the newest listed ID, 1/3,
   as the architecture requires, granting sections and settings that master withheld. The baseline names every
   affected request as a known disagreement; protocol-ID-only records still wait for firmware and hardware.
