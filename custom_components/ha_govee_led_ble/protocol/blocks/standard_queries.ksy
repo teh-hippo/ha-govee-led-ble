@@ -36,6 +36,7 @@ seq:
         'domain::camera_position': zero_body
         'domain::camera_status': zero_body
         'domain::gradual': zero_body
+        'domain::gradual_early': zero_body
         'domain::relative_brightness': video_settings::relative_brightness_query
         'domain::display_setting': video_settings::display_setting_query
         'domain::dreamview_members': zero_body
@@ -57,6 +58,7 @@ enums:
     0x06: firmware
     0x07: hardware
     0x0f: light_count
+    0x14: gradual_early
     0x20: wifi_hardware
     0x21: wifi_firmware
     0x30: strip_direction

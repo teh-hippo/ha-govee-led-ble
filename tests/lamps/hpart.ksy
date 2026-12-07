@@ -68,6 +68,7 @@ types:
             'command_op::multi': multi
             'command_op::part_enable': parts::enable
             'command_op::gradual': standard_commands::flag_cmd
+            'command_op::gradual_early': standard_commands::flag_cmd
   multi:
     seq:
       - id: sub
@@ -92,6 +93,7 @@ types:
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
             - standard_queries::domain::gradual
+            - standard_queries::domain::gradual_early
             - standard_queries::domain::physical_ic_count
             - standard_queries::domain::segments
       - id: body
@@ -105,6 +107,7 @@ types:
             'standard_queries::domain::firmware': standard_queries::zero_body
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
             'standard_queries::domain::gradual': standard_queries::zero_body
+            'standard_queries::domain::gradual_early': standard_queries::zero_body
             'standard_queries::domain::physical_ic_count': standard_queries::zero_body
             'standard_queries::domain::segments': standard_queries::segment_query_body(6)
   status_reply:
@@ -125,6 +128,7 @@ types:
             - standard_status::domain::firmware
             - standard_status::domain::hardware
             - standard_status::domain::gradual
+            - standard_status::domain::gradual_early
             - standard_status::domain::physical_ic_count
             - standard_status::domain::segments
       - id: body
@@ -138,6 +142,7 @@ types:
             'standard_status::domain::firmware': standard_status::version_body
             'standard_status::domain::hardware': standard_status::hardware_version_body
             'standard_status::domain::gradual': standard_status::flag_body
+            'standard_status::domain::gradual_early': standard_status::flag_body
             'standard_status::domain::physical_ic_count': standard_status::physical_ic_count_body
             'standard_status::domain::segments': segment_page::segment_page(segment_count, segment_group_size, true)
 enums:
@@ -145,5 +150,6 @@ enums:
     0x01: power
     0x04: brightness
     0x05: multi
+    0x14: gradual_early
     0x30: part_enable
     0xa3: gradual

@@ -106,6 +106,8 @@ def decode(model: Model, frame: bytes, bulk: BulkAssembly | None = None) -> Ack 
             return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
         case "strip_direction" | "camera_position" | "gradual" if hasattr(data, "value"):  # a camera lamp's register
             return Reply((domain, 0), {domain: data.value})
+        case "gradual_early":
+            return Reply((domain, 0), {Read.GRADUAL.value: data.value})
         case "camera_status":  # a value the schema does not name is a status nobody has seen
             return Reply((domain, 0), {domain: getattr(data.status, "name", CAMERA_UNKNOWN)})
         case "display_setting":

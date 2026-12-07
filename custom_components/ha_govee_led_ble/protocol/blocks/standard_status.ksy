@@ -16,6 +16,7 @@ enums:
     0x06: firmware
     0x07: hardware
     0x0f: light_count
+    0x14: gradual_early  # flag_body, as gradual
     0x20: wifi_hardware  # version_body
     0x21: wifi_firmware  # version_body
     0x30: strip_direction  # camera_controls bodies

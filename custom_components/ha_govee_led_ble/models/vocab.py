@@ -283,6 +283,7 @@ class Writers:
     brightness: Callable[[int], bytes] = standard_commands.brightness
     static_colour: Callable[[Rgb, int, Rgb, int], bytes] = standard_commands.static_colour
     static_brightness: Callable[[int, int], bytes] = standard_commands.static_brightness
+    gradual: Callable[[int], bytes] = standard_commands.gradual
     music_selector: Callable[[int, int], bytes] = standard_commands.music_selector
     part_enable: Callable[[int, bool], bytes] = parts.enable
 
@@ -335,6 +336,7 @@ class StandardStatus:
     retained_palette: bool = False  # segment pages read during an effect report the retained static colours
     # Which query reads segments: "segments" pages carry brightness and colour, "colour_segments" pages colour only.
     segment_query: Literal["segments", "colour_segments"] = "segments"
+    gradual_query: Literal["gradual", "gradual_early"] = "gradual"  # which query reads the gradual register
     colour_mode_selector: Literal[0, 1] = 0  # the byte the colour mode query carries; its meaning is not established
 
     @property

@@ -50,11 +50,16 @@ def power(on: bool) -> bytes:
     return serialize_frame(root)
 
 
-def gradual(value: int) -> bytes:
+def gradual(value: int, opcode: Any = Cmd.CommandOp.gradual) -> bytes:
     """The gradual register: whether colours blend between sections."""
-    root, body = _frame(Cmd.CommandOp.gradual, Cmd.FlagCmd)
+    root, body = _frame(opcode, Cmd.FlagCmd)
     body.value, body.padding = value, [0] * _GRADUAL_PADDING
     return serialize_frame(root)
+
+
+def gradual_early(value: int) -> bytes:
+    """The gradual register where the early command language keeps it."""
+    return gradual(value, Cmd.CommandOp.gradual_early)
 
 
 def brightness(percent: int) -> bytes:

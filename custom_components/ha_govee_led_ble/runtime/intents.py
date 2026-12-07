@@ -597,7 +597,7 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
                 return [standard_queries.query(DISPLAY_SETTING, setting=read.value)]
             if read is Read.DREAMVIEW_SAME_BRIGHTNESS:
                 return [standard_queries.query(DREAMVIEW_MODULE, setting=DREAMVIEW_SAME_BRIGHTNESS)]
-            domain = m.status.segment_query if read is Read.SEGMENTS else read.value
+            domain = {Read.SEGMENTS: m.status.segment_query, Read.GRADUAL: m.status.gradual_query}.get(read, read.value)
             return [standard_queries.query(domain, group, m.status.colour_mode_selector)]
         case Scene(key, speed, body):
             return _scene(m, key, speed, body)
@@ -635,7 +635,7 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             if value not in (0, 1):
                 raise ValueError(f"{register} must be 0 or 1")
             if register is Register.GRADUAL:
-                return [standard_commands.gradual(value)]
+                return [write.gradual(value)]
             return [camera_controls.control(register.value, value)]
         case _ if isinstance(intent, DREAMVIEW_INTENTS):
             return [_dreamview(m, intent)]

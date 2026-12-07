@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Cap, Case, Rule, When
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
+from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks
 from tests.lamps import PARTS
@@ -168,18 +169,34 @@ async def test_a_request_a_part_cannot_take_is_refused_before_anything_is_sent(h
         assert not lamp.power
 
 
-@LAMP
-async def test_the_gradual_register_is_a_switch_without_a_camera(hass, setup_entry, lamp) -> None:
+EARLY_GRADUAL = replace(
+    PARTS,
+    commands=replace(PARTS.commands, writers=replace(PARTS.commands.writers, gradual=standard_commands.gradual_early)),
+    status=replace(PARTS.status, gradual_query="gradual_early"),
+)
+
+
+@pytest.mark.parametrize(
+    ("lamp", "register"),
+    [
+        (Speaks(PARTS, NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual),
+        (Speaks(EARLY_GRADUAL, NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual_early),
+    ],
+    indirect=["lamp"],
+)
+async def test_the_gradual_register_is_a_switch_without_a_camera(hass, setup_entry, lamp, register) -> None:
     lamp.power = True
-    await setup_loaded(setup_entry, PARTS)
-    switch = "switch.govee_hpart_gradual"
-    assert hass.states.get(switch).state == STATE_OFF
-    assert not hass.states.async_entity_ids("select")  # the gradual register brings no camera controls
+    lamp.camera[register] = 0
+    with patch.dict(MODELS, {PARTS.sku: lamp.speaks.model}):
+        await setup_loaded(setup_entry, PARTS)
+        switch = "switch.govee_hpart_gradual"
+        assert hass.states.get(switch).state == STATE_OFF
+        assert not hass.states.async_entity_ids("select")  # the gradual register brings no camera controls
 
-    await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
+        await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
 
-    assert lamp.camera[Domain.gradual] == 1
-    assert hass.states.get(switch).state == STATE_ON
+        assert lamp.camera[register] == 1
+        assert hass.states.get(switch).state == STATE_ON
 
 
 @LAMP
