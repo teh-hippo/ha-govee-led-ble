@@ -581,7 +581,7 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
                 write.static_colour(rgb, 0, (0, 0, 0), cmd.mask(segments, cmd.segments)) for segments, rgb in groups
             ]
         case SegmentBrightness(segments, percent):
-            return [standard_commands.static_brightness(cmd.brightness(percent), cmd.mask(segments, cmd.segments))]
+            return [write.static_brightness(cmd.brightness(percent), cmd.mask(segments, cmd.segments))]
         case SegmentColourTemp(segments, kelvin):
             return [_kelvin(m, segments, kelvin)]
         case PartPower(key, on):

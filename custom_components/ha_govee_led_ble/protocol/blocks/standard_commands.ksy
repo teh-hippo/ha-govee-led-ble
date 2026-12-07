@@ -109,10 +109,12 @@ types:
             'static_sub::colour': static_colour
             'static_sub::brightness': static_brightness
   segment_mask:
-    doc: Least-significant-bit-first selection of logical segments.
+    doc: >
+      Least-significant-bit-first selection of logical segments, little endian over every byte
+      the body has left; a lamp with few segments leaves the high bytes zero.
     seq:
       - id: bits
-        type: u2le
+        size-eos: true
   static_colour:
     doc: >
       A Kelvin write carries constant white as its direct RGB; the device stores the
@@ -126,7 +128,6 @@ types:
         type: shared_values::rgb
       - id: mask
         type: segment_mask
-      - id: unknown_tail
         size-eos: true
   static_brightness:
     doc: >
@@ -139,5 +140,4 @@ types:
           max: 100
       - id: mask
         type: segment_mask
-      - id: unknown_tail
         size-eos: true

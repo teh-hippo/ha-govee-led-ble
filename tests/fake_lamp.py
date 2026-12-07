@@ -240,7 +240,7 @@ class Lamp:
         elif static is not None:
             self.mode = None
             body = static.static_body
-            hit = [n for n in range(len(self.segments)) if body.mask.bits >> n & 1]
+            hit = [n for n in range(len(self.segments)) if int.from_bytes(body.mask.bits, "little") >> n & 1]
             if static.static_sub == Cmd.StaticSub.colour:
                 rgb = body.rgb_preview if self.kelvin else body.rgb_direct  # a Kelvin write stores its companion
                 for n in hit:

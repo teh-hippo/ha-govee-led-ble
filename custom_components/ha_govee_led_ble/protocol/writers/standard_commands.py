@@ -9,9 +9,9 @@ from ..transport import COMMAND_PREFIX
 
 Cmd = load_generated_class("standard_commands", "StandardCommands")
 Selectors = load_generated_class("selectors", "Selectors")
-# Zero bytes after a static body's segment mask, up to the checksum.
-_COLOUR_TAIL = 5
-_BRIGHTNESS_TAIL = 12
+# The bytes a static body's segment mask fills, up to the checksum.
+_COLOUR_MASK = 7
+_BRIGHTNESS_MASK = 14
 _VIDEO_TAIL = 10  # zero bytes after a video selector, up to the checksum
 _GRADUAL_PADDING = 16  # validated zero bytes after the gradual value, up to the checksum
 
@@ -38,9 +38,9 @@ def _static(sub: Any, body_type: Any) -> tuple[Any, Any]:
     return root, static.static_body
 
 
-def _mask(parent: Any, bits: int) -> Any:
+def _mask(parent: Any, bits: int, size: int) -> Any:
     mask = child(Cmd.SegmentMask, parent)
-    mask.bits = bits
+    mask.bits = bits.to_bytes(size, "little")
     return mask
 
 
@@ -68,16 +68,14 @@ def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> byte
     body.rgb_direct = rgb_node(body, rgb_direct)
     body.kelvin = kelvin
     body.rgb_preview = rgb_node(body, preview)
-    body.mask = _mask(body, mask)
-    body.unknown_tail = bytes(_COLOUR_TAIL)
+    body.mask = _mask(body, mask, _COLOUR_MASK)
     return serialize_frame(root)
 
 
 def static_brightness(percent: int, mask: int) -> bytes:
     root, body = _static(Cmd.StaticSub.brightness, Cmd.StaticBrightness)
     body.percent = percent
-    body.mask = _mask(body, mask)
-    body.unknown_tail = bytes(_BRIGHTNESS_TAIL)
+    body.mask = _mask(body, mask, _BRIGHTNESS_MASK)
     return serialize_frame(root)
 
 

@@ -281,6 +281,7 @@ class Writers:
 
     brightness: Callable[[int], bytes] = standard_commands.brightness
     static_colour: Callable[[Rgb, int, Rgb, int], bytes] = standard_commands.static_colour
+    static_brightness: Callable[[int, int], bytes] = standard_commands.static_brightness
     music_selector: Callable[[int, int], bytes] = standard_commands.music_selector
     part_enable: Callable[[int, bool], bytes] = parts.enable
 
