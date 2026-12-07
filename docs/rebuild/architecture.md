@@ -323,6 +323,25 @@ anything is sent where the identity has no static colour write, and is confirmed
 Effect off with a colour sends only the colour, which leaves the effect itself. Every request a call makes is checked
 before any is sent, so a refused part sends nothing.
 
+**What a named effect means on a lamp (proposed 2026-12-07).** A scene, music mode or video mode is run by name from
+the light, an automation, Studio's Apply or Live, and Cancel resuming it. One runtime answer settles its settings, in
+this order, the first that has a value winning per setting:
+
+1. What the request itself sets: a saved item's speed, Live's content, a service call's fields.
+2. What the lamp last reported for that effect: today a video mode's own settings, reported while it runs and kept
+   across restarts. A setting the lamp does not report (a scene's body or speed, music sensitivity) has no value here.
+3. The lamp's saved default for that effect: the user's own version of a scene (its body and speed) or of a music or
+   video mode, saved from Studio or from Live. It is the integration's data per lamp, kept in the existing storage
+   format, and applies whether or not Studio is on; Studio only edits it. Saving one equal to the catalogue's removes
+   it; resetting removes it, and the next request falls back to the catalogue.
+4. The catalogue's or the reference's own default.
+
+Every entry point goes through that answer, so the light, Live and Cancel cannot disagree. A snapshot records the
+effect a lamp ran and whether it ran by name or with settings of its own; Cancel starts it again through the same
+answer, and sets what the lamp last reported back to the snapshot's values where a preview changed them without the
+lamp showing it (a video mode's settings while another effect now runs). Saved items whose content is an edited scene
+or music mode compile to the same requests a saved default makes, so both run through one path.
+
 **Live preview is one mechanism for every model (decided 2026-12-07).** It is never worked out per lamp: a model is
 Studio-compatible by describing itself. Live runs only while the lamp is on; the reference never sends an effect to a
 lamp that is off, and has no preview restore of its own. The first Live write takes a snapshot, and Cancel puts it
