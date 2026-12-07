@@ -179,7 +179,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
 
     @callback
     def _seen(self, info: bluetooth.BluetoothServiceInfoBleak, _change: bluetooth.BluetoothChange) -> None:
-        self.device.identity.advertisement(info.manufacturer_data)
+        self.device.identity.advertisement(info.manufacturer_data, info.name)
         if not self._present:
             self._present = True
             self.async_update_listeners()

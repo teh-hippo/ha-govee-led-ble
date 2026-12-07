@@ -102,6 +102,14 @@ def test_an_advertisement_without_manufacturer_data_is_an_older_lamp() -> None:
     assert identity.current.scenes == OTHERWISE
 
 
+def test_a_protocol_id_counts_only_under_the_names_the_model_reads_it_under() -> None:
+    model = replace(BY_PROTOCOL, protocol_id_names=("GBK_",))
+    for name, scenes in (("ihoment_H617A_EEFF", OTHERWISE), ("GBK_H617A_EEFF", ON_LISTED)):
+        identity = _identified(model)
+        identity.advertisement(_advertising(LISTED), name)
+        assert identity.current.scenes == scenes, name
+
+
 def test_a_known_protocol_id_is_not_forgotten() -> None:
     identity = _identified()
     identity.advertisement(_advertising(LISTED))

@@ -459,8 +459,9 @@ Not tested: Kaitai output itself, HA internals, one test per device, one test pe
 4. **Proving set** (maintainer, 2026-12-06): first capture full per-identity baseline bytes for every model (the
    baseline held them for 3 of 48, hashes only for the rest). Then migrate one model per gap the first three left,
    each matched byte for byte: another write dialect (H6125), independent light sources (H60A6), configured strings
-   and installed IC count (H705A), RGB without Kelvin (H70C2) and identity from the Bluetooth name or handshake
-   (H6181). Each action names its writer in the model (`Writers`); the runtime has no branch on a command language.
+   and installed IC count (H705A), RGB without Kelvin (H70C2) and identity from the Bluetooth name, under which
+   the reference reads the protocol ID or not (H6181). Each action names its writer in the model (`Writers`); the
+   runtime has no branch on a command language.
 5. **Lock-in:** the decisions in §3–§6 become final; then skills and CONTRIBUTING are updated.
 6. **Bulk migration:** all remaining models in one pass, checked against the byte baseline and the generic consistency test.
 7. **Studio rework.**

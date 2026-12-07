@@ -601,6 +601,9 @@ class Model:
     confirm: Mapping[Cap | EffectKind, Evidence] = STANDARD_CONFIRM
     # Uploads the lamp acknowledges: a refused or unanswered one is never started, since the slot holds what it held.
     upload_acks: frozenset[Cap | EffectKind] = STANDARD_UPLOAD_ACKS
+    # Bluetooth name prefixes under which the reference reads the advertised protocol ID; under any other name the lamp
+    # counts as advertising none. None: under every name.
+    protocol_id_names: tuple[str, ...] | None = None
     parts: tuple[Part, ...] = ()  # physically separate lights, each its own entity; none: the main light only
     scenes: Scenes | None = None
     music: Music | None = None
