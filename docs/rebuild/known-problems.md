@@ -23,8 +23,9 @@ Remove an entry when it is fixed; do not mark it done.
 - **Studio's catalogue has an H617A at its top** (`LEGACY_CATALOGUE_SKU`), because the panel reads it there and for
   saved items without a model; generic DIY items take the first model that runs them. Which lamp runs an item is
   decided per light by its compatibility, so nothing runs on the wrong lamp.
-- **Eight commands the panel offers answer "unavailable"** (`studio/websocket.py`: scene apply, reset and
-  defaults, template defaults, scene Live and music edits): the scene browser and default editing do not work yet.
+- **Six commands the panel offers answer "unavailable"** (`studio/websocket.py`: scene detail, apply, reset and
+  default, scene Live and music edits), and Live saves only template defaults: the scene browser and scene default
+  editing do not work yet.
 - **Cancel cannot put back everything a lamp reports as unknown.** A white balance the lamp chose itself has no
   position to write, so a preview's white balance stays; a scene starts again at its default speed and music at the
   model's default sensitivity, which the lamp does not report. The panel shows only a failed Cancel, so `restored_static` goes unseen.

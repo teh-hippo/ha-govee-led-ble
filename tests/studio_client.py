@@ -14,7 +14,9 @@ async def ws(client: Any, command: str, **fields: Any) -> Any:
     return await client.receive_json()
 
 
-async def live(client: Any, entry: Any, sequence: int, content: dict[str, Any], session: str = SESSION) -> Any:
+async def live(
+    client: Any, entry: Any, sequence: int, content: dict[str, Any], session: str = SESSION, **fields: Any
+) -> Any:
     return await ws(
         client,
         "preview/apply_snapshot",
@@ -24,6 +26,7 @@ async def live(client: Any, entry: Any, sequence: int, content: dict[str, Any], 
         updated_at="2026-12-01T00:00:00+00:00",
         name="Draft",
         content=content,
+        **fields,
     )
 
 

@@ -5,6 +5,7 @@ The integration owns them per lamp and applies them whether or not Effect Studio
 """
 
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -12,7 +13,8 @@ from homeassistant.exceptions import UnsupportedStorageVersionError
 from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
-from .effects.compiler import compile_content
+from .effects.compiler import compile_content, facts
+from .effects.content import EffectError, canonical_hash
 from .models.vocab import Model
 from .runtime.intents import Intent, MusicIntent, Scene, VideoIntent
 from .storage import FIRST, Document, Spec, StorageError, accept
@@ -21,6 +23,7 @@ _LOGGER = logging.getLogger(__name__)
 
 SCENE_DEFAULTS = f"{DOMAIN}.native_scene_defaults"
 TEMPLATE_DEFAULTS = f"{DOMAIN}.catalogue_template_defaults"
+MAX_TEMPLATES_PER_LAMP = 64
 _STORES: dict[str, Spec] = {
     key: (*FIRST, accept(FIRST), {"devices": {}}) for key in (SCENE_DEFAULTS, TEMPLATE_DEFAULTS)
 }
@@ -65,6 +68,47 @@ class Defaults:
             return None
         return compile_content(model, record["content"]).intent
 
+    async def set_template(
+        self, entry_id: str, model: Model, template_id: str, content: Mapping[str, Any], updated_at: str
+    ) -> bool:
+        """Save the user's own version of a catalogue template, one the lamp runs; one equal to the catalogue's
+        removes it instead. Whether a default is now kept."""
+        catalogue = catalogue_template(model, template_id)
+        if any(content.get(key) != catalogue.get(key) for key in ("kind", "model", "mode")):
+            raise EffectError("the default is not a version of this template")
+        compile_content(model, content)
+        if canonical_hash(content) == canonical_hash(catalogue):
+            await self.reset_template(entry_id, template_id)
+            return False
+        record = {
+            "config_entry_id": entry_id,
+            "model": model.sku,
+            "template_id": template_id,
+            "updated_at": updated_at,
+            "content": dict(content),
+            "content_hash": canonical_hash(content),
+        }
+
+        def change(data: dict[str, Any]) -> dict[str, Any]:
+            lamp = {**data["devices"].get(entry_id, {}), template_id: record}
+            if len(lamp) > MAX_TEMPLATES_PER_LAMP:
+                raise EffectError(f"a lamp keeps at most {MAX_TEMPLATES_PER_LAMP} template defaults")
+            return {**data, "devices": {**data["devices"], entry_id: lamp}}
+
+        await self.docs[TEMPLATE_DEFAULTS].update(change)
+        return True
+
+    async def reset_template(self, entry_id: str, template_id: str) -> None:
+        """Forget the user's own version: the next run takes the catalogue's."""
+
+        def change(data: dict[str, Any]) -> dict[str, Any]:
+            lamp = {k: v for k, v in data["devices"].get(entry_id, {}).items() if k != template_id}
+            devices = {k: v for k, v in data["devices"].items() if k != entry_id}
+            return {**data, "devices": devices | ({entry_id: lamp} if lamp else {})}
+
+        if template_id in self._lamp(TEMPLATE_DEFAULTS, entry_id):
+            await self.docs[TEMPLATE_DEFAULTS].update(change)
+
     def _lamp(self, key: str, entry_id: str) -> dict[str, Any]:
         lamp: dict[str, Any] = self.docs[key].data["devices"].get(entry_id, {})
         return lamp
@@ -76,6 +120,15 @@ class Defaults:
                 await document.update(
                     lambda d: {**d, "devices": {k: v for k, v in d["devices"].items() if k != entry_id}}
                 )
+
+
+def catalogue_template(model: Model, template_id: str) -> dict[str, Any]:
+    """The catalogue's version of a template the model's Studio lists."""
+    found = next((t for t in facts(model)["catalogue"]["templates"] if t["id"] == template_id), None)
+    if found is None:
+        raise KeyError(f"{model.sku} has no template {template_id}")
+    content: dict[str, Any] = found["content"]
+    return content
 
 
 DATA_KEY: HassKey[Defaults] = HassKey(f"{DOMAIN}_defaults")

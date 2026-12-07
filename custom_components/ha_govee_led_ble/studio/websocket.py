@@ -14,6 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integration
 
 from ..const import DOMAIN, address_id
+from ..defaults import Defaults, catalogue_template, get_defaults
 from ..effects.compiler import COMPILER_VERSION, facts
 from ..effects.content import (
     EFFECT_SCHEMA_VERSION,
@@ -524,10 +525,16 @@ async def _apply_snapshot(
 )
 async def _preview(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
     entry = _entry(hass, connection, msg, control=True)
+    default = None
     if msg["persist_default"]:
-        raise CommandError("invalid_format", "saving a default from Live is not supported by this release")
+        if not connection.user.is_admin:
+            raise Unauthorized
+        if msg.get("origin_kind") != "catalogue_template" or "origin_id" not in msg:
+            raise CommandError("invalid_format", "a Live default names the catalogue template it replaces")
+        _template_detail(hass, entry, msg["origin_id"])
+        default = (_defaults(hass), msg["origin_id"], msg["updated_at"])
     session = studio.session(msg["session_id"], connection)
-    await studio.preview(session, entry, msg["sequence"], _snapshot_item(msg).content)
+    await studio.preview(session, entry, msg["sequence"], _snapshot_item(msg).content, default)
     return {"accepted": True, "session_id": session.id, "sequence": session.sequence}
 
 
@@ -586,19 +593,62 @@ async def _health_check(studio: Studio, hass: HomeAssistant, connection: ActiveC
     return {"health": studio.health(entry.entry_id)}
 
 
-@_command(
-    {
-        "type": "template/default/get",
-        vol.Required("config_entry_id"): IDENTIFIER,
-        vol.Required("template_id"): IDENTIFIER,
-    }
-)
+_TEMPLATE = {vol.Required("config_entry_id"): IDENTIFIER, vol.Required("template_id"): IDENTIFIER}
+
+
+def _defaults(hass: HomeAssistant) -> Defaults:
+    if (defaults := get_defaults(hass)) is None:
+        raise StorageError("saved effect defaults are unavailable")
+    return defaults
+
+
+def _template_detail(hass: HomeAssistant, entry: ConfigEntry, template_id: str) -> dict[str, Any]:
+    """The lamp's version of a template, the catalogue's, and whether the lamp keeps its own."""
+    model = entry.runtime_data.resolved
+    try:
+        catalogue = catalogue_template(model, template_id)
+    except KeyError as err:
+        raise NotFoundError(str(err)) from err
+    stored = _defaults(hass).template(entry.entry_id, template_id)
+    stored = stored if stored is not None and stored.get("model") == model.sku else None
+    content = catalogue if stored is None else stored["content"]
+    return {"template_id": template_id, "content": content, "catalogue_content": catalogue, "has_default": bool(stored)}
+
+
+@_command({"type": "template/default/get", **_TEMPLATE})
 async def _template_default(
     studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> Any:
+    return _template_detail(hass, _entry(hass, connection, msg, control=False), msg["template_id"])
+
+
+@_command(
+    {
+        "type": "template/default/set",
+        **_TEMPLATE,
+        vol.Required("content"): CONTENT,
+        vol.Required("updated_at"): vol.All(str, _timestamp),
+    },
+    admin=True,
+)
+async def _template_default_set(
+    studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> Any:
     entry = _entry(hass, connection, msg, control=False)
-    default = studio.template_default(entry.entry_id, msg["template_id"])
-    return {"template_id": msg["template_id"], "default": default, "has_default": default is not None}
+    detail = _template_detail(hass, entry, msg["template_id"])  # an unknown template is not found
+    model = entry.runtime_data.resolved
+    await _defaults(hass).set_template(entry.entry_id, model, detail["template_id"], msg["content"], msg["updated_at"])
+    return _template_detail(hass, entry, msg["template_id"])
+
+
+@_command({"type": "template/default/reset", **_TEMPLATE}, admin=True)
+async def _template_default_reset(
+    studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> Any:
+    entry = _entry(hass, connection, msg, control=False)
+    _template_detail(hass, entry, msg["template_id"])
+    await _defaults(hass).reset_template(entry.entry_id, msg["template_id"])
+    return _template_detail(hass, entry, msg["template_id"])
 
 
 def _not_yet(name: str) -> None:
@@ -617,8 +667,6 @@ for _name in (
     "scene/apply",
     "scene/reset",
     "scene/default/set",
-    "template/default/set",
-    "template/default/reset",
     "preview/apply_scene",
     "music/edit_retained",
 ):
@@ -628,7 +676,8 @@ COMMANDS = (
     *(_info, _list_devices, _device, _device_subscribe, _custom_catalogue, _scene_list, _library_list),
     *(_library_subscribe, _library_get, _library_create, _library_update, _library_overwrite, _library_delete),
     *(_name_status, _deployments, _user_state, _user_state_update, _apply, _apply_snapshot, _preview),
-    *(_preview_cancel, _preview_close, _preview_subscribe, _health_subscribe, _health_check, _template_default),
+    *(_preview_cancel, _preview_close, _preview_subscribe, _health_subscribe, _health_check),
+    *(_template_default, _template_default_set, _template_default_reset),
     *_UNAVAILABLE,
 )
 

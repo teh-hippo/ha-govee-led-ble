@@ -9,12 +9,13 @@ from custom_components.ha_govee_led_ble.protocol.writers import effect_bodies
 from tests.conftest import call, govee_entry
 from tests.e2e.test_light import ENTITY, writes
 from tests.fake_lamp import SEGMENTS
-from tests.studio_client import cancel, live
+from tests.studio_client import cancel, live, ws
 
 SCENES = next(outcome.scenes for outcome in reversed(outcomes(MODEL)) if outcome.scenes).by_name.scenes
 FOREST, AURORA = SCENES["forest"], SCENES["aurora"]
 SAVED_SPEED = 2
 SAVED_SENSITIVITY = 40
+UPDATED_AT = "2026-12-01T00:00:00+00:00"
 PAINT = {"kind": "h617a_painted", "effect": "clockwise", "speed": 50, "brightness": 80, "segments": [None] * SEGMENTS}
 
 
@@ -80,3 +81,33 @@ async def test_cancel_resumes_the_scene_as_saved(hass, hass_storage, hass_ws_cli
     mark = len(lamp.written)
     assert [device["outcome"] for device in await cancel(client)] == ["restored"]
     assert writes(lamp, mark)[:-1] == _saved_forest()
+
+
+ENERGETIC = "template:music:energetic"
+
+
+async def test_a_template_default_is_saved_reset_and_saved_from_live(hass, hass_ws_client, setup_entry, lamp) -> None:
+    lamp.power = True
+    entry = await setup_entry()
+    client = await hass_ws_client(hass)
+    target = {"config_entry_id": entry.entry_id, "template_id": ENERGETIC}
+    catalogue = (await ws(client, "template/default/get", **target))["result"]
+    assert catalogue["has_default"] is False and catalogue["content"] == catalogue["catalogue_content"]
+    own = {**catalogue["content"], "sensitivity": SAVED_SENSITIVITY}
+
+    saved = await ws(client, "template/default/set", **target, content=own, updated_at=UPDATED_AT)
+    assert (saved["result"]["has_default"], saved["result"]["content"]) == (True, own)
+    mark = len(lamp.written)
+    await call(hass, ENTITY, effect="Music: Energetic")
+    assert writes(lamp, mark)[-1] == f"33051305{SAVED_SENSITIVITY:02x}"
+
+    same = await ws(client, "template/default/set", **target, content=catalogue["content"], updated_at=UPDATED_AT)
+    assert same["result"]["has_default"] is False  # the catalogue's own version keeps nothing
+    await ws(client, "template/default/set", **target, content=own, updated_at=UPDATED_AT)
+    assert (await ws(client, "template/default/reset", **target))["result"]["has_default"] is False
+
+    origin = {"origin_kind": "catalogue_template", "origin_id": ENERGETIC, "persist_default": True}
+    assert (await live(client, entry, 1, own, **origin))["success"]
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert (await ws(client, "template/default/get", **target))["result"]["has_default"] is True
+    await cancel(client)

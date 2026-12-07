@@ -6,9 +6,10 @@ anything else changes it, which is when Live is over.
 
 import asyncio
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any
 from uuid import uuid4
 
@@ -20,10 +21,10 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util.hass_dict import HassKey
 
 from ..const import CONF_SHOW_EXPERIMENTAL_FEEDBACK, DOMAIN, EFFECT_CATEGORIES, EFFECT_OFF
-from ..defaults import get_defaults
+from ..defaults import Defaults, catalogue_template, get_defaults
 from ..effect_names import entries, normalise
 from ..effects.compiler import COMPILER_VERSION, Compiled, compile_content, facts, reported_signatures
-from ..effects.content import GENERIC_DIY_KINDS, EffectError, Item, check_document
+from ..effects.content import GENERIC_DIY_KINDS, EffectError, Item, canonical_hash, check_document
 from ..models import catalogue
 from ..models.registry import MODELS
 from ..models.vocab import EffectKind, Model, VideoSetting, outcomes
@@ -119,6 +120,7 @@ class Session:
     sequence: int = 0
     revision: int = 0
     status: dict[str, Any] | None = None
+    default_action: str | None = None  # the latest Live write also saves ("set") or forgets ("reset") a default
     closed: bool = False  # cancelled or superseded: queued work that has not started never runs
     task: asyncio.Task[None] | None = None
     listeners: set[Callable[[dict[str, Any]], None]] = field(default_factory=set)
@@ -442,18 +444,33 @@ class Studio:
             session.expiry()
         session.expiry = async_call_later(self.hass, LIVE_IDLE_SECONDS, expire)
 
-    async def preview(self, session: Session, entry: ConfigEntry, sequence: int, content: dict[str, Any]) -> None:
-        """Queue a Live write; a newer sequence replaces one that has not started."""
+    async def preview(
+        self,
+        session: Session,
+        entry: ConfigEntry,
+        sequence: int,
+        content: dict[str, Any],
+        default: tuple[Defaults, str, str] | None = None,
+    ) -> None:
+        """Queue a Live write; a newer sequence replaces one that has not started. `default`: the defaults, template
+        and time to save the content as the lamp's own version of that template once the lamp took it."""
         if session.entry_id not in (None, entry.entry_id):
             raise SessionError("preview_target_unavailable", "a Live session drives one light")
         if sequence <= session.sequence:
             raise SessionError("invalid_format", "Live sequence must increase")
-        compiled = compile_content(entry.runtime_data.resolved, content)
+        model = entry.runtime_data.resolved
+        compiled = compile_content(model, content)
         session.entry_id, session.sequence = entry.entry_id, sequence
+        session.default_action, saving = None, None
+        if default is not None:
+            defaults, template_id, updated_at = default
+            same = canonical_hash(content) == canonical_hash(catalogue_template(model, template_id))
+            session.default_action = "reset" if same else "set"
+            saving = partial(defaults.set_template, entry.entry_id, model, template_id, content, updated_at)
         previous, session.task = session.task, None
         self._status(session, "queued", compiled.kind)
         session.task = self.hass.async_create_background_task(
-            self._preview(session, entry, sequence, compiled, previous), f"{DOMAIN} live preview"
+            self._preview(session, entry, sequence, compiled, previous, saving), f"{DOMAIN} live preview"
         )
 
     async def _preview(
@@ -463,6 +480,7 @@ class Studio:
         sequence: int,
         compiled: Compiled,
         previous: asyncio.Task[None] | None,
+        saving: Callable[[], Awaitable[bool]] | None = None,
     ) -> None:
         if previous is not None:
             await asyncio.gather(previous, return_exceptions=True)  # one Live write at a time, in order
@@ -488,6 +506,12 @@ class Studio:
         except (*DEVICE_FAILURES, EffectError, ValueError, SessionError) as err:
             self._status(session, "failed", compiled.kind, _error_code(err), str(err))
             return
+        if saving is not None:
+            try:
+                await saving()
+            except (StorageError, OSError, EffectError) as err:
+                self._status(session, "failed", compiled.kind, "storage_failed", f"the light changed, but {err}")
+                return
         self._status(session, "confirmed" if confirmed else "unconfirmed", compiled.kind)
 
     async def cancel(self, session: Session) -> dict[str, Any]:
@@ -545,10 +569,10 @@ class Studio:
             "error_code": error,
             "error_message": message,
             "write_disposition": "completed" if phase in ("confirmed", "unconfirmed") else "not_started",
-            "persist_default": False,
+            "persist_default": session.default_action is not None,
             "scene_id": None,
             "effect_id": None,
-            "default_action": None,
+            "default_action": session.default_action,
         }
         for listener in tuple(session.listeners):
             listener(session.status)
@@ -566,9 +590,6 @@ class Studio:
         document.data = {**document.data, "users": {**document.data["users"], user_id: state}}
         document.store.async_delay_save(lambda: document.data, _USER_STATE_SAVE_DELAY)
         return state
-
-    def template_default(self, entry_id: str, template_id: str) -> dict[str, Any] | None:
-        return None if (defaults := get_defaults(self.hass)) is None else defaults.template(entry_id, template_id)
 
     async def forget_entry(self, entry_id: str) -> None:
         """A removed config entry takes its per-device records with it."""
