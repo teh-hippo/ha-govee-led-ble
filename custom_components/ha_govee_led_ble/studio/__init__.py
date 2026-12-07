@@ -311,6 +311,16 @@ class Studio:
             "checked_at": now(),
         }
 
+    async def forget_applied(self, entry_id: str) -> None:
+        """The light chose another effect: the item Studio applied no longer names what runs, even by the same code."""
+        cache = self.docs[DEVICE_CACHE]
+        if not (cache.data["devices"].get(entry_id) or {}).get("active_effect"):
+            return
+        await cache.update(
+            lambda d: {**d, "devices": {**d["devices"], entry_id: {**d["devices"][entry_id], "active_effect": None}}}
+        )
+        self._changed(entry_id)
+
     def _changed(self, entry_id: str) -> None:
         for listener in tuple(self.device_listeners):
             listener(entry_id)

@@ -61,6 +61,22 @@ async def test_a_saved_effect_is_listed_and_selected_from_the_light(hass, setup_
     assert hass.states.get(ENTITY).attributes["effect"] == "Red chase"
 
 
+async def test_a_scene_chosen_from_the_light_is_named_as_itself_after_a_saved_copy(
+    hass, setup_entry, lamp, hass_ws_client
+) -> None:
+    lamp.power = True
+    await setup_entry()
+    client = await hass_ws_client(hass)
+    template = {"sku": "H617A", "scene_id": 1013, "effect_id": 11836}  # Forest
+    item = await saved(client, "My forest", {"kind": "scene_builtin", "template": template, "speed_index": None})
+    await apply_custom_effect(hass, ENTITY, effect_id=item["id"])
+    assert hass.states.get(ENTITY).attributes["effect"] == "My forest"
+
+    await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "effect": "Forest"}, blocking=True)
+
+    assert hass.states.get(ENTITY).attributes["effect"] == "Forest"
+
+
 async def test_apply_is_not_confirmed_without_an_activation_reply(
     hass, setup_entry, lamp, quick_reads, hass_ws_client
 ) -> None:

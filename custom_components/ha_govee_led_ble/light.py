@@ -325,6 +325,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         await self._submit(power, level, colour, *effect)
         if chosen is not None and chosen.source == "saved":  # through Studio's Apply, as apply_custom_effect
             await self.async_apply_custom_effect(effect_id=chosen.value)
+        elif chosen is not None and (studio := get_studio(self.hass)) is not None and self.coordinator.config_entry:
+            await studio.forget_applied(self.coordinator.config_entry.entry_id)
         confirmed = intents.Scene | intents.MusicIntent | intents.VideoIntent | intents.PutBack  # by their own reads
         if colour is not None or (effect and not isinstance(effect[-1], confirmed)):
             await self._read_mode()
