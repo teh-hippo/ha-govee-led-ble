@@ -54,6 +54,7 @@ class Commands:
         self._reread = False  # the lamp reported a power change: read everything at the next poll
         # Who made the last state-changing request, sent or not; reads never change it. None: Home Assistant.
         self.owner: object = None
+        self.saved: intents.Saved = intents.unsaved  # the lamp's saved defaults, given by whoever owns them
 
     def observe(self, event: Ack | Reply) -> None:
         if (waiter := self._waiters.pop(event.key, None)) is not None and not waiter.done():
@@ -72,7 +73,7 @@ class Commands:
         if not isinstance(intent, Query):
             self.owner = owner
         mode = self.state.value("mode")
-        intent = intents.complete(intent, self.state.reported)
+        intent = intents.complete(intent, self.state.reported, self.saved)
         m = self.identity.current
         steps = self._built(m, intent)  # refused before anything is sent
         values = self._values(m, intent, steps)
@@ -115,10 +116,11 @@ class Commands:
 
     def check(self, intent: Intent) -> None:
         """Build an intent as `submit` would, sending nothing: raises what it would refuse."""
-        self._built(self.identity.current, intents.complete(intent, self.state.reported))
+        self._built(self.identity.current, intents.complete(intent, self.state.reported, self.saved))
 
     def _built(self, m: Model, intent: Intent) -> list[tuple[Intent, list[bytes]]]:
-        return [(step, list(intents.frames(m, step))) for step in intents.steps(m, intent, self.state.reported)]
+        every = intents.steps(m, intent, self.state.reported, self.saved)
+        return [(step, list(intents.frames(m, step))) for step in every]
 
     async def refresh(self) -> None:
         """The routine poll. A new connection reads everything, identity first, as the reference does: a firmware

@@ -15,6 +15,7 @@ from .const import (
     CONF_PREFIX_EFFECT_NAMES,
     CONNECTION_MODE_HOLD,
 )
+from .defaults import get_defaults
 from .effect_names import Entry, categories_from_options, entries, native_categories, saved_effects
 from .models.vocab import Model, Part, ProtocolId, any_identity, outcomes
 from .runtime.device import Device
@@ -49,6 +50,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self.device = Device(hass, self.address, model)
         self.device.on_change = self.async_update_listeners
         self.device.on_lost = self._lost
+        self.device.commands.saved = self._saved_default
         self._resolved: Model | None = None  # what the rules gave at setup; a change reloads the entry
         self._protocol_id: ProtocolId | None = None  # the first one seen; a change to another reloads the entry too
         self.device.link.hold = entry.options.get(CONF_CONNECTION_MODE) == CONNECTION_MODE_HOLD
@@ -103,6 +105,11 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
                 protocol_id,
             )
             self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+
+    def _saved_default(self, intent: Intent) -> Intent | None:
+        if (defaults := get_defaults(self.hass)) is None or self.config_entry is None:
+            return None
+        return defaults.saved(self.config_entry.entry_id, self.device.identity.current, intent)
 
     @property
     def resolved(self) -> Model:

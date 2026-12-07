@@ -96,6 +96,7 @@ class Query:
 class Scene:
     key: str  # catalogue selector name
     speed: int | None = None  # a speed option the scene offers; None: its default
+    body: bytes | None = None  # the user's own version of the scene; None: the catalogue's
 
 
 @dataclass(frozen=True)
@@ -288,6 +289,14 @@ type Intent = (
     | NativeEffect
     | PutBack
 )
+_SETTING_READS = {
+    WhiteBalance: Read.WHITE_BALANCE,
+    EdgeBrightness: Read.RELATIVE_BRIGHTNESS,
+    BlankScreen: Read.BLANK_SCREEN,
+}
+
+# The lamp's saved default for the named effect a request runs: the user's own version of it, or None.
+type Saved = Callable[[Intent], Intent | None]
 
 CAPS = {
     Power: Cap.POWER,
@@ -479,27 +488,42 @@ def evidence(m: Model, intent: Intent) -> Evidence | None:
     return m.evidence(cap) if cap is not None else None
 
 
-def complete[I: Intent](intent: I, reported: Callable[[FieldKey], object]) -> I:
-    """Fill what an intent leaves open from what the lamp last reported, so a write changes only what it names."""
+def unsaved(_intent: Intent) -> Intent | None:
+    return None
+
+
+def complete[I: Intent](intent: I, reported: Callable[[FieldKey], object], saved: Saved = unsaved) -> I:
+    """What a named effect means on this lamp (architecture §4): each setting the request leaves open comes from what
+    the lamp last reported, then from the lamp's saved default, else stays open for the catalogue's."""
     match intent:
         case VideoIntent():
-            kept = {
-                name: value
-                for name in VIDEO_MODE_FIELDS
-                if getattr(intent, name) is None and (value := reported(f"video_{name}")) is not None
-            }
-            settings = tuple(complete(setting, reported) for setting in intent.settings)
+            default = saved(intent)
+            kept = {}
+            for name in VIDEO_MODE_FIELDS:
+                if getattr(intent, name) is None:
+                    value = reported(f"video_{name}")
+                    kept[name] = getattr(default, name, None) if value is None else value
+            given = intent.settings
+            if not given and isinstance(default, VideoIntent):  # a setting the lamp reports keeps its value
+                given = tuple(each for each in default.settings if reported(_SETTING_READS[type(each)].value) is None)
+            settings = tuple(complete(setting, reported) for setting in given)
             return replace(intent, **kept, settings=settings)  # type: ignore[arg-type]
+        case Scene(_key, speed, None) if isinstance(default := saved(intent), Scene):
+            return replace(intent, speed=default.speed if speed is None else speed, body=default.body)
+        case MusicIntent(_mode, None) if isinstance(default := saved(intent), MusicIntent):
+            return replace(intent, sensitivity=default.sensitivity)
         case BlankScreen(_enabled, None) if isinstance(state := reported(Read.BLANK_SCREEN.value), tuple):
             return replace(intent, policy=state[1])
     return intent
 
 
-def steps(m: Model, intent: Intent, reported: Callable[[FieldKey], object]) -> tuple[Intent, ...]:
+def steps(
+    m: Model, intent: Intent, reported: Callable[[FieldKey], object], saved: Saved = unsaved
+) -> tuple[Intent, ...]:
     """The intents run in turn, each with its own evidence."""
     if isinstance(intent, PutBack):
         writes = put_back(m, intent.snapshot, reported)
-        return tuple(step for write in writes for step in steps(m, complete(write, reported), reported))
+        return tuple(step for write in writes for step in steps(m, complete(write, reported, saved), reported, saved))
     if isinstance(intent, VideoIntent) and intent.settings:
         return (replace(intent, settings=()), *intent.settings)
     return (intent,)
@@ -575,8 +599,8 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
                 return [standard_queries.query(DREAMVIEW_MODULE, setting=DREAMVIEW_SAME_BRIGHTNESS)]
             domain = m.status.segment_query if read is Read.SEGMENTS else read.value
             return [standard_queries.query(domain, group, m.status.colour_mode_selector)]
-        case Scene(key, speed):
-            return _scene(m, key, speed)
+        case Scene(key, speed, body):
+            return _scene(m, key, speed, body)
         case MusicIntent(mode, sensitivity):
             mode_code, value, preset = _music(m, mode, sensitivity)
             upload = effect_bodies.music_body(mode_code, preset.palette, preset.settings) if preset else []
@@ -674,7 +698,7 @@ def _kelvin(m: Model, segments: tuple[int, ...], kelvin: int) -> bytes:
     return m.commands.writers.static_colour(KELVIN_DIRECT_RGB, value, preview, mask)
 
 
-def _scene(m: Model, key: str, speed_option: int | None = None) -> list[bytes]:
+def _scene(m: Model, key: str, speed_option: int | None = None, body: bytes | None = None) -> list[bytes]:
     assert m.scenes is not None
     found = m.scenes.by_name.find(key)
     if found is None:
@@ -683,7 +707,7 @@ def _scene(m: Model, key: str, speed_option: int | None = None) -> list[bytes]:
     if not m.scenes.accepts(scene):
         raise ValueError(f"{m.sku} scene {key!r} needs a scene format this lamp lacks")
     upload: list[bytes] = []
-    param = scene.param if m.scenes.selector_codes is None else b""  # selector-only scenes upload nothing
+    param = (body or scene.param) if m.scenes.selector_codes is None else b""  # selector-only scenes upload nothing
     if speed_option is not None and not 0 <= speed_option < scene.speed_options:
         raise ValueError(f"{m.sku} scene {key!r} has no speed option {speed_option}")
     speed = scene.speed_default if speed_option is None else speed_option

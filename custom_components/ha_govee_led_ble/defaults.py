@@ -12,6 +12,9 @@ from homeassistant.exceptions import UnsupportedStorageVersionError
 from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
+from .effects.compiler import compile_content
+from .models.vocab import Model
+from .runtime.intents import Intent, MusicIntent, Scene, VideoIntent
 from .storage import FIRST, Document, Spec, StorageError, accept
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,6 +41,29 @@ class Defaults:
     def template(self, entry_id: str, template_id: str) -> dict[str, Any] | None:
         found: dict[str, Any] | None = self._lamp(TEMPLATE_DEFAULTS, entry_id).get(template_id)
         return found
+
+    def saved(self, entry_id: str, model: Model, intent: Intent) -> Intent | None:
+        """The lamp's saved default for the named effect a request runs, as a request; None: the catalogue's. One
+        that no longer compiles is refused rather than passed over, so the lamp never runs what the user replaced."""
+        match intent:
+            case Scene(key) if model.scenes is not None and (found := model.scenes.by_name.find(key)) is not None:
+                scene = found[1]
+                record = None if scene.template is None else self.scene(entry_id, *scene.template)
+                if record is None:
+                    return None
+                speed = record.get("speed_index")
+                speed = speed if speed in range(scene.speed_options) else None
+                return Scene(key, speed, bytes.fromhex(record["canonical_body"]))
+            case MusicIntent(mode):
+                template = f"template:music:{mode}"
+            case VideoIntent(mode):
+                template = f"template:video:{mode}"
+            case _:
+                return None
+        record = self.template(entry_id, template)
+        if record is None or record.get("model") != model.sku:
+            return None
+        return compile_content(model, record["content"]).intent
 
     def _lamp(self, key: str, entry_id: str) -> dict[str, Any]:
         lamp: dict[str, Any] = self.docs[key].data["devices"].get(entry_id, {})
