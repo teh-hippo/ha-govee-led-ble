@@ -468,7 +468,13 @@ class Studio:
             elif coordinator.device.commands.generation != session.owned:
                 return  # something else changed the light since our last write: Live is over
             self._status(session, "writing", compiled.kind)
-            session.owned = await coordinator.submit(compiled.intent)
+            taken = coordinator.device.commands.generation + 1  # the ownership this write takes, even if it fails
+            try:
+                session.owned = await coordinator.submit(compiled.intent)
+            except BaseException:
+                if coordinator.device.commands.generation == taken:  # nothing else wrote since: Cancel puts it back
+                    session.owned = taken
+                raise
         except (*DEVICE_FAILURES, EffectError, ValueError, SessionError) as err:
             self._status(session, "failed", compiled.kind, _error_code(err), str(err))
             return

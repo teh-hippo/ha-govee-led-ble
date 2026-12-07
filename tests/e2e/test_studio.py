@@ -139,6 +139,24 @@ async def test_live_then_cancel_restores_the_static_appearance(hass, setup_entry
     assert (lamp.power, lamp.brightness) == (True, 60)
 
 
+async def test_a_failed_live_write_is_still_put_back(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    lamp.segments = [(100, (0, 255, 0))] * SEGMENTS
+    entry = await setup_entry()
+    client = await hass_ws_client(hass)
+    assert (await live(client, entry, 1, PAINT))["success"]
+    await hass.async_block_till_done()
+    lamp.uploads = "refused"
+    assert (await live(client, entry, 2, FADE))["success"]
+    await hass.async_block_till_done()
+
+    cancelled = await ws(client, "preview/cancel", session_id=SESSION)
+
+    assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["restored"]
+    assert lamp.mode is None
+    assert lamp.segments == [(100, (0, 255, 0))] * SEGMENTS
+
+
 async def test_cancel_starts_again_the_scene_the_lamp_ran(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     entry = await setup_entry()
