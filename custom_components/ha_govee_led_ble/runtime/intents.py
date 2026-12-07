@@ -688,7 +688,7 @@ def _scene(m: Model, key: str, speed_option: int | None = None) -> list[bytes]:
         raise ValueError(f"{m.sku} scene {key!r} has no speed option {speed_option}")
     speed = scene.speed_default if speed_option is None else speed_option
     if param and scene.scene_type is SceneType.LAYERED:
-        upload = effect_bodies.layered_scene(param, scene.speed_pages, speed, m.scenes.geometry)
+        upload = effect_bodies.layered_scene(param, scene.speed_pages, speed)
     elif param and scene.scene_type is SceneType.NATIVE:
         family = m.native_families.get(scene.native_family) if scene.native_family is not None else None
         if family is None:

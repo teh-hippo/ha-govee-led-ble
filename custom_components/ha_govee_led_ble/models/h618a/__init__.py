@@ -84,11 +84,9 @@ _MUSIC = Music(
     )
 )
 
-_SCENES = Scenes("h618a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_LIGHTS, full_layer_options=True))
+_SCENES = Scenes("h618a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_LIGHTS))
 
 _STATUS_FOUR_PER_PAGE = replace(_STATUS, segment_group_size=4)
-# No brightness on these pages: segment brightness trusts the ACK.
-_STATUS_COLOUR_ONLY = replace(_STATUS_FOUR_PER_PAGE, segment_query="colour_segments")
 
 
 MODEL = Model(
@@ -102,27 +100,21 @@ MODEL = Model(
     effects=STANDARD_EFFECTS,
     rules=(
         Rule(
-            "segment read-back: brightness and colour three per page at firmware 1.06.00 and hardware 1.00.02 or "
-            "later, else colour only four per page. Deviation: protocol 3/1 on hardware 3.00.00 or later gives "
-            "brightness and colour four per page (an H618A on 3/1, hardware 3.08.01, firmware 1.00.11)",
+            "segment read-back: the reference reads brightness and colour three per page on every H618A. Deviation: "
+            "protocol 3/1 on hardware 3.00.00 or later gives four per page (an H618A on 3/1, hardware 3.08.01, "
+            "firmware 1.00.11)",
             cases=(
-                Case((When("1.06.00", "1.00.02"),), {"status": _STATUS}),
                 Case(
                     (When(hardware_at_least="3.00.00", protocol_ids=frozenset({(3, 1)})),),
                     {"status": _STATUS_FOUR_PER_PAGE},
                 ),
             ),
-            otherwise={"status": _STATUS_COLOUR_ONLY},
+            otherwise={"status": _STATUS},
         ),
         Rule(
-            "scene format 1 and full scene layer options: firmware at least 1.06.00 and hardware at least 1.00.02",
-            cases=(
-                Case(
-                    (When("1.06.00", "1.00.02"),),
-                    {"scenes.scene_formats": _SCENES.scene_formats, "scenes.geometry.full_layer_options": True},
-                ),
-            ),
-            otherwise={"scenes.scene_formats": frozenset({0}), "scenes.geometry.full_layer_options": False},
+            "scene format 1: firmware at least 1.06.00 and hardware at least 1.00.02",
+            cases=(Case((When("1.06.00", "1.00.02"),), {"scenes.scene_formats": _SCENES.scene_formats}),),
+            otherwise={"scenes.scene_formats": frozenset({0})},
         ),
     ),
     confirmation_issue=690,

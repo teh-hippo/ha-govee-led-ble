@@ -92,7 +92,7 @@ _MUSIC = Music(
     )
 )
 
-_SCENES = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_LIGHTS, full_layer_options=True))
+_SCENES = Scenes("h617a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_LIGHTS))
 
 
 MODEL = Model(
@@ -106,14 +106,9 @@ MODEL = Model(
     effects=STANDARD_EFFECTS,
     rules=(
         Rule(
-            "scene format 1: firmware at least 1.06.00 and hardware at least 1.00.02",
-            cases=(Case((When("1.06.00", "1.00.02"),), {"scenes.scene_formats": _SCENES.scene_formats}),),
+            "scene format 1: firmware at least 1.06.00 and hardware at least 1.00.03",
+            cases=(Case((When("1.06.00", "1.00.03"),), {"scenes.scene_formats": _SCENES.scene_formats}),),
             otherwise={"scenes.scene_formats": frozenset({0})},
-        ),
-        Rule(
-            "full scene layer options: firmware at least 1.06.00 and hardware at least 1.00.03",
-            cases=(Case((When("1.06.00", "1.00.03"),), {"scenes.geometry.full_layer_options": True}),),
-            otherwise={"scenes.geometry.full_layer_options": False},
         ),
     ),
     confirmation_issue=443,

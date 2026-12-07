@@ -31,10 +31,6 @@ _DIY_HEAD = 4  # family, variant, speed, len_palette
 _MUSIC_HEAD = 2  # mode, num_palette
 
 _SEGMENT, _CONTINUOUS, _RANDOM, _CUSTOM = (int(value) for value in SharedValues.SelectType)
-_GRADIENT_GROUPS, _GROUPS = (
-    int(SharedValues.ColourDistribution.gradient_groups),
-    int(SharedValues.ColourDistribution.groups),
-)
 
 
 @dataclass(frozen=True)
@@ -50,30 +46,26 @@ class SpeedPage:
 
 @dataclass(frozen=True)
 class SceneGeometry:
-    """Installed geometry a layered scene is fitted to, and whether the lamp takes full scene layer options."""
+    """Installed geometry an authored layered effect is fitted to."""
 
     physical_ic_count: int
-    full_layer_options: bool
-
-
-def _pick(options: tuple[int, ...], index: int) -> int:
-    return options[max(0, min(len(options) - 1, index))]
 
 
 def _apply_speed(layers: list[Any], pages: Sequence[SpeedPage], index: int) -> None:
+    """Each value a speed option lists replaces the layer's; a list without that option leaves it."""
     for page in pages:
         if not 0 <= page.page < len(layers):
             continue
         layer = layers[page.page]
-        if page.move_in:
-            layer.selected_area_movement.speed = _pick(page.move_in, index)
-        if page.move_all:
-            layer.overall_movement.speed = _pick(page.move_all, index)
-        if page.colour_speed:
-            layer.colour_speed = _pick(page.colour_speed, index)
+        if index < len(page.move_in):
+            layer.selected_area_movement.speed = page.move_in[index]
+        if index < len(page.move_all):
+            layer.overall_movement.speed = page.move_all[index]
+        if index < len(page.colour_speed):
+            layer.colour_speed = page.colour_speed[index]
         for block, values in page.brightness:
-            if 0 <= block < len(layer.brightness_blocks) and values:
-                layer.brightness_blocks[block].speed = _pick(values, index)
+            if 0 <= block < len(layer.brightness_blocks) and index < len(values):
+                layer.brightness_blocks[block].speed = values[index]
 
 
 def _area_ics(layer: Any, ic: int) -> int:
@@ -102,33 +94,11 @@ def _fit(layer: Any, ic: int) -> None:
         movement.interval = min(movement.interval, max(0, ic - _SPARE_ICS))
 
 
-def _older_layer_options(layer: Any, ic: int) -> None:
-    """Fold options a lamp without full scene layer options lacks into ones it has."""
-    if int(layer.select_type) == _CUSTOM:
-        area_ic, chosen = _area_ics(layer, ic), layer.select_param_1
-        pieces = max(1, min(max(1, area_ic // _SEGMENT_MIN_ICS), area_ic // chosen)) if chosen else 1
-        layer.select_type = SharedValues.SelectType(_SEGMENT)
-        layer.select_param_1, layer.select_param_2 = pieces.to_bytes(_QUANTITY_BYTES, "big")
-    distribution = layer.distribution
-    distribution.backwards = False
-    if distribution.method == _GRADIENT_GROUPS:
-        distribution.method = _GROUPS
-    layer.layer_flags.brightness_algorithm = 0
-
-
-def layered_scene(
-    param: bytes, pages: Sequence[SpeedPage], speed_index: int | None, geometry: SceneGeometry | None
-) -> list[bytes]:
-    """Upload a type-2 catalogue scene with its speed and geometry applied."""
+def layered_scene(param: bytes, pages: Sequence[SpeedPage], speed_index: int | None) -> list[bytes]:
+    """Upload a type-2 catalogue scene as the catalogue gives it, at the speed option chosen."""
     root = parse(EffectBodies.LayeredEffect, param)
-    layers = [record.body for record in root.records]
     if speed_index is not None:
-        _apply_speed(layers, pages, speed_index)
-    if geometry is not None:
-        for layer in layers:
-            _fit(layer, geometry.physical_ic_count)
-            if not geometry.full_layer_options:
-                _older_layer_options(layer, geometry.physical_ic_count)
+        _apply_speed([record.body for record in root.records], pages, speed_index)
     return fragment_a3(Subtype.layered_effect, serialize(root, len(param)))
 
 
@@ -158,7 +128,7 @@ class Layer:
 
 
 def layered_effect(layers: Sequence[Layer], geometry: SceneGeometry | None) -> list[bytes]:
-    """Upload authored layers, fitted to the installed geometry like a catalogue scene."""
+    """Upload authored layers, fitted to the installed geometry."""
     root = EffectBodies.LayeredEffect()
     root.num_records = len(layers)
     root.records = []
@@ -189,8 +159,11 @@ def layered_effect(layers: Sequence[Layer], geometry: SceneGeometry | None) -> l
         record.len_body = _LAYER_FIXED + _BLOCK * len(layer.brightness) + _RGB * len(layer.palette) + len(layer.excess)
         root.records.append(record)
     root.padding = []
+    if geometry is not None:
+        for record in root.records:
+            _fit(record.body, geometry.physical_ic_count)
     param = serialize(root, 1 + sum(1 + record.len_body for record in root.records))  # num_records, len_body each
-    return layered_scene(param, (), None, geometry)
+    return fragment_a3(Subtype.layered_effect, param)
 
 
 def paint_diy(

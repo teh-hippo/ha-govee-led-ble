@@ -11,7 +11,7 @@ OLDER = Speaks(MODEL, "ihoment_H617E_EEFF", b"1.06.00", b"1.00.02", "segments", 
 
 
 @pytest.mark.parametrize("lamp", [OLDER], indirect=True)
-async def test_an_older_lamp_sets_up_and_takes_colour_without_section_reads(hass, setup_entry, lamp) -> None:
+async def test_an_older_lamp_reads_its_sections_and_takes_colour(hass, setup_entry, lamp) -> None:
     entry = await setup_entry(title="Govee H617E", data={"model": MODEL.sku})
     assert entry.state.value == "loaded", entry.reason
     await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "rgb_color": [255, 0, 0]}, blocking=True)
@@ -19,4 +19,5 @@ async def test_an_older_lamp_sets_up_and_takes_colour_without_section_reads(hass
     state = hass.states.get(ENTITY)
     assert state.state == STATE_ON and tuple(state.attributes["rgb_color"]) == (255, 0, 0)
     assert all(rgb == (255, 0, 0) for _level, rgb in lamp.segments)
-    assert not [data for data in lamp.written if data[0] == 0xAA and data[1] == Domain.segments]
+    assert [data for data in lamp.written if data[0] == 0xAA and data[1] == Domain.segments]  # as the reference does
+    assert state.attributes["segment_state_source"] == "observed"

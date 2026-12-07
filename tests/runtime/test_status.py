@@ -21,9 +21,10 @@ def _full(group: int, records: list[tuple[int, tuple[int, int, int]]]) -> bytes:
 
 
 @pytest.mark.parametrize(
-    ("identity", "data", "fields"),
+    ("model", "identity", "data", "fields"),
     [
         pytest.param(
+            MODEL,
             ("1.06.00", "1.00.02", None),
             _full(2, PAGE[:3]),
             {
@@ -33,6 +34,7 @@ def _full(group: int, records: list[tuple[int, tuple[int, int, int]]]) -> bytes:
             id="three-per-page",
         ),
         pytest.param(
+            MODEL,
             ("1.00.11", "3.08.01", (3, 1)),
             _full(2, PAGE),
             {
@@ -42,17 +44,16 @@ def _full(group: int, records: list[tuple[int, tuple[int, int, int]]]) -> bytes:
             id="four-per-page",
         ),
         pytest.param(
-            ("1.05.00", "1.00.01", None),
+            H6199,
+            ("1.06.00", "1.00.05", (1, 1)),
             frame(QUERY_PREFIX, Query.Domain.colour_segments, 2, b"".join(bytes(rgb) for _level, rgb in PAGE)),
             {("colour", n): rgb for n, (_level, rgb) in enumerate(PAGE, 5)},
             id="colour-only",
         ),
     ],
 )
-def test_segment_pages_follow_the_identity(identity, data, fields) -> None:
-    model = resolve(MODEL, *identity)
-
-    reply = decode(model, data)
+def test_segment_pages_follow_the_identity(model, identity, data, fields) -> None:
+    reply = decode(resolve(model, *identity), data)
 
     assert isinstance(reply, Reply) and dict(reply.fields) == fields
 

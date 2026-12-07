@@ -235,7 +235,7 @@ async def test_an_unlisted_protocol_id_works_and_is_labelled_experimental(hass, 
     assert device is not None and device.model == "H617A (Experimental)"
     coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
     assert (coordinator["experimental"], coordinator["missing"]) == (True, [])
-    assert coordinator["rule_outcomes"].keys() == {"scenes.scene_formats", "scenes.geometry.full_layer_options"}
+    assert coordinator["rule_outcomes"].keys() == {"scenes.scene_formats"}
     issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
     assert issue is not None and issue.translation_placeholders is not None
     assert issue.translation_placeholders["protocol_id"] == "11/1"

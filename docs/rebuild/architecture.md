@@ -185,9 +185,8 @@ version 0, or no magic) never replaces one already seen; a lamp that has never a
 
 **Rules are data, not code.** Any model setting may vary with identity: how the lamp speaks (a status layout, a write
 format) as well as which features it has. A rule is an ordered list of cases, each a condition and an outcome, ending
-in a written "otherwise". For example, H618A segment read-back has three cases: firmware 1.06.00 or later with
-hardware 1.00.02 or later gets three per page; otherwise protocol 3/1 on hardware 3.00.00 or later gets complete
-read-back four per page; otherwise colours only.
+in a written "otherwise". For example, H618A segment read-back: protocol 3/1 on hardware 3.00.00 or later gets
+four per page (a labelled deviation); otherwise three per page.
 
 **One rule per reference check (decided 2026-12-07).** A rule mirrors exactly one check and names it, because the
 reference sometimes has several different checks for one feature. It gives only the facets that check decides: a whole
@@ -228,19 +227,19 @@ points to the evidence. Example: an H618A on protocol 3/1 with hardware 3.08.01 
 read-back although its firmware number is below the threshold (kept as master had it: hardware 3.00.00 or later). Copying a reference quirk is also a recorded decision,
 not an accident.
 
-**Names say what a thing is**: "scene format 1", "full scene layer options", never "modern" or "legacy".
+**Names say what a thing is**: "scene format 1", "segment read-back", never "modern" or "legacy".
 
 **Kaitai.** Where layouts differ, the model's `.ksy` describes each one, and a rule chooses which applies, passed in
-as a parameter where a block takes one. Conversions Kaitai cannot describe, such as rewriting layer options an older
-lamp does not accept, are named after what they do and switched on by a rule, never by a firmware number in shared
-code.
+as a parameter where a block takes one. Conversions Kaitai cannot describe, such as fitting an authored effect to the
+installed light count, are named after what they do and driven by the model's data, never by a firmware number in
+shared code.
 
 **Examples.**
 
 | Model | Supported protocol IDs | Rules |
 |---|---|---|
-| H617A | 10/1 | Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. Full scene layer options: firmware ≥ 1.06.00 and hardware ≥ 1.00.03. |
-| H618A | 2/1, 3/1 (spoken the same way) | Segment read-back: the three cases above. Scene format 1 and full scene layer options: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. |
+| H617A | 10/1 | Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.03. |
+| H618A | 2/1, 3/1 (spoken the same way) | Segment read-back: the two cases above. Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. |
 | H6199 | 1/1, 2/1, 3/1, 4/1 | Writers: 1/1 uses its own brightness, colour, music and DIY upload writers. Several features each mirror their own reference check (uploaded scenes, sound effects, AI effects), using protocol ID, hardware ranges and firmware. |
 | Original controllers (H6138, H6139, H6159, H6181, H6182) | none, beside their listed IDs | Bluetooth name prefix, exact firmware and hardware, sometimes the handshake's plaintext marker. |
 

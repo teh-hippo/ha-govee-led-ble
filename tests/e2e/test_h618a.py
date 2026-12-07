@@ -1,4 +1,4 @@
-"""An H618A through HA, for each identity whose segment pages differ: the lamp only answers the layout it speaks."""
+"""An H618A through HA, for each identity: the lamp only answers the segment page layout it speaks."""
 
 import pytest
 from homeassistant.const import STATE_ON
@@ -15,14 +15,14 @@ RED = (255, 0, 0)
 THREE_PER_PAGE = Speaks(MODEL, NAME, b"1.06.00", b"1.00.02", "segments", 3, {0x8803: bytes.fromhex("ec000201")})
 # As an owner's lamp reported itself (architecture §3.1, the labelled deviation).
 FOUR_PER_PAGE = Speaks(MODEL, NAME, b"1.00.11", b"3.08.01", "segments", 4, {0x8803: bytes.fromhex("ec000301")})
-# An older lamp: broadcast version 0 carries no protocol ID.
-COLOUR_ONLY = Speaks(MODEL, NAME, b"1.05.00", b"1.00.01", "colour_segments", 4, {0x8800: bytes.fromhex("ec000201")})
+# An older lamp, read as every H618A is: broadcast version 0 carries no protocol ID.
+OLDER = Speaks(MODEL, NAME, b"1.05.00", b"1.00.01", "segments", 3, {0x8800: bytes.fromhex("ec000201")})
 LAMPS = pytest.mark.parametrize(
     "lamp",
     [
         pytest.param(THREE_PER_PAGE, id="three-per-page"),
         pytest.param(FOUR_PER_PAGE, id="four-per-page"),
-        pytest.param(COLOUR_ONLY, id="colour-only"),
+        pytest.param(OLDER, id="older"),
     ],
     indirect=True,
 )
@@ -40,10 +40,9 @@ async def test_setup_reads_every_segment_in_the_layout_the_lamp_speaks(hass, set
 
     state = hass.states.get(ENTITY)
     assert state.state == STATE_ON
-    assert _pages_read(lamp) == {Domain[lamp.speaks.pages]}
+    assert _pages_read(lamp) == {Domain.segments}
     assert state.attributes["segment_colors"] == [list(rgb) for _level, rgb in lamp.segments]
-    has_levels = lamp.speaks.pages == "segments"
-    assert state.attributes["segment_brightness"] == ([level for level, _rgb in lamp.segments] if has_levels else None)
+    assert state.attributes["segment_brightness"] == [level for level, _rgb in lamp.segments]
     assert state.attributes["segment_state_source"] == "observed"
 
 
@@ -59,7 +58,7 @@ async def test_segment_colour_and_brightness_are_confirmed(hass, setup_entry, la
 
     state = await call(hass, ENTITY, "set_segment_brightness", domain=DOMAIN, segments=["2"], brightness=30)
     assert lamp.segments[1][0] == 30
-    assert "unconfirmed_state_fields" not in state.attributes  # pages or, colour-only, the acknowledgement
+    assert "unconfirmed_state_fields" not in state.attributes
 
 
 @LAMPS

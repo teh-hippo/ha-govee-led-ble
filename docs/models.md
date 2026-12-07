@@ -121,7 +121,7 @@ The schema owns the layout and writes the bytes. A field the schema lacks is a s
   where a rule names it, the protocol ID. A version the lamp has not reported holds no condition, so a feature that
   needs an optional one (the Wi-Fi versions) is not offered until the lamp reports it.
 - A rule mentions only what matters to it. Its `otherwise` is a real outcome, never a catch-all for unknown lamps.
-- Names say what a thing is ("scene format 1", "full scene layer options"), never a version label or a model.
+- Names say what a thing is ("scene format 1", "segment read-back"), never a version label or a model.
 - Name meaningful literals (`_SEGMENTS = 15`); tables of wire values are data. Comments only for a why the data cannot
   show.
 

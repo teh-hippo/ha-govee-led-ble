@@ -5,18 +5,13 @@ from dataclasses import replace
 import pytest
 
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.models.h618a import MODEL as H618A
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
 from custom_components.ha_govee_led_ble.models.vocab import (
-    ACK,
-    Cap,
     Case,
     Model,
-    Read,
     Rule,
     Scenes,
     When,
-    resolve,
 )
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
 
@@ -121,17 +116,6 @@ def test_a_conflict_is_never_mistaken_for_unknown_identity() -> None:
 
     with pytest.raises(ProtocolConflictError):
         _ = identity.current
-
-
-@pytest.mark.parametrize(
-    ("identity", "evidence"),
-    [
-        pytest.param(("1.06.00", "1.00.02"), Read.SEGMENTS, id="pages-carry-brightness"),
-        pytest.param(("1.05.00", "1.00.01"), ACK, id="colour-only-pages"),
-    ],
-)
-def test_segment_brightness_is_confirmed_by_what_the_pages_carry(identity, evidence) -> None:
-    assert resolve(H618A, *identity).evidence(Cap.SEGMENT_BRIGHTNESS) == evidence
 
 
 def test_a_version_the_lamp_has_not_reported_holds_no_condition() -> None:

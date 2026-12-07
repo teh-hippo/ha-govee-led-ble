@@ -164,6 +164,9 @@ def _settings(model: Model) -> list[str]:
     # An acknowledgement or a colour-mode echo does not show what each segment renders, where the pages can be read.
     if Read.SEGMENTS in model.reads and model.confirm.get(Cap.SEGMENT_COLOUR_TEMP, Read.SEGMENTS) != Read.SEGMENTS:
         errors.append("segment colour temperature must be confirmed by segment pages")
+    # What a lamp is put back to is what it reports: one that writes a value it never reads can never be put back.
+    if model.restorable and Cap.SEGMENT_BRIGHTNESS in model.caps and model.status.segment_query != "segments":
+        errors.append("segment brightness is written, but the segment pages this identity reads carry colour only")
 
     cmd = model.commands
     try:

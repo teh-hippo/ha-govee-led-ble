@@ -50,16 +50,11 @@ Remove an entry when it is fixed; do not mark it done.
 - **The byte baseline keeps its recorded labels** (`tools/rebuild_baseline/baseline.json` "revisions": `legacy`,
   `modern`, `pact…`); `tests/models/test_baseline.py` maps each to an identity from its recorded context.
 - **H618A read-back layouts are unqualified**, except four per page on 3/1 with hardware 3.08.01, which was
-  observed on a real lamp. The colour-only page (0xa2) and three per page are unobserved, and
+  observed on a real lamp although the reference reads every H618A three per page. Three per page is unobserved, and
   H618A's scene-mode reply is assumed to match the H617A's zero padding.
-- **H617E full scene layer options follow the reference, not master (decided 2026-12-07).** The reference needs
-  hardware 1.00.03 with firmware 1.06.00 for its product type, as for the H617A and H617F; master gave them from
-  hardware 1.00.02, so scenes on that hardware may look slightly different. The baseline record that shows it (scene
-  `green reign` at firmware 1.06.00, hardware 1.00.02) is a known failure in `tests/models/test_baseline.py`.
-- **Older H617E section colours are never read (decided 2026-12-07).** Below firmware 1.06.00 / hardware 1.00.03 the
-  reference skips the section pages but keeps the section writes; the rebuild does the same, so those lamps show what
-  Home Assistant last sent rather than what they report, trust the acknowledgement for section writes, and Studio's
-  Live runs live only there. No H617E owner has posted versions yet, so it is not known whether such lamps answer.
+- **Authored layered effects are fitted to the installed light count**, unchecked against the reference: its
+  catalogue scenes are sent as the catalogue gives them, but the path for effects authored in its editor is not yet
+  traced.
 - **H617E music presets follow the reference's own defaults at 30 lights, not master (decided 2026-12-07):** piano keys
   9 keys, keys off 1 to 10; hopping on no background colour at brightness 25; fountain from both ends, pieces 2 long,
   3 of them; separation at point 3, gradient off, speed 99, on the standard palette. Day and night already matched.

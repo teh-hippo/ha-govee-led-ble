@@ -150,15 +150,20 @@ def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identit
     assert any("does not read" in error for error in check(replace(model, rules=(rule,))))
 
 
+def test_a_segment_level_written_but_never_read_is_flagged() -> None:
+    colour_only = replace(H617A, status=replace(H617A.status, segment_query="colour_segments"))
+    assert any("carry colour only" in error for error in check(colour_only))
+
+
 def test_a_rule_copying_two_checks_is_flagged() -> None:
     formats = {"scenes.scene_formats": frozenset({0, 1})}
     welded = Rule(
-        "test: scene format 1 and full scene layer options in one rule",
+        "test: scene format 1 and the installed light count in one rule",
         cases=(
-            Case((When("1.06.00", "1.00.03"),), {**formats, "scenes.geometry.full_layer_options": True}),
-            Case((When("1.06.00", "1.00.02"),), {**formats, "scenes.geometry.full_layer_options": False}),
+            Case((When("1.06.00", "1.00.03"),), {**formats, "scenes.geometry.physical_ic_count": 15}),
+            Case((When("1.06.00", "1.00.02"),), {**formats, "scenes.geometry.physical_ic_count": 30}),
         ),
-        otherwise={"scenes.scene_formats": frozenset({0}), "scenes.geometry.full_layer_options": False},
+        otherwise={"scenes.scene_formats": frozenset({0}), "scenes.geometry.physical_ic_count": 30},
     )
 
     assert any("copies two checks" in error for error in check(replace(H617A, rules=(welded,))))

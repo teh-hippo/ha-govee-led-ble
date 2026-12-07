@@ -618,12 +618,9 @@ class Model:
         return frozenset({Transfer.A3, *effects, *(family.transfer for family in self.native_families.values())})
 
     def evidence(self, cap: Cap | EffectKind) -> Evidence | None:
-        """What confirms a capability. A section write trusts its ACK where the section pages are not read, and a
-        section level where the pages carry colour only."""
+        """What confirms a capability. A section write trusts its ACK where the section pages are not read."""
         found = self.confirm.get(cap)
         if found == Read.SEGMENTS and Read.SEGMENTS not in self.reads:
-            return ACK
-        if cap is Cap.SEGMENT_BRIGHTNESS and self.status.segment_query == "colour_segments":
             return ACK
         return found
 
