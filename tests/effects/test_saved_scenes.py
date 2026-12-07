@@ -46,3 +46,8 @@ def test_the_saved_speed_is_kept() -> None:
 def test_a_scene_from_another_catalogue_is_refused() -> None:
     with pytest.raises(EffectError):
         compile_content(LISTED_H60A6, _saved("H617E", 29884, 41599))
+
+
+def test_a_speed_option_the_scene_lacks_is_refused() -> None:
+    with pytest.raises(ValueError, match="no speed option"):
+        frames(LISTED_H60A6, Scene("graffiti", 99))

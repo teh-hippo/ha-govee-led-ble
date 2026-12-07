@@ -364,6 +364,6 @@ def _native(
             raise EffectError("native scene identity is not in the catalogue")
         code = model.scenes.selector(found)
         if content.get("speed_index") is not None:
-            index = integer(content, "speed_index", 0, len(found.native_speeds) - 1)
+            index = integer(content, "speed_index", 0, found.speed_options - 1)
             speeds = found.native_speeds[index]
     return intents.NativeEffect(body, code, family, scene, speeds)

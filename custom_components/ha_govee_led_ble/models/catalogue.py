@@ -37,6 +37,13 @@ class Scene:
     speed_pages: tuple[SpeedPage, ...] = ()
     native_speeds: tuple[tuple[int, ...], ...] = ()
 
+    @property
+    def speed_options(self) -> int:
+        """How many speed options the scene offers: its longest list of per-option values."""
+        lists = [v for p in self.speed_pages for v in (p.move_in, p.move_all, p.colour_speed)]
+        lists += [values for p in self.speed_pages for _block, values in p.brightness]
+        return max(map(len, [*lists, self.native_speeds]))
+
     def runs_with(self, scene_formats: frozenset[int]) -> bool:
         """Whether a lamp taking these layered scene formats can run this scene; other scenes have only format 0."""
         return self.scene_format in (scene_formats if self.scene_type is SceneType.LAYERED else {0})

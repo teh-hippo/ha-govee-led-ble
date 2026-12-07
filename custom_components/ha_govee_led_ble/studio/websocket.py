@@ -271,10 +271,6 @@ def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
     for effect, scene in zip(raw["effects"], parsed, strict=True):
         if not axis.accepts(scene):
             continue
-        options = [len(v) for p in scene.speed_pages for v in (p.move_in, p.move_all, p.colour_speed)]
-        options += [len(values) for p in scene.speed_pages for _block, values in p.brightness]
-        if scene.native_speeds:
-            options.append(len(scene.native_speeds))
         listed.append(
             {
                 "scene_id": int(effect["scene_id"]),
@@ -290,7 +286,7 @@ def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
                 "speed": None
                 if scene.speed_default is None
                 else {
-                    "option_count": max(options),
+                    "option_count": scene.speed_options,
                     "default_index": scene.speed_default,
                     **({"layer_speeds": [list(row) for row in scene.native_speeds]} if scene.native_speeds else {}),
                 },
