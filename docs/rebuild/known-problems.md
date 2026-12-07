@@ -35,6 +35,9 @@ Remove an entry when it is fixed; do not mark it done.
   thirteen sections, matching master's byte records and the owner-qualified identity. Other version pairs without an
   ID keep scenes, native effects, the panel/ring switches and power-on behaviour (the reference offers those to the
   product type), but no colour. This exact-pair qualification is a deliberate deviation from the protocol-ID checks, not a version range.
+  With no colour to write back, effect off there cannot leave a scene, yet reports success until architecture §4's
+  refusal is applied. What those
+  lamps should really take is decided at the H60A6 audit.
 - **H60A6's recorded unlisted 2/1 identity differs from master.** The rebuild treats it as the newest listed ID, 1/3,
   as the architecture requires, granting sections and settings that master withheld. The baseline names every
   affected request as a known disagreement; protocol-ID-only records still wait for firmware and hardware.

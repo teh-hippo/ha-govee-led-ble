@@ -330,7 +330,7 @@ not finished. Silence a rule only on the line it misfires on, with the reason be
   diagnostics. Never private members, never a sleep standing in for an event, never a test that only pins an
   incidental detail. Per-model tests cover only what a model owns. A shared shape no shipped model has yet is tested
   on a test-only lamp in `tests/lamps/` (its `.ksy` beside it, compiled by `make protocol`), never a made-up SKU in
-  the integration.
+  the integration. A fix extends or replaces the test that should have caught it before adding one.
 
 ### Change design
 

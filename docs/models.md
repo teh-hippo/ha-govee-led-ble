@@ -1,7 +1,7 @@
 # Models
 
 What a model is made of, and the evidence each part needs. The [architecture](rebuild/architecture.md) owns the
-design; this page owns the files. Examples: `models/h617a/` (one rule, three outcomes), `models/h618a/` (a labelled
+design; this page owns the files. Examples: `models/h617a/` (two rules, one per reference check), `models/h618a/` (a labelled
 deviation), `models/h6199/` (protocol-ID rules, video and its own writers on protocol 1/1).
 
 ## A model's files
@@ -25,10 +25,13 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
 ## Evidence for each part
 
 - **Protocol IDs:** every one the reference lists for the model's product type.
-- **Rules:** one per version check that changes what the lamp takes (firmware, hardware, protocol ID, Wi-Fi versions).
-  `mirrors` says in plain words which check it copies. Where we follow a real lamp against the reference, the text
-  starts "Deviation:" with the evidence, and `known-problems.md` lists it.
-- **Capabilities:** granted only by evidence, listed explicitly. One that some lamps lack is removed by a rule.
+- **Rules:** one per reference check that changes what the lamp takes (firmware, hardware, protocol ID, Wi-Fi
+  versions), never two checks in one rule. It gives only the facets that check decides (a setting, `setting.field` or
+  a set member such as `caps.segment_brightness`); a value that follows from another is not stated. `mirrors` says in
+  plain words which check it copies. Where we follow a real lamp against the reference, the text starts "Deviation:"
+  with the evidence, and `known-problems.md` lists it.
+- **Capabilities:** granted only by evidence, listed explicitly. One that some lamps lack is withheld by the rule of
+  the check that decides it.
 - **Connect reads:** `StandardStatus.connect`, what a new connection reads once: the reads the reference makes when
   adding the lamp and opening its page, in our standard order, not the page's (architecture §3.1): versions first
   (firmware, hardware, then version extras), then power, brightness and mode, then other extras. Each is required
@@ -94,7 +97,7 @@ The schema owns the layout and writes the bytes. A field the schema lacks is a s
 
 ## Rules of the form
 
-- A setting a rule gives stays at its default on the model and comes from one rule only. Rules may change status
+- A facet a rule gives stays at its default on the model and comes from one rule only. Rules may change status
   reads, but not identity reads, retained palette or pacing.
 - Identity is complete before any action: setup waits for the required connect reads (firmware and hardware) and,
   where a rule names it, the protocol ID. A version the lamp has not reported holds no condition, so a feature that

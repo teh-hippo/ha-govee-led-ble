@@ -19,7 +19,8 @@ Inputs: [compatibility contract](compatibility-contract.md), [issue acceptance c
    instructions. "Legacy" still means old user data we migrate or clean up.
 7. Files sit where the layers in §2 say, named for what they hold; a model's folder and files are named for its model.
 8. Tests are as concise as the code and test the core components at their boundaries (the fake lamp, HA services):
-   not each model separately, not private internals, and never a patch over a fix that belongs elsewhere.
+   not each model separately, not private internals, and never a patch over a fix that belongs elsewhere. A round of
+   review and fixes tightens the code: it states its line changes and aims for no net growth in code or tests.
 9. Agent instructions and skills are short, accurate and current. Stale guidance is a bug.
 10. Release stays the default connection mode for now (2026-12-03); switching the default to hold is a later,
     separate change. The option is offered on every model.
@@ -184,11 +185,21 @@ version 0, or no magic) never replaces one already seen; a lamp that has never a
 
 **Rules are data, not code.** Any model setting may vary with identity: how the lamp speaks (a status layout, a write
 format) as well as which features it has. A rule is an ordered list of cases, each a condition and an outcome, ending
-in a written "otherwise". One rule may set several settings together. For example, H618A segment read-back has three
-cases: firmware 1.06.00 or later with hardware 1.00.02 or later gets three per page; otherwise protocol 3/1 on hardware
-3.00.00 or later gets complete read-back four per page; otherwise colours only. Each rule names the reference behaviour it
-mirrors, because the reference sometimes has several different checks for one feature. The conditions a rule may use
-are:
+in a written "otherwise". For example, H618A segment read-back has three cases: firmware 1.06.00 or later with
+hardware 1.00.02 or later gets three per page; otherwise protocol 3/1 on hardware 3.00.00 or later gets complete
+read-back four per page; otherwise colours only.
+
+**One rule per reference check (decided 2026-12-07).** A rule mirrors exactly one check and names it, because the
+reference sometimes has several different checks for one feature. It gives only the facets that check decides: a whole
+setting, one field of it (`scenes.scene_formats`) or one member of a set (`caps.segment_brightness`). One check may
+decide several facets (the H6199's command language decides its writers, music and status). No two rules give the
+same facet, so rules never conflict and their order does not matter. A value that follows from another is worked out,
+never stated: where an identity does not read its section pages, its section writes are confirmed by acknowledgement.
+The checker resolves each model for sample identities (each version a rule names, the version just above it, no
+version, every listed protocol ID and none), never for combinations no lamp can have. It flags a rule whose facets
+change independently across its cases: that is two checks welded into one.
+
+The conditions a rule may use are:
 
 - protocol ID is one of a list;
 - firmware or hardware is at least a value;
@@ -238,6 +249,8 @@ code.
 
 | Where | Becomes |
 |---|---|
+| `models/vocab.py`, `tests/models/check.py`, the five models | Rules give facets, one rule per reference check; the checker samples identities and flags welded rules (decided 2026-12-07) |
+| `runtime/`, `light.py`, `studio/` | Putting a lamp back is one runtime request; a call is checked whole before sending; Live needs the lamp on and Cancel restores everything the snapshot holds (§4, decided 2026-12-07) |
 | `runtime/identity.py`, `coordinator.py` | A protocol ID query, refused when it disagrees with the advertisement: with the first model that declares one |
 | `protocol/blocks/advertisement.ksy` | The encryption flag (bit 6 of the first byte): with the first model whose rules use it |
 
@@ -300,8 +313,21 @@ runs (`retained_palette_readback` capability). A disconnect keeps it: the reads 
 and a release we chose is no different from one the lamp chose. One code path, not spread across admission, attach
 and reload. It holds only what this identity can be told (decided 2026-12-07): section colours where it takes them,
 else its one colour; section levels only where it takes section brightness; part flags only once the lamp has
-reported them. An identity with no static colour write cannot be put back (`Model.restorable`): Studio's Live runs
-there as live only, says so on the Live control, and turning it off leaves the effect (outcome `live_only`).
+reported them.
+
+**Putting a lamp back (decided 2026-12-07).** Leaving an effect is one runtime request, the same for the light's effect
+off and Studio's Cancel: it writes the static appearance back, is refused before anything is sent where the identity
+has no static colour write, and is confirmed by the mode read reporting static. Effect off with a colour sends only
+the colour, which leaves the effect itself. Every request a call makes is checked before any is sent, so a refused
+part sends nothing.
+
+**Live preview is one mechanism for every model (decided 2026-12-07).** It is never worked out per lamp: a model is
+Studio-compatible by describing itself. Live runs only while the lamp is on; the reference never sends an effect to a
+lamp that is off, and has no preview restore of its own. Its snapshot is everything the identity reports and can write
+back: the static appearance and every setting a preview may change (such as the video settings). Cancel writes all of
+it back and never touches power. An identity that cannot be put back (`Model.restorable`: no static colour write, or
+no read of the colours it would write back) runs Live as live only, says so on the Live control, and turning it off
+leaves the effect (outcome `live_only`).
 
 ## 5. Spikes before lock-in (cast the net)
 
@@ -322,7 +348,9 @@ path stay as the contract specifies. They are backend contracts checked from gat
 the `rebuild` branch until the rework phase, apart from eight commands that answer "unavailable" until then
 (known-problems). In the
 rework, Studio owns only what HA cannot provide: canvas painting, effect authoring and uploads. Everything else (power,
-colour, brightness, scene selection) goes through HA entities and services. Saved data loads as-is; any format change
+colour, brightness, scene selection) goes through HA entities and services. Studio has no device logic of its own:
+applying, refusing and putting a lamp back are the runtime's, which Studio calls as the light does (maintainer,
+2026-12-07). Saved data loads as-is; any format change
 uses HA's versioned `Store` migration.
 
 ### 6.1 What Studio knows about a lamp (proposed 2026-12-06, final at lock-in)
