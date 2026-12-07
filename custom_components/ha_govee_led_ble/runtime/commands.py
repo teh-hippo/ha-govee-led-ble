@@ -409,23 +409,16 @@ class Commands:
                 return {("colour", n): cmd.kelvin(kelvin)[0] for n in segments}
             case intents.PartPower(key, on):
                 return {("part", intents.lamp_part(m, key).enable): on}
-            case intents.Scene(key) if m.scenes is not None and (found := m.scenes.by_name.find(key)) is not None:
-                return {"mode": ("scene", m.scenes.selector(found[1]))}
-            case intents.MusicIntent(slug) if m.music is not None:
-                code = next((mode.code for mode in m.music.modes if mode.slug == slug), None)
-                return {"mode": ("music", code)} if code is not None else {}
             case intents.SetRegister(register, value):
                 return {register.value: value}
-            case intents.VideoIntent(slug) if m.video is not None:
-                return {"mode": ("video", intents.video_source(m, slug)), **intents.setting_fields(m, intent)}
+            case intents.VideoIntent() if m.video is not None:
+                return {"mode": intents.leaves(m, intent), **intents.setting_fields(m, intent)}
             case intents.WhiteBalance() | intents.EdgeBrightness() | intents.BlankScreen():
                 return intents.setting_fields(m, intent)
             case _ if isinstance(intent, intents.DREAMVIEW_INTENTS):
                 return intents.setting_fields(m, intent)
-            case intents.PaintDiy() | intents.PaletteDiy() | intents.LayeredEffect() | intents.NativeEffect():
-                mode = intents.started(m, intent)
-                return {"mode": mode} if mode is not None else {}
-        return {}
+        mode = intents.leaves(m, intent)
+        return {} if mode is None else {"mode": mode}
 
 
 def _upload_acked(m: Model, intent: Intent) -> bool:

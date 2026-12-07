@@ -320,11 +320,19 @@ def effect_kind(intent: Intent) -> EffectKind | None:
     return None
 
 
-def started(m: Model, intent: Intent) -> tuple[str, int] | None:
-    """The colour mode and code an uploaded effect's start leaves the lamp reporting."""
+def leaves(m: Model, intent: Intent) -> tuple[str, int] | None:
+    """The colour mode and code a request leaves the lamp reporting, where it starts an effect."""
+    match intent:
+        case Scene(key) if m.scenes is not None and (found := m.scenes.by_name.find(key)) is not None:
+            return "scene", m.scenes.selector(found[1])
+        case MusicIntent(slug) if m.music is not None:
+            code = next((mode.code for mode in m.music.modes if mode.slug == slug), None)
+            return None if code is None else ("music", code)
+        case VideoIntent(slug) if m.video is not None:
+            return "video", video_source(m, slug)
+        case NativeEffect(scene=True, code=code):
+            return "scene", code
     kind = effect_kind(intent)
-    if isinstance(intent, NativeEffect) and intent.scene:
-        return "scene", intent.code
     route = m.effects.get(kind) if kind is not None else None
     if route is None or not isinstance(intent, PaintDiy | PaletteDiy | LayeredEffect | NativeEffect):
         return None

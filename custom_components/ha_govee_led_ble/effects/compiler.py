@@ -1,7 +1,7 @@
 """Saved-effect content to one runtime intent, checked against the model's Studio facts."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
 from ..models.catalogue import Scene, scenes, studio
@@ -37,8 +37,7 @@ _OTHER_VIDEO_SETTINGS = (
 class Compiled:
     intent: intents.Intent
     kind: str
-    target_mode: str  # the colour mode the device reports once the effect runs
-    code: int | None  # DIY or scene code the mode reply carries; None for music
+    mode: tuple[str, int]  # the colour mode and code the lamp reports once the effect runs
 
     @property
     def signature(self) -> str:
@@ -46,7 +45,11 @@ class Compiled:
         code that mode reports differs between command languages."""
         if isinstance(self.intent, intents.MusicIntent):
             return music_signature(self.intent.mode)
-        return f"{self.target_mode}:{self.code}"
+        return f"{self.mode[0]}:{self.mode[1]}"
+
+    @property
+    def diy_code(self) -> int | None:
+        return self.mode[1] if self.mode[0] == "diy" else None
 
 
 def music_signature(mode: str) -> str:
@@ -69,15 +72,14 @@ def facts(model: Model) -> dict[str, Any]:
 
 
 def compile_content(model: Model, content: Mapping[str, Any], diy_code: int | None = None) -> Compiled:
-    """The content as the model runs it; the record expects what the effect's route starts, where it has one."""
-    compiled = _compile(model, content, diy_code)
-    if (start := intents.started(model, compiled.intent)) is None:
-        return compiled
-    mode, code = start
-    return replace(compiled, target_mode=mode, code=code)
+    """The content as the model runs it, with the mode its start leaves the lamp reporting."""
+    intent = _compile(model, content, diy_code)
+    if (mode := intents.leaves(model, intent)) is None:
+        raise EffectError(f"{model.sku} cannot start {content['kind']} effects")
+    return Compiled(intent, content["kind"], mode)
 
 
-def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None) -> Compiled:
+def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None) -> intents.Intent:
     data = facts(model)
     catalogue = data["catalogue"]
     kind = content["kind"]
@@ -90,29 +92,30 @@ def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None) -> 
             raise EffectError(f"DIY code must be an integer from 0 to {_DIY_CODE_MAX}")
         speed = integer(content, "speed", limits["speed_min"], limits["speed_max"])
         if "segments" in content:
-            return Compiled(_paint(content, catalogue, model, speed, code), kind, "diy", code)
-        return Compiled(_palette(content, catalogue, speed, code), kind, "diy", code)
+            return _paint(content, catalogue, model, speed, code)
+        return _palette(content, catalogue, speed, code)
     if kind == PALETTE_DIY_KIND:  # written to a DIY destination the user chooses, not a fixed selector
         low, high = catalogue["diy_destination_min"], catalogue["diy_destination_max"]
         if diy_code is None or not low <= diy_code <= high:
             raise EffectError(f"{model.sku} palette DIY needs a DIY destination from {low} to {high}")
         speed = integer(content, "speed", limits["speed_min"], limits["speed_max"])
-        return Compiled(_palette(content, catalogue, speed, diy_code), kind, "diy", diy_code)
+        return _palette(content, catalogue, speed, diy_code)
     if kind == "native_effect":
         return _native(model, content, data, diy_code)
     if kind == "scene_builtin":
         return _builtin_scene(model, content)
     if kind == "music_profile":
-        return Compiled(_music(content, model, limits), kind, "music", None)
+        return _music(content, model, limits)
     if kind == "advanced":
         return _advanced(content, catalogue)
     if kind == VIDEO_KIND:
-        intent = _video(content, model, catalogue["video_controls"])
-        return Compiled(intent, kind, "video", intents.video_source(model, intent.mode))
+        return _video(content, model, catalogue["video_controls"])
     raise EffectError(f"{kind} effects cannot be applied by this release")
 
 
-def _paint(content: Mapping[str, Any], catalogue: Mapping[str, Any], model: Model, speed: int, code: int) -> Any:
+def _paint(
+    content: Mapping[str, Any], catalogue: Mapping[str, Any], model: Model, speed: int, code: int
+) -> intents.PaintDiy:
     names = {effect["id"] for effect in catalogue["painted_effects"]}
     if content.get("effect") not in names:
         raise EffectError(f"unknown painted effect {content.get('effect')!r}")
@@ -135,7 +138,7 @@ def _paint(content: Mapping[str, Any], catalogue: Mapping[str, Any], model: Mode
     )
 
 
-def _palette(content: Mapping[str, Any], catalogue: Mapping[str, Any], speed: int, code: int) -> Any:
+def _palette(content: Mapping[str, Any], catalogue: Mapping[str, Any], speed: int, code: int) -> intents.PaletteDiy:
     limits = catalogue["limits"]
     combined = "effects" in content
     raw = content["effects"] if combined else [content]
@@ -157,7 +160,7 @@ def _palette(content: Mapping[str, Any], catalogue: Mapping[str, Any], speed: in
     return intents.PaletteDiy(tuple(pairs), speed, colours, combined, code)
 
 
-def _music(content: Mapping[str, Any], model: Model, limits: Mapping[str, Any]) -> Any:
+def _music(content: Mapping[str, Any], model: Model, limits: Mapping[str, Any]) -> intents.MusicIntent:
     # Content is compiled before identity is known; any identity's mode names it, and frames use the lamp's own.
     slugs = {mode.slug for resolved in outcomes(model) if resolved.music for mode in resolved.music.modes}
     if content.get("mode") not in slugs:
@@ -223,7 +226,7 @@ def _flag(raw: Mapping[str, Any], key: str) -> bool:
     return value
 
 
-def _advanced(content: Mapping[str, Any], catalogue: Mapping[str, Any]) -> Compiled:
+def _advanced(content: Mapping[str, Any], catalogue: Mapping[str, Any]) -> intents.LayeredEffect:
     codes = {t["content"].get("native_diy") for t in catalogue["templates"] if t["content"]["kind"] == "advanced"}
     code = content.get("native_diy")
     if code is None or code not in codes:
@@ -231,7 +234,7 @@ def _advanced(content: Mapping[str, Any], catalogue: Mapping[str, Any]) -> Compi
     layers = content.get("layers")
     if not isinstance(layers, Sequence) or not layers:
         raise EffectError("advanced effects need layers")
-    return Compiled(intents.LayeredEffect(tuple(_layer(layer) for layer in layers), code), "advanced", "scene", code)
+    return intents.LayeredEffect(tuple(_layer(layer) for layer in layers), code)
 
 
 def _byte(raw: Mapping[str, Any], key: str, high: int = _BYTE_MAX) -> int:
@@ -303,7 +306,7 @@ def _movement(raw: Mapping[str, Any]) -> Movement:
     return Movement(flags, _byte(raw, "distance"), _byte(raw, "speed"))
 
 
-def _builtin_scene(model: Model, content: Mapping[str, Any]) -> Compiled:
+def _builtin_scene(model: Model, content: Mapping[str, Any]) -> intents.Scene:
     """A saved built-in scene runs as the scene itself, at its saved speed option."""
     template = content.get("template")
     if model.scenes is None or not isinstance(template, Mapping):
@@ -314,7 +317,7 @@ def _builtin_scene(model: Model, content: Mapping[str, Any]) -> Compiled:
     speed = content.get("speed_index")
     if speed is not None and (not isinstance(speed, int) or isinstance(speed, bool)):
         raise EffectError("a scene speed index must be an integer")
-    return Compiled(intents.Scene(found[0], speed), "scene_builtin", "scene", model.scenes.selector(found[1]))
+    return intents.Scene(found[0], speed)
 
 
 def _saved_scene(own: Mapping[str, Scene], template: Mapping[str, Any]) -> tuple[str, Scene] | None:
@@ -333,7 +336,9 @@ def _saved_scene(own: Mapping[str, Scene], template: Mapping[str, Any]) -> tuple
     return found[0] if len(found) == 1 else None
 
 
-def _native(model: Model, content: Mapping[str, Any], data: Mapping[str, Any], diy_code: int | None) -> Compiled:
+def _native(
+    model: Model, content: Mapping[str, Any], data: Mapping[str, Any], diy_code: int | None
+) -> intents.NativeEffect:
     template = content.get("template")
     body = native.decode(model, content, data, scene=template is not None)
     family = int(content["family"])
@@ -361,6 +366,4 @@ def _native(model: Model, content: Mapping[str, Any], data: Mapping[str, Any], d
         if content.get("speed_index") is not None:
             index = integer(content, "speed_index", 0, len(found.native_speeds) - 1)
             speeds = found.native_speeds[index]
-    return Compiled(
-        intents.NativeEffect(body, code, family, scene, speeds), "native_effect", "scene" if scene else "diy", code
-    )
+    return intents.NativeEffect(body, code, family, scene, speeds)
