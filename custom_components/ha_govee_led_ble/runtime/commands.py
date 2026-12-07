@@ -66,8 +66,9 @@ class Commands:
                 waiter.set_result(None)
         self._waiters.clear()
 
-    async def submit(self, intent: Intent, owner: object = None) -> None:
-        """Run an intent for its owner, who now owns the light's appearance unless it is a read."""
+    async def submit(self, intent: Intent, owner: object = None) -> bool:
+        """Run an intent for its owner, who now owns the light's appearance unless it is a read; whether the lamp
+        confirmed every value it asked for."""
         if not isinstance(intent, Query):
             self.owner = owner
         mode = self.state.value("mode")
@@ -110,6 +111,7 @@ class Commands:
         finally:
             if self._latest.get(key) is token:
                 del self._latest[key]
+        return self.state.confirmed(generations)
 
     def check(self, intent: Intent) -> None:
         """Build an intent as `submit` would, sending nothing: raises what it would refuse."""

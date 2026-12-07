@@ -127,9 +127,10 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         """The model is experimental, or this device reports a protocol ID the model does not list."""
         return (self._resolved or self.model).experimental
 
-    async def submit(self, intent: Intent, owner: object = None) -> None:
+    async def submit(self, intent: Intent, owner: object = None) -> bool:
+        """Whether the lamp confirmed every value the request asked for."""
         try:
-            await self.device.submit(intent, owner)
+            return await self.device.submit(intent, owner)
         finally:
             self.async_update_listeners()
 

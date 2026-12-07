@@ -52,6 +52,7 @@ DEVICE_FIELDS = (
     "static_composition",
 )
 DEVICE_FAILURES = (BleakError, TimeoutError, RejectedError)
+UNCONFIRMED = "device_state_unconfirmed"  # the lamp did not confirm what was written
 # Studio's kinds of uploaded effect, by the name its support flags use and its workflows end with.
 _UPLOADED = {
     "painted": EffectKind.PAINTED,
@@ -379,16 +380,15 @@ class Studio:
         }
         await self.deployments.write(record)
         try:
-            await coordinator.submit(compiled.intent)
+            confirmed = await coordinator.submit(compiled.intent)
         except (*DEVICE_FAILURES, EffectError, ValueError) as err:
             record = {**record, "phase": "failed", "error_code": _error_code(err), "updated_at": now()}
             await self.deployments.write(record)
             raise
-        confirmed = _activated(coordinator)
         record = {
             **record,
             "phase": "confirmed" if confirmed else "uncertain",
-            "error_code": None if confirmed else "device_state_unconfirmed",
+            "error_code": None if confirmed else UNCONFIRMED,
             "verification_confidence": "activation_match" if confirmed else "unknown",
             "progress_current": 1,
             "updated_at": now(),
@@ -497,11 +497,10 @@ class Studio:
                 return  # something else changed the light since our last write: Live is over
             self._status(session, "writing", compiled.kind)
             session.written = True  # a failed write is still ours to put back
-            await coordinator.submit(compiled.intent, owner=session)
+            confirmed = await coordinator.submit(compiled.intent, owner=session)
         except (*DEVICE_FAILURES, EffectError, ValueError, SessionError) as err:
             self._status(session, "failed", compiled.kind, _error_code(err), str(err))
             return
-        confirmed = _activated(coordinator)
         self._status(session, "confirmed" if confirmed else "unconfirmed", compiled.kind)
 
     async def cancel(self, session: Session) -> dict[str, Any]:
@@ -517,9 +516,12 @@ class Studio:
         if coordinator.device.commands.owner is not session:
             return {**outcome, "outcome": "superseded"}
         try:
-            await coordinator.submit(intents.PutBack(session.snapshot))
+            confirmed = await coordinator.submit(intents.PutBack(session.snapshot))
         except (*DEVICE_FAILURES, ValueError) as err:
             return {**outcome, "outcome": "failed", "error_code": _error_code(err), "error_message": str(err)}
+        if not confirmed:
+            message = "the light did not confirm its previous appearance"
+            return {**outcome, "outcome": "failed", "error_code": UNCONFIRMED, "error_message": message}
         self._status(session, "cancelled", session.status["content_kind"] if session.status else "unknown")
         # Not exact: the effect it ran before cannot be started again, so its static appearance is back instead.
         return {**outcome, "outcome": "restored" if session.snapshot.exact else "restored_static"}
@@ -657,12 +659,6 @@ def _after(previous: str) -> str:
     current = datetime.fromisoformat(previous)
     stamp = datetime.now(UTC)
     return (stamp if stamp > current else current + timedelta(microseconds=1)).isoformat()
-
-
-def _activated(coordinator: Any) -> bool:
-    """Activation is confirmed only by a mode reply carrying the effect's own mode and code."""
-    mode = coordinator.device.state.fields.get("mode")
-    return mode is not None and mode.confirmed and mode.requested is not None and mode.observed == mode.requested
 
 
 def _error_code(err: BaseException) -> str:

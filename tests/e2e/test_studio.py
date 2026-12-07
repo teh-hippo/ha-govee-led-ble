@@ -159,6 +159,23 @@ async def test_a_failed_live_write_is_still_put_back(hass, setup_entry, lamp, ha
     assert lamp.segments == [(100, (0, 255, 0))] * SEGMENTS
 
 
+async def test_cancel_reports_a_put_back_the_lamp_did_not_take(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    lamp.segments = [(100, (0, 255, 0))] * SEGMENTS
+    entry = await setup_entry()
+    client = await hass_ws_client(hass)
+    assert (await live(client, entry, 1, PAINT))["success"]
+    await hass.async_block_till_done()
+    lamp.segments = [(100, (255, 0, 0))] * SEGMENTS
+    lamp.ignore_writes = True
+
+    cancelled = await cancel(client)
+
+    assert [(device["outcome"], device["error_code"]) for device in cancelled] == [
+        ("failed", "device_state_unconfirmed")
+    ]
+
+
 async def test_cancel_starts_again_the_scene_the_lamp_ran(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     entry = await setup_entry()
