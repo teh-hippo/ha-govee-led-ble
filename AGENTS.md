@@ -37,7 +37,9 @@ Kaitai is the protocol truth: edit `.ksy` sources, never generated Python. Run `
 invented validation.
 
 Work out how a lamp behaves from the reference first, thoroughly: its frames, when it reads and writes, what it
-trusts, how it tells variants apart. That is the foundation; improve on it only deliberately, saying how and why.
+trusts, how it tells variants apart, always on the code the lamp reaches
+([reference code that counts](docs/models.md#reference-code-that-counts)). That is the foundation; improve on it
+only deliberately, saying how and why.
 Reverse engineering the protocol always comes before guessing or testing by trial.
 
 ## Git

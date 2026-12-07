@@ -22,10 +22,27 @@ Anything else is a **shared change**: a block, writer, converter, `Model` field,
 Make it generic and name it for what it does, never for a model. No SKU appears in `protocol/`, `runtime/`,
 `effects/`, `studio/`, the HA layer or the panel.
 
+## Reference code that counts
+
+Only code the lamp reaches is evidence. Where a check sits in the reference proves nothing: screens call checks kept
+elsewhere, and much code is reached by no lamp, or by none at all. For every check a model cites:
+
+1. **Find the lamp's screen.** Start from the device list: its product type (or, where that is 0, its SKU) picks the
+   entry, and the entry opens one screen. Some older SKUs open a different screen, or take another product type,
+   by firmware, hardware or protocol ID; record those conditions as checks of their own.
+2. **Follow the calls** from that screen, and from the other entry points that act on the lamp (connect and
+   background reads, groups and automations, multi-lamp control), down to the check.
+3. **Prove the check decides.** It counts only if a call chain reaches it for this product type, and no earlier check
+   answers first. Otherwise it is *unreachable for this product type*; say so, never "older".
+4. **Read the reference's conditions so their types work.** Chained conditional expressions can print with the wrong
+   grouping.
+
+The private reference map records each model's route; a note that predates its route trace is unchecked.
+
 ## Evidence for each part
 
 - **Protocol IDs:** every one the reference lists for the model's product type.
-- **Rules:** one per reference check that changes what the lamp takes (firmware, hardware, protocol ID, Wi-Fi
+- **Rules:** one per reachable reference check that changes what the lamp takes (firmware, hardware, protocol ID, Wi-Fi
   versions), never two checks in one rule. It gives only the facets that check decides (a setting, `setting.field` or
   a set member such as `caps.segment_brightness`); a value that follows from another is not stated. `mirrors` says in
   plain words which check it copies. Where we follow a real lamp against the reference, the text starts "Deviation:"

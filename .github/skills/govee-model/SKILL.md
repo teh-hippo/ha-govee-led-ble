@@ -29,7 +29,8 @@ the closest existing model.
 
 ## Steps
 
-1. **Identify:** SKU, product type, protocol IDs and every version check that changes what the lamp takes.
+1. **Identify:** SKU, product type, protocol IDs, the screen the lamp opens and every reachable version check that
+   changes what the lamp takes ([reference code that counts](../../../docs/models.md#reference-code-that-counts)).
 2. **Brief:** every command, query, reply and capability the reference has for it. List each reference check as
    what it looks at and what it decides; the rules match that list one to one, never grouped because the current
    release grouped them. Say its
