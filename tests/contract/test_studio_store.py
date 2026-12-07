@@ -2,11 +2,12 @@
 
 import asyncio
 
-from custom_components.ha_govee_led_ble.studio.store import DEPLOYMENTS, Deployments, Document
+from custom_components.ha_govee_led_ble.storage import Document
+from custom_components.ha_govee_led_ble.studio.store import DEPLOYMENTS, STORES, Deployments
 
 
 async def test_concurrent_deployment_writes_keep_every_record(hass) -> None:
-    document = Document(hass, DEPLOYMENTS)
+    document = Document(hass, DEPLOYMENTS, STORES[DEPLOYMENTS])
     await document.load()
     deployments = Deployments(document)
     save = document.store.async_save

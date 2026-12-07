@@ -27,12 +27,14 @@ from .const import (
     address_id,
 )
 from .coordinator import GoveeCoordinator
+from .defaults import async_setup_defaults
 from .effect_names import every_category
 from .models.catalogue import catalogue, studio
 from .models.registry import MODELS, model_from_ble_name, resolve_model
 from .models.vocab import CameraControl, Model, Switch, any_identity, outcomes
 from .protocol.frame import schema_root
 from .services import async_register_services, async_register_studio_services
+from .storage import async_restore
 from .studio import async_setup_studio, entry_removed, get_studio
 from .studio.panel import async_update_panel, editor_url
 from .studio.websocket import async_register as async_register_studio_websocket
@@ -66,7 +68,10 @@ _CAMERA_SUFFIXES = (*(f"_{control}" for control in CameraControl), "_camera_stat
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await hass.async_add_executor_job(_load_model_files)
     async_register_services(hass)
-    loaded = await async_setup_studio(hass)
+    loaded = None
+    if await async_restore(hass):
+        await async_setup_defaults(hass)
+        loaded = await async_setup_studio(hass)
     if loaded is not None:
         async_register_studio_websocket(hass)
         async_register_studio_services(hass)
@@ -173,7 +178,7 @@ def _switch_model(hass: HomeAssistant, entry: ConfigEntry, old: str, new: str) -
             options.pop(CONF_EFFECT_CATEGORIES)
     title = f"Govee {new}" if entry.title == f"Govee {old}" else entry.title
     hass.config_entries.async_update_entry(entry, title=title, data={**entry.data, CONF_MODEL: new}, options=options)
-    entry_removed(hass, entry.entry_id)  # per-device Studio records belong to the old model
+    entry_removed(hass, entry.entry_id)  # per-device Studio records and defaults belong to the old model
     registry = dr.async_get(hass)
     assert entry.unique_id is not None
     device = registry.async_get_device_by_identifier((DOMAIN, entry.unique_id), entry.entry_id)

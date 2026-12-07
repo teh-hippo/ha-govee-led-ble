@@ -31,9 +31,10 @@ from ..effects.content import (
 )
 from ..models.catalogue import SceneType, raw_catalogue, scenes, studio
 from ..models.registry import MODELS
+from ..storage import StorageError
 from . import SavedNameError, SessionError, Studio, get_studio, loaded_entry, public_record, source
 from .contracts import EDITOR_API_VERSION, LEGACY_CATALOGUE_SKU
-from .store import ConflictError, LimitError, NotFoundError, StorageError
+from .store import ConflictError, LimitError, NotFoundError
 
 CATALOGUE_SCHEMA_VERSION = 12
 PREFIX = f"{DOMAIN}/editor"

@@ -16,6 +16,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.defaults import get_defaults
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.studio import get_studio
 from custom_components.ha_govee_led_ble.studio.contracts import LEGACY_CATALOGUE_SKU
@@ -59,9 +60,9 @@ async def test_every_stored_version_loads(hass, hass_storage, setup_entry, hass_
     with patch("custom_components.ha_govee_led_ble.studio.store.datetime", _Clock):
         await setup_entry()
 
-    studio = get_studio(hass)
-    assert studio is not None
-    assert studio.docs[key].data == STORES[case]["loaded"]
+    studio, defaults = get_studio(hass), get_defaults(hass)
+    assert studio is not None and defaults is not None
+    assert {**studio.docs, **defaults.docs}[key].data == STORES[case]["loaded"]
     if case.endswith(CURRENT[case.split("@", maxsplit=1)[0]]):
         assert hass_storage[key] == stored  # a current document is never rewritten on load
     client = await hass_ws_client(hass)
@@ -77,6 +78,7 @@ async def test_unreadable_storage_leaves_lights_working(hass, hass_storage, setu
     entry = await setup_entry()
 
     assert get_studio(hass) is None
+    assert get_defaults(hass) is not None  # the lamp's saved defaults are the integration's, not Studio's
     assert hass.states.get("light.govee_h617a") is not None
     assert not hass.services.has_service(DOMAIN, "apply_custom_effect")
     device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)

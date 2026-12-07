@@ -20,6 +20,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util.hass_dict import HassKey
 
 from ..const import CONF_SHOW_EXPERIMENTAL_FEEDBACK, DOMAIN, EFFECT_CATEGORIES, EFFECT_OFF
+from ..defaults import get_defaults
 from ..effect_names import entries, normalise
 from ..effects.compiler import COMPILER_VERSION, Compiled, compile_content, facts, reported_signatures
 from ..effects.content import GENERIC_DIY_KINDS, EffectError, Item, check_document
@@ -28,21 +29,8 @@ from ..models.registry import MODELS
 from ..models.vocab import EffectKind, Model, VideoSetting, outcomes
 from ..runtime import intents
 from ..runtime.commands import RejectedError
-from .store import (
-    DEPLOYMENTS,
-    DEVICE_CACHE,
-    LIBRARY,
-    SCENE_DEFAULTS,
-    STORES,
-    TEMPLATE_DEFAULTS,
-    USER_STATE,
-    WORKSPACES,
-    Deployments,
-    Document,
-    Library,
-    StorageError,
-    restore_interrupted_migration,
-)
+from ..storage import Document, StorageError
+from .store import DEPLOYMENTS, DEVICE_CACHE, LIBRARY, STORES, USER_STATE, WORKSPACES, Deployments, Library
 
 _LOGGER = logging.getLogger(__name__)
 DATA_KEY: HassKey[Studio] = HassKey(f"{DOMAIN}_studio")
@@ -146,7 +134,7 @@ _USER_STATE_SAVE_DELAY = 5  # seconds; navigation changes with every click
 class Studio:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
-        self.docs = {key: Document(hass, key) for key in STORES}
+        self.docs = {key: Document(hass, key, spec) for key, spec in STORES.items()}
         self.library = Library(self.docs[LIBRARY])
         self.deployments = Deployments(self.docs[DEPLOYMENTS])
         self.sessions: dict[str, Session] = {}
@@ -155,7 +143,6 @@ class Studio:
         self._compatible: dict[str, tuple[int, Model, dict[str, dict[str, Any]]]] = {}
 
     async def load(self) -> None:
-        await restore_interrupted_migration(self.hass)
         for document in self.docs.values():
             await document.load()
         self.library.validate()
@@ -581,13 +568,12 @@ class Studio:
         return state
 
     def template_default(self, entry_id: str, template_id: str) -> dict[str, Any] | None:
-        default: dict[str, Any] | None = self.docs[TEMPLATE_DEFAULTS].data["devices"].get(entry_id, {}).get(template_id)
-        return default
+        return None if (defaults := get_defaults(self.hass)) is None else defaults.template(entry_id, template_id)
 
     async def forget_entry(self, entry_id: str) -> None:
         """A removed config entry takes its per-device records with it."""
         self._compatible.pop(entry_id, None)
-        for key in (DEVICE_CACHE, SCENE_DEFAULTS, TEMPLATE_DEFAULTS, WORKSPACES):
+        for key in (DEVICE_CACHE, WORKSPACES):
             if entry_id in self.docs[key].data["devices"]:
                 await self.docs[key].update(
                     lambda d: {**d, "devices": {k: v for k, v in d["devices"].items() if k != entry_id}}
@@ -683,5 +669,8 @@ async def async_setup_studio(hass: HomeAssistant) -> Studio | None:
 
 @callback
 def entry_removed(hass: HomeAssistant, entry_id: str) -> None:
+    """A removed lamp, or one that became another model, takes its Studio records and saved defaults with it."""
     if (studio := get_studio(hass)) is not None:
         hass.async_create_task(studio.forget_entry(entry_id))
+    if (defaults := get_defaults(hass)) is not None:
+        hass.async_create_task(defaults.forget_entry(entry_id))

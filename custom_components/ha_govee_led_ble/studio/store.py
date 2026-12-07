@@ -1,22 +1,10 @@
-"""Effect Studio storage: seven versioned documents, migrated only through Home Assistant's Store.
+"""Effect Studio storage: five versioned documents (`storage.Document`)."""
 
-Each document loads through its own versioned Store migration; current-version documents are never rewritten on
-load.
-"""
-
-import asyncio
-import copy
 import logging
-from collections.abc import Awaitable, Callable, Mapping
-from contextlib import suppress
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 from uuid import UUID
-
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import STORAGE_DIR, Store, get_internal_store_manager
-from homeassistant.util.file import write_utf8_file_atomic
 
 from ..const import DOMAIN
 from ..effects.content import (
@@ -31,21 +19,16 @@ from ..effects.content import (
     content_document,
     migrate_painted_v1,
 )
+from ..storage import FIRST, Doc, Document, Spec, StorageError, accept, within
 
 _LOGGER = logging.getLogger(__name__)
 
-type Doc = dict[str, Any]
-type Migration = Callable[[int, int, Doc], Awaitable[Doc]]
 
 LIBRARY = f"{DOMAIN}.effect_library"
 DEPLOYMENTS = f"{DOMAIN}.effect_deployments"
 DEVICE_CACHE = f"{DOMAIN}.effect_device_cache"
 USER_STATE = f"{DOMAIN}.effect_user_state"
-SCENE_DEFAULTS = f"{DOMAIN}.native_scene_defaults"
-TEMPLATE_DEFAULTS = f"{DOMAIN}.catalogue_template_defaults"
 WORKSPACES = f"{DOMAIN}.active_effect_workspaces"
-MIGRATION_BACKUP = f"{DOMAIN}.effect_migration_backup"
-LEGACY_DRAFTS = f"{DOMAIN}.effect_drafts"
 IN_FLIGHT = {"uploading", "activating", "verifying", "recovering"}
 
 # Stored versions (major, minor) that migrations recognise, oldest first, each named for what it holds.
@@ -60,11 +43,6 @@ _DEVICE_CACHE = (2, 1)
 _USER_STATE_PREFERENCES = (1, 1)  # up to here: preferences instead of navigation
 _USER_STATE_SPECIAL_DIY = (2, 0)  # navigation may name the retired "special-diy" category
 _USER_STATE = (2, 1)
-_FIRST = (1, 0)
-
-
-class StorageError(RuntimeError):
-    """Stored Studio data cannot be read; Studio stays off and lights keep working."""
 
 
 class ConflictError(StorageError):
@@ -79,37 +57,9 @@ class LimitError(StorageError):
     """A bounded collection is full."""
 
 
-class _Store(Store[Doc]):
-    def __init__(self, hass: HomeAssistant, key: str, version: int, minor: int, migrate: Migration) -> None:
-        super().__init__(hass, version, key, private=True, atomic_writes=True, minor_version=minor)
-        self._migrate = migrate
-
-    async def _async_migrate_func(self, old_major_version: int, old_minor_version: int, old_data: Doc) -> Doc:
-        try:
-            return await self._migrate(old_major_version, old_minor_version, old_data)
-        except (EffectError, KeyError, TypeError, AttributeError) as err:
-            raise StorageError(f"{self.key} {old_major_version}.{old_minor_version} cannot migrate: {err}") from err
-
-
-def _within(version: tuple[int, int], newest: tuple[int, int]) -> bool:
-    """Whether a stored version is `newest` or an earlier minor of the same major."""
-    return version[0] == newest[0] and version[1] <= newest[1]
-
-
-def _accept(newest: tuple[int, int], *also: tuple[int, int]) -> Migration:
-    """A store whose older versions are read unchanged."""
-
-    async def migrate(major: int, minor: int, data: Doc) -> Doc:
-        if any(_within((major, minor), version) for version in (newest, *also)):
-            return data
-        raise StorageError(f"cannot read store version {major}.{minor}")
-
-    return migrate
-
-
 async def _migrate_library(major: int, minor: int, data: Doc) -> Doc:
     version = (major, minor)
-    if _within(version, _LIBRARY_RETIRED_KINDS):
+    if within(version, _LIBRARY_RETIRED_KINDS):
         items = {k: v for k, v in data["items"].items() if v.get("content", {}).get("kind") not in RETIRED_KINDS}
         if version != _LIBRARY_SCHEMA_1_ITEMS:
             return {"items": items, "generation": data.get("generation", 0)}
@@ -119,7 +69,7 @@ async def _migrate_library(major: int, minor: int, data: Doc) -> Doc:
             raw["content_hash"] = canonical_hash(raw["content"])
             items[key] = Item.from_dict(raw).to_dict()
         return {"items": items, "generation": 0}
-    if not _within(version, _LIBRARY_REVISIONS):
+    if not within(version, _LIBRARY_REVISIONS):
         raise StorageError(f"cannot read effect library version {major}.{minor}")
     updated_at = datetime.now(UTC).isoformat()
     items = {}
@@ -150,7 +100,7 @@ async def _migrate_library(major: int, minor: int, data: Doc) -> Doc:
 async def _migrate_deployments(major: int, minor: int, data: Doc) -> Doc:
     if (major, minor) == _DEPLOYMENTS:
         return data
-    if not _within((major, minor), _DEPLOYMENTS_SNAPSHOTS):
+    if not within((major, minor), _DEPLOYMENTS_SNAPSHOTS):
         raise StorageError(f"cannot read deployment store version {major}.{minor}")
     records = {}
     for key, raw in data["records"].items():
@@ -188,7 +138,7 @@ async def _migrate_user_state(major: int, minor: int, data: Doc) -> Doc:
             else:
                 users[str(key)] = state
         return {"users": users}
-    if not _within((major, minor), _USER_STATE_PREFERENCES):
+    if not within((major, minor), _USER_STATE_PREFERENCES):
         raise StorageError(f"cannot read user-state store version {major}.{minor}")
     for key, state in data["users"].items():
         preferences = state.get("preferences", {})
@@ -206,41 +156,13 @@ async def _migrate_user_state(major: int, minor: int, data: Doc) -> Doc:
     return {"users": users}
 
 
-# key: (version, minor, migration, empty document)
-STORES: dict[str, tuple[int, int, Migration, Doc]] = {
+STORES: dict[str, Spec] = {
     LIBRARY: (*_LIBRARY, _migrate_library, {"items": {}, "generation": 0}),
     DEPLOYMENTS: (*_DEPLOYMENTS, _migrate_deployments, {"version": 0, "records": {}}),
-    DEVICE_CACHE: (*_DEVICE_CACHE, _accept(_DEVICE_CACHE, _DEVICE_CACHE_FIRST), {"devices": {}}),
+    DEVICE_CACHE: (*_DEVICE_CACHE, accept(_DEVICE_CACHE, _DEVICE_CACHE_FIRST), {"devices": {}}),
     USER_STATE: (*_USER_STATE, _migrate_user_state, {"users": {}}),
-    SCENE_DEFAULTS: (*_FIRST, _accept(_FIRST), {"devices": {}}),
-    TEMPLATE_DEFAULTS: (*_FIRST, _accept(_FIRST), {"devices": {}}),
-    WORKSPACES: (*_FIRST, _accept(_FIRST), {"devices": {}}),
+    WORKSPACES: (*FIRST, accept(FIRST), {"devices": {}}),
 }
-
-
-class Document:
-    """One loaded store; `data` is the document as stored."""
-
-    def __init__(self, hass: HomeAssistant, key: str) -> None:
-        version, minor, migrate, self._empty = STORES[key]
-        self.store = _Store(hass, key, version, minor, migrate)
-        self.data: Doc = {}
-        self.lock = asyncio.Lock()
-
-    async def load(self) -> None:
-        stored = await self.store.async_load()
-        self.data = copy.deepcopy(self._empty) if stored is None else stored
-        shape = (key for key, value in self._empty.items() if isinstance(value, dict))
-        if not isinstance(self.data, dict) or not all(isinstance(self.data.get(key), dict) for key in shape):
-            raise StorageError(f"{self.store.key} is malformed")
-
-    async def update(self, change: Callable[[Doc], Doc]) -> Doc:
-        """Apply `change` to the latest document and save it; concurrent writers queue, so none is lost."""
-        async with self.lock:
-            data = change(self.data)
-            await self.store.async_save(data)
-            self.data = data
-            return data
 
 
 class Library:
@@ -344,28 +266,3 @@ class Deployments:
         await self.document.update(change)
         for listener in tuple(self.listeners):
             listener(record)
-
-
-async def restore_interrupted_migration(hass: HomeAssistant) -> None:
-    """A migration left a backup behind: put every listed document back before loading."""
-    backup = Store[Doc](hass, 1, MIGRATION_BACKUP, private=True, atomic_writes=True)
-    raw = await backup.async_load()
-    if raw is None:
-        return
-    documents = raw.get("documents") if isinstance(raw, dict) else None
-    if not isinstance(documents, dict) or any(v is not None and not isinstance(v, str) for v in documents.values()):
-        raise StorageError("Effect Studio migration backup is malformed")
-    for key, text in documents.items():
-        path = hass.config.path(STORAGE_DIR, key)
-        if text is None:
-            await hass.async_add_executor_job(_remove, path)
-        else:
-            await hass.async_add_executor_job(write_utf8_file_atomic, path, text, True)
-        get_internal_store_manager(hass).async_invalidate(key)
-    await Store[Doc](hass, 1, LEGACY_DRAFTS).async_remove()
-    await backup.async_remove()
-
-
-def _remove(path: str) -> None:
-    with suppress(FileNotFoundError):
-        Path(path).unlink()
