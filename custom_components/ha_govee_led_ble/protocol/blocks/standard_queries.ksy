@@ -31,6 +31,7 @@ seq:
         'domain::wifi_firmware': zero_body
         'domain::protocol_id': zero_body
         'domain::light_count': zero_body
+        'domain::physical_ic_count': zero_body
         'domain::strip_direction': zero_body
         'domain::camera_position': zero_body
         'domain::camera_status': zero_body
@@ -61,6 +62,7 @@ enums:
     0x30: strip_direction
     0x31: camera_position
     0x32: camera_status
+    0x40: physical_ic_count
     0x43: dreamview_members
     0x50: dreamview_brightness
     0x51: dreamview_saturation

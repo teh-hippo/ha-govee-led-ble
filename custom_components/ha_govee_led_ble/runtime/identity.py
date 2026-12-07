@@ -20,6 +20,7 @@ class Identity:
         self.hardware: str | None = None
         self.wifi_firmware: str | None = None
         self.wifi_hardware: str | None = None
+        self.physical_ic_count: int | None = None  # the lights it counts installed
         self.protocol_ids: frozenset[ProtocolId] = frozenset()
         self.advertised = False  # an advertisement has been seen, so `protocol_ids` is known
         self._resolved: tuple[tuple[object, ...], Model] | None = None  # and what it was for
@@ -29,6 +30,8 @@ class Identity:
         self.hardware = values.get(Read.HARDWARE, self.hardware)
         self.wifi_firmware = values.get(Read.WIFI_FIRMWARE, self.wifi_firmware)
         self.wifi_hardware = values.get(Read.WIFI_HARDWARE, self.wifi_hardware)
+        if (count := values.get(Read.PHYSICAL_IC_COUNT)) is not None:
+            self.physical_ic_count = int(count)
 
     def advertisement(self, manufacturer_data: Mapping[int, bytes]) -> None:
         """Older lamps advertise no protocol ID. One already seen is never forgotten: an advertisement can arrive
@@ -46,6 +49,8 @@ class Identity:
     def _known(self, value: IdentityValue) -> bool:
         if value is IdentityValue.PROTOCOL_ID:
             return self.advertised
+        if value is IdentityValue.PHYSICAL_IC_COUNT:
+            return self.physical_ic_count is not None
         return parse(getattr(self, value)) is not None
 
     @property
@@ -63,7 +68,15 @@ class Identity:
         ProtocolConflictError while the lamp reports two protocol IDs."""
         if self.missing:
             return self.model
-        key = (self.firmware, self.hardware, self.wifi_firmware, self.wifi_hardware, self.protocol_ids, self.advertised)
+        key = (
+            self.firmware,
+            self.hardware,
+            self.wifi_firmware,
+            self.wifi_hardware,
+            self.physical_ic_count,
+            self.protocol_ids,
+            self.advertised,
+        )
         if self._resolved is None or self._resolved[0] != key:
             model = resolve(
                 self.model,
@@ -73,6 +86,7 @@ class Identity:
                 advertised=self.advertised,
                 wifi_firmware=self.wifi_firmware,
                 wifi_hardware=self.wifi_hardware,
+                lights=self.physical_ic_count,
             )
             self._resolved = (key, model)
         return self._resolved[1]

@@ -94,6 +94,8 @@ def decode(model: Model, frame: bytes, bulk: BulkAssembly | None = None) -> Ack 
             return Reply((domain, 0), {"mode": _mode(data), **_video_settings(data)})
         case "firmware" | "hardware" | "wifi_firmware" | "wifi_hardware":
             return Reply((domain, 0), identity={domain: data.text})
+        case "physical_ic_count":
+            return Reply((domain, 0), identity={domain: str(data.count)})
         case "segments":
             fields: dict[FieldKey, object] = {}
             for n, record in enumerate(data.segments, _first(model, data.group)):
@@ -155,7 +157,7 @@ def _name(value: Any) -> object:
 
 def _first(model: Model, group: int) -> int:
     """The 1-based segment a page starts with."""
-    return (group - 1) * model.status.segment_group_size + 1
+    return (group - 1) * model.status.page_size + 1
 
 
 CAMERA_UNKNOWN = "unknown"

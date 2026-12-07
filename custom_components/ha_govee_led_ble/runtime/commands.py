@@ -430,7 +430,7 @@ def _upload_acked(m: Model, intent: Intent) -> bool:
 
 
 def _groups(m: Model, segments: Iterable[int]) -> list[int]:
-    size = m.status.segment_group_size
+    size = m.status.page_size
     return sorted({(n - 1) // size + 1 for n in segments})
 
 
@@ -474,5 +474,6 @@ def _combined(m: Model, read: Read) -> frozenset[FieldKey]:
 def _answered(event: Ack | Reply | None) -> bool:
     """A reply, and any version it carries is one that can be read: an unreadable version is no answer."""
     return event is not None and not (
-        isinstance(event, Reply) and any(parse(v) is None for v in event.identity.values())
+        isinstance(event, Reply)
+        and any(parse(v) is None for k, v in event.identity.items() if k != Read.PHYSICAL_IC_COUNT)
     )

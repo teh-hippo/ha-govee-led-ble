@@ -76,6 +76,7 @@ class Speaks:
     native: bool = False  # native A3/58 acknowledgements carry a prefix before the status
     early: bool = False  # speaks the early command language: its own colour and music selectors, A1 uploads
     wifi: tuple[bytes, bytes] | None = None  # the Wi-Fi chip's firmware and hardware, on a lamp that has one
+    lights: int | None = None  # the lights it counts installed, on a lamp that reports them
 
 
 def default_lamp() -> Speaks:
@@ -97,10 +98,16 @@ class Lamp:
         self._write = schema_root(speaks.model.schema).Write
         self.power, self.brightness, self.kelvin = False, 100, 0
         self.mode: bytes | None = None  # colour-mode reply body for scene or music; None while static
-        self.segments: list[tuple[int, tuple[int, ...]]] = [(100, WHITE)] * speaks.model.commands.segments
+        installed = speaks.model.installed
+        count = speaks.model.commands.segments
+        if installed is not None and speaks.lights is not None:
+            count = min(speaks.lights // installed.per_segment, installed.most_segments)
+        self.segments: list[tuple[int, tuple[int, ...]]] = [(100, WHITE)] * count
         self.versions = {Domain.firmware: speaks.firmware, Domain.hardware: HARDWARE_PREFIX + speaks.hardware}
         if speaks.wifi is not None:
             self.versions |= {Domain.wifi_firmware: speaks.wifi[0], Domain.wifi_hardware: speaks.wifi[1]}
+        if speaks.lights is not None:
+            self.versions[Domain.physical_ic_count] = speaks.lights.to_bytes(2)
         self.delay: dict[int, float] = {}  # query domain -> reply delay
         self.drop: dict[int, int] = {}  # query domain -> replies to drop
         self.ignore_writes = False  # acknowledge, update only the colour-mode echo

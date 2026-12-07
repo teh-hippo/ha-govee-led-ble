@@ -179,8 +179,10 @@ def _settings(model: Model) -> list[str]:
         errors.append("Kelvin range must lie on the companion table")
     if _SEGMENT_CAPS & model.caps and cmd.segments < 1:
         errors.append("segment capabilities need segments")
-    if model.status.segment_group_size < 1:
-        errors.append("segment group size must be positive")
+    if Read.SEGMENTS in model.status.reads and (model.status.segment_group_size or 0) < 1:
+        errors.append("segment pages need a positive group size")
+    if model.installed is not None and IdentityValue.PHYSICAL_IC_COUNT not in required(model):
+        errors.append("segments from installed lights need the installed light count as a required connect read")
     # Axes are checked under every rule outcome: a rule may give a capability and the axis it needs together.
     resolved = outcomes(model)
     if any(Cap.SCENE in m.caps and m.scenes is None for m in resolved):

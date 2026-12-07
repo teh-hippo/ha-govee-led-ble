@@ -92,6 +92,7 @@ types:
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
             - standard_queries::domain::gradual
+            - standard_queries::domain::physical_ic_count
             - standard_queries::domain::segments
       - id: body
         size: 17
@@ -104,7 +105,8 @@ types:
             'standard_queries::domain::firmware': standard_queries::zero_body
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
             'standard_queries::domain::gradual': standard_queries::zero_body
-            'standard_queries::domain::segments': standard_queries::segment_query_body(5)
+            'standard_queries::domain::physical_ic_count': standard_queries::zero_body
+            'standard_queries::domain::segments': standard_queries::segment_query_body(6)
   status_reply:
     params:
       - id: segment_count
@@ -123,6 +125,7 @@ types:
             - standard_status::domain::firmware
             - standard_status::domain::hardware
             - standard_status::domain::gradual
+            - standard_status::domain::physical_ic_count
             - standard_status::domain::segments
       - id: body
         size: 17
@@ -135,6 +138,7 @@ types:
             'standard_status::domain::firmware': standard_status::version_body
             'standard_status::domain::hardware': standard_status::hardware_version_body
             'standard_status::domain::gradual': standard_status::flag_body
+            'standard_status::domain::physical_ic_count': standard_status::physical_ic_count_body
             'standard_status::domain::segments': segment_page::segment_page(segment_count, segment_group_size, true)
 enums:
   command_op:

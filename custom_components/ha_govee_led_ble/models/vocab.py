@@ -109,6 +109,7 @@ class Read(StrEnum):
     HARDWARE = "hardware"
     WIFI_FIRMWARE = "wifi_firmware"  # the Wi-Fi chip's own versions
     WIFI_HARDWARE = "wifi_hardware"
+    PHYSICAL_IC_COUNT = "physical_ic_count"  # the lights the lamp counts installed
     SEGMENTS = "segments"
     BULK_STATUS = "bulk_status"
     PARTS = "parts"
@@ -129,7 +130,7 @@ class Read(StrEnum):
     DREAMVIEW_BRIGHTNESS = "dreamview_brightness"  # the lamp's then each member's
 
 
-IDENTITY_READS = (Read.FIRMWARE, Read.HARDWARE, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE)
+IDENTITY_READS = (Read.FIRMWARE, Read.HARDWARE, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE, Read.PHYSICAL_IC_COUNT)
 
 
 @dataclass(frozen=True)
@@ -321,7 +322,7 @@ class Part:
 class StandardStatus:
     """Status axis: standard "aa" queries; segment pages hold `segment_group_size` records."""
 
-    segment_group_size: int
+    segment_group_size: int | None = None  # None: the lamp has no segment pages
     # Read once when a connection opens, versions first, then the initial state (our order, architecture §3.1).
     connect: tuple[ConnectRead, ...] = STANDARD_READS
     # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write (Model.confirm) keep
@@ -339,6 +340,13 @@ class StandardStatus:
     @property
     def reads(self) -> frozenset[Read]:
         return frozenset(step.read for step in self.connect) | frozenset(step.read for step in self.polled)
+
+    @property
+    def page_size(self) -> int:
+        """Records per segment page, on a lamp that has pages."""
+        if self.segment_group_size is None:
+            raise ValueError("the lamp has no segment pages")
+        return self.segment_group_size
 
 
 @dataclass(frozen=True)
@@ -457,18 +465,22 @@ type ProtocolId = tuple[int, int]  # protocol type, protocol code; always compar
 
 
 class IdentityValue(StrEnum):
-    """What a rule can depend on: the lamp's versions, read from it, and its advertised protocol ID."""
+    """What the lamp is: its versions, read from it, and its advertised protocol ID, which rules depend on; and the
+    lights it counts installed, which set its segments (`Installed`)."""
 
     FIRMWARE = "firmware"
     HARDWARE = "hardware"
     WIFI_FIRMWARE = "wifi_firmware"
     WIFI_HARDWARE = "wifi_hardware"
     PROTOCOL_ID = "protocol_id"
+    PHYSICAL_IC_COUNT = "physical_ic_count"
 
     @property
     def described(self) -> str:
         if self is IdentityValue.PROTOCOL_ID:
             return "protocol ID"
+        if self is IdentityValue.PHYSICAL_IC_COUNT:
+            return "installed light count"
         return f"{self.replace('wifi_', 'Wi-Fi ').replace('_', ' ')} version"
 
 
@@ -567,6 +579,15 @@ class Rule:
 
 
 @dataclass(frozen=True)
+class Installed:
+    """Lights the lamp counts itself: its segments follow from them, `per_segment` lights each, rounded down, up to
+    what its writes address. The declared segments and lights stand for a lamp not yet read."""
+
+    per_segment: int
+    most_segments: int
+
+
+@dataclass(frozen=True)
 class Model:
     sku: str
     protocol_ids: frozenset[ProtocolId]  # every one the reference lists for this model
@@ -582,6 +603,7 @@ class Model:
     music: Music | None = None
     effects: Mapping[EffectKind, EffectRoute] = field(default_factory=dict)  # the uploaded effects it takes
     lights: int | None = None  # physical lights, independent of logical segments
+    installed: Installed | None = None  # segments and lights from the lamp's own count, which it must report
     # Native effect families by ID: how each body travels. Its scenes need only this; authored content of a family also
     # needs the family's body format among `effects`.
     native_families: Mapping[int, NativeFamily] = field(default_factory=dict)
@@ -687,8 +709,9 @@ def resolve(
     advertised: bool = True,
     wifi_firmware: str | None = None,
     wifi_hardware: str | None = None,
+    lights: int | None = None,
 ) -> Model:
-    """The model with each rule's outcome for this identity.
+    """The model with each rule's outcome for this identity, and the segments its installed lights give.
 
     An unlisted protocol ID is our miss: the lamp is treated like the model's newest listed one and marked experimental.
     """
@@ -696,7 +719,17 @@ def resolve(
     protocol = max(model.protocol_ids) if unlisted else protocol_id
     seen = Seen(parse(firmware), parse(hardware), protocol, advertised, parse(wifi_firmware), parse(wifi_hardware))
     resolved = _given(model, [rule.outcome(seen) for rule in model.rules])
+    if model.installed is not None and lights is not None:
+        resolved = _installed(resolved, model.installed, lights)
     return replace(resolved, experimental=True) if unlisted else resolved
+
+
+def _installed(model: Model, installed: Installed, lights: int) -> Model:
+    segments = min(lights // installed.per_segment, installed.most_segments)
+    scenes = model.scenes
+    if scenes is not None and scenes.geometry is not None:
+        scenes = replace(scenes, geometry=replace(scenes.geometry, physical_ic_count=lights))
+    return replace(model, lights=lights, commands=replace(model.commands, segments=segments), scenes=scenes)
 
 
 def facet(owner: Any, path: str) -> Any:
