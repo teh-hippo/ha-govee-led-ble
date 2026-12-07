@@ -354,8 +354,8 @@ class Scenes:
     catalogue: str  # the model folder whose scenes.json this is: normally the model's own
     scene_formats: frozenset[int]  # scene formats the lamp accepts for type-2 catalogue scenes
     geometry: SceneGeometry | None = None
-    # Firmware that takes no scene uploads runs only these built-in scene codes, by their selector alone.
-    selector_codes: frozenset[int] | None = None
+    selector_codes: frozenset[int] = frozenset()  # built-in scenes it runs by their selector alone, uploading nothing
+    uploads: bool = True  # it takes scene uploads, which every other scene needs
     # Lamps that run uploaded scenes of a type through one selector, whichever scene it is.
     type_selectors: Mapping[SceneType, int] = field(default_factory=dict)
     # Another model's catalogue whose scene names the lamp also accepts, where users know its scenes by them.
@@ -368,10 +368,11 @@ class Scenes:
     def selector(self, scene: Scene) -> int:
         return self.type_selectors.get(scene.scene_type, scene.code)
 
+    def by_selector(self, scene: Scene) -> bool:
+        return scene.code in self.selector_codes
+
     def accepts(self, scene: Scene) -> bool:
-        if self.selector_codes is not None and scene.code not in self.selector_codes:
-            return False
-        return scene.runs_with(self.scene_formats)
+        return scene.runs_with(self.scene_formats) and (self.uploads or self.by_selector(scene))
 
 
 @dataclass(frozen=True)

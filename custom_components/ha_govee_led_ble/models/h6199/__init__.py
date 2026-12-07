@@ -186,7 +186,8 @@ MODEL = Model(
                     ),
                     {
                         "scenes.scene_formats": _SCENES.scene_formats,
-                        "scenes.selector_codes": None,
+                        "scenes.selector_codes": frozenset(),
+                        "scenes.uploads": True,
                         "video_sound_effects": True,
                         "effects.layered": LAYERED_ROUTE,
                     },
@@ -195,6 +196,7 @@ MODEL = Model(
             otherwise={
                 "scenes.scene_formats": frozenset({0}),
                 "scenes.selector_codes": _SELECTOR_CODES,
+                "scenes.uploads": False,
                 "video_sound_effects": False,
                 "effects.layered": None,
             },

@@ -65,7 +65,7 @@ def _offered(data: Mapping[str, Any], model: Model) -> dict[str, Any]:
     whole."""
     taken = model.effects.keys()
     scenes = model.scenes is not None
-    scene_uploads = model.scenes is not None and model.scenes.selector_codes is None
+    scene_uploads = model.scenes is not None and model.scenes.uploads
 
     def narrowed(flags: Mapping[str, str]) -> dict[str, str]:
         return {

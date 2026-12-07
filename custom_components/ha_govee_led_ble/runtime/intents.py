@@ -707,7 +707,7 @@ def _scene(m: Model, key: str, speed_option: int | None = None, body: bytes | No
     if not m.scenes.accepts(scene):
         raise ValueError(f"{m.sku} scene {key!r} needs a scene format this lamp lacks")
     upload: list[bytes] = []
-    param = (body or scene.param) if m.scenes.selector_codes is None else b""  # selector-only scenes upload nothing
+    param = b"" if m.scenes.by_selector(scene) else (body or scene.param)
     if speed_option is not None and not 0 <= speed_option < scene.speed_options:
         raise ValueError(f"{m.sku} scene {key!r} has no speed option {speed_option}")
     speed = scene.speed_default if speed_option is None else speed_option
