@@ -99,3 +99,8 @@ def test_broken_a4_uploads_are_refused() -> None:
             guard("htransfer", broken, frozenset({Transfer.A4}))
     with pytest.raises(RefusedFrameError):
         guard("htransfer", sent)
+
+
+def test_a_combined_palette_diy_travels_in_a1_frames() -> None:
+    upload = palette_diy_a1([(1, 0), (2, 1)], 50, [(255, 0, 0)], combined=True)
+    assert guard("h6199", upload, frozenset({Transfer.A1})) == upload
