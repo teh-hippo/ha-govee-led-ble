@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Cap, Case, Rule, When
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
+from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks
 from tests.lamps import PARTS
 from tests.models.check import parts
@@ -32,21 +33,11 @@ def _registered():
         yield
 
 
-async def _setup(setup_entry) -> None:
-    entry = await setup_entry(title="Govee HPART", data={"model": PARTS.sku})
-    assert entry.state.value == "loaded", entry.reason
-
-
-async def _call(hass, service: str, entity: str, **data) -> None:
-    await hass.services.async_call("light", service, {"entity_id": entity, **data}, blocking=True)
-    await hass.async_block_till_done()
-
-
 @LAMP
 async def test_each_part_is_a_light_of_the_one_device(hass, setup_entry, lamp) -> None:
     assert parts(PARTS) == []
     lamp.power = True
-    await _setup(setup_entry)
+    await setup_loaded(setup_entry, PARTS)
 
     registry = er.async_get(hass)
     addr = ADDRESS.replace(":", "").lower()
@@ -66,15 +57,15 @@ async def test_each_part_is_a_light_of_the_one_device(hass, setup_entry, lamp) -
 @LAMP
 async def test_a_part_switches_and_paints_only_itself(hass, setup_entry, lamp) -> None:
     lamp.power = True
-    await _setup(setup_entry)
+    await setup_loaded(setup_entry, PARTS)
 
-    await _call(hass, "turn_off", PANEL)
+    await call(hass, PANEL, "turn_off")
     assert lamp.parts == [False, True]
     assert hass.states.get(PANEL).state == STATE_OFF
     assert hass.states.get(RING).state == STATE_ON
     assert hass.states.get(MAIN).state == STATE_ON  # the lamp itself stays on
 
-    await _call(hass, "turn_on", RING, rgb_color=list(RED), brightness=128)
+    await call(hass, RING, rgb_color=list(RED), brightness=128)
     ring = PARTS.parts[1].segments
     assert [rgb for _level, rgb in lamp.segments] == [RED] * len(ring) + [WHITE]
     assert {level for level, _rgb in lamp.segments[: len(ring)]} == {50}
@@ -82,7 +73,7 @@ async def test_a_part_switches_and_paints_only_itself(hass, setup_entry, lamp) -
     state = hass.states.get(RING)
     assert (state.attributes["rgb_color"], state.attributes["brightness"]) == (RED, 128)
 
-    await _call(hass, "turn_on", PANEL, color_temp_kelvin=3000, brightness=64)
+    await call(hass, PANEL, color_temp_kelvin=3000, brightness=64)
     assert lamp.parts == [True, True]
     assert lamp.brightness == 25  # the panel dims with the lamp
     state = hass.states.get(PANEL)
@@ -92,7 +83,7 @@ async def test_a_part_switches_and_paints_only_itself(hass, setup_entry, lamp) -
 @LAMP
 async def test_device_services_on_a_part_act_on_the_whole_device(hass, setup_entry, lamp) -> None:
     lamp.power = True
-    await _setup(setup_entry)
+    await setup_loaded(setup_entry, PARTS)
 
     await hass.services.async_call(
         DOMAIN, "set_segment_color", {"entity_id": PANEL, "segments": [1], "color": list(RED)}, blocking=True
@@ -103,7 +94,7 @@ async def test_device_services_on_a_part_act_on_the_whole_device(hass, setup_ent
 @LAMP
 async def test_a_device_service_on_several_of_its_lights_runs_once(hass, setup_entry, lamp) -> None:
     lamp.power = True
-    await _setup(setup_entry)
+    await setup_loaded(setup_entry, PARTS)
     before = len(lamp.written)
 
     await hass.services.async_call(
@@ -116,12 +107,12 @@ async def test_a_device_service_on_several_of_its_lights_runs_once(hass, setup_e
 @LAMP
 async def test_queued_writes_to_different_parts_each_land(hass, setup_entry, lamp) -> None:
     lamp.power = True
-    await _setup(setup_entry)
+    await setup_loaded(setup_entry, PARTS)
 
     await asyncio.gather(
-        _call(hass, "turn_on", MAIN, brightness=128),  # holds the device while both parts queue behind it
-        _call(hass, "turn_off", PANEL),
-        _call(hass, "turn_off", RING),
+        call(hass, MAIN, brightness=128),  # holds the device while both parts queue behind it
+        call(hass, PANEL, "turn_off"),
+        call(hass, RING, "turn_off"),
     )
 
     assert lamp.parts == [False, False]
@@ -138,7 +129,7 @@ async def test_a_part_only_some_identities_have_is_a_light_that_is_unavailable_o
     )
     with patch.dict(MODELS, {PARTS.sku: replace(PARTS, parts=(), rules=(later,))}):
         lamp.power = True
-        await _setup(setup_entry)  # the lamp reports firmware 1.00.00
+        await setup_loaded(setup_entry, PARTS)  # the lamp reports firmware 1.00.00
 
         assert hass.states.get(MAIN).state == STATE_ON
         assert hass.states.get(PANEL).state == STATE_UNAVAILABLE
@@ -148,7 +139,7 @@ async def test_a_part_only_some_identities_have_is_a_light_that_is_unavailable_o
 @LAMP
 async def test_each_part_keeps_its_hidden_enable_switch(hass, setup_entry, lamp) -> None:
     lamp.power = True
-    await _setup(setup_entry)
+    await setup_loaded(setup_entry, PARTS)
     registry = er.async_get(hass)
     addr = ADDRESS.replace(":", "").lower()
     switch = registry.async_get_entity_id("switch", DOMAIN, f"{addr}_panel_enabled")
@@ -167,11 +158,11 @@ async def test_each_part_keeps_its_hidden_enable_switch(hass, setup_entry, lamp)
 async def test_a_request_a_part_cannot_take_is_refused_before_anything_is_sent(hass, setup_entry, lamp) -> None:
     undimmed = replace(PARTS.parts[1], caps=frozenset({Cap.RGB}))
     with patch.dict(MODELS, {PARTS.sku: replace(PARTS, parts=(PARTS.parts[0], undimmed))}):
-        await _setup(setup_entry)  # the lamp is off
+        await setup_loaded(setup_entry, PARTS)  # the lamp is off
         before = len(lamp.written)
 
         with pytest.raises(ServiceValidationError):
-            await _call(hass, "turn_on", RING, rgb_color=list(RED), brightness=128)
+            await call(hass, RING, rgb_color=list(RED), brightness=128)
 
         assert not [data for data in lamp.written[before:] if data[0] != QUERY_PREFIX]
         assert not lamp.power
@@ -180,7 +171,7 @@ async def test_a_request_a_part_cannot_take_is_refused_before_anything_is_sent(h
 @LAMP
 async def test_the_gradual_register_is_a_switch_without_a_camera(hass, setup_entry, lamp) -> None:
     lamp.power = True
-    await _setup(setup_entry)
+    await setup_loaded(setup_entry, PARTS)
     switch = "switch.govee_hpart_gradual"
     assert hass.states.get(switch).state == STATE_OFF
     assert not hass.states.async_entity_ids("select")  # the gradual register brings no camera controls
@@ -203,7 +194,7 @@ async def test_a_part_switch_shows_the_part_this_lamp_numbers_so(hass, setup_ent
     )
     with patch.dict(MODELS, {PARTS.sku: replace(PARTS, rules=(numbered,))}):
         lamp.power = True
-        await _setup(setup_entry)
+        await setup_loaded(setup_entry, PARTS)
         switch = er.async_get(hass).async_get_entity_id("switch", DOMAIN, f"{_ADDR}_ring_enabled")
 
         await hass.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)

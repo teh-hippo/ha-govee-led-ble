@@ -12,7 +12,7 @@ from custom_components.ha_govee_led_ble.models import catalogue
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.studio import LIVE_IDLE_SECONDS
 from tests.fake_lamp import SEGMENTS, WHITE, Domain
-from tests.studio_client import ENTITY, apply_custom_effect, saved, ws
+from tests.studio_client import ENTITY, SESSION, apply_custom_effect, cancel, live, saved, ws
 
 PAINT = {
     "kind": "h617a_painted",
@@ -22,7 +22,6 @@ PAINT = {
     "segments": [[255, 0, 0]] * 3 + [None] * 12,
 }
 FADE = {"kind": "h617a_single", "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]}
-SESSION = "00000000-0000-4000-8000-00000000000a"
 
 
 async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -122,19 +121,6 @@ async def test_a_diy_consent_for_another_light_is_refused(hass, setup_entry, lam
     assert not [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
 
 
-async def live(client: Any, entry: Any, sequence: int, content: dict[str, Any]) -> Any:
-    return await ws(
-        client,
-        "preview/apply_snapshot",
-        session_id=SESSION,
-        sequence=sequence,
-        config_entry_id=entry.entry_id,
-        updated_at="2026-12-01T00:00:00+00:00",
-        name="Draft",
-        content=content,
-    )
-
-
 async def test_live_then_cancel_restores_the_static_appearance(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power, lamp.brightness = True, 60
     lamp.segments = [(100, (0, 255, 0))] * 7 + [(50, WHITE)] * 8
@@ -146,10 +132,10 @@ async def test_live_then_cancel_restores_the_static_appearance(hass, setup_entry
     await hass.async_block_till_done()
     assert lamp.mode == bytes.fromhex("0a2003")  # the newer Live content runs
 
-    cancelled = await ws(client, "preview/cancel", session_id=SESSION)
+    cancelled = await cancel(client)
     await hass.async_block_till_done()
 
-    assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["restored"]
+    assert [device["outcome"] for device in cancelled] == ["restored"]
     assert lamp.mode is None
     assert lamp.segments == [(100, (0, 255, 0))] * 7 + [(50, WHITE)] * 8
     assert (lamp.power, lamp.brightness) == (True, 60)
@@ -166,9 +152,9 @@ async def test_a_failed_live_write_is_still_put_back(hass, setup_entry, lamp, ha
     assert (await live(client, entry, 2, FADE))["success"]
     await hass.async_block_till_done()
 
-    cancelled = await ws(client, "preview/cancel", session_id=SESSION)
+    cancelled = await cancel(client)
 
-    assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["restored"]
+    assert [device["outcome"] for device in cancelled] == ["restored"]
     assert lamp.mode is None
     assert lamp.segments == [(100, (0, 255, 0))] * SEGMENTS
 
@@ -183,9 +169,9 @@ async def test_cancel_starts_again_the_scene_the_lamp_ran(hass, setup_entry, lam
     await hass.async_block_till_done()
     assert lamp.mode != running
 
-    cancelled = await ws(client, "preview/cancel", session_id=SESSION)
+    cancelled = await cancel(client)
 
-    assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["restored"]
+    assert [device["outcome"] for device in cancelled] == ["restored"]
     assert lamp.mode == running
     assert hass.states.get(ENTITY).attributes["effect"] == "Forest"
 
@@ -200,8 +186,8 @@ async def test_live_runs_only_while_the_light_is_on(hass, setup_entry, lamp, has
     await hass.async_block_till_done()
 
     assert not [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
-    cancelled = await ws(client, "preview/cancel", session_id=SESSION)
-    assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["not_written"]
+    cancelled = await cancel(client)
+    assert [device["outcome"] for device in cancelled] == ["not_written"]
 
 
 async def test_a_foreground_control_supersedes_live(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -212,9 +198,9 @@ async def test_a_foreground_control_supersedes_live(hass, setup_entry, lamp, has
     await hass.async_block_till_done()
 
     await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "rgb_color": (0, 0, 255)}, blocking=True)
-    cancelled = await ws(client, "preview/cancel", session_id=SESSION)
+    cancelled = await cancel(client)
 
-    assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["superseded"]
+    assert [device["outcome"] for device in cancelled] == ["superseded"]
     assert {rgb for _level, rgb in lamp.segments} == {(0, 0, 255)}  # the newer owner's colour stays
 
 

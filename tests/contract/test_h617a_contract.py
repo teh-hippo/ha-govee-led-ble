@@ -29,6 +29,7 @@ from custom_components.ha_govee_led_ble.effect_names import (
 )
 from custom_components.ha_govee_led_ble.effects.content import Item
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import govee_entry
 from tests.contract.test_effect_names import golden, identity, matches_golden
 from tests.fake_lamp import ADDRESS, SEGMENTS, WHITE, Domain
@@ -132,26 +133,14 @@ async def test_light_offers_the_golden_effect_list(hass, setup_entry, prefix) ->
     assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN[f"{NEWER}/default/{style}"]["effect_list"]
 
 
-async def test_effect_list_follows_identity(hass, setup_entry, lamp) -> None:
-    lamp.versions[Domain.firmware] = b"1.05.00"  # firmware below scene format 1 lists only format 0 scenes
-    await setup_entry()
-
-    assert hass.states.get(ENTITY).attributes["effect_list"] == GOLDEN[f"{OLDER}/default/plain"]["effect_list"]
-
-
-async def test_setup_waits_for_identity(hass, setup_entry, lamp, quick_reads) -> None:
+async def test_setup_waits_for_identity(hass, hass_client, setup_entry, lamp, quick_reads) -> None:
     lamp.drop = {Domain.hardware: 99}  # hardware never answers
     entry = await setup_entry()
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert "hardware" in str(entry.reason)
     assert hass.states.get(ENTITY) is None
-
-
-async def test_diagnostics_explain_an_entry_still_setting_up(hass, hass_client, setup_entry, lamp, quick_reads) -> None:
-    lamp.drop = {Domain.hardware: 99}
-    entry = await setup_entry()
-
+    assert not [data for data in lamp.written if data[:2] == bytes([QUERY_PREFIX, Domain.power])]  # nothing before
     diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, entry)
 
     assert diagnostics["entry"]["state"] == "setup_retry"

@@ -22,16 +22,11 @@ from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Cap
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
+from tests.conftest import call
 from tests.fake_lamp import ADDRESS, NAME, SEGMENTS, Domain, frame
 
 ENTITY = "light.govee_h617a"
 BRIGHTNESS_REPORT = 0x20  # lamp_reports.ksy
-
-
-async def turn_on(hass, **data) -> State:
-    await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, **data}, blocking=True)
-    await hass.async_block_till_done()
-    return hass.states.get(ENTITY)
 
 
 def writes(lamp, since: int) -> list[str]:
@@ -57,18 +52,18 @@ async def test_power_brightness_rgb_and_kelvin(hass, setup_entry, lamp) -> None:
     await setup_entry()
 
     mark = len(lamp.written)
-    state = await turn_on(hass, brightness=128)
+    state = await call(hass, ENTITY, brightness=128)
     assert writes(lamp, mark) == ["3301010000", "3304320000"]  # 128/255 -> 50 %
     assert (state.state, state.attributes["brightness"], lamp.brightness) == (STATE_ON, 128, 50)
 
     mark = len(lamp.written)
-    state = await turn_on(hass, rgb_color=(255, 0, 0))
+    state = await call(hass, ENTITY, rgb_color=(255, 0, 0))
     assert writes(lamp, mark) == ["33051501ff"]
     assert state.attributes["rgb_color"] == (255, 0, 0)
     assert {rgb for _level, rgb in lamp.segments} == {(255, 0, 0)}
 
     mark = len(lamp.written)
-    state = await turn_on(hass, color_temp_kelvin=3000)
+    state = await call(hass, ENTITY, color_temp_kelvin=3000)
     assert writes(lamp, mark) == ["33051501ff"]
     assert lamp.written[mark][7:9] == (3000).to_bytes(2)
     assert (state.attributes["color_mode"], state.attributes["color_temp_kelvin"]) == (ColorMode.COLOR_TEMP, 3000)
@@ -85,25 +80,25 @@ async def test_scene_and_music_then_back_to_static(hass, setup_entry, lamp) -> N
     await setup_entry()
 
     mark = len(lamp.written)
-    state = await turn_on(hass, effect="Forest")
+    state = await call(hass, ENTITY, effect="Forest")
     sent = writes(lamp, mark)
     assert sent[0].startswith("a300") and sent[-1] == "3305047308"  # layered body upload, then its selector
     assert (state.attributes["effect"], state.attributes["color_mode"]) == ("Forest", ColorMode.BRIGHTNESS)
     assert state.attributes["rgb_color"] is None and state.attributes["segment_colors"] is None
 
     mark = len(lamp.written)
-    state = await turn_on(hass, effect="Music: Energetic")  # an accepted alias
+    state = await call(hass, ENTITY, effect="Music: Energetic")  # an accepted alias
     assert writes(lamp, mark) == ["3301010000", "3305130563"]
     assert state.attributes["effect"] == "Energetic [Reactive]"  # a scene has the same name
 
     mark = len(lamp.written)
-    state = await turn_on(hass, effect="off")
+    state = await call(hass, ENTITY, effect="off")
     assert writes(lamp, mark) == ["33051501ff", "3305150264"]  # the retained white palette, then its levels
     assert (state.attributes["effect"], state.attributes["rgb_color"]) == ("off", (255, 255, 255))
 
-    await turn_on(hass, effect="Forest")
+    await call(hass, ENTITY, effect="Forest")
     mark = len(lamp.written)
-    state = await turn_on(hass, effect="off", rgb_color=(255, 0, 0))
+    state = await call(hass, ENTITY, effect="off", rgb_color=(255, 0, 0))
     assert writes(lamp, mark) == ["33051501ff"]  # the colour alone leaves the effect
     assert (state.attributes["effect"], state.attributes["rgb_color"]) == ("off", (255, 0, 0))
 
@@ -118,7 +113,7 @@ async def test_requested_state_is_assumed_until_its_evidence_arrives(hass, setup
         seen.append(event.data["new_state"])
 
     unsubscribe = async_track_state_change_event(hass, ENTITY, record)
-    await turn_on(hass, brightness=255)
+    await call(hass, ENTITY, brightness=255)
     unsubscribe()
 
     pending = next(state for state in seen if "brightness_pct" in state.attributes.get("unconfirmed_state_fields", ()))
@@ -134,7 +129,7 @@ async def test_unconfirmed_write_stays_assumed(hass, setup_entry, lamp) -> None:
     await setup_entry()
     lamp.ignore_writes = True
 
-    state = await turn_on(hass, brightness=26)
+    state = await call(hass, ENTITY, brightness=26)
 
     assert state.attributes["brightness"] == 26  # optimistic
     assert state.attributes[ATTR_ASSUMED_STATE] is True
@@ -146,7 +141,7 @@ async def test_acknowledged_colour_the_lamp_ignored_is_corrected_by_the_next_ful
     entry = await setup_entry()
     lamp.ignore_writes = True
 
-    state = await turn_on(hass, rgb_color=(0, 0, 255))
+    state = await call(hass, ENTITY, rgb_color=(0, 0, 255))
     assert state.attributes["rgb_color"] == (0, 0, 255)  # the ACK confirms it
 
     lamp.clients[-1].lost(lamp.clients[-1])  # the lamp ends the link; the next poll reconnects and reads everything
@@ -167,7 +162,7 @@ async def test_a_brightness_the_lamp_reports_unasked_is_shown(hass, setup_entry,
 
 async def test_kelvin_survives_a_restart(hass, setup_entry, lamp) -> None:
     entry = await setup_entry()
-    await turn_on(hass, color_temp_kelvin=4000)
+    await call(hass, ENTITY, color_temp_kelvin=4000)
 
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
@@ -192,7 +187,7 @@ async def test_restore_from_a_stored_row(hass, setup_entry, lamp) -> None:
 
 async def test_entity_id_change_happens_in_place(hass, setup_entry, lamp) -> None:
     await setup_entry()
-    await turn_on(hass, rgb_color=(0, 0, 255))
+    await call(hass, ENTITY, rgb_color=(0, 0, 255))
     component = hass.data["entity_components"]["light"]
     light = component.get_entity(ENTITY)
 

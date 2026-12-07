@@ -15,7 +15,7 @@ from custom_components.ha_govee_led_ble.models.vocab import Cap
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.status import decode
 from tests.fake_lamp import Speaks, frame
-from tests.studio_client import apply_custom_effect, saved, ws
+from tests.studio_client import apply_custom_effect, cancel, live, saved, ws
 
 ENTITY = "light.govee_h60a6"
 NAME = "ihoment_H60A6_EEFF"
@@ -58,43 +58,22 @@ async def test_native_live_cancel_restores_the_static_appearance(hass, setup_ent
     lamp.segments = [(100, (0, 255, 0))] * 13
     entry = await setup_entry(title="Govee H60A6", data={"model": MODEL.sku})
     client = await hass_ws_client(hass)
-    result = await ws(
-        client,
-        "preview/apply_snapshot",
-        session_id="11111111-1111-1111-1111-111111111111",
-        sequence=1,
-        config_entry_id=entry.entry_id,
-        updated_at="2026-12-01T00:00:00+00:00",
-        name="Draft",
-        content=TEMPLATES[0]["content"],
-    )
-    assert result["success"], result
+    assert (await live(client, entry, 1, TEMPLATES[0]["content"]))["success"]
     await hass.async_block_till_done()
     assert lamp.mode is not None
-    cancelled = await ws(client, "preview/cancel", session_id="11111111-1111-1111-1111-111111111111")
+    cancelled = await cancel(client)
     await hass.async_block_till_done()
-    assert [device["outcome"] for device in cancelled["result"]["devices"]] == ["restored"], cancelled
+    assert [device["outcome"] for device in cancelled] == ["restored"], cancelled
     assert lamp.segments == [(100, (0, 255, 0))] * 13
     assert (lamp.power, lamp.brightness) == (True, 60)
 
 
 async def _preview_then_cancel(hass, entry, client) -> dict[str, Any]:
-    session = "22222222-2222-2222-2222-222222222222"
-    result = await ws(
-        client,
-        "preview/apply_snapshot",
-        session_id=session,
-        sequence=1,
-        config_entry_id=entry.entry_id,
-        updated_at="2026-12-01T00:00:00+00:00",
-        name="Draft",
-        content=TEMPLATES[0]["content"],
-    )
-    assert result["success"], result
+    assert (await live(client, entry, 1, TEMPLATES[0]["content"]))["success"]
     await hass.async_block_till_done(wait_background_tasks=True)  # the Live write runs in the background
-    cancelled = await ws(client, "preview/cancel", session_id=session)
+    (device,) = await cancel(client)
     await hass.async_block_till_done()
-    return cancelled["result"]["devices"][0]
+    return device
 
 
 @LAMP
@@ -102,22 +81,12 @@ async def test_cancel_puts_back_the_known_panel_and_ring_flags(hass, setup_entry
     lamp.power, lamp.report_parts_in_bulk, lamp.parts = True, True, [1, 0]
     entry = await setup_entry(title="Govee H60A6", data={"model": MODEL.sku})
     client = await hass_ws_client(hass)
-    session = "22222222-2222-2222-2222-222222222222"
-    await ws(
-        client,
-        "preview/apply_snapshot",
-        session_id=session,
-        sequence=1,
-        config_entry_id=entry.entry_id,
-        updated_at="2026-12-01T00:00:00+00:00",
-        name="Draft",
-        content=TEMPLATES[0]["content"],
-    )
+    assert (await live(client, entry, 1, TEMPLATES[0]["content"]))["success"]
     await hass.async_block_till_done(wait_background_tasks=True)
     lamp.parts = [0, 1]  # the preview left the panel off and the ring on
-    cancelled = await ws(client, "preview/cancel", session_id=session)
+    cancelled = await cancel(client)
     await hass.async_block_till_done()
-    assert cancelled["result"]["devices"][0]["outcome"] == "restored"
+    assert cancelled[0]["outcome"] == "restored"
     assert list(lamp.parts) == [1, 0]
 
 

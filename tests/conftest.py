@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant.components.bluetooth import BluetoothServiceInfo
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import State
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
@@ -98,3 +99,20 @@ async def setup_entry(hass, lamp):
         if entry.state is ConfigEntryState.LOADED:
             await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def setup_loaded(setup_entry, model, **options) -> None:
+    """Set up an entry for `model`, with any options, and assert it loaded."""
+    entry = await setup_entry(
+        title=f"Govee {model.sku}", data={"model": model.sku}, **({"options": options} if options else {})
+    )
+    assert entry.state is ConfigEntryState.LOADED, entry.reason
+
+
+async def call(hass, entity: str, service: str = "turn_on", /, *, domain: str = "light", **data) -> State:
+    """A service call on one entity, settled; the entity's state after."""
+    await hass.services.async_call(domain, service, {"entity_id": entity, **data}, blocking=True)
+    await hass.async_block_till_done()
+    state = hass.states.get(entity)
+    assert state is not None
+    return state

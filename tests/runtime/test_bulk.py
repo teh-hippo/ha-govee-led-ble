@@ -8,10 +8,10 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Read, Register
+from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.intents import Query, SetRegister, frames
+from custom_components.ha_govee_led_ble.runtime.intents import Query, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, Speaks, bulk_frames, frame
 from tests.lamps import BULK
@@ -60,17 +60,6 @@ async def test_no_part_state_is_invented_when_setup_does_not_report_it(hass, lam
     await device.release()
 
 
-@LAMP
-async def test_power_on_setting_round_trips_all_three_values(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, BULK)
-    await device.refresh()
-    for value in (1, 2, 0):
-        await device.submit(SetRegister(Register.POWER_ON_BEHAVIOUR, value))
-        assert device.state.field("power_on_behaviour").observed == value
-        assert device.state.field("power_on_behaviour").confirmed
-    await device.release()
-
-
 def test_partial_duplicate_and_reordered_bulk_replies_never_publish_fields() -> None:
 
     replies = bulk_frames(bytes([4, 1, 50, 0x99, 15, *range(15)]))
@@ -88,7 +77,10 @@ def test_partial_duplicate_and_reordered_bulk_replies_never_publish_fields() -> 
 
 
 @LAMP
-async def test_power_on_select_keeps_its_registry_identity_and_three_options(hass, setup_entry, lamp) -> None:
+@pytest.mark.parametrize(("option", "value"), [("on", 1), ("off", 2), ("previous", 0)])
+async def test_power_on_select_keeps_its_registry_identity_and_three_options(
+    hass, setup_entry, lamp, option, value
+) -> None:
 
     entry = await setup_entry(title="Govee HBULK", data={"model": BULK.sku})
     assert entry.state.value == "loaded", entry.reason
@@ -100,9 +92,9 @@ async def test_power_on_select_keeps_its_registry_identity_and_three_options(has
     state = hass.states.get(entity_id)
     assert state.state == "previous"
     assert state.attributes["options"] == ["previous", "on", "off"]
-    await hass.services.async_call("select", "select_option", {"entity_id": entity_id, "option": "off"}, blocking=True)
-    assert lamp.bulk_settings[0x41] == bytes([2, 2])
-    assert hass.states.get(entity_id).state == "off"
+    await hass.services.async_call("select", "select_option", {"entity_id": entity_id, "option": option}, blocking=True)
+    assert lamp.bulk_settings[0x41] == bytes([2, value])
+    assert hass.states.get(entity_id).state == option
 
 
 def test_bulk_segment_pages_can_repeat_the_domain_and_have_a_short_last_page() -> None:

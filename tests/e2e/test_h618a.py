@@ -2,10 +2,10 @@
 
 import pytest
 from homeassistant.const import STATE_ON
-from homeassistant.core import State
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.h618a import MODEL
+from tests.conftest import call, setup_loaded
 from tests.fake_lamp import WHITE, Domain, Lamp, Speaks
 
 ENTITY = "light.govee_h618a"
@@ -28,17 +28,6 @@ LAMPS = pytest.mark.parametrize(
 )
 
 
-async def _setup(setup_entry) -> None:
-    entry = await setup_entry(title="Govee H618A", data={"model": MODEL.sku})
-    assert entry.state.value == "loaded", entry.reason
-
-
-async def _call(hass, domain: str, service: str, **data) -> State:
-    await hass.services.async_call(domain, service, {"entity_id": ENTITY, **data}, blocking=True)
-    await hass.async_block_till_done()
-    return hass.states.get(ENTITY)
-
-
 def _pages_read(lamp: Lamp) -> set[int]:
     return {data[1] for data in lamp.written if data[1] in (Domain.segments, Domain.colour_segments)}
 
@@ -47,7 +36,7 @@ def _pages_read(lamp: Lamp) -> set[int]:
 async def test_setup_reads_every_segment_in_the_layout_the_lamp_speaks(hass, setup_entry, lamp) -> None:
     lamp.power = True
     lamp.segments = [(n * 5, (n, 2 * n, 3 * n)) for n in range(1, MODEL.commands.segments + 1)]
-    await _setup(setup_entry)
+    await setup_loaded(setup_entry, MODEL)
 
     state = hass.states.get(ENTITY)
     assert state.state == STATE_ON
@@ -61,14 +50,14 @@ async def test_setup_reads_every_segment_in_the_layout_the_lamp_speaks(hass, set
 @LAMPS
 async def test_segment_colour_and_brightness_are_confirmed(hass, setup_entry, lamp) -> None:
     lamp.power = True
-    await _setup(setup_entry)
+    await setup_loaded(setup_entry, MODEL)
 
-    state = await _call(hass, DOMAIN, "set_segment_color", segments=["1", "15"], color=list(RED))
+    state = await call(hass, ENTITY, "set_segment_color", domain=DOMAIN, segments=["1", "15"], color=list(RED))
     assert [rgb for _level, rgb in lamp.segments] == [RED, *[WHITE] * 13, RED]
     assert state.attributes["segment_colors"][::14] == [list(RED)] * 2
     assert "unconfirmed_state_fields" not in state.attributes
 
-    state = await _call(hass, DOMAIN, "set_segment_brightness", segments=["2"], brightness=30)
+    state = await call(hass, ENTITY, "set_segment_brightness", domain=DOMAIN, segments=["2"], brightness=30)
     assert lamp.segments[1][0] == 30
     assert "unconfirmed_state_fields" not in state.attributes  # pages or, colour-only, the acknowledgement
 
@@ -77,9 +66,9 @@ async def test_segment_colour_and_brightness_are_confirmed(hass, setup_entry, la
 @pytest.mark.parametrize("effect", ["Afternoon", "Separation"])
 async def test_scene_and_music_run_and_read_back(hass, setup_entry, lamp, effect: str) -> None:
     lamp.power = True
-    await _setup(setup_entry)
+    await setup_loaded(setup_entry, MODEL)
 
-    state = await _call(hass, "light", "turn_on", effect=effect)
+    state = await call(hass, ENTITY, effect=effect)
 
     assert lamp.mode is not None
     assert state.attributes["effect"] == effect
