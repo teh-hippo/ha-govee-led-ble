@@ -30,6 +30,7 @@ _KELVIN_RGB: dict[int, Rgb] = {
         ).split()
     )
 }
+_RGB_KELVIN = {rgb: kelvin for kelvin, rgb in _KELVIN_RGB.items()}
 
 
 def brightness_percent(percent: int) -> int:
@@ -68,6 +69,11 @@ class KelvinTable:
         value = max(self.low, min(self.high, kelvin))
         value = max(self.low, min(self.high, (value + KELVIN_STEP // 2) // KELVIN_STEP * KELVIN_STEP))
         return value, _KELVIN_RGB[value]
+
+    def kelvin_of(self, companion: Rgb) -> int | None:
+        """The Kelvin whose companion this is, within the range; None for any other colour."""
+        kelvin = _RGB_KELVIN.get(companion)
+        return kelvin if kelvin is not None and self.low <= kelvin <= self.high else None
 
 
 def segment_mask_lsb(segments: Iterable[int], count: int) -> int:

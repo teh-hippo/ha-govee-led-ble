@@ -337,6 +337,7 @@ class StandardStatus:
     # Which query reads segments: "segments" pages carry brightness and colour, "colour_segments" pages colour only.
     segment_query: Literal["segments", "colour_segments"] = "segments"
     gradual_query: Literal["gradual", "gradual_early"] = "gradual"  # which query reads the gradual register
+    mode_colour: bool = False  # the mode reply carries a one-segment lamp's static colour, which Cancel puts back
     colour_mode_selector: Literal[0, 1] = 0  # the byte the colour mode query carries; its meaning is not established
 
     @property
@@ -637,8 +638,9 @@ class Model:
     @property
     def restorable(self) -> bool:
         """Whether leaving an effect can put the lamp back: a static colour write to leave the effect with, and a read
-        of the colour it would put back (the section pages, on their own or in the combined reply)."""
-        return Read.SEGMENTS in self.reads and bool(self.caps & {Cap.RGB, Cap.SEGMENT_RGB, Cap.COLOUR_TEMP})
+        of the colour it would put back (section pages, alone or in the combined reply, or the mode reply)."""
+        colour_read = Read.SEGMENTS in self.reads or self.status.mode_colour
+        return colour_read and bool(self.caps & {Cap.RGB, Cap.SEGMENT_RGB, Cap.COLOUR_TEMP})
 
     @property
     def transfers(self) -> frozenset[Transfer]:

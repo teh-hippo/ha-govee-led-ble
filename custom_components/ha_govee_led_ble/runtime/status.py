@@ -91,7 +91,8 @@ def decode(model: Model, frame: bytes, bulk: BulkAssembly | None = None) -> Ack 
         case "brightness":
             return Reply((domain, 0), {"brightness": model.commands.brightness_reply(data.percent)})
         case "colour_mode":
-            return Reply((domain, 0), {"mode": _mode(data), **_video_settings(data)})
+            colour = _whole_colour(model, data) if model.status.mode_colour else {}
+            return Reply((domain, 0), {"mode": _mode(data), **colour, **_video_settings(data)})
         case "firmware" | "hardware" | "wifi_firmware" | "wifi_hardware":
             return Reply((domain, 0), identity={domain: data.text})
         case "physical_ic_count":
@@ -181,6 +182,20 @@ def _mode(data: Any) -> tuple[str, int | None]:
     )
 
 
+def _whole_colour(model: Model, data: Any) -> dict[FieldKey, object]:
+    """A one-segment lamp's static colour from its mode reply: Kelvin as its number, or as the companion colour a
+    Kelvin flag marks; a companion off the model's table is no colour."""
+    if getattr(data.mode, "name", None) != "whole_static" or model.commands.segments != 1:
+        return {}
+    body = data.mode_body
+    if kelvin := getattr(body, "kelvin", 0):
+        return {("colour", 1): int(kelvin)}
+    if getattr(body, "is_kelvin", 0):
+        found = model.commands.kelvin.kelvin_of(_rgb(body.companion))
+        return {} if found is None else {("colour", 1): found}
+    return {("colour", 1): _rgb(body.rgb)}
+
+
 def _video_settings(data: Any) -> dict[FieldKey, object]:
     if getattr(data.mode, "name", None) != "video":
         return {}
@@ -249,9 +264,7 @@ def _bulk_reply(model: Model, payload: Any) -> Reply:
             fields["brightness"] = model.commands.brightness_reply(body.percent)
         elif name == "colour_mode":
             fields["mode"] = _mode(body)
-            if getattr(body.mode, "name", None) == "whole_static" and model.commands.segments == 1:
-                colour = body.mode_body
-                fields["colour", 1] = int(colour.kelvin) if colour.kelvin else _rgb(colour.rgb)  # Kelvin stays Kelvin
+            fields.update(_whole_colour(model, body))
         elif name == "segments" and Read.SEGMENTS in model.reads:
             for n, record_ in enumerate(body.segments, _first(model, body.group)):
                 fields["level", n], fields["colour", n] = record_.brightness, _rgb(record_.colour)
