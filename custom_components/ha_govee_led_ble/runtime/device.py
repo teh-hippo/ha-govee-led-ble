@@ -29,16 +29,19 @@ class Device:
         self.on_change: Callable[[], None] = lambda: None  # observed state or identity changed
         self.on_lost: Callable[[], None] = lambda: None  # the lamp or the path to it ended the link
 
-    async def submit(self, intent: Intent) -> int:
-        return await self.commands.submit(intent)
+    async def submit(self, intent: Intent, owner: object = None) -> None:
+        await self.commands.submit(intent, owner)
 
     def check(self, intent: Intent) -> None:
         self.commands.check(intent)
 
-    def snapshot(self) -> Snapshot | None:
+    def snapshot(self, *, static: bool = False) -> Snapshot | None:
         """What putting the lamp back would write, from what it reports now; None where it cannot be put back: it runs
-        no effect a request starts again, and its static appearance is not known or cannot be read back."""
+        no effect a request starts again, and its static appearance is not known or cannot be read back. `static`: its
+        static appearance alone, as leaving an effect writes it."""
         m, state = self.identity.current, self.state
+        if static:
+            return None if state.baseline is None else Snapshot(state.baseline)
         mode = state.field("mode").observed
         effect = intents.resumed(m, mode, state.scene, state.reported)
         appearance = state.baseline if m.restorable else None

@@ -18,3 +18,8 @@ CONNECTION_MODE_HOLD = "hold"
 EFFECT_OFF = "off"
 EFFECT_CATEGORIES = ("video", "scenes", "effects", "multi_layered", "reactive", "advanced")
 FAMILY_CATEGORIES = {"scenes": "scenes", "music": "reactive", "video": "video"}
+
+
+def address_id(address: str) -> str:
+    """A lamp's Bluetooth address as its entities' unique IDs begin."""
+    return address.replace(":", "").lower()

@@ -758,9 +758,17 @@ def _uses(model: Model) -> frozenset[IdentityValue]:
     return frozenset().union(*(rule.uses() for rule in model.rules))
 
 
-def every_part(model: Model) -> dict[str, Part]:
-    """Every part some identity of the model has, by key: each is an entity whatever this lamp's identity."""
-    return {part.key: part for outcome in outcomes(model) for part in outcome.parts}
+def any_identity(model: Model) -> Model:
+    """The model with what any of its identities shows: each register's controls, switch and part is an entity
+    whatever this lamp's identity."""
+    found = outcomes(model)
+    return replace(
+        model,
+        camera_controls=any(m.camera_controls for m in found),
+        power_on_behaviour=any(m.power_on_behaviour for m in found),
+        switches=frozenset().union(*(m.switches for m in found)),
+        parts=tuple({part.key: part for m in found for part in m.parts}.values()),
+    )
 
 
 _OUTCOMES: dict[int, tuple[Model, tuple[Model, ...]]] = {}  # each model held, so its id stays its own

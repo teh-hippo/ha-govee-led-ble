@@ -1,8 +1,7 @@
 """Effect Studio backend: saved effects, device payloads, Apply and Live over the runtime.
 
-Apply and Live submit runtime intents through the coordinator. Every state-changing submit takes an
-ownership generation in Commands, so a Live session can tell whether anything else changed the light
-since its own last write.
+Apply and Live submit runtime intents through the coordinator. A Live write owns the light's appearance until
+anything else changes it, which is when Live is over.
 """
 
 import asyncio
@@ -22,7 +21,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from ..const import CONF_SHOW_EXPERIMENTAL_FEEDBACK, DOMAIN, EFFECT_CATEGORIES, EFFECT_OFF
 from ..effect_names import entries, normalise
-from ..effects.compiler import COMPILER_VERSION, Compiled, compile_content, facts
+from ..effects.compiler import COMPILER_VERSION, Compiled, compile_content, facts, reported_signatures
 from ..effects.content import GENERIC_DIY_KINDS, EffectError, Item, check_document
 from ..models import catalogue
 from ..models.registry import MODELS
@@ -127,7 +126,7 @@ class Session:
     owner: object
     entry_id: str | None = None
     snapshot: intents.Snapshot | None = None  # what Cancel puts back, taken before the first Live write
-    owned: int | None = None  # the ownership generation of our last write; None before any write
+    written: bool = False  # a Live write was made, sent or refused
     sequence: int = 0
     revision: int = 0
     status: dict[str, Any] | None = None
@@ -311,6 +310,25 @@ class Studio:
             "checked_at": now(),
         }
 
+    def applied(self, entry: ConfigEntry, mode: tuple[str, int | None]) -> str | None:
+        """The saved item last applied to the light, while the lamp reports what it left running and it is unedited."""
+        device = self.docs[DEVICE_CACHE].data["devices"].get(entry.entry_id) or {}
+        active = device.get("active_effect") or {}
+        if active.get("source_kind") != "saved_effect":
+            return None
+        if active.get("observable_signature") not in reported_signatures(entry.runtime_data.resolved, mode):
+            return None
+        stored = self.library.document.data["items"].get(active.get("item_id")) or {}  # no parsing on state writes
+        applied = active.get("content_hash")
+        return active.get("item_id") if applied is not None and stored.get("content_hash") == applied else None
+
+    def saved_item(self, entry: ConfigEntry, name: str | None, item_id: str | None) -> Item | None:
+        """A saved item by its id, or by its name among those this light runs."""
+        if name is not None:
+            named = [i for i in self.compatible_items(entry) if normalise(i.name) == normalise(name)]
+            return named[0] if len(named) == 1 else None
+        return next((i for i in self.library.items() if i.id == str(item_id).lower()), None)
+
     async def forget_applied(self, entry_id: str) -> None:
         """The light chose another effect: the item Studio applied no longer names what runs, even by the same code."""
         cache = self.docs[DEVICE_CACHE]
@@ -366,7 +384,7 @@ class Studio:
             record = {**record, "phase": "failed", "error_code": _error_code(err), "updated_at": now()}
             await self.deployments.write(record)
             raise
-        confirmed = _activated(coordinator, compiled)
+        confirmed = _activated(coordinator)
         record = {
             **record,
             "phase": "confirmed" if confirmed else "uncertain",
@@ -464,50 +482,39 @@ class Studio:
         if session.closed or session.sequence != sequence:
             return
         coordinator = entry.runtime_data
-        state = coordinator.device.state
+        device = coordinator.device
         try:
-            if session.owned is None:
-                if state.value("power") is not True:  # as the reference, which sends no effect to a light that is off
+            if not session.written:
+                if device.state.value("power") is not True:  # the reference sends no effect to a light that is off
                     raise SessionError("preview_target_off", "Live runs only while the light is on")
-                session.snapshot = coordinator.device.snapshot()  # None: Live only, this lamp cannot be put back
+                session.snapshot = device.snapshot()  # None: Live only, this lamp cannot be put back
                 if session.snapshot is None and coordinator.resolved.restorable:  # read its static appearance first
-                    await coordinator.device.refresh()
-                    session.snapshot = coordinator.device.snapshot()
+                    await device.refresh()
+                    session.snapshot = device.snapshot()
                     if session.snapshot is None:
                         raise SessionError("recovery_not_ready", "the light's static appearance is not known yet")
-            elif coordinator.device.commands.generation != session.owned:
+            elif device.commands.owner is not session:
                 return  # something else changed the light since our last write: Live is over
             self._status(session, "writing", compiled.kind)
-            taken = coordinator.device.commands.generation + 1  # the ownership this write takes, even if it fails
-            try:
-                session.owned = await coordinator.submit(compiled.intent)
-            except BaseException:
-                if coordinator.device.commands.generation == taken:  # nothing else wrote since: Cancel puts it back
-                    session.owned = taken
-                raise
+            session.written = True  # a failed write is still ours to put back
+            await coordinator.submit(compiled.intent, owner=session)
         except (*DEVICE_FAILURES, EffectError, ValueError, SessionError) as err:
             self._status(session, "failed", compiled.kind, _error_code(err), str(err))
             return
-        confirmed = _activated(coordinator, compiled)
+        confirmed = _activated(coordinator)
         self._status(session, "confirmed" if confirmed else "unconfirmed", compiled.kind)
 
     async def cancel(self, session: Session) -> dict[str, Any]:
         """Stop future Live work, wait for the active write, then restore the original appearance."""
-        self.sessions.pop(session.id, None)
-        session.closed = True
-        if session.expiry is not None:
-            session.expiry()
-            session.expiry = None
-        if session.task is not None:
-            await asyncio.gather(session.task, return_exceptions=True)
+        await self._close(session)
         outcome: dict[str, Any] = {"config_entry_id": session.entry_id, "error_code": None, "error_message": None}
         entry = loaded_entry(self.hass, session.entry_id) if session.entry_id else None
-        if entry is None or session.owned is None:
+        if entry is None or not session.written:
             return {**outcome, "outcome": "not_written"}
         if session.snapshot is None:
             return {**outcome, "outcome": "live_only"}  # the effect stays: this lamp cannot be put back
         coordinator = entry.runtime_data
-        if coordinator.device.commands.generation != session.owned:
+        if coordinator.device.commands.owner is not session:
             return {**outcome, "outcome": "superseded"}
         try:
             await coordinator.submit(intents.PutBack(session.snapshot))
@@ -520,15 +527,19 @@ class Studio:
     async def supersede(self, entry_id: str, reason: str) -> None:
         """A committed Apply takes ownership: Live sessions on the light stop without restoring."""
         for session in [s for s in self.sessions.values() if s.entry_id == entry_id]:
-            self.sessions.pop(session.id, None)
-            session.closed = True
-            if session.expiry is not None:
-                session.expiry()
-                session.expiry = None
-            if session.task is not None:
-                await asyncio.gather(session.task, return_exceptions=True)
+            await self._close(session)
             kind = session.status["content_kind"] if session.status else "unknown"
             self._status(session, "cancelled", kind, reason)
+
+    async def _close(self, session: Session) -> None:
+        """No more Live work for the session: its queued writes never run and its active one finishes."""
+        self.sessions.pop(session.id, None)
+        session.closed = True
+        if session.expiry is not None:
+            session.expiry()
+            session.expiry = None
+        if session.task is not None:
+            await asyncio.gather(session.task, return_exceptions=True)
 
     def _status(
         self, session: Session, phase: str, kind: str, error: str | None = None, message: str | None = None
@@ -648,11 +659,10 @@ def _after(previous: str) -> str:
     return (stamp if stamp > current else current + timedelta(microseconds=1)).isoformat()
 
 
-def _activated(coordinator: Any, compiled: Compiled) -> bool:
+def _activated(coordinator: Any) -> bool:
     """Activation is confirmed only by a mode reply carrying the effect's own mode and code."""
-    mode = coordinator.device.state.field("mode")
-    expected = mode.requested
-    return mode.confirmed and expected is not None and mode.observed == expected
+    mode = coordinator.device.state.fields.get("mode")
+    return mode is not None and mode.confirmed and mode.requested is not None and mode.observed == mode.requested
 
 
 def _error_code(err: BaseException) -> str:

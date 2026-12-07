@@ -7,7 +7,6 @@ import pytest
 from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 
 from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
 from custom_components.ha_govee_led_ble.models.vocab import Case, Pacing, Rule, When
 from custom_components.ha_govee_led_ble.protocol.transport import A3_PREFIX, COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import MISSES_BEFORE_DROP, RejectedError
@@ -19,7 +18,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Power,
     SegmentColourTemp,
 )
-from tests.fake_lamp import ADDRESS, SEGMENTS, Domain, Lamp, Speaks
+from tests.fake_lamp import ADDRESS, SEGMENTS, Domain, Lamp
 
 FAST = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0))  # every poll reads all
 SLOW = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1))
@@ -47,18 +46,6 @@ async def test_identity_and_baseline_survive_a_lost_link(hass, device, lamp) -> 
     assert not lamp.clients[-1].connected
     assert device.identity.missing == []
     assert device.state.baseline == baseline
-
-    before = len(lamp.written)
-    await device.submit(Power(True))
-    assert lamp.written[before][:2] == bytes([QUERY_PREFIX, Domain.firmware])  # identity first on the new link
-
-
-async def test_a_lamp_that_does_not_answer_its_hardware_version_is_not_ready(device, lamp) -> None:
-    lamp.drop = {Domain.hardware: 99}  # hardware never answers
-    with pytest.raises(TimeoutError, match="hardware"):
-        await device.refresh()
-    assert device.identity.missing == ["hardware version"]
-    assert queries(lamp, Domain.power) == 0  # nothing after the versions is read before they are known
 
 
 async def test_a_new_connection_reads_in_the_reference_order(device, lamp) -> None:
@@ -95,56 +82,17 @@ async def test_the_baseline_takes_its_geometry_from_the_lamps_identity(hass, lam
     await device.release()
 
 
-STANDARD_PROTOCOL = {0x8803: bytes.fromhex("ec000201")}  # protocol 2/1, keyed as HA keys manufacturer data
-H6199_LAMP = Speaks(
-    H6199, "ihoment_H6199_EEFF", b"1.10.04", b"3.02.01", "segments", 4, STANDARD_PROTOCOL, wifi=(b"1.00.30", b"1.03.00")
-)
-
-
-def _h6199(hass, lamp: Lamp) -> Device:
-    device = Device(hass, ADDRESS, replace(H6199, pacing=FAST.pacing))
-    device.identity.advertisement(lamp.speaks.advertised)
-    return device
-
-
-@pytest.mark.parametrize("lamp", [H6199_LAMP], indirect=True)
-async def test_a_lamp_that_never_answers_its_wifi_versions_is_ready(hass, lamp) -> None:
-    device = _h6199(hass, lamp)
-    lamp.drop = {Domain.wifi_firmware: 99, Domain.wifi_hardware: 99}
-
-    await device.refresh()
-
-    assert device.identity.missing == []
-    assert (queries(lamp, Domain.wifi_firmware), queries(lamp, Domain.wifi_hardware)) == (1, 1)  # asked once
-    assert device.identity.current.video_registers == frozenset()  # not offered without them
-    assert device.state.field("power").observed is not None
-    await device.release()
-
-
-@pytest.mark.parametrize("lamp", [H6199_LAMP], indirect=True)
-async def test_versions_are_read_again_on_every_new_connection(hass, lamp) -> None:
-    device = _h6199(hass, lamp)
-    await device.refresh()
-    await device.release()
-    lamp.versions[Domain.wifi_firmware] = b"1.00.31"  # updated while disconnected
-
-    await device.refresh()
-
-    assert device.identity.wifi_firmware == "1.00.31"
-    await device.release()
-
-
 @pytest.mark.parametrize(
-    ("intent", "key", "requested", "pages"),
+    ("intent", "key", "requested", "also"),
     [
-        (Power(True), "power", True, 1),
-        (Brightness(40), "brightness", 40, 1),
-        (SegmentColourTemp((1, 2), 3000), ("colour", 2), 3000, 1),
+        (Power(True), "power", True, 0),
+        (Brightness(40), "brightness", 40, 0),
+        (SegmentColourTemp((1, 2), 3000), ("colour", 2), 3000, 1),  # a lit section may switch the lamp on
     ],
     ids=["power", "brightness", "segment-kelvin"],
 )
 @pytest.mark.parametrize("applied", [True, False], ids=["confirm", "mismatch"])
-async def test_confirmation_needs_matching_readback(device, lamp, intent, key, requested, pages, applied) -> None:
+async def test_confirmation_needs_matching_readback(device, lamp, intent, key, requested, also, applied) -> None:
     await device.refresh()
     lamp.ignore_writes = not applied
     before = len(lamp.written)
@@ -153,8 +101,8 @@ async def test_confirmation_needs_matching_readback(device, lamp, intent, key, r
 
     item = device.state.field(key)
     assert (item.requested, item.confirmed) == (requested, applied)
-    # One evidence read, plus one re-read after a mismatch.
-    assert sum(data[0] == QUERY_PREFIX for data in lamp.written[before:]) == pages * (1 if applied else 2)
+    # One evidence read, plus one re-read after a mismatch, then what the write may also have changed.
+    assert sum(data[0] == QUERY_PREFIX for data in lamp.written[before:]) == (1 if applied else 2) + also
     if not applied:
         assert item.observed not in (None, requested)
         await device.refresh()

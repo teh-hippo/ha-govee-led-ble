@@ -53,6 +53,14 @@ def music_signature(mode: str) -> str:
     return f"music:{mode}"
 
 
+def reported_signatures(model: Model, mode: tuple[str, int | None]) -> set[str]:
+    """The signatures a compiled effect has that leaves the lamp reporting this mode: music by the name of each mode
+    this lamp reports by that code."""
+    if mode[0] == "music" and model.music is not None:
+        return {music_signature(m.slug) for m in model.music.modes if m.code == mode[1]}
+    return {f"{mode[0]}:{mode[1]}"}
+
+
 def facts(model: Model) -> dict[str, Any]:
     data = studio(model.folder)
     if data is None:
@@ -343,16 +351,10 @@ def _native(model: Model, content: Mapping[str, Any], data: Mapping[str, Any], d
     if scene:
         if diy_code is not None:
             raise EffectError("native scenes do not take a DIY destination")
-        if not isinstance(template, Mapping) or template.get("sku") != model.sku or model.scenes is None:
+        if not isinstance(template, Mapping) or model.scenes is None:
             raise EffectError("native scene identity belongs to another catalogue")
-        found = next(
-            (
-                s
-                for s in model.scenes.by_name.scenes.values()
-                if s.template == (template.get("scene_id"), template.get("effect_id"))
-            ),
-            None,
-        )
+        saved = _saved_scene(model.scenes.by_name.scenes, template)
+        found = None if saved is None else saved[1]
         if found is None or found.native_family != content["family"] or not model.scenes.accepts(found):
             raise EffectError("native scene identity is not in the catalogue")
         code = model.scenes.selector(found)

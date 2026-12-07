@@ -11,7 +11,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import Part, Switch, every_part, outcomes
+from .models.vocab import Part, Switch, any_identity
 from .runtime.intents import PartPower, SetRegister
 
 PARALLEL_UPDATES = 0
@@ -21,13 +21,11 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    shown = frozenset().union(*(model.switches for model in outcomes(coordinator.model)))  # every identity's entities
-    # Every identity's parts, each as this lamp numbers it where it has it.
-    every = every_part(coordinator.model) | {part.key: part for part in coordinator.resolved.parts}
+    shown = any_identity(coordinator.model).switches  # every identity's entities
     async_add_entities(
         [
             *(GoveeSwitch(coordinator, switch) for switch in Switch if switch in shown),
-            *(GoveePartSwitch(coordinator, part) for part in every.values()),
+            *(GoveePartSwitch(coordinator, part) for part in coordinator.parts),
         ]
     )
 

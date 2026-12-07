@@ -11,8 +11,8 @@ Remove an entry when it is fixed; do not mark it done.
 - **The panel knows about specific models:** SKU names in six frontend files, per-model editors (H60B0, H7025,
   projector) and `native-effect-policies.ts`; the H60B0 editor has its segment count (8) written in. The integration
   should describe the model; the panel should have screens per feature, never per model (architecture §6.1).
-- **Studio's facts are per model, not per device:** `studio.json` repeats what the mapping says, and an H6199 whose
-  rules remove layered uploads is still offered advanced effects. Its saved ones show as incompatible, so none runs.
+- **Studio's facts are per model, not per device:** `studio.json` repeats what the mapping says; Studio narrows
+  them to what the lamp's identity takes before the panel sees them.
 - **The panel re-checks everything the integration sends:** about 2,900 lines of TypeScript decoders.
 - **Nothing proves the panel and the integration agree:** the frontend test data comes from a script that builds what
   it thinks the integration sends (`tools/generate_frontend_contract_fixtures.py`, which imports modules that no

@@ -440,6 +440,23 @@ def _parts(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
     ]
 
 
+def also_changed(m: Model, intent: Intent, mode: object) -> list[Read]:
+    """What a write may change besides what it names, read back after it: a static write leaves a running effect, a
+    lit section may switch the lamp on, and a DreamView member write moves what the members report."""
+    found = []
+    static = Colour | ColourTemp | SegmentColour | SegmentColourTemp | SegmentBrightness
+    if isinstance(intent, static) and isinstance(mode, tuple) and mode[0] != "static":
+        found.append(Read.COLOUR_MODE)
+    dark = isinstance(intent, SegmentColour) and all(rgb == (0, 0, 0) for _segments, rgb in intent.groups)
+    if isinstance(intent, SegmentColour | SegmentColourTemp | SegmentBrightness) and not dark:
+        found.append(Read.POWER)
+    if isinstance(intent, DreamviewMemberBrightness):
+        found.append(Read.DREAMVIEW_BRIGHTNESS)  # the positions are read back, not guessed
+    if isinstance(intent, DreamviewMemberConnection):
+        found.append(Read.DREAMVIEW_MEMBERS)
+    return [read for read in found if read in m.reads]
+
+
 def evidence(m: Model, intent: Intent) -> Evidence | None:
     """What confirms an intent. A video setting is confirmed by the lamp accepting it, as the reference does."""
     if isinstance(intent, SetRegister):

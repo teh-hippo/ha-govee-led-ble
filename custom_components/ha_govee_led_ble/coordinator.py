@@ -16,7 +16,7 @@ from .const import (
     CONNECTION_MODE_HOLD,
 )
 from .effect_names import Entry, categories_from_options, entries, native_categories, saved_effects
-from .models.vocab import Model, ProtocolId, outcomes
+from .models.vocab import Model, Part, ProtocolId, any_identity, outcomes
 from .runtime.device import Device
 from .runtime.identity import ProtocolConflictError
 from .runtime.intents import Intent
@@ -112,6 +112,12 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         return self._resolved
 
     @property
+    def parts(self) -> list[Part]:
+        """Every part some identity has, each as this lamp numbers it where it has it: each is an entity."""
+        every = {part.key: part for part in any_identity(self.model).parts}
+        return list((every | {part.key: part for part in self.resolved.parts}).values())
+
+    @property
     def effect_categories(self) -> frozenset[str]:
         """The categories chosen in the options that this lamp's identity takes."""
         return categories_from_options(self.resolved, self._options)
@@ -121,9 +127,9 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         """The model is experimental, or this device reports a protocol ID the model does not list."""
         return (self._resolved or self.model).experimental
 
-    async def submit(self, intent: Intent) -> int:
+    async def submit(self, intent: Intent, owner: object = None) -> None:
         try:
-            return await self.device.submit(intent)
+            await self.device.submit(intent, owner)
         finally:
             self.async_update_listeners()
 

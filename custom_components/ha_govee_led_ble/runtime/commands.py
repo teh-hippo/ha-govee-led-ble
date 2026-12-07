@@ -41,11 +41,9 @@ class Commands:
     """One operation at a time per device. The first request starts at once; queued requests for the
     same control are skipped when a newer one arrives before their turn, so the latest wins."""
 
-    def __init__(
-        self, model: Model, link: Link, identity: Identity, state: DeviceState, bulk: BulkAssembly | None = None
-    ) -> None:
+    def __init__(self, model: Model, link: Link, identity: Identity, state: DeviceState, bulk: BulkAssembly) -> None:
         self.model, self.link, self.identity, self.state = model, link, identity, state
-        self._bulk = bulk if bulk is not None else BulkAssembly(asking=False)
+        self._bulk = bulk
         self._lock = asyncio.Lock()
         self._latest: dict[Hashable, object] = {}
         self._waiters: dict[ReplyKey, asyncio.Future[Ack | Reply | None]] = {}
@@ -54,8 +52,8 @@ class Commands:
         self._recovery: asyncio.Task[None] | None = None
         self._state_due = self._segments_due = 0.0  # monotonic times the slower reads are next due
         self._reread = False  # the lamp reported a power change: read everything at the next poll
-        # Every state-changing request takes appearance ownership; reads never do.
-        self.generation = 0
+        # Who made the last state-changing request, sent or not; reads never change it. None: Home Assistant.
+        self.owner: object = None
 
     def observe(self, event: Ack | Reply) -> None:
         if (waiter := self._waiters.pop(event.key, None)) is not None and not waiter.done():
@@ -68,11 +66,11 @@ class Commands:
                 waiter.set_result(None)
         self._waiters.clear()
 
-    async def submit(self, intent: Intent) -> int:
-        """Run an intent; returns the ownership generation it took (unchanged for a read)."""
+    async def submit(self, intent: Intent, owner: object = None) -> None:
+        """Run an intent for its owner, who now owns the light's appearance unless it is a read."""
         if not isinstance(intent, Query):
-            self.generation += 1
-        owned = self.generation
+            self.owner = owner
+        mode = self.state.value("mode")
         intent = intents.complete(intent, self.state.reported)
         m = self.identity.current
         steps = self._built(m, intent)  # refused before anything is sent
@@ -96,6 +94,8 @@ class Commands:
                                     values, generations = fresh, self.state.request(fresh)
                             ready = time.monotonic()
                             await self._execute(m, intent, steps, generations, values)
+                            if also := intents.also_changed(m, intent, mode):
+                                await self.read([Query(read) for read in also])
                         _LOGGER.debug(
                             "%s: %s took %.2fs (%.2fs before its first write)",
                             self.link.address,
@@ -110,7 +110,6 @@ class Commands:
         finally:
             if self._latest.get(key) is token:
                 del self._latest[key]
-        return owned
 
     def check(self, intent: Intent) -> None:
         """Build an intent as `submit` would, sending nothing: raises what it would refuse."""
@@ -148,10 +147,8 @@ class Commands:
         self._reread = False
         self._state_due = now + m.pacing.state_poll
         self._segments_due = now + m.pacing.segment_poll
-        changed = before is not None and "power" in fresh and fresh["power"] != before
-        changed = changed and Reread.POWER_CHANGED_OUTSIDE in m.status.reread_on
         # Settings change only by command: read them on a new link, and after power changed outside the integration.
-        if identity or settings or changed:
+        if identity or settings or self._power_changed(before, fresh):
             await self.read([Query(read) for read in m.setting_reads])
 
     async def _read_identity(self) -> None:
@@ -200,7 +197,10 @@ class Commands:
         """Read the queries; whether they show an event after which the model reads everything again: power other
         than last observed."""
         before = self.state.field("power").observed
-        fresh = await self.read(queries)
+        return self._power_changed(before, await self.read(queries))
+
+    def _power_changed(self, before: object, fresh: Mapping[FieldKey, object]) -> bool:
+        """Whether fresh replies show power changed outside the integration, where the model reads everything again."""
         changed = before is not None and "power" in fresh and fresh["power"] != before
         return changed and Reread.POWER_CHANGED_OUTSIDE in self.identity.current.status.reread_on
 

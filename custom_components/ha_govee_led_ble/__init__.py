@@ -24,12 +24,13 @@ from .const import (
     CONFIG_ENTRY_VERSION,
     DOMAIN,
     ISSUES_URL,
+    address_id,
 )
 from .coordinator import GoveeCoordinator
 from .effect_names import every_category
 from .models.catalogue import catalogue, studio
 from .models.registry import MODELS, model_from_ble_name, resolve_model
-from .models.vocab import Model, Switch, every_part, outcomes
+from .models.vocab import CameraControl, Model, Switch, any_identity, outcomes
 from .protocol.frame import schema_root
 from .services import async_register_services, async_register_studio_services
 from .studio import async_setup_studio, entry_removed, get_studio
@@ -59,12 +60,7 @@ _LEGACY_SUFFIXES = (
     "_configured_strings",
 )
 # Rows a model keeps where any identity gives camera controls, though setup creates them for some identities only.
-_CAMERA_SUFFIXES = ("_camera_position", "_camera_status", "_gradient", "_strip_direction")
-
-
-def _addr(entry: ConfigEntry) -> str:
-    assert entry.unique_id is not None
-    return entry.unique_id.replace(":", "").lower()
+_CAMERA_SUFFIXES = (*(f"_{control}" for control in CameraControl), "_camera_status")
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -189,7 +185,7 @@ def _switch_model(hass: HomeAssistant, entry: ConfigEntry, old: str, new: str) -
 
 
 def _flag_music_mode_replaced(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    old = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{_addr(entry)}_music_mode")
+    old = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{address_id(entry.unique_id or '')}_music_mode")
     if old is not None:
         ir.async_create_issue(
             hass,
@@ -230,13 +226,11 @@ def _flag_unlisted_protocol_id(hass: HomeAssistant, entry: ConfigEntry, coordina
 
 
 def _cleanup_legacy_entities(hass: HomeAssistant, entry: ConfigEntry, model: Model) -> None:
-    camera = any(resolved.camera_controls for resolved in outcomes(model))
-    shown = frozenset().union(*(resolved.switches for resolved in outcomes(model)))
-    switches = tuple(f"_{switch.value}" for switch in Switch if switch not in shown)
-    live = {f"_{key}_enabled" for key in every_part(model)}  # a part's switch, whose old name it keeps
-    retired = tuple(
-        suffix for suffix in (*_LEGACY_SUFFIXES, *switches, *(() if camera else _CAMERA_SUFFIXES)) if suffix not in live
-    )
+    widest = any_identity(model)
+    switches = tuple(f"_{switch.value}" for switch in Switch if switch not in widest.switches)
+    live = {f"_{part.key}_enabled" for part in widest.parts}  # a part's switch, whose old name it keeps
+    camera = () if widest.camera_controls else _CAMERA_SUFFIXES
+    retired = tuple(suffix for suffix in (*_LEGACY_SUFFIXES, *switches, *camera) if suffix not in live)
     registry = er.async_get(hass)
     for row in er.async_entries_for_config_entry(registry, entry.entry_id):
         if row.unique_id.endswith(retired):

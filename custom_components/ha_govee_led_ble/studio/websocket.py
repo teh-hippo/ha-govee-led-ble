@@ -13,7 +13,7 @@ from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integration
 
-from ..const import DOMAIN
+from ..const import DOMAIN, address_id
 from ..effects.compiler import COMPILER_VERSION, facts
 from ..effects.content import (
     EFFECT_SCHEMA_VERSION,
@@ -94,8 +94,7 @@ CONSENT = vol.Schema(
 
 def _primary_light(hass: HomeAssistant, entry: ConfigEntry) -> er.RegistryEntry | None:
     registry = er.async_get(hass)
-    unique_id = (entry.unique_id or "").replace(":", "").lower()
-    entity_id = registry.async_get_entity_id("light", DOMAIN, unique_id)
+    entity_id = registry.async_get_entity_id("light", DOMAIN, address_id(entry.unique_id or ""))
     row = registry.async_get(entity_id) if entity_id else None
     return row if row is not None and row.config_entry_id == entry.entry_id else None
 
@@ -541,22 +540,21 @@ async def _preview(studio: Studio, hass: HomeAssistant, connection: ActiveConnec
 async def _preview_cancel(
     studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> Any:
-    session = studio.sessions.get(msg["session_id"])
-    if session is None:
-        return {"cancelled": True, "devices": []}
-    if session.owner is not connection:
-        raise CommandError("preview_session_unauthorized", "the Live session belongs to another connection")
-    return {"cancelled": True, "devices": [await studio.cancel(session)]}
+    return {"cancelled": True, "devices": await _end(studio, connection, msg["session_id"])}
 
 
 @_command({"type": "preview/session/close", vol.Required("session_id"): UUID_TEXT})
 async def _preview_close(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
-    session = studio.sessions.get(msg["session_id"])
-    if session is None:
-        return {"closed": True, "devices": []}
+    return {"closed": True, "devices": await _end(studio, connection, msg["session_id"])}
+
+
+async def _end(studio: Studio, connection: ActiveConnection, session_id: str) -> list[dict[str, Any]]:
+    """End a Live session this connection owns, putting its light back."""
+    if (session := studio.sessions.get(session_id)) is None:
+        return []
     if session.owner is not connection:
         raise CommandError("preview_session_unauthorized", "the Live session belongs to another connection")
-    return {"closed": True, "devices": [await studio.cancel(session)]}
+    return [await studio.cancel(session)]
 
 
 @_command({"type": "preview/subscribe", vol.Required("session_id"): UUID_TEXT})

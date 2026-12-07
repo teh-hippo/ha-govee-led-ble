@@ -31,7 +31,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Read,
     Register,
     VideoSetting,
-    every_part,
+    any_identity,
     required,
     resolve,
 )
@@ -211,7 +211,7 @@ def _templates(sku: str) -> dict[str, Any]:
 
 
 def _ungraded(name: str) -> str | None:
-    part_prefixes = {f"boolean.{part.key}_enabled." for model in MODELS.values() for part in every_part(model).values()}
+    part_prefixes = {f"boolean.{part.key}_enabled." for model in MODELS.values() for part in any_identity(model).parts}
     if name.startswith((*part_prefixes, "boolean.gradual.")):
         return None
     return next((reason for prefix, reason in UNGRADED.items() if name.startswith(prefix)), None)

@@ -5,7 +5,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
+from .const import DOMAIN, address_id
 from .coordinator import GoveeCoordinator
 from .runtime.commands import RejectedError
 from .runtime.intents import Intent
@@ -33,7 +33,7 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
 
     @property
     def addr(self) -> str:
-        return self.coordinator.address.replace(":", "").lower()
+        return address_id(self.coordinator.address)
 
     @property
     def available(self) -> bool:
