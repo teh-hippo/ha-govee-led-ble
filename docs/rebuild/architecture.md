@@ -425,3 +425,10 @@ compiler accepts, and every template compiles for every identity that offers it.
 - **Model inference from title and advertised-model auto-switch** are kept, isolated in the config-entry setup path.
 - **DreamView:** member handover is dropped, so nothing writes into other config entries or HA's private store. Only
   the lamp that holds a group is controlled.
+- **Home Assistant norms for BLE lights** (checked against HA's documentation): never start our own scanner; look the
+  device up with `async_ble_device_from_address(..., connectable=True)`; do not reuse a `BleakClient` between
+  connections; connect through `bleak-retry-connector` with a timeout of at least 10 s. A held connection keeps a
+  proxy slot (local adapters hold about 5 to 7, an ESPHome proxy defaults to 3), so releasing a link quickly is the
+  slot-friendly default, and polling should connect only when needed. Core light integrations either trust the
+  device's notifications and reads after each command, or are optimistic with `assumed_state`; neither keeps a
+  recovery baseline across reconnects.

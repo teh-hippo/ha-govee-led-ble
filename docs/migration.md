@@ -49,7 +49,7 @@ No model carries any of this.
 5. **Lock-in:** the decisions in the architecture become final; then skills and CONTRIBUTING are updated.
 6. **Bulk migration:** all remaining models in one pass, checked against the byte baseline and the generic consistency test.
 7. **Studio rework.**
-8. **Audits:** per-model comparison with master, issue acceptance cases, delete the baseline tool.
+8. **Audits:** per-model comparison with master, the [issue cases](migration-issue-cases.md), delete the baseline tool.
 
 ## The byte baseline
 
@@ -57,3 +57,11 @@ During migration, every model must match the byte baseline. Each mismatch is tra
 resolved as either a new-code mistake or a deliberate fix of an old bug. At the audit gate, `govee-model affirm`
 checks each model against the evidence. After that the baseline is deleted and the owner evidence replays stay as the
 permanent guard. See [tools/rebuild_baseline](../tools/rebuild_baseline/README.md).
+
+## Snapshots kept in git history
+
+Three documents described master as it stood on 2026-12-03 and were retired once their live content moved on. Read
+them with `git show <commit>:<path>`, using the last commit that held each (`git log --diff-filter=D -- <path>`):
+`docs/rebuild/survey.md` (per-SKU capability matrix, Kaitai inventory, model-specific code in master),
+`docs/rebuild/compatibility-contract.md` (config entries, entities, services, storage and the Studio API master
+exposes) and the issue-case tables' per-area and per-SKU counts.
