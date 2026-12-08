@@ -8,8 +8,19 @@ On the `rebuild` branch (the 8.0 rebuild), read these before planning; earlier o
 2. [Architecture](docs/rebuild/architecture.md): principles (§1), layers, terms and decisions.
 3. [Known problems](docs/rebuild/known-problems.md): what is knowingly wrong; check it before changing an area.
 
-A model's files and the evidence each needs: [Models](docs/models.md). Adding, repairing or affirming one: the
-`govee-model` skill.
+A model's files and the evidence each needs: [Models](docs/models.md). Adding, repairing, affirming or moving one
+over from master: the `govee-model` skill, [`.github/skills/govee-model/SKILL.md`](.github/skills/govee-model/SKILL.md);
+read it as instructions on any agent platform.
+
+## Never write
+
+In the repository, commits, issues and PRs: never name the app studied for the protocol or say how it was studied;
+call it "the reference". No vendor code, vendor identifiers, private notes or paths outside the repository. No
+credentials. Commits stay local until the operator approves a push.
+
+## Devices
+
+Never control a lamp without the operator's approval for that lamp. Never test DreamView clear-members or delete.
 
 [`CONTRIBUTING.md`](CONTRIBUTING.md) owns the development workflow, commands and
 [code standards](CONTRIBUTING.md#code-standards); every change meets the standards. Its Architecture section and the
