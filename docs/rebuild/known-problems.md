@@ -3,12 +3,7 @@
 Areas we know are wrong or unclear, kept so nothing is forgotten. Each entry says where it is and why it is wrong.
 Remove an entry when it is fixed; do not mark it done.
 
-## Migration from master (deferred; no model carries any of it)
-
-- **Effect names:** master's scene aliases (`Scene: X`, `X [Scene]`, `Built-in` forms), legacy music slugs and the
-  reserved names; automations call these (contract §2, effect label algorithm).
-- **Scene names from other catalogues:** H617E users know some scenes by H617A's names.
-- **Saved Studio items** made for another model, and stored effect names that collide with built-ins.
+Migration from master is deferred and no model carries any of it: see [migration](../migration.md).
 
 ## Studio (reworked once the first three models are in and the model structure is settled)
 
@@ -17,7 +12,7 @@ Remove an entry when it is fixed; do not mark it done.
   bit fields; the Studio document format should carry the fields by name.
 - **The panel knows about specific models:** SKU names in six frontend files, per-model editors (H60B0, H7025,
   projector) and `native-effect-policies.ts`; the H60B0 editor has its segment count (8) written in. The integration
-  should describe the model; the panel should have screens per feature, never per model (architecture §6.1).
+  should describe the model; the panel should have screens per feature, never per model (architecture §5.1).
 - **Studio's facts are per model, not per device:** `studio.json` repeats what the mapping says; Studio narrows
   them to what the lamp's identity takes before the panel sees them.
 - **The panel re-checks everything the integration sends:** about 2,900 lines of TypeScript decoders.
@@ -75,7 +70,7 @@ Remove an entry when it is fixed; do not mark it done.
 - **Scenes that share a selector are told apart only by what was asked.** On the early language every uploaded scene
   of a type runs through one selector, so the mode reply cannot say which. The light shows the scene it last asked
   for; after a restart, or when the lamp was changed elsewhere, it shows no effect and the scene code.
-- **DreamView leaves groups and members to the user** (a decision, contract §5). Its settings, switch and member
+- **DreamView leaves groups and members to the user** (a decision). Its settings, switch and member
   connections are read and written; building, clearing and deleting a group are not, because groups are made in
   the reference and cannot be rebuilt here: a member needs a command version only its cloud supplies. Users
   remove member lamps from Home Assistant.
@@ -107,11 +102,6 @@ Remove an entry when it is fixed; do not mark it done.
   disagrees with the advertisement; this comes with the first model that declares one.
 - **The advertisement's encryption flag (bit 6 of the first byte) is not yet read** in `protocol/blocks/advertisement.ksy`;
   this comes with the first model whose rules use it.
-
-## Research
-
-- **Some models are told which protocol the controlling side supports after a firmware update**, so their protocol
-  ID can change. None of the first three models is among them; check when migrating the others.
 
 ## Skills
 

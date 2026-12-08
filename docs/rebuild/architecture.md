@@ -243,15 +243,15 @@ shared code.
 
 Small components, each owning one thing, behind one thin `DataUpdateCoordinator` that HA entities subscribe to.
 
-| Component | Owns | Replaces |
-|---|---|---|
-| `Link` | HA Bluetooth device lookup, `bleak-retry-connector`, hold/release, encryption session, notify subscription | connection code in `coordinator*.py`, client hygiene (#549, #765) |
-| `Identity` | Gathering the lamp's identity (§3.1) from advertisements and replies; whether the values setup needs are in, and which values each action's rules still wait for | `PactIdentityState`, revision policies, identity timing (#418, #569, #634) |
-| `DeviceState` | Per-field `observed` and `requested` values with confirmation status; last observed static baseline | expectations, verification, "recovery" machinery |
-| `Commands` | intent → mapping → Kaitai writer → frames → send → await declared evidence. The first request goes out at once; later ones coalesce latest-wins per control (CONTRIBUTING:113). The last state-changing request's owner lets Live/foreground supersede (#812, #708, #740); what a write may also change (a left effect, power, DreamView members) is read back after it; a request answers whether the lamp confirmed every value it asked for, which Studio's Apply, Live and Cancel report | builders, transforms, guarded sends |
-| `Status` | Decodes notifications/replies with the status layout the model's rules choose into `status_core` fields → `DeviceState` | 41 status decoders, status code in `coordinator_status.py` |
-| `Effects` (runtime side) | Uploads run through `Commands` as intents that `effects/` compiles; effect readback where the device supports it | upload paths in the coordinator |
-| `Recovery` (inside `Commands`) | Only what HA does not already do: re-subscribe after reconnect, read identity before the waiting command is built and state after it is sent. It never infers state. A disconnect ends only the waits for replies; identity and state belong to the lamp. A held link the lamp ends is reconnected through the routine refresh | reconnect/rebaseline chains |
+| Component | Owns |
+|---|---|
+| `Link` | HA Bluetooth device lookup, `bleak-retry-connector`, hold/release, encryption session, notify subscription |
+| `Identity` | Gathering the lamp's identity (§3.1) from advertisements and replies; whether the values setup needs are in, and which values each action's rules still wait for |
+| `DeviceState` | Per-field `observed` and `requested` values with confirmation status; last observed static baseline |
+| `Commands` | intent → mapping → Kaitai writer → frames → send → await declared evidence. The first request goes out at once; later ones coalesce latest-wins per control. The last state-changing request's owner lets Live/foreground supersede ; what a write may also change (a left effect, power, DreamView members) is read back after it; a request answers whether the lamp confirmed every value it asked for, which Studio's Apply, Live and Cancel report |
+| `Status` | Decodes notifications/replies with the status layout the model's rules choose into `status_core` fields → `DeviceState` |
+| `Effects` (runtime side) | Uploads run through `Commands` as intents that `effects/` compiles; effect readback where the device supports it |
+| `Recovery` (inside `Commands`) | Only what HA does not already do: re-subscribe after reconnect, read identity before the waiting command is built and state after it is sent. It never infers state. A disconnect ends only the waits for replies; identity and state belong to the lamp. A held link the lamp ends is reconnected through the routine refresh |
 
 Confirmation rule: the mapping declares, per capability, what confirms it: an ACK, a field reply or segment pages.
 A mismatch is never accepted: the evidence is read again at once. An ACK or `aa 05` echo does not
@@ -261,7 +261,7 @@ the next routine read still contradicts the request, the lamp's value wins and t
 confirmed: something else changed the lamp, or it refused.
 Fields the device cannot report show `unknown`.
 
-Settings (decided 2026-12-05, mirroring the reference; H6199 video settings first). A setting is a lamp value
+**Settings** (as the reference has them). A setting is a lamp value
 that changes only by command, such as white balance, blank screen or a camera register. Each is one building block:
 a shared Kaitai query, reply and write, a `Read` named after the reply field, and an intent. The rules say which
 settings an identity has (`Model.setting_reads`).
@@ -280,7 +280,7 @@ register's entity exists while any identity of the model shows it, and is unavai
 - **Several settings at once:** an intent splits into steps (`intents.steps`), each sent with its own evidence.
   Every step is built before anything is sent, so a refusal sends nothing.
 
-Parts (decided 2026-12-06, as the reference shows a lamp built from separate lights: one device, a control block per
+**Parts** (as the reference shows a lamp built from separate lights: one device, a control block per
 part). A **part** is a physically separate light of one lamp, such as a panel and a ring, or two bars. The model lists
 its parts (`Model.parts`); each names its segments of the lamp, its number in the part enable command and the light
 status report, and what its light takes (colour, Kelvin, and brightness of its own segments or of the whole lamp).
@@ -292,15 +292,15 @@ each also keeps its hidden `{addr}_{key}_enabled` switch, which writes the same 
 whole device from any of its lights, once per device however many of them a call targets. Segments stay inside a
 light: they are never entities.
 
-Static baseline (issues rank 1: #745, #451/#715/#716, #776, #806) is owned by `DeviceState` with three sources: an
+**Static baseline** is owned by `DeviceState` with three sources: an
 observed reply, a delivered-and-acknowledged write, or a declared cold read of the retained palette while an effect
 runs (`retained_palette_readback` capability). A disconnect keeps it: the reads after a new connection correct it,
 and a release we chose is no different from one the lamp chose. One code path, not spread across admission, attach
-and reload. It holds only what this identity can be told (decided 2026-12-07): section colours where it takes them,
+and reload. It holds only what this identity can be told: section colours where it takes them,
 else its one colour; section levels only where it takes section brightness; part flags only once the lamp has
 reported them.
 
-**Putting a lamp back (decided 2026-12-07).** One runtime request (`PutBack`) puts a lamp back as a snapshot found
+**Putting a lamp back.** One runtime request (`PutBack`) puts a lamp back as a snapshot found
 it, the same for the light's effect off and Studio's Cancel, and never touches power. A snapshot (`Device.snapshot`)
 holds what the lamp reports and a request can write again: the scene, music or video it ran, where one request starts
 it again exactly (a scene sharing its selector is the one last asked for), else its static appearance; and its
@@ -310,7 +310,7 @@ anything is sent where the identity has no static colour write, and is confirmed
 Effect off with a colour sends only the colour, which leaves the effect itself. Every request a call makes is checked
 before any is sent, so a refused part sends nothing.
 
-**What a named effect means on a lamp (proposed 2026-12-07).** A scene, music mode or video mode is run by name from
+**What a named effect means on a lamp (proposed).** A scene, music mode or video mode is run by name from
 the light, an automation, Studio's Apply or Live, and Cancel resuming it. One runtime answer settles its settings, in
 this order, the first that has a value winning per setting:
 
@@ -329,7 +329,7 @@ answer, and sets what the lamp last reported back to the snapshot's values where
 lamp showing it (a video mode's settings while another effect now runs). Saved items whose content is an edited scene
 or music mode compile to the same requests a saved default makes, so both run through one path.
 
-**Live preview is one mechanism for every model (decided 2026-12-07).** It is never worked out per lamp: a model is
+**Live preview is one mechanism for every model.** It is never worked out per lamp: a model is
 Studio-compatible by describing itself. Live runs only while the lamp is on; the reference never sends an effect to a
 lamp that is off, and has no preview restore of its own. The first Live write takes a snapshot, and Cancel puts it
 back (outcome `restored`). Where the lamp ran an effect no request starts again, Cancel puts back its static
@@ -337,22 +337,11 @@ appearance instead (outcome `restored_static`). An identity that runs no such ef
 (`Model.restorable`: no static colour write, or no section pages to read the colours it would write back) runs Live
 as live only, says so on the Live control, and turning it off leaves the effect (outcome `live_only`). A put back the lamp does not confirm is a failed Cancel (`device_state_unconfirmed`).
 
-## 5. Spikes before lock-in (cast the net)
-
-Each spike is small and thrown away afterwards; only the decision is kept.
-
-1. **Mapping format:** YAML with a JSON schema vs typed Python declarations, both written for H617A and H618A.
-   Judge on Haiku-writability, validation errors, loader code needed and readability for a reviewer.
-   *Lean: typed Python, because it needs no loader and gets type checking for free. Data-only, no logic.*
-2. **Rules** (§3.1) for H618A (read-back layout by version, plus the protocol 3/1 deviation) and H6199 (protocol 1/1
-   wire route, chip-family firmware minimums) expressed in the chosen format.
-3. **One dialect block:** `wire_dreamcolor` for H6125 generated from Kaitai, compared byte for byte against the baseline.
-
-## 6. Effect Studio
+## 5. Effect Studio
 
 Studio is retained, but reworked after the backend. During the backend rebuild, the Studio WebSocket API, the stores,
 `apply_custom_effect` and its deployment phases (`applied` only after activation, #684), preview restore and the panel
-path stay as the contract specifies. They are backend contracts checked from gate 2. Only the frontend UI may break on
+path stay as they are. They are backend contracts. Only the frontend UI may break on
 the `rebuild` branch until the rework phase, apart from eight commands that answer "unavailable" until then
 (known-problems). In the
 rework, Studio owns only what HA cannot provide: canvas painting, effect authoring and uploads. Everything else (power,
@@ -361,7 +350,7 @@ applying, refusing and putting a lamp back are the runtime's, which Studio calls
 2026-12-07). Saved data loads as-is; any format change
 uses HA's versioned `Store` migration.
 
-### 6.1 What Studio knows about a lamp (proposed 2026-12-06, final at lock-in)
+### 5.1 What Studio knows about a lamp
 
 Studio reads and direct BLE operations honour the Home Assistant primary-light entity policy: `read` or `control`
 permission grants Studio viewing, and `control` grants that light's physical operations. Shared library, default and
@@ -418,62 +407,21 @@ to set up its controls.
 
 **Content kinds are named for their shape** (maintainer, 2026-12-06). Stored kinds named after a model
 (`h617a_painted`, `h6179_single_diy`, …) are renamed through a versioned `Store` migration in the Studio rework,
-accepting that an older release can no longer read the saved effects (contract §4).
+accepting that an older release can no longer read the saved effects.
 
 **Checked by the generic model test:** every effect in a model's Studio data uses a shared shape and parameters the
 compiler accepts, and every template compiles for every identity that offers it.
 
-## 7. Tests
+## 6. Polling and other decisions
 
-| Test | What | Where |
-|---|---|---|
-| Common code | Runtime components with a fake `Link` at the BLE boundary (pytest-homeassistant `MockBleakClient`, `inject_bluetooth_service_info`) | `tests/runtime/` |
-| Model consistency | One generic test over every `models/<sku>/`: the schema compiles, every capability maps to a writer/field, converters exist, catalogue codes are valid, Kelvin range declared | `tests/models/test_models.py` |
-| End to end | A fake device driven through HA services → frames out → replies in → entity state | `tests/e2e/`, a handful |
-| Unique behaviour | Only for `quirks.py` code | beside the quirk |
-| Contract | Golden config entries, registry rows, storage files, restore-state from master load unchanged; per-SKU unique_id snapshots (incl. switch-suffix swap, translation-key number ids) | `tests/contract/` |
-| Issue replays | Captured evidence frames for hardware we don't own (57 cases) replayed through `tests/e2e` | `tests/e2e/replays/` |
-| Byte baseline | Temporary: per-identity × intent bytes vs `tools/rebuild_baseline/baseline.json`. Fate at the audit gate: §9 | `tools/rebuild_baseline/` |
-
-Not tested: Kaitai output itself, HA internals, one test per device, one test per bug report.
-`capture.py` imports master code, so it runs from the reference worktree, not from `rebuild`.
-
-## 8. Gates
-
-1. **Framework:** layers, blocks, runtime components, H617A model only. Unit tests green.
-2. **H617A checkpoint (formal):** mounted on HA dev and fully working on hardware, including `apply_custom_effect` and
-   Live apply/cancel through the existing WebSocket API. Contract tests pass. Needs a book-of-work approval.
-3. **H618A and H6199** on hardware. Revisit every provisional decision here.
-4. **Proving set** (maintainer, 2026-12-06): first capture full per-identity baseline bytes for every model (the
-   baseline held them for 3 of 48, hashes only for the rest). Then migrate one model per gap the first three left,
-   each matched byte for byte: another write dialect (H6125), independent light sources (H60A6), configured strings
-   and installed IC count (H705A), RGB without Kelvin (H70C2) and identity from the Bluetooth name, under which
-   the reference reads the protocol ID or not (H6181). Each action names its writer in the model (`Writers`); the
-   runtime has no branch on a command language.
-5. **Lock-in:** the decisions in §3–§6 become final; then skills and CONTRIBUTING are updated.
-6. **Bulk migration:** all remaining models in one pass, checked against the byte baseline and the generic consistency test.
-7. **Studio rework.**
-8. **Audits:** per-model comparison with master, issue acceptance cases, delete the baseline tool.
-
-## 9. Open questions and known tensions
-
-- **Decided: unowned models (maintainer, 2026-12-03).** During migration, every model must match the byte baseline. Each
-  mismatch is traced through old and new code and resolved as either a new-code mistake or a deliberate fix of an
-  old bug. At the audit gate, `govee-model affirm` checks each model against the evidence. After that, the baseline is deleted
-  and the owner evidence replays (§7) stay as the permanent guard.
-- **Proxy slots under hold:** dropped (maintainer, 2026-12-06). HA's Bluetooth integration already reports each adapter's and proxy's connection slots.
-- **Polling (decided 2026-12-05, after the reference):** one mechanism, HA's coordinator poll. A held link is polled
+- **Polling (after the reference):** one mechanism, HA's coordinator poll. A held link is polled
   every `Pacing.hold_poll` seconds (2) for power alone, as the reference does; that keeps it busy, and the H617A ends
   a link 10.0 s after our last frame ("remote user terminated", 12 of 12 samples). When power changed outside HA,
   everything is read, settings included. Unlike the reference, which watches a lamp only while its page is open and
   reads again when it reopens, HA also reads brightness and mode every `state_poll` (15 s) and the segment pages
   every `segment_poll` (60 s), so a remote's colour or scene change is seen. A brightness or power the lamp reports
-  unasked is applied at once, and a reported power change also has the next poll read everything. Release mode polls every 30 s, connecting and reading everything each time. A lamp HA cannot see
-  advertising is not polled at all.
-- **Evidence marker:** done. `speculative/` stopped meaning anything (196 of 221 schemas, mostly Supported); the
-  directory is gone from the rebuild and evidence is per model (`experimental`, `confirmation_issue`).
-- **Model inference from title and advertised-model auto-switch** (contract §1.5) are kept for compatibility, but
-  isolated in the config-entry setup path.
-- **DreamView:** member handover is dropped (contract §5), so nothing writes into other config entries or HA's
-  private store. Only the lamp that holds a group is controlled.
-- **`async_entity_id_changed`** opt-in required by HA 2026.11 for `light.py`: do it in the rebuild.
+  unasked is applied at once, and a reported power change also has the next poll read everything. Release mode polls
+  every 30 s, connecting and reading everything each time. A lamp HA cannot see advertising is not polled at all.
+- **Model inference from title and advertised-model auto-switch** are kept, isolated in the config-entry setup path.
+- **DreamView:** member handover is dropped, so nothing writes into other config entries or HA's private store. Only
+  the lamp that holds a group is controlled.
