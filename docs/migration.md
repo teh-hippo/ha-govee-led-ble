@@ -20,7 +20,8 @@ Delete this file when the migration is done.
    identity master recorded for it. Trace each difference through master and the new code: a new-code mistake is
    fixed; a deliberate fix of an old bug (the reference disagrees with master) goes in `KNOWN_FAILURES` or
    `UNGRADED` with a reason in plain words. Never add an entry to make a test pass without that trace.
-6. **Commit and report:** conventional commits (`feat: add the <SKU> model`), lines added and removed per commit, no
+6. **Support status:** a model moving over keeps its support status.
+7. **Commit and report:** conventional commits (`feat: add the <SKU> model`), lines added and removed per commit, no
    push. The report lists each shared change, each baseline entry with its reason, and what is left `unchecked`.
 
 Some models are told which protocol the controlling side supports after a firmware update, so their protocol ID can
@@ -39,14 +40,14 @@ No model carries any of this.
 
 1. **Framework:** layers, blocks, runtime components, H617A model only. Unit tests green.
 2. **H617A checkpoint (formal):** mounted on HA dev and fully working on hardware, including `apply_custom_effect` and
-   Live apply/cancel through the existing WebSocket API. Needs a book-of-work approval.
-3. **H618A and H6199** on hardware. Revisit every provisional decision.
-4. **Proving set** (maintainer, 2026-12-06): first capture full per-identity baseline bytes for every model (the
+   Live apply/cancel through the existing WebSocket API. Needs the operator's approval.
+3. **H618A and H6199** on hardware. Revisit every decision made so far.
+4. **Proving set:** first capture full per-identity baseline bytes for every model (the
    baseline held them for 3 of 48, hashes only for the rest). Then migrate one model per gap the first three left,
    each matched byte for byte: another write dialect (H6125), independent light sources (H60A6), configured strings
    and installed IC count (H705A), RGB without Kelvin (H70C2) and identity from the Bluetooth name, under which
    the reference reads the protocol ID or not (H6181).
-5. **Lock-in:** the decisions in the architecture become final; then skills and CONTRIBUTING are updated.
+5. **Lock-in:** the decisions in the architecture become final.
 6. **Bulk migration:** all remaining models in one pass, checked against the byte baseline and the generic consistency test.
 7. **Studio rework.**
 8. **Audits:** per-model comparison with master, the [issue cases](migration-issue-cases.md), delete the baseline tool.
@@ -55,13 +56,11 @@ No model carries any of this.
 
 During migration, every model must match the byte baseline. Each mismatch is traced through old and new code and
 resolved as either a new-code mistake or a deliberate fix of an old bug. At the audit gate, `govee-model affirm`
-checks each model against the evidence. After that the baseline is deleted and the owner evidence replays stay as the
-permanent guard. See [tools/rebuild_baseline](../tools/rebuild_baseline/README.md).
+checks each model against the evidence. After that the baseline is deleted. See [tools/rebuild_baseline](../tools/rebuild_baseline/README.md).
 
 ## What an upgrade touches
 
-Compatibility is kept as far as is practical and never at the cost of the rebuild's goals. These are where an
-existing install can change; each is helped individually when it matters:
+These are where an existing install can change; each is helped individually when it matters:
 
 1. **Entity unique IDs:** the switch-suffix swaps, number IDs derived from translation keys, the
    configured-strings select and the lower-case colonless address. Drift creates `_2` entities and breaks automations.

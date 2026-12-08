@@ -10,7 +10,7 @@ Migration from master is deferred and no model carries any of it: see [migration
 - **Effect rules exist twice:** `effects/content.py` and `frontend/src/validation.ts`. The integration must own them alone.
 - **The panel packs layer flags with bit masks** (`frontend/src/advanced-effect-model.ts`), duplicating the schema's
   bit fields; the Studio document format should carry the fields by name.
-- **The panel knows about specific models:** SKU names in six frontend files, per-model editors (H60B0, H7025,
+- **The panel knows about specific models:** SKU names in several frontend files, per-model editors (H60B0, H7025,
   projector) and `native-effect-policies.ts`; the H60B0 editor has its segment count (8) written in. The integration
   should describe the model; the panel should have screens per feature, never per model (architecture §5.1).
 - **Studio's facts are per model, not per device:** `studio.json` repeats what the mapping says; Studio narrows
@@ -58,11 +58,11 @@ Migration from master is deferred and no model carries any of it: see [migration
 - **Authored layered effects are fitted to the installed light count**, unchecked against the reference: its
   catalogue scenes are sent as the catalogue gives them, but the path for effects authored in its editor is not yet
   traced.
-- **H617E music presets follow the reference's own defaults at 30 lights, not master (decided 2026-12-07):** piano keys
+- **H617E music presets follow the reference's own defaults at 30 lights, not master ** piano keys
   9 keys, keys off 1 to 10; hopping on no background colour at brightness 25; fountain from both ends, pieces 2 long,
   3 of them; separation at point 3, gradient off, speed 99, on the standard palette. Day and night already matched.
   The H617A still sends master's presets, which differ from the reference the same way.
-- **No lamp yet tests a protocol ID query**: identity takes the protocol ID from advertisements only.
+- **No lamp yet tests a protocol ID query**: identity takes the protocol ID from advertisements only, and a query reply that disagrees with the advertisement is not yet refused.
 - **The early command language (H6199 on protocol 1/1) has no device evidence.** Its brightness register, colour and
   music selectors, A1 uploads and their acknowledgement, and its colour-only pages match the baseline byte for
   byte, but the baseline came from speculative schemas never confirmed on hardware. The `0xfe` before each
@@ -97,9 +97,7 @@ Migration from master is deferred and no model carries any of it: see [migration
   whole strip in video mode.
 - **The white-balance reply's reset gains are unused.** The reply carries the gains a reset restores, then the gains in
   use; only the second is read, and no reset is offered.
-- A profile asking for sound effects off is not refused on a lamp without them: off is what such a lamp does.
-- **A protocol ID query is not yet read.** `runtime/identity.py` and `coordinator.py` should refuse a query reply that
-  disagrees with the advertisement; this comes with the first model that declares one.
+- A request for sound effects off is not refused on a lamp without them: off is what such a lamp does.
 - **The advertisement's encryption flag (bit 6 of the first byte) is not yet read** in `protocol/blocks/advertisement.ksy`;
   this comes with the first model whose rules use it.
 
@@ -109,3 +107,10 @@ Migration from master is deferred and no model carries any of it: see [migration
   outside `tests/models/` remain, the fake lamp has a default lamp, and there is no all-models smoke test or structure
   check. They are rewritten feature by feature, and the structure check's allow-list shrinks to nothing.
 - **There is no scene catalogue refresh tool.**
+- **Identity inputs and conditions beyond the advertisement and version queries are not built:** the encryption
+  handshake and marker reply, the Bluetooth name, a user-configured value, protocol type or code ranges, firmware and
+  hardware in the same family, and "known or unknown" conditions. Encrypted sessions (v1 and v2) are not implemented
+  in `runtime/link.py`, so no model whose lamps need one can be added yet.
+- **A model master never shipped fails `test_every_model_has_a_baseline`** in `tests/models/test_baseline.py` until the
+  baseline is deleted.
+- **Pushes to `rebuild` get no CI:** `validate.yml` runs only for `master`.

@@ -12,13 +12,10 @@ Paths below are relative to `custom_components/ha_govee_led_ble/` unless they st
 4. Common code owns all behaviour. Model-specific code is not written in shared source, in a model folder or in tests.
 5. State is optimistic but marked unconfirmed until the evidence the mapping declares for that capability confirms it
    (§4). Nothing is ever confirmed by a timer. Pacing the hardware needs (`Pacing` on the model) is a protocol fact.
-6. One word per idea, as §3.1 defines them. Retired words (revision, partition, variant as an identity, pact, goods
-   type, profile, grammar, and modern/legacy/pending as identity names) do not come back in code, tests, docs or agent
+6. One word per idea, as §3.1 defines them. Its retired words do not come back in code, tests, docs or agent
    instructions.
 7. Files sit where the layers in §2 say, named for what they hold; a model's folder and files are named for its model.
-8. Tests are as concise as the code and test the core components at their boundaries (the fake lamp, HA services):
-   not each model separately, not private internals, and never a patch over a fix that belongs elsewhere. A round of
-   review and fixes tightens the code: it states its line changes and aims for no net growth in code or tests.
+8. Tests follow the [test rules](../../CONTRIBUTING.md#tests).
 9. Agent instructions and skills are short, accurate and current. Stale guidance is a bug.
 10. Release is the default connection mode; hold is an option on every model.
 11. Compatibility with earlier releases is kept as far as is practical, never at the cost of these principles.
@@ -55,15 +52,14 @@ models/
   h617a/
     h617a.ksy                  # imports ../../protocol/blocks; declares this SKU's divergent bodies and enums
     __init__.py                # product facts + protocol IDs + rules + capability mapping (typed Python, §3.1)
-    scenes.json                # scene catalogue
-    studio.json                # Effect Studio facts
+    …                          # the files a model has, and the evidence each needs: docs/models.md
 ```
 
 Evidence lives on the model (`experimental`, `confirmation_issue`), not in a folder name.
 
 - **How a lamp is identified and what it may do** is §3.1.
-- **Model files are typed Python data** (chosen over YAML by spike: smaller, fails at import with file and line, no
-  loader; YAML needed 2.5x the validation code and had silent type traps). Shared vocabulary in `models/vocab.py`;
+- **Model files are typed Python data** (smaller than YAML, fails at import with file and line, and needs no
+  loader). Shared vocabulary in `models/vocab.py`;
   `tests/models/check.py` validates every model (Kaitai paths exist, params allowed per axis). Axis parameters are typed
   per axis, not free dicts.
 - **How a capability becomes bytes:** each shared Kaitai block has one shared Python writer (`protocol/writers/`).
@@ -77,7 +73,7 @@ Evidence lives on the model (`experimental`, `confirmation_issue`), not in a fol
   selection, never from an advertisement (#548, #560).
 - **Write dialects become blocks.** A lamp that writes a value another way gets its own Kaitai writer, never a byte rewrite of another lamp's frame.
 - **Capabilities are explicit facts** in the mapping.
-- **One status shape.** `status_core` normalises power, brightness, colour mode, firmware, hardware and segments.
+- **One status shape.** `runtime/status.py` decodes replies into `Reply` and `Ack` values, the same for every model.
 - **Converters** are shared and named (`brightness_percent`, `brightness_register(20, 254)`, `kelvin_linear(min, max)`, …).
   A model picks one by name and can override its parameters. A new converter goes into the shared set, not into a model.
 ### 3.1 Identity and rules
@@ -90,16 +86,16 @@ Evidence lives on the model (`experimental`, `confirmation_issue`), not in a fol
 | Device | One user's light in Home Assistant: one config entry, one HA device. Users think only in models ("my H617A"); anything about one device is shown on that device, never as a separate edition of the model. |
 | Product type | The vendor's catalogue number for a product (H617A 73, H618A 74, H6199 24). Several SKUs can share one. Docs only: nothing reads it from the lamp. |
 | Protocol ID | Two numbers the lamp reports, written `10/1`: the **protocol type** and the **protocol code**. Their separate meanings are not established, so a list of supported IDs is matched whole; a rule may still test the type or code as a range where the reference does. |
-| Supported protocol IDs | The exact list a model accepts. Older lamps, which broadcast no protocol ID, are always supported. The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. A model may list **none** explicitly, for lamps that never report one (see sources below); the checker and the unlisted case learn this with the first model that needs it. |
+| Supported protocol IDs | The exact list a model accepts. Older lamps, which broadcast no protocol ID, are always supported. The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. |
 | Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. The third number's meaning is unproven. |
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
 | Wi-Fi hardware / firmware version | The Wi-Fi chip's own versions, reported by models with one (H6199, queries `0x20` and `0x21`). Part of identity where a model reads them: the H6199's video settings depend on them, as in the reference. |
-| Identity | Everything known about the lamp: protocol ID, firmware, hardware, any extra versions, and where the model needs them the Bluetooth name, the advertisement's encryption flag, the encryption handshake result and values the user configured. |
-| Identity source | Where a model gets each identity value: advertisement, query, handshake, marker reply, Bluetooth name or configuration. Declared per model, never assumed. |
+| Identity | Everything known about the lamp: protocol ID, firmware, hardware and any extra versions. |
+| Identity source | Where a model gets each identity value: the advertisement (protocol ID) or a query (versions). Declared per model, never assumed. |
 | Rule | A model setting that depends on identity, written as data. |
 
-Retired: **revision**, **partition**, **variant**, **pact**, **goods type**, and the group names `modern`, `hw102`,
-`legacy` and `pending`. "Legacy" still means old user data we clean up.
+Retired: **revision**, **partition**, **variant** (as an identity), **pact**, **goods type**, **profile**, **grammar**, and
+the group names `modern`, `hw102`, `legacy` and `pending`. "Legacy" still means old user data we clean up.
 
 **Cover a model completely.** Supporting a model means supporting every protocol ID the
 reference lists for it and every feature its lamps have. A feature is on for all of the model's lamps unless a rule
@@ -119,7 +115,7 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
    fallback. Firmware, hardware and extra versions are queried on connection, after any encryption handshake.
 2. Check it. Two different protocol IDs at once, or a query that disagrees with the advertisement, is a conflict:
    refuse and log it. A protocol ID the model does not list is not refused: it is handled as above, and a lamp that
-   advertises none gets each rule's "otherwise".
+   advertises none matches only the cases that do not test the protocol ID.
 3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh makes the model's
    connect reads, and if a required one goes unanswered it raises "not ready", so HA retries setup and shows why.
    As in the reference, an unanswered required query is sent again until it is answered; more than ten unanswered
@@ -128,7 +124,8 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
    the link stays requested until a new connection reads it. Identity traffic itself (handshake and identity
    queries) is always allowed. Identity is not stored across restarts (wait for HA readiness, never jump the gun).
 4. Identity belongs to the lamp, not the connection (after hardware showed the cost). A
-   disconnect never clears it and commands never wait for it again. Every new connection reads it: a firmware update
+   disconnect never clears it. Every new connection reads it, and a command built against the retained identity waits
+   for those reads and is built again before it is sent: a firmware update
    reboots the lamp, which ends the link. If the new identity changes what the rules give, or the lamp reports a
    different protocol ID from the one first seen, the entry reloads, as HA does when a device's capabilities change.
 
@@ -175,8 +172,7 @@ entities exist) offer what some identity of the model takes, and the lamp's iden
 
 Diagnostics and the setup retry message name the missing value and its source. The protocol
 ID is checked again on every connection. An advertisement without a protocol ID (no manufacturer data, broadcast
-version 0, or no magic) never replaces one already seen; a lamp that has never advertised one gets each rule's
-"otherwise" for it, and a protocol ID that arrives later reloads the entry like any identity change. Only `x.yy.zz` versions parse; anything else leaves that value unknown.
+version 0, or no magic) never replaces one already seen; a lamp that has never advertised one matches only the cases that do not test it. The first protocol ID a lamp advertises is recorded; the entry reloads only if the settings it resolves, or a protocol ID seen before, change. Only `x.yy.zz` versions parse; anything else leaves that value unknown.
 
 **Rules are data, not code.** Any model setting may vary with identity: how the lamp speaks (a status layout, a write
 format) as well as which features it has. A rule is an ordered list of cases, each a condition and an outcome, ending
@@ -191,20 +187,17 @@ same facet, so rules never conflict and their order does not matter. A value tha
 never stated: where an identity does not read its section pages, its section writes are confirmed by acknowledgement.
 Whatever must cover every identity (entities, effect names, the checker) resolves the model for sample identities
 (each version a rule names, the one just above an exact one, the lowest, an optional version unreported, every
-listed protocol ID and none), never for combinations no lamp can have. The checker flags a rule whose facets change
+listed protocol ID and none), the checker cannot tell which combinations a lamp can report. The checker flags a rule whose facets change
 independently across its cases: that is two checks welded into one.
 
 The conditions a rule may use are:
 
 - protocol ID is one of a list;
 - firmware or hardware is at least a value;
-- hardware is below a value: with "at least", one hardware range. Chip families and chip models are hardware ranges
-  (the H6199's chip family 3 except chip model 4 is two ranges), so no rule needs them as separate values;
-- a version is exactly one of a list;
-- the Bluetooth name, the encryption flag or handshake result, or a configured value;
-- protocol type or code in a range (protocol type 10 or later);
-- firmware and hardware in the same family (the first part equal), where the reference compares them that way;
-- a value is known, or unknown.
+- hardware is below a value: with "at least", one hardware range (the H6199's chip family 3 except chip model 4 is two
+  ranges), so no rule needs chip families or models as separate values;
+- firmware or hardware is exactly one of a list;
+- the Wi-Fi firmware or hardware is at least a value, or exactly one of a list.
 
 Conditions inside one alternative must all hold. A rule may list alternatives, and any one passing is enough.
 Versions compare part by part as numbers, the way the reference behaviour compares them, including across chip
@@ -245,11 +238,11 @@ Small components, each owning one thing, behind one thin `DataUpdateCoordinator`
 
 | Component | Owns |
 |---|---|
-| `Link` | HA Bluetooth device lookup, `bleak-retry-connector`, hold/release, encryption session, notify subscription |
-| `Identity` | Gathering the lamp's identity (§3.1) from advertisements and replies; whether the values setup needs are in, and which values each action's rules still wait for |
+| `Link` | HA Bluetooth device lookup, `bleak-retry-connector`, hold/release, notify subscription |
+| `Identity` | Gathering the lamp's identity (§3.1) from advertisements and replies; whether the values setup needs are in |
 | `DeviceState` | Per-field `observed` and `requested` values with confirmation status; last observed static baseline |
 | `Commands` | intent → mapping → Kaitai writer → frames → send → await declared evidence. The first request goes out at once; later ones coalesce latest-wins per control. The last state-changing request's owner lets Live/foreground supersede ; what a write may also change (a left effect, power, DreamView members) is read back after it; a request answers whether the lamp confirmed every value it asked for, which Studio's Apply, Live and Cancel report |
-| `Status` | Decodes notifications/replies with the status layout the model's rules choose into `status_core` fields → `DeviceState` |
+| `Status` | Decodes notifications and replies with the status layout the model's rules choose into replies that `DeviceState` applies |
 | `Effects` (runtime side) | Uploads run through `Commands` as intents that `effects/` compiles; effect readback where the device supports it |
 | `Recovery` (inside `Commands`) | Only what HA does not already do: re-subscribe after reconnect, read identity before the waiting command is built and state after it is sent. It never infers state. A disconnect ends only the waits for replies; identity and state belong to the lamp. A held link the lamp ends is reconnected through the routine refresh |
 
@@ -260,6 +253,10 @@ Until confirmation, the value stays requested and `assumed_state` is shown. Noth
 the next routine read still contradicts the request, the lamp's value wins and the request is dropped, never marked
 confirmed: something else changed the lamp, or it refused.
 Fields the device cannot report show `unknown`.
+
+Further rules for runtime and entities: unknown, unsupported and explicitly disabled are shown separately; Kelvin uses
+HA's native temperature mode and bounds, normalised to the lamp's effective range; ordinary controls never depend on
+optional features; wrappers keep the classification of a failure (connection failure, rejection, programming error).
 
 **Settings** (as the reference has them). A setting is a lamp value
 that changes only by command, such as white balance, blank screen or a camera register. Each is one building block:
@@ -310,7 +307,7 @@ anything is sent where the identity has no static colour write, and is confirmed
 Effect off with a colour sends only the colour, which leaves the effect itself. Every request a call makes is checked
 before any is sent, so a refused part sends nothing.
 
-**What a named effect means on a lamp (proposed).** A scene, music mode or video mode is run by name from
+**What a named effect means on a lamp.** A scene, music mode or video mode is run by name from
 the light, an automation, Studio's Apply or Live, and Cancel resuming it. One runtime answer settles its settings, in
 this order, the first that has a value winning per setting:
 
@@ -334,7 +331,7 @@ Studio-compatible by describing itself. Live runs only while the lamp is on; the
 lamp that is off, and has no preview restore of its own. The first Live write takes a snapshot, and Cancel puts it
 back (outcome `restored`). Where the lamp ran an effect no request starts again, Cancel puts back its static
 appearance instead (outcome `restored_static`). An identity that runs no such effect and cannot be put back
-(`Model.restorable`: no static colour write, or no section pages to read the colours it would write back) runs Live
+(`Model.restorable`: no static colour write, or no way to read the colours it would write back, either section pages or a mode reply that carries colour) runs Live
 as live only, says so on the Live control, and turning it off leaves the effect (outcome `live_only`). A put back the lamp does not confirm is a failed Cancel (`device_state_unconfirmed`).
 
 ## 5. Effect Studio
@@ -423,12 +420,10 @@ compiler accepts, and every template compiles for every identity that offers it.
   unasked is applied at once, and a reported power change also has the next poll read everything. Release mode polls
   every 30 s, connecting and reading everything each time. A lamp HA cannot see advertising is not polled at all.
 - **Model inference from title and advertised-model auto-switch** are kept, isolated in the config-entry setup path.
-- **DreamView:** member handover is dropped, so nothing writes into other config entries or HA's private store. Only
-  the lamp that holds a group is controlled.
-- **Home Assistant norms for BLE lights** (checked against HA's documentation): never start our own scanner; look the
+- **Home Assistant norms for BLE lights** ([Bluetooth](https://contributors.home-assistant.io/core/integrations/bluetooth/), [adapters](https://www.home-assistant.io/connectivity/bluetooth/), [ESPHome proxy](https://esphome.io/components/bluetooth_proxy/)): list `bluetooth_adapters` as a dependency; never start our own scanner; look the
   device up with `async_ble_device_from_address(..., connectable=True)`; do not reuse a `BleakClient` between
   connections; connect through `bleak-retry-connector` with a timeout of at least 10 s. A held connection keeps a
   proxy slot (local adapters hold about 5 to 7, an ESPHome proxy defaults to 3), so releasing a link quickly is the
-  slot-friendly default, and polling should connect only when needed. Core light integrations either trust the
+  slot-friendly default, and polling should connect only when needed (HA's `ActiveBluetoothDataUpdateCoordinator` shape). Core light integrations either trust the
   device's notifications and reads after each command, or are optimistic with `assumed_state`; neither keeps a
   recovery baseline across reconnects.

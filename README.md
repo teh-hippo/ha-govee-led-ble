@@ -31,7 +31,7 @@ Shared library and default changes remain administrator-only.
 Live preview runs only while the light is on. The first Live write takes a snapshot of the lamp, and Cancel or turning Live off puts the lamp back as it was; neither changes the light's power.
 Effect off puts back the static appearance. Explicit Apply or newer lighting controls take precedence over a restore.
 
-On H60A6, the ring supports colour and colour temperature on its segments, while brightness is the whole lamp's.
+On H60A6, the ring supports colour and colour temperature on its segments where the lamp's identity allows them, while brightness is the whole lamp's.
 Home Assistant still shows a brightness slider on colour-only part lights because every colour mode includes one; an unsupported part-brightness request raises an explicit error instead of pretending to dim that part.
 
 Choose **Canvas** to paint native logical segments and save complete colour compositions for recall.

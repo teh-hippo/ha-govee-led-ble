@@ -11,7 +11,7 @@ This guide covers installation and hardware qualification, not publication.
    For automated installation, call `update.install` with that tag as `version`.
    The prerelease preference changes update prompts, not exact-version selection.
 3. Restart Home Assistant when authorised.
-   Verify the running version on the integration entry in **Settings > Devices & services**, or `integration_version` in Effect Studio `info`, after restart.
+   Verify the running version with `integration_version` in Effect Studio `info` after restart.
    If restart is deferred, report the installed and running versions separately.
 4. Exercise the affected workflows.
    Require fresh device readback where available, not optimistic state.

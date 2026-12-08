@@ -1,6 +1,6 @@
 # Models
 
-What a model is made of, and the evidence each part needs. The [architecture](rebuild/architecture.md) owns the
+What a model is made of, and the evidence each part needs. Paths are relative to `custom_components/ha_govee_led_ble/`. The [architecture](rebuild/architecture.md) owns the
 design; this page owns the files. Examples: `models/h617a/` (one rule), `models/h618a/` (a labelled
 deviation), `models/h6199/` (protocol-ID rules, video and its own writers on protocol 1/1).
 
@@ -18,15 +18,15 @@ is edited.
 | `manifest.json` | Its Bluetooth name matchers. The discovery test prints the exact lines. |
 | `README.md` | Its row in the device table, added by hand when the model ships. |
 
-Anything else is a **shared change**: a block, writer, converter, `Model` field, rule condition or runtime behaviour.
+Anything else is a **shared change** (a block, writer, converter, `Model` field, rule condition or runtime behaviour), and the [architecture](rebuild/architecture.md#2-layers) says where each lives.
 Make it generic and name it for what it does, never for a model. No SKU appears in `protocol/`, `runtime/`,
 `effects/`, `studio/`, the HA layer or the panel.
 
 ## Reference code that counts
 
-**Reverse engineer first.** Static analysis of the reference is the protocol's truth: its frames, when it reads and
-writes, what it trusts, how it tells lamps apart. It always comes before guessing or testing by trial. The authority
-is a real lamp, then the reference, then our code; a test or a profile flag proves software, not a lamp. Byte-compare
+**Reverse engineer first.** What the reference does is the evidence for how a lamp behaves: its frames, when it reads
+and writes, what it trusts, how it tells lamps apart. It always comes before guessing or testing by trial. The authority
+is a real lamp, then the reference, then our code; a test or a flag in our model proves software, not a lamp. Byte-compare
 before calling anything a match; without evidence a claim is `unchecked`, never a match. Improve on the reference only
 deliberately, saying how and why.
 
@@ -57,7 +57,7 @@ and you extend it with what you learn. It stays outside the repository.
   the check that decides it.
 - **Connect reads:** `StandardStatus.connect`, what a new connection reads once: the reads the reference makes when
   adding the lamp and opening its page, in our standard order, not the page's (architecture §3.1): versions first
-  (firmware, hardware, then version extras), then power, brightness and mode, then other extras. Each is required
+  (firmware, hardware, then version extras), then power, brightness, mode and the segment pages, then other extras. Each is required
   unless the reference goes on without its reply (`optional=True`: the Wi-Fi versions). A model on the standard
   sequence (`STANDARD_READS`) names nothing; one with extras builds it from `VERSION_READS`, its extras,
   `STATE_READS` and `SEGMENT_READS`. Setup is ready after the last required read.
@@ -94,7 +94,7 @@ and you extend it with what you learn. It stays outside the repository.
 
 Every model file has the same sections in the same order, and the same names for the same things. A fact only one section uses sits just before it:
 
-1. `_PROTOCOL_IDS`, `_SEGMENTS` (sections coloured separately), `_LIGHTS` (lights scenes are fitted to; separate
+1. `_PROTOCOL_IDS`, `_SEGMENTS` (sections coloured separately), `_LIGHTS` (lights scenes are fitted to, where the lamp has them; separate
    even when equal), `_PARTS` (separate lights of one lamp, each its own entity; most lamps have none) and `_KELVIN`.
 2. `_CAPS`
 3. `_COMMANDS`, `_STATUS`
@@ -114,16 +114,14 @@ the music body's schema uses:
 MusicMode("piano_keys", 0x34, MusicPreset(MUSIC_PALETTE, {"gradient": 0, "key_count": 15, "speed": 10, ...}))
 ```
 
-The schema owns the layout and writes the bytes. A field the schema lacks is a schema change first.
+The schema owns the layout and writes the bytes. A field the schema lacks is a schema change first. A scene
+catalogue (`scenes.json`) keeps the reference's own encoded scene bodies as data.
 
 ## Rules of the form
 
 - A facet a rule gives comes from that rule only and stays at its default on the model: a set member or mapping key
   left out, a setting with no default holding one of the rule's outcomes. Every case is reached by some identity, and
   each facet differs between cases. Rules may change status reads, but not identity reads, retained palette or pacing.
-- Identity is complete before any action: setup waits for the required connect reads (firmware and hardware) and,
-  where a rule names it, the protocol ID. A version the lamp has not reported holds no condition, so a feature that
-  needs an optional one (the Wi-Fi versions) is not offered until the lamp reports it.
 - A rule mentions only what matters to it. Its `otherwise` is a real outcome, never a catch-all for unknown lamps.
 - Names say what a thing is ("scene format 1", "segment read-back"), never a version label or a model.
 - Name meaningful literals (`_SEGMENTS = 15`); tables of wire values are data. Comments only for a why the data cannot
@@ -131,5 +129,5 @@ The schema owns the layout and writes the bytes. A field the schema lacks is a s
 
 ## Done
 
-`tests/models` (the checker, and its byte records) pass for the model; then the whole suite and
-`make check-lint check-static`.
+The checks in [CONTRIBUTING](../CONTRIBUTING.md#development) pass, and `tests/models` (the checker and its byte records)
+passes for the model.

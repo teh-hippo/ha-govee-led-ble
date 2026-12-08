@@ -1,6 +1,7 @@
 # Issue cases for moving models over from master
 
-**Migration only.** These cases check that a model moved over from master keeps what its users relied on. Delete this
+**Migration only.** These cases check that a model moved over from master keeps what its users relied on. It uses master's words (revision, profile, grammar), and some cases call for pathways the rebuild lacks (see
+[known problems](rebuild/known-problems.md)). Delete this
 file when the migration is done. See [migration](migration.md).
 
 This document turns the 200 most recent GitHub issues (#115 to #839, open and closed, newest first) into acceptance cases for the rebuilt backend.

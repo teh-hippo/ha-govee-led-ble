@@ -29,7 +29,7 @@ rules), `models/vocab.py` and the closest existing model. Moving a model over fr
    each uploaded effect travels and starts; which registers it shows and how; whose scene names users know it by.
 3. **Compare** with the model folder, its `.ksy` and the routes that use them; the rules against the brief's list of
    checks, where a rule doing two checks is a defect. For `repair`, start at the reported operation and identity and
-   find the earliest divergence; a fresh agent traces it again before you call it the cause.
+   find the earliest divergence; someone other than the author traces it again before you call it the cause.
 4. **Act:**
    - `add`: write the model's files as [models](../../../docs/models.md) says, `experimental=True` for a new model.
    - `repair`: fix the root cause where it lives (model data before shared code), with a test that fails without it.
@@ -39,7 +39,7 @@ rules), `models/vocab.py` and the closest existing model. Moving a model over fr
 
 ## Done
 
-- The model's checks, the whole suite and `make check-lint check-static` pass.
+- The checks [CONTRIBUTING](../../../CONTRIBUTING.md#development) lists pass.
 - Commit as conventional commits (`feat: add the <SKU> model`), with lines added and removed per commit, and no push.
 - The report starts `Result: PASS`, `FAIL`, `MIXED` or `BLOCKED`, then one sentence on what users notice, then the
   findings, each shared change, and what is left `unchecked`.
