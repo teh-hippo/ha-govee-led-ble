@@ -7,8 +7,6 @@ license: MIT
 
 # govee-rc
 
-> On the `rebuild` branch this skill still describes master (`const.py` profiles). It is rewritten at rebuild lock-in (`docs/rebuild/architecture.md` §8 Gates, step 4); until then, use it against master only.
-
 Use this workflow only when the operator explicitly invokes `/govee-rc` or requests this exact publication action.
 Never continue into it from another skill, a merge or validation result.
 

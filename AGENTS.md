@@ -13,8 +13,6 @@ instructions on any agent platform. Moving one over from master: also [migration
 Working in [`tests/`](tests/AGENTS.md) or [`models/`](custom_components/ha_govee_led_ble/models/AGENTS.md): read its
 `AGENTS.md` too.
 
-The `govee-rc` and `govee-resolve` skills describe master until lock-in: never use them for design here.
-
 ## Never write
 
 In the repository, commits, issues and PRs: never name the app studied for the protocol or say how it was studied;
