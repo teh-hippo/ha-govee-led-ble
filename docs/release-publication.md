@@ -18,7 +18,7 @@ Recover failed publication at its existing immutable tag.
 
 ## Building an optional PR candidate
 
-Push the reviewed commit after `make check`, obtain approval for publication and public notes, then dispatch **Prerelease Package** on the branch.
+Push the reviewed commit after the [verification gate](../CONTRIBUTING.md#development), obtain approval for publication and public notes, then dispatch **Prerelease Package** on the branch.
 The branch requires an open same-repository PR targeting `master`.
 
 | Input | Meaning |

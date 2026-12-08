@@ -13,5 +13,4 @@ For each affected identity (protocol ID, firmware, hardware) and operation, reco
 
 ## Model-specific changes and owner checks
 
-Classify each difference as a product declaration, Kaitai wire format, distinct semantics or shared defect.  Show how any exception stays in the model's data (`models/<sku>/`) or a declared rule.
-Name the exact contract of any new capability or semantic flag, and the traced callers, observations and recovery paths that depend on it.
+List each difference and where it lives: model data, `.ksy` or shared code.  For a new capability, name its contract and the callers that depend on it.
