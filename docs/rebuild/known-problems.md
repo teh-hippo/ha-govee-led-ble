@@ -13,8 +13,12 @@ Migration from master is deferred and no model carries any of it: see [migration
 - **The panel knows about specific models:** SKU names in several frontend files, per-model editors (H60B0, H7025,
   projector) and `native-effect-policies.ts`; the H60B0 editor has its segment count (8) written in. The integration
   should describe the model; the panel should have screens per feature, never per model (architecture §5.1).
-- **Studio's facts are per model, not per device:** `studio.json` repeats what the mapping says; Studio narrows
-  them to what the lamp's identity takes before the panel sees them.
+- **`studio.json` is still read:** each of the five models keeps one, and `effects/compiler.py`, `effects/native.py`,
+  `defaults.py`, `effect_names.py`, `studio/` and `tests/models/check.py` read it (so does
+  `tools/rebuild_baseline/studio_facts.py`). The design (architecture §5.1) is no per-model Studio file: shared
+  authoring defaults on each effect route, a per-device `device` command instead of `custom/catalogue`, lazily loaded
+  `scenes.json`, and shape-named content kinds. Until it lands, Studio's facts are per model, not per device, and its
+  starter drafts are invented ones.
 - **The panel re-checks everything the integration sends:** about 2,900 lines of TypeScript decoders.
 - **Nothing proves the panel and the integration agree:** the frontend test data comes from a script that builds what
   it thinks the integration sends (`tools/generate_frontend_contract_fixtures.py`, which imports modules that no

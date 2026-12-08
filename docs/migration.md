@@ -34,7 +34,8 @@ No model carries any of this.
 - **Effect names:** master's scene aliases (`Scene: X`, `X [Scene]`, `Built-in` forms), legacy music slugs and the
   reserved names; automations call these.
 - **Scene names from other catalogues:** H617E users know some scenes by H617A's names.
-- **Saved Studio items** made for another model, and stored effect names that collide with built-ins.
+- **Saved Studio items** made for another model, those stored under model-named kinds (`h617a_painted`,
+  `h6179_single_diy`, …; the design names kinds for their shape), and stored effect names that collide with built-ins.
 
 ## Gates
 

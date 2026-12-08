@@ -336,16 +336,15 @@ as live only, says so on the Live control, and turning it off leaves the effect 
 
 ## 5. Effect Studio
 
-Studio is retained, but reworked after the backend. During the backend rebuild, the Studio WebSocket API, the stores,
+Studio is retained and reworked after the backend. Until the rework, the Studio WebSocket API, the stores,
 `apply_custom_effect` and its deployment phases (`applied` only after activation, #684), preview restore and the panel
-path stay as they are. They are backend contracts. Only the frontend UI may break on
-the `rebuild` branch until the rework phase, apart from eight commands that answer "unavailable" until then
-(known-problems). In the
-rework, Studio owns only what HA cannot provide: canvas painting, effect authoring and uploads. Everything else (power,
-colour, brightness, scene selection) goes through HA entities and services. Studio has no device logic of its own:
-applying, refusing and putting a lamp back are the runtime's, which Studio calls as the light does (maintainer,
-2026-12-07). Saved data loads as-is; any format change
-uses HA's versioned `Store` migration.
+path stay as they are. They are backend contracts. Only the frontend UI may break on the `rebuild` branch until then,
+apart from the commands that answer "unavailable" (known problems). In the rework, Studio owns only what HA cannot
+provide: canvas painting, effect authoring and uploads, and customising a built-in mode's or scene's defaults.
+Everything else (power, colour, brightness, plain scene selection) goes through HA entities and services. Studio has no
+device logic of its own: applying, refusing and putting a lamp back are the runtime's, which Studio calls as the light
+does. Studio keeps its look and style; everything else about it may be reworked. Saved data loads as-is; any format
+change uses HA's versioned `Store` migration.
 
 ### 5.1 What Studio knows about a lamp
 
@@ -353,61 +352,64 @@ Studio reads and direct BLE operations honour the Home Assistant primary-light e
 permission grants Studio viewing, and `control` grants that light's physical operations. Shared library, default and
 configuration changes are administrator-only.
 
-Studio knows features, never models (maintainer, 2026-12-06). The SKU reaches the panel only as a label. The panel
-has one screen per feature and one editor driven by the description; no panel table, file, editor or test names a
-model.
+Studio knows features, never models. The SKU reaches the panel only as a label. The panel has one screen per feature,
+and no panel table, file, editor or test names a model. A model has no Studio file: on disk it is `__init__.py`, the
+`.ksy`, an optional `scenes.json` and its matchers.
 
-**Per device, not per model.** The integration describes each light from its model after the rules
-(`coordinator.resolved`), so a feature an identity lacks is never offered. Studio holds no second list of what a model
-can do: today an H6199 is offered advanced effects even where its rules remove layered uploads.
+**Per device, not per model.** The integration describes each light from its resolved model (`coordinator.resolved`),
+so a feature an identity lacks is never offered. There is no catalogue of every model: the panel asks for the
+configured lamp only, and Studio holds no second list of what a model can do.
 
-**Two kinds of fact, one owner each.**
+**One owner for each fact.** The model's mapping says what the lamp can do: scenes, music modes and settings, video
+settings, segment count, light sources and zones, Kelvin range, and which effect kinds it uploads with their routes.
+Shared Python in `models/` says how to author for each kind a route declares: the standard paint styles, palette style
+table and colour limits, and layer fields by name. They attach to the route automatically, and a model overrides single
+fields where the reference differs. A model repeats nothing shared. There are no starter drafts: Studio offers what the
+reference offers that lamp, nothing invented.
 
-| Fact | Owner | Examples |
-|---|---|---|
-| What the lamp can do | The model's mapping (`models/<sku>/__init__.py`), varied by rules | Scenes, music modes and settings, video settings, segment count, light sources and zones, Kelvin range, which custom effect categories it uploads |
-| How to author for it | The model's `studio.json`, in shared vocabulary, varied by the same rules where needed | Effects and their parameters, templates, palette limits, layer fields by name, zone geometry |
+**Effect permissions are separate facts per device.** Playing a built-in scene, editing a palette scene, uploading a
+painted effect, a single or multi DIY, an authored layered effect, and a model's own effect bodies are each a separate
+fact on the mapping, each varied by rules, each with its own upload route and start code where it has one. A model can
+play scenes and music with no DIY (H1A43), or take single but not multi DIY (H6022). Where an upload lands (a
+temporary start code or a slot the user consents to overwrite, and the slot range) is a lamp fact on its route; a mode
+reply that names a start code does not prove what content is there.
 
-`studio.json` repeats nothing the mapping says; today its `profiles`, `custom_effects` and music and video limits do.
+`Model.effects` maps each uploaded effect kind the lamp takes (painted, palette, combined palette, layered) to its
+`EffectRoute`: the transfer its body travels in (`Transfer.A3`, or `A1` on the early language), the selector that starts
+it (`Start.DIY` or `Start.SCENE`), and its start code or slot range. Rules vary the map like any setting. The frame
+guard lets an upload travel only in a transfer one of the model's routes declares; A3 also carries scenes and music
+bodies on every lamp. A route needing another framing is added with the first model that needs it, never ahead of it.
 
-**Effect permissions are separate facts per device (decided 2026-12-06).** Playing a built-in scene, editing a palette
-scene, uploading a painted effect, a single or multi DIY, an authored layered effect, and a model's own effect bodies
-are each a separate fact on the mapping, each varied by rules, each with its own upload route and start code where it has one (a built-in scene may start by its code alone). A model
-can play scenes and music with no DIY (H1A43), or take single but not multi DIY (H6022). Studio's categories are
-worked out from these facts, never declared beside them. Where an upload lands (a temporary start code or a slot the
-user consents to overwrite, and the slot range) is a lamp fact too; a mode reply that names a start code does not
-prove what content is there.
+**The device lists its Studio items.** The integration derives them in Python from the mapping and its routes: a
+painted route gives Canvas, a palette route the Effect Builder, a layered route the Layered editor, zones or parts the
+Multi-part composer, and scenes, music and video the Mode and Scene customiser. The `device` command sends that
+resolved list, with each item's parameters filled from the model's own configuration (Canvas takes its segment or
+light count from the model). The panel draws what it is sent.
 
-How it is built (2026-12-06): `Model.effects` maps each uploaded effect kind the lamp takes (painted, palette,
-combined palette, layered) to its `EffectRoute`: the transfer its body travels in (`Transfer.A3`, or `A1` on the
-early language) and the selector that starts it (`Start.DIY` or `Start.SCENE`), with a fixed start code where the lamp
-has one. Rules vary the map like any setting. Studio's categories come from it (`STUDIO_CATEGORIES`). The frame guard
-lets an upload travel only in a transfer one of the model's routes declares; A3 also carries scenes and music bodies
-on every lamp. A route needing another framing (a frame that is not 20 bytes) is added with the first model that
-needs it, never ahead of it.
+**Shared screens and six controls.** The five screens are Canvas, Effect Builder, Layered editor, Multi-part composer
+and Mode and Scene customiser. The controls are slider, choice, toggle, colour, palette and segment or point picker. A
+new screen or control is a shared addition made with the first model that needs it, never ahead of it. A model whose
+reference has a Studio surface not yet built is added without it, and the gap is recorded.
 
-**A lamp's scenes are its own catalogue's (decided 2026-12-06).** Names from other catalogues are migration, deferred
-(known problems).
+**Effects describe their own parameters.** Each declares name, control, range or choices, default, and which layers or
+zones it applies to. One editor renders any effect from that. Layouts are shared shapes: painted segments, palette DIY,
+layered (named layer fields, not bit masks), zones and light sources. A model picks shapes; a new shape is a shared
+addition.
 
-**Effects describe their own parameters.** Each effect declares its parameters as data: name, control (slider, choice,
-palette, colour, toggle, segments), range or choices, default, and which layers or zones it applies to. One editor
-renders any effect from that. This replaces the per-model editors and the panel's per-model policy table: a quantity
-choice, a palette minimum per preset, a zone's segment count and template ID prefixes all become parameter facts.
-
-**Layouts are shared shapes:** painted segments, palette DIY, layered (named layer fields, not bit masks), zones (named
-zones, each with its own segments and effects) and light sources (independent sources with their own effects, such as
-a projector's optics). A model picks shapes. A new shape is a shared addition, never a model's.
+**Scenes and defaults.** A lamp's scenes are its own catalogue's, the raw `scenes.json`, loaded once and lazily off
+the event loop, never per device. Music, video and scene defaults come from `scenes.json`, `Model.music` and
+`Model.video`. Names from other catalogues are migration (known problems).
 
 **The integration validates; the panel asks.** A draft is checked by the `device` command with content, the same
 compile that runs on apply, and the panel shows the reasons it returns. The panel uses the description's ranges only
 to set up its controls.
 
-**Content kinds are named for their shape** (maintainer, 2026-12-06). Stored kinds named after a model
-(`h617a_painted`, `h6179_single_diy`, …) are renamed through a versioned `Store` migration in the Studio rework,
-accepting that an older release can no longer read the saved effects.
+**Content kinds are named for their shape:** `painted`, `palette`, `layered`, `static_rgb`, `native_diy`, `music`,
+`video`, `scene_palette` and so on, and no stored content names a model. Saved items under the old model-named kinds
+are migration (`../migration.md`).
 
-**Checked by the generic model test:** every effect in a model's Studio data uses a shared shape and parameters the
-compiler accepts, and every template compiles for every identity that offers it.
+**Checked by the generic model test:** every authoring spec a model's routes produce uses a shared shape and
+parameters the compiler accepts.
 
 ## 6. Polling and other decisions
 

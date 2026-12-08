@@ -26,18 +26,6 @@ A SKU with a master revision policy that `identities.py` does not list stops the
 Output is deterministic (sorted keys, one line per intent or frame), so a plain diff shows each changed intent.
 `capture.py` runs only against an unpacked export of `master_commit`; on `rebuild`, `tests/models/test_baseline.py` grades registered models against the committed `baseline.json`.
 
-## A model's `studio.json` from master
-
-`studio_facts.py` writes a model's `studio.json`. It imports master's code, so run it in an empty scratch directory `$MASTER` holding an unpacked export of `master_commit`, with a virtual environment `$VENV` built for that tree; `$REBUILD` is this checkout:
-
-```sh
-git archive <master_commit> | tar -x -C "$MASTER"
-make -C "$MASTER" protocol
-(cd "$MASTER" && PYTHONPATH=. "$VENV/bin/python" "$REBUILD/tools/rebuild_baseline/studio_facts.py" H617A out.json)
-```
-
-It reproduces H617A's committed file (key order aside).
-
 ## Contents
 
 - `master_commit`: the master commit the bytes were captured from.

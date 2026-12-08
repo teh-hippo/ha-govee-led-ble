@@ -14,9 +14,10 @@ is edited.
 | `models/<sku>/__init__.py` | `MODEL`: typed data, no logic. Everything it may say is in `models/vocab.py`. |
 | `models/<sku>/<sku>.ksy` | Every frame the lamp takes and sends, built from `protocol/blocks/`. |
 | `models/<sku>/scenes.json` | Its scene catalogue, or none: `Scenes.catalogue` may name a model it shares one with. |
-| `models/<sku>/studio.json` | What Effect Studio offers it, if anything. |
 | `manifest.json` | Its Bluetooth name matchers. The discovery test prints the exact lines. |
 | `README.md` | Its row in the device table, added by hand when the model ships. |
+
+There is no Studio file: its screens follow from the mapping ([architecture §5.1](rebuild/architecture.md#51-what-studio-knows-about-a-lamp)).
 
 Anything else is a **shared change** (a block, writer, converter, `Model` field, rule condition or runtime behaviour), and the [architecture](rebuild/architecture.md#2-layers) says where each lives.
 Make it generic and name it for what it does, never for a model. No SKU appears in `protocol/`, `runtime/`,
