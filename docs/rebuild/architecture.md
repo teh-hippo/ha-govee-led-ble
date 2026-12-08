@@ -363,6 +363,10 @@ uses HA's versioned `Store` migration.
 
 ### 6.1 What Studio knows about a lamp (proposed 2026-12-06, final at lock-in)
 
+Studio reads and direct BLE operations honour the Home Assistant primary-light entity policy: `read` or `control`
+permission grants Studio viewing, and `control` grants that light's physical operations. Shared library, default and
+configuration changes are administrator-only.
+
 Studio knows features, never models (maintainer, 2026-12-06). The SKU reaches the panel only as a label. The panel
 has one screen per feature and one editor driven by the description; no panel table, file, editor or test names a
 model.

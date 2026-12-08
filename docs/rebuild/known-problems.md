@@ -121,7 +121,8 @@ Remove an entry when it is fixed; do not mark it done.
 
 ## Docs and tooling
 
-- **README.md is out of date.** It must be rewritten before merge.
-- **CONTRIBUTING.md's Architecture section and the Govee skills are out of date** (each carries a banner saying so;
-  AGENTS.md points design questions at the design docs). Both are rewritten at lock-in.
+- **The Govee skills are out of date** (each carries a banner saying so). They are rewritten at lock-in.
+- **The test suite does not yet meet the [test rules](../../CONTRIBUTING.md#tests).** Per-model test files and SKU names
+  outside `tests/models/` remain, the fake lamp has a default lamp, and there is no all-models smoke test or structure
+  check. They are rewritten feature by feature, and the structure check's allow-list shrinks to nothing.
 - **There is no scene catalogue refresh tool.**

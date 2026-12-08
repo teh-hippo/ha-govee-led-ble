@@ -19,7 +19,7 @@ Stop without public mutation when a required check or merge fails.
 
 - **Experimental model:** require owner confirmation of complete working support on its `confirmation_issue` thread.
   Update `SupportQuality.SUPPORTED`, the README row and dependent existing tests.
-  Follow [change acceptance](../../../CONTRIBUTING.md#change-design).
+  Follow [change acceptance](../../../CONTRIBUTING.md#review-and-change-design).
   Once owner confirmation is complete, use a closing issue reference in the promotion PR; verify the request closed when the PR merged.
   Do not close before the Supported promotion is merged.
 - **Bug:** confirm the fix is merged into an exact published release containing the fix, and the maintainer or operator verifies it.
