@@ -103,7 +103,6 @@ Remove an entry when it is fixed; do not mark it done.
 - **The white-balance reply's reset gains are unused.** The reply carries the gains a reset restores, then the gains in
   use; only the second is read, and no reset is offered.
 - A profile asking for sound effects off is not refused on a lamp without them: off is what such a lamp does.
-
 - **A protocol ID query is not yet read.** `runtime/identity.py` and `coordinator.py` should refuse a query reply that
   disagrees with the advertisement; this comes with the first model that declares one.
 - **The advertisement's encryption flag (bit 6 of the first byte) is not yet read** in `protocol/blocks/advertisement.ksy`;

@@ -1,7 +1,7 @@
 # Models
 
 What a model is made of, and the evidence each part needs. The [architecture](rebuild/architecture.md) owns the
-design; this page owns the files. Examples: `models/h617a/` (two rules, one per reference check), `models/h618a/` (a labelled
+design; this page owns the files. Examples: `models/h617a/` (one rule), `models/h618a/` (a labelled
 deviation), `models/h6199/` (protocol-ID rules, video and its own writers on protocol 1/1).
 
 ## A model's files
@@ -16,6 +16,7 @@ is edited.
 | `models/<sku>/scenes.json` | Its scene catalogue, or none: `Scenes.catalogue` may name a model it shares one with. |
 | `models/<sku>/studio.json` | What Effect Studio offers it, if anything. |
 | `manifest.json` | Its Bluetooth name matchers. The discovery test prints the exact lines. |
+| `README.md` | Its row in the device table, added by hand when the model ships. |
 
 Anything else is a **shared change**: a block, writer, converter, `Model` field, rule condition or runtime behaviour.
 Make it generic and name it for what it does, never for a model. No SKU appears in `protocol/`, `runtime/`,
@@ -23,20 +24,26 @@ Make it generic and name it for what it does, never for a model. No SKU appears 
 
 ## Reference code that counts
 
+**Reverse engineer first.** Static analysis of the reference is the protocol's truth: its frames, when it reads and
+writes, what it trusts, how it tells lamps apart. It always comes before guessing or testing by trial. The authority
+is a real lamp, then the reference, then our code; a test or a profile flag proves software, not a lamp. Byte-compare
+before calling anything a match; without evidence a claim is `unchecked`, never a match. Improve on the reference only
+deliberately, saying how and why.
+
 Only code the lamp reaches is evidence. Where a check sits in the reference proves nothing: screens call checks kept
 elsewhere, and much code is reached by no lamp, or by none at all. For every check a model cites:
 
-1. **Find the lamp's screen.** Start from the device list: its product type (or, where that is 0, its SKU) picks the
-   entry, and the entry opens one screen. Some older SKUs open a different screen, or take another product type,
-   by firmware, hardware or protocol ID; record those conditions as checks of their own.
-2. **Follow the calls** from that screen, and from the other entry points that act on the lamp (connect and
+1. **Find what the lamp reaches.** Start from how the reference picks the lamp's entry from its product type or SKU,
+   and note every condition that sends a lamp elsewhere (firmware, hardware or protocol ID); each is a check of its own.
+2. **Follow the calls** from that entry, and from the other entry points that act on the lamp (connect and
    background reads, groups and automations, multi-lamp control), down to the check.
 3. **Prove the check decides.** It counts only if a call chain reaches it for this product type, and no earlier check
    answers first. Otherwise it is *unreachable for this product type*; say so, never "older".
 4. **Read the reference's conditions so their types work.** Chained conditional expressions can print with the wrong
    grouping.
 
-The private reference map records each model's route; a note that predates its route trace is unchecked.
+The operator's private guidance says where to start in the reference and how to find an entry; it is never a limit,
+and you extend it with what you learn. It stays outside the repository.
 
 ## Evidence for each part
 
@@ -85,7 +92,7 @@ The private reference map records each model's route; a note that predates its r
 
 ## Layout of `__init__.py`
 
-Every model file has the same sections in the same order, and the same names for the same things:
+Every model file has the same sections in the same order, and the same names for the same things. A fact only one section uses sits just before it:
 
 1. `_PROTOCOL_IDS`, `_SEGMENTS` (sections coloured separately), `_LIGHTS` (lights scenes are fitted to; separate
    even when equal), `_PARTS` (separate lights of one lamp, each its own entity; most lamps have none) and `_KELVIN`.
@@ -94,8 +101,6 @@ Every model file has the same sections in the same order, and the same names for
 4. `_MUSIC`, `_VIDEO`, `_SCENES`, `_EFFECTS` (those the model has; `STANDARD_EFFECTS` where it takes every
    uploaded effect the standard way)
 5. The rule outcomes: the same name with what differs, e.g. `_STATUS_COLOUR_ONLY`, `_TYPE_SELECTORS_EARLY`, `_CAPS_EARLY`.
-A fact only one section uses sits just before it.
-
 6. `MODEL`, whose fields are names from above: `sku`, `protocol_ids`, `caps`, `commands`, `status`, then `music`,
    `effects`, `scenes`, `video`, `rules` and the rest. Effect Studio's categories follow from `effects`.
 
