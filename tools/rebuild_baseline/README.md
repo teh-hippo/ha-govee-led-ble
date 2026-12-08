@@ -24,17 +24,16 @@ Against a file of another format it compares only the byte fields, and it checks
 A SKU with a master revision policy that `identities.py` does not list stops the capture.
 
 Output is deterministic (sorted keys, one line per intent or frame), so a plain diff shows each changed intent.
-After the rebuild, point `capture.py` at the new entry points and run `--check`, or regenerate and review the diff.
+`capture.py` runs only against an unpacked export of `master_commit`; on `rebuild`, `tests/models/test_baseline.py` grades registered models against the committed `baseline.json`.
 
-## A model's goldens from master
+## A model's `studio.json` from master
 
-`studio_facts.py` writes a model's `studio.json`. It imports master's code, so run them against an unpacked master tree with master's virtual environment:
+`studio_facts.py` writes a model's `studio.json`. It imports master's code, so run it in an empty scratch directory `$MASTER` holding an unpacked export of `master_commit`, with a virtual environment `$VENV` built for that tree; `$REBUILD` is this checkout:
 
 ```sh
-git archive master | tar -x -C "$MASTER"                 # an empty scratch directory
+git archive <master_commit> | tar -x -C "$MASTER"
 make -C "$MASTER" protocol
-cd "$MASTER"
-PYTHONPATH=. "$VENV/bin/python" "$REBUILD/tools/rebuild_baseline/studio_facts.py" H617A out.json
+(cd "$MASTER" && PYTHONPATH=. "$VENV/bin/python" "$REBUILD/tools/rebuild_baseline/studio_facts.py" H617A out.json)
 ```
 
 It reproduces H617A's committed file (key order aside).
@@ -52,7 +51,7 @@ It reproduces H617A's committed file (key order aside).
   An identity is a protocol ID, firmware, hardware, the Wi-Fi chip's versions and, where master reads them, the original-controller qualification (`name`, or `versions` with the plaintext marker where the profile needs one; the capture resolves it as the coordinator does) and which of firmware and hardware were entered by hand.
   Each SKU has `unidentified` plus one identity on each side of every boundary in master's own revision logic for it, and identities that move one input at a time; labels name the values.
   A SKU whose revision logic reads nothing has `unidentified` only. H617A, H618A and H6199 keep their earlier labels for the identities they had.
-- `decoding`: AA/EE status literals found in `tests/`, decoded for H617A, H618A, H6199 and their identities by `decode_status_frame_result`.
+- `decoding`: AA/EE status literals found in `tests/`, decoded for H617A, H618A, H6199 and their identities by `decode_status_frame_result`. The grader reads only `full`, never `decoding`.
   Results include `status_is_authorized`, plus `parse_color_mode` for colour or mode replies (the coordinator gates this with `supports_color_mode_readback`) or the Kaitai fields for other domains.
   Short literals are zero-padded to 19 bytes and given an XOR checksum. Frames that no decoded profile would authorise with a known domain are dropped.
 
