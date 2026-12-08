@@ -1,17 +1,15 @@
-# 8.0 rebuild architecture (provisional)
+# Architecture
 
-Status: **provisional**. Nothing here is locked until H617A, H618A and H6199 pass on HA dev.
-Inputs: [compatibility contract](compatibility-contract.md), [issue acceptance cases](issue-acceptance-cases.md),
-[survey](survey.md). Where this document and the contract disagree, the contract wins.
+Paths below are relative to `custom_components/ha_govee_led_ble/` unless they start with `tests/`, `frontend/`, `scripts/` or `tools/`.
 
-## 1. Principles (maintainer)
+## 1. Principles
 
 1. HA does everything it can: Bluetooth stack and proxies, entities, state, restore, readiness, polling, Kelvin maths,
-   storage migration. We use its patterns rather than working around them, and never build our own version of
+   versioned storage. We use its patterns rather than working around them, and never build our own version of
    something HA has. We only teach HA how to talk to Govee devices.
 2. Kaitai is the protocol source of truth: one schema per SKU, built from shared blocks with neutral names.
-3. A model is data. Its mapping file grants capabilities; importing a block grants nothing.
-4. Common code first. Model-specific Python is a last resort, lives inside `models/<sku>/`, and is reviewed as a smell.
+3. A model is data only. Its `Model` declaration grants capabilities; importing a block grants nothing.
+4. Common code owns all behaviour. Model-specific code is not written in shared source, in a model folder or in tests.
 5. State is optimistic but marked unconfirmed until the evidence the mapping declares for that capability confirms it
    (§4). Nothing is ever confirmed by a timer. Pacing the hardware needs (`Pacing` on the model) is a protocol fact.
 6. One word per idea, as §3.1 defines them. Retired words (revision, partition, variant as an identity, pact, goods
@@ -22,14 +20,13 @@ Inputs: [compatibility contract](compatibility-contract.md), [issue acceptance c
    not each model separately, not private internals, and never a patch over a fix that belongs elsewhere. A round of
    review and fixes tightens the code: it states its line changes and aims for no net growth in code or tests.
 9. Agent instructions and skills are short, accurate and current. Stale guidance is a bug.
-10. Release stays the default connection mode for now (2026-12-03); switching the default to hold is a later,
-    separate change. The option is offered on every model.
-11. Users see no change: config entries, unique_ids, effect names, storage and the Studio panel path all carry over
-    (contract).
+10. Release is the default connection mode; hold is an option on every model.
+11. Compatibility with earlier releases is kept as far as is practical, never at the cost of these principles.
+    [Migration](../migration.md) holds what helps users move over.
 
 ## 2. Layers
 
-Imports only point downward; `tests/test_layers.py` enforces it.
+Imports only point downward; `tests/test_layers.py` checks that integration subpackages import only the layers below them.
 
 | Layer | Package | Owns | Must not know |
 |---|---|---|---|
@@ -40,6 +37,14 @@ Imports only point downward; `tests/test_layers.py` enforces it.
 | Protocol | `protocol/`: `blocks/` (shared Kaitai), `writers/`, `generated/` (build output), framing, advertisements | Bytes on the wire | Everything above |
 
 HA requires platform modules at the integration root, so the HA layer stays there rather than in a sub-package.
+
+**Where a shared change lives:**
+
+- **Wire layouts, writers and scales:** `protocol/blocks/*.ksy`, `protocol/writers/`, `protocol/converters.py`; one frame's header, checksum and schema guard in `protocol/frame.py`; multi-frame uploads in `protocol/transport.py`.
+- **Capabilities, rule inputs, reads, registers and parts:** `models/vocab.py`; catalogue loading in `models/catalogue.py`; the checks every model must pass in `tests/models/check.py`.
+- **Connection, identity, state and command execution:** `runtime/link.py`, `identity.py`, `state.py`, `device.py`, `commands.py`, `intents.py`, `status.py`.
+- **Effect compilation:** `effects/`.
+- **Entities, services and translations:** the platform modules and `services.py` at the integration root, plus `strings.json` and `translations/en.json` for each new `Part`, register entity, service or error key.
 
 ## 3. A model on disk
 
