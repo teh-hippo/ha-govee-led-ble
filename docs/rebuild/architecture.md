@@ -14,7 +14,7 @@ Paths below are relative to `custom_components/ha_govee_led_ble/` unless they st
    (§4). Nothing is ever confirmed by a timer. Pacing the hardware needs (`Pacing` on the model) is a protocol fact.
 6. One word per idea, as §3.1 defines them. Retired words (revision, partition, variant as an identity, pact, goods
    type, profile, grammar, and modern/legacy/pending as identity names) do not come back in code, tests, docs or agent
-   instructions. "Legacy" still means old user data we migrate or clean up.
+   instructions.
 7. Files sit where the layers in §2 say, named for what they hold; a model's folder and files are named for its model.
 8. Tests are as concise as the code and test the core components at their boundaries (the fake lamp, HA services):
    not each model separately, not private internals, and never a patch over a fix that belongs elsewhere. A round of
@@ -55,17 +55,14 @@ models/
   h617a/
     h617a.ksy                  # imports ../../protocol/blocks; declares this SKU's divergent bodies and enums
     __init__.py                # product facts + protocol IDs + rules + capability mapping (typed Python, §3.1)
-    scenes.json                # scene catalogue (format unchanged from master's scene_catalogues/<SKU>.json)
+    scenes.json                # scene catalogue
     studio.json                # Effect Studio facts
-    quirks.py                  # optional, rare; a reviewer must justify it
 ```
 
-Master's schemas (`tools/ble/kaitai/`, including `speculative/`) and scene catalogues are not carried in the rebuild:
-each model brings its own over when it migrates, after a critical review of names, fields and cruft. Evidence lives on the model (`experimental`,
-`confirmation_issue`), not in a folder name.
+Evidence lives on the model (`experimental`, `confirmation_issue`), not in a folder name.
 
 - **How a lamp is identified and what it may do** is §3.1.
-- **Model files are typed Python data** (decided 2026-12-03 by spike: smaller, fails at import with file/line, no
+- **Model files are typed Python data** (chosen over YAML by spike: smaller, fails at import with file and line, no
   loader; YAML needed 2.5x the validation code and had silent type traps). Shared vocabulary in `models/vocab.py`;
   `tests/models/check.py` validates every model (Kaitai paths exist, params allowed per axis). Axis parameters are typed
   per axis, not free dicts.
@@ -74,19 +71,16 @@ each model brings its own over when it migrates, after a critical review of name
   schema before sending, and refused if it doesn't parse. The SKU schema both documents the device and guards it,
   with no per-model admission code.
 - **Entity existence uses the model-wide union of capabilities**, never the current rules' outcome, so entities don't flap
-  with identity timing (#373, #569) and legacy cleanup (contract §2.3) can't delete real entities. Rules (§3.1) only
+  with identity timing (#373, #569) and legacy-entity cleanup can't delete real entities. Rules (§3.1) only
   decide what a lamp may do now.
-- **Sources and geometry are first-class mapping facts:** independent light sources (H1771, H60A6 ring, H6053 bars,
-  H6093 optics, H60B0 zones), installed `aa 40` count, configured strings. Geometry changes only from `aa 40` or the user's
+- **Sources and geometry are first-class mapping facts:** independent light sources (the H60A6 ring and panel), installed `aa 40` count, configured strings. Geometry changes only from `aa 40` or the user's
   selection, never from an advertisement (#548, #560).
-- **Write dialects become blocks.** For example, the H6125 and H6181 families get their own Kaitai writers
-  (`wire_dreamcolor`, `wire_whole_rgb`) instead of byte rewrites of an H617A frame.
-- **Capabilities are explicit facts** in the mapping, replacing the 93 grammar traits and about 50 literal grammar comparisons.
-- **One status shape.** `status_core` normalises power, brightness, colour mode, firmware, hardware and segments. The
-  `colormode`/`colour_mode` naming drift gets fixed in the blocks.
+- **Write dialects become blocks.** A lamp that writes a value another way gets its own Kaitai writer, never a byte rewrite of another lamp's frame.
+- **Capabilities are explicit facts** in the mapping.
+- **One status shape.** `status_core` normalises power, brightness, colour mode, firmware, hardware and segments.
 - **Converters** are shared and named (`brightness_percent`, `brightness_register(20, 254)`, `kelvin_linear(min, max)`, …).
   A model picks one by name and can override its parameters. A new converter goes into the shared set, not into a model.
-### 3.1 Identity and rules (proposed 2026-12-04, replaces revision partitions)
+### 3.1 Identity and rules
 
 **Terms.** Use these words everywhere: code, Kaitai, docs and diagnostics.
 
@@ -96,7 +90,7 @@ each model brings its own over when it migrates, after a critical review of name
 | Device | One user's light in Home Assistant: one config entry, one HA device. Users think only in models ("my H617A"); anything about one device is shown on that device, never as a separate edition of the model. |
 | Product type | The vendor's catalogue number for a product (H617A 73, H618A 74, H6199 24). Several SKUs can share one. Docs only: nothing reads it from the lamp. |
 | Protocol ID | Two numbers the lamp reports, written `10/1`: the **protocol type** and the **protocol code**. Their separate meanings are not established, so a list of supported IDs is matched whole; a rule may still test the type or code as a range where the reference does. |
-| Supported protocol IDs | The exact list a model accepts. Older lamps, which broadcast no protocol ID, are always supported (decided 2026-12-04). The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. A model may list **none** explicitly, for lamps that never report one (see sources below); the checker and the unlisted case learn this with the first model that needs it. |
+| Supported protocol IDs | The exact list a model accepts. Older lamps, which broadcast no protocol ID, are always supported. The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. A model may list **none** explicitly, for lamps that never report one (see sources below); the checker and the unlisted case learn this with the first model that needs it. |
 | Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. The third number's meaning is unproven. |
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
 | Wi-Fi hardware / firmware version | The Wi-Fi chip's own versions, reported by models with one (H6199, queries `0x20` and `0x21`). Part of identity where a model reads them: the H6199's video settings depend on them, as in the reference. |
@@ -105,15 +99,15 @@ each model brings its own over when it migrates, after a critical review of name
 | Rule | A model setting that depends on identity, written as data. |
 
 Retired: **revision**, **partition**, **variant**, **pact**, **goods type**, and the group names `modern`, `hw102`,
-`legacy` and `pending`.
+`legacy` and `pending`. "Legacy" still means old user data we clean up.
 
-**Cover a model completely (maintainer, 2026-12-04).** Supporting a model means supporting every protocol ID the
+**Cover a model completely.** Supporting a model means supporting every protocol ID the
 reference lists for it and every feature its lamps have. A feature is on for all of the model's lamps unless a rule
 backed by evidence says otherwise, and a rule limits only on factors that actually matter: if firmware does not
 matter, nothing waits or blocks on firmware. A protocol ID we
 do not list is a miss on our side, not an expected case. If one appears anyway, the device is treated like the
-model's newest listed protocol ID (highest protocol type, then code), keeps working, and is marked experimental
-(decided 2026-12-04). This is a deliberate deviation: the reference hides the controls and asks the user to update,
+model's newest listed protocol ID (highest protocol type, then code), keeps working, and is marked experimental.
+This is a deliberate deviation: the reference hides the controls and asks the user to update,
 quoting the model, product type and protocol ID. Instead, an HA repair asks the user to report it, with a new issue
 pre-filled with the model, protocol ID, firmware and hardware (no YAML override).
 
@@ -121,8 +115,7 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
 
 1. Learn the identity from the sources the model declares. The protocol ID normally comes from advertisements, because
    HA always listens. Every lamp is registered with HA for active scanning, so scanners that can ask for the scan
-   response do; how a user's proxy scans is left to HA and the user (decided 2026-12-04, nothing more advanced for
-   now); a model whose lamp also answers a protocol ID query declares it, and only then is the query a
+   response do; how a user's proxy scans is left to HA and the user (nothing more advanced for now); a model whose lamp also answers a protocol ID query declares it, and only then is the query a
    fallback. Firmware, hardware and extra versions are queried on connection, after any encryption handshake.
 2. Check it. Two different protocol IDs at once, or a query that disagrees with the advertisement, is a conflict:
    refuse and log it. A protocol ID the model does not list is not refused: it is handled as above, and a lamp that
@@ -130,35 +123,32 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
 3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh makes the model's
    connect reads, and if a required one goes unanswered it raises "not ready", so HA retries setup and shows why.
    As in the reference, an unanswered required query is sent again until it is answered; more than ten unanswered
-   in a row end the link (decided 2026-12-06), so setup is retried, or the next poll reconnects. An optional read
+   in a row end the link, so setup is retried, or the next poll reconnects. An optional read
    (the Wi-Fi versions) is asked once per connection and never holds setup. A write whose confirmation reads end
    the link stays requested until a new connection reads it. Identity traffic itself (handshake and identity
-   queries) is always allowed. Identity is not stored across restarts (decided 2026-12-04: wait for HA readiness,
-   never jump the gun).
-4. Identity belongs to the lamp, not the connection (decided 2026-12-04, after hardware showed the cost). A
+   queries) is always allowed. Identity is not stored across restarts (wait for HA readiness, never jump the gun).
+4. Identity belongs to the lamp, not the connection (after hardware showed the cost). A
    disconnect never clears it and commands never wait for it again. Every new connection reads it: a firmware update
    reboots the lamp, which ends the link. If the new identity changes what the rules give, or the lamp reports a
    different protocol ID from the one first seen, the entry reloads, as HA does when a device's capabilities change.
 
-**Identity is complete before any action (decided 2026-12-07, a deliberate return to the reference).** The
+**Identity is complete before any action (a deliberate return to the reference).** The
 reference reads in two places. Adding a lamp reads its versions only (firmware, hardware, then a model's extras such
 as the H6199's Wi-Fi versions) and keeps them with the account. Opening its control page sets the lamp's clock, then
 reads the state in that device's own order (an H6199 reads brightness and gradual before power), using the stored
 versions until the lamp reports them again; the page is ready after the mode reply. At add time a missing firmware or hardware reply
 fails the connection; only the Wi-Fi versions (and the Wi-Fi MAC) may go unanswered. We do the same: firmware and
-hardware, and the protocol ID where a rule names it, are required; HA's "not ready" retry covers a missing reply. The
-earlier decision that identity unlocks each action on its own (2026-12-06) is narrowed to this: rules still choose
-each setting from the identity, but the identity is complete before any action, so no action is ever built while a
+hardware, and where a rule names the protocol ID an advertisement that carries one, are required; HA's "not ready" retry covers a missing reply. Rules choose each setting from the identity, and the identity is complete before any action, so no action is ever built while a
 required value is unknown. A version the lamp has not reported (only an optional one can be missing by then) holds
 no condition, so its feature is not offered until the lamp reports it, and its arrival reloads the entry like any
 identity change. Rules may vary status reads; identity reads and the retained palette stay fixed, since they are used
 before any rule applies.
 
-**A model's reads (decided 2026-12-07).** `StandardStatus` keeps two declarations apart, named for what they are; a
+**A model's reads.** `StandardStatus` keeps two declarations apart, named for what they are; a
 value may be in one, the other or both:
 
 - `connect`: what a new connection reads once, each read required or optional. Which reads, and which are required,
-  come from the reference; the order is ours (decided 2026-12-07, a deliberate deviation): firmware, hardware and a
+  come from the reference; the order is ours (a deliberate deviation): firmware, hardware and a
   model's version extras first, because we keep no stored copy and the versions decide how replies are read; then
   power, brightness, mode and the segment pages, the same for every model, with a model's other extras after them.
   We do not set the clock: we offer no timers, so connecting changes nothing on the lamp. A model on the standard
@@ -168,7 +158,7 @@ value may be in one, the other or both:
   reads after a write (`Model.confirm`) keep values current too. `reread_on` names the events after which the
   connect reads (identity aside) and the settings are made again: today, power changing outside the integration.
 
-Our poll, not the reference's heartbeat (decided 2026-12-07, a deliberate improvement). While connected, the
+Our poll, not the reference's heartbeat (a deliberate improvement). While connected, the
 reference's only recurring read is a heartbeat: a power read every 2 s by default, skipped while a transfer is busy,
 and ignored until the connect reads have finished. It makes the connect reads again when the heartbeat shows off to
 on and after a power-on write is acknowledged; versions are never read again within a connection; brightness and mode
@@ -176,7 +166,7 @@ writes trust their acknowledgement. Because the heartbeat carries only power, th
 the lamp's wired remote (mode, colour, brightness) until the lamp is switched off and on or reconnects. Our poll reads
 state on its clocks, so Home Assistant follows the remote. `polled` describes that poll; there is no heartbeat support.
 
-**Worked out from the identity as it is now (decided 2026-12-07).** Anything that depends on a lamp's identity (its
+**Worked out from the identity as it is now.** Anything that depends on a lamp's identity (its
 Studio categories, the features and effects it offers, the route an effect starts by and what Studio then expects to
 see) is worked out from that lamp's resolved identity, never from the model as declared and never kept from before
 setup read it. The resolved identity is fixed while the entry is loaded because any change to it reloads the entry.
@@ -193,7 +183,7 @@ format) as well as which features it has. A rule is an ordered list of cases, ea
 in a written "otherwise". For example, H618A segment read-back: protocol 3/1 on hardware 3.00.00 or later gets
 four per page (a labelled deviation); otherwise three per page.
 
-**One rule per reference check (decided 2026-12-07).** A rule mirrors exactly one check and names it, because the
+**One rule per reference check.** A rule mirrors exactly one check and names it, because the
 reference sometimes has several different checks for one feature. It gives only the facets that check decides: a whole
 setting, one field of it (`scenes.scene_formats`) or one member of a set (`caps.segment_brightness`). One check may
 decide several facets (the H6199's command language decides its writers, music and status). No two rules give the
@@ -220,8 +210,7 @@ Conditions inside one alternative must all hold. A rule may list alternatives, a
 Versions compare part by part as numbers, the way the reference behaviour compares them, including across chip
 families. One shared helper (`models/versions.py`) parses versions; no model does its own number handling.
 
-This replaces master's 31 revision-policy modules, the `-legacy`/`-pact3` grammar suffixes,
-`PACT_WIRE_ROUTE_MODELS` and most of `protocol_transforms.py`. Pacing is the one setting no rule varies: identity
+Pacing is the one setting no rule varies: identity
 is read with it, before any rule can apply.
 
 **No catch-alls.** A rule's "otherwise" is a written outcome for one setting, never a fallback for unknown lamps:
@@ -229,7 +218,7 @@ a lamp with an unlisted protocol ID is resolved as the model's newest listed one
 
 **Deliberate deviations are labelled.** Where a real lamp contradicts the reference behaviour, the rule says so and
 points to the evidence. Example: an H618A on protocol 3/1 with hardware 3.08.01 and firmware 1.00.11 gives complete
-read-back although its firmware number is below the threshold (kept as master had it: hardware 3.00.00 or later). Copying a reference quirk is also a recorded decision,
+read-back although its firmware number is below the threshold (the rule follows hardware 3.00.00 or later). Copying a reference quirk is also a recorded decision,
 not an accident.
 
 **Names say what a thing is**: "scene format 1", "segment read-back", never "modern" or "legacy".
@@ -245,17 +234,10 @@ shared code.
 |---|---|---|
 | H617A | 10/1 | Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.03. |
 | H618A | 2/1, 3/1 (spoken the same way) | Segment read-back: the two cases above. Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. |
-| H6199 | 1/1, 2/1, 3/1, 4/1 | Writers: 1/1 uses its own brightness, colour, music and DIY upload writers. Several features each mirror their own reference check (uploaded scenes, sound effects, AI effects), using protocol ID, hardware ranges and firmware. |
-| Original controllers (H6138, H6139, H6159, H6181, H6182) | none, beside their listed IDs | Bluetooth name prefix, exact firmware and hardware, sometimes the handshake's plaintext marker. |
+| H6199 | 1/1, 2/1, 3/1, 4/1 | Writers: 1/1 uses its own brightness, colour, music and DIY upload writers. Several features each mirror their own reference check (uploaded scenes, sound effects and others), using protocol ID, hardware ranges and firmware. |
+| A model identified by its Bluetooth name | none, beside its listed IDs | Bluetooth name prefix, exact firmware and hardware, sometimes the handshake's plaintext marker. |
 
 **Product type** stays a documentation hint about which SKUs may behave alike. It is never a rule input.
-
-**Still to apply.**
-
-| Where | Becomes |
-|---|---|
-| `runtime/identity.py`, `coordinator.py` | A protocol ID query, refused when it disagrees with the advertisement: with the first model that declares one |
-| `protocol/blocks/advertisement.ksy` | The encryption flag (bit 6 of the first byte): with the first model whose rules use it |
 
 ## 4. Runtime: what replaces the coordinator
 

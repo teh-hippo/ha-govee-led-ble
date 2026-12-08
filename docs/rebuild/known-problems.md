@@ -104,6 +104,11 @@ Remove an entry when it is fixed; do not mark it done.
   use; only the second is read, and no reset is offered.
 - A profile asking for sound effects off is not refused on a lamp without them: off is what such a lamp does.
 
+- **A protocol ID query is not yet read.** `runtime/identity.py` and `coordinator.py` should refuse a query reply that
+  disagrees with the advertisement; this comes with the first model that declares one.
+- **The advertisement's encryption flag (bit 6 of the first byte) is not yet read** in `protocol/blocks/advertisement.ksy`;
+  this comes with the first model whose rules use it.
+
 ## Research
 
 - **Some models are told which protocol the controlling side supports after a firmware update**, so their protocol
