@@ -58,6 +58,24 @@ resolved as either a new-code mistake or a deliberate fix of an old bug. At the 
 checks each model against the evidence. After that the baseline is deleted and the owner evidence replays stay as the
 permanent guard. See [tools/rebuild_baseline](../tools/rebuild_baseline/README.md).
 
+## What an upgrade touches
+
+Compatibility is kept as far as is practical and never at the cost of the rebuild's goals. These are where an
+existing install can change; each is helped individually when it matters:
+
+1. **Entity unique IDs:** the switch-suffix swaps, number IDs derived from translation keys, the
+   configured-strings select and the lower-case colonless address. Drift creates `_2` entities and breaks automations.
+2. **Effect names:** the `effect_list` labels, scene and music aliases and reserved names that automations call.
+3. **Storage versions:** the effect stores across versions, the migration backup, UUID and entry-ID keying. A newer
+   version blocks rollback.
+4. **DreamView claims:** members the earlier release disabled stay disabled; nothing touches private HA stores.
+5. **Config-entry semantics:** the entry version, the earlier option precedence, model inference from the title,
+   H6102's identity keys and the advertised-model auto-migration that rewrites registries.
+6. **Restore state:** brightness, colour and segments must restore on the first boot after upgrade.
+7. **Panel path:** `ha-govee-led-ble/editor/<entry_id>` for bookmarks and the device page link.
+
+The tests that guard an upgrade are in `tests/contract/`; which of them stay is decided with the test rewrite.
+
 ## Snapshots kept in git history
 
 Three documents described master as it stood on 2026-12-03 and were retired once their live content moved on. Read
