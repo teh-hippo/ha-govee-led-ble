@@ -12,54 +12,11 @@ Connect over Bluetooth or ESPHome Bluetooth proxies, and create custom effects w
 
 | Model | Status |
 | --- | --- |
-| **H1A42** | ✅ Supported |
-| **H1A43** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/835) |
-| **H1771** | ✅ Supported |
-| **H600A** | ✅ Supported |
-| **H601C** | ✅ Supported |
-| **H6020** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/839) |
-| **H6022** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/622) |
-| **H6046** | ✅ Supported |
-| **H6053** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/662) |
-| **H605C** | ✅ Supported |
-| **H6072** | ✅ Supported |
-| **H607C** | ✅ Supported |
-| **H6076** | ✅ Supported |
-| **H6093** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/623) |
-| **H6097** | ✅ Supported |
-| **H6099** | ✅ Supported |
-| **H60A1** | ✅ Supported |
 | **H60A6** | ✅ Supported |
-| **H60B0** | ✅ Supported |
-| **H60B2** | ✅ Supported |
-| **H6102** | ✅ Supported |
-| **H6117** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/537) |
-| **H612A** | ✅ Supported |
-| **H6125** | ✅ Supported |
-| **H6127** | ✅ Supported |
-| **H6138** | ✅ Supported |
-| **H6139** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/705) |
-| **H6159** | ✅ Supported |
-| **H6179** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/448) |
 | **H617A** | ✅ Supported |
-| **H617C** | ✅ Supported |
 | **H617E** | ✅ Supported |
-| **H617F** | ✅ Supported |
 | **H618A** | ✅ Supported |
-| **H6181** | ✅ Supported |
-| **H6182** | ✅ Supported |
-| **H619A** | ✅ Supported |
 | **H6199** | ✅ Supported |
-| **H61E5** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/731) |
-| **H61F5** | ✅ Supported |
-| **H1AB2** | ✅ Supported |
-| **H66A0** | ✅ Supported |
-| **H8604** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/688) |
-| **H7020** | ✅ Supported |
-| **H7025** | ✅ Supported |
-| **H7029** | ✅ Supported |
-| **H705A** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/596) |
-| **H70C2** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/795) |
 
 To request another model or suggest a device-specific fix, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -71,25 +28,11 @@ Studio follows Home Assistant permissions for each light.
 Read permission allows viewing; control permission also allows Apply and Live preview.
 Shared library and default changes remain administrator-only.
 
-Starting a new effect requires a recoverable static appearance.
-Effect off restores that appearance, including area and segment colours, even after switching effects.
-Some devices can recover retained static colours and levels while an effect is active, including after a restart.
-If recovery is unavailable, establish a complete static appearance through the integration first.
-Completed static writes can establish that appearance on write-only devices, but Live preview may require independent readback.
-Disabling Live or closing the editor restores the appearance owned by the preview; explicit Apply or newer lighting controls take precedence.
-Restoring a previously off light may briefly illuminate it before turning it off again.
+Live preview runs only while the light is on. The first Live write takes a snapshot of the lamp, and Cancel or turning Live off puts the lamp back as it was; neither changes the light's power.
+Effect off puts back the static appearance. Explicit Apply or newer lighting controls take precedence over a restore.
 
-On H6093, **Initialise projector lighting** replaces the current appearance to establish a recovery baseline.
-It turns the projector on at full brightness, sets both aurora patterns blue and sets the stars to 50% with flicker and movement off.
-Aurora movement controls physical motion separately from pattern speed.
-Local sound playback pauses or resumes the selected sound; Local sound mode controls device-wide sound enablement.
-
-On H60A6, the ring has no independent brightness control in the effective profile.
-On H6053 Pact 1/1 with firmware 1.00.11 and hardware 3.05.01, the left and right bar entities also reject independent brightness requests before any BLE write.
-Shared or master brightness remains available from the primary light on both models; the H60A6 panel uses that shared master level rather than a separate ring level.
-Home Assistant still shows a brightness slider on colour-only source lights because every colour light mode includes one.
-Unsupported source-brightness requests report an explicit error instead of pretending to dim that source.
-The H6053 statement describes current integration behaviour for the evidenced revision, not an established hardware limitation for other or unverified H6053 revisions.
+On H60A6, the ring supports colour and colour temperature on its segments, while brightness is the whole lamp's.
+Home Assistant still shows a brightness slider on colour-only part lights because every colour mode includes one; an unsupported part-brightness request raises an explicit error instead of pretending to dim that part.
 
 Choose **Canvas** to paint native logical segments and save complete colour compositions for recall.
 New canvases and **Clear all** set every segment Off (black), so you can paint only the segments you want lit and save the complete layout.
