@@ -103,12 +103,6 @@ Migration from master is deferred and no model carries any of it: see [migration
 - **The advertisement's encryption flag (bit 6 of the first byte) is not yet read** in `protocol/blocks/advertisement.ksy`;
   this comes with the first model whose rules use it.
 
-## Skills
-
-- **The add, audit and fix skills must define what supporting a model means:** every protocol ID the reference lists,
-  every identity-dependent rule (firmware, hardware, chip, protocol ID) and the evidence for each. An unlisted
-  protocol ID in the field is a miss to fix, not a normal case.
-
 ## Docs and tooling
 
 - **The test suite does not yet meet the [test rules](../../CONTRIBUTING.md#tests).** Per-model test files and SKU names
