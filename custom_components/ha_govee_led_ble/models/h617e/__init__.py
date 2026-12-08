@@ -95,7 +95,7 @@ _MUSIC = Music(
     )
 )
 
-_SCENES = Scenes("h617e", frozenset({0, 1}), SceneGeometry(physical_ic_count=_LIGHTS), compatible="h617a")
+_SCENES = Scenes("h617e", frozenset({0, 1}), SceneGeometry(physical_ic_count=_LIGHTS))
 
 
 MODEL = Model(

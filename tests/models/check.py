@@ -212,8 +212,7 @@ def _settings(model: Model) -> list[str]:
     for outcome in resolved:
         errors += [error for error in parts(outcome) if error not in errors]
 
-    named = {(m.scenes.catalogue, m.scenes.compatible) for m in resolved if m.scenes is not None}
-    for catalogue in {name for pair in named for name in pair if name is not None}:
+    for catalogue in {m.scenes.catalogue for m in resolved if m.scenes is not None}:
         try:
             scenes(catalogue)
         except (OSError, ValueError, KeyError) as error:

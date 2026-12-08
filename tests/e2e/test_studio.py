@@ -252,7 +252,7 @@ def _on_event_loop() -> bool:
 
 
 async def test_no_model_file_is_read_on_the_event_loop(hass, setup_entry, hass_ws_client, monkeypatch) -> None:
-    for loader in (catalogue.raw_catalogue, catalogue.scenes, catalogue.catalogue, catalogue.studio):
+    for loader in (catalogue.raw_catalogue, catalogue.scenes, catalogue.studio):
         loader.cache_clear()
     on_loop: list[str] = []
     read_text = Path.read_text

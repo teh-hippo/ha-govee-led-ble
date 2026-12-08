@@ -29,7 +29,7 @@ from .const import (
 from .coordinator import GoveeCoordinator
 from .defaults import async_setup_defaults
 from .effect_names import every_category
-from .models.catalogue import catalogue, studio
+from .models.catalogue import scenes, studio
 from .models.registry import MODELS, model_from_ble_name, resolve_model
 from .models.vocab import CameraControl, Model, Switch, any_identity, outcomes
 from .protocol.frame import schema_root
@@ -140,7 +140,7 @@ def _load_model_files() -> None:
         studio(model.folder)
         for outcome in outcomes(model):
             if outcome.scenes is not None:
-                catalogue(outcome.scenes.catalogue, outcome.scenes.compatible)
+                scenes(outcome.scenes.catalogue)
 
 
 def _link_studio(hass: HomeAssistant, entry: ConfigEntry) -> None:

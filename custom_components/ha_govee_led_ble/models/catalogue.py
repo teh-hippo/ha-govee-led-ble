@@ -3,7 +3,6 @@
 import base64
 import json
 from collections import Counter
-from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import IntEnum
 from functools import cache
@@ -110,42 +109,6 @@ def scenes(catalogue: str) -> dict[str, Scene]:
             native_speeds=() if speed is None else tuple(tuple(row) for row in speed.get("layer_speeds", ())),
         )
     return out
-
-
-@dataclass(frozen=True)
-class Catalogue:
-    """The scenes a lamp runs by name: its own catalogue's, then those it accepts from another model's."""
-
-    scenes: Mapping[str, Scene]
-    aliases: Mapping[str, str]  # another catalogue's name for one of these scenes, to that scene's name
-    former: Mapping[str, tuple[str, ...]]  # each scene's names and labels in the other catalogue, where they differ
-
-    def find(self, key: str) -> tuple[str, Scene] | None:
-        """A scene by its own name or the other catalogue's."""
-        key = self.aliases.get(key, key)
-        scene = self.scenes.get(key)
-        return None if scene is None else (key, scene)
-
-
-@cache
-def catalogue(own: str, compatible: str | None = None) -> Catalogue:
-    """A model's own scenes, accepting the compatible catalogue's names too: a scene of the same name is the same
-    scene; another is the own scene with its body (or, when no body matches, its type and code) when exactly one
-    matches; any other runs as the compatible catalogue has it."""
-    mine = scenes(own)
-    merged, aliases = dict(mine), {}
-    former: dict[str, tuple[str, ...]] = {}
-    for key, old in scenes(compatible).items() if compatible is not None else ():
-        if key in mine:
-            continue
-        same = [k for k, s in mine.items() if old.param and (s.scene_type, s.param) == (old.scene_type, old.param)]
-        same = same or [k for k, s in mine.items() if (s.scene_type, s.code) == (old.scene_type, old.code)]
-        if len(same) == 1:
-            aliases[key] = same[0]
-            former[same[0]] = (*former.get(same[0], ()), key, old.label)
-        else:
-            merged[key] = old
-    return Catalogue(merged, aliases, former)
 
 
 @cache

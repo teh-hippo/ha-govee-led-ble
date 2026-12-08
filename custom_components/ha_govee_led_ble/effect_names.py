@@ -116,12 +116,6 @@ def saved_effects(items: Sequence[Any], visible: frozenset[str] | None) -> tuple
     )
 
 
-def _spellings(names: Iterable[str], tag: str) -> tuple[str, ...]:
-    """Each name another catalogue gave a scene, in every form an effect name took: bare, prefixed or tagged."""
-    forms = ("{}", f"{tag}: {{}}", f"{{}} [{tag}]", f"{tag}: {{}} [Built-in]", f"{{}} [{tag}, Built-in]")
-    return tuple(form.format(name) for name in names for form in forms)
-
-
 def entries(
     model: Model, native: frozenset[str], *, prefix: bool, saved: Iterable[tuple[str, str, str]] = ()
 ) -> tuple[Entry, ...]:
@@ -129,10 +123,9 @@ def entries(
     effects."""
     candidates: list[tuple[Source, str, str, str, tuple[str, ...]]] = []
     if "scenes" in native and model.scenes is not None and Cap.SCENE in model.caps:
-        named = model.scenes.by_name
         candidates += [
-            ("scene", "scenes", scene.label, key, (key, *_spellings(named.former.get(key, ()), _LABELS["scenes"])))
-            for key, scene in named.scenes.items()
+            ("scene", "scenes", scene.label, key, (key,))
+            for key, scene in model.scenes.by_name.items()
             if model.scenes.accepts(scene)
         ]
     if "video" in native and model.video is not None and Cap.VIDEO in model.caps:

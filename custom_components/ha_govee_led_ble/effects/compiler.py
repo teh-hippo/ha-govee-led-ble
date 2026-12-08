@@ -311,7 +311,7 @@ def _builtin_scene(model: Model, content: Mapping[str, Any]) -> intents.Scene:
     template = content.get("template")
     if model.scenes is None or not isinstance(template, Mapping):
         raise EffectError("a saved scene names its catalogue entry")
-    found = _saved_scene(model.scenes.by_name.scenes, template)
+    found = _saved_scene(model.scenes.by_name, template)
     if found is None or not model.scenes.accepts(found[1]):
         raise EffectError("the saved scene is not in this lamp's catalogue")
     speed = content.get("speed_index")
@@ -358,7 +358,7 @@ def _native(
             raise EffectError("native scenes do not take a DIY destination")
         if not isinstance(template, Mapping) or model.scenes is None:
             raise EffectError("native scene identity belongs to another catalogue")
-        saved = _saved_scene(model.scenes.by_name.scenes, template)
+        saved = _saved_scene(model.scenes.by_name, template)
         found = None if saved is None else saved[1]
         if found is None or found.native_family != content["family"] or not model.scenes.accepts(found):
             raise EffectError("native scene identity is not in the catalogue")

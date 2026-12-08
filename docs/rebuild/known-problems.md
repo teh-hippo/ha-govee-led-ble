@@ -3,6 +3,13 @@
 Areas we know are wrong or unclear, kept so nothing is forgotten. Each entry says where it is and why it is wrong.
 Remove an entry when it is fixed; do not mark it done.
 
+## Migration from master (deferred; no model carries any of it)
+
+- **Effect names:** master's scene aliases (`Scene: X`, `X [Scene]`, `Built-in` forms), legacy music slugs and the
+  reserved names; automations call these (contract §2, effect label algorithm).
+- **Scene names from other catalogues:** H617E users know some scenes by H617A's names.
+- **Saved Studio items** made for another model, and stored effect names that collide with built-ins.
+
 ## Studio (reworked once the first three models are in and the model structure is settled)
 
 - **Effect rules exist twice:** `effects/content.py` and `frontend/src/validation.ts`. The integration must own them alone.

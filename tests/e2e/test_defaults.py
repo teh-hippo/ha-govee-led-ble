@@ -11,7 +11,7 @@ from tests.e2e.test_light import ENTITY, writes
 from tests.fake_lamp import SEGMENTS
 from tests.studio_client import cancel, live, ws
 
-SCENES = next(outcome.scenes for outcome in reversed(outcomes(MODEL)) if outcome.scenes).by_name.scenes
+SCENES = next(outcome.scenes for outcome in reversed(outcomes(MODEL)) if outcome.scenes).by_name
 FOREST, AURORA = SCENES["forest"], SCENES["aurora"]
 SAVED_SPEED = 2
 SAVED_SENSITIVITY = 40

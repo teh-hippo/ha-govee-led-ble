@@ -164,7 +164,7 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
     model = replace(NATIVE, scenes=Scenes(NATIVE.folder, frozenset({0})), caps=NATIVE.caps | {Cap.SCENE})
     assert model.scenes is not None
     for i, transfer in ((1, 0xA3), (2, 0xA4)):
-        scene = model.scenes.by_name.scenes[f"native {i}"]
+        scene = model.scenes.by_name[f"native {i}"]
         assert scene.scene_type is SceneType.NATIVE and scene.native_family == i
         sent = frames(model, Scene(f"native {i}"))
         assert sent[0][0] == transfer
@@ -185,7 +185,6 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
             [(_end, envelope)] = uploads(frames(model, compiler.compile_content(model, content).intent))
             tree = parse(schema_root(model.schema).UploadBody, envelope)
             assert tree.body.payload.layers[0].body.speed == 65
-    catalogue.catalogue.cache_clear()
     catalogue.scenes.cache_clear()
     catalogue.raw_catalogue.cache_clear()
 

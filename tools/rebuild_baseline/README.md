@@ -28,19 +28,16 @@ After the rebuild, point `capture.py` at the new entry points and run `--check`,
 
 ## A model's goldens from master
 
-`studio_facts.py` writes a model's `studio.json`; `effect_names.py` writes its `tests/contract/fixtures/<sku>_effects.json`.
-Both import master's code, so run them against an unpacked master tree with master's virtual environment:
+`studio_facts.py` writes a model's `studio.json`. It imports master's code, so run them against an unpacked master tree with master's virtual environment:
 
 ```sh
 git archive master | tar -x -C "$MASTER"                 # an empty scratch directory
 make -C "$MASTER" protocol
 cd "$MASTER"
 PYTHONPATH=. "$VENV/bin/python" "$REBUILD/tools/rebuild_baseline/studio_facts.py" H617A out.json
-PYTHONPATH=. "$VENV/bin/python" "$REBUILD/tools/rebuild_baseline/effect_names.py" H617A \
-  fw1.06.10-hw1.00.05=,,1.06.10,1.00.05 > effects.json  # LABEL=protocol_type,protocol_code,firmware,hardware[,wifi_firmware,wifi_hardware]
 ```
 
-Both reproduce the content of H617A's committed files (key order aside).
+It reproduces H617A's committed file (key order aside).
 
 ## Contents
 

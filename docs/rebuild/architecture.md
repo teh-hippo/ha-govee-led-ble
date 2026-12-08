@@ -409,11 +409,8 @@ lets an upload travel only in a transfer one of the model's routes declares; A3 
 on every lamp. A route needing another framing (a frame that is not 20 bytes) is added with the first model that
 needs it, never ahead of it.
 
-**A lamp's scenes are its own catalogue's (decided 2026-12-06).** Where users know a lamp's scenes by another
-model's names, `Scenes.compatible` names that catalogue: a name both have is the lamp's own scene; another name
-reaches the lamp's own scene with the same body (or, when no body matches, the same type and code) when exactly one
-matches, and is accepted but not listed, in every spelling its effect name had (bare, `Scene: …`, `… [Scene]` and
-their `Built-in` forms); any other runs as the compatible catalogue has it, and is listed.
+**A lamp's scenes are its own catalogue's (decided 2026-12-06).** Names from other catalogues are migration, deferred
+(known problems).
 
 **Effects describe their own parameters.** Each effect declares its parameters as data: name, control (slider, choice,
 palette, colour, toggle, segments), range or choices, default, and which layers or zones it applies to. One editor
@@ -443,7 +440,7 @@ compiler accepts, and every template compiles for every identity that offers it.
 | Model consistency | One generic test over every `models/<sku>/`: the schema compiles, every capability maps to a writer/field, converters exist, catalogue codes are valid, Kelvin range declared | `tests/models/test_models.py` |
 | End to end | A fake device driven through HA services → frames out → replies in → entity state | `tests/e2e/`, a handful |
 | Unique behaviour | Only for `quirks.py` code | beside the quirk |
-| Contract | Golden config entries, registry rows, storage files, restore-state from master load unchanged; per-SKU `effect_list` + aliases and per-SKU unique_id snapshots (incl. switch-suffix swap, translation-key number ids) | `tests/contract/` |
+| Contract | Golden config entries, registry rows, storage files, restore-state from master load unchanged; per-SKU unique_id snapshots (incl. switch-suffix swap, translation-key number ids) | `tests/contract/` |
 | Issue replays | Captured evidence frames for hardware we don't own (57 cases) replayed through `tests/e2e` | `tests/e2e/replays/` |
 | Byte baseline | Temporary: per-identity × intent bytes vs `tools/rebuild_baseline/baseline.json`. Fate at the audit gate: §9 | `tools/rebuild_baseline/` |
 

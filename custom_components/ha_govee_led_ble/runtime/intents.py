@@ -332,8 +332,8 @@ def effect_kind(intent: Intent) -> EffectKind | None:
 def leaves(m: Model, intent: Intent) -> tuple[str, int] | None:
     """The colour mode and code a request leaves the lamp reporting, where it starts an effect."""
     match intent:
-        case Scene(key) if m.scenes is not None and (found := m.scenes.by_name.find(key)) is not None:
-            return "scene", m.scenes.selector(found[1])
+        case Scene(key) if m.scenes is not None and (scene := m.scenes.by_name.get(key)) is not None:
+            return "scene", m.scenes.selector(scene)
         case MusicIntent(slug) if m.music is not None:
             code = next((mode.code for mode in m.music.modes if mode.slug == slug), None)
             return None if code is None else ("music", code)
@@ -356,7 +356,7 @@ def resumed(
     match mode:
         case ("scene", int(code)) if m.scenes is not None and Cap.SCENE in m.caps:
             axis = m.scenes
-            found = axis.by_name.scenes.items()
+            found = axis.by_name.items()
             keys = [key for key, each in found if axis.accepts(each) and axis.selector(each) == code]
             key = scene if scene in keys else keys[0] if len(keys) == 1 else None
             return None if key is None else Scene(key)
@@ -700,10 +700,9 @@ def _kelvin(m: Model, segments: tuple[int, ...], kelvin: int) -> bytes:
 
 def _scene(m: Model, key: str, speed_option: int | None = None, body: bytes | None = None) -> list[bytes]:
     assert m.scenes is not None
-    found = m.scenes.by_name.find(key)
-    if found is None:
+    scene = m.scenes.by_name.get(key)
+    if scene is None:
         raise ValueError(f"{m.sku} has no scene {key!r}")
-    scene = found[1]
     if not m.scenes.accepts(scene):
         raise ValueError(f"{m.sku} scene {key!r} needs a scene format this lamp lacks")
     upload: list[bytes] = []

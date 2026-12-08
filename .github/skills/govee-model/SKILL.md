@@ -55,9 +55,8 @@ the closest existing model.
    stay outside the repository; never copy, quote or link them.
 2. **Master is evidence, not a spec.** Read its code with `git show master:<path>` (`git grep -il <SKU> master`
    finds it). Nothing comes over unreviewed: names, fields and cruft are judged against the reference.
-3. **Goldens from master:** `studio.json` and `tests/contract/fixtures/<sku>_effects.json` come from
-   `tools/rebuild_baseline/` ([its README](../../../tools/rebuild_baseline/README.md), "A model's goldens from master").
-   The effect-name fixture lists one identity per distinct rule outcome.
+3. **No migration parts.** Nothing that keeps master's names or data working (other catalogues' scene names,
+   effect-name aliases, recorded name lists) goes in a model; that is later work (known problems).
 4. **Shared changes first, in their own commits.** When the model needs a block, writer, `Model` field or runtime
    behaviour that does not exist, add it generically before the model commit, with its own test, so it can land on
    `rebuild` alone. Never shape shared code around one model, and never edit another model to fit.

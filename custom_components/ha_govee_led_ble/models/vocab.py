@@ -11,7 +11,7 @@ from ..protocol.converters import KelvinTable, Rgb, brightness_percent, segment_
 from ..protocol.transport import Transfer
 from ..protocol.writers import parts, standard_commands
 from ..protocol.writers.effect_bodies import SceneGeometry
-from .catalogue import Catalogue, Scene, SceneType, catalogue
+from .catalogue import Scene, SceneType, scenes
 from .versions import Version, parse
 
 
@@ -361,12 +361,10 @@ class Scenes:
     uploads: bool = True  # it takes scene uploads, which every other scene needs
     # Lamps that run uploaded scenes of a type through one selector, whichever scene it is.
     type_selectors: Mapping[SceneType, int] = field(default_factory=dict)
-    # Another model's catalogue whose scene names the lamp also accepts, where users know its scenes by them.
-    compatible: str | None = None
 
     @property
-    def by_name(self) -> Catalogue:
-        return catalogue(self.catalogue, self.compatible)
+    def by_name(self) -> Mapping[str, Scene]:
+        return scenes(self.catalogue)
 
     def selector(self, scene: Scene) -> int:
         return self.type_selectors.get(scene.scene_type, scene.code)

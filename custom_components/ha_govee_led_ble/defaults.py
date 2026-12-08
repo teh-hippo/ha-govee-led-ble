@@ -49,8 +49,7 @@ class Defaults:
         """The lamp's saved default for the named effect a request runs, as a request; None: the catalogue's. One
         that no longer compiles is refused rather than passed over, so the lamp never runs what the user replaced."""
         match intent:
-            case Scene(key) if model.scenes is not None and (found := model.scenes.by_name.find(key)) is not None:
-                scene = found[1]
+            case Scene(key) if model.scenes is not None and (scene := model.scenes.by_name.get(key)) is not None:
                 record = None if scene.template is None else self.scene(entry_id, *scene.template)
                 if record is None:
                     return None
