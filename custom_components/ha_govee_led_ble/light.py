@@ -24,6 +24,7 @@ from . import GoveeConfigEntry
 from .const import DOMAIN, EFFECT_OFF
 from .coordinator import GoveeCoordinator
 from .effect_names import Entry, resolve, supported_categories
+from .effects.compiler import content_route
 from .effects.content import EffectError
 from .entity import GoveeEntity
 from .models.vocab import Cap, Part
@@ -189,11 +190,14 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if not self.effect_list:
             return None
         mode = self._mode
-        if mode is None or mode[0] == "static":
+        if mode is None:
+            return EFFECT_OFF
+        if (item_id := self._active_saved(mode)) is not None:  # a saved effect wins over a scene sharing its code
+            listed = self.coordinator.effect_entries()
+            return next((e.display_label for e in listed if e.source == "saved" and e.value == item_id), EFFECT_OFF)
+        if mode[0] == "static":
             return EFFECT_OFF
         listed = self.coordinator.effect_entries()
-        if (item_id := self._active_saved(mode)) is not None:  # a saved effect wins over a scene sharing its code
-            return next((e.display_label for e in listed if e.source == "saved" and e.value == item_id), EFFECT_OFF)
         state = self.coordinator.device.state
         running = intents.resumed(self.coordinator.resolved, mode, state.scene, state.reported)
         name = running.key if isinstance(running, intents.Scene) else getattr(running, "mode", None)
@@ -282,7 +286,11 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         await self._submit(power, level, colour, *effect)
         if chosen is not None and chosen.source == "saved":  # through Studio's Apply, as apply_custom_effect
             await self.async_apply_custom_effect(effect_id=chosen.value)
-        elif chosen is not None and (studio := get_studio(self.hass)) is not None and self.coordinator.config_entry:
+        elif (
+            (colour is not None or ATTR_EFFECT in kwargs)
+            and (studio := get_studio(self.hass)) is not None
+            and self.coordinator.config_entry
+        ):
             await studio.forget_applied(self.coordinator.config_entry.entry_id)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
@@ -383,6 +391,12 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if (item := studio.saved_item(entry, effect, effect_id)) is None:
             raise invalid
         code = diy_destination if diy_destination is not None else diy_code
+        route = content_route(entry.runtime_data.resolved, item.content)
+        destination = None if route is None else route.destination_range
+        if destination is not None and (
+            overwrite_confirmed is not True or code is None or not destination[0] <= code <= destination[1]
+        ):
+            raise invalid
         try:
             record = await studio.apply(entry, item.content, source(item, "saved_effect"), diy_code=code)
         except (EffectError, ValueError) as err:

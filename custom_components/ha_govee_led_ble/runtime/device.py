@@ -29,8 +29,8 @@ class Device:
         self.on_change: Callable[[], None] = lambda: None  # observed state or identity changed
         self.on_lost: Callable[[], None] = lambda: None  # the lamp or the path to it ended the link
 
-    async def submit(self, intent: Intent, owner: object = None) -> bool:
-        return await self.commands.submit(intent, owner)
+    async def submit(self, intent: Intent, owner: object = None, *, when: Callable[[], bool] | None = None) -> bool:
+        return await self.commands.submit(intent, owner, when=when)
 
     def check(self, intent: Intent) -> None:
         self.commands.check(intent)

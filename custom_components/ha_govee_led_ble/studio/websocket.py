@@ -1,6 +1,9 @@
 """Effect Studio WebSocket commands, with the payloads the bundled panel reads."""
 
+import asyncio
+import copy
 from collections.abc import Callable, Coroutine
+from functools import cache, partial
 from typing import Any
 
 import probatio as vol
@@ -15,29 +18,23 @@ from homeassistant.loader import async_get_integration
 
 from ..const import DOMAIN, address_id
 from ..defaults import Defaults, catalogue_template, get_defaults
-from ..effects.compiler import COMPILER_VERSION, facts
+from ..effects import scenes as scene_content
+from ..effects.compiler import compile_content, content_route
 from ..effects.content import (
-    EFFECT_SCHEMA_VERSION,
-    MAX_DEPLOYMENT_RECORDS,
-    MAX_EDITOR_DEVICES,
-    MAX_EFFECT_DOCUMENT_BYTES,
     MAX_EFFECT_NAME_LENGTH,
-    MAX_LIBRARY_ITEMS,
     MAX_SAFE_INTEGER,
-    MAX_SCENE_CATALOGUE_ENTRIES,
     EffectError,
     Item,
     check_document,
     check_timestamp,
 )
-from ..models.catalogue import SceneType, raw_catalogue, scenes, studio
-from ..models.registry import MODELS
+from ..models.catalogue import Scene, SceneType, raw_catalogue, scenes
+from ..models.vocab import Cap
+from ..runtime import intents
 from ..storage import StorageError
-from . import SavedNameError, SessionError, Studio, get_studio, loaded_entry, public_record, source
-from .contracts import EDITOR_API_VERSION, LEGACY_CATALOGUE_SKU
+from . import UNCONFIRMED, SavedNameError, SessionError, Studio, get_studio, loaded_entry, public_record, source
 from .store import ConflictError, LimitError, NotFoundError
 
-CATALOGUE_SCHEMA_VERSION = 12
 PREFIX = f"{DOMAIN}/editor"
 _PARAMETER_KINDS = {
     SceneType.PLAIN: "none",
@@ -83,12 +80,9 @@ LABELS = vol.All([_strict_int(1, 0xFF)], vol.Length(max=1024))
 CONSENT = vol.Schema(
     {
         vol.Required("config_entry_id"): IDENTIFIER,
-        vol.Required("model"): IDENTIFIER,
         vol.Required("destination"): CODE,
         vol.Required("minimum"): CODE,
         vol.Required("maximum"): CODE,
-        vol.Required("route"): IDENTIFIER,
-        vol.Required("authority"): IDENTIFIER,
         vol.Required("overwrite_confirmed"): True,
     }
 )
@@ -139,6 +133,7 @@ _CODES: tuple[tuple[type[BaseException], str], ...] = (
     (LimitError, "limit_reached"),
     (StorageError, "storage_unavailable"),
     (EffectError, "invalid_format"),
+    (ValueError, "invalid_format"),
 )
 
 
@@ -172,26 +167,6 @@ def _command(schema: dict[Any, Any], *, admin: bool = False) -> Callable[[Impl],
     return decorate
 
 
-@_command({"type": "info"})
-async def _info(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
-    integration = await async_get_integration(hass, DOMAIN)
-    return {
-        "api_version": EDITOR_API_VERSION,
-        "effect_schema_version": EFFECT_SCHEMA_VERSION,
-        "compiler_version": COMPILER_VERSION,
-        "integration_version": integration.version and str(integration.version),
-        "limits": {
-            "effect_name": MAX_EFFECT_NAME_LENGTH,
-            "effect_document_bytes": MAX_EFFECT_DOCUMENT_BYTES,
-            "devices": MAX_EDITOR_DEVICES,
-            "library_items": MAX_LIBRARY_ITEMS,
-            "deployment_records": MAX_DEPLOYMENT_RECORDS,
-            "scene_catalogue_entries": MAX_SCENE_CATALOGUE_ENTRIES,
-            "preview_sequence": MAX_SAFE_INTEGER,
-        },
-    }
-
-
 def _devices(studio: Studio, hass: HomeAssistant, connection: ActiveConnection) -> list[dict[str, Any]]:
     out = []
     for entry in hass.config_entries.async_entries(DOMAIN):
@@ -199,22 +174,36 @@ def _devices(studio: Studio, hass: HomeAssistant, connection: ActiveConnection) 
             continue
         light, can_read, can_control = _access(hass, connection, entry)
         if can_read:
-            out.append(studio.device_payload(entry, light, can_read, can_control))
+            out.append(studio.device_payload(entry, light, can_control))
     return out
 
 
 @_command({"type": "devices"})
 async def _list_devices(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
-    return {"devices": _devices(studio, hass, connection)}
+    integration = await async_get_integration(hass, DOMAIN)
+    return {
+        "integration_version": integration.version and str(integration.version),
+        "devices": _devices(studio, hass, connection),
+    }
 
 
-@_command({"type": "device", vol.Required("config_entry_id"): IDENTIFIER, vol.Optional("content"): CONTENT})
+@_command({"type": "device", vol.Required("config_entry_id"): IDENTIFIER})
 async def _device(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
     entry = _entry(hass, connection, msg, control=False)
-    if "content" in msg:
-        return {"compatibility": studio.compatibility(entry, Item.new("Draft", msg["content"]))}
-    light, can_read, can_control = _access(hass, connection, entry)
-    return {"device": studio.device_payload(entry, light, can_read, can_control)}
+    light, _can_read, can_control = _access(hass, connection, entry)
+    return {"device": studio.device_payload(entry, light, can_control)}
+
+
+@_command(
+    {
+        "type": "validate",
+        vol.Required("config_entry_id"): IDENTIFIER,
+        vol.Required("content"): CONTENT,
+    }
+)
+async def _validate(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
+    entry = _entry(hass, connection, msg, control=False)
+    return {"compatibility": studio.compatibility(entry, Item.new("Draft", msg["content"]))}
 
 
 @_command({"type": "device/subscribe", vol.Required("config_entry_id"): IDENTIFIER})
@@ -225,9 +214,9 @@ async def _device_subscribe(
 
     @callback
     def forward(*_args: Any) -> None:
-        light, can_read, can_control = _access(hass, connection, entry)
+        _light, can_read, can_control = _access(hass, connection, entry)
         if loaded_entry(hass, entry.entry_id) is not None and can_read:
-            connection.send_event(msg["id"], {"device": studio.device_payload(entry, light, can_read, can_control)})
+            connection.send_event(msg["id"], {"device_state": studio.device_state_payload(entry, can_control)})
 
     def changed(entry_id: str) -> None:
         if entry_id == entry.entry_id:
@@ -247,31 +236,16 @@ async def _device_subscribe(
     forward()
 
 
-def _catalogues() -> dict[str, Any]:
-    return {sku: data["catalogue"] for sku, model in MODELS.items() if (data := studio(model.folder)) is not None}
-
-
-@_command({"type": "custom/catalogue"})
-async def _custom_catalogue(
-    studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
-) -> Any:
-    models = _catalogues()
-    legacy = models[LEGACY_CATALOGUE_SKU]
-    return {"catalogue": {"schema_version": CATALOGUE_SCHEMA_VERSION, **legacy, "models": models}}
-
-
-def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
-    """Scenes this lamp's identity accepts, as the panel lists them."""
-    coordinator = entry.runtime_data
-    axis = coordinator.resolved.scenes
-    if axis is None:
-        return {"schema_version": 1, "sku": coordinator.model.sku, "enabled": False, "categories": [], "scenes": []}
-    raw = raw_catalogue(axis.catalogue)
+@cache
+def _scene_catalogue(
+    catalogue: str, scene_formats: frozenset[int], uploads: bool, selector_codes: frozenset[int]
+) -> dict[str, Any]:
+    raw = raw_catalogue(catalogue)
     names = {int(c["id"]): c["name"] for c in raw["categories"]}
-    parsed = list(scenes(axis.catalogue).values())
+    parsed = list(scenes(catalogue).values())
     listed = []
     for effect, scene in zip(raw["effects"], parsed, strict=True):
-        if not axis.accepts(scene):
+        if not scene.runs_with(scene_formats) or (not uploads and scene.code not in selector_codes):
             continue
         listed.append(
             {
@@ -279,29 +253,115 @@ def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
                 "effect_id": int(effect["effect_id"]),
                 "category_id": int(effect["category_id"]),
                 "category": names[int(effect["category_id"])],
-                "name": effect["name"],
-                "variant": effect.get("variant", ""),
                 "display_name": scene.label,
-                "scene_type": scene.scene_type,
-                "selector_only": False,
+                "selector_only": scene.code in selector_codes,
                 "parameter_kind": _PARAMETER_KINDS[scene.scene_type],
                 "speed": None
                 if scene.speed_default is None
                 else {
                     "option_count": scene.speed_options,
                     "default_index": scene.speed_default,
-                    **({"layer_speeds": [list(row) for row in scene.native_speeds]} if scene.native_speeds else {}),
                 },
             }
         )
     used = {scene["category_id"] for scene in listed}
     categories = [{"id": cid, "name": name} for cid, name in names.items() if cid in used]
-    return {"schema_version": 1, "sku": raw["sku"], "enabled": True, "categories": categories, "scenes": listed}
+    return {"enabled": True, "categories": categories, "scenes": listed}
+
+
+def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
+    """Scenes this lamp's identity accepts, as the panel lists them."""
+    model = entry.runtime_data.resolved
+    axis = model.scenes if Cap.SCENE in model.caps else None
+    if axis is None:
+        return {"enabled": False, "categories": [], "scenes": []}
+    return copy.deepcopy(_scene_catalogue(axis.catalogue, axis.scene_formats, axis.uploads, axis.selector_codes))
 
 
 @_command({"type": "scene/catalogue/list", vol.Required("config_entry_id"): IDENTIFIER})
 async def _scene_list(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
     return {"catalogue": scene_catalogue(_entry(hass, connection, msg, control=False))}
+
+
+def _scene(entry: ConfigEntry, scene_id: int, effect_id: int) -> tuple[str, Scene, dict[str, Any]]:
+    catalogue = scene_catalogue(entry)
+    summary = next(
+        (item for item in catalogue["scenes"] if item["scene_id"] == scene_id and item["effect_id"] == effect_id),
+        None,
+    )
+    model = entry.runtime_data.resolved
+    if summary is None or Cap.SCENE not in model.caps or model.scenes is None:
+        raise NotFoundError("scene is not in this lamp's catalogue")
+    found = [
+        (key, scene)
+        for key, scene in model.scenes.by_name.items()
+        if scene.template == (scene_id, effect_id) and model.scenes.accepts(scene)
+    ]
+    if len(found) != 1:
+        raise NotFoundError("scene is not in this lamp's catalogue")
+    return *found[0], summary
+
+
+def _scene_detail(hass: HomeAssistant, entry: ConfigEntry, scene_id: int, effect_id: int) -> dict[str, Any]:
+    _key, scene, summary = _scene(entry, scene_id, effect_id)
+    catalogue = scene_content.catalogue_content(entry.runtime_data.resolved, scene)
+    defaults = get_defaults(hass)
+    stored = None if defaults is None else defaults.scene(entry.entry_id, scene_id, effect_id)
+    content = (
+        catalogue
+        if stored is None
+        else scene_content.catalogue_content(
+            entry.runtime_data.resolved,
+            scene,
+            bytes.fromhex(stored["canonical_body"]),
+            stored.get("speed_index"),
+        )
+    )
+    return {
+        "scene": summary,
+        "content": content,
+        "catalogue_content": catalogue,
+        "has_default": stored is not None,
+    }
+
+
+_SCENE = {
+    vol.Required("config_entry_id"): IDENTIFIER,
+    vol.Required("scene_id"): SAFE_INTEGER,
+    vol.Required("effect_id"): SAFE_INTEGER,
+}
+
+
+@_command({"type": "scene/catalogue/get", **_SCENE})
+async def _scene_get(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
+    return _scene_detail(hass, _entry(hass, connection, msg, control=False), msg["scene_id"], msg["effect_id"])
+
+
+@_command(
+    {
+        "type": "scene/default/set",
+        **_SCENE,
+        vol.Required("content"): CONTENT,
+        vol.Required("updated_at"): vol.All(str, _timestamp),
+    },
+    admin=True,
+)
+async def _scene_default_set(
+    studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> Any:
+    entry = _entry(hass, connection, msg, control=False)
+    model = entry.runtime_data.resolved
+    _key, _scene_record, _summary = _scene(entry, msg["scene_id"], msg["effect_id"])
+    await _defaults(hass).set_scene(
+        entry.entry_id,
+        model,
+        msg["scene_id"],
+        msg["effect_id"],
+        msg["content"],
+        msg["updated_at"],
+        check=entry.runtime_data.device.check,
+    )
+    return _scene_detail(hass, entry, msg["scene_id"], msg["effect_id"])
 
 
 @_command({"type": "library/list"})
@@ -367,13 +427,6 @@ async def _library_update(
     return await _update(studio, msg["item_id"], msg)
 
 
-@_command({"type": "library/overwrite", vol.Required("target_item_id"): UUID_TEXT, **_WRITE}, admin=True)
-async def _library_overwrite(
-    studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
-) -> Any:
-    return await _update(studio, msg["target_item_id"], msg)
-
-
 @_command(
     {
         "type": "library/delete",
@@ -394,21 +447,6 @@ async def _library_delete(
 async def _name_status(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
     kind, item = studio.name_status(msg["name"], msg.get("excluding_item_id"))
     return {"status": {"kind": kind, **({"item": studio.summary(item)} if item is not None else {})}}
-
-
-@_command({"type": "deployment/subscribe"}, admin=True)
-async def _deployments(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
-    def forward(_record: Any = None) -> None:
-        records = studio.deployments.records()
-        public = [public_record(r) for r in records]
-        connection.send_event(
-            msg["id"], {"version": studio.deployments.document.data["version"], "deployments": public}
-        )
-
-    studio.deployments.listeners.add(forward)
-    connection.subscriptions[msg["id"]] = lambda: studio.deployments.listeners.discard(forward)
-    connection.send_result(msg["id"])
-    forward()
 
 
 @_command({"type": "user_state/get"})
@@ -436,29 +474,31 @@ _APPLY = {
     vol.Optional("operation_id"): UUID_TEXT,
     vol.Optional("diy_code"): CODE,
     vol.Optional("diy_destination_consent"): CONSENT,
-    vol.Optional("live"): bool,
 }
 
 
-def _diy_code(entry: ConfigEntry, msg: dict[str, Any]) -> int | None:
+def _diy_code(entry: ConfigEntry, content: dict[str, Any], msg: dict[str, Any]) -> int | None:
     """The DIY destination asked for; a consent must be for this light, its model's route and its range."""
     consent = msg.get("diy_destination_consent")
     code = msg.get("diy_code")
-    if consent is None:
+    model = entry.runtime_data.resolved
+    route = content_route(model, content)
+    destination = None if route is None else route.destination_range
+    if destination is None:
+        if consent is not None:
+            raise EffectError("this effect has no DIY destinations to overwrite")
         return code
+    if consent is None:
+        low, high = destination
+        raise EffectError(f"this effect needs confirmed DIY destination consent from {low} to {high}")
     if code is not None and consent["destination"] != code:
         raise EffectError("DIY destination consent conflicts with the requested selector")
-    model = entry.runtime_data.model
-    catalogue = facts(model)["catalogue"]
-    asked = (consent["config_entry_id"], consent["model"], consent["route"], consent["minimum"], consent["maximum"])
-    granted = (
-        entry.entry_id,
-        model.sku,
-        catalogue.get("diy_destination_route"),
-        catalogue.get("diy_destination_min"),
-        catalogue.get("diy_destination_max"),
-    )
-    if asked != granted:
+    if (
+        consent["config_entry_id"] != entry.entry_id
+        or destination != (consent["minimum"], consent["maximum"])
+        or consent["overwrite_confirmed"] is not True
+        or not destination[0] <= consent["destination"] <= destination[1]
+    ):
         raise EffectError("DIY destination consent is not for this light's destinations")
     return int(consent["destination"])
 
@@ -469,7 +509,7 @@ async def _run_apply(studio: Studio, entry: ConfigEntry, item: Any, kind: str, m
             entry,
             item.content,
             source(item, kind),
-            diy_code=_diy_code(entry, msg),
+            diy_code=_diy_code(entry, item.content, msg),
             operation_id=msg.get("operation_id"),
         )
     except EffectError as err:
@@ -480,62 +520,227 @@ async def _run_apply(studio: Studio, entry: ConfigEntry, item: Any, kind: str, m
 
 
 @_command(
-    {"type": "apply", vol.Required("item_id"): UUID_TEXT, vol.Required("expected_version"): SAFE_INTEGER, **_APPLY}
+    {
+        "type": "apply",
+        vol.Optional("item_id"): UUID_TEXT,
+        vol.Optional("expected_version"): SAFE_INTEGER,
+        vol.Optional("name"): NAME,
+        vol.Optional("content"): CONTENT,
+        vol.Optional("origin_kind"): vol.In(["catalogue_template"]),
+        vol.Optional("origin_id"): IDENTIFIER,
+        **_APPLY,
+    }
 )
 async def _apply(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
     entry = _entry(hass, connection, msg, control=True)
-    item = studio.library.get(msg["item_id"])
-    if item.version != msg["expected_version"]:
-        raise ConflictError(f"effect version conflict; current version is {item.version}")
-    return await _run_apply(studio, entry, item, "saved_effect", msg)
-
-
-_SNAPSHOT = {
-    vol.Required("name"): NAME,
-    vol.Required("content"): CONTENT,
-    vol.Optional("origin_kind"): vol.In(["catalogue_template"]),
-    vol.Optional("origin_id"): IDENTIFIER,
-}
+    saved = "item_id" in msg
+    snapshot = "content" in msg
+    if saved == snapshot:
+        raise EffectError("apply requires exactly one saved item or content snapshot")
+    if saved:
+        if any(key in msg for key in ("name", "content", "origin_kind", "origin_id")) or "expected_version" not in msg:
+            raise EffectError("saved apply requires item_id and expected_version only")
+        item = studio.library.get(msg["item_id"])
+        if item.version != msg["expected_version"]:
+            raise ConflictError(f"effect version conflict; current version is {item.version}")
+        return await _run_apply(studio, entry, item, "saved_effect", msg)
+    if "expected_version" in msg:
+        raise EffectError("snapshot apply does not take expected_version")
+    return await _run_apply(studio, entry, _snapshot_item(msg), "snapshot", msg)
 
 
 def _snapshot_item(msg: dict[str, Any]) -> Any:
     if "origin_id" in msg and "origin_kind" not in msg:
         raise EffectError("origin ID requires an origin kind")
     origin = {"kind": msg["origin_kind"], "source_id": msg.get("origin_id")} if "origin_kind" in msg else None
-    return Item.new(msg["name"] or "Snapshot", msg["content"], origin)
-
-
-@_command({"type": "apply_snapshot", **_SNAPSHOT, **_APPLY})
-async def _apply_snapshot(
-    studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
-) -> Any:
-    entry = _entry(hass, connection, msg, control=True)
-    return await _run_apply(studio, entry, _snapshot_item(msg), "snapshot", msg)
+    return Item.new(msg.get("name") or "Snapshot", msg["content"], origin)
 
 
 @_command(
     {
-        "type": "preview/apply_snapshot",
+        "type": "preview/apply",
         vol.Required("session_id"): UUID_TEXT,
         vol.Required("sequence"): SAFE_INTEGER,
+        vol.Required("config_entry_id"): IDENTIFIER,
+        vol.Required("updated_at"): vol.All(str, _timestamp),
         vol.Optional("persist_default", default=False): bool,
-        **_SNAPSHOT,
-        **_APPLY,
+        vol.Optional("name"): NAME,
+        vol.Optional("content"): CONTENT,
+        vol.Optional("origin_kind"): vol.In(["catalogue_template"]),
+        vol.Optional("origin_id"): IDENTIFIER,
+        vol.Optional("operation_id"): UUID_TEXT,
+        vol.Optional("diy_code"): CODE,
+        vol.Optional("diy_destination_consent"): CONSENT,
+        vol.Optional("scene_id"): SAFE_INTEGER,
+        vol.Optional("effect_id"): SAFE_INTEGER,
+        vol.Optional("speed_index"): _strict_int(0, 0xFF),
     }
 )
 async def _preview(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
+    content_branch = "content" in msg
+    scene_branch = "scene_id" in msg
+    if content_branch == scene_branch:
+        raise EffectError("preview apply requires exactly one content snapshot or catalogue scene")
     entry = _entry(hass, connection, msg, control=True)
     default = None
-    if msg["persist_default"]:
-        if not connection.user.is_admin:
+    saving = None
+    scene_identity = None
+    diy_code = None
+    if content_branch:
+        if any(key in msg for key in ("scene_id", "effect_id", "speed_index")):
+            raise EffectError("content preview does not take scene fields")
+        try:
+            diy_code = _diy_code(entry, msg["content"], msg)
+        except EffectError as err:
+            raise CommandError("unsupported_model", str(err)) from err
+        content = Item.new(msg.get("name") or "Draft", msg["content"]).content
+        if msg["persist_default"]:
+            if not connection.user.is_admin:
+                raise Unauthorized
+            template = content.get("template")
+            if content.get("kind") in {
+                "scene_builtin",
+                "scene_palette",
+                "scene_layered",
+                "native_diy",
+                "native_paint",
+            } and isinstance(template, dict):
+                scene_id, effect_id = template.get("scene_id"), template.get("effect_id")
+                if not isinstance(scene_id, int) or not isinstance(effect_id, int):
+                    raise CommandError("invalid_format", "a scene default needs its catalogue identity")
+                _scene(entry, scene_id, effect_id)
+                scene_identity = (scene_id, effect_id)
+                saving = partial(
+                    _defaults(hass).set_scene,
+                    entry.entry_id,
+                    entry.runtime_data.resolved,
+                    scene_id,
+                    effect_id,
+                    content,
+                    msg["updated_at"],
+                )
+            else:
+                if (
+                    msg.get("origin_kind") != "catalogue_template"
+                    or "origin_id" not in msg
+                    or not msg["origin_id"].startswith(("template:music:", "template:video:"))
+                ):
+                    raise CommandError("invalid_format", "a Live default names the music or video template it replaces")
+                _template_detail(hass, entry, msg["origin_id"])
+                default = (_defaults(hass), msg["origin_id"], msg["updated_at"])
+    else:
+        rejected = (
+            "content",
+            "name",
+            "origin_kind",
+            "origin_id",
+            "operation_id",
+            "diy_code",
+            "diy_destination_consent",
+        )
+        if any(key in msg for key in rejected) or "effect_id" not in msg:
+            raise EffectError("scene preview requires scene_id and effect_id only")
+        if msg["persist_default"] and not connection.user.is_admin:
             raise Unauthorized
-        if msg.get("origin_kind") != "catalogue_template" or "origin_id" not in msg:
-            raise CommandError("invalid_format", "a Live default names the catalogue template it replaces")
-        _template_detail(hass, entry, msg["origin_id"])
-        default = (_defaults(hass), msg["origin_id"], msg["updated_at"])
+        detail = _scene_detail(hass, entry, msg["scene_id"], msg["effect_id"])
+        content = dict(detail["content"])
+        if "speed_index" in msg:
+            content["speed_index"] = msg["speed_index"]
+        scene_identity = (msg["scene_id"], msg["effect_id"])
+        if msg["persist_default"]:
+            saving = partial(
+                _defaults(hass).set_scene,
+                entry.entry_id,
+                entry.runtime_data.resolved,
+                msg["scene_id"],
+                msg["effect_id"],
+                content,
+                msg["updated_at"],
+            )
     session = studio.session(msg["session_id"], connection)
-    await studio.preview(session, entry, msg["sequence"], _snapshot_item(msg).content, default)
+    await studio.preview(
+        session,
+        entry,
+        msg["sequence"],
+        content,
+        default,
+        scene_identity,
+        saving,
+        diy_code=diy_code,
+    )
     return {"accepted": True, "session_id": session.id, "sequence": session.sequence}
+
+
+@_command(
+    {
+        "type": "music/edit_retained",
+        vol.Required("config_entry_id"): IDENTIFIER,
+        vol.Required("mode"): IDENTIFIER,
+        vol.Optional("expected_body_revision"): _strict_int(0, MAX_SAFE_INTEGER),
+        vol.Required("parameters"): dict,
+        vol.Optional("calm"): bool,
+    }
+)
+async def _music_edit_retained(
+    studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> Any:
+    entry = _entry(hass, connection, msg, control=True)
+    model = entry.runtime_data.resolved
+    if (
+        Cap.MUSIC not in model.caps
+        or model.music is None
+        or not any(mode.slug == msg["mode"] for mode in model.music.modes)
+    ):
+        raise NotFoundError("music mode is not in this lamp's catalogue")
+    key = (entry.entry_id, msg["mode"])
+    lock = studio.retained_music_locks.setdefault(key, asyncio.Lock())
+    async with lock:
+        current = studio.retained_music.get(key)
+        if current is None:
+            defaults = get_defaults(hass)
+            record = None if defaults is None else defaults.template(entry.entry_id, f"template:music:{msg['mode']}")
+            content = (
+                catalogue_template(model, f"template:music:{msg['mode']}")
+                if record is None
+                else dict(record["content"])
+            )
+            current = {
+                "revision": 0,
+                "parameters": dict(content.get("parameters", {})),
+                "calm": content.get("calm"),
+                "palette": content.get("palette"),
+                "colour": content.get("colour"),
+                "sensitivity": content.get("sensitivity"),
+            }
+        expected = msg.get("expected_body_revision")
+        if expected is not None and expected != current["revision"]:
+            raise ConflictError(f"retained music revision conflict; current revision is {current['revision']}")
+        parameters = {**current["parameters"], **msg["parameters"]}
+        calm = msg.get("calm", current["calm"])
+        palette = msg["parameters"].get("palette", current["palette"])
+        if "palette" in parameters:
+            parameters.pop("palette")
+        content = {
+            "kind": "music",
+            "mode": msg["mode"],
+            "sensitivity": current["sensitivity"],
+            "colour": current["colour"],
+            "calm": calm,
+            "parameters": parameters,
+            "palette": palette,
+        }
+        compiled = compile_content(model, content)
+        if not isinstance(compiled.intent, intents.MusicIntent):
+            raise EffectError("music retained edit did not compile as music")
+        await studio.supersede(entry.entry_id, "music_edit")
+        await studio.forget_applied(entry.entry_id)
+        if not await entry.runtime_data.submit(compiled.intent):
+            raise CommandError(UNCONFIRMED, "the light did not confirm the retained music edit")
+        retained = studio._retain_music(entry, compiled.intent, revision=int(current["revision"]) + 1)
+        if retained is None:
+            raise EffectError("retained music mode has no companion body")
+        studio._changed(entry.entry_id)
+        return {"retained_music_edit": retained}
 
 
 @_command(
@@ -545,11 +750,6 @@ async def _preview_cancel(
     studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> Any:
     return {"cancelled": True, "devices": await _end(studio, connection, msg["session_id"])}
-
-
-@_command({"type": "preview/session/close", vol.Required("session_id"): UUID_TEXT})
-async def _preview_close(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
-    return {"closed": True, "devices": await _end(studio, connection, msg["session_id"])}
 
 
 async def _end(studio: Studio, connection: ActiveConnection, session_id: str) -> list[dict[str, Any]]:
@@ -577,22 +777,6 @@ async def _preview_subscribe(
     connection.send_event(msg["id"], {"snapshot_complete": True})
 
 
-@_command({"type": "preview/health/subscribe"})
-async def _health_subscribe(
-    studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
-) -> Any:
-    connection.subscriptions[msg["id"]] = lambda: None
-    connection.send_result(msg["id"])
-    for device in _devices(studio, hass, connection):
-        connection.send_event(msg["id"], {"health": device["preview_health"]})
-
-
-@_command({"type": "preview/health/check", vol.Required("config_entry_id"): IDENTIFIER})
-async def _health_check(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
-    entry = _entry(hass, connection, msg, control=False)
-    return {"health": studio.health(entry.entry_id)}
-
-
 _TEMPLATE = {vol.Required("config_entry_id"): IDENTIFIER, vol.Required("template_id"): IDENTIFIER}
 
 
@@ -609,8 +793,9 @@ def _template_detail(hass: HomeAssistant, entry: ConfigEntry, template_id: str) 
         catalogue = catalogue_template(model, template_id)
     except KeyError as err:
         raise NotFoundError(str(err)) from err
-    stored = _defaults(hass).template(entry.entry_id, template_id)
-    stored = stored if stored is not None and stored.get("model") == model.sku else None
+    editable = template_id.startswith(("template:music:", "template:video:"))
+    defaults = get_defaults(hass) if editable else None
+    stored = None if defaults is None else defaults.template(entry.entry_id, template_id)
     content = catalogue if stored is None else stored["content"]
     return {"template_id": template_id, "content": content, "catalogue_content": catalogue, "has_default": bool(stored)}
 
@@ -641,44 +826,12 @@ async def _template_default_set(
     return _template_detail(hass, entry, msg["template_id"])
 
 
-@_command({"type": "template/default/reset", **_TEMPLATE}, admin=True)
-async def _template_default_reset(
-    studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
-) -> Any:
-    entry = _entry(hass, connection, msg, control=False)
-    _template_detail(hass, entry, msg["template_id"])
-    await _defaults(hass).reset_template(entry.entry_id, msg["template_id"])
-    return _template_detail(hass, entry, msg["template_id"])
-
-
-def _not_yet(name: str) -> None:
-    """A command the panel offers that this release does not serve yet; the panel gets an error, never silence."""
-
-    @_command({"type": name})
-    async def handler(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
-        raise CommandError("unsupported_model", f"{name} is not available in this release")
-
-    _UNAVAILABLE.append(handler)
-
-
-_UNAVAILABLE: list[Any] = []
-for _name in (
-    "scene/catalogue/get",
-    "scene/apply",
-    "scene/reset",
-    "scene/default/set",
-    "preview/apply_scene",
-    "music/edit_retained",
-):
-    _not_yet(_name)
-
 COMMANDS = (
-    *(_info, _list_devices, _device, _device_subscribe, _custom_catalogue, _scene_list, _library_list),
-    *(_library_subscribe, _library_get, _library_create, _library_update, _library_overwrite, _library_delete),
-    *(_name_status, _deployments, _user_state, _user_state_update, _apply, _apply_snapshot, _preview),
-    *(_preview_cancel, _preview_close, _preview_subscribe, _health_subscribe, _health_check),
-    *(_template_default, _template_default_set, _template_default_reset),
-    *_UNAVAILABLE,
+    *(_list_devices, _device, _validate, _device_subscribe),
+    *(_scene_list, _scene_get, _scene_default_set),
+    *(_library_list, _library_subscribe, _library_get, _library_create, _library_update, _library_delete, _name_status),
+    *(_user_state, _user_state_update, _apply, _preview, _preview_cancel, _preview_subscribe),
+    *(_music_edit_retained, _template_default, _template_default_set),
 )
 
 

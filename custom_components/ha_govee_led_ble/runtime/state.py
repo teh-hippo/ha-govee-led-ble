@@ -74,7 +74,8 @@ class DeviceState:
 
     def confirmed(self, generations: Mapping[FieldKey, int]) -> bool:
         """Whether every value of a request that no later one replaced has its evidence."""
-        return all(item.confirmed for item in self._current(generations))
+        current = self._current(generations)
+        return len(current) == len(generations) and all(item.confirmed for item in current)
 
     def withdraw(self, generations: Mapping[FieldKey, int]) -> None:
         """Forget a request the device never received or refused."""

@@ -1,5 +1,7 @@
 """Scene catalogue loading, keyed by the selector names users see."""
 
+from __future__ import annotations
+
 import base64
 import json
 from collections import Counter
@@ -7,9 +9,12 @@ from dataclasses import dataclass
 from enum import IntEnum
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..protocol.writers.effect_bodies import SpeedPage
+
+if TYPE_CHECKING:
+    from .vocab import Model
 
 MODELS_DIR = Path(__file__).parent
 
@@ -111,8 +116,18 @@ def scenes(catalogue: str) -> dict[str, Scene]:
     return out
 
 
-@cache
-def studio(folder: str) -> dict[str, Any] | None:
-    """A model's Effect Studio facts (models/<folder>/studio.json): catalogue, workflows and DIY selectors."""
-    path = MODELS_DIR / folder / "studio.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+def warm_scenes(model: Model) -> None:
+    """Read every scene catalogue a configured model can resolve, in a worker thread."""
+    folders = {model.folder}
+    if model.scenes is not None:
+        folders.add(model.scenes.catalogue)
+    for rule in model.rules:
+        for outcome in (*(case.then for case in rule.cases), rule.otherwise):
+            scene_axis = outcome.get("scenes")
+            catalogue = outcome.get("scenes.catalogue")
+            folders.update(
+                value for value in (catalogue, getattr(scene_axis, "catalogue", None)) if isinstance(value, str)
+            )
+    for folder in folders:
+        if (MODELS_DIR / folder / "scenes.json").is_file():
+            scenes(folder)

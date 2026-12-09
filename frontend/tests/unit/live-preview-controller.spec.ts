@@ -18,7 +18,7 @@ import {
 } from "../../src/panel-preview-controller";
 import type { ScenePreviewRequest } from "../../src/scene-browser-model";
 import type { PreviewStatus } from "../../src/types";
-import { device, installH6199Catalogue, painted } from "./panel-test-support";
+import { device, installTestCatalogue, painted } from "./panel-test-support";
 
 test("preview channels fall back to getRandomValues outside secure contexts", () => {
   const channelId = createPreviewChannelId(
@@ -46,7 +46,7 @@ test("snapshot provenance uses only exact catalogue template identity", () => {
     "entry-a",
     "Flow",
     {
-      kind: "h617a_single",
+      kind: "palette",
       family: 1,
       variant: 0,
       speed: 50,
@@ -76,6 +76,76 @@ test("snapshot provenance uses only exact catalogue template identity", () => {
   ).toBeUndefined();
 });
 
+test("Live renews and re-subscribes for two on/off cycles", async () => {
+  const sessionIds: string[] = [];
+  const subscribed: Array<(status: PreviewStatus) => void> = [];
+  const previewSnapshot = vi.fn().mockResolvedValue(undefined);
+  const api = {
+    subscribePreview: vi.fn().mockImplementation(
+      async (sessionId: string, callback: (status: PreviewStatus) => void) => {
+        sessionIds.push(sessionId);
+        subscribed.push(callback);
+        return () => undefined;
+      },
+    ),
+    onConnectionReady: vi.fn().mockReturnValue(() => undefined),
+    cancelPreview: vi.fn().mockResolvedValue([]),
+    previewSnapshot,
+  } as unknown as EffectStudioApi;
+  const model = new PanelModel(() => undefined);
+  const selected = device("entry-a", "TEST-PAINT");
+  model.devices = [selected];
+  model.selectedDeviceId = selected.config_entry_id;
+  installTestCatalogue(model);
+  model.editorSource = {
+    kind: "new",
+    owner: { section: "custom", category: "single-layer" },
+  };
+  model.content = painted();
+  model.contentCompatibility = {
+    deviceId: selected.config_entry_id,
+    content: model.content,
+    result: { state: "compatible", reasons: [], version: 1 },
+  };
+  model.liveApplyEnabled = false;
+  const preview = new PanelPreviewController(model);
+  await preview.open(api, () => undefined);
+
+  preview.toggle();
+  await vi.waitFor(() => expect(previewSnapshot).toHaveBeenCalledTimes(1));
+  expect(previewSnapshot.mock.calls[0][0]).toBe(sessionIds[0]);
+
+  preview.toggle();
+  await vi.waitFor(() => expect(sessionIds).toHaveLength(2));
+  expect(sessionIds[1]).not.toBe(sessionIds[0]);
+
+  preview.toggle();
+  await vi.waitFor(() => expect(previewSnapshot).toHaveBeenCalledTimes(2));
+  expect(previewSnapshot.mock.calls[1][0]).toBe(sessionIds[1]);
+  subscribed[1](status(2, "written", sessionIds[1]));
+  expect(model.previewStatus?.session_id).toBe(sessionIds[1]);
+
+  preview.toggle();
+  await vi.waitFor(() => expect(sessionIds).toHaveLength(3));
+  expect(sessionIds[2]).not.toBe(sessionIds[1]);
+  expect(api.cancelPreview).toHaveBeenCalledTimes(2);
+});
+
+test("Live cancellation surfaces partial restoration outcomes", async () => {
+  const api = {
+    subscribePreview: vi.fn().mockResolvedValue(() => undefined),
+    onConnectionReady: vi.fn().mockReturnValue(() => undefined),
+    cancelPreview: vi.fn().mockResolvedValue(["restored_static"]),
+  } as unknown as EffectStudioApi;
+  const model = new PanelModel(() => undefined);
+  const preview = new PanelPreviewController(model);
+  await preview.open(api, () => undefined);
+
+  await preview.cancel("entry-a");
+
+  expect(model.previewNotice).toContain("static appearance");
+});
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -92,7 +162,7 @@ function request(name: string): PanelPreviewRequest & { kind: "snapshot" } {
     configEntryId: "entry-a",
     name,
     content: {
-      kind: "h617a_single",
+      kind: "palette",
       family: 0,
       variant: 0,
       speed: 50,
@@ -114,7 +184,7 @@ function status(
     sequence,
     config_entry_id: configEntryId,
     phase,
-    content_kind: "advanced",
+    content_kind: "layered",
     confidence: "unknown",
     error_code: null,
     error_message: null,
@@ -135,7 +205,7 @@ test("latest desired request replaces pending admissions without local statuses"
   const api = {
     subscribePreview: vi.fn().mockResolvedValue(() => undefined),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
   } as unknown as EffectStudioApi;
   const statuses: (PreviewStatus | undefined)[] = [];
@@ -192,7 +262,7 @@ test("obsolete admission rejection waits for the newer desired request", async (
   const api = {
     subscribePreview: vi.fn().mockResolvedValue(() => undefined),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
   } as unknown as EffectStudioApi;
   const requestFailed = vi.fn();
@@ -227,7 +297,7 @@ test("catalogue provenance reaches snapshot admission unchanged", async () => {
   const api = {
     subscribePreview: vi.fn().mockResolvedValue(() => undefined),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
   } as unknown as EffectStudioApi;
   const session = new EffectStudioPreviewSession(
@@ -276,12 +346,11 @@ test("queued default persistence remains dirty when Live is cancelled", async ()
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
     cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const model = new PanelModel(() => undefined);
   const catalogue = {
-    kind: "h617a_single" as const,
+    kind: "palette" as const,
     family: 0,
     variant: 0,
     speed: 50,
@@ -327,19 +396,17 @@ test("edits wait for Live recovery before starting a new preview epoch", async (
   const api = {
     subscribePreview: vi.fn().mockResolvedValue(() => undefined),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
     previewScene,
     cancelPreview: vi.fn().mockReturnValue(cancellation.promise),
   } as unknown as EffectStudioApi;
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
-  const selectedDevice = device("entry-a", "H617A");
+  const selectedDevice = device("entry-a", "TEST-PAINT");
   model.devices = [selectedDevice];
   model.selectedDeviceId = "entry-a";
-  installH6199Catalogue(model);
-  model.customCatalogue!.models.H617A.painted_effects = [{ id: "cycle", label: "Cycle" }];
-  model.customCatalogue!.models.H617A.apply.painted = "supported";
+  installTestCatalogue(model);
+  model.modelCatalogue!.painted!.effects = [{ id: "cycle", label: "Cycle" }];
   model.customEffectCategory = "advanced";
   model.editorSource = {
     kind: "catalogue",
@@ -353,6 +420,11 @@ test("edits wait for Live recovery before starting a new preview epoch", async (
     model.content,
     false,
   );
+  model.contentCompatibility = {
+    deviceId: model.selectedDeviceId!,
+    content: model.content,
+    result: { state: "compatible", reasons: [], version: 1 },
+  };
   model.liveApplyEnabled = false;
   const preview = new PanelPreviewController(model);
   await preview.open(api, () => undefined);
@@ -371,10 +443,7 @@ test("edits wait for Live recovery before starting a new preview epoch", async (
       effect_id: 2,
       category_id: 3,
       category: "test",
-      name: "Scene",
-      variant: "Scene",
       display_name: "Scene",
-      scene_type: 0,
       selector_only: true,
       parameter_kind: "none",
       speed: null,
@@ -386,6 +455,7 @@ test("edits wait for Live recovery before starting a new preview epoch", async (
 
   cancellation.resolve();
   await vi.waitFor(() => expect(previewScene).toHaveBeenCalledOnce());
+  if (scene.kind !== "scene") throw new Error("expected scene preview");
   expect(previewScene).toHaveBeenCalledWith(
     expect.any(String),
     2,
@@ -402,7 +472,6 @@ test("editor transitions invalidate deferred scene previews", async () => {
   const api = {
     subscribePreview: vi.fn().mockResolvedValue(() => undefined),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
     cancelPreview: vi.fn().mockReturnValue(cancellation.promise),
     previewScene,
   } as unknown as EffectStudioApi;
@@ -419,10 +488,7 @@ test("editor transitions invalidate deferred scene previews", async () => {
       effect_id: 2,
       category_id: 3,
       category: "test",
-      name: "Scene",
-      variant: "Scene",
       display_name: "Scene",
-      scene_type: 0,
       selector_only: true,
       parameter_kind: "none",
       speed: null,
@@ -440,7 +506,7 @@ test("confirmed default persistence refreshes the authoritative baseline", async
   let subscribed!: (status: PreviewStatus) => void;
   let channelId!: string;
   const catalogue = {
-    kind: "h617a_single" as const,
+    kind: "palette" as const,
     family: 0,
     variant: 0,
     speed: 50,
@@ -465,7 +531,7 @@ test("confirmed default persistence refreshes the authoritative baseline", async
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
     templateDefault,
     previewSnapshot: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
@@ -522,7 +588,7 @@ test("storage-only completion does not replace the selected device status", asyn
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const model = new PanelModel(() => undefined);
   model.selectedDeviceId = "entry-a";
@@ -551,7 +617,7 @@ test("remote scene failure cannot own a local catalogue Auto Save", async () => 
   let subscribed!: (status: PreviewStatus) => void;
   let channelId!: string;
   const catalogue = {
-    kind: "h617a_single" as const,
+    kind: "palette" as const,
     family: 0,
     variant: 0,
     speed: 50,
@@ -571,7 +637,7 @@ test("remote scene failure cannot own a local catalogue Auto Save", async () => 
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
   } as unknown as EffectStudioApi;
   const model = new PanelModel(() => undefined);
@@ -628,7 +694,7 @@ test("local save completion survives Live cancellation and reconnect", async () 
   let connectionReady!: () => void;
   let channelId!: string;
   const catalogue = {
-    kind: "h617a_single" as const,
+    kind: "palette" as const,
     family: 0,
     variant: 0,
     speed: 50,
@@ -656,7 +722,6 @@ test("local save completion survives Live cancellation and reconnect", async () 
       connectionReady = callback;
       return () => undefined;
     }),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
     cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot: vi.fn().mockResolvedValue(undefined),
     templateDefault,
@@ -705,7 +770,7 @@ test("a dropped default refresh retries the replayed save outcome", async () => 
   let channelId!: string;
   let connectionReady!: () => void;
   const catalogue = {
-    kind: "h617a_single" as const,
+    kind: "palette" as const,
     family: 0,
     variant: 0,
     speed: 50,
@@ -736,7 +801,7 @@ test("a dropped default refresh retries the replayed save outcome", async () => 
       connectionReady = callback;
       return () => undefined;
     }),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot: vi.fn().mockResolvedValue(undefined),
     templateDefault,
   } as unknown as EffectStudioApi;
@@ -788,7 +853,7 @@ test("snapshot completion retains a save request still waiting to resend", async
   let ready!: () => void;
   let channelId!: string;
   const catalogue = {
-    kind: "h617a_single" as const,
+    kind: "palette" as const,
     family: 0,
     variant: 0,
     speed: 50,
@@ -827,7 +892,7 @@ test("snapshot completion retains a save request still waiting to resend", async
       ready = callback;
       return () => undefined;
     }),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
     templateDefault,
   } as unknown as EffectStudioApi;
@@ -878,14 +943,12 @@ test("layered scene Auto Save refreshes the advanced editor baseline", async () 
   const catalogue = {
     kind: "scene_layered" as const,
     template: {
-      sku: "H617A",
       scene_id: 1,
       effect_id: 2,
-      catalogue_schema_version: 1,
     },
-    effect: { layers: [] },
+    layers: [] ,
     speed_index: null,
-    raw_param: "",
+    padding_len: 0,
   };
   const edited = { ...catalogue, speed_index: 1 };
   const sceneDetail = vi.fn().mockResolvedValue({
@@ -894,12 +957,9 @@ test("layered scene Auto Save refreshes the advanced editor baseline", async () 
       effect_id: 2,
       category_id: 3,
       category: "test",
-      name: "Scene",
-      variant: "Scene",
       display_name: "Scene",
-      scene_type: 1,
       selector_only: false,
-      parameter_kind: "speed",
+      parameter_kind: "none",
       speed: null,
     },
     content: edited,
@@ -918,7 +978,7 @@ test("layered scene Auto Save refreshes the advanced editor baseline", async () 
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot: vi.fn().mockResolvedValue(undefined),
     sceneDetail,
   } as unknown as EffectStudioApi;
@@ -976,7 +1036,7 @@ test("connection loss retains and resubmits the same desired revision", async ()
       ready = callback;
       return () => undefined;
     }),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
   } as unknown as EffectStudioApi;
   const requestFailed = vi.fn();
@@ -1011,7 +1071,7 @@ test("definite admission rejection is surfaced without a fabricated status", asy
   const api = {
     subscribePreview: vi.fn().mockResolvedValue(() => undefined),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot: vi.fn().mockRejectedValue(rejection),
   } as unknown as EffectStudioApi;
   const statuses: (PreviewStatus | undefined)[] = [];
@@ -1046,7 +1106,7 @@ test("editor transitions reject late status from the stable channel", async () =
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const statuses: (PreviewStatus | undefined)[] = [];
@@ -1068,14 +1128,14 @@ test("editor transitions reject late status from the stable channel", async () =
 
   expect(statuses).toEqual([failed, undefined]);
   session.close();
-  expect(api.closePreviewSession).toHaveBeenCalledWith(channelId);
+  expect(api.cancelPreview).toHaveBeenCalledWith(channelId);
 });
 
 test("closing an expired preview channel does not log a warning", async () => {
   const api = {
     subscribePreview: vi.fn().mockResolvedValue(() => undefined),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockRejectedValue({
+    cancelPreview: vi.fn().mockRejectedValue({
       code: "preview_session_not_found",
     }),
   } as unknown as EffectStudioApi;
@@ -1089,7 +1149,7 @@ test("closing an expired preview channel does not log a warning", async () => {
 
   session.close();
   await vi.waitFor(() => {
-    expect(api.closePreviewSession).toHaveBeenCalledOnce();
+    expect(api.cancelPreview).toHaveBeenCalledOnce();
   });
   expect(warning).not.toHaveBeenCalled();
   warning.mockRestore();
@@ -1176,7 +1236,7 @@ test("Live status is shared across preview sessions per device", async () => {
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const session = new EffectStudioPreviewSession(
     api,
@@ -1208,7 +1268,7 @@ test("device and save outcomes use independent reconnect revision streams", asyn
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const session = new EffectStudioPreviewSession(
     api,
@@ -1248,7 +1308,7 @@ test("connection recovery accepts revisions from a restarted backend", async () 
       connectionReady = callback;
       return () => undefined;
     }),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const session = new EffectStudioPreviewSession(
     api,
@@ -1278,7 +1338,7 @@ test("selecting a device restores its latest shared Live status", async () => {
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const model = new PanelModel(() => undefined);
   model.selectedDeviceId = "entry-a";
@@ -1314,7 +1374,7 @@ test("reconnect replaces the shared status snapshot when the backend is empty", 
       connectionReady = callback;
       return () => undefined;
     }),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const model = new PanelModel(() => undefined);
   model.selectedDeviceId = "entry-a";

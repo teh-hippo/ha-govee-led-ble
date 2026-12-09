@@ -8,12 +8,23 @@ from pathlib import Path
 from typing import Any
 
 from custom_components.ha_govee_led_ble.const import FAMILY_CATEGORIES
-from custom_components.ha_govee_led_ble.models.catalogue import scenes, studio
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.content import (
+    MUSIC_KIND,
+    PAINTED_KIND,
+    PALETTE_COMBINED_KIND,
+    PALETTE_KIND,
+    EffectError,
+)
+from custom_components.ha_govee_led_ble.models.authoring import music_template, video_template
+from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     IDENTITY_READS,
     VERSION_READS,
     Cap,
+    EffectKind,
+    EffectRoute,
     IdentityValue,
     Model,
     Read,
@@ -23,6 +34,8 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     required,
 )
 from custom_components.ha_govee_led_ble.protocol.frame import schema_root
+from custom_components.ha_govee_led_ble.runtime import intents
+from custom_components.ha_govee_led_ble.studio.projection import templates
 
 _SEGMENT_CAPS = {Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP}
 _STRINGS = Path(__file__).parents[2] / "custom_components/ha_govee_led_ble/strings.json"
@@ -124,7 +137,113 @@ def _welded(given: list[Mapping[str, Any]]) -> bool:
     )
 
 
-def _video(model: Model, settings: frozenset[VideoSetting], facts: dict[str, Any] | None) -> list[str]:
+def _templates(model: Model) -> list[str]:
+    errors: list[str] = []
+    for template_id, content in _authored(model).items():
+        route = _route(model, content)
+        code = None
+        if route is not None and not (content.get("kind") == "layered" and content.get("preset_id") is not None):
+            code = route.fixed_code if route.fixed_code is not None else route.default_code
+            if route.destination_range is not None:
+                code = route.destination_range[0]
+            if code is None:
+                code = 0
+        try:
+            compiled = compile_content(model, content, diy_code=code)
+            cap = intents.capability(compiled.intent) or intents.effect_kind(compiled.intent)
+            if cap is None or isinstance(cap, EffectKind) or cap in model.caps:
+                for step in intents.steps(model, compiled.intent, lambda _key: None):
+                    intents.frames(model, step)
+        except (EffectError, KeyError, TypeError, ValueError) as error:
+            errors.append(f"template {template_id} does not compile: {error}")
+    errors += _music_parameters(model)
+    return errors
+
+
+def _authored(model: Model) -> dict[str, dict[str, Any]]:
+    authored = dict(templates(model))
+    if model.paint is not None and EffectKind.PAINTED in model.effects:
+        capacity = model.lights if model.paint.addressing == "lights" else model.commands.segments
+        if capacity is not None:
+            authored["painted"] = {
+                "kind": PAINTED_KIND,
+                "effect": model.paint.default_style,
+                "speed": model.paint.default_speed,
+                "brightness": model.paint.default_brightness,
+                "segments": [None] * capacity,
+            }
+    if model.palette is not None and EffectKind.PALETTE in model.effects:
+        family = model.palette.families[0]
+        style = family.substyles[0]
+        palette = [list(colour) for colour in model.palette.default_colours[: family.palette_max]]
+        authored["palette"] = {
+            "kind": PALETTE_KIND,
+            "family": family.code,
+            "variant": style.code,
+            "speed": model.palette.basic_speed_min,
+            "palette": palette,
+        }
+        if EffectKind.PALETTE_COMBINED in model.effects:
+            authored["palette_combined"] = {
+                "kind": PALETTE_COMBINED_KIND,
+                "effects": [{"family": family.code, "variant": style.code}],
+                "speed": model.palette.combined_speed_min,
+                "palette": palette,
+            }
+    if Cap.MUSIC in model.caps and model.music is not None:
+        for mode in model.music.modes:
+            authored[f"music:{mode.slug}"] = music_template(model, mode.slug)
+    if Cap.VIDEO in model.caps and model.video is not None:
+        for video_mode in model.video.modes:
+            authored[f"video:{video_mode.slug}"] = video_template(model, video_mode.slug)
+    return authored
+
+
+def _route(model: Model, content: Mapping[str, Any]) -> EffectRoute | None:
+    kind = content.get("kind")
+    if kind == PAINTED_KIND:
+        return model.effects.get(EffectKind.PAINTED)
+    if kind == PALETTE_KIND:
+        return model.effects.get(EffectKind.PALETTE)
+    if kind == PALETTE_COMBINED_KIND:
+        return model.effects.get(EffectKind.PALETTE_COMBINED)
+    if kind == "layered":
+        return model.effects.get(EffectKind.LAYERED)
+    if kind in {"native_diy", "native_paint"} and isinstance(family_id := content.get("family"), int):
+        family = model.native_families.get(family_id)
+        return model.effects.get(family.body) if family is not None else None
+    return None
+
+
+def _music_parameters(model: Model) -> list[str]:
+    errors: list[str] = []
+    if model.music is not None:
+        for mode in model.music.modes:
+            for name, spec in mode.parameters.items():
+                values: list[object] = [spec.default]
+                if spec.kind == "number":
+                    values += [spec.minimum, spec.maximum]
+                elif spec.kind == "switch":
+                    values += [False, True]
+                elif spec.kind == "select":
+                    values += list(spec.options)
+                elif spec.allow_none:
+                    values.append(None)
+                for value in values:
+                    content = music_template(model, mode.slug)
+                    content["kind"] = MUSIC_KIND
+                    content["parameters"][name] = value
+                    try:
+                        compiled = compile_content(model, content)
+                        if Cap.MUSIC in model.caps:
+                            for step in intents.steps(model, compiled.intent, lambda _key: None):
+                                intents.frames(model, step)
+                    except (EffectError, KeyError, TypeError, ValueError) as error:
+                        errors.append(f"music {mode.slug} parameter {name}={value!r} does not compile: {error}")
+    return errors
+
+
+def _video(model: Model, settings: frozenset[VideoSetting]) -> list[str]:
     """What a video setting needs from the model, and Studio's controls agreeing with it."""
     video = model.video
     if video is None:
@@ -136,18 +255,6 @@ def _video(model: Model, settings: frozenset[VideoSetting], facts: dict[str, Any
         errors.append("relative brightness needs its edges")
     if VideoSetting.BLANK_SCREEN in settings and video.blank_screen is None:
         errors.append("blank screen needs a default policy")
-    if facts is not None:
-        catalogue = facts["catalogue"]
-        controls = catalogue["video_controls"]
-        if [mode["id"] for mode in catalogue["video_modes"]] != [mode.slug for mode in video.modes]:
-            errors.append("Effect Studio video modes must match the model's")
-        if video.white_balance and (controls["white_balance"]["minimum"], controls["white_balance"]["maximum"]) != (
-            1,
-            len(video.white_balance),
-        ):
-            errors.append("Effect Studio white balance positions must match the model's")
-        if video.edges and tuple(controls["brightness_zones"]) != video.edges:
-            errors.append("Effect Studio brightness zones must match the model's edges")
     return errors
 
 
@@ -199,16 +306,9 @@ def _settings(model: Model) -> list[str]:
             errors.append("music mode slugs and codes must be unique")
 
     errors += _identity(model)
-    facts = studio(model.folder)
-    if facts is None and any(m.effects for m in resolved):
-        errors.append("uploaded effects need Effect Studio facts: add studio.json")
-    maxima = {m.music.sensitivity_max for m in resolved if m.music is not None}
-    if facts is not None and maxima:  # Studio offers the widest scale; a lamp with a shorter one runs its top
-        limits = facts["catalogue"]["limits"]
-        if (limits["music_sensitivity_min"], limits["music_sensitivity_max"]) != (0, max(maxima)):
-            errors.append("Effect Studio music sensitivity must match the model's")
-
-    errors += _video(model, frozenset().union(*(m.video_settings for m in resolved)), facts)
+    errors += _authoring(model)
+    errors += _video(model, frozenset().union(*(m.video_settings for m in resolved)))
+    errors += _templates(model)
     for outcome in resolved:
         errors += [error for error in parts(outcome) if error not in errors]
 
@@ -217,6 +317,39 @@ def _settings(model: Model) -> list[str]:
             scenes(catalogue)
         except (OSError, ValueError, KeyError) as error:
             errors.append(f"scene catalogue {catalogue}: {error}")
+    return errors
+
+
+def _authoring(model: Model) -> list[str]:
+    errors: list[str] = []
+    if EffectKind.PAINTED in model.effects and model.paint is None:
+        errors.append("painted effects need a paint specification")
+    if (
+        EffectKind.PAINTED in model.effects
+        and model.paint is not None
+        and model.paint.addressing == "lights"
+        and (not isinstance(model.lights, int) or model.lights < 1)
+    ):
+        errors.append("light-addressed paint needs at least one physical light")
+    if {EffectKind.PALETTE, EffectKind.PALETTE_COMBINED} & model.effects.keys() and model.palette is None:
+        errors.append("palette effects need a palette specification")
+    if EffectKind.NATIVE_PAINT in model.effects and (not isinstance(model.lights, int) or model.lights < 1):
+        errors.append("native paint needs at least one physical light")
+    for kind, route in model.effects.items():
+        if kind is EffectKind.LAYERED:
+            continue
+        fields = (route.default_code, route.fixed_code, route.destination_range)
+        if all(value is None for value in fields):
+            errors.append(f"{kind} route needs start-code handling")
+        if route.destination_range is not None:
+            low, high = route.destination_range
+            if low < 0 or high > 0xFFFF or low > high:
+                errors.append(f"{kind} route has an invalid destination range")
+        errors += [
+            f"{kind} route has an invalid start code"
+            for code in (route.default_code, route.fixed_code)
+            if code is not None and (isinstance(code, bool) or not 0 <= code <= 0xFFFF)
+        ]
     return errors
 
 

@@ -147,7 +147,7 @@ export function createPreviewChannelId(
 }
 
 export class EffectStudioPreviewSession {
-  private readonly sessionId = createPreviewChannelId();
+  private sessionId = createPreviewChannelId();
   private readyState = false;
   private sequence = 0;
   private generation = 0;
@@ -228,15 +228,25 @@ export class EffectStudioPreviewSession {
     return sequence;
   }
 
-  public async cancel(configEntryId?: string): Promise<void> {
-    this.generation += 1;
+  public async cancel(configEntryId?: string): Promise<string[]> {
+    const generation = ++this.generation;
     this.desired = undefined;
     this.waitingForConnection = false;
+    this.readyState = false;
     this.statusChanged(undefined);
     const sessionId = this.sessionId;
-    if (sessionId) {
-      await this.api.cancelPreview(sessionId, configEntryId);
+    this.detachSubscription();
+    let outcomes: string[] = [];
+    try {
+      outcomes = (await this.api.cancelPreview(sessionId, configEntryId)) ?? [];
+    } finally {
+      if (generation === this.generation) {
+        this.sessionId = createPreviewChannelId();
+        this.latestStatusRevision.clear();
+        await this.open();
+      }
     }
+    return outcomes;
   }
 
   public transition(): void {
@@ -252,10 +262,7 @@ export class EffectStudioPreviewSession {
     this.desired = undefined;
     this.waitingForConnection = false;
     this.statusChanged(undefined);
-    this.unsubscribeConnectionReady?.();
-    this.unsubscribeConnectionReady = undefined;
-    this.unsubscribe?.();
-    this.unsubscribe = undefined;
+    this.detachSubscription();
     void this.closeRemoteSession(this.sessionId);
   }
 
@@ -383,12 +390,19 @@ export class EffectStudioPreviewSession {
 
   private async closeRemoteSession(sessionId: string): Promise<void> {
     try {
-      await this.api.closePreviewSession(sessionId);
+      await this.api.cancelPreview(sessionId);
     } catch (error) {
       if (errorCode(error) !== "preview_session_not_found") {
         console.warn("Could not close Effect Studio preview session", error);
         this.requestFailed(error);
       }
     }
+  }
+
+  private detachSubscription(): void {
+    this.unsubscribeConnectionReady?.();
+    this.unsubscribeConnectionReady = undefined;
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
   }
 }

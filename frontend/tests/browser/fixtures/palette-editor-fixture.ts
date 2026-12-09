@@ -20,8 +20,8 @@ import type {
   AdvancedContent,
   EffectLayer,
   ModelEffectCatalogue,
-  MultiContent,
-  PaletteDiyEffectContent,
+  PaletteCombinedContent,
+  PaletteContent,
   RGB,
 } from "../../../src/types";
 import { clonePalette } from "../../../src/ui-utils";
@@ -40,9 +40,11 @@ const INITIAL_PALETTE: RGB[] = [
 ];
 
 const CATALOGUE: ModelEffectCatalogue = {
-  sku: "H6199",
-  painted_effects: [],
-  effects: [
+  custom_kinds: ["palette", "palette_combined", "layered"],
+  destinations: {},
+  painted: null,
+  palette: {
+    effects: [
     {
       id: "flow",
       label: "Flow",
@@ -57,6 +59,7 @@ const CATALOGUE: ModelEffectCatalogue = {
       supports_multi: false,
       rate: "speed",
       rate_min: 0,
+      multi_rate_min: 0,
       rate_max: 100,
       category: "single_layer",
     },
@@ -74,6 +77,7 @@ const CATALOGUE: ModelEffectCatalogue = {
       supports_multi: true,
       rate: "speed",
       rate_min: 0,
+      multi_rate_min: 0,
       rate_max: 100,
       category: "single_layer",
     },
@@ -91,6 +95,7 @@ const CATALOGUE: ModelEffectCatalogue = {
       supports_multi: true,
       rate: "speed",
       rate_min: 0,
+      multi_rate_min: 0,
       rate_max: 100,
       category: "single_layer",
     },
@@ -108,54 +113,35 @@ const CATALOGUE: ModelEffectCatalogue = {
       supports_multi: true,
       rate: "speed",
       rate_min: 0,
+      multi_rate_min: 0,
       rate_max: 100,
       category: "single_layer",
     },
-  ],
-  music_modes: [],
-  music_settings: {},
-  video_modes: [],
-  video_settings: [],
-  workshop_templates: [],
-  workflows: [],
-  supports: {
-    multi: "supported",
-    advanced: "supported",
-    workshop: "unsupported",
-  },
-  limits: {
+    ],
+    default_palette: [[255, 0, 0], [0, 255, 0], [0, 0, 255]],
     palette_min: 1,
-    speed_min: 0,
-    speed_max: 100,
-    brightness_min: 0,
-    brightness_max: 100,
     palette_max: 8,
     multi_max: 5,
-    music_sensitivity_min: 0,
-    music_sensitivity_max: 100,
+    speed_min: 0,
+    speed_max: 100,
   },
-  apply: {
-    painted: "unsupported",
-    single: "unsupported",
-    multi: "supported",
-    palette_diy: "supported",
-    workshop: "unsupported",
-  },
+  layered: { default_layer: blankLayer(), templates: [] },
+  music: null,
+  video: null,
 };
 
 export class GoveePaletteBrowserFixture extends LitElement {
   private directPalette = clonePalette(INITIAL_PALETTE);
-  private customContent: PaletteDiyEffectContent = {
-    kind: "palette_diy",
-    model: "H6199",
+  private customContent: PaletteContent = {
+    kind: "palette",
     family: 1,
     variant: 0,
     speed: 50,
     palette: clonePalette(INITIAL_PALETTE),
   };
   private advancedContent = blankAdvancedContent();
-  private multiContent: MultiContent = {
-    kind: "h617a_multi",
+  private multiContent: PaletteCombinedContent = {
+    kind: "palette_combined",
     effects: [
       { family: 2, variant: 0 },
       { family: 3, variant: 0 },
@@ -279,7 +265,7 @@ export class GoveePaletteBrowserFixture extends LitElement {
   };
 
   private readonly customContentChanged = (
-    event: CustomEvent<{ content: PaletteDiyEffectContent }>,
+    event: CustomEvent<{ content: PaletteContent }>,
   ): void => {
     this.customContent = {
       ...event.detail.content,
@@ -296,7 +282,7 @@ export class GoveePaletteBrowserFixture extends LitElement {
   };
 
   private readonly multiContentChanged = (
-    event: CustomEvent<{ content: MultiContent }>,
+    event: CustomEvent<{ content: PaletteCombinedContent }>,
   ): void => {
     this.multiContent = {
       ...event.detail.content,

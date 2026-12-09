@@ -2,20 +2,16 @@ import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { parseAst } from "rolldown/parseAst";
 import { Visitor } from "rolldown/utils";
+import integrationManifest from "../../../custom_components/ha_govee_led_ble/manifest.json" with { type: "json" };
 import type { GoveeLedEffectStudio } from "../../src/panel";
 import type { HomeAssistant } from "../../src/types";
 import { expect, test } from "./test";
 
 const assets = resolve(import.meta.dirname, "../../../custom_components/ha_govee_led_ble/frontend");
-const manifest = JSON.parse(await readFile(resolve(assets, "manifest.json"), "utf8")) as {
-  bootstrap: string;
-  chunks: string[];
-  asset_version: number;
-};
+const bootstrap = "effect-studio-bootstrap.js";
 
 test("packaged bootstrap is a single Safari 15-compatible bundle", async () => {
-  expect(manifest.chunks).toEqual([]);
-  const source = await readFile(resolve(assets, manifest.bootstrap), "utf8");
+  const source = await readFile(resolve(assets, bootstrap), "utf8");
   const blocks: number[] = [];
   const imports: number[] = [];
   const moduleReferences: number[] = [];
@@ -28,9 +24,9 @@ test("packaged bootstrap is a single Safari 15-compatible bundle", async () => {
       if (node.source) moduleReferences.push(node.start);
     },
   }).visit(parseAst(source));
-  expect(blocks, manifest.bootstrap).toEqual([]);
-  expect(imports, manifest.bootstrap).toEqual([]);
-  expect(moduleReferences, manifest.bootstrap).toEqual([]);
+  expect(blocks, bootstrap).toEqual([]);
+  expect(imports, bootstrap).toEqual([]);
+  expect(moduleReferences, bootstrap).toEqual([]);
 });
 
 for (const legacyCss of [false, true]) {
@@ -71,11 +67,10 @@ for (const legacyCss of [false, true]) {
       });
     });
     await page.goto("/packaged-studio/index.html");
-    const contracts = JSON.parse(await readFile(resolve(import.meta.dirname, "../fixtures/backend-contracts.json"), "utf8"));
-    await page.evaluate(async ({ assetVersion, contracts }) => {
+    await page.evaluate(async (integrationVersion) => {
       localStorage.setItem("ha_govee_led_ble/effect_studio/live_apply", "false");
-      const modulePath = `/packaged-studio/editor-loader.js?asset_version=${assetVersion}`;
-      await import(modulePath);
+      const modulePath = "/packaged-studio/effect-studio-bootstrap.js";
+      await import(/* @vite-ignore */ modulePath);
       for (const name of [
         "govee-advanced-effect-editor",
         "govee-custom-effect-browser",
@@ -92,7 +87,26 @@ for (const legacyCss of [false, true]) {
           throw new Error(`Effect Studio control ${name} was not registered by the bootstrap`);
         }
       }
-      const firstDevice = contracts.responses.devices.find((item: { model: string }) => item.model === "H617A");
+      const catalogue = {
+        custom_kinds: ["static_rgb", "painted"], destinations: {},
+        painted: {
+          count: 15, addressing: "segments", background: [0, 0, 0],
+          effects: [{ id: "cycle", label: "Cycle" }],
+          defaults: { effect: "cycle", speed: 50, brightness: 100 },
+          speed_min: 0, speed_max: 100, brightness_min: 0, brightness_max: 100,
+        },
+        palette: null, layered: null, music: null, video: null,
+      };
+      const firstDevice = {
+        config_entry_id: "entry-a", display_name: "Test Strip", model: "TEST", segment_count: 15,
+        light_entity_id: "light.test_strip",
+        confirmation_issue: null, support_quality: "supported", effect_categories: ["scenes", "effects"],
+        show_experimental_feedback: false, hw_version: null, fw_version: null,
+        wifi_fw_version: null, wifi_hw_version: null, can_control: true,
+        live_restore: true, active_state: null,
+        retained_music_edit: null, effect_compatibilities: {},
+        catalogue,
+      };
       const secondDevice = {
         ...firstDevice,
         config_entry_id: `${firstDevice.config_entry_id}-second`,
@@ -105,10 +119,8 @@ for (const legacyCss of [false, true]) {
         navigation: { section: "custom", custom_category: "single-layer", auto_save: false },
       };
       const responses: Record<string, unknown> = {
-        info: contracts.responses.editor_info,
-        devices: { devices },
+        devices: { integration_version: integrationVersion, devices },
         "library/list": { generation: 0, items: [] },
-        "custom/catalogue": { catalogue: contracts.responses.custom_catalogue },
         "user_state/get": { user_state: userState },
         "preview/cancel": { cancelled: true, devices: [] },
       };
@@ -123,11 +135,19 @@ for (const legacyCss of [false, true]) {
             if (!selected) throw new Error(`Unknown test device ${String(message.config_entry_id)}`);
             return { device: selected } as T;
           }
+          if (type === "validate") {
+            return { compatibility: { state: "compatible", reasons: [], version: 1 } } as T;
+          }
           if (type === "scene/catalogue/list") {
             const configEntryId = String(message.config_entry_id);
             sceneRequests.push(configEntryId);
             panel.dataset.sceneRequests = JSON.stringify(sceneRequests);
-            return { catalogue: contracts.responses.scene_catalogues.H617A } as T;
+            return { catalogue: {
+              enabled: true, categories: [{ id: 1, name: "Test" }],
+              scenes: [{ scene_id: 1, effect_id: 2, category_id: 1, category: "Test",
+                display_name: "Sunrise",
+                selector_only: false, parameter_kind: "none", speed: null }],
+            } } as T;
           }
           if (type === "user_state/update") {
             return {
@@ -144,7 +164,7 @@ for (const legacyCss of [false, true]) {
         connection: { async subscribeMessage() { return () => undefined; } },
       } as HomeAssistant;
       document.body.append(panel);
-    }, { assetVersion: manifest.asset_version, contracts });
+    }, integrationManifest.version);
     const panel = page.locator("ha-govee-led-ble-editor");
     await expect(panel.getByRole("heading", { name: "Effect Studio", exact: true })).toBeAttached();
     expect(await panel.evaluate(element => {
@@ -161,8 +181,7 @@ for (const legacyCss of [false, true]) {
     await panel.getByRole("button", { name: "Canvas", exact: true }).tap();
     const sceneRequests = JSON.parse((await panel.getAttribute("data-scene-requests")) ?? "[]") as string[];
     const secondDevice = await panel.getByRole("combobox", { name: "Light" })
-      .locator("option")
-      .nth(1)
+      .locator("option", { hasText: "Second test light" })
       .getAttribute("value");
     if (!secondDevice) throw new Error("Second packaged Studio device was not available");
     await panel.getByRole("combobox", { name: "Light" }).selectOption(secondDevice);
@@ -184,9 +203,7 @@ for (const legacyCss of [false, true]) {
     await expect(panel.getByRole("button", { name: /^Segment \d+, #000000$/ })).toHaveCount(15);
     await expect(panel.locator("govee-painted-segment-editor button").first()).toHaveCSS("border-top-style", "solid");
     expect(await panel.locator(".editor-surface").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    expect(scriptRequests.sort()).toEqual(
-      ["/packaged-studio/editor-loader.js", `/packaged-studio/${manifest.bootstrap}`].sort(),
-    );
+    expect(scriptRequests).toEqual(["/packaged-studio/effect-studio-bootstrap.js"]);
     expect(errors).toEqual([]);
   });
 }

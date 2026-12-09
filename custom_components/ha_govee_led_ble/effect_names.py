@@ -12,10 +12,17 @@ from .const import (
     EFFECT_OFF,
     FAMILY_CATEGORIES,
 )
-from .effects import native as native_effects
-from .effects.content import MULTI_KIND, PAINTED_KIND, SINGLE_KIND
-from .models.catalogue import studio
-from .models.vocab import Cap, Model, outcomes
+from .effects.content import (
+    LAYERED_KIND,
+    MUSIC_KIND,
+    NATIVE_DIY_KIND,
+    NATIVE_PAINT_KIND,
+    PAINTED_KIND,
+    PALETTE_COMBINED_KIND,
+    PALETTE_KIND,
+    VIDEO_KIND,
+)
+from .models.vocab import Cap, EffectKind, Model, outcomes
 
 _LABELS = {
     "scenes": "Scene",
@@ -30,15 +37,15 @@ _KIND_CATEGORIES = {
     "scene_builtin": "scenes",
     "scene_palette": "scenes",
     "scene_layered": "scenes",
-    "video_profile": "video",
+    VIDEO_KIND: "video",
     "static_rgb": "effects",
     PAINTED_KIND: "effects",
-    SINGLE_KIND: "effects",
-    "palette_diy": "effects",
-    MULTI_KIND: "multi_layered",
-    "music_profile": "reactive",
-    "advanced": "advanced",
-    "workshop": "advanced",
+    PALETTE_KIND: "effects",
+    PALETTE_COMBINED_KIND: "multi_layered",
+    MUSIC_KIND: "reactive",
+    LAYERED_KIND: "advanced",
+    NATIVE_DIY_KIND: "advanced",
+    NATIVE_PAINT_KIND: "advanced",
 }
 _ORDER = {category: index for index, category in enumerate(EFFECT_CATEGORIES)}
 _SAVED_ID_CHARS = 8  # enough of a saved effect's id to tell two of the same name apart
@@ -49,8 +56,6 @@ def supported_categories(model: Model) -> tuple[str, ...]:
     native = {"scenes"} if Cap.SCENE in model.caps else set()
     native |= {"reactive"} if Cap.MUSIC in model.caps else set()
     native |= {"video"} if Cap.VIDEO in model.caps else set()
-    if model.native_families and (data := studio(model.folder)) is not None:
-        native |= native_effects.categories(model, data["catalogue"])
     return tuple(category for category in EFFECT_CATEGORIES if category in native | model.studio_categories)
 
 
@@ -114,6 +119,23 @@ def saved_effects(items: Sequence[Any], visible: frozenset[str] | None) -> tuple
         and (category := _saved_category(item)) is not None
         and (visible is None or category in visible)
     )
+
+
+def reserved_template_names(model: Model) -> frozenset[str]:
+    """Names reserved by authoring templates and presets derived from this model."""
+    labels = {"Paint"} if model.paint is not None else set()
+    if model.palette is not None and {EffectKind.PALETTE, EffectKind.PALETTE_COMBINED} & model.effects.keys():
+        labels.update(
+            family.label if style == family.substyles[0] else f"{family.label} / {style.label}"
+            for family in model.palette.families
+            for style in family.substyles
+        )
+    if model.music is not None:
+        labels.update(mode.slug.replace("_", " ").title() for mode in model.music.modes)
+    if model.video is not None:
+        labels.update(mode.slug.title() for mode in model.video.modes)
+    labels.update(preset.name for preset in (*model.layered_presets, *model.native_presets))
+    return frozenset(map(normalise, labels))
 
 
 def entries(

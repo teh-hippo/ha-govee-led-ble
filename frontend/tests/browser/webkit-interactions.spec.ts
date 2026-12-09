@@ -1,49 +1,88 @@
 import { expect, test, type Locator, type Page } from "./test";
-import type { GoveeCustomEffectEditor } from "../../src/custom-effect-editor";
-import type { NativeEffectContent } from "../../src/types";
 import type { HomeAssistant } from "../../src/types";
 import type { GoveeLedEffectStudio } from "../../src/panel";
 import type { GoveePaintedSegmentEditor } from "../../src/painted-segment-editor";
+import { blankLayer } from "../../src/advanced-effect-model";
+import integrationManifest from "../../../custom_components/ha_govee_led_ble/manifest.json" with { type: "json" };
+
+const testCatalogue = {
+  custom_kinds: ["static_rgb", "painted", "palette", "palette_combined", "layered"], destinations: {},
+  painted: {
+    count: 15, addressing: "segments", background: [0, 0, 0],
+    effects: [{ id: "cycle", label: "Cycle" }],
+    defaults: { effect: "cycle", speed: 50, brightness: 100 },
+    speed_min: 0, speed_max: 100, brightness_min: 0, brightness_max: 100,
+  },
+  palette: {
+    effects: [{
+      id: "flow", label: "Flow", family: 1, category: "single_layer", rate: "speed",
+      rate_min: 0, rate_max: 100, multi_rate_min: 0, supports_multi: true,
+      variations: [{ id: "base", label: "Base", variant: 0 }],
+    }],
+    default_palette: [[255, 0, 0], [0, 255, 0], [0, 0, 255]],
+    palette_min: 1, palette_max: 8, multi_max: 4, speed_min: 0, speed_max: 100,
+  },
+  layered: { default_layer: blankLayer(), templates: [] },
+  music: null,
+  video: { modes: [{ id: "movie", label: "Movie" }], settings: [] },
+};
+const makeDevice = (model: string) => ({
+  config_entry_id: `entry-${model.toLowerCase()}`, display_name: `${model} Strip`, model,
+  segment_count: 15,
+  light_entity_id: `light.${model.toLowerCase()}`,   confirmation_issue: 596,
+  support_quality: ["TEST-FEEDBACK", "TEST-DEST", "TEST-OTHER"].includes(model)
+    ? "experimental"
+    : "supported",
+  effect_categories: ["scenes", "video", "effects", "multi_layered", "reactive", "advanced"],
+  show_experimental_feedback: true, hw_version: "1.00.00", fw_version: "1.00.00",
+  wifi_fw_version: null, wifi_hw_version: null, can_control: true,
+  live_restore: true, active_state: null, retained_music_edit: null,
+  effect_compatibilities: {}, catalogue: testCatalogue,
+});
+const sceneCatalogue = {
+  enabled: true, categories: [{ id: 1, name: "Test" }],
+  scenes: [{ scene_id: 1, effect_id: 2, category_id: 1, category: "Test",
+    display_name: "Sunrise", selector_only: false,
+    parameter_kind: "none", speed: null }],
+};
+const testContracts = {
+  integration_version: integrationManifest.version,
+  responses: {
+    devices: [
+      "TEST",
+      "TEST-SCENE",
+      "TEST-FEEDBACK",
+      "TEST-PAINT",
+      "TEST-DEST",
+      "TEST-OTHER",
+      "TEST-ALT",
+    ].map(makeDevice),
+    custom_catalogue: { catalogue: testCatalogue },
+    library_item: {
+      schema_version: 2, id: "item-a", version: 1, updated_at: "2026-01-01T00:00:00Z",
+      name: "Test Effect", content: { kind: "static_rgb", segments: Array(15).fill([0, 0, 0]), rgb_scale: 100 },
+      content_hash: "hash", origin: { kind: "authored", source_id: null }, extensions: {},
+    },
+    library_snapshot: { generation: 0, items: [] as unknown[] },
+    scene_catalogues: { "TEST-SCENE": sceneCatalogue },
+  },
+};
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/tests/browser/fixtures/palette-editor.html");
+  await page.context().addInitScript(contracts => {
+    (window as Window & { studioContracts?: unknown }).studioContracts = contracts;
+  }, testContracts);
+  await page.evaluate(contracts => {
+    (window as Window & { studioContracts?: unknown }).studioContracts = contracts;
+  }, testContracts);
 });
 
-test("projector advanced layers can be created, reordered and removed through shared native controls", async ({ page }) => {
-  await page.evaluate(async () => {
-    const modulePath = "/src/custom-effect-editor.ts";
-    const { GoveeCustomEffectEditor } = await import(modulePath);
-    const contracts = await fetch("/tests/fixtures/backend-contracts.json").then(response => response.json());
-    const catalogue = contracts.responses.custom_catalogue.models.H6093;
-    const content = structuredClone(catalogue.templates.find((item: { id: string }) =>
-      item.id === "template:projector:advanced").content);
-    content.projector_layers[0].movement_speed = 11;
-    const editor = new GoveeCustomEffectEditor() as GoveeCustomEffectEditor;
-    editor.catalogue = catalogue;
-    editor.nativeContent = content;
-    editor.addEventListener("native-content-changed", ((event: CustomEvent<{ content: NativeEffectContent }>) => {
-      editor.nativeContent = event.detail.content;
-      editor.dataset.content = JSON.stringify(event.detail.content);
-    }) as EventListener);
-    document.body.replaceChildren(editor);
-  });
-  const editor = page.locator("govee-custom-effect-editor");
-  await editor.getByRole("button", { name: "Duplicate layer", exact: true }).click();
-  await expect(editor.getByRole("heading", { name: "Projector layer 2", exact: true })).toBeVisible();
-  await editor.getByRole("slider", { name: "Aurora movement", exact: true }).nth(1).press("ArrowRight");
-  await editor.getByRole("button", { name: "Move earlier", exact: true }).nth(1).click();
-  await expect.poll(async () => editor.evaluate(element =>
-    JSON.parse(element.dataset.content!).projector_layers.map((layer: { movement_speed: number }) => layer.movement_speed)
-  )).toEqual([12, 11]);
-  await editor.getByRole("button", { name: "Remove layer", exact: true }).first().click();
-  await expect(editor.getByRole("heading", { name: "Projector layer 2", exact: true })).toHaveCount(0);
-});
-
-async function mountFeedbackPanel(page: Page, model = "H705A", showFeedback = true): Promise<void> {
+async function mountFeedbackPanel(page: Page, model = "TEST-FEEDBACK", showFeedback = true): Promise<void> {
   await page.evaluate(async ({ model, showFeedback }) => {
     const modulePath = "/src/panel.ts";
     const { GoveeLedEffectStudio } = await import(modulePath);
-    const contracts = await fetch("/tests/fixtures/backend-contracts.json").then(response => response.json());
+    const contracts = (window as unknown as { studioContracts: any }).studioContracts;
     const device = {
       ...contracts.responses.devices.find((item: { model: string }) => item.model === model),
       hw_version: "3.01.10",
@@ -53,12 +92,9 @@ async function mountFeedbackPanel(page: Page, model = "H705A", showFeedback = tr
       effect_categories: [],
     };
     const responses: Record<string, unknown> = {
-      info: { ...contracts.responses.editor_info, integration_version: "7.24.4rc1" },
-      devices: { devices: [device] },
+      devices: { integration_version: contracts.integration_version, devices: [device] },
       "library/list": { generation: 0, items: [] },
-      "custom/catalogue": { catalogue: contracts.responses.custom_catalogue },
       "preview/cancel": { cancelled: true, devices: [] },
-      "preview/session/close": { closed: true, devices: [] },
       "user_state/get": {
         user_state: { owner_id: "private-owner", recent_colours: [], selected_config_entry_id: device.config_entry_id, navigation: {} },
       },
@@ -94,12 +130,11 @@ test("video-only startup never mounts a hidden scene browser", async ({ page }) 
   await page.evaluate(async () => {
     const modulePath = "/src/panel.ts";
     const { GoveeLedEffectStudio } = await import(modulePath);
-    const contracts = await fetch("/tests/fixtures/backend-contracts.json").then(response => response.json());
-    const source = contracts.responses.devices.find((item: { model: string }) => item.model === "H605C");
+    const contracts = (window as unknown as { studioContracts: any }).studioContracts;
+    const source = contracts.responses.devices.find((item: { model: string }) => item.model === "TEST-SCENE")!;
     const device = {
       ...source,
       effect_categories: ["video"],
-      static_composition: false,
     };
     const sceneRequests: string[] = [];
     const panel = new GoveeLedEffectStudio() as GoveeLedEffectStudio;
@@ -110,11 +145,9 @@ test("video-only startup never mounts a hidden scene browser", async ({ page }) 
       navigation: { section: "video", auto_save: false },
     };
     const responses: Record<string, unknown> = {
-      info: contracts.responses.editor_info,
-      devices: { devices: [device] },
+      devices: { integration_version: contracts.integration_version, devices: [device] },
       device: { device },
       "library/list": { generation: 0, items: [] },
-      "custom/catalogue": { catalogue: contracts.responses.custom_catalogue },
       "user_state/get": { user_state: userState },
       "user_state/update": { user_state: userState },
       "preview/cancel": { cancelled: true, devices: [] },
@@ -127,7 +160,7 @@ test("video-only startup never mounts a hidden scene browser", async ({ page }) 
         if (type === "scene/catalogue/list") {
           sceneRequests.push(String(message.config_entry_id));
           panel.dataset.sceneRequests = JSON.stringify(sceneRequests);
-          return { catalogue: contracts.responses.scene_catalogues.H605C } as T;
+          return { catalogue: contracts.responses.scene_catalogues["TEST-SCENE"] } as T;
         }
         if (!(type in responses)) throw new Error(`Unexpected WebSocket call: ${type}`);
         return structuredClone(responses[type]) as T;
@@ -150,18 +183,28 @@ for (const width of [320, 1280]) {
     await page.evaluate(async () => {
       const modulePath = "/src/panel.ts";
       const { GoveeLedEffectStudio } = await import(modulePath);
-      const contracts = await fetch("/tests/fixtures/backend-contracts.json").then(response => response.json());
-      const device = contracts.responses.devices.find((item: { model: string }) => item.model === "H617A");
+      const contracts = (window as unknown as { studioContracts: any }).studioContracts;
+      const device = contracts.responses.devices.find((item: { model: string }) => item.model === "TEST-PAINT");
       const userState = {
         owner_id: "test-owner", recent_colours: [], selected_config_entry_id: device.config_entry_id,
         navigation: { section: "custom", custom_category: "single-layer", auto_save: false },
+      };
+      device.effect_compatibilities[contracts.responses.library_item.id] = {
+        state: "compatible",
+        reasons: [],
+        version: contracts.responses.library_item.version,
       };
       let saved: typeof contracts.responses.library_item | undefined;
       const library = () => ({
         generation: saved ? 1 : 0,
         items: saved ? [{
-          ...contracts.responses.library_snapshot.items[0],
-          id: saved.id, kind: saved.content.kind, name: saved.name, version: saved.version, content_hash: saved.content_hash,
+          id: saved.id,
+          updated_at: saved.updated_at,
+          kind: saved.content.kind,
+          name: saved.name,
+          version: saved.version,
+          content_hash: saved.content_hash,
+          origin: saved.origin,
         }] : [],
       });
       const panel = new GoveeLedEffectStudio();
@@ -174,13 +217,20 @@ for (const width of [320, 1280]) {
               ...contracts.responses.library_item, name: message.name, content: message.content,
               content_hash: "a".repeat(64), origin: { kind: "authored", source_id: null },
             };
+            device.effect_compatibilities[saved.id] = {
+              state: "compatible", reasons: [], version: saved.version,
+            };
             panel.dataset.saved = JSON.stringify(saved.content);
             return { item: saved, library: library() } as T;
           }
+          if (type === "validate") {
+            return {
+              compatibility: { state: "compatible", reasons: [], version: 1 },
+            } as T;
+          }
           const responses: Record<string, unknown> = {
-            info: contracts.responses.editor_info, devices: { devices: [device] }, device: { device },
+            devices: { integration_version: contracts.integration_version, devices: [device] }, device: { device },
             "library/list": library(), "library/get": { item: saved },
-            "custom/catalogue": { catalogue: contracts.responses.custom_catalogue },
             "user_state/get": { user_state: userState }, "user_state/update": { user_state: userState },
             "preview/cancel": { cancelled: true, devices: [] },
           };
@@ -242,14 +292,37 @@ test("Auto Save keeps keyboard editing responsive and serialises the latest draf
   await page.evaluate(async () => {
     const modulePath = "/src/panel.ts";
     const { GoveeLedEffectStudio } = await import(modulePath);
-    const contracts = await fetch("/tests/fixtures/backend-contracts.json").then(response => response.json());
-    const device = contracts.responses.devices.find((item: { model: string }) => item.model === "H617A");
-    let saved = contracts.responses.library_item;
+    const contracts = (window as unknown as { studioContracts: any }).studioContracts;
+    const device = contracts.responses.devices.find((item: { model: string }) => item.model === "TEST-PAINT");
+    let saved = {
+      ...contracts.responses.library_item,
+      name: "Canonical painted effect",
+      content: {
+        kind: "painted",
+        effect: "cycle",
+        speed: 50,
+        brightness: 100,
+        segments: Array.from({ length: 15 }, () => [0, 0, 0]),
+        background: [0, 0, 0],
+        addressing: "segments",
+      },
+    };
     let generation = 1;
     const updates: Array<{ speed: number; version: number }> = [];
+    device.effect_compatibilities[saved.id] = {
+      state: "compatible", reasons: [], version: saved.version,
+    };
     const library = () => ({
       generation,
-      items: [{ ...contracts.responses.library_snapshot.items[0], name: saved.name, version: saved.version, content_hash: saved.content_hash }],
+      items: [{
+        id: saved.id,
+        updated_at: saved.updated_at,
+        kind: saved.content.kind,
+        name: saved.name,
+        version: saved.version,
+        content_hash: saved.content_hash,
+        origin: saved.origin,
+      }],
     });
     const userState = {
       owner_id: "test-owner",
@@ -277,17 +350,23 @@ test("Auto Save keeps keyboard editing responsive and serialises the latest draf
             version: saved.version + 1,
             content_hash: String(saved.version + 1).padStart(64, "0"),
           };
+          device.effect_compatibilities[saved.id] = {
+            state: "compatible", reasons: [], version: saved.version,
+          };
           generation += 1;
           panel.dataset.savedSpeed = String(content.speed);
           return { item: saved, library: library() } as T;
         }
+        if (type === "validate") {
+          return {
+            compatibility: { state: "compatible", reasons: [], version: 1 },
+          } as T;
+        }
         const responses: Record<string, unknown> = {
-          info: contracts.responses.editor_info,
-          devices: { devices: [device] },
+          devices: { integration_version: contracts.integration_version, devices: [device] },
           device: { device },
           "library/list": library(),
           "library/get": { item: saved },
-          "custom/catalogue": { catalogue: contracts.responses.custom_catalogue },
           "user_state/get": { user_state: userState },
           "user_state/update": { user_state: userState },
           "preview/cancel": { cancelled: true, devices: [] },
@@ -335,6 +414,7 @@ test("Auto Save keeps keyboard editing responsive and serialises the latest draf
 
 for (const viewport of [{ width: 320, height: 844 }, { width: 1280, height: 900 }]) {
   test(`compact feedback remains copyable and links to one issue at ${viewport.width}px`, async ({ page }) => {
+    const firstDevice = testContracts.responses.devices.find(device => device.model === "TEST-FEEDBACK")!;
     await page.setViewportSize(viewport);
     await mountFeedbackPanel(page);
     const share = page.getByRole("button", { name: "Feedback", exact: true });
@@ -353,7 +433,8 @@ for (const viewport of [{ width: 320, height: 844 }, { width: 1280, height: 900 
     const report = dialog.getByRole("textbox", { name: "Details", exact: true });
     await expect(report).toHaveValue(/Hardware version: 3\.01\.10/);
     await expect(report).toHaveValue(/Firmware version: not yet observed/);
-    await expect(report).not.toHaveValue(/Private device name|private-owner|h705a-main/);
+    await expect(report).not.toHaveValue(/Private device name|private-owner/);
+    expect(await report.inputValue()).not.toContain(firstDevice.config_entry_id);
     await dialog.getByRole("button", { name: "Copy details", exact: true }).click();
     await expect(dialog.getByRole("status")).toContainText(viewport.width < 1000 ? "Copying failed" : "Copying is unavailable");
     expect(await report.evaluate((element: HTMLTextAreaElement) => {
@@ -399,11 +480,11 @@ test("feedback dismissal survives reloads, stays per light and does not leak to 
   await page.reload();
   await mountFeedbackPanel(page);
   await expect(page.locator(".support-notice")).toHaveCount(0);
-  await mountFeedbackPanel(page, "H6179");
+  await mountFeedbackPanel(page, "TEST-DEST");
   await expect(page.getByRole("button", { name: "Feedback", exact: true })).toBeVisible();
-  await mountFeedbackPanel(page, "H6097", false);
+  await mountFeedbackPanel(page, "TEST-OTHER", false);
   await expect(page.locator(".support-notice")).toHaveCount(0);
-  await mountFeedbackPanel(page, "H6125");
+  await mountFeedbackPanel(page, "TEST-ALT");
   await expect(page.locator(".support-notice")).toHaveCount(0);
 
   const otherTab = await page.context().newPage();
@@ -411,118 +492,6 @@ test("feedback dismissal survives reloads, stays per light and does not leak to 
   await mountFeedbackPanel(otherTab);
   await expect(otherTab.getByRole("button", { name: "Feedback", exact: true })).toBeVisible();
   await otherTab.close();
-});
-
-test("native layer moves retain authored speeds and allow building a mixed effect", async ({ page }) => {
-  await page.evaluate(async () => {
-    const modulePath = "/src/custom-effect-editor.ts";
-    await import(modulePath);
-    const contracts = await fetch("/tests/fixtures/backend-contracts.json").then(response => response.json());
-    const templates = contracts.responses.custom_catalogue.models.H60A6.templates;
-    const content: NativeEffectContent = structuredClone(templates.find(
-      (template: {content: NativeEffectContent}) =>
-        template.content.kind === "native_effect" && template.content.family === 797,
-    ).content);
-    const layer = content.layers[0];
-    if (layer.type !== "diy") throw new Error("Expected native DIY layer");
-    content.layers = [{ ...layer, speed: 85 }, { ...layer, speed: 58 }];
-    content.speed_index = 1;
-    const editor = document.createElement("govee-custom-effect-editor") as GoveeCustomEffectEditor;
-    editor.nativeContent = content;
-    editor.catalogue = contracts.responses.custom_catalogue.models.H60A6;
-    editor.addEventListener("native-content-changed", event => {
-      editor.nativeContent = (event as CustomEvent<{ content: NativeEffectContent }>).detail.content;
-    });
-
-    document.body.replaceChildren(editor);
-    await editor.updateComplete;
-  });
-  const editor = page.locator("govee-custom-effect-editor");
-  const state = () => editor.evaluate(element => (element as GoveeCustomEffectEditor).nativeContent!);
-  const speeds = (content: NativeEffectContent) => content.layers.map(layer => layer.type === "opaque" ? null : layer.speed);
-  await editor.getByRole("button", {name: "Move later", exact: true}).click();
-  expect(speeds(await state())).toEqual([58, 85]);
-  expect((await state()).speed_index).toBeNull();
-  await editor.evaluate(element => {
-    const target = element as GoveeCustomEffectEditor;
-    target.nativeContent = {...target.nativeContent!, speed_index: 1};
-  });
-  await editor.getByRole("button", {name: "Move earlier", exact: true}).click();
-  expect(speeds(await state())).toEqual([85, 58]);
-  expect((await state()).speed_index).toBeNull();
-  await editor.getByRole("button", {name: "Duplicate layer", exact: true}).click();
-  expect(speeds(await state())).toEqual([85, 58, 85]);
-  await editor.getByRole("button", {name: "Remove layer", exact: true}).click();
-  expect(speeds(await state())).toEqual([85, 58]);
-});
-
-test("native pole/base recipes retain siblings, variable rates and independent palettes", async ({ page }) => {
-  await page.evaluate(async () => {
-    const modulePath = "/src/custom-effect-editor.ts";
-    await import(modulePath);
-    const contracts = await fetch("/tests/fixtures/backend-contracts.json").then(response => response.json());
-    const catalogue = contracts.responses.custom_catalogue.models.H607C;
-    const editor = document.createElement("govee-custom-effect-editor") as GoveeCustomEffectEditor;
-    editor.nativeContent = structuredClone(catalogue.templates.find(
-      (template: {id: string}) => template.id === "template:native:paired",
-    ).content);
-    editor.catalogue = catalogue;
-    editor.addEventListener("native-content-changed", event => {
-      editor.nativeContent = (event as CustomEvent<{content: NativeEffectContent}>).detail.content;
-    });
-    document.body.replaceChildren(editor);
-    await editor.updateComplete;
-  });
-  const editor = page.locator("govee-custom-effect-editor");
-  const before = await editor.evaluate(element => (element as GoveeCustomEffectEditor).nativeContent!);
-  await expect(editor.getByRole("checkbox", {name: "Include this effect", exact: true})).toHaveCount(2);
-  await editor.getByRole("combobox").first().selectOption("113");
-  const speed = editor.locator("section.card").first().locator("govee-slider-control");
-  await expect(speed).toHaveCount(0);
-  await expect(editor.getByText("Speed: 50 (fixed)", {exact: true})).toBeVisible();
-  await expect(editor.getByRole("heading", {name: "Moving colours", exact: true})).toBeVisible();
-  await expect(editor.getByRole("heading", {name: "Breathing colours", exact: true})).toBeVisible();
-  const after = await editor.evaluate(element => (element as GoveeCustomEffectEditor).nativeContent!);
-  expect(after.layers[1]).toEqual(before.layers[1]);
-  expect(after.layers[0]).toMatchObject({type: "diy", kind: 113, speed: 50, enabled: true});
-  const palettes = editor.locator("section.card").first().locator("govee-palette-editor");
-  await expect(palettes).toHaveCount(2);
-  expect(await palettes.nth(0).evaluate(element => (element as HTMLElement & {minColours: number}).minColours)).toBe(1);
-  expect(await palettes.nth(1).evaluate(element => (element as HTMLElement & {minColours: number}).minColours)).toBe(2);
-  await editor.getByRole("checkbox", {name: "Include this effect", exact: true}).first().uncheck();
-  const disabled = await editor.evaluate(element => (element as GoveeCustomEffectEditor).nativeContent!);
-  expect(disabled.layers[0]).toMatchObject({enabled: false});
-  expect(disabled.layers[1]).toEqual(before.layers[1]);
-  await expect(editor.getByRole("button", {name: "Add layer", exact: true})).toHaveCount(0);
-  await expect(editor.getByRole("button", {name: "Move later", exact: true})).toHaveCount(0);
-});
-
-test("H1771 DIY sections can be edited without changing their sibling", async ({ page }) => {
-  await page.evaluate(async () => {
-    const modulePath = "/src/custom-effect-editor.ts";
-    await import(modulePath);
-    const contracts = await fetch("/tests/fixtures/backend-contracts.json").then(response => response.json());
-    const catalogue = contracts.responses.custom_catalogue.models.H1771;
-    const editor = document.createElement("govee-custom-effect-editor") as GoveeCustomEffectEditor;
-    editor.nativeContent = structuredClone(catalogue.templates.find(
-      (template: {id: string}) => template.id === "template:h1771:0:0",
-    ).content);
-    editor.catalogue = catalogue;
-    editor.addEventListener("native-content-changed", event => {
-      editor.nativeContent = (event as CustomEvent<{content: NativeEffectContent}>).detail.content;
-    });
-    document.body.replaceChildren(editor);
-    await editor.updateComplete;
-  });
-  const editor = page.locator("govee-custom-effect-editor");
-  const before = await editor.evaluate(element => (element as GoveeCustomEffectEditor).nativeContent!);
-  await expect(editor.getByRole("combobox").first()).toHaveValue("template:h1771:0:0");
-  await editor.getByRole("combobox").nth(1).selectOption("template:h1771:1:1");
-  const after = await editor.evaluate(element => (element as GoveeCustomEffectEditor).nativeContent!);
-  expect(after.layers[0]).toEqual(before.layers[0]);
-  expect(after.layers[1]).toMatchObject({ type: "diy", kind: 1, parameter: 1, enabled: true });
-  await expect(editor.getByText("Colour temperature", { exact: true })).toBeVisible();
-  await expect(editor.locator("govee-palette-editor")).toHaveCount(1);
 });
 
 test("painted segment taps finish with a committed interaction", async ({

@@ -10,7 +10,6 @@ import "./scene-browser";
 import "./single-colour-field";
 import "./slider-control";
 import "./video-profile-editor";
-import { renderRippleEditor } from "./ripple-editor";
 
 import type {
   CustomEffectBrowserCategoryRequest,
@@ -46,15 +45,12 @@ import {
 } from "./studio-navigation";
 import type {
   AdvancedContent,
-  CustomEffectContent,
   HomeAssistant,
   LibraryItem,
   LibrarySummary,
   MusicProfileContent,
-  NativeEffectContent,
   OpaqueContent,
   PaintedContent,
-  PaletteDiyEffectContent,
   PanelConfig,
   RGB,
   VideoProfileContent,
@@ -69,16 +65,20 @@ import {
   scrollSelectedIntoView,
   showHomeAssistantHeader,
 } from "./ui-utils";
-import { MAX_EDITOR_DEVICES, MAX_IDENTIFIER_LENGTH } from "./validation-constants";
-import {
-  PAINTED_EFFECT_KIND,
-  customEffectEditorForKind,
-  isPaintedEffectContent,
-  isSingleEffectKind,
-  isSinglePaletteEffectContent,
-} from "./custom-effect-policies";
-
 const FEEDBACK_SESSION_STORAGE_KEY = "ha_govee_led_ble/effect_studio/hidden_feedback";
+const MAX_EDITOR_DEVICES = 100;
+const MAX_IDENTIFIER_LENGTH = 255;
+const PAINTED_EFFECT_KIND = "painted";
+const isPaintedEffectContent = (content: unknown): content is PaintedContent =>
+  typeof content === "object" && content !== null && "kind" in content && content.kind === "painted";
+const isSinglePaletteEffectContent = (content: unknown): content is import("./types").PaletteContent =>
+  typeof content === "object" && content !== null && "kind" in content && content.kind === "palette";
+const isSingleEffectKind = (kind: unknown): boolean => kind === "palette";
+function customEffectEditorForKind(kind: string): "painted" | "palette" | undefined {
+  if (kind === "painted" || kind === "static_rgb") return "painted";
+  if (kind === "palette" || kind === "palette_combined") return "palette";
+  return undefined;
+}
 
 export class GoveeLedEffectStudio extends LitElement {
   @property({ attribute: false })
@@ -777,19 +777,14 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderCurrentCustomEditor() {
-    if (this.content.kind === "native_effect") return this.renderNativeEditor();
     const editor = customEffectEditorForKind(this.content.kind);
     if (editor === "painted") return this.renderPaintedEditor();
     if (editor === "palette") return this.renderPaletteEffectEditor();
-    if (this.content.kind === "music_profile") {
+    if (this.content.kind === "music") {
       return this.renderMusicProfileEditor();
     }
     if (isAdvancedEditableContent(this.content)) {
       return this.renderAdvancedEditor();
-    }
-    if (this.content.kind === "workshop_rgb" || this.content.kind === "shared_scene_rgb") {
-      return html`${this.renderEditorHeading()}
-        <p class="read-only-copy">Original RGB parameters are preserved. This format has no editable layer controls.</p>`;
     }
     return this.content.kind === "opaque"
       ? this.renderOpaqueEditor(this.content)
@@ -804,7 +799,7 @@ export class GoveeLedEffectStudio extends LitElement {
     const saved = this.model.library.items
       .filter(
         (item) =>
-          item.kind === "video_profile" && this.libraryItemAvailable(item),
+          item.kind === "video" && this.libraryItemAvailable(item),
       )
       .sort((left, right) => compareLabels(left.name, right.name));
     return html`
@@ -832,7 +827,7 @@ export class GoveeLedEffectStudio extends LitElement {
         )}
       </aside>
       ${this.model.editorOwnedByActiveView &&
-      this.content.kind === "video_profile"
+      this.content.kind === "video"
         ? html`
             <section class="editor-surface editor">
               ${this.renderVideoProfileEditor()}
@@ -887,16 +882,14 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderVideoProfileEditor() {
-    if (this.content.kind !== "video_profile") {
+    if (this.content.kind !== "video") {
       return nothing;
     }
     return html`
       ${this.renderProfileHeading()}
       <govee-video-profile-editor
         .content=${this.content}
-        .settings=${this.model.modelCatalogue?.video_settings ?? []}
-        .controls=${this.model.modelCatalogue?.video_controls}
-        .applicability=${this.model.selectedDevice?.video_control_states}
+        .settings=${this.model.modelCatalogue?.video?.settings ?? []}
         .disabled=${this.editorDisabled}
         @content-changed=${(
           event: CustomEvent<{
@@ -914,7 +907,7 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderMusicProfileEditor() {
-    if (this.content.kind !== "music_profile") {
+    if (this.content.kind !== "music") {
       return nothing;
     }
     return html`
@@ -932,8 +925,13 @@ export class GoveeLedEffectStudio extends LitElement {
           if (!device || !this.controller.api || !this.canControl) return;
           try {
             this.model.patch({ applying: true });
-            device.retained_music_edit = await this.controller.api.editRetainedMusic(
-              device.config_entry_id, event.detail.edit, event.detail.parameters, event.detail.calm);
+            const entryId = device.config_entry_id;
+            const retained = await this.controller.api.editRetainedMusic(
+              entryId, event.detail.edit, event.detail.parameters, event.detail.calm);
+            this.model.patch({
+              devices: this.model.devices.map(item =>
+                item.config_entry_id === entryId ? { ...item, retained_music_edit: retained } : item),
+            });
             if (editor.configEntryId === device.config_entry_id &&
                 editor.retainedEdit?.mode === event.detail.edit.mode &&
                 editor.retainedEdit?.revision === event.detail.edit.revision) {
@@ -1334,7 +1332,6 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderAdvancedEditor() {
-    if (this.content.kind === "native_effect") return this.renderNativeEditor();
     if (!isAdvancedEditableContent(this.content)) {
       return nothing;
     }
@@ -1344,7 +1341,7 @@ export class GoveeLedEffectStudio extends LitElement {
       <govee-advanced-effect-editor
         .content=${advancedEditorContent(this.content)}
         .disabled=${this.editorDisabled}
-        .physicalIcCount=${this.model.selectedDevice?.physical_ic_count}
+        .defaultLayer=${this.model.modelCatalogue?.layered?.default_layer}
         .segmentCount=${this.model.selectedDevice?.segment_count ?? 15}
         @content-changed=${(
           event: CustomEvent<{
@@ -1359,22 +1356,6 @@ export class GoveeLedEffectStudio extends LitElement {
           );
         }}
       ></govee-advanced-effect-editor>
-      ${this.content.kind === "scene_layered" && this.content.ripple_layers
-        ? renderRippleEditor(this.content.ripple_layers, this.editorDisabled, (layers, interaction) =>
-          this.editor.rippleContentChanged(layers, interaction, this.currentScenePreviewRequest()))
-        : nothing}
-    `;
-  }
-
-  private renderNativeEditor() {
-    if (this.content.kind !== "native_effect") return nothing;
-    return html`
-      ${this.renderEditorHeading()}
-      <govee-custom-effect-editor .nativeContent=${this.content} .catalogue=${this.model.editorCatalogue}
-        .disabled=${this.editorDisabled}
-        @native-content-changed=${(event: CustomEvent<{ content: NativeEffectContent; interaction?: LivePreviewInteraction }>) =>
-          this.editor.nativeContentChanged(event.detail.content, event.detail.interaction, this.currentScenePreviewRequest())}
-      ></govee-custom-effect-editor>
     `;
   }
 
@@ -1409,15 +1390,11 @@ export class GoveeLedEffectStudio extends LitElement {
     }
     const content = this.content;
     const isStatic = content.kind === "static_rgb";
-    const physical = isPaintedEffectContent(content) && content.addressing === "physical_ic";
+    const physical = isPaintedEffectContent(content) && content.addressing === "lights";
     return html`
       ${this.renderEditorHeading()}
 
       ${isStatic ? nothing : this.renderSingleEffectSelector()}
-
-      ${physical && !this.model.selectedDevice?.physical_ic_count ? html`
-        <p role="status">Graffiti requires the device's physical IC count. Refresh the device before painting or applying.</p>
-      ` : nothing}
 
       <govee-painted-segment-editor
         .segments=${this.content.segments}
@@ -1502,7 +1479,7 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderPaletteEffectEditor() {
-    if (customEffectEditorForKind(this.content.kind) !== "palette" || this.content.kind === "native_effect") {
+    if (customEffectEditorForKind(this.content.kind) !== "palette") {
       return nothing;
     }
     const content = this.content;
@@ -1518,8 +1495,8 @@ export class GoveeLedEffectStudio extends LitElement {
         @content-changed=${(
           event: CustomEvent<{
             content:
-              | CustomEffectContent
-              | PaletteDiyEffectContent;
+              | import("./types").PaletteContent
+              | import("./types").PaletteCombinedContent;
             interaction?: LivePreviewInteraction;
           }>,
         ) => {
@@ -1534,7 +1511,6 @@ export class GoveeLedEffectStudio extends LitElement {
 
   private renderSingleEffectSelector() {
     if (
-      !this.model.customCatalogue ||
       !this.model.showSingleEffectSelector ||
       (!isPaintedEffectContent(this.content) &&
         !isSinglePaletteEffectContent(this.content))
@@ -1545,7 +1521,7 @@ export class GoveeLedEffectStudio extends LitElement {
     const effectFamilies =
       isPaintedEffectContent(this.currentItem?.content)
         ? []
-        : this.model.editorCatalogue?.effects.filter(
+        : this.model.editorCatalogue?.palette?.effects.filter(
             (effect) => effect.category === "single_layer",
           ) ?? [];
     const familyAvailable = effectFamilies.some(
@@ -1613,8 +1589,8 @@ export class GoveeLedEffectStudio extends LitElement {
     const observed = this.model.observedDiyDestination;
     const destination = this.model.diyDestination;
     const approved = this.model.diyDestinationConsent !== undefined;
-    const minimum = this.model.modelCatalogue?.diy_destination_min ?? 0;
-    const maximum = this.model.modelCatalogue?.diy_destination_max ?? 0xffff;
+    const minimum = this.model.diyDestinationRange?.min ?? 0;
+    const maximum = this.model.diyDestinationRange?.max ?? 0xffff;
     return html`
       <section class="card diy-destination-consent" role="note">
         <h3 class="section-title">Choose a DIY destination</h3>
@@ -1681,11 +1657,11 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderPaintedVariationField() {
-    if (!this.model.customCatalogue || !isPaintedEffectContent(this.content)) {
+    if (!isPaintedEffectContent(this.content)) {
       return nothing;
     }
     const content = this.content;
-    const variations = this.model.editorCatalogue?.painted_effects ?? [];
+    const variations = this.model.editorCatalogue?.painted?.effects ?? [];
     const knownVariation = variations.some(
       (variation) => variation.id === content.effect,
     );
@@ -1978,8 +1954,8 @@ export class GoveeLedEffectStudio extends LitElement {
       <govee-slider-control
         .label=${label}
         .value=${value}
-        .minimum=${this.model.editorCatalogue?.limits[`${key}_min`] ?? 0}
-        .maximum=${this.model.editorCatalogue?.limits[`${key}_max`] ?? 100}
+        .minimum=${this.model.editorCatalogue?.painted?.[`${key}_min`] ?? 0}
+        .maximum=${this.model.editorCatalogue?.painted?.[`${key}_max`] ?? 100}
         .disabled=${this.editorDisabled}
         @value-changed=${(event: CustomEvent<SliderControlChange>) =>
           this.editor.updatePaintedContent(

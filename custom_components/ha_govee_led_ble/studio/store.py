@@ -1,4 +1,4 @@
-"""Effect Studio storage: five versioned documents (`storage.Document`)."""
+"""Effect Studio storage: versioned `storage.Document` records."""
 
 import logging
 from collections.abc import Callable, Mapping
@@ -9,7 +9,6 @@ from uuid import UUID
 from ..const import DOMAIN
 from ..effects.content import (
     EFFECT_SCHEMA_VERSION,
-    MAX_DEPLOYMENT_RECORDS,
     MAX_LIBRARY_ITEMS,
     MAX_SAFE_INTEGER,
     RETIRED_KINDS,
@@ -19,25 +18,20 @@ from ..effects.content import (
     content_document,
     migrate_painted_v1,
 )
-from ..storage import FIRST, Doc, Document, Spec, StorageError, accept, within
+from ..storage import Doc, Document, Spec, StorageError, accept, within
 
 _LOGGER = logging.getLogger(__name__)
 
 
 LIBRARY = f"{DOMAIN}.effect_library"
-DEPLOYMENTS = f"{DOMAIN}.effect_deployments"
 DEVICE_CACHE = f"{DOMAIN}.effect_device_cache"
 USER_STATE = f"{DOMAIN}.effect_user_state"
-WORKSPACES = f"{DOMAIN}.active_effect_workspaces"
-IN_FLIGHT = {"uploading", "activating", "verifying", "recovering"}
 
 # Stored versions (major, minor) that migrations recognise, oldest first, each named for what it holds.
 _LIBRARY_REVISIONS = (1, 1)  # up to here: every revision of each effect
 _LIBRARY_SCHEMA_1_ITEMS = (2, 0)  # items in effect schema 1
 _LIBRARY_RETIRED_KINDS = (2, 3)  # up to here: effects of kinds since retired
 _LIBRARY = (2, 4)
-_DEPLOYMENTS_SNAPSHOTS = (1, 3)  # up to here: snapshots and revisions on each record
-_DEPLOYMENTS = (2, 0)
 _DEVICE_CACHE_FIRST = (1, 2)
 _DEVICE_CACHE = (2, 1)
 _USER_STATE_PREFERENCES = (1, 1)  # up to here: preferences instead of navigation
@@ -97,32 +91,6 @@ async def _migrate_library(major: int, minor: int, data: Doc) -> Doc:
     return {"items": items, "generation": 0}
 
 
-async def _migrate_deployments(major: int, minor: int, data: Doc) -> Doc:
-    if (major, minor) == _DEPLOYMENTS:
-        return data
-    if not within((major, minor), _DEPLOYMENTS_SNAPSHOTS):
-        raise StorageError(f"cannot read deployment store version {major}.{minor}")
-    records = {}
-    for key, raw in data["records"].items():
-        record = dict(raw)
-        if (item_id := raw.get("item_id")) is not None:
-            source = ("saved_effect", str(item_id), "migrated", None, raw["artifact_sha256"], raw.get("item_revision"))
-        else:
-            snapshot = raw["snapshot"]
-            provenance = snapshot["provenance"]
-            content = migrate_painted_v1(content_document(snapshot["content"]))
-            origin = (provenance.get("source_kind", "migrated"), provenance.get("source_id"))
-            source = ("snapshot", str(snapshot["name"]), *origin, canonical_hash(content), None)
-        *described, item_version = source
-        keys = ("source_kind", "selector_label", "source_origin_kind", "source_origin_id", "source_content_hash")
-        record.update(zip(keys, described, strict=True))
-        record.update(item_id=item_id, item_version=item_version)
-        for retired in ("item_revision", "snapshot_id", "snapshot"):
-            record.pop(retired, None)
-        records[str(key)] = record
-    return {"version": data["revision"], "records": records}
-
-
 async def _migrate_user_state(major: int, minor: int, data: Doc) -> Doc:
     if (major, minor) == _USER_STATE:
         return data
@@ -158,10 +126,8 @@ async def _migrate_user_state(major: int, minor: int, data: Doc) -> Doc:
 
 STORES: dict[str, Spec] = {
     LIBRARY: (*_LIBRARY, _migrate_library, {"items": {}, "generation": 0}),
-    DEPLOYMENTS: (*_DEPLOYMENTS, _migrate_deployments, {"version": 0, "records": {}}),
     DEVICE_CACHE: (*_DEVICE_CACHE, accept(_DEVICE_CACHE, _DEVICE_CACHE_FIRST), {"devices": {}}),
     USER_STATE: (*_USER_STATE, _migrate_user_state, {"users": {}}),
-    WORKSPACES: (*FIRST, accept(FIRST), {"devices": {}}),
 }
 
 
@@ -232,37 +198,3 @@ class Library:
         await self.document.update(apply)
         for listener in tuple(self.listeners):
             listener()
-
-
-class Deployments:
-    """Deployment records. Work interrupted by a restart is not left looking in progress."""
-
-    def __init__(self, document: Document) -> None:
-        self.document = document
-        self.listeners: set[Callable[[dict[str, Any]], None]] = set()
-
-    async def settle_interrupted(self) -> None:
-        changed = {}
-        for key, record in self.document.data["records"].items():
-            if record.get("phase") == "compiling":
-                changed[key] = {**record, "phase": "failed", "error_code": "home_assistant_restarted_before_write"}
-            elif record.get("phase") in IN_FLIGHT:
-                changed[key] = {**record, "phase": "uncertain", "error_code": "home_assistant_restarted"}
-        if changed:
-            await self.document.update(lambda d: {"version": d["version"] + 1, "records": {**d["records"], **changed}})
-
-    def records(self) -> list[dict[str, Any]]:
-        return list(self.document.data["records"].values())
-
-    async def write(self, record: dict[str, Any]) -> None:
-        def change(data: Doc) -> Doc:
-            records = {**data["records"], record["operation_id"]: record}
-            if len(records) > MAX_DEPLOYMENT_RECORDS:  # history beyond the newest records is diagnostic only
-                oldest = sorted(records, key=lambda k: records[k]["updated_at"])
-                for key in oldest[: len(records) - MAX_DEPLOYMENT_RECORDS]:
-                    del records[key]
-            return {"version": data["version"] + 1, "records": records}
-
-        await self.document.update(change)
-        for listener in tuple(self.listeners):
-            listener(record)

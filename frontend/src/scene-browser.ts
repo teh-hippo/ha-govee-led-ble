@@ -4,6 +4,7 @@ import { property, state } from "lit/decorators.js";
 import type { EffectStudioApi } from "./api";
 import { effectOriginDescription } from "./effect-editor-model";
 import type { SegmentedControlChange } from "./segmented-control";
+import "./palette-editor";
 import "./segmented-control";
 import {
   nativeSceneActions,
@@ -12,7 +13,6 @@ import {
   sceneHasParameterSurface,
   sceneKey,
   sceneSelectionKey,
-  sameSceneDeviceIdentity,
   sceneSpeedOptions,
   type CategorySelection,
   type NativeSceneAction,
@@ -36,6 +36,7 @@ import type {
   LibraryItem,
   LibrarySnapshot,
   PreviewStatus,
+  RGB,
   SceneSummary,
 } from "./types";
 import { scrollSelectedIntoView } from "./ui-utils";
@@ -187,8 +188,7 @@ export class GoveeSceneBrowser extends LitElement {
     if (
       this.viewState.selectedItem &&
       this.workflow.sceneDirty &&
-      this.viewState.content?.kind !== "scene_layered" &&
-      this.viewState.content?.kind !== "native_effect"
+      this.viewState.content?.kind !== "scene_layered"
     ) {
       void this.workflow.save(true, this.editorTransitionEpoch);
       return true;
@@ -207,7 +207,7 @@ export class GoveeSceneBrowser extends LitElement {
       | undefined;
     const deviceIdentityChanged =
       changed.has("device") &&
-      !sameSceneDeviceIdentity(previousDevice, this.device);
+      previousDevice?.config_entry_id !== this.device?.config_entry_id;
     if (deviceIdentityChanged || changed.has("api")) {
       this.workflow.configure(this.api, this.device);
     } else if (changed.has("device")) {
@@ -235,7 +235,7 @@ export class GoveeSceneBrowser extends LitElement {
       | undefined;
     const deviceIdentityChanged =
       changed.has("device") &&
-      !sameSceneDeviceIdentity(previousDevice, this.device);
+      previousDevice?.config_entry_id !== this.device?.config_entry_id;
     if ((deviceIdentityChanged || changed.has("api")) && this.api && this.device) {
       void this.workflow.loadCatalogue();
     }
@@ -413,10 +413,18 @@ export class GoveeSceneBrowser extends LitElement {
     const state = this.viewState;
     const scene = state.selectedScene!;
     const speed = scene.speed;
-    const speedIndex = state.content?.kind === "native_effect" && state.speedIndex === null
-      ? undefined : state.speedIndex ?? speed?.default_index ?? 0;
+    const speedIndex = (state.content?.kind === "native_diy" || state.content?.kind === "native_paint") &&
+      state.speedIndex === null ? undefined : state.speedIndex ?? speed?.default_index ?? 0;
     const custom = state.selectedItem !== undefined || state.editingCopy;
-    const layered = state.content?.kind === "scene_layered" || state.content?.kind === "native_effect";
+    const layered = state.content?.kind === "scene_layered" ||
+      state.content?.kind === "native_diy" || state.content?.kind === "native_paint";
+    const interactiveEditor =
+      state.content?.kind === "scene_layered";
+    const palette = state.content?.kind === "scene_palette" &&
+      state.content.layout === 0 &&
+      state.content.palette.length > 0
+      ? state.content.palette
+      : undefined;
     const nativeSelection = state.selectedItem === undefined && !state.editingCopy;
     const savingCopy = state.selectedItem === undefined && state.editingCopy;
     const saveDisabled = !state.name.trim() || (state.selectedItem !== undefined && !this.workflow.sceneDirty);
@@ -489,11 +497,8 @@ export class GoveeSceneBrowser extends LitElement {
                 this.liveApplyEnabled,
                 this.workflow.defaultWritePending,
                 state.selectedScene?.selector_only ?? false,
+                interactiveEditor,
               )
-                .filter(
-                  (action) =>
-                    action.id !== "edit" || layered,
-                )
                 .map((action) => this.renderNativeAction(action))
             : html`
                 ${state.selectedItem
@@ -529,7 +534,9 @@ export class GoveeSceneBrowser extends LitElement {
         </div>
       </header>
 
-      ${sceneHasParameterSurface(scene) ? this.renderParameters(speed!, speedIndex) : nothing}
+      ${sceneHasParameterSurface(scene) || palette
+        ? this.renderParameters(speed, speedIndex, palette)
+        : nothing}
     `;
   }
 
@@ -540,7 +547,7 @@ export class GoveeSceneBrowser extends LitElement {
         : action.id === "reset-default"
           ? this.resetToCatalogue
           : action.id === "save-as"
-            ? this.edit
+              ? this.startCopy
             : this.edit;
     return html`
       <button
@@ -557,29 +564,47 @@ export class GoveeSceneBrowser extends LitElement {
     `;
   }
 
-  private renderParameters(speed: NonNullable<SceneSummary["speed"]>, speedIndex: number | undefined) {
+  private renderParameters(
+    speed: SceneSummary["speed"],
+    speedIndex: number | undefined,
+    palette: RGB[] | undefined,
+  ) {
     return html`
       <div class="card scene-parameters">
-        ${speedIndex === undefined ? html`<p>Layer speeds are customised.</p>` : nothing}
+        ${palette
+          ? html`
+              <govee-palette-editor
+                .palette=${palette}
+                .minColours=${1}
+                .maxColours=${8}
+                .disabled=${!this.canControl || this.viewState.saving}
+                @palette-changed=${(
+                  event: CustomEvent<{ palette: RGB[] }>,
+                ) => {
+                  this.workflow.setPalette(event.detail.palette);
+                  this.sceneParameterChanged();
+                }}
+              ></govee-palette-editor>
+            `
+          : nothing}
+        ${speed && speedIndex === undefined
+          ? html`<p>Layer speeds are customised.</p>`
+          : nothing}
         <div class="parameter-list">
-          <govee-segmented-control
-            .label=${"Speed"}
-            .value=${speedIndex}
-            .options=${sceneSpeedOptions(speed.option_count, speed.default_index)}
-            .disabled=${!this.canControl || this.viewState.saving}
-            @value-changed=${(event: CustomEvent<SegmentedControlChange<number>>) => {
-              this.workflow.setSpeedIndex(event.detail.value);
-              if (this.isAdmin && this.autoSaveEnabled) {
-                if (this.liveApplyEnabled) {
-                  this.dispatchPreview();
-                } else {
-                  void this.workflow.setCurrentDefault(this.isAdmin);
-                }
-              } else {
-                this.dispatchPreview();
-              }
-            }}
-          ></govee-segmented-control>
+          ${speed
+            ? html`
+                <govee-segmented-control
+                  .label=${"Speed"}
+                  .value=${speedIndex}
+                  .options=${sceneSpeedOptions(speed.option_count, speed.default_index)}
+                  .disabled=${!this.canControl || this.viewState.saving}
+                  @value-changed=${(event: CustomEvent<SegmentedControlChange<number>>) => {
+                    this.workflow.setSpeedIndex(event.detail.value);
+                    this.sceneParameterChanged();
+                  }}
+                ></govee-segmented-control>
+              `
+            : nothing}
         </div>
       </div>
     `;
@@ -601,6 +626,22 @@ export class GoveeSceneBrowser extends LitElement {
     const detail = this.workflow.edit(this.canControl);
     if (detail) {
       this.emit<SceneEditSelection>("scene-edit-selected", detail);
+    }
+  }
+
+  private startCopy(): void {
+    this.workflow.startCopy(this.canControl);
+  }
+
+  private sceneParameterChanged(): void {
+    if (this.isAdmin && this.autoSaveEnabled) {
+      if (this.liveApplyEnabled) {
+        this.dispatchPreview();
+      } else {
+        void this.workflow.setCurrentDefault(this.isAdmin);
+      }
+    } else {
+      this.dispatchPreview();
     }
   }
 

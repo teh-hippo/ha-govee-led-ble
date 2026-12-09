@@ -1,33 +1,28 @@
 """The ceiling panel and ring, native uploads and catalogue replies through Home Assistant."""
 
-from copy import deepcopy
-from typing import Any
-
 import pytest
 from homeassistant.const import STATE_ON, STATE_UNKNOWN
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
-from custom_components.ha_govee_led_ble.models.catalogue import studio
-from custom_components.ha_govee_led_ble.models.h60a6 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Cap
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.status import decode
+from custom_components.ha_govee_led_ble.studio import projection as studio
 from tests.fake_lamp import Speaks, frame
-from tests.studio_client import apply_custom_effect, cancel, live, saved, ws
+from tests.lamps import NATIVE as MODEL
+from tests.studio_client import cancel, live, ws
 
-ENTITY = "light.govee_h60a6"
-NAME = "ihoment_H60A6_EEFF"
+ENTITY = "light.govee_hnative"
+NAME = "ihoment_NATIVE_EEFF"
 WHOLE_COLOUR = {0x8803: bytes.fromhex("ec000101")}  # protocol 1/1: one colour for the whole lamp
 PANEL, RING = f"{ENTITY}_panel", f"{ENTITY}_ring"
 WIFI = (b"1.00.10", b"1.00.01")  # the Wi-Fi chip answers its own version queries
-FACTS = studio(MODEL.folder)
-assert FACTS is not None
-TEMPLATES = FACTS["catalogue"]["templates"]
+TEMPLATE = next(iter(studio.templates(MODEL).values()))
 LAMP = pytest.mark.parametrize(
     "lamp",
-    [Speaks(MODEL, "ihoment_H60A6_EEFF", b"1.00.41", b"1.04.03", "segments", 4, native=True, part_count=2, wifi=WIFI)],
+    [Speaks(MODEL, "ihoment_NATIVE_EEFF", b"1.00.41", b"1.04.03", "segments", 4, native=True, part_count=2, wifi=WIFI)],
     indirect=True,
 )
 
@@ -35,7 +30,7 @@ LAMP = pytest.mark.parametrize(
 @LAMP
 async def test_parts_start_unknown_and_keep_their_existing_registry_ids(hass, setup_entry, lamp) -> None:
     lamp.power = True
-    entry = await setup_entry(title="Govee H60A6", data={"model": MODEL.sku})
+    entry = await setup_entry(MODEL.sku, title="Govee NATIVE")
     assert entry.state.value == "loaded", entry.reason
     assert hass.states.get(PANEL).state == hass.states.get(RING).state == STATE_UNKNOWN
     registry = er.async_get(hass)
@@ -56,9 +51,9 @@ async def test_parts_start_unknown_and_keep_their_existing_registry_ids(hass, se
 async def test_native_live_cancel_restores_the_static_appearance(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power, lamp.brightness = True, 60
     lamp.segments = [(100, (0, 255, 0))] * 13
-    entry = await setup_entry(title="Govee H60A6", data={"model": MODEL.sku})
+    entry = await setup_entry(MODEL.sku, title="Govee NATIVE")
     client = await hass_ws_client(hass)
-    assert (await live(client, entry, 1, TEMPLATES[0]["content"]))["success"]
+    assert (await live(client, entry, 1, TEMPLATE))["success"]
     await hass.async_block_till_done()
     assert lamp.mode is not None
     cancelled = await cancel(client)
@@ -68,20 +63,12 @@ async def test_native_live_cancel_restores_the_static_appearance(hass, setup_ent
     assert (lamp.power, lamp.brightness) == (True, 60)
 
 
-async def _preview_then_cancel(hass, entry, client) -> dict[str, Any]:
-    assert (await live(client, entry, 1, TEMPLATES[0]["content"]))["success"]
-    await hass.async_block_till_done(wait_background_tasks=True)  # the Live write runs in the background
-    (device,) = await cancel(client)
-    await hass.async_block_till_done()
-    return device
-
-
 @LAMP
 async def test_cancel_puts_back_the_known_panel_and_ring_flags(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power, lamp.report_parts_in_bulk, lamp.parts = True, True, [1, 0]
-    entry = await setup_entry(title="Govee H60A6", data={"model": MODEL.sku})
+    entry = await setup_entry(MODEL.sku, title="Govee NATIVE")
     client = await hass_ws_client(hass)
-    assert (await live(client, entry, 1, TEMPLATES[0]["content"]))["success"]
+    assert (await live(client, entry, 1, TEMPLATE))["success"]
     await hass.async_block_till_done(wait_background_tasks=True)
     lamp.parts = [0, 1]  # the preview left the panel off and the ring on
     cancelled = await cancel(client)
@@ -94,7 +81,7 @@ async def test_cancel_puts_back_the_known_panel_and_ring_flags(hass, setup_entry
     "lamp",
     [
         Speaks(
-            MODEL, "ihoment_H60A6_EEFF", b"1.00.42", b"1.04.03", "segments", 4, native=True, part_count=2, wifi=WIFI
+            MODEL, "ihoment_NATIVE_EEFF", b"1.00.42", b"1.04.03", "segments", 4, native=True, part_count=2, wifi=WIFI
         ),
         Speaks(MODEL, NAME, b"1.00.41", b"1.04.03", "segments", 4, WHOLE_COLOUR, native=True, part_count=2, wifi=WIFI),
     ],
@@ -103,12 +90,15 @@ async def test_cancel_puts_back_the_known_panel_and_ring_flags(hass, setup_entry
 )
 async def test_a_lamp_that_cannot_be_put_back_previews_live_only(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
-    entry = await setup_entry(title="Govee H60A6", data={"model": MODEL.sku})
+    entry = await setup_entry(MODEL.sku, title="Govee NATIVE")
     assert entry.state.value == "loaded", entry.reason
     client = await hass_ws_client(hass)
     (device,) = (await ws(client, "devices"))["result"]["devices"]
     assert device["live_restore"] is False
-    outcome = await _preview_then_cancel(hass, entry, client)
+    assert (await live(client, entry, 1, TEMPLATE))["success"]
+    await hass.async_block_till_done(wait_background_tasks=True)  # the Live write runs in the background
+    (outcome,) = await cancel(client)
+    await hass.async_block_till_done()
     assert outcome["outcome"] == "live_only"
     assert lamp.mode is not None  # the effect stays on the lamp
     if entry.runtime_data.resolved.caps & {Cap.RGB, Cap.COLOUR_TEMP}:
@@ -121,40 +111,23 @@ async def test_a_lamp_that_cannot_be_put_back_previews_live_only(hass, setup_ent
 
 
 @LAMP
-@pytest.mark.parametrize("content", [t["content"] for t in TEMPLATES])
-async def test_every_shipped_native_template_runs_as_saved_content(
-    hass, setup_entry, lamp, hass_ws_client, content
-) -> None:
-    lamp.power = True
-    entry = await setup_entry(title="Govee H60A6", data={"model": MODEL.sku})
-    assert entry.state.value == "loaded", entry.reason
-    client = await hass_ws_client(hass)
-    original = deepcopy(content)
-    item = await saved(client, "Ceiling programme", content)
-    assert "Ceiling programme" not in hass.states.get(ENTITY).attributes["effect_list"]  # it runs from Studio
-    record = await apply_custom_effect(hass, ENTITY, effect_id=item["id"])
-    assert (record["phase"], record["diy_code"]) == ("confirmed", 254)
-    assert hass.states.get(ENTITY).attributes["effect"] == "off"  # an unlisted effect has no name to report
-    assert content == original
-
-
-@LAMP
 async def test_scene_browser_describes_native_scenes_and_their_speed_options(
     hass, setup_entry, lamp, hass_ws_client
 ) -> None:
     lamp.power = True
-    entry = await setup_entry(title="Govee H60A6", data={"model": MODEL.sku})
+    entry = await setup_entry(MODEL.sku, title="Govee NATIVE")
     assert entry.state.value == "loaded", entry.reason
     client = await hass_ws_client(hass)
     result = await ws(client, "scene/catalogue/list", config_entry_id=entry.entry_id)
     assert result["success"], result
-    scenes = result["result"]["catalogue"]["scenes"]
-    native = [s for s in scenes if s["scene_type"] == 5]
-    assert native and all(s["parameter_kind"] == "layers" for s in native)  # editable, as master offered them
+    listed = result["result"]["catalogue"]["scenes"]
+    assert listed and all("scene_type" not in item and "layer_speeds" not in (item["speed"] or {}) for item in listed)
+    axis = entry.runtime_data.resolved.scenes
+    assert axis is not None
+    native = [scene for scene in axis.by_name.values() if scene.scene_type == 5 and axis.accepts(scene)]
+    assert native
     assert any(
-        s["speed"]["option_count"] == 3 and s["speed"]["default_index"] == 1 and len(s["speed"]["layer_speeds"]) == 3
-        for s in native
-        if s["speed"]
+        scene.speed_options == 3 and scene.speed_default == 1 and len(scene.native_speeds) == 3 for scene in native
     )
 
 
@@ -164,7 +137,7 @@ async def test_scene_browser_describes_native_scenes_and_their_speed_options(
         (
             Speaks(
                 MODEL,
-                "ihoment_H60A6_EEFF",
+                "ihoment_NATIVE_EEFF",
                 b"1.00.41",
                 b"1.04.03",
                 "segments",
@@ -184,7 +157,7 @@ async def test_geometry_and_part_colour_modes_come_from_the_complete_identity(
     hass, setup_entry, lamp, protocol
 ) -> None:
     lamp.power = True
-    entry = await setup_entry(title="Govee H60A6", data={"model": MODEL.sku})
+    entry = await setup_entry(MODEL.sku, title="Govee NATIVE")
     assert entry.state.value == "loaded", entry.reason
     assert entry.runtime_data.resolved.commands.segments == (1 if protocol == 1 else 13)
     ring_modes = hass.states.get(RING).attributes["supported_color_modes"]

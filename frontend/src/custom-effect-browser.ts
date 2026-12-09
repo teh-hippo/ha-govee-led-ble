@@ -73,7 +73,7 @@ export class GoveeCustomEffectBrowser extends LitElement {
     const entries = buildCustomEffectEntries(context, this.category);
     const canCreate =
       (this.category === "music" &&
-        Boolean(context.catalogue?.music_modes.length)) ||
+        Boolean(context.catalogue?.music?.modes.length)) ||
       newEffectKindForCategory(context, this.category) !== undefined;
     return html`
       <aside

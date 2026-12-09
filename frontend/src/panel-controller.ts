@@ -3,7 +3,7 @@ import { AsyncRequestController, type AsyncRequestToken } from "./async-request-
 import { cloneBuiltInDefaultBaselines } from "./built-in-default-state";
 import type { CustomEffectListEntry } from "./custom-effect-list";
 import {
-  cloneEditableEffect, customEffectCategoryForItem, effectContentEligible, isEditableEffectContent,
+  blankCustomEffect, cloneEditableEffect, customEffectCategoryForItem, isEditableEffectContent,
   libraryItemSyncResult, sameLibraryItemVersion, serialiseEditable, upsertSummary, type CustomEffectCategory,
   type EditableEffectContent,
 } from "./effect-editor-model";
@@ -34,7 +34,7 @@ import type { SceneEditSelection } from "./scene-browser-workflow";
 import type { ScenePreviewRequest } from "./scene-browser";
 import { isSceneContent } from "./scene-browser-model";
 import { errorCode, errorMessage } from "./ui-utils";
-import { isCompatibleEditorInfo } from "./validation";
+import { isCompatibleIntegrationVersion } from "./validation";
 
 type LoadRequest = AsyncRequestToken<{ api: EffectStudioApi }>;
 interface LibraryAutoSaveTarget {
@@ -89,7 +89,6 @@ export class PanelController {
   private compatibilityQueued?: {
     api: EffectStudioApi;
     deviceId: string;
-    revision: string | undefined;
     content: import("./types").EffectContent;
   };
   private compatibilityRequested?: PanelController["compatibilityQueued"];
@@ -134,8 +133,8 @@ export class PanelController {
         this.model.editorSource.kind === "none" || !isEditableEffectContent(this.model.content)) return;
     const previous = this.compatibilityRequested;
     if (previous?.api === api && previous.deviceId === device.config_entry_id &&
-        previous.revision === device.compatibility_revision && previous.content === this.model.content) return;
-    const request = {api, deviceId: device.config_entry_id, revision: device.compatibility_revision, content: this.model.content};
+        previous.content === this.model.content) return;
+    const request = {api, deviceId: device.config_entry_id, content: this.model.content};
     this.compatibilityRequested = request;
     this.model.contentCompatibility = undefined;
     const item = this.model.currentItem;
@@ -159,10 +158,9 @@ export class PanelController {
         try {
           result = await request.api.contentCompatibility(request.deviceId, request.content);
         } catch (error) {
-          result = {state: "unknown", reasons: [errorMessage(error)]};
+          result = {state: "incompatible", reasons: [errorMessage(error)], version: 0};
         }
         if (this.api !== request.api || this.model.selectedDeviceId !== request.deviceId ||
-            this.model.selectedDevice?.compatibility_revision !== request.revision ||
             this.model.content !== request.content) continue;
         this.model.patch({contentCompatibility: {deviceId: request.deviceId, content: request.content, result}});
         if (result.state === "compatible") this.preview.scheduleEdited();
@@ -194,18 +192,17 @@ export class PanelController {
     this.api = api;
     const request = this.loadRequests.begin({ api });
     try {
-      const [info, devices, library, customCatalogue, userState] = await Promise.all([
-        api.info(), api.devices(), api.library(), api.customCatalogue(), api.userState(),
+      const [deviceResponse, library, userState] = await Promise.all([
+        api.devices(), api.library(), api.userState(),
       ]);
       if (!this.loadIsCurrent(request)) return;
-      if (!isCompatibleEditorInfo(info)) {
+      if (!isCompatibleIntegrationVersion(deviceResponse.integration_version)) {
         throw new Error("This editor bundle is not compatible with the installed backend.");
       }
       this.model.patch({
-        devices,
-        integrationVersion: info.integration_version ?? undefined,
+        devices: deviceResponse.devices,
+        integrationVersion: deviceResponse.integration_version ?? undefined,
         library,
-        customCatalogue,
         userState,
         autoSaveEnabled: restoredAutoSave(userState.navigation.auto_save),
       });
@@ -310,6 +307,11 @@ export class PanelController {
       rootEpoch === this.model.editorTransitionEpoch;
     await this.preview.cancel(previousDeviceId);
     if (!isCurrent()) return;
+    if (typeof api?.device === "function") {
+      const refreshed = await this.refreshSelectedDevice(rootEpoch);
+      if (!isCurrent()) return;
+      if (refreshed) this.applyRootSectionPreferences();
+    }
     this.preview.deviceSelected(selectedDeviceId);
     if (api) {
       await this.subscribeSelectedDevice(api);
@@ -450,6 +452,21 @@ export class PanelController {
     category: CustomEffectCategory,
     returnFocus?: HTMLElement,
   ): Promise<void> {
+    if (category === "music") {
+      const mode = this.model.modelCatalogue?.music?.modes[0];
+      if (mode) {
+        await this.requestTransition(async () => {
+          await this.openCatalogueTemplate(
+            `template:music:${mode.id}`,
+            mode.label,
+            { section: "custom", category: "music" },
+            this.editor.beginSelectionTransition(),
+            true,
+          );
+        }, returnFocus);
+        return;
+      }
+    }
     await this.requestTransition(
       () => this.editor.newCustomEffect(category),
       returnFocus,
@@ -559,119 +576,13 @@ export class PanelController {
       this.model.library.items,
       (candidate) =>
         candidate.kind === "scene_builtin" || candidate.kind === "scene_palette" || candidate.kind === "scene_layered" ||
-          candidate.kind === "native_effect" && candidate.template !== undefined
-          ? candidate.template?.sku === this.model.selectedModel ||
-            device.effect_compatibilities?.[candidate.id]?.version === candidate.version &&
+          (candidate.kind === "native_diy" || candidate.kind === "native_paint") && candidate.template !== undefined
+          ? device.effect_compatibilities?.[candidate.id]?.version === candidate.version &&
             device.effect_compatibilities[candidate.id].state === "compatible"
           : this.model.libraryItemAvailable(candidate),
-      this.model.modelCatalogue,
     );
-    if (context.kind === "native-scene") {
-      if (!this.model.scenesAvailable) {
-        return;
-      }
-      if (navigateToContext) {
-        this.model.patch({
-          section: "scenes",
-          sceneEditorOpen: false,
-          notice: undefined,
-        });
-      }
-      if (this.model.section === "scenes") {
-        this.model.patch({ sceneInitialSelection: { kind: "native", effect: context.effect } });
-      }
-      return;
-    }
     if (this.model.section === "scenes") {
       this.model.patch({ sceneInitialSelection: { kind: "none" } });
-    }
-    if (context.kind === "native-profile") {
-      if (
-        (context.section === "video" && !this.model.videoAvailable) ||
-        (context.section === "custom" &&
-          (!context.category ||
-            !this.model.customEffectCategoryAvailable(context.category)))
-      ) {
-        return;
-      }
-      if (navigateToContext) {
-        this.model.patch({
-          section: context.section,
-          ...(context.section === "custom" && context.category
-            ? { customEffectCategory: context.category }
-            : {}),
-          sceneEditorOpen: false,
-          notice: undefined,
-        });
-      }
-      if (
-        context.section !== this.model.section ||
-        (context.section === "custom" &&
-          context.category !== this.model.customEffectCategory)
-      ) {
-        return;
-      }
-      if (context.section === "video") {
-        const template = this.model.videoTemplate(context.mode);
-        if (!template) {
-          return;
-        }
-        await this.openCatalogueTemplate(
-          template.id,
-          template.label,
-          { section: "video" },
-          transitionEpoch,
-          false,
-        );
-      } else {
-        await this.openCatalogueTemplate(
-          `template:music:${context.mode}`,
-          context.label,
-          {
-            section: "custom",
-            category: context.category ?? "music",
-          },
-          transitionEpoch,
-          false,
-        );
-      }
-      return;
-    }
-    if (context.kind === "workspace") {
-      if (
-        (context.section === "video" && !this.model.videoAvailable) ||
-        (context.section === "custom" &&
-          (!context.category ||
-            !this.model.customEffectCategoryAvailable(context.category)))
-      ) {
-        return;
-      }
-      if (navigateToContext) {
-        this.model.patch({
-          section: context.section,
-          ...(context.section === "custom" && context.category
-            ? { customEffectCategory: context.category }
-            : {}),
-          sceneEditorOpen: false,
-          notice: undefined,
-        });
-      }
-      if (
-        context.section !== this.model.section ||
-        (context.section === "custom" &&
-          context.category !== this.model.customEffectCategory)
-      ) {
-        return;
-      }
-      if (!this.editor.openActiveWorkspace(context, transitionEpoch)) {
-        this.editor.clearSelection(transitionEpoch);
-      } else if (this.model.editorSource.kind === "catalogue") {
-        await this.refreshCurrentBuiltInBaselines(
-          this.model.editorSource.selectionIdentity,
-          transitionEpoch,
-        );
-      }
-      return;
     }
     if (context.kind === "root") {
       return;
@@ -679,7 +590,7 @@ export class PanelController {
     const item = context.item;
     if (
       item.kind === "scene_builtin" || item.kind === "scene_palette" || item.kind === "scene_layered" ||
-      item.kind === "native_effect" && item.template !== undefined
+      (item.kind === "native_diy" || item.kind === "native_paint") && item.template !== undefined
     ) {
       if (!this.model.scenesAvailable) {
         return;
@@ -697,8 +608,8 @@ export class PanelController {
       return;
     }
     if (
-      (item.kind === "video_profile" && !this.model.videoAvailable) ||
-      (item.kind !== "video_profile" &&
+      (item.kind === "video" && !this.model.videoAvailable) ||
+      (item.kind !== "video" &&
         !this.model.customEffectCategoryAvailable(
           this.categoryForItem(item),
         ))
@@ -707,7 +618,7 @@ export class PanelController {
     }
     if (navigateToContext) {
       this.model.patch(
-        item.kind === "video_profile"
+        item.kind === "video"
           ? {
               section: "video",
               sceneEditorOpen: false,
@@ -722,8 +633,8 @@ export class PanelController {
       );
     }
     if (
-      (item.kind === "video_profile" && this.model.section !== "video") ||
-      (item.kind !== "video_profile" &&
+      (item.kind === "video" && this.model.section !== "video") ||
+      (item.kind !== "video" &&
         (this.model.section !== "custom" ||
           this.categoryForItem(item) !==
             this.model.customEffectCategory))
@@ -744,10 +655,33 @@ export class PanelController {
   ): Promise<boolean> {
     const api = this.api;
     const device = this.model.selectedDevice;
+    const catalogue = this.model.modelCatalogue;
     if (!api || !device) {
       return false;
     }
     try {
+      if (
+        templateId === "template:paint" ||
+        templateId.startsWith("template:single:")
+      ) {
+        let direct: import("./types").EffectContent | undefined;
+        if (templateId === "template:paint" && catalogue) {
+          direct = blankCustomEffect("painted", catalogue, this.model.paintedSegmentCount);
+        } else if (templateId.startsWith("template:single:") && catalogue) {
+          const [, , familyId, variantId] = templateId.split(":");
+          direct = blankCustomEffect("palette", catalogue, Number(familyId), Number(variantId));
+        }
+        if (!direct || !isEditableEffectContent(direct)) return false;
+        this.editor.openEditableDraft(
+          label,
+          cloneEditableEffect(direct),
+          templateId,
+          owner,
+          preview,
+          transitionEpoch,
+        );
+        return true;
+      }
       const detail = await api.templateDefault(
         device.config_entry_id,
         templateId,
@@ -761,16 +695,27 @@ export class PanelController {
       ) {
         return false;
       }
-      this.editor.openEditableTemplate(
-        label,
-        detail.content,
-        templateId,
-        owner,
-        preview,
-        transitionEpoch,
-        detail.catalogue_content,
-        detail.has_default,
-      );
+      if (templateId.startsWith("template:native-diy:")) {
+        this.editor.openEditableDraft(
+          label,
+          cloneEditableEffect(detail.content),
+          templateId,
+          owner,
+          preview,
+          transitionEpoch,
+        );
+      } else {
+        this.editor.openEditableTemplate(
+          label,
+          detail.content,
+          templateId,
+          owner,
+          preview,
+          transitionEpoch,
+          detail.catalogue_content,
+          detail.has_default,
+        );
+      }
       return true;
     } catch (error) {
       if (transitionEpoch === this.model.editorTransitionEpoch) {
@@ -779,46 +724,6 @@ export class PanelController {
         });
       }
       return false;
-    }
-  }
-
-  private async refreshCurrentBuiltInBaselines(
-    templateId: string,
-    transitionEpoch: number,
-  ): Promise<void> {
-    const api = this.api;
-    const device = this.model.selectedDevice;
-    if (!api || !device) {
-      return;
-    }
-    try {
-      const detail = await api.templateDefault(
-        device.config_entry_id,
-        templateId,
-      );
-      if (
-        api === this.api &&
-        transitionEpoch === this.model.editorTransitionEpoch &&
-        this.model.editorSource.kind === "catalogue" &&
-        this.model.editorSource.selectionIdentity === templateId &&
-        isEditableEffectContent(detail.content) &&
-        isEditableEffectContent(detail.catalogue_content)
-      ) {
-        this.model.patch({
-          resetBaseline: cloneEditableEffect(detail.catalogue_content),
-          builtInBaselines: cloneBuiltInDefaultBaselines(
-            detail.catalogue_content,
-            detail.content,
-            detail.has_default,
-          ),
-        });
-      }
-    } catch (error) {
-      if (transitionEpoch === this.model.editorTransitionEpoch) {
-        this.model.patch({
-          notice: `Could not refresh the built-in default: ${errorMessage(error)}`,
-        });
-      }
     }
   }
 
@@ -1314,18 +1219,15 @@ export class PanelController {
 
   public async approveDiyDestination(): Promise<void> {
     const device = this.model.selectedDevice;
-    const catalogue = this.model.modelCatalogue;
     const destination = this.model.diyDestination;
-    const route = catalogue?.diy_destination_route;
-    const authority = device?.diy_destination_authority;
+    const range = this.model.diyDestinationRange;
     if (
       !this.model.diyDestinationRequired ||
       device === undefined ||
       destination === undefined ||
-      route === undefined ||
-      authority === undefined ||
-      destination < (catalogue?.diy_destination_min ?? 0) ||
-      destination > (catalogue?.diy_destination_max ?? 0xffff)
+      range == null ||
+      destination < range.min ||
+      destination > range.max
     ) {
       this.model.patch({ notice: this.model.diyDestinationApprovalMessage });
       return;
@@ -1333,12 +1235,9 @@ export class PanelController {
     this.model.patch({
       diyDestinationApproval: {
         config_entry_id: device.config_entry_id,
-        model: device.model,
         destination,
-        minimum: catalogue?.diy_destination_min ?? 0,
-        maximum: catalogue?.diy_destination_max ?? 0xffff,
-        route,
-        authority,
+        minimum: range.min,
+        maximum: range.max,
         overwrite_confirmed: true,
       },
       notice: undefined,
@@ -1388,7 +1287,6 @@ export class PanelController {
             device.config_entry_id,
             this.model.currentItem,
             undefined,
-            false,
             consent,
           );
         }
@@ -1579,7 +1477,7 @@ export class PanelController {
           editorSource: {
             kind: "saved",
             owner:
-              result.content.kind === "video_profile"
+              result.content.kind === "video"
                 ? { section: "video" }
                 : {
                     section: "custom",
@@ -1778,7 +1676,7 @@ export class PanelController {
       ) {
         this.editor.applyLibraryItem(result);
         this.model.patch({
-          ...(result.content.kind === "video_profile"
+          ...(result.content.kind === "video"
             ? {}
             : {
                 section: "custom" as const,
@@ -1840,6 +1738,10 @@ export class PanelController {
 
   private openRootCreateView(): void {
     this.editor.reset();
+    this.applyRootSectionPreferences();
+  }
+
+  private applyRootSectionPreferences(): void {
     const navigation = this.model.userState?.navigation ?? {};
     const remembered = navigation.custom_category;
     const customEffectCategory = restoredCustomEffectCategory(
@@ -1987,7 +1889,7 @@ export class PanelController {
             editorSource: {
               kind: "saved",
               owner:
-                result.content.kind === "video_profile"
+                result.content.kind === "video"
                   ? { section: "video" }
                   : {
                       section: "custom",
@@ -2134,8 +2036,6 @@ export class PanelController {
         !this.model.liveApplyEnabled || transitionEpoch !== this.model.editorTransitionEpoch) {
       return false;
     }
-    if (device.effect_compatibilities === undefined &&
-        !effectContentEligible(item.content, this.model.modelCatalogue, device.model, device.segment_count)) return false;
     const configEntryId = device.config_entry_id;
     const consent = this.model.diyDestinationConsent;
     if (this.model.diyDestinationRequired && consent === undefined) {
@@ -2249,18 +2149,18 @@ export class PanelController {
     try {
       unsubscribe = await api.subscribeDevice(
         configEntryId,
-        (device) => {
+        (deviceState) => {
           if (
             !isCurrent() ||
             this.model.stateUpdatesUnavailable ||
-            device.config_entry_id !== this.model.selectedDeviceId
+            deviceState.config_entry_id !== this.model.selectedDeviceId
           ) {
             return;
           }
           this.model.patch({
             devices: this.model.devices.map((current) =>
-              current.config_entry_id === device.config_entry_id
-                ? device
+              current.config_entry_id === deviceState.config_entry_id
+                ? { ...current, ...deviceState }
                 : current,
             ),
           });

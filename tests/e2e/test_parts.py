@@ -224,7 +224,7 @@ async def test_a_part_switch_shows_the_part_this_lamp_numbers_so(hass, setup_ent
 async def test_a_part_switch_survives_setting_up_again(hass, setup_entry, lamp) -> None:
     middle = replace(PARTS, parts=(replace(PARTS.parts[0], key="middle"), PARTS.parts[1]))
     with patch.dict(MODELS, {PARTS.sku: middle}):
-        entry = await setup_entry(title="Govee HPART", data={"model": PARTS.sku})
+        entry = await setup_entry(PARTS.sku, title="Govee HPART")
         registry = er.async_get(hass)
         switch = registry.async_get_entity_id("switch", DOMAIN, f"{_ADDR}_middle_enabled")
         assert switch is not None

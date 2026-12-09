@@ -2,6 +2,7 @@ meta:
   id: effect_bodies
   title: Uploaded effect bodies
   endian: le
+  bit-endian: be
   imports:
     - shared_values
     - selectors
@@ -34,14 +35,20 @@ types:
   palette_scene:
     doc: Type-1 catalogue scene body (upload subtype 1).
     seq:
-      - id: config
-        type: u1
+      - id: brightness_flag
+        type: b1
+      - id: layout
+        type: b3
         doc: >
           Packed colour stride, layout and brightness flag. Layout 1 is present in
           historical cross-SKU data, including stride-5 inline records on
           downlight/backlight catalogues, while a crafted 0x93 body was acknowledged
           without replacing the active layout-0 body. Layout-1 support is therefore
           rejected rather than inferred from parser structure.
+      - id: unknown_flag
+        type: b1
+      - id: colour_stride
+        type: b3
         valid:
           expr: 'layout <= 1 and (colour_stride == 3 or (layout == 1 and colour_stride == 5))'
       - id: num_steps
@@ -66,13 +73,6 @@ types:
         type: u1
         valid: 0
         repeat: eos
-    instances:
-      colour_stride:
-        value: 'config & 0x07'
-      layout:
-        value: '(config >> 4) & 0x07'
-      brightness_flag:
-        value: '(config & 0x80) != 0'
   palette_step:
     seq:
       - id: colour

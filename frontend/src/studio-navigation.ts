@@ -1,18 +1,10 @@
 import type {
-  CatalogueTemplate,
   DeviceCapabilities,
-  EffectContent,
   EffectUserState,
-  LibraryOrigin,
   LibrarySummary,
   ModelEffectCatalogue,
-  VideoProfileContent,
 } from "./types";
 import type { CustomEffectCategory } from "./effect-editor-model";
-import {
-  customEffectCategoryForKind,
-  normaliseCustomEffectKind,
-} from "./custom-effect-policies";
 
 const PANEL_PATH = "/ha-govee-led-ble";
 const DEVICE_ROUTE = `${PANEL_PATH}/editor`;
@@ -24,51 +16,32 @@ export interface StudioNavigationItem {
 }
 export type ActiveStudioContext =
   | { kind: "saved"; item: LibrarySummary }
-  | { kind: "native-scene"; effect: string }
-  | {
-      kind: "native-profile";
-      section: "video" | "custom";
-      category?: "music";
-      mode: string;
-      label: string;
-    }
-  | {
-      kind: "workspace";
-      section: "video" | "custom";
-      category?: CustomEffectCategory;
-      content: EffectContent;
-      origin: LibraryOrigin;
-      label: string;
-    }
   | { kind: "root" };
 
-export type VideoCatalogueTemplate = CatalogueTemplate & {
-  content: VideoProfileContent;
-};
+export interface VideoCatalogueTemplate {
+  id: string;
+  label: string;
+  category: "video";
+  mode: string;
+}
 
 export function videoCatalogueTemplates(
   catalogue: ModelEffectCatalogue | undefined,
 ): VideoCatalogueTemplate[] {
-  if (!catalogue) {
-    return [];
-  }
-  const modes = new Set(catalogue.video_modes.map((mode) => mode.id));
-  return (catalogue.templates ?? []).filter(
-    (template): template is VideoCatalogueTemplate =>
-      template.category === "video" &&
-      template.content.kind === "video_profile" &&
-      template.content.model === catalogue.sku &&
-      modes.has(template.content.mode),
-  );
+  if (!catalogue?.video) return [];
+  return catalogue.video.modes.map(mode => ({
+    id: `template:video:${mode.id}`,
+    label: mode.label,
+    category: "video",
+    mode: mode.id,
+  }));
 }
 
 export function videoCatalogueTemplate(
   catalogue: ModelEffectCatalogue | undefined,
   mode: string,
 ): VideoCatalogueTemplate | undefined {
-  return videoCatalogueTemplates(catalogue).find(
-    (template) => template.content.mode === mode,
-  );
+  return videoCatalogueTemplates(catalogue).find(template => template.mode === mode);
 }
 
 export function deviceIdFromEditorPath(pathname: string): string | undefined {
@@ -160,27 +133,10 @@ export function activeStudioContext(
   device: DeviceCapabilities | undefined,
   items: readonly LibrarySummary[],
   itemAvailable: (item: LibrarySummary) => boolean,
-  catalogue: ModelEffectCatalogue | undefined,
 ): ActiveStudioContext {
   const active = device?.active_state;
   const hint = active?.active_effect;
   const observedSignature = active ? activeStateSignature(active) : undefined;
-  const workspace = device?.active_workspace;
-  const workspaceLocation =
-    workspace &&
-    workspace.config_entry_id === device.config_entry_id &&
-    workspace.model === device.model
-      ? workspaceStudioLocation(workspace.content)
-      : undefined;
-  if (workspace && workspaceLocation) {
-    return {
-      kind: "workspace",
-      ...workspaceLocation,
-      content: workspace.content,
-      origin: workspace.origin,
-      label: workspace.selector_label,
-    };
-  }
   if (
     hint?.source_kind === "saved_effect" &&
     hint.item_id &&
@@ -201,84 +157,14 @@ export function activeStudioContext(
   if (hint) {
     return { kind: "root" };
   }
-  const nativeMode = active?.native_mode;
-  if (!nativeMode) {
-    return { kind: "root" };
-  }
-  if (
-    active.mode === "scene" &&
-    active.effect === nativeMode
-  ) {
-    return { kind: "native-scene", effect: nativeMode };
-  }
-  if (active.mode === "video") {
-    const template = videoCatalogueTemplate(catalogue, nativeMode);
-    return template
-      ? {
-          kind: "native-profile",
-          section: "video",
-          mode: template.content.mode,
-          label: template.label,
-        }
-      : { kind: "root" };
-  }
-  if (active.mode === "music") {
-    const mode = catalogue?.music_modes.find(
-      (candidate) => candidate.id === nativeMode,
-    );
-    return mode
-      ? {
-          kind: "native-profile",
-          section: "custom",
-          category: "music",
-          mode: mode.id,
-          label: mode.label,
-        }
-      : { kind: "root" };
-  }
   return { kind: "root" };
 }
 
 function activeStateSignature(
   active: NonNullable<DeviceCapabilities["active_state"]>,
 ): string | undefined {
-  if (active.mode === "custom" && active.diy_code !== null) {
+  if (active.mode === "custom" && active.diy_code !== null && active.diy_code !== undefined) {
     return `custom:${active.diy_code}`;
-  }
-  if (active.mode === "scene" && active.effect) {
-    return `scene:${active.effect}`;
-  }
-  if (
-    (active.mode === "music" || active.mode === "video") &&
-    active.native_mode
-  ) {
-    return `${active.mode}:${active.native_mode}`;
-  }
-  return undefined;
-}
-
-function workspaceStudioLocation(
-  content: EffectContent,
-): Pick<
-  Extract<ActiveStudioContext, { kind: "workspace" }>,
-  "section" | "category"
-> | undefined {
-  if (content.kind === "video_profile") {
-    return { section: "video" };
-  }
-  if (content.kind === "music_profile") {
-    return { section: "custom", category: "music" };
-  }
-  if (content.kind === "static_rgb") return { section: "custom", category: "static" };
-  if (normaliseCustomEffectKind(content.kind) !== undefined) {
-    return {
-      section: "custom",
-      category: customEffectCategoryForKind(content.kind),
-    };
-  }
-  if (content.kind === "advanced" || content.kind === "workshop" || content.kind === "workshop_rgb" || content.kind === "workshop_rgbic_v2" ||
-      content.kind === "shared_scene_rgb" || content.kind === "shared_scene_rgbic_v1") {
-    return { section: "custom", category: "advanced" };
   }
   return undefined;
 }

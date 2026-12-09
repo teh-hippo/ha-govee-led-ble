@@ -10,72 +10,31 @@ test("fixed-colour-only music keeps its picker without offering automatic colour
   expect(content.colour).toEqual([12, 34, 56]);
 });
 
-test("combined music filters each source roster and retains independent style", async ({ page }) => {
-  await page.goto("/tests/browser/fixtures/music-profile-editor.html?combined");
-  const editor = page.locator("body > govee-music-profile-editor");
-  const children = editor.locator("govee-music-profile-editor");
-  await expect(children).toHaveCount(2);
-  await expect(children.nth(1).getByLabel("Reactive effect").locator("option[value='vortex']")).toHaveCount(0);
-  await expect(children.nth(0).getByLabel("Reactive effect").locator("option[value='vortex']")).toHaveCount(1);
-  const original = await editor.evaluate(element => (element as GoveeMusicProfileEditor).content!);
-  await children.nth(0).getByLabel("Style", { exact: true }).selectOption("dynamic");
-  const changed = await editor.evaluate(element => (element as GoveeMusicProfileEditor).content!);
-  expect(changed.zones![0].calm).toBe(false);
-  expect(changed.zones![1]).toEqual(original.zones![1]);
-});
-
-test("paired music edits isolate zones and do not bubble child mode changes to the parent", async ({ page }) => {
-  await page.goto("/tests/browser/fixtures/music-profile-editor.html?paired");
-  const editor = page.locator("body > govee-music-profile-editor");
-  const children = editor.locator("govee-music-profile-editor");
-  await expect(children).toHaveCount(2);
-  await expect(page.getByRole("slider", {name: "Sensitivity", exact: true})).toHaveCount(1);
-  await expect(children.getByLabel("Reactive effect").locator("option[value='paired']")).toHaveCount(0);
-  const original = await editor.evaluate(el => (el as GoveeMusicProfileEditor).content);
-  await children.nth(1).getByLabel("Reactive effect").selectOption("luminous");
-  const changed = await editor.evaluate(el => (el as GoveeMusicProfileEditor).content!);
-  expect(changed.mode).toBe("paired");
-  expect(changed.zones![0]).toEqual(original!.zones![0]);
-  expect(changed.zones![1]).toEqual({id: "base", mode: "luminous", parameters: {}});
-  await expect(children.nth(1).locator("govee-palette-editor")).toBeVisible();
-  await children.nth(0).getByRole("slider", {name: "Relative brightness", exact: true}).evaluate(el => {
-    (el as HTMLInputElement).value = "31";
-    el.dispatchEvent(new Event("input", {bubbles: true}));
-    el.dispatchEvent(new Event("change", {bubbles: true}));
-  });
-  const final = await editor.evaluate(el => (el as GoveeMusicProfileEditor).content!);
-  expect(final.zones![0].parameters.relative_brightness).toBe(31);
-  expect(final.zones![1]).toEqual(changed.zones![1]);
-  expect(final.zones![0].body).toBe(original!.zones![0].body);
-});
-
-for (const width of [390, 1280]) {
-  test(`optional music palette edits, bounds and reset at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({width, height: 900});
-    await page.goto("/tests/browser/fixtures/music-profile-editor.html?palette");
-    const editor = page.locator("govee-music-profile-editor");
-    const palette = page.locator("govee-palette-editor");
-    await expect(palette).toBeVisible();
-    expect(await editor.evaluate(el => (el as GoveeMusicProfileEditor).content!.palette)).toBeUndefined();
+test("optional music palette edits, bounds and reset at 390px", async ({ page }) => {
+  await page.setViewportSize({width: 390, height: 900});
+  await page.goto("/tests/browser/fixtures/music-profile-editor.html?palette");
+  const editor = page.locator("govee-music-profile-editor");
+  const palette = page.locator("govee-palette-editor");
+  await expect(palette).toBeVisible();
+  expect(await editor.evaluate(el => (el as GoveeMusicProfileEditor).content!.palette)).toBeUndefined();
+  await palette.getByRole("button", {name: "Add colour", exact: true}).click();
+  expect(await editor.evaluate(el => (el as GoveeMusicProfileEditor).content!.palette?.length)).toBe(3);
+  await page.mouse.click(1, 1);
+  for (let i = 3; i < 8; i++) {
     await palette.getByRole("button", {name: "Add colour", exact: true}).click();
-    expect(await editor.evaluate(el => (el as GoveeMusicProfileEditor).content!.palette?.length)).toBe(3);
-    await page.getByText("Music colours", {exact: true}).click();
-    for (let i = 3; i < 8; i++) {
-      await palette.getByRole("button", {name: "Add colour", exact: true}).click();
-      await page.getByText("Music colours", {exact: true}).click();
-    }
-    await expect(palette.getByRole("button", {name: "Add colour", exact: true})).toBeHidden();
-    await page.getByRole("button", {name: "Use default colours"}).click();
-    expect(await editor.evaluate(el => (el as GoveeMusicProfileEditor).content!.palette)).toBeUndefined();
-    await expect(palette.getByRole("button", {name: "Add colour", exact: true})).toBeVisible();
-    await editor.evaluate(el => { (el as GoveeMusicProfileEditor).disabled = true; });
-    await expect(palette.getByRole("button", {name: "Add colour", exact: true})).toBeDisabled();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  });
-}
+    await page.mouse.click(1, 1);
+  }
+  await expect(palette.getByRole("button", {name: "Add colour", exact: true})).toBeHidden();
+  await page.getByRole("button", {name: "Use default colours"}).click();
+  expect(await editor.evaluate(el => (el as GoveeMusicProfileEditor).content!.palette)).toBeUndefined();
+  await expect(palette.getByRole("button", {name: "Add colour", exact: true})).toBeVisible();
+  await editor.evaluate(el => { (el as GoveeMusicProfileEditor).disabled = true; });
+  await expect(palette.getByRole("button", {name: "Add colour", exact: true})).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
 
 test("unqualified music palette is not editable", async ({ page }) => {
-  await page.goto("/tests/browser/fixtures/music-profile-editor.html?unknown");
+  await page.goto("/tests/browser/fixtures/music-profile-editor.html");
   await expect(page.locator("govee-palette-editor")).toBeHidden();
 });
 
@@ -128,15 +87,7 @@ test("selector parameters reuse shared controls without exposing legacy style", 
   )).toEqual({response: "dynamic"});
 });
 
-test("enabling fixed bar colour submits the displayed defaults without requiring a colour edit", async ({ page }) => {
-  await page.goto("/tests/browser/fixtures/music-profile-editor.html?bar-colours");
-  await page.getByRole("checkbox", {name: "Fixed colour", exact: true}).check();
-  expect(await page.locator("govee-music-profile-editor").evaluate(el =>
-    (el as GoveeMusicProfileEditor).content!.parameters,
-  )).toEqual({fixed_colour: true, left_colour: 0xff0000, right_colour: 0xff0000});
-});
-
-test("per-bar music colour controls preserve omitted and unequal sibling parameters", async ({ page }) => {
+test("music colour parameters preserve omitted and unequal RGB siblings", async ({ page }) => {
   await page.goto("/tests/browser/fixtures/music-profile-editor.html?bar-colours");
   const editor = page.locator("govee-music-profile-editor");
   await expect(page.getByRole("group", {name: "Left colour", exact: true})).toBeVisible();
@@ -147,70 +98,53 @@ test("per-bar music colour controls preserve omitted and unequal sibling paramet
     detail: {colour: [17, 34, 51]}, bubbles: true, composed: true,
   })));
   expect(await editor.evaluate(el => (el as GoveeMusicProfileEditor).content!.parameters)).toEqual({
-    fixed_colour: true, left_colour: 0x112233,
+    left_colour: [17, 34, 51],
   });
   await fields.last().evaluate(el => el.dispatchEvent(new CustomEvent("colour-changed", {
     detail: {colour: [68, 85, 102]}, bubbles: true, composed: true,
   })));
   expect(await editor.evaluate(el => (el as GoveeMusicProfileEditor).content!.parameters)).toEqual({
-    fixed_colour: true, left_colour: 0x112233, right_colour: 0x445566,
+    left_colour: [17, 34, 51], right_colour: [68, 85, 102],
   });
 });
 
-test("H617A fixed colour contract follows the exact legacy editor roster", async ({ page }) => {
-  for (const mode of ["spectrum", "rolling", "energetic"]) {
-    await page.goto(`/tests/browser/fixtures/music-profile-editor.html?mode=${mode}`);
-    const control = page.getByLabel("Colour mode", {exact: true});
-    if (mode === "energetic") {
-      await expect(control).toBeHidden();
-    } else {
-      await control.selectOption("fixed");
-      await expect(page.getByRole("group", {name: "Fixed colour", exact: true})).toBeVisible();
-    }
-  }
+test("the mode selector offers only the current device roster", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/music-profile-editor.html");
+  await expect(page.getByLabel("Reactive effect").locator("option")).toHaveCount(3);
 });
 
-test("Hopping background uses RGB picker and exact no-colour sentinel without dropping siblings", async ({ page }) => {
-  await page.goto("/tests/browser/fixtures/music-profile-editor.html?mode=hopping");
+test("a background colour uses RGB values and null without dropping siblings", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/music-profile-editor.html");
   const editor = page.locator("govee-music-profile-editor");
   await editor.evaluate(el => {
     const editor = el as GoveeMusicProfileEditor;
-    editor.content = {...editor.content!, palette: [[12, 34, 56]], parameters: {background: 0, relative_brightness: 17}};
+    editor.content = {...editor.content!, palette: [[12, 34, 56]], parameters: {background: [0, 0, 0], relative_brightness: 17}};
   });
   await expect(page.getByRole("slider", {name: "Background", exact: true})).toBeHidden();
   await expect(page.getByRole("group", {name: "Background colour", exact: true})).toBeVisible();
   await page.getByRole("button", {name: "No colour", exact: true}).click();
   expect(await editor.evaluate(el => (el as GoveeMusicProfileEditor).content)).toMatchObject({
-    palette: [[12, 34, 56]], parameters: {background: 0x010101, relative_brightness: 17},
+    palette: [[12, 34, 56]], parameters: {background: null, relative_brightness: 17},
   });
   await page.locator("govee-single-colour-field").evaluate(el => el.dispatchEvent(new CustomEvent("colour-changed", {
     detail: {colour: [32, 96, 160]}, bubbles: true, composed: true,
   })));
   expect(await editor.evaluate(el => (el as GoveeMusicProfileEditor).content)).toMatchObject({
-    palette: [[12, 34, 56]], parameters: {background: 0x2060a0, relative_brightness: 17},
+    palette: [[12, 34, 56]], parameters: {background: [32, 96, 160], relative_brightness: 17},
   });
 });
 
-test("Piano gradient remains editable with unknown IC count", async ({ page }) => {
-  await page.goto("/tests/browser/fixtures/music-profile-editor.html?mode=piano_keys&unknown");
-  await expect(page.getByRole("slider", {name: "Key count", exact: true})).toBeHidden();
-  await page.getByRole("checkbox", {name: "Gradient", exact: true}).check();
-  expect(await page.locator("govee-music-profile-editor").evaluate(el => (el as GoveeMusicProfileEditor).content!.parameters.gradient)).toBe(true);
-  await expect(page.locator("govee-palette-editor")).toBeVisible();
-});
-
 test("retained-body edit emits only explicit intent and leaves fresh content intact", async ({ page }) => {
-  await page.goto("/tests/browser/fixtures/music-profile-editor.html?unknown");
+  await page.goto("/tests/browser/fixtures/music-profile-editor.html");
   const editor = page.locator("govee-music-profile-editor");
   await editor.evaluate(el => {
     const editor = el as GoveeMusicProfileEditor;
+    editor.catalogue!.music!.settings.piano_keys.parameters.gradient = {
+      kind: "switch", default: false, min: 0, max: 0, options: [],
+    };
     editor.configEntryId = "device-a";
     editor.retainedEdit = {
       mode: editor.content!.mode, revision: 7, parameters: { gradient: false }, calm: null,
-      settings: { available: false, style: false, calm_default: false, colour: false,
-        evidence: "template", palette_size: 2, parameters: {
-          gradient: { kind: "switch", default: false, min: 0, max: 1, options: [] },
-        } },
     };
     el.addEventListener("retained-music-edit", event => {
       el.setAttribute("data-edit", JSON.stringify((event as CustomEvent).detail));

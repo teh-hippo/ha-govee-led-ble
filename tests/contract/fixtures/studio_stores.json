@@ -1,3692 +1,766 @@
 {
- "active_effect_workspaces@1.0": {
-  "loaded": {
-   "devices": {
-    "entry-h617a": {
-     "confidence": "activation_match",
-     "config_entry_id": "entry-h617a",
-     "content": {
-      "brightness": 80,
-      "effect": "clockwise",
-      "kind": "h617a_painted",
-      "segments": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null
-      ],
-      "speed": 50
-     },
-     "content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-     "generation": 1,
-     "model": "H617A",
-     "observable_signature": "custom:800",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "selector_label": "Painted",
-     "updated_at": "2026-12-01T00:00:00+00:00"
-    }
-   }
-  },
-  "stored": {
-   "devices": {
-    "entry-h617a": {
-     "confidence": "activation_match",
-     "config_entry_id": "entry-h617a",
-     "content": {
-      "brightness": 80,
-      "effect": "clockwise",
-      "kind": "h617a_painted",
-      "segments": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null
-      ],
-      "speed": 50
-     },
-     "content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-     "generation": 1,
-     "model": "H617A",
-     "observable_signature": "custom:800",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "selector_label": "Painted",
-     "updated_at": "2026-12-01T00:00:00+00:00"
-    }
-   }
-  }
- },
- "catalogue_template_defaults@1.0": {
-  "loaded": {
-   "devices": {
-    "entry-h617a": {
-     "template:music:energetic": {
-      "config_entry_id": "entry-h617a",
-      "content": {
-       "calm": null,
-       "colour": null,
-       "kind": "music_profile",
-       "mode": "energetic",
-       "model": "H617A",
-       "parameters": {},
-       "sensitivity": 99
-      },
-      "content_hash": "73c57cec1052fc31a5f5c992df36f113350429ea77aa484c11bccde87c77d5fc",
-      "model": "H617A",
-      "template_id": "template:music:energetic",
-      "updated_at": "2026-12-01T00:00:00+00:00"
-     }
-    }
-   }
-  },
-  "stored": {
-   "devices": {
-    "entry-h617a": {
-     "template:music:energetic": {
-      "config_entry_id": "entry-h617a",
-      "content": {
-       "calm": null,
-       "colour": null,
-       "kind": "music_profile",
-       "mode": "energetic",
-       "model": "H617A",
-       "parameters": {},
-       "sensitivity": 99
-      },
-      "content_hash": "73c57cec1052fc31a5f5c992df36f113350429ea77aa484c11bccde87c77d5fc",
-      "model": "H617A",
-      "template_id": "template:music:energetic",
-      "updated_at": "2026-12-01T00:00:00+00:00"
-     }
-    }
-   }
-  }
- },
- "effect_deployments@1.3": {
-  "loaded": {
-   "records": {
-    "00000000-0000-4000-8000-0000000000aa": {
-     "artifact_sha256": "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c",
-     "compiler_version": 13,
-     "config_entry_id": "entry-h617a",
-     "content_kind": "h617a_painted",
-     "diy_code": 800,
-     "error_code": null,
-     "evidence_codes": [],
-     "item_id": "00000000-0000-4000-8000-000000000001",
-     "item_version": 1,
-     "observable_signature": null,
-     "operation_id": "00000000-0000-4000-8000-0000000000aa",
-     "phase": "confirmed",
-     "prior_state": null,
-     "progress_current": 2,
-     "progress_total": 2,
-     "selector_label": "00000000-0000-4000-8000-000000000001",
-     "source_content_hash": "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c",
-     "source_kind": "saved_effect",
-     "source_origin_id": null,
-     "source_origin_kind": "migrated",
-     "target_effect": null,
-     "target_mode": "custom",
-     "target_model": null,
-     "updated_at": "2026-11-01T00:00:00+00:00",
-     "verification_confidence": "activation_match"
-    },
-    "00000000-0000-4000-8000-0000000000bb": {
-     "artifact_sha256": "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c",
-     "compiler_version": 13,
-     "config_entry_id": "entry-h617a",
-     "content_kind": "h617a_painted",
-     "diy_code": 800,
-     "error_code": null,
-     "evidence_codes": [],
-     "item_id": null,
-     "item_version": null,
-     "observable_signature": null,
-     "operation_id": "00000000-0000-4000-8000-0000000000bb",
-     "phase": "confirmed",
-     "prior_state": null,
-     "progress_current": 2,
-     "progress_total": 2,
-     "selector_label": "Legacy paint",
-     "source_content_hash": "07520bb40135afef22c4116ad0112bf285c9e8df3e8377b76b3f6eeb46021583",
-     "source_kind": "snapshot",
-     "source_origin_id": null,
-     "source_origin_kind": "authored",
-     "target_effect": null,
-     "target_mode": "custom",
-     "target_model": null,
-     "updated_at": "2026-11-01T00:00:00+00:00",
-     "verification_confidence": "activation_match"
-    }
-   },
-   "version": 3
-  },
-  "stored": {
-   "records": {
-    "00000000-0000-4000-8000-0000000000aa": {
-     "artifact_sha256": "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c",
-     "compiler_version": 13,
-     "config_entry_id": "entry-h617a",
-     "content_kind": "h617a_painted",
-     "diy_code": 800,
-     "error_code": null,
-     "evidence_codes": [],
-     "item_id": "00000000-0000-4000-8000-000000000001",
-     "item_revision": 1,
-     "observable_signature": null,
-     "operation_id": "00000000-0000-4000-8000-0000000000aa",
-     "phase": "confirmed",
-     "prior_state": null,
-     "progress_current": 2,
-     "progress_total": 2,
-     "target_effect": null,
-     "target_mode": "custom",
-     "target_model": null,
-     "updated_at": "2026-11-01T00:00:00+00:00",
-     "verification_confidence": "activation_match"
-    },
-    "00000000-0000-4000-8000-0000000000bb": {
-     "artifact_sha256": "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c",
-     "compiler_version": 13,
-     "config_entry_id": "entry-h617a",
-     "content_kind": "h617a_painted",
-     "diy_code": 800,
-     "error_code": null,
-     "evidence_codes": [],
-     "item_id": null,
-     "item_revision": 1,
-     "observable_signature": null,
-     "operation_id": "00000000-0000-4000-8000-0000000000bb",
-     "phase": "confirmed",
-     "prior_state": null,
-     "progress_current": 2,
-     "progress_total": 2,
-     "snapshot": {
-      "content": {
-       "background": [
-        0,
-        0,
-        32
-       ],
-       "brightness": 100,
-       "effect": "clockwise",
-       "groups": [
-        {
-         "fill": [
-          255,
-          0,
-          0
-         ],
-         "segments": [
-          0,
-          1
-         ]
-        },
-        {
-         "fill": [
-          0,
-          255,
-          0
-         ],
-         "segments": [
-          14
-         ]
+  "catalogue_template_defaults@1.0": {
+    "loaded": {
+      "devices": {
+        "entry-lamp": {
+          "template:music:rhythm": {
+            "config_entry_id": "entry-lamp",
+            "content": {
+              "calm": false,
+              "colour": null,
+              "kind": "music",
+              "mode": "rhythm",
+              "parameters": {},
+              "sensitivity": 99
+            },
+            "content_hash": "97504b0cc90e025ce023df239ab20f1e75ddd6e1d2423399bc4de9574c8dc487",
+            "model": "MODEL",
+            "template_id": "template:music:rhythm",
+            "updated_at": "2026-12-01T00:00:00+00:00"
+          }
         }
-       ],
-       "kind": "h617a_painted",
-       "speed": 50
-      },
-      "name": "Legacy paint",
-      "provenance": {
-       "source_id": null,
-       "source_kind": "authored"
       }
-     },
-     "target_effect": null,
-     "target_mode": "custom",
-     "target_model": null,
-     "updated_at": "2026-11-01T00:00:00+00:00",
-     "verification_confidence": "activation_match"
-    }
-   },
-   "revision": 3
-  }
- },
- "effect_deployments@2.0": {
-  "loaded": {
-   "records": {
-    "00000000-0000-4000-8000-0000000000aa": {
-     "artifact_sha256": "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c",
-     "compiler_version": 13,
-     "config_entry_id": "entry-h617a",
-     "content_kind": "h617a_painted",
-     "diy_code": 800,
-     "error_code": null,
-     "evidence_codes": [],
-     "item_id": "00000000-0000-4000-8000-000000000001",
-     "item_version": 1,
-     "observable_signature": null,
-     "operation_id": "00000000-0000-4000-8000-0000000000aa",
-     "phase": "confirmed",
-     "prior_state": null,
-     "progress_current": 2,
-     "progress_total": 2,
-     "selector_label": "Painted",
-     "source_content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-     "source_kind": "saved_effect",
-     "source_origin_id": null,
-     "source_origin_kind": "authored",
-     "target_effect": null,
-     "target_mode": "custom",
-     "target_model": null,
-     "updated_at": "2026-11-01T00:00:00+00:00",
-     "verification_confidence": "activation_match"
-    }
-   },
-   "version": 4
-  },
-  "stored": {
-   "records": {
-    "00000000-0000-4000-8000-0000000000aa": {
-     "artifact_sha256": "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c",
-     "compiler_version": 13,
-     "config_entry_id": "entry-h617a",
-     "content_kind": "h617a_painted",
-     "diy_code": 800,
-     "error_code": null,
-     "evidence_codes": [],
-     "item_id": "00000000-0000-4000-8000-000000000001",
-     "item_version": 1,
-     "observable_signature": null,
-     "operation_id": "00000000-0000-4000-8000-0000000000aa",
-     "phase": "confirmed",
-     "prior_state": null,
-     "progress_current": 2,
-     "progress_total": 2,
-     "selector_label": "Painted",
-     "source_content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-     "source_kind": "saved_effect",
-     "source_origin_id": null,
-     "source_origin_kind": "authored",
-     "target_effect": null,
-     "target_mode": "custom",
-     "target_model": null,
-     "updated_at": "2026-11-01T00:00:00+00:00",
-     "verification_confidence": "activation_match"
-    }
-   },
-   "version": 4
-  }
- },
- "effect_device_cache@1.2": {
-  "loaded": {
-   "devices": {
-    "entry-h617a": {
-     "active_effect": {
-      "confidence": "activation_match",
-      "content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-      "item_id": "00000000-0000-4000-8000-000000000001",
-      "item_version": 1,
-      "observable_signature": "custom:800",
-      "origin": {
-       "kind": "authored",
-       "source_id": null
-      },
-      "selector_label": "Painted",
-      "source_kind": "saved_effect"
-     },
-     "confidence": "activation_match",
-     "config_entry_id": "entry-h617a",
-     "diy_code": 800,
-     "effect": null,
-     "matched_operation_id": "00000000-0000-4000-8000-0000000000aa",
-     "mode": "custom",
-     "native_mode": null,
-     "observed_at": "2026-11-01T00:00:00+00:00"
-    }
-   }
-  },
-  "stored": {
-   "devices": {
-    "entry-h617a": {
-     "active_effect": {
-      "confidence": "activation_match",
-      "content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-      "item_id": "00000000-0000-4000-8000-000000000001",
-      "item_version": 1,
-      "observable_signature": "custom:800",
-      "origin": {
-       "kind": "authored",
-       "source_id": null
-      },
-      "selector_label": "Painted",
-      "source_kind": "saved_effect"
-     },
-     "confidence": "activation_match",
-     "config_entry_id": "entry-h617a",
-     "diy_code": 800,
-     "effect": null,
-     "matched_operation_id": "00000000-0000-4000-8000-0000000000aa",
-     "mode": "custom",
-     "native_mode": null,
-     "observed_at": "2026-11-01T00:00:00+00:00"
-    }
-   }
-  }
- },
- "effect_device_cache@2.1": {
-  "loaded": {
-   "devices": {
-    "entry-h617a": {
-     "active_effect": {
-      "confidence": "activation_match",
-      "content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-      "item_id": "00000000-0000-4000-8000-000000000001",
-      "item_version": 1,
-      "observable_signature": "custom:800",
-      "origin": {
-       "kind": "authored",
-       "source_id": null
-      },
-      "selector_label": "Painted",
-      "source_kind": "saved_effect"
-     },
-     "confidence": "activation_match",
-     "config_entry_id": "entry-h617a",
-     "diy_code": 800,
-     "effect": null,
-     "matched_operation_id": "00000000-0000-4000-8000-0000000000aa",
-     "mode": "custom",
-     "native_mode": null,
-     "observed_at": "2026-11-01T00:00:00+00:00"
-    }
-   }
-  },
-  "stored": {
-   "devices": {
-    "entry-h617a": {
-     "active_effect": {
-      "confidence": "activation_match",
-      "content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-      "item_id": "00000000-0000-4000-8000-000000000001",
-      "item_version": 1,
-      "observable_signature": "custom:800",
-      "origin": {
-       "kind": "authored",
-       "source_id": null
-      },
-      "selector_label": "Painted",
-      "source_kind": "saved_effect"
-     },
-     "confidence": "activation_match",
-     "config_entry_id": "entry-h617a",
-     "diy_code": 800,
-     "effect": null,
-     "matched_operation_id": "00000000-0000-4000-8000-0000000000aa",
-     "mode": "custom",
-     "native_mode": null,
-     "observed_at": "2026-11-01T00:00:00+00:00"
-    }
-   }
-  }
- },
- "effect_library@1.1": {
-  "loaded": {
-   "generation": 0,
-   "items": {
-    "00000000-0000-4000-8000-000000000001": {
-     "content": {
-      "brightness": 100,
-      "effect": "clockwise",
-      "kind": "h617a_painted",
-      "segments": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        255,
-        0
-       ]
-      ],
-      "speed": 50
-     },
-     "content_hash": "07520bb40135afef22c4116ad0112bf285c9e8df3e8377b76b3f6eeb46021583",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000001",
-     "name": "Painted",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-12-01T00:00:00+00:00",
-     "version": 2
-    }
-   }
-  },
-  "stored": {
-   "library_revision": 7,
-   "resources": {
-    "00000000-0000-4000-8000-000000000001": {
-     "deleted": false,
-     "head_revision": 2,
-     "revisions": {
-      "1": {
-       "content": {
-        "family": 0,
-        "kind": "h617a_single",
-        "palette": [
-         [
-          255,
-          0,
-          0
-         ],
-         [
-          255,
-          127,
-          0
-         ],
-         [
-          255,
-          255,
-          0
-         ],
-         [
-          0,
-          255,
-          0
-         ],
-         [
-          0,
-          0,
-          255
-         ],
-         [
-          0,
-          255,
-          255
-         ],
-         [
-          139,
-          0,
-          255
-         ]
-        ],
-        "speed": 50,
-        "variant": 0
-       },
-       "extensions": {},
-       "id": "00000000-0000-4000-8000-000000000001",
-       "name": "Old",
-       "provenance": {
-        "parent_id": null,
-        "parent_revision": null,
-        "source_id": null,
-        "source_kind": "authored",
-        "source_revision": null
-       },
-       "revision": 1,
-       "schema_version": 1
-      },
-      "2": {
-       "content": {
-        "background": [
-         0,
-         0,
-         32
-        ],
-        "brightness": 100,
-        "effect": "clockwise",
-        "groups": [
-         {
-          "fill": [
-           255,
-           0,
-           0
-          ],
-          "segments": [
-           0,
-           1
-          ]
-         },
-         {
-          "fill": [
-           0,
-           255,
-           0
-          ],
-          "segments": [
-           14
-          ]
-         }
-        ],
-        "kind": "h617a_painted",
-        "speed": 50
-       },
-       "extensions": {},
-       "id": "00000000-0000-4000-8000-000000000001",
-       "name": "Painted",
-       "provenance": {
-        "parent_id": null,
-        "parent_revision": null,
-        "source_id": null,
-        "source_kind": "authored",
-        "source_revision": null
-       },
-       "revision": 2,
-       "schema_version": 1
+    },
+    "stored": {
+      "devices": {
+        "entry-lamp": {
+          "template:music:rhythm": {
+            "config_entry_id": "entry-lamp",
+            "content": {
+              "calm": false,
+              "colour": null,
+              "kind": "music_profile",
+              "mode": "rhythm",
+              "parameters": {},
+              "sensitivity": 99
+            },
+            "content_hash": "bd1b388960ec07e6f9e1c0cac1a892a5ae31b63472f6294f0c3927d4e9ad2d96",
+            "model": "MODEL",
+            "template_id": "template:music:rhythm",
+            "updated_at": "2026-12-01T00:00:00+00:00"
+          }
+        }
       }
-     }
-    },
-    "00000000-0000-4000-8000-000000000002": {
-     "deleted": true,
-     "head_revision": 1,
-     "revisions": {
-      "1": {
-       "content": {
-        "family": 0,
-        "kind": "h617a_single",
-        "palette": [
-         [
-          255,
-          0,
-          0
-         ],
-         [
-          255,
-          127,
-          0
-         ],
-         [
-          255,
-          255,
-          0
-         ],
-         [
-          0,
-          255,
-          0
-         ],
-         [
-          0,
-          0,
-          255
-         ],
-         [
-          0,
-          255,
-          255
-         ],
-         [
-          139,
-          0,
-          255
-         ]
-        ],
-        "speed": 50,
-        "variant": 0
-       },
-       "extensions": {},
-       "id": "00000000-0000-4000-8000-000000000002",
-       "name": "Gone",
-       "provenance": {
-        "parent_id": null,
-        "parent_revision": null,
-        "source_id": null,
-        "source_kind": "authored",
-        "source_revision": null
-       },
-       "revision": 1,
-       "schema_version": 1
+    }
+  },
+  "effect_device_cache@1.2": {
+    "loaded": {
+      "devices": {
+        "entry-lamp": {
+          "active_effect": null,
+          "config_entry_id": "entry-lamp"
+        }
       }
-     }
-    }
-   }
-  }
- },
- "effect_library@2.0": {
-  "loaded": {
-   "generation": 0,
-   "items": {
-    "00000000-0000-4000-8000-000000000001": {
-     "content": {
-      "brightness": 100,
-      "effect": "clockwise",
-      "kind": "h617a_painted",
-      "segments": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        0,
-        32
-       ],
-       [
-        0,
-        255,
-        0
-       ]
-      ],
-      "speed": 50
-     },
-     "content_hash": "07520bb40135afef22c4116ad0112bf285c9e8df3e8377b76b3f6eeb46021583",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000001",
-     "name": "Painted",
-     "origin": {
-      "kind": "catalogue_template",
-      "source_id": "template:paint"
-     },
-     "schema_version": 2,
-     "updated_at": "2026-01-01T00:00:00+00:00",
-     "version": 1
     },
-    "00000000-0000-4000-8000-000000000002": {
-     "content": {
-      "family": 0,
-      "kind": "h617a_single",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        127,
-        0
-       ],
-       [
-        255,
-        255,
-        0
-       ],
-       [
-        0,
-        255,
-        0
-       ],
-       [
-        0,
-        0,
-        255
-       ],
-       [
-        0,
-        255,
-        255
-       ],
-       [
-        139,
-        0,
-        255
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "4a159a700945a1c24d197be3cd67a5ffb849466aa62b1acb32b66e8c669cab82",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000002",
-     "name": "Fade",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-02-01T00:00:00+00:00",
-     "version": 2
+    "stored": {
+      "devices": {
+        "entry-lamp": {
+          "active_effect": null,
+          "config_entry_id": "entry-lamp"
+        }
+      }
     }
-   }
   },
-  "stored": {
-   "items": {
-    "00000000-0000-4000-8000-000000000001": {
-     "content": {
-      "background": [
-       0,
-       0,
-       32
-      ],
-      "brightness": 100,
-      "effect": "clockwise",
-      "groups": [
-       {
-        "fill": [
-         255,
-         0,
-         0
-        ],
-        "segments": [
-         0,
-         1
-        ]
-       },
-       {
-        "fill": [
-         0,
-         255,
-         0
-        ],
-        "segments": [
-         14
-        ]
-       }
-      ],
-      "kind": "h617a_painted",
-      "speed": 50
-     },
-     "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000001",
-     "name": "Painted",
-     "origin": {
-      "kind": "catalogue_template",
-      "source_id": "template:paint"
-     },
-     "schema_version": 1,
-     "updated_at": "2026-01-01T00:00:00+00:00",
-     "version": 1
+  "effect_library@1.1": {
+    "loaded": {
+      "generation": 0,
+      "items": {
+        "00000000-0000-4000-8000-000000000001": {
+          "content": {
+            "brightness": 100,
+            "effect": "clockwise",
+            "kind": "painted",
+            "segments": [
+              [
+                255,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ]
+            ],
+            "speed": 50
+          },
+          "content_hash": "280919deebe4637037c1d519992dc24645c0f7c46ffe86d841b10ccd2aaf2fe5",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "Legacy paint",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
+        }
+      }
     },
-    "00000000-0000-4000-8000-000000000002": {
-     "content": {
-      "family": 0,
-      "kind": "h617a_single",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        127,
-        0
-       ],
-       [
-        255,
-        255,
-        0
-       ],
-       [
-        0,
-        255,
-        0
-       ],
-       [
-        0,
-        0,
-        255
-       ],
-       [
-        0,
-        255,
-        255
-       ],
-       [
-        139,
-        0,
-        255
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000002",
-     "name": "Fade",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 1,
-     "updated_at": "2026-02-01T00:00:00+00:00",
-     "version": 2
-    },
-    "retired": {
-     "content": {
-      "kind": "special_diy"
-     }
+    "stored": {
+      "resources": {
+        "00000000-0000-4000-8000-000000000001": {
+          "deleted": false,
+          "head_revision": 1,
+          "revisions": {
+            "1": {
+              "content": {
+                "background": [
+                  0,
+                  0,
+                  32
+                ],
+                "brightness": 100,
+                "effect": "clockwise",
+                "groups": [
+                  {
+                    "fill": [
+                      255,
+                      0,
+                      0
+                    ],
+                    "segments": [
+                      0
+                    ]
+                  }
+                ],
+                "kind": "painted",
+                "speed": 50
+              },
+              "extensions": {},
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "Legacy paint",
+              "provenance": {
+                "source_id": null,
+                "source_kind": "authored"
+              },
+              "target_hint": null
+            }
+          }
+        }
+      }
     }
-   }
-  }
- },
- "effect_library@2.1": {
-  "loaded": {
-   "generation": 9,
-   "items": {
-    "00000000-0000-4000-8000-000000000001": {
-     "content": {
-      "brightness": 80,
-      "effect": "clockwise",
-      "kind": "h617a_painted",
-      "segments": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null
-      ],
-      "speed": 50
-     },
-     "content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000001",
-     "name": "Painted",
-     "origin": {
-      "kind": "catalogue_template",
-      "source_id": "template:paint"
-     },
-     "schema_version": 2,
-     "updated_at": "2026-01-01T00:00:00+00:00",
-     "version": 1
-    },
-    "00000000-0000-4000-8000-000000000002": {
-     "content": {
-      "family": 0,
-      "kind": "h617a_single",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        127,
-        0
-       ],
-       [
-        255,
-        255,
-        0
-       ],
-       [
-        0,
-        255,
-        0
-       ],
-       [
-        0,
-        0,
-        255
-       ],
-       [
-        0,
-        255,
-        255
-       ],
-       [
-        139,
-        0,
-        255
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "4a159a700945a1c24d197be3cd67a5ffb849466aa62b1acb32b66e8c669cab82",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000002",
-     "name": "Fade",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-02-01T00:00:00+00:00",
-     "version": 2
-    },
-    "00000000-0000-4000-8000-000000000003": {
-     "content": {
-      "effects": [
-       {
-        "family": 0,
-        "variant": 1
-       },
-       {
-        "family": 3,
-        "variant": 4
-       }
-      ],
-      "kind": "h617a_multi",
-      "palette": [
-       [
-        1,
-        2,
-        3
-       ],
-       [
-        4,
-        5,
-        6
-       ]
-      ],
-      "speed": 70
-     },
-     "content_hash": "e1bcc32f0abd208bd06449ded01c343d3a4c09a725218e76d1a0bc7ee3692b7c",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000003",
-     "name": "Mix",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "target_hint": {
-      "model": "H617A",
-      "segment_count": 15
-     },
-     "updated_at": "2026-03-01T00:00:00+00:00",
-     "version": 3
-    },
-    "00000000-0000-4000-8000-000000000004": {
-     "content": {
-      "kind": "advanced",
-      "layers": [
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 0,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 50,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 0,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 2
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          0,
-          255,
-          0
-         ]
-        ],
-        "priority": 0,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 0,
-         "param_2": 1,
-         "type": 0
-        },
-        "unknown_flags": 0
-       },
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 200,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 255,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 10,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 2
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          255,
-          127,
-          0
-         ],
-         [
-          0,
-          0,
-          255
-         ]
-        ],
-        "priority": 1,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 10,
-         "param_2": 5,
-         "type": 2
-        },
-        "unknown_flags": 0
-       },
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 200,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 255,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 10,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 1
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          242,
-          255,
-          0
-         ]
-        ],
-        "priority": 2,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 30,
-         "param_2": 10,
-         "type": 2
-        },
-        "unknown_flags": 0
-       }
-      ],
-      "native_diy": 501
-     },
-     "content_hash": "9b0979a87fadc3ea8d2c273f9f7fa1cc28bae5f3c8ad52fd073057011181d08c",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000004",
-     "name": "Brilliant",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-04-01T00:00:00+00:00",
-     "version": 4
-    },
-    "00000000-0000-4000-8000-000000000005": {
-     "content": {
-      "calm": null,
-      "colour": null,
-      "kind": "music_profile",
-      "mode": "energetic",
-      "model": "H617A",
-      "parameters": {},
-      "sensitivity": 99
-     },
-     "content_hash": "73c57cec1052fc31a5f5c992df36f113350429ea77aa484c11bccde87c77d5fc",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000005",
-     "name": "Beat",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-05-01T00:00:00+00:00",
-     "version": 5
-    },
-    "00000000-0000-4000-8000-000000000006": {
-     "content": {
-      "family": 0,
-      "kind": "h6179_single_diy",
-      "model": "H6179",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "9e633429cba2b12735adbd365e6e11b1f621664645f05a36dbf7fb17fdb84c60",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000006",
-     "name": "Other strip DIY",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-06-01T00:00:00+00:00",
-     "version": 6
-    },
-    "00000000-0000-4000-8000-000000000007": {
-     "content": {
-      "blank_screen": null,
-      "full_screen": true,
-      "kind": "video_profile",
-      "mode": "movie",
-      "model": "H6199",
-      "relative_brightness": null,
-      "saturation": 80,
-      "sound_effects": false,
-      "sound_effects_softness": 50,
-      "white_balance_position": null
-     },
-     "content_hash": "ae792f47948204704d81b5760356b03c8df4d8450062c455f795f7209e487224",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000007",
-     "name": "Movie",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-07-01T00:00:00+00:00",
-     "version": 7
-    }
-   }
   },
-  "stored": {
-   "generation": 9,
-   "items": {
-    "00000000-0000-4000-8000-000000000001": {
-     "content": {
-      "brightness": 80,
-      "effect": "clockwise",
-      "kind": "h617a_painted",
-      "segments": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null
-      ],
-      "speed": 50
-     },
-     "content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000001",
-     "name": "Painted",
-     "origin": {
-      "kind": "catalogue_template",
-      "source_id": "template:paint"
-     },
-     "schema_version": 2,
-     "updated_at": "2026-01-01T00:00:00+00:00",
-     "version": 1
+  "effect_library@2.0": {
+    "loaded": {
+      "generation": 0,
+      "items": {
+        "00000000-0000-4000-8000-000000000001": {
+          "content": {
+            "brightness": 100,
+            "effect": "clockwise",
+            "kind": "painted",
+            "segments": [
+              [
+                255,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ],
+              [
+                0,
+                0,
+                32
+              ]
+            ],
+            "speed": 50
+          },
+          "content_hash": "280919deebe4637037c1d519992dc24645c0f7c46ffe86d841b10ccd2aaf2fe5",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "Legacy paint",
+          "origin": {
+            "kind": "migrated",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
+        }
+      }
     },
-    "00000000-0000-4000-8000-000000000002": {
-     "content": {
-      "family": 0,
-      "kind": "h617a_single",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        127,
-        0
-       ],
-       [
-        255,
-        255,
-        0
-       ],
-       [
-        0,
-        255,
-        0
-       ],
-       [
-        0,
-        0,
-        255
-       ],
-       [
-        0,
-        255,
-        255
-       ],
-       [
-        139,
-        0,
-        255
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "4a159a700945a1c24d197be3cd67a5ffb849466aa62b1acb32b66e8c669cab82",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000002",
-     "name": "Fade",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-02-01T00:00:00+00:00",
-     "version": 2
-    },
-    "00000000-0000-4000-8000-000000000003": {
-     "content": {
-      "effects": [
-       {
-        "family": 0,
-        "variant": 1
-       },
-       {
-        "family": 3,
-        "variant": 4
-       }
-      ],
-      "kind": "h617a_multi",
-      "palette": [
-       [
-        1,
-        2,
-        3
-       ],
-       [
-        4,
-        5,
-        6
-       ]
-      ],
-      "speed": 70
-     },
-     "content_hash": "e1bcc32f0abd208bd06449ded01c343d3a4c09a725218e76d1a0bc7ee3692b7c",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000003",
-     "name": "Mix",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "target_hint": {
-      "model": "H617A",
-      "segment_count": 15
-     },
-     "updated_at": "2026-03-01T00:00:00+00:00",
-     "version": 3
-    },
-    "00000000-0000-4000-8000-000000000004": {
-     "content": {
-      "kind": "advanced",
-      "layers": [
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 0,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 50,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 0,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 2
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          0,
-          255,
-          0
-         ]
-        ],
-        "priority": 0,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 0,
-         "param_2": 1,
-         "type": 0
-        },
-        "unknown_flags": 0
-       },
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 200,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 255,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 10,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 2
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          255,
-          127,
-          0
-         ],
-         [
-          0,
-          0,
-          255
-         ]
-        ],
-        "priority": 1,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 10,
-         "param_2": 5,
-         "type": 2
-        },
-        "unknown_flags": 0
-       },
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 200,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 255,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 10,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 1
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          242,
-          255,
-          0
-         ]
-        ],
-        "priority": 2,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 30,
-         "param_2": 10,
-         "type": 2
-        },
-        "unknown_flags": 0
-       }
-      ],
-      "native_diy": 501
-     },
-     "content_hash": "9b0979a87fadc3ea8d2c273f9f7fa1cc28bae5f3c8ad52fd073057011181d08c",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000004",
-     "name": "Brilliant",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-04-01T00:00:00+00:00",
-     "version": 4
-    },
-    "00000000-0000-4000-8000-000000000005": {
-     "content": {
-      "calm": null,
-      "colour": null,
-      "kind": "music_profile",
-      "mode": "energetic",
-      "model": "H617A",
-      "parameters": {},
-      "sensitivity": 99
-     },
-     "content_hash": "73c57cec1052fc31a5f5c992df36f113350429ea77aa484c11bccde87c77d5fc",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000005",
-     "name": "Beat",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-05-01T00:00:00+00:00",
-     "version": 5
-    },
-    "00000000-0000-4000-8000-000000000006": {
-     "content": {
-      "family": 0,
-      "kind": "h6179_single_diy",
-      "model": "H6179",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "9e633429cba2b12735adbd365e6e11b1f621664645f05a36dbf7fb17fdb84c60",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000006",
-     "name": "Other strip DIY",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-06-01T00:00:00+00:00",
-     "version": 6
-    },
-    "00000000-0000-4000-8000-000000000007": {
-     "content": {
-      "blank_screen": null,
-      "full_screen": true,
-      "kind": "video_profile",
-      "mode": "movie",
-      "model": "H6199",
-      "relative_brightness": null,
-      "saturation": 80,
-      "sound_effects": false,
-      "sound_effects_softness": 50,
-      "white_balance_position": null
-     },
-     "content_hash": "ae792f47948204704d81b5760356b03c8df4d8450062c455f795f7209e487224",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000007",
-     "name": "Movie",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-07-01T00:00:00+00:00",
-     "version": 7
+    "stored": {
+      "items": {
+        "00000000-0000-4000-8000-000000000001": {
+          "content": {
+            "background": [
+              0,
+              0,
+              32
+            ],
+            "brightness": 100,
+            "effect": "clockwise",
+            "groups": [
+              {
+                "fill": [
+                  255,
+                  0,
+                  0
+                ],
+                "segments": [
+                  0
+                ]
+              }
+            ],
+            "kind": "painted",
+            "speed": 50
+          },
+          "content_hash": "280919deebe4637037c1d519992dc24645c0f7c46ffe86d841b10ccd2aaf2fe5",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "Legacy paint",
+          "origin": {
+            "kind": "migrated",
+            "source_id": null
+          },
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
+        }
+      }
     }
-   }
-  }
- },
- "effect_library@2.3": {
-  "loaded": {
-   "generation": 9,
-   "items": {
-    "00000000-0000-4000-8000-000000000001": {
-     "content": {
-      "brightness": 80,
-      "effect": "clockwise",
-      "kind": "h617a_painted",
-      "segments": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null
-      ],
-      "speed": 50
-     },
-     "content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000001",
-     "name": "Painted",
-     "origin": {
-      "kind": "catalogue_template",
-      "source_id": "template:paint"
-     },
-     "schema_version": 2,
-     "updated_at": "2026-01-01T00:00:00+00:00",
-     "version": 1
-    },
-    "00000000-0000-4000-8000-000000000002": {
-     "content": {
-      "family": 0,
-      "kind": "h617a_single",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        127,
-        0
-       ],
-       [
-        255,
-        255,
-        0
-       ],
-       [
-        0,
-        255,
-        0
-       ],
-       [
-        0,
-        0,
-        255
-       ],
-       [
-        0,
-        255,
-        255
-       ],
-       [
-        139,
-        0,
-        255
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "4a159a700945a1c24d197be3cd67a5ffb849466aa62b1acb32b66e8c669cab82",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000002",
-     "name": "Fade",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-02-01T00:00:00+00:00",
-     "version": 2
-    },
-    "00000000-0000-4000-8000-000000000003": {
-     "content": {
-      "effects": [
-       {
-        "family": 0,
-        "variant": 1
-       },
-       {
-        "family": 3,
-        "variant": 4
-       }
-      ],
-      "kind": "h617a_multi",
-      "palette": [
-       [
-        1,
-        2,
-        3
-       ],
-       [
-        4,
-        5,
-        6
-       ]
-      ],
-      "speed": 70
-     },
-     "content_hash": "e1bcc32f0abd208bd06449ded01c343d3a4c09a725218e76d1a0bc7ee3692b7c",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000003",
-     "name": "Mix",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "target_hint": {
-      "model": "H617A",
-      "segment_count": 15
-     },
-     "updated_at": "2026-03-01T00:00:00+00:00",
-     "version": 3
-    },
-    "00000000-0000-4000-8000-000000000004": {
-     "content": {
-      "kind": "advanced",
-      "layers": [
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 0,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 50,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 0,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 2
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          0,
-          255,
-          0
-         ]
-        ],
-        "priority": 0,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 0,
-         "param_2": 1,
-         "type": 0
-        },
-        "unknown_flags": 0
-       },
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 200,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 255,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 10,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 2
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          255,
-          127,
-          0
-         ],
-         [
-          0,
-          0,
-          255
-         ]
-        ],
-        "priority": 1,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 10,
-         "param_2": 5,
-         "type": 2
-        },
-        "unknown_flags": 0
-       },
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 200,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 255,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 10,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 1
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          242,
-          255,
-          0
-         ]
-        ],
-        "priority": 2,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 30,
-         "param_2": 10,
-         "type": 2
-        },
-        "unknown_flags": 0
-       }
-      ],
-      "native_diy": 501
-     },
-     "content_hash": "9b0979a87fadc3ea8d2c273f9f7fa1cc28bae5f3c8ad52fd073057011181d08c",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000004",
-     "name": "Brilliant",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-04-01T00:00:00+00:00",
-     "version": 4
-    },
-    "00000000-0000-4000-8000-000000000005": {
-     "content": {
-      "calm": null,
-      "colour": null,
-      "kind": "music_profile",
-      "mode": "energetic",
-      "model": "H617A",
-      "parameters": {},
-      "sensitivity": 99
-     },
-     "content_hash": "73c57cec1052fc31a5f5c992df36f113350429ea77aa484c11bccde87c77d5fc",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000005",
-     "name": "Beat",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-05-01T00:00:00+00:00",
-     "version": 5
-    },
-    "00000000-0000-4000-8000-000000000006": {
-     "content": {
-      "family": 0,
-      "kind": "h6179_single_diy",
-      "model": "H6179",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "9e633429cba2b12735adbd365e6e11b1f621664645f05a36dbf7fb17fdb84c60",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000006",
-     "name": "Other strip DIY",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-06-01T00:00:00+00:00",
-     "version": 6
-    },
-    "00000000-0000-4000-8000-000000000007": {
-     "content": {
-      "blank_screen": null,
-      "full_screen": true,
-      "kind": "video_profile",
-      "mode": "movie",
-      "model": "H6199",
-      "relative_brightness": null,
-      "saturation": 80,
-      "sound_effects": false,
-      "sound_effects_softness": 50,
-      "white_balance_position": null
-     },
-     "content_hash": "ae792f47948204704d81b5760356b03c8df4d8450062c455f795f7209e487224",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000007",
-     "name": "Movie",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-07-01T00:00:00+00:00",
-     "version": 7
-    }
-   }
   },
-  "stored": {
-   "generation": 9,
-   "items": {
-    "00000000-0000-4000-8000-000000000001": {
-     "content": {
-      "brightness": 80,
-      "effect": "clockwise",
-      "kind": "h617a_painted",
-      "segments": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null
-      ],
-      "speed": 50
-     },
-     "content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000001",
-     "name": "Painted",
-     "origin": {
-      "kind": "catalogue_template",
-      "source_id": "template:paint"
-     },
-     "schema_version": 2,
-     "updated_at": "2026-01-01T00:00:00+00:00",
-     "version": 1
+  "effect_library@2.1": {
+    "loaded": {
+      "generation": 7,
+      "items": {
+        "00000000-0000-4000-8000-000000000001": {
+          "content": {
+            "brightness": 100,
+            "effect": "clockwise",
+            "kind": "painted",
+            "segments": [
+              [
+                255,
+                0,
+                0
+              ],
+              null
+            ],
+            "speed": 50
+          },
+          "content_hash": "05a01c0287ad5695e8e1fc5c1428bb315c12d0be0dd6e79f6932544cdee227e2",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "Painted",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
+        },
+        "00000000-0000-4000-8000-000000000002": {
+          "content": {
+            "family": 0,
+            "kind": "palette",
+            "palette": [
+              [
+                255,
+                0,
+                0
+              ]
+            ],
+            "speed": 50,
+            "variant": 0
+          },
+          "content_hash": "96ec2ec5678bc1d1168648942771ab0409e5b4fe6f1003e8d1b133269dcad10f",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Palette",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
+        },
+        "00000000-0000-4000-8000-000000000003": {
+          "content": {
+            "effects": [
+              {
+                "family": 0,
+                "variant": 0
+              }
+            ],
+            "kind": "palette_combined",
+            "palette": [
+              [
+                0,
+                255,
+                0
+              ]
+            ],
+            "speed": 50
+          },
+          "content_hash": "3a5ef7c0e3448187ca5ab5d12de9e1028ad5a402915c4daf9b2397608c9b0265",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Combined",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
+        },
+        "00000000-0000-4000-8000-000000000004": {
+          "content": {
+            "kind": "layered",
+            "layers": [],
+            "preset_id": 501
+          },
+          "content_hash": "8986fbba721c3f5b08f0d7954628970e567c5c5d1ab64beddb97fe641c250b45",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000004",
+          "name": "Layered",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
+        },
+        "00000000-0000-4000-8000-000000000005": {
+          "content": {
+            "calm": false,
+            "colour": null,
+            "kind": "music",
+            "mode": "rhythm",
+            "parameters": {},
+            "sensitivity": 99
+          },
+          "content_hash": "97504b0cc90e025ce023df239ab20f1e75ddd6e1d2423399bc4de9574c8dc487",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000005",
+          "name": "Music",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
+        },
+        "00000000-0000-4000-8000-000000000006": {
+          "content": {
+            "full_screen": true,
+            "kind": "video",
+            "mode": "game"
+          },
+          "content_hash": "af7fa052d935db2ccb332d4e1d4d57b827339817e59754606abc432a8688560b",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000006",
+          "name": "Video",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
+        },
+        "00000000-0000-4000-8000-000000000007": {
+          "content": {
+            "kind": "scene_builtin",
+            "speed_index": null,
+            "template": {
+              "effect_id": 2,
+              "scene_id": 1
+            }
+          },
+          "content_hash": "288a44f41a7fc77b97449dccd51341af9a24585ff80bd3030a969c9052fe5976",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Scene",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
+        }
+      }
     },
-    "00000000-0000-4000-8000-000000000002": {
-     "content": {
-      "family": 0,
-      "kind": "h617a_single",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        127,
-        0
-       ],
-       [
-        255,
-        255,
-        0
-       ],
-       [
-        0,
-        255,
-        0
-       ],
-       [
-        0,
-        0,
-        255
-       ],
-       [
-        0,
-        255,
-        255
-       ],
-       [
-        139,
-        0,
-        255
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "4a159a700945a1c24d197be3cd67a5ffb849466aa62b1acb32b66e8c669cab82",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000002",
-     "name": "Fade",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-02-01T00:00:00+00:00",
-     "version": 2
-    },
-    "00000000-0000-4000-8000-000000000003": {
-     "content": {
-      "effects": [
-       {
-        "family": 0,
-        "variant": 1
-       },
-       {
-        "family": 3,
-        "variant": 4
-       }
-      ],
-      "kind": "h617a_multi",
-      "palette": [
-       [
-        1,
-        2,
-        3
-       ],
-       [
-        4,
-        5,
-        6
-       ]
-      ],
-      "speed": 70
-     },
-     "content_hash": "e1bcc32f0abd208bd06449ded01c343d3a4c09a725218e76d1a0bc7ee3692b7c",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000003",
-     "name": "Mix",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "target_hint": {
-      "model": "H617A",
-      "segment_count": 15
-     },
-     "updated_at": "2026-03-01T00:00:00+00:00",
-     "version": 3
-    },
-    "00000000-0000-4000-8000-000000000004": {
-     "content": {
-      "kind": "advanced",
-      "layers": [
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
+    "stored": {
+      "generation": 7,
+      "items": {
+        "00000000-0000-4000-8000-000000000001": {
+          "content": {
+            "brightness": 100,
+            "effect": "clockwise",
+            "kind": "painted",
+            "segments": [
+              [
+                255,
+                0,
+                0
+              ],
+              null
+            ],
+            "speed": 50
+          },
+          "content_hash": "05a01c0287ad5695e8e1fc5c1428bb315c12d0be0dd6e79f6932544cdee227e2",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000001",
+          "name": "Painted",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
         },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 0,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 50,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 0,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 2
+        "00000000-0000-4000-8000-000000000002": {
+          "content": {
+            "family": 0,
+            "kind": "palette",
+            "palette": [
+              [
+                255,
+                0,
+                0
+              ]
+            ],
+            "speed": 50,
+            "variant": 0
+          },
+          "content_hash": "96ec2ec5678bc1d1168648942771ab0409e5b4fe6f1003e8d1b133269dcad10f",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "Palette",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
         },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
+        "00000000-0000-4000-8000-000000000003": {
+          "content": {
+            "effects": [
+              {
+                "family": 0,
+                "variant": 0
+              }
+            ],
+            "kind": "palette_combined",
+            "palette": [
+              [
+                0,
+                255,
+                0
+              ]
+            ],
+            "speed": 50
+          },
+          "content_hash": "3a5ef7c0e3448187ca5ab5d12de9e1028ad5a402915c4daf9b2397608c9b0265",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Combined",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
         },
-        "palette": [
-         [
-          0,
-          255,
-          0
-         ]
-        ],
-        "priority": 0,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
+        "00000000-0000-4000-8000-000000000004": {
+          "content": {
+            "kind": "layered",
+            "layers": [],
+            "preset_id": 501
+          },
+          "content_hash": "8986fbba721c3f5b08f0d7954628970e567c5c5d1ab64beddb97fe641c250b45",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000004",
+          "name": "Layered",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
         },
-        "selection": {
-         "param_1": 0,
-         "param_2": 1,
-         "type": 0
+        "00000000-0000-4000-8000-000000000005": {
+          "content": {
+            "calm": false,
+            "colour": null,
+            "kind": "music",
+            "mode": "rhythm",
+            "parameters": {},
+            "sensitivity": 99
+          },
+          "content_hash": "97504b0cc90e025ce023df239ab20f1e75ddd6e1d2423399bc4de9574c8dc487",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000005",
+          "name": "Music",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
         },
-        "unknown_flags": 0
-       },
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
+        "00000000-0000-4000-8000-000000000006": {
+          "content": {
+            "full_screen": true,
+            "kind": "video",
+            "mode": "game"
+          },
+          "content_hash": "af7fa052d935db2ccb332d4e1d4d57b827339817e59754606abc432a8688560b",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000006",
+          "name": "Video",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
         },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 200,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 255,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 10,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 2
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          255,
-          127,
-          0
-         ],
-         [
-          0,
-          0,
-          255
-         ]
-        ],
-        "priority": 1,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 10,
-         "param_2": 5,
-         "type": 2
-        },
-        "unknown_flags": 0
-       },
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 200,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 255,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 10,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 1
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          242,
-          255,
-          0
-         ]
-        ],
-        "priority": 2,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 30,
-         "param_2": 10,
-         "type": 2
-        },
-        "unknown_flags": 0
-       }
-      ],
-      "native_diy": 501
-     },
-     "content_hash": "9b0979a87fadc3ea8d2c273f9f7fa1cc28bae5f3c8ad52fd073057011181d08c",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000004",
-     "name": "Brilliant",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-04-01T00:00:00+00:00",
-     "version": 4
-    },
-    "00000000-0000-4000-8000-000000000005": {
-     "content": {
-      "calm": null,
-      "colour": null,
-      "kind": "music_profile",
-      "mode": "energetic",
-      "model": "H617A",
-      "parameters": {},
-      "sensitivity": 99
-     },
-     "content_hash": "73c57cec1052fc31a5f5c992df36f113350429ea77aa484c11bccde87c77d5fc",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000005",
-     "name": "Beat",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-05-01T00:00:00+00:00",
-     "version": 5
-    },
-    "00000000-0000-4000-8000-000000000006": {
-     "content": {
-      "family": 0,
-      "kind": "h6179_single_diy",
-      "model": "H6179",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "9e633429cba2b12735adbd365e6e11b1f621664645f05a36dbf7fb17fdb84c60",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000006",
-     "name": "Other strip DIY",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-06-01T00:00:00+00:00",
-     "version": 6
-    },
-    "00000000-0000-4000-8000-000000000007": {
-     "content": {
-      "blank_screen": null,
-      "full_screen": true,
-      "kind": "video_profile",
-      "mode": "movie",
-      "model": "H6199",
-      "relative_brightness": null,
-      "saturation": 80,
-      "sound_effects": false,
-      "sound_effects_softness": 50,
-      "white_balance_position": null
-     },
-     "content_hash": "ae792f47948204704d81b5760356b03c8df4d8450062c455f795f7209e487224",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000007",
-     "name": "Movie",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-07-01T00:00:00+00:00",
-     "version": 7
-    },
-    "retired": {
-     "content": {
-      "kind": "special_diy"
-     }
+        "00000000-0000-4000-8000-000000000007": {
+          "content": {
+            "kind": "scene_builtin",
+            "speed_index": null,
+            "template": {
+              "effect_id": 2,
+              "scene_id": 1
+            }
+          },
+          "content_hash": "288a44f41a7fc77b97449dccd51341af9a24585ff80bd3030a969c9052fe5976",
+          "extensions": {},
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Scene",
+          "origin": {
+            "kind": "authored",
+            "source_id": null
+          },
+          "schema_version": 2,
+          "updated_at": "2026-12-01T00:00:00+00:00",
+          "version": 1
+        }
+      }
     }
-   }
-  }
- },
- "effect_library@2.4": {
-  "loaded": {
-   "generation": 9,
-   "items": {
-    "00000000-0000-4000-8000-000000000001": {
-     "content": {
-      "brightness": 80,
-      "effect": "clockwise",
-      "kind": "h617a_painted",
-      "segments": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null
-      ],
-      "speed": 50
-     },
-     "content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000001",
-     "name": "Painted",
-     "origin": {
-      "kind": "catalogue_template",
-      "source_id": "template:paint"
-     },
-     "schema_version": 2,
-     "updated_at": "2026-01-01T00:00:00+00:00",
-     "version": 1
-    },
-    "00000000-0000-4000-8000-000000000002": {
-     "content": {
-      "family": 0,
-      "kind": "h617a_single",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        127,
-        0
-       ],
-       [
-        255,
-        255,
-        0
-       ],
-       [
-        0,
-        255,
-        0
-       ],
-       [
-        0,
-        0,
-        255
-       ],
-       [
-        0,
-        255,
-        255
-       ],
-       [
-        139,
-        0,
-        255
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "4a159a700945a1c24d197be3cd67a5ffb849466aa62b1acb32b66e8c669cab82",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000002",
-     "name": "Fade",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-02-01T00:00:00+00:00",
-     "version": 2
-    },
-    "00000000-0000-4000-8000-000000000003": {
-     "content": {
-      "effects": [
-       {
-        "family": 0,
-        "variant": 1
-       },
-       {
-        "family": 3,
-        "variant": 4
-       }
-      ],
-      "kind": "h617a_multi",
-      "palette": [
-       [
-        1,
-        2,
-        3
-       ],
-       [
-        4,
-        5,
-        6
-       ]
-      ],
-      "speed": 70
-     },
-     "content_hash": "e1bcc32f0abd208bd06449ded01c343d3a4c09a725218e76d1a0bc7ee3692b7c",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000003",
-     "name": "Mix",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "target_hint": {
-      "model": "H617A",
-      "segment_count": 15
-     },
-     "updated_at": "2026-03-01T00:00:00+00:00",
-     "version": 3
-    },
-    "00000000-0000-4000-8000-000000000004": {
-     "content": {
-      "kind": "advanced",
-      "layers": [
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 0,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 50,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 0,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 2
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          0,
-          255,
-          0
-         ]
-        ],
-        "priority": 0,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 0,
-         "param_2": 1,
-         "type": 0
-        },
-        "unknown_flags": 0
-       },
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 200,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 255,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 10,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 2
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          255,
-          127,
-          0
-         ],
-         [
-          0,
-          0,
-          255
-         ]
-        ],
-        "priority": 1,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 10,
-         "param_2": 5,
-         "type": 2
-        },
-        "unknown_flags": 0
-       },
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 200,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 255,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 10,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 1
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          242,
-          255,
-          0
-         ]
-        ],
-        "priority": 2,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 30,
-         "param_2": 10,
-         "type": 2
-        },
-        "unknown_flags": 0
-       }
-      ],
-      "native_diy": 501
-     },
-     "content_hash": "9b0979a87fadc3ea8d2c273f9f7fa1cc28bae5f3c8ad52fd073057011181d08c",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000004",
-     "name": "Brilliant",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-04-01T00:00:00+00:00",
-     "version": 4
-    },
-    "00000000-0000-4000-8000-000000000005": {
-     "content": {
-      "calm": null,
-      "colour": null,
-      "kind": "music_profile",
-      "mode": "energetic",
-      "model": "H617A",
-      "parameters": {},
-      "sensitivity": 99
-     },
-     "content_hash": "73c57cec1052fc31a5f5c992df36f113350429ea77aa484c11bccde87c77d5fc",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000005",
-     "name": "Beat",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-05-01T00:00:00+00:00",
-     "version": 5
-    },
-    "00000000-0000-4000-8000-000000000006": {
-     "content": {
-      "family": 0,
-      "kind": "h6179_single_diy",
-      "model": "H6179",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "9e633429cba2b12735adbd365e6e11b1f621664645f05a36dbf7fb17fdb84c60",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000006",
-     "name": "Other strip DIY",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-06-01T00:00:00+00:00",
-     "version": 6
-    },
-    "00000000-0000-4000-8000-000000000007": {
-     "content": {
-      "blank_screen": null,
-      "full_screen": true,
-      "kind": "video_profile",
-      "mode": "movie",
-      "model": "H6199",
-      "relative_brightness": null,
-      "saturation": 80,
-      "sound_effects": false,
-      "sound_effects_softness": 50,
-      "white_balance_position": null
-     },
-     "content_hash": "ae792f47948204704d81b5760356b03c8df4d8450062c455f795f7209e487224",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000007",
-     "name": "Movie",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-07-01T00:00:00+00:00",
-     "version": 7
-    }
-   }
   },
-  "stored": {
-   "generation": 9,
-   "items": {
-    "00000000-0000-4000-8000-000000000001": {
-     "content": {
-      "brightness": 80,
-      "effect": "clockwise",
-      "kind": "h617a_painted",
-      "segments": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        0,
-        0
-       ],
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null,
-       null
-      ],
-      "speed": 50
-     },
-     "content_hash": "0e36f8c2b65a812a76063516a7895c2704b5d966e3636d11a9e97338762ae201",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000001",
-     "name": "Painted",
-     "origin": {
-      "kind": "catalogue_template",
-      "source_id": "template:paint"
-     },
-     "schema_version": 2,
-     "updated_at": "2026-01-01T00:00:00+00:00",
-     "version": 1
+  "effect_user_state@1.1": {
+    "loaded": {
+      "users": {
+        "user": {
+          "navigation": {
+            "section": "library"
+          },
+          "owner_id": null,
+          "recent_colours": [],
+          "selected_config_entry_id": "entry-lamp"
+        }
+      }
     },
-    "00000000-0000-4000-8000-000000000002": {
-     "content": {
-      "family": 0,
-      "kind": "h617a_single",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ],
-       [
-        255,
-        127,
-        0
-       ],
-       [
-        255,
-        255,
-        0
-       ],
-       [
-        0,
-        255,
-        0
-       ],
-       [
-        0,
-        0,
-        255
-       ],
-       [
-        0,
-        255,
-        255
-       ],
-       [
-        139,
-        0,
-        255
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "4a159a700945a1c24d197be3cd67a5ffb849466aa62b1acb32b66e8c669cab82",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000002",
-     "name": "Fade",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-02-01T00:00:00+00:00",
-     "version": 2
-    },
-    "00000000-0000-4000-8000-000000000003": {
-     "content": {
-      "effects": [
-       {
-        "family": 0,
-        "variant": 1
-       },
-       {
-        "family": 3,
-        "variant": 4
-       }
-      ],
-      "kind": "h617a_multi",
-      "palette": [
-       [
-        1,
-        2,
-        3
-       ],
-       [
-        4,
-        5,
-        6
-       ]
-      ],
-      "speed": 70
-     },
-     "content_hash": "e1bcc32f0abd208bd06449ded01c343d3a4c09a725218e76d1a0bc7ee3692b7c",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000003",
-     "name": "Mix",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "target_hint": {
-      "model": "H617A",
-      "segment_count": 15
-     },
-     "updated_at": "2026-03-01T00:00:00+00:00",
-     "version": 3
-    },
-    "00000000-0000-4000-8000-000000000004": {
-     "content": {
-      "kind": "advanced",
-      "layers": [
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 0,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 50,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 0,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 2
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          0,
-          255,
-          0
-         ]
-        ],
-        "priority": 0,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 0,
-         "param_2": 1,
-         "type": 0
-        },
-        "unknown_flags": 0
-       },
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 200,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 255,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 10,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 2
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          255,
-          127,
-          0
-         ],
-         [
-          0,
-          0,
-          255
-         ]
-        ],
-        "priority": 1,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 10,
-         "param_2": 5,
-         "type": 2
-        },
-        "unknown_flags": 0
-       },
-       {
-        "area": {
-         "start_tenths": 0,
-         "width_tenths": 0
-        },
-        "brightness_gradient": false,
-        "brightness_patterns": [
-         {
-          "brightest_retention": 0,
-          "change_speed": 200,
-          "darkest_retention": 0,
-          "order": 1,
-          "scope_high": 255,
-          "scope_low": 50
-         }
-        ],
-        "colour_retention": 10,
-        "colour_speed": 250,
-        "distribution": {
-         "backwards": false,
-         "method": 1
-        },
-        "excess": "",
-        "overall_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "palette": [
-         [
-          242,
-          255,
-          0
-         ]
-        ],
-        "priority": 2,
-        "selected_movement": {
-         "direction": 0,
-         "distance": 0,
-         "enabled": false,
-         "enter_exit": false,
-         "speed": 0,
-         "unknown_flags": 0
-        },
-        "selection": {
-         "param_1": 30,
-         "param_2": 10,
-         "type": 2
-        },
-        "unknown_flags": 0
-       }
-      ],
-      "native_diy": 501
-     },
-     "content_hash": "9b0979a87fadc3ea8d2c273f9f7fa1cc28bae5f3c8ad52fd073057011181d08c",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000004",
-     "name": "Brilliant",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-04-01T00:00:00+00:00",
-     "version": 4
-    },
-    "00000000-0000-4000-8000-000000000005": {
-     "content": {
-      "calm": null,
-      "colour": null,
-      "kind": "music_profile",
-      "mode": "energetic",
-      "model": "H617A",
-      "parameters": {},
-      "sensitivity": 99
-     },
-     "content_hash": "73c57cec1052fc31a5f5c992df36f113350429ea77aa484c11bccde87c77d5fc",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000005",
-     "name": "Beat",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-05-01T00:00:00+00:00",
-     "version": 5
-    },
-    "00000000-0000-4000-8000-000000000006": {
-     "content": {
-      "family": 0,
-      "kind": "h6179_single_diy",
-      "model": "H6179",
-      "palette": [
-       [
-        255,
-        0,
-        0
-       ]
-      ],
-      "speed": 50,
-      "variant": 0
-     },
-     "content_hash": "9e633429cba2b12735adbd365e6e11b1f621664645f05a36dbf7fb17fdb84c60",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000006",
-     "name": "Other strip DIY",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-06-01T00:00:00+00:00",
-     "version": 6
-    },
-    "00000000-0000-4000-8000-000000000007": {
-     "content": {
-      "blank_screen": null,
-      "full_screen": true,
-      "kind": "video_profile",
-      "mode": "movie",
-      "model": "H6199",
-      "relative_brightness": null,
-      "saturation": 80,
-      "sound_effects": false,
-      "sound_effects_softness": 50,
-      "white_balance_position": null
-     },
-     "content_hash": "ae792f47948204704d81b5760356b03c8df4d8450062c455f795f7209e487224",
-     "extensions": {},
-     "id": "00000000-0000-4000-8000-000000000007",
-     "name": "Movie",
-     "origin": {
-      "kind": "authored",
-      "source_id": null
-     },
-     "schema_version": 2,
-     "updated_at": "2026-07-01T00:00:00+00:00",
-     "version": 7
+    "stored": {
+      "users": {
+        "user": {
+          "preferences": {
+            "section": "library",
+            "selected_config_entry_id": "entry-lamp"
+          }
+        }
+      }
     }
-   }
-  }
- },
- "effect_user_state@1.1": {
-  "loaded": {
-   "users": {
-    "user-1": {
-     "navigation": {
-      "item_id": "00000000-0000-4000-8000-000000000001",
-      "section": "custom"
-     },
-     "owner_id": "user-1",
-     "recent_colours": [
-      [
-       255,
-       0,
-       0
-      ]
-     ],
-     "selected_config_entry_id": "entry-h617a"
-    }
-   }
   },
-  "stored": {
-   "users": {
-    "user-1": {
-     "owner_id": "user-1",
-     "preferences": {
-      "section": "custom",
-      "selected_config_entry_id": "entry-h617a",
-      "selected_item_id": "00000000-0000-4000-8000-000000000001"
-     },
-     "recent_colours": [
-      [
-       255,
-       0,
-       0
-      ]
-     ]
+  "effect_user_state@2.0": {
+    "loaded": {
+      "users": {
+        "user": {
+          "navigation": {}
+        }
+      }
+    },
+    "stored": {
+      "users": {
+        "user": {
+          "navigation": {
+            "custom_category": "special-diy"
+          }
+        }
+      }
     }
-   }
-  }
- },
- "effect_user_state@2.0": {
-  "loaded": {
-   "users": {
-    "user-1": {
-     "navigation": {
-      "section": "custom"
-     },
-     "owner_id": "user-1",
-     "recent_colours": [
-      [
-       255,
-       0,
-       0
-      ],
-      [
-       0,
-       0,
-       255
-      ]
-     ],
-     "selected_config_entry_id": "entry-h617a"
-    }
-   }
   },
-  "stored": {
-   "users": {
-    "user-1": {
-     "navigation": {
-      "custom_category": "special-diy",
-      "section": "custom"
-     },
-     "owner_id": "user-1",
-     "recent_colours": [
-      [
-       255,
-       0,
-       0
-      ],
-      [
-       0,
-       0,
-       255
-      ]
-     ],
-     "selected_config_entry_id": "entry-h617a"
+  "effect_user_state@2.1": {
+    "loaded": {
+      "users": {}
+    },
+    "stored": {
+      "users": {}
     }
-   }
-  }
- },
- "effect_user_state@2.1": {
-  "loaded": {
-   "users": {
-    "user-1": {
-     "navigation": {
-      "item_id": "00000000-0000-4000-8000-000000000001",
-      "section": "custom"
-     },
-     "owner_id": "user-1",
-     "recent_colours": [
-      [
-       255,
-       0,
-       0
-      ],
-      [
-       0,
-       0,
-       255
-      ]
-     ],
-     "selected_config_entry_id": "entry-h617a"
-    }
-   }
   },
-  "stored": {
-   "users": {
-    "user-1": {
-     "navigation": {
-      "item_id": "00000000-0000-4000-8000-000000000001",
-      "section": "custom"
-     },
-     "owner_id": "user-1",
-     "recent_colours": [
-      [
-       255,
-       0,
-       0
-      ],
-      [
-       0,
-       0,
-       255
-      ]
-     ],
-     "selected_config_entry_id": "entry-h617a"
+  "native_scene_defaults@1.0": {
+    "loaded": {
+      "devices": {
+        "entry-lamp": {
+          "1:2": {
+            "canonical_body": "0100",
+            "config_entry_id": "entry-lamp",
+            "effect_id": 2,
+            "scene_id": 1,
+            "speed_index": null,
+            "updated_at": "2026-12-01T00:00:00+00:00"
+          }
+        }
+      }
+    },
+    "stored": {
+      "devices": {
+        "entry-lamp": {
+          "1:2": {
+            "canonical_body": "0100",
+            "config_entry_id": "entry-lamp",
+            "effect_id": 2,
+            "scene_id": 1,
+            "speed_index": null,
+            "updated_at": "2026-12-01T00:00:00+00:00"
+          }
+        }
+      }
     }
-   }
   }
- },
- "native_scene_defaults@1.0": {
-  "loaded": {
-   "devices": {
-    "entry-h617a": {
-     "1013:11836": {
-      "canonical_body": "0326000100",
-      "config_entry_id": "entry-h617a",
-      "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-      "effect_id": 11836,
-      "scene_id": 1013,
-      "speed_index": 2,
-      "updated_at": "2026-12-01T00:00:00+00:00"
-     }
-    }
-   }
-  },
-  "stored": {
-   "devices": {
-    "entry-h617a": {
-     "1013:11836": {
-      "canonical_body": "0326000100",
-      "config_entry_id": "entry-h617a",
-      "content_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-      "effect_id": 11836,
-      "scene_id": 1013,
-      "speed_index": 2,
-      "updated_at": "2026-12-01T00:00:00+00:00"
-     }
-    }
-   }
-  }
- }
 }

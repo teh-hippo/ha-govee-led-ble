@@ -19,40 +19,12 @@ import type {
   HomeAssistant,
   RGB,
 } from "../../src/types";
+import { device as testDevice } from "./panel-test-support";
 
 function device(lightEntityId: string | null): DeviceCapabilities {
   return {
-    config_entry_id: "entry-a",
+    ...testDevice("entry-a"),
     light_entity_id: lightEntityId,
-    can_read: true,
-    can_control: true,
-    model: "H617A",
-    support_quality: "supported",
-    display_name: "Test Light",
-    segment_count: 15,
-    custom_effects: {
-      painted: "supported",
-      single: "supported",
-      multi: "supported",
-      palette_diy: "supported",
-      advanced: "supported",
-      workshop: "supported",
-    },
-    profiles: {
-      music: "supported",
-      video: "unsupported",
-    },
-    readback: "diy_code_only",
-    preview_health: {
-      config_entry_id: "entry-a",
-      revision: 0,
-      phase: "healthy",
-      incident_id: null,
-      error_code: null,
-      error_message: null,
-      write_disposition: "not_started",
-      checked_at: "2026-08-24T00:00:00Z",
-    },
     effect_categories: [
       "scenes",
       "effects",
@@ -60,7 +32,6 @@ function device(lightEntityId: string | null): DeviceCapabilities {
       "reactive",
       "advanced",
     ],
-    active_state: null,
   };
 }
 

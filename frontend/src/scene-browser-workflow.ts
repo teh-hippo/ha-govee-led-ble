@@ -4,14 +4,13 @@ import { AsyncRequestController, type AsyncRequestToken } from "./async-request-
 import { libraryItemSyncResult } from "./effect-editor-model";
 import {
   buildScenePreviewRequest,
+  clonePaletteSceneContent,
   cloneSceneContent,
   compatibleCustomScenes,
   findCatalogueScene,
-  findNativeScene,
   hasCurrentSceneContent,
   initialSceneBrowserState,
   isSceneContent,
-  normaliseSceneName,
   sceneContentAtSpeed,
   sceneIsDirty,
   sceneKey,
@@ -26,10 +25,10 @@ import {
 import type {
   DeviceCapabilities,
   LayeredSceneContent,
-  NativeEffectContent,
   LibraryItem,
   LibrarySnapshot,
   LibrarySummary,
+  RGB,
   PreviewStatus,
   SceneDetail,
   SceneSummary,
@@ -41,7 +40,6 @@ type SceneRequestState = {
   deviceId: string;
   category: CategorySelection;
   selectionIdentity?: string;
-  targetProfile?: {revision: string | undefined};
 };
 type SceneRequestContext = AsyncRequestToken<SceneRequestState>;
 
@@ -59,7 +57,7 @@ type SceneDefaultWrite = {
   scene: SceneSummary;
   selectionIdentity: string;
   selectionRevision: number;
-  speedRevision: number;
+  contentRevision: number;
 };
 
 type SerialWrite<T> = {
@@ -126,8 +124,8 @@ class SerialLatestWriter<T> {
 }
 
 export interface SceneEditSelection {
-  content: LayeredSceneContent | NativeEffectContent;
-  catalogue_content?: LayeredSceneContent | NativeEffectContent;
+  content: LayeredSceneContent;
+  catalogue_content?: LayeredSceneContent;
   has_default?: boolean;
   config_entry_id: string;
   item?: LibraryItem;
@@ -159,7 +157,7 @@ export class SceneBrowserWorkflow {
   private activeSelectionIdentity?: string;
   private openedInitialSelection?: string;
   private defaultSelectionRevision = 0;
-  private speedRevision = 0;
+  private contentRevision = 0;
   private defaultRefreshGeneration = 0;
   private defaultRefreshPending = false;
   private defaultPreviewPending = false;
@@ -194,7 +192,7 @@ export class SceneBrowserWorkflow {
   public updateDevice(device: DeviceCapabilities | undefined): void {
     const previous = this.device;
     this.device = device;
-    if (previous?.compatibility_revision !== device?.compatibility_revision) {
+    if (previous?.config_entry_id !== device?.config_entry_id) {
       this.defaultRefreshGeneration += 1;
       if (this.stateValue.loading && !this.stateValue.saving) void this.loadCatalogue();
     }
@@ -212,7 +210,6 @@ export class SceneBrowserWorkflow {
     const result = this.device?.effect_compatibilities?.[item.id];
     const reference = result?.version === item.version && result.state === "compatible" && result.template
       ? result.template : item.content.template;
-    if (reference.sku !== catalogue.sku) return undefined;
     return findCatalogueScene(catalogue, item.content, reference);
   }
 
@@ -390,12 +387,29 @@ export class SceneBrowserWorkflow {
     if (this.stateValue.saving || !this.stateUpdatesAvailable) {
       return;
     }
-    this.speedRevision += 1;
+    this.contentRevision += 1;
     this.patch({
       speedIndex,
       ...(this.stateValue.content
-        ? { content: sceneContentAtSpeed(this.stateValue.content, speedIndex, this.stateValue.selectedScene?.speed?.layer_speeds) }
+        ? { content: sceneContentAtSpeed(this.stateValue.content, speedIndex) }
         : {}),
+    });
+  }
+
+  public setPalette(palette: RGB[]): void {
+    if (
+      this.stateValue.saving ||
+      !this.stateUpdatesAvailable ||
+      this.stateValue.content?.kind !== "scene_palette"
+    ) {
+      return;
+    }
+    this.contentRevision += 1;
+    this.patch({
+      content: {
+        ...clonePaletteSceneContent(this.stateValue.content),
+        palette: palette.map(colour => [...colour]),
+      },
     });
   }
 
@@ -538,9 +552,7 @@ export class SceneBrowserWorkflow {
     const key =
       selection.kind === "none"
         ? "none"
-        : selection.kind === "saved"
-          ? `saved:${selection.itemId}`
-          : `native:${normaliseSceneName(selection.effect)}`;
+        : `saved:${selection.itemId}`;
     if (this.openedInitialSelection === key) {
       return;
     }
@@ -548,9 +560,7 @@ export class SceneBrowserWorkflow {
     const opened =
       selection.kind === "none"
         ? this.clearSelection()
-        : selection.kind === "saved"
-          ? await this.openInitialSavedScene(selection.itemId)
-          : await this.openInitialNativeScene(selection.effect);
+        : await this.openInitialSavedScene(selection.itemId);
     if (this.initialSelection === selection) {
       this.effects.initialSelectionFinished(opened);
     }
@@ -569,7 +579,10 @@ export class SceneBrowserWorkflow {
       !selectedScene ||
       !content ||
       !this.hasCurrentSceneContent() ||
-      (content.kind !== "scene_builtin" && content.kind !== "scene_palette") ||
+      (content.kind !== "scene_builtin" &&
+        content.kind !== "scene_palette" &&
+        content.kind !== "native_diy" &&
+        content.kind !== "native_paint") ||
       !isAdmin ||
       this.stateValue.saving
     ) {
@@ -597,7 +610,7 @@ export class SceneBrowserWorkflow {
             guard,
           )
         : await request.api.createItem(name, savedContent, guard);
-      if (result.content.kind !== "scene_builtin" && result.content.kind !== "scene_palette") {
+      if (!isSceneContent(result.content)) {
         throw new Error("The saved scene returned an unsupported definition.");
       }
       const selectionIsCurrent =
@@ -729,7 +742,7 @@ export class SceneBrowserWorkflow {
     }
     const content = cloneSceneContent(catalogueContent);
     const speedIndex = content.speed_index;
-    this.speedRevision += 1;
+    this.contentRevision += 1;
     this.defaultRefreshGeneration += 1;
     this.patch({
       content,
@@ -976,20 +989,10 @@ export class SceneBrowserWorkflow {
     if (!selectedItem && selectedScene.selector_only) {
       return undefined;
     }
-    if (!selectedItem) {
-      this.invalidateDefaultWrites(true);
-    }
-    if (content?.kind === "native_effect") {
-      const catalogueContent = this.stateValue.catalogueContent?.kind === "native_effect"
-        ? this.stateValue.catalogueContent : content;
-      return {
-        content: structuredClone(content), catalogue_content: structuredClone(catalogueContent),
-        has_default: selectedItem ? false : this.stateValue.hasDefault,
-        config_entry_id: this.device!.config_entry_id, ...(selectedItem ? { item: selectedItem } : {}),
-        name: selectedItem?.name ?? selectedScene.display_name,
-      };
-    }
     if (selectedScene.parameter_kind === "layers" && content?.kind === "scene_layered") {
+      if (!selectedItem) {
+        this.invalidateDefaultWrites(true);
+      }
       const catalogueContent =
         selectedItem?.content.kind === "scene_layered"
           ? selectedItem.content
@@ -1005,12 +1008,27 @@ export class SceneBrowserWorkflow {
         name: selectedItem?.name ?? selectedScene.display_name,
       };
     }
+    return undefined;
+  }
+
+  public startCopy(canControl: boolean): boolean {
+    const scene = this.stateValue.selectedScene;
+    if (
+      !canControl ||
+      !scene ||
+      this.stateValue.selectedItem !== undefined ||
+      scene.selector_only ||
+      !this.hasCurrentSceneContent()
+    ) {
+      return false;
+    }
+    this.invalidateDefaultWrites(true);
     this.patch({
       editingCopy: true,
-      name: `${selectedScene.display_name} copy`,
+      name: `${scene.display_name} copy`,
       notice: undefined,
     });
-    return undefined;
+    return true;
   }
 
   public async cancelCopy(): Promise<boolean> {
@@ -1027,7 +1045,7 @@ export class SceneBrowserWorkflow {
       scene,
       selectionIdentity: sceneKey(scene),
       selectionRevision: this.defaultSelectionRevision,
-      speedRevision: this.speedRevision,
+      contentRevision: this.contentRevision,
     };
   }
 
@@ -1049,13 +1067,13 @@ export class SceneBrowserWorkflow {
         return;
       }
       const speedIndex =
-        this.speedRevision === operation.speedRevision
+        this.contentRevision === operation.contentRevision
           ? detail.content.speed_index
           : this.stateValue.speedIndex;
       this.patch({
         selectedScene: detail.scene,
         catalogueContent: cloneSceneContent(detail.catalogue_content),
-        ...(this.speedRevision === operation.speedRevision
+        ...(this.contentRevision === operation.contentRevision
           ? { content: cloneSceneContent(detail.content) }
           : {}),
         speedIndex,
@@ -1081,7 +1099,7 @@ export class SceneBrowserWorkflow {
     return {
       scene: { ...detail.scene },
       content: cloneSceneContent(detail.content),
-      speedIndex: detail.content.speed_index,
+      speedIndex: detail.content.speed_index ?? null,
       hasDefault: detail.has_default,
     };
   }
@@ -1099,7 +1117,7 @@ export class SceneBrowserWorkflow {
 
   private invalidateDefaultWrites(preserveBaseline = false): void {
     this.defaultSelectionRevision += 1;
-    this.speedRevision = 0;
+    this.contentRevision = 0;
     this.defaultRefreshGeneration += 1;
     if (!preserveBaseline) {
       this.defaultBaseline = undefined;
@@ -1115,12 +1133,6 @@ export class SceneBrowserWorkflow {
   private async openInitialSavedScene(itemId: string): Promise<boolean> {
     const summary = this.compatibleCustomScenes.find((item) => item.id === itemId);
     return summary ? this.selectCustom(summary) : false;
-  }
-
-  private async openInitialNativeScene(effect: string): Promise<boolean> {
-    const catalogue = this.stateValue.catalogue;
-    const scene = catalogue ? findNativeScene(catalogue, effect) : undefined;
-    return scene ? this.selectBuiltin(scene) : false;
   }
 
   private clearSelection(): boolean {
@@ -1191,7 +1203,7 @@ export class SceneBrowserWorkflow {
     this.patch({
       sceneReferences: {
         source: {...content.template},
-        target: {...content.template, sku: this.stateValue.catalogue!.sku, scene_id: scene.scene_id, effect_id: scene.effect_id},
+        target: {...content.template, scene_id: scene.scene_id, effect_id: scene.effect_id},
       },
       category: visibleCategoryForCustom(this.stateValue.category),
       selectedScene: scene,
@@ -1200,7 +1212,7 @@ export class SceneBrowserWorkflow {
       content: selectedContent,
       hasDefault: false,
       name: item.name,
-      speedIndex: selectedContent.kind === "native_effect" ? selectedContent.speed_index : selectedContent.speed_index ?? scene.speed?.default_index ?? null,
+      speedIndex: selectedContent.speed_index ?? scene.speed?.default_index ?? null,
     });
   }
 
@@ -1219,7 +1231,7 @@ export class SceneBrowserWorkflow {
   }
 
   private targetRequestState(): SceneRequestState {
-    return {...this.requestState(), targetProfile: {revision: this.device?.compatibility_revision}};
+    return this.requestState();
   }
 
   private invalidateRequests(): void {
@@ -1230,7 +1242,7 @@ export class SceneBrowserWorkflow {
 
   private requestIsCurrent(request: SceneRequestContext): boolean {
     return Boolean(this.api && this.device && this.requests.isCurrent(request, this.requestState()) &&
-      (request.targetProfile === undefined || request.targetProfile.revision === this.device.compatibility_revision));
+      request.deviceId === this.device.config_entry_id);
   }
 
   private requestState(): SceneRequestState {

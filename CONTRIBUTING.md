@@ -48,13 +48,12 @@ The Makefile owns build orchestration:
 | `make protocol` | Generate protocol code for backend tests or scene refresh in a fresh checkout, and after `.ksy` changes. |
 | `make verify-protocol` | Audit-only: independently regenerate Kaitai output under `.build`, compare the ignored local runtime mirror, then run parser checks without modifying or importing that mirror. |
 | `make frontend` | Build packaged frontend assets, including those read by Python editor tests. |
-| `make fixtures` | Generate frontend contract fixtures when required. |
 | `make build` | Build protocol and frontend outputs. |
-| `make check-fast` | Run a broad non-hardware checkpoint: lint, generated outputs, fixtures and frontend/static contracts. |
+| `make check-fast` | Run a broad non-hardware checkpoint: lint, generated outputs and frontend/static contracts. |
 | `make check` | Completion gate, including independent generated-output verification, full Python branch coverage and mobile WebKit. |
 | `make package` | Produce a requested distributable archive. |
 
-CI requires exact-run contract fixtures, package reproducibility and a fail-closed aggregate Check for source-bearing runs.
+CI requires package reproducibility and a fail-closed aggregate Check for source-bearing runs.
 Semantic-release commits use the lightweight path only after exact version-only diff verification and successful validation of their parent.
 
 - Start with `make bootstrap` in each native checkout, or use the optional dev container as a wrapper around the same target.
@@ -86,7 +85,7 @@ Semantic-release commits use the lightweight path only after exact version-only 
 - Keep mutable storage test-local.
   The gate owns its browser server, exact build, OS-assigned port and readiness check.
   Virtual event-loop clocks belong only around simulated transport.
-- When an imported editor module contract changes, invalidate asset generation in both `studio/contracts.py` and `frontend/src/contracts.ts`.
+- Studio reads the integration version from `manifest.json` and loads the content-hashed bundle URL the backend emits.
 - Log handled failures by operation, model and classification while preserving browser feedback.
   Use trusted reasons or exception types and source locations; keep request bodies and identifiers private.
 

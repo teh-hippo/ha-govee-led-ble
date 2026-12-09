@@ -9,9 +9,9 @@ from custom_components.ha_govee_led_ble.protocol.transport import Transfer, a4_u
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import music_body, palette_diy, palette_diy_a1
 from custom_components.ha_govee_led_ble.runtime.status import Ack, decode, reply_keys
 from tests.fake_lamp import frame
-from tests.lamps import PARTS
+from tests.lamps import HRGBIC, HVIDEO, PARTS
 
-SCHEMA = "h617a"
+SCHEMA = HRGBIC.schema
 PIANO_KEYS = 0x34
 UPLOAD = palette_diy([(1, 0)], 50, [(255, 0, 0), (0, 0, 255)], combined=False)
 
@@ -65,10 +65,10 @@ def test_music_settings_must_be_the_modes_own(settings: dict[str, int]) -> None:
 def test_an_upload_travels_only_in_a_transfer_a_route_declares(transfers, taken: bool) -> None:
     upload = palette_diy_a1([(1, 0)], 50, [(255, 0, 0)], combined=False)
     if taken:
-        assert guard("h6199", upload, transfers) == upload
+        assert guard(HVIDEO.schema, upload, transfers) == upload
     else:
         with pytest.raises(RefusedFrameError, match="no A1 uploads"):
-            guard("h6199", upload, transfers)
+            guard(HVIDEO.schema, upload, transfers)
 
 
 @pytest.mark.parametrize("size", [0, 1, 12, 13, 28, 29, 44, 4096])
@@ -103,4 +103,4 @@ def test_broken_a4_uploads_are_refused() -> None:
 
 def test_a_combined_palette_diy_travels_in_a1_frames() -> None:
     upload = palette_diy_a1([(1, 0), (2, 1)], 50, [(255, 0, 0)], combined=True)
-    assert guard("h6199", upload, frozenset({Transfer.A1})) == upload
+    assert guard(HVIDEO.schema, upload, frozenset({Transfer.A1})) == upload

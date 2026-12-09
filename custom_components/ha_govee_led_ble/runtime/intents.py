@@ -33,10 +33,12 @@ from ..protocol.writers import (
     dreamview,
     effect_bodies,
     native_bodies,
-    power_on,
     standard_commands,
     standard_queries,
     video_settings,
+)
+from ..protocol.writers import (
+    power_on as power_setting,
 )
 from .status import FieldKey
 
@@ -103,6 +105,12 @@ class Scene:
 class MusicIntent:
     mode: str
     sensitivity: int | None = None  # None: the model's default
+    calm: bool | None = None
+    colour: Rgb | None = None
+    palette: tuple[Rgb, ...] | None = None
+    parameters: tuple[tuple[str, Any], ...] = ()
+    auto_colour: bool = False
+    power_on: bool = True
 
 
 @dataclass(frozen=True)
@@ -199,6 +207,8 @@ DREAMVIEW_INTENTS = (
     DreamviewMemberBrightness,
     DreamviewMemberConnection,
 )
+_RGB_CHANNELS = 3
+_CHANNEL_MAX = 0xFF
 
 
 @dataclass(frozen=True)
@@ -315,9 +325,16 @@ CAPS = {
 }
 
 
+def capability(intent: Intent) -> Cap | None:
+    """The model capability this intent runs through."""
+    return Cap.SCENE if isinstance(intent, NativeEffect) and intent.scene else CAPS.get(type(intent))
+
+
 def effect_kind(intent: Intent) -> EffectKind | None:
     """The kind of uploaded effect an intent is, if it is one."""
     match intent:
+        case NativeEffect(scene=True):
+            return None
         case NativeEffect(body):
             return EffectKind.NATIVE_PAINT if isinstance(body, native_bodies.PaintBody) else EffectKind.NATIVE_DIY
         case PaintDiy():
@@ -329,9 +346,11 @@ def effect_kind(intent: Intent) -> EffectKind | None:
     return None
 
 
-def leaves(m: Model, intent: Intent) -> tuple[str, int] | None:
+def leaves(m: Model, intent: Intent) -> tuple[str, int | None] | None:
     """The colour mode and code a request leaves the lamp reporting, where it starts an effect."""
     match intent:
+        case SegmentColour():
+            return "static", None
         case Scene(key) if m.scenes is not None and (scene := m.scenes.by_name.get(key)) is not None:
             return "scene", m.scenes.selector(scene)
         case MusicIntent(slug) if m.music is not None:
@@ -408,10 +427,18 @@ def put_back(m: Model, snapshot: Snapshot, reported: Callable[[FieldKey], object
     }
     running = resumed(m, reported("mode"), None, reported)
     changed = any(reported(f"video_{name}") != value for name, value in video.items())
-    if isinstance(running, VideoIntent) and not isinstance(snapshot.effect, VideoIntent) and changed:
-        writes.append(replace(running, **video))
+    if changed and not isinstance(snapshot.effect, VideoIntent) and m.video is not None and m.video.modes:
+        previous = (
+            replace(running, **video)
+            if isinstance(running, VideoIntent)
+            else VideoIntent(m.video.modes[0].slug, **video)
+        )
+        writes.append(previous)
     if snapshot.effect is not None:
-        return [*writes, snapshot.effect]
+        effect = (
+            replace(snapshot.effect, power_on=False) if isinstance(snapshot.effect, MusicIntent) else snapshot.effect
+        )
+        return [*writes, effect]
     if snapshot.appearance is None:
         raise ValueError(f"{m.sku} has nothing to put back")
     return [*writes, *restore(m, snapshot.appearance)]
@@ -484,7 +511,7 @@ def evidence(m: Model, intent: Intent) -> Evidence | None:
         return ACK
     if isinstance(intent, PutBack):  # the mode reply shows the effect left
         return Read.COLOUR_MODE if Read.COLOUR_MODE in m.reads else None
-    cap = CAPS.get(type(intent)) or effect_kind(intent)
+    cap = capability(intent) or effect_kind(intent)
     return m.evidence(cap) if cap is not None else None
 
 
@@ -510,8 +537,15 @@ def complete[I: Intent](intent: I, reported: Callable[[FieldKey], object], saved
             return replace(intent, **kept, settings=settings)  # type: ignore[arg-type]
         case Scene(_key, speed, None) if isinstance(default := saved(intent), Scene):
             return replace(intent, speed=default.speed if speed is None else speed, body=default.body)
-        case MusicIntent(_mode, None) if isinstance(default := saved(intent), MusicIntent):
-            return replace(intent, sensitivity=default.sensitivity)
+        case MusicIntent() if isinstance(default := saved(intent), MusicIntent):
+            return replace(
+                intent,
+                sensitivity=intent.sensitivity if intent.sensitivity is not None else default.sensitivity,
+                calm=intent.calm if intent.calm is not None else default.calm,
+                colour=None if intent.auto_colour else intent.colour if intent.colour is not None else default.colour,
+                palette=intent.palette if intent.palette is not None else default.palette,
+                parameters=tuple({**dict(default.parameters), **dict(intent.parameters)}.items()),
+            )
         case BlankScreen(_enabled, None) if isinstance(state := reported(Read.BLANK_SCREEN.value), tuple):
             return replace(intent, policy=state[1])
     return intent
@@ -554,7 +588,7 @@ def setting_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
 
 def frames(m: Model, intent: Intent) -> list[bytes]:
     """Build an intent's frames for a model with its rules applied, refusing anything its schema rejects."""
-    cap = CAPS.get(type(intent))
+    cap = capability(intent)
     if cap is not None and cap not in m.caps:
         raise ValueError(f"{m.sku} does not support {cap}")
     kind = effect_kind(intent)
@@ -601,10 +635,16 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             return [standard_queries.query(domain, group, m.status.colour_mode_selector)]
         case Scene(key, speed, body):
             return _scene(m, key, speed, body)
-        case MusicIntent(mode, sensitivity):
-            mode_code, value, preset = _music(m, mode, sensitivity)
+        case MusicIntent(mode, sensitivity, calm, colour, palette, parameters, _auto_colour, turn_on):
+            mode_code, value, preset, selector_calm, selector_colour = _music(
+                m, mode, sensitivity, calm, colour, palette, dict(parameters)
+            )
             upload = effect_bodies.music_body(mode_code, preset.palette, preset.settings) if preset else []
-            return [standard_commands.power(True), *upload, write.music_selector(mode_code, value)]
+            return [
+                *([standard_commands.power(True)] if turn_on else []),
+                *upload,
+                write.music_selector(mode_code, value, calm=selector_calm, colour=selector_colour),
+            ]
         case VideoIntent():
             return [_video(m, intent)]
         case WhiteBalance(position):
@@ -631,7 +671,7 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             if register not in m.registers:
                 raise ValueError(f"{m.sku} with this identity has no {register.replace('_', ' ')} setting")
             if register is Register.POWER_ON_BEHAVIOUR:
-                return [power_on.setting(value)]
+                return [power_setting.setting(value)]
             if value not in (0, 1):
                 raise ValueError(f"{register} must be 0 or 1")
             if register is Register.GRADUAL:
@@ -679,8 +719,8 @@ def _start(m: Model, route: EffectRoute, intent: PaintDiy | PaletteDiy | Layered
 
 def _start_code(m: Model, route: EffectRoute, intent: PaintDiy | PaletteDiy | LayeredEffect | NativeEffect) -> int:
     """The route's fixed code, else the one selector a lamp runs every uploaded layered scene through, else its own."""
-    if route.code is not None:
-        return route.code
+    if route.fixed_code is not None:
+        return route.fixed_code
     selectors = m.scenes.type_selectors if m.scenes is not None and isinstance(intent, LayeredEffect) else {}
     return selectors.get(SceneType.LAYERED, intent.code)
 
@@ -711,7 +751,8 @@ def _scene(m: Model, key: str, speed_option: int | None = None, body: bytes | No
         raise ValueError(f"{m.sku} scene {key!r} has no speed option {speed_option}")
     speed = scene.speed_default if speed_option is None else speed_option
     if param and scene.scene_type is SceneType.LAYERED:
-        upload = effect_bodies.layered_scene(param, scene.speed_pages, speed)
+        layer_speed = None if body is not None and speed_option is None else speed
+        upload = effect_bodies.layered_scene(param, scene.speed_pages, layer_speed)
     elif param and scene.scene_type is SceneType.NATIVE:
         family = m.native_families.get(scene.native_family) if scene.native_family is not None else None
         if family is None:
@@ -796,7 +837,15 @@ def _video(m: Model, intent: VideoIntent) -> bytes:
     )
 
 
-def _music(m: Model, slug: str, sensitivity: int | None) -> tuple[int, int, MusicPreset | None]:
+def _music(
+    m: Model,
+    slug: str,
+    sensitivity: int | None,
+    calm: bool | None,
+    colour: Rgb | None,
+    palette: tuple[Rgb, ...] | None,
+    parameters: Mapping[str, Any],
+) -> tuple[int, int, MusicPreset | None, bool, Rgb | None]:
     """The mode's code, the sensitivity to send and its preset."""
     assert m.music is not None
     mode = next((mode for mode in m.music.modes if mode.slug == slug), None)
@@ -806,8 +855,91 @@ def _music(m: Model, slug: str, sensitivity: int | None) -> tuple[int, int, Musi
         sensitivity = m.music.sensitivity
     if sensitivity < 0:
         raise ValueError("music sensitivity is outside model limits")
+    if calm is not None and not mode.supports_calm:
+        raise ValueError(f"music mode {slug} has no calm style")
+    if colour is not None and "specified" not in mode.colour_modes:
+        raise ValueError(f"music mode {slug} has no fixed colour")
+    if palette is not None and mode.preset is None:
+        raise ValueError(f"music mode {slug} has no editable palette")
+    unknown = set(parameters) - set(mode.parameters)
+    if unknown:
+        raise ValueError(f"music mode {slug} has no parameter {min(unknown)}")
+    for name, value in parameters.items():
+        spec = mode.parameters[name]
+        if spec.kind == "switch" and not isinstance(value, bool):
+            raise ValueError(f"music parameter {name} must be true or false")
+        if spec.kind == "number" and (
+            not isinstance(value, int) or isinstance(value, bool) or not spec.minimum <= value <= spec.maximum
+        ):
+            raise ValueError(f"music parameter {name} must be from {spec.minimum} to {spec.maximum}")
+        if spec.kind == "select" and value not in spec.options:
+            raise ValueError(f"music parameter {name} must be one of {', '.join(spec.options)}")
+        if spec.kind == "colour" and value is not None:
+            if not isinstance(value, tuple) or len(value) != _RGB_CHANNELS:
+                raise ValueError(f"music parameter {name} must be an RGB colour")
+            if any(not isinstance(channel, int) or not 0 <= channel <= _CHANNEL_MAX for channel in value):
+                raise ValueError(f"music parameter {name} must be an RGB colour")
+        if spec.kind == "colour" and value is None and not spec.allow_none:
+            raise ValueError(f"music parameter {name} does not allow null")
+    preset = mode.preset
+    changed_parameters = {name: value for name, value in parameters.items() if value != mode.parameters[name].default}
+    changed_palette = palette if palette != (preset.palette if preset is not None else None) else None
+    if preset is not None and (calm is not None or changed_palette is not None or changed_parameters):
+        preset = _edited_music_preset(mode.slug, preset, calm, changed_palette, changed_parameters, m.lights)
     # A lamp whose scale stops short of 100 runs a higher request at its top.
-    return mode.code, min(sensitivity, m.music.sensitivity_max), mode.preset
+    return mode.code, min(sensitivity, m.music.sensitivity_max), preset, calm is True, colour
+
+
+def _edited_music_preset(
+    slug: str,
+    preset: MusicPreset,
+    calm: bool | None,
+    palette: tuple[Rgb, ...] | None,
+    parameters: Mapping[str, Any],
+    lights: int | None,
+) -> MusicPreset:
+    settings = dict(preset.settings)
+    values = dict(parameters)
+    settings |= {name: value for name, value in values.items() if name != "direction"}
+    if slug == "bloom":
+        if calm is not None:
+            settings["rhythm_speed"] = 20 if calm else 80
+    elif slug == "shiny":
+        if calm is not None:
+            minimum, maximum = (20, 70) if calm else (5, 100)
+            settings |= {"minimum_brightness": minimum, "maximum_brightness": maximum}
+    elif slug == "separation":
+        gradient = bool(settings["gradient"])
+        if gradient != bool(preset.settings["gradient"]):
+            settings["speed"] = 94 if gradient else max(97, _music_number(preset.settings, "speed"))
+    elif slug == "hopping":
+        if "background" in values:
+            settings["background"] = (1, 1, 1) if values["background"] is None else values["background"]
+        if "relative_brightness" in values:
+            settings["rel_brightness"] = settings.pop("relative_brightness")
+    elif slug == "piano_keys":
+        if {"off_minimum", "key_count"} & values.keys():
+            settings["off_maximum"] = max(
+                _music_number(settings, "off_minimum"),
+                _music_number(settings, "key_count") // 2,
+            )
+    elif slug == "fountain":
+        if (direction := values.get("direction")) is not None:
+            if not isinstance(direction, str):
+                raise ValueError("music direction must be a string")
+            settings["start_point"] = {"clockwise": 0, "counterclockwise": 2, "two_way": 1}[direction]
+            divisor = 5 if direction == "two_way" else 3
+            settings["piece_num"] = max(1, (lights or 1) // divisor)
+    elif slug == "day_and_night":
+        settings["piece_count"] = settings.pop("segment_count", settings["piece_count"])
+    return MusicPreset(palette or preset.palette, settings)
+
+
+def _music_number(settings: Mapping[str, int | Rgb], key: str) -> int:
+    value = settings[key]
+    if not isinstance(value, int):
+        raise ValueError(f"music parameter {key} must be an integer")
+    return value
 
 
 def _native(m: Model, intent: NativeEffect) -> list[bytes]:

@@ -13,16 +13,17 @@ import {
 } from "./studio-styles";
 import {
   cloneVideoProfileContent,
-  videoCaptureAreaFullScreen,
-  videoCaptureAreaValue,
+  updateVideoSetting,
+  videoSettingIncluded,
 } from "./profile-model";
 import type {
   RelativeBrightness,
   VideoProfileContent,
-  VideoProfileSetting,
-  VideoControlName,
-  VideoControls,
-  CapabilityState,
+  VideoRelativeBrightnessEdge,
+  VideoScalarField,
+  VideoScalarSetting,
+  VideoSettingDescriptor,
+  VideoZonesSetting,
 } from "./types";
 import { clampInteger } from "./ui-utils";
 
@@ -32,11 +33,9 @@ const BRIGHTNESS_EDGE_OPTIONS = [
   { key: "right", label: "Right" },
   { key: "bottom", label: "Bottom" },
 ] as const satisfies ReadonlyArray<{
-  key: keyof RelativeBrightness;
+  key: VideoRelativeBrightnessEdge;
   label: string;
 }>;
-
-type RelativeBrightnessEdge = keyof RelativeBrightness;
 
 function uniformRelativeBrightnessValue(
   relativeBrightness: RelativeBrightness,
@@ -47,6 +46,8 @@ function uniformRelativeBrightnessValue(
 
 function uniformBrightnessControlValue(
   relativeBrightness: RelativeBrightness,
+  minimum: number,
+  maximum: number,
 ): number {
   const uniform = uniformRelativeBrightnessValue(relativeBrightness);
   if (uniform !== undefined) {
@@ -55,23 +56,17 @@ function uniformBrightnessControlValue(
   return clampInteger(
     Object.values(relativeBrightness).reduce((sum, value) => sum + value, 0) /
       Object.values(relativeBrightness).length,
-    1,
-    100,
+    minimum,
+    maximum,
   );
 }
 
 function applyUniformRelativeBrightness(
   value: number,
-  current: RelativeBrightness,
+  setting: VideoZonesSetting,
 ): RelativeBrightness {
-  const next = clampInteger(value, 1, 100);
-  return {
-    left: next,
-    top: next,
-    right: next,
-    bottom: next,
-    ...(current.strip_left === undefined ? {} : {strip_left: next, strip_right: next}),
-  };
+  const next = clampInteger(value, setting.min, setting.max);
+  return Object.fromEntries(setting.zones.map(zone => [zone, next]));
 }
 
 export class GoveeVideoProfileEditor extends LitElement {
@@ -79,13 +74,7 @@ export class GoveeVideoProfileEditor extends LitElement {
   public content?: VideoProfileContent;
 
   @property({ attribute: false })
-  public settings: readonly VideoProfileSetting[] = [];
-
-  @property({ attribute: false })
-  public controls?: VideoControls;
-
-  @property({ attribute: false })
-  public applicability?: Partial<Record<VideoControlName, CapabilityState>>;
+  public settings: readonly VideoSettingDescriptor[] = [];
 
   @property({ type: Boolean })
   public disabled = false;
@@ -97,513 +86,243 @@ export class GoveeVideoProfileEditor extends LitElement {
       return html`
         <section class="card empty-state" role="status">
           <h3 class="section-title">Video profile unavailable</h3>
-          <p class="muted">
-            Load a video profile to edit video-sync settings.
-          </p>
+          <p class="muted">Load a video profile to edit video-sync settings.</p>
         </section>
       `;
     }
-
-    const captureRegion =
-      this.settings.includes("capture_region") &&
-      this.content.full_screen !== null;
-    const saturation =
-      this.settings.includes("saturation") &&
-      this.content.saturation !== null;
-    const soundEffects =
-      this.settings.includes("sound_effects") &&
-      this.content.sound_effects !== null &&
-      this.content.sound_effects_softness !== null;
-    const whiteBalance =
-      this.settings.includes("white_balance") &&
-      (this.content.white_balance_position !== null || this.content.white_balance_value !== undefined);
-    const videoSensitivity =
-      this.settings.includes("video_sensitivity") &&
-      this.content.video_sensitivity !== undefined;
-    const hdmiInput =
-      this.settings.includes("hdmi_input") &&
-      this.content.hdmi_input !== undefined;
-    const hdmiBoxLight =
-      this.settings.includes("hdmi_box_light") &&
-      this.content.hdmi_box_light !== undefined;
-    const colorCalibration =
-      this.settings.includes("color_calibration") &&
-      this.content.color_calibration !== undefined;
-    const blankScreen =
-      this.settings.includes("blank_screen") &&
-      this.content.blank_screen !== null;
-    const blankScreenRepresentation =
-      this.controls?.blank_screen.representation ?? "camera";
-    const blackBorder = this.settings.includes("black_border") && this.content.black_border !== undefined;
-    const hdrContrast =
-      this.settings.includes("hdr_contrast") &&
-      this.content.hdr_enabled !== undefined &&
-      this.content.hdr_contrast !== undefined;
-    const relativeBrightness =
-      this.settings.includes("relative_brightness") &&
-      this.content.relative_brightness !== null;
-    const wholeBrightness = this.settings.includes("whole_relative_brightness") &&
-      this.content.whole_relative_brightness !== undefined;
-    const brightness = this.content.relative_brightness ?? {
-      left: 100,
-      top: 100,
-      right: 100,
-      bottom: 100,
-    };
-    const mixedBrightness =
-      uniformRelativeBrightnessValue(brightness) === undefined;
-    const uniformBrightness = uniformBrightnessControlValue(brightness);
+    const scalarSettings = this.settings.filter(
+      (setting): setting is VideoScalarSetting => setting.kind === "scalar",
+    );
+    const zoneSettings = this.settings.filter(
+      (setting): setting is VideoZonesSetting => setting.kind === "zones",
+    );
+    const generalFields = scalarSettings.flatMap(setting =>
+      this.settingIncluded(setting)
+        ? setting.fields.filter(field => field.section === "general")
+        : [],
+    );
+    const imageFields = scalarSettings.flatMap(setting =>
+      this.settingIncluded(setting)
+        ? setting.fields.filter(field => field.section === "image")
+        : [],
+    );
 
     return html`
       <div class="editor-grid">
-        ${Object.entries(this.applicability ?? {}).filter(([control, state]) =>
-          (
-            this.settings.includes(control as VideoProfileSetting)
-            || control === "color_calibration_red"
-              && this.content?.color_calibration?.length === 4
-          ) && state !== "supported").map(([control, state]) => html`
-          <p role="status">${control === "color_calibration_red" ? "red calibration" : control.replaceAll("_", " ")}: ${state === "evidence_gap" ? "firmware identity unavailable" : "unavailable on this device"}.
-            A profile requesting this setting cannot be applied.</p>`)}
         <section class="card">
           <h3 class="section-title">Included settings</h3>
           <p class="muted">Unchecked settings are left unchanged on the device.</p>
           ${this.settings.map(setting => this.renderCheckboxField(
-            `Include ${setting.replaceAll("_", " ")}`,
-            setting === "white_balance" ? whiteBalance : setting === "relative_brightness" ? relativeBrightness
-              : setting === "blank_screen" ? blankScreen : setting === "capture_region" ? captureRegion
-              : setting === "black_border" ? blackBorder
-              : setting === "hdr_contrast" ? hdrContrast
-              : setting === "whole_relative_brightness" ? wholeBrightness
-              : setting === "video_sensitivity" ? videoSensitivity
-              : setting === "hdmi_input" ? hdmiInput
-              : setting === "hdmi_box_light" ? hdmiBoxLight
-              : setting === "color_calibration" ? colorCalibration
-              : setting === "saturation" ? saturation : soundEffects,
-            checked => this.updateContent(content => {
-              switch (setting) {
-                case "capture_region": content.full_screen = checked ? true : null; break;
-                case "saturation": content.saturation = checked ? 50 : null; break;
-                case "sound_effects":
-                  content.sound_effects = checked ? false : null;
-                  content.sound_effects_softness = checked ? 50 : null;
-                  break;
-                case "blank_screen":
-                  content.blank_screen = checked ? false : null;
-                  if (!checked) {
-                    delete content.blank_screen_duration_seconds;
-                    delete content.blank_screen_detection;
-                    delete content.blank_screen_low_brightness_duration_seconds;
-                    delete content.blank_screen_same_tone_duration_seconds;
-                  }
-                  break;
-                case "black_border":
-                  if (checked) content.black_border = false;
-                  else delete content.black_border;
-                  break;
-                case "hdr_contrast":
-                  if (checked) {
-                    content.hdr_enabled = false;
-                    content.hdr_contrast = this.controls?.hdr_contrast?.minimum ?? 1;
-                  } else {
-                    delete content.hdr_enabled;
-                    delete content.hdr_contrast;
-                  }
-                  break;
-                case "white_balance":
-                  content.white_balance_position = null;
-                  delete content.white_balance_value;
-                  if (checked) {
-                    const value = this.controls?.white_balance.default ?? 17;
-                    if (this.controls?.white_balance.representation === "scalar") content.white_balance_value = value;
-                    else content.white_balance_position = value;
-                  }
-                  break;
-                case "relative_brightness":
-                  content.relative_brightness = checked ? {
-                    left: 100, top: 100, right: 100, bottom: 100,
-                    ...(this.controls?.brightness_zones.length === 6 ? {strip_left: 100, strip_right: 100} : {}),
-                  } : null;
-                  break;
-                case "whole_relative_brightness":
-                  if (checked) content.whole_relative_brightness = 50;
-                  else delete content.whole_relative_brightness;
-                  break;
-                case "video_sensitivity":
-                  if (checked) content.video_sensitivity = this.controls?.video_sensitivity?.default ?? 50;
-                  else delete content.video_sensitivity;
-                  break;
-                case "hdmi_input":
-                  if (checked) content.hdmi_input = 1;
-                  else delete content.hdmi_input;
-                  break;
-                case "hdmi_box_light":
-                  if (checked) {
-                    content.hdmi_box_light = false;
-                    content.hdmi_box_brightness = 1;
-                    content.hdmi_box_automatic = false;
-                    content.hdmi_box_effect = 0;
-                  } else {
-                    delete content.hdmi_box_light;
-                    delete content.hdmi_box_brightness;
-                    delete content.hdmi_box_automatic;
-                    delete content.hdmi_box_effect;
-                  }
-                  break;
-                case "color_calibration":
-                  if (checked) {
-                    const redSupported = this.applicability?.color_calibration_red === "supported";
-                    const defaults = this.controls?.color_calibration?.default ?? [50, 50, 50];
-                    content.color_calibration = [...defaults, ...(redSupported ? [50] : [])].slice(0, redSupported ? 4 : 3);
-                  } else delete content.color_calibration;
-              }
-            }),
+            `Include ${setting.label.toLowerCase()}`,
+            this.settingIncluded(setting),
+            checked => this.toggleSetting(setting, checked),
           ))}
         </section>
-        <section
-          class="card"
-          ?hidden=${!captureRegion && !soundEffects && !blankScreen && !blackBorder && !wholeBrightness}
-        >
+        <section class="card" ?hidden=${!generalFields.length &&
+          !scalarSettings.some(setting => this.settingIncluded(setting) && setting.blank_screen_policy !== null)}>
           <div class="parameter-stack">
-            <label class="field" ?hidden=${!captureRegion}>
-              <span>Capture area</span>
-              <select
-                aria-label="Capture area"
-                ?disabled=${this.disabled}
-                @change=${(event: Event) =>
-                  this.updateContent((content) => {
-                    content.full_screen =
-                      videoCaptureAreaFullScreen(
-                        (event.target as HTMLSelectElement).value,
-                      );
-                  })}
-              >
-                <option
-                  value="full"
-                  .selected=${videoCaptureAreaValue(
-                    this.content.full_screen ?? true,
-                  ) === "full"}
-                >
-                  Full screen
-                </option>
-                <option
-                  value="part"
-                  .selected=${videoCaptureAreaValue(
-                    this.content.full_screen ?? true,
-                  ) === "part"}
-                >
-                  Part screen
-                </option>
-              </select>
-            </label>
-            ${soundEffects
-              ? this.renderCheckboxField(
-                  "Sound effects",
-                  this.content.sound_effects ?? false,
-                  (checked) =>
-                    this.updateContent((content) => {
-                      content.sound_effects = checked;
-                    }),
-                )
-              : nothing}
-            ${soundEffects && this.content.sound_effects
-              ? this.renderRangeField(
-                  "Softness",
-                  this.content.sound_effects_softness ?? 50,
-                  this.controls?.softness_min ?? 1,
-                  this.controls?.softness_max ?? 100,
-                  (value) =>
-                    this.updateContent((content) => {
-                      content.sound_effects_softness = clampInteger(
-                        value,
-                        this.controls?.softness_min ?? 1,
-                        this.controls?.softness_max ?? 100,
-                      );
-                    }),
-                )
-              : nothing}
-            ${wholeBrightness ? this.renderRangeField(
-              "Whole-video brightness", this.content.whole_relative_brightness ?? 50, 0, 100,
-              value => this.updateContent(content => {
-                content.whole_relative_brightness = clampInteger(value, 0, 100);
-              }),
-            ) : nothing}
-            ${blankScreen
-              ? this.renderCheckboxField(
-                  "Blank screen",
-                  this.content.blank_screen ?? false,
-                  (checked) =>
-                    this.updateContent((content) => {
-                      content.blank_screen = checked;
-                    }),
-                )
-              : nothing}
-            ${blackBorder ? this.renderCheckboxField("Black-border removal", this.content.black_border ?? false,
-              checked => this.updateContent(content => { content.black_border = checked; })) : nothing}
-            ${hdrContrast ? html`
-              ${this.renderCheckboxField("HDR effect", this.content.hdr_enabled ?? false,
-                checked => this.updateContent(content => { content.hdr_enabled = checked; }))}
-              ${this.renderRangeField(
-                "HDR contrast",
-                this.content.hdr_contrast ?? this.controls?.hdr_contrast?.minimum ?? 1,
-                this.controls?.hdr_contrast?.minimum ?? 1,
-                this.controls?.hdr_contrast?.maximum ?? 4,
-                value => this.updateContent(content => {
-                  content.hdr_contrast = clampInteger(
-                    value,
-                    this.controls?.hdr_contrast?.minimum ?? 1,
-                    this.controls?.hdr_contrast?.maximum ?? 4,
-                  );
-                }),
-              )}
-            ` : nothing}
-            ${blankScreen ? html`
-              ${this.renderCheckboxField(
-                "Edit blank-screen policy",
-                blankScreenRepresentation === "hdmi"
-                  ? this.content.blank_screen_duration_seconds !== undefined
-                  : this.content.blank_screen_detection !== undefined,
-                checked => this.updateContent(content => {
-                  if (checked) {
-                    if (blankScreenRepresentation === "hdmi") {
-                      content.blank_screen_duration_seconds =
-                        this.controls?.blank_screen.duration_default ?? 30;
-                      delete content.blank_screen_detection;
-                      delete content.blank_screen_low_brightness_duration_seconds;
-                      delete content.blank_screen_same_tone_duration_seconds;
-                    } else {
-                      content.blank_screen_detection = 2;
-                      content.blank_screen_low_brightness_duration_seconds = 10;
-                      content.blank_screen_same_tone_duration_seconds = 120;
-                      delete content.blank_screen_duration_seconds;
-                    }
-                  } else {
-                    delete content.blank_screen_duration_seconds;
-                    delete content.blank_screen_detection;
-                    delete content.blank_screen_low_brightness_duration_seconds;
-                    delete content.blank_screen_same_tone_duration_seconds;
-                  }
-                }),
-              )}
-              <p class="muted">Without policy editing, the device's blank-screen policy is retained.</p>
-              ${blankScreenRepresentation === "hdmi" && this.content.blank_screen_duration_seconds !== undefined
-                ? html`
-                  <label class="field"><span>Blank-screen seconds</span>
-                    <input
-                      type="number"
-                      min=${this.controls?.blank_screen.duration_min ?? 15}
-                      max=${this.controls?.blank_screen.duration_max ?? 300}
-                      step="1"
-                      ?disabled=${this.disabled}
-                      .value=${String(this.content.blank_screen_duration_seconds)}
-                      @change=${(event: Event) => {
-                        const input = event.target as HTMLInputElement;
-                        if (input.value !== "" && input.reportValidity()) this.updateContent(content => {
-                          content.blank_screen_duration_seconds = input.valueAsNumber;
-                        });
-                      }}
-                    />
-                  </label>
-                `
-                : blankScreenRepresentation === "camera" && this.content.blank_screen_detection !== undefined
-                ? html`
-                <label class="field"><span>Blank-screen detection</span>
-                  <select aria-label="Blank-screen detection" ?disabled=${this.disabled}
-                    @change=${(event: Event) => this.updateContent(content => {
-                      content.blank_screen_detection = Number((event.target as HTMLSelectElement).value);
-                    })}>
-                    <option value="1" .selected=${this.content.blank_screen_detection === 1}>Low brightness</option>
-                    <option value="2" .selected=${this.content.blank_screen_detection === 2}>Same tone</option>
-                  </select>
-                </label>
-                ${(["blank_screen_low_brightness_duration_seconds", "blank_screen_same_tone_duration_seconds"] as const)
-                  .map((field, index) => html`
-                    <label class="field"><span>${index === 0 ? "Low-brightness seconds" : "Same-tone seconds"}</span>
-                      <input type="number" min="0" max="65535" step="1" ?disabled=${this.disabled}
-                        .value=${String(this.content?.[field] ?? 0)}
-                        @change=${(event: Event) => {
-                          const input = event.target as HTMLInputElement;
-                          if (input.value !== "" && input.reportValidity()) this.updateContent(content => {
-                            content[field] = input.valueAsNumber;
-                          });
-                        }} />
-                    </label>`)}
-                `
-                : nothing}
-            ` : nothing}
+            ${generalFields.map(field => this.renderScalarField(field))}
+            ${scalarSettings.filter(setting => this.settingIncluded(setting) && setting.blank_screen_policy !== null)
+              .map(setting => this.renderBlankScreenPolicy(setting))}
           </div>
         </section>
-
-        <section class="card" ?hidden=${!saturation && !whiteBalance && !videoSensitivity && !hdmiInput && !hdmiBoxLight && !colorCalibration}>
+        <section class="card" ?hidden=${!imageFields.length}>
           <h3 class="section-title">Image</h3>
           <div class="parameter-stack">
-            ${saturation
-              ? this.renderRangeField(
-                  "Saturation",
-                  this.content.saturation ?? 50,
-                  this.controls?.saturation_min ?? 0,
-                  100,
-                  (value) =>
-                    this.updateContent((content) => {
-                      content.saturation = clampInteger(value, this.controls?.saturation_min ?? 0, 100);
-                    }),
-                )
-              : nothing}
-            ${whiteBalance
-              ? this.renderWhiteBalanceField(
-                  this.content.white_balance_value ?? this.content.white_balance_position ?? this.controls?.white_balance.default ?? 17,
-                )
-              : nothing}
-            ${videoSensitivity
-              ? this.renderRangeField(
-                  "Video sensitivity",
-                  this.content.video_sensitivity ?? 50,
-                  this.controls?.video_sensitivity?.minimum ?? 1,
-                  this.controls?.video_sensitivity?.maximum ?? 100,
-                  value => this.updateContent(content => {
-                    content.video_sensitivity = clampInteger(
-                      value,
-                      this.controls?.video_sensitivity?.minimum ?? 1,
-                      this.controls?.video_sensitivity?.maximum ?? 100,
-                    );
-                  }),
-                )
-              : nothing}
-            ${hdmiInput
-              ? html`
-                <label class="field">
-                  <span>HDMI input</span>
-                  <select
-                    aria-label="HDMI input"
-                    ?disabled=${this.disabled}
-                    @change=${(event: Event) => this.updateContent(content => {
-                      content.hdmi_input = Number((event.target as HTMLSelectElement).value);
-                    })}
-                  >
-                    ${Array.from({length: this.controls?.hdmi_input_count ?? 4}, (_, index) => html`
-                      <option value=${index + 1} .selected=${this.content?.hdmi_input === index + 1}>HDMI ${index + 1}</option>
-                    `)}
-                  </select>
-                </label>
-              `
-              : nothing}
-            ${hdmiBoxLight ? html`
-              ${this.renderCheckboxField(
-                "Sync box light",
-                this.content.hdmi_box_light ?? false,
-                checked => this.updateContent(content => { content.hdmi_box_light = checked; }),
-              )}
-              ${this.renderRangeField(
-                "Sync box light brightness",
-                this.content.hdmi_box_brightness ?? 100,
-                1,
-                100,
-                value => this.updateContent(content => { content.hdmi_box_brightness = clampInteger(value, 1, 100); }),
-              )}
-              ${this.renderCheckboxField(
-                "Automatic sync-box effect",
-                this.content.hdmi_box_automatic ?? false,
-                checked => this.updateContent(content => { content.hdmi_box_automatic = checked; }),
-              )}
-              ${this.content.hdmi_box_automatic ? nothing : this.renderRangeField(
-                "Sync-box effect",
-                this.content.hdmi_box_effect ?? 0,
-                0,
-                this.controls?.hdmi_box_effect_max ?? 10,
-                value => this.updateContent(content => {
-                  content.hdmi_box_effect = clampInteger(value, 0, this.controls?.hdmi_box_effect_max ?? 10);
-                }),
-              )}
-            ` : nothing}
-            ${colorCalibration
-              ? (["Yellow", "Blue", "Purple", "Red"] as const).slice(0, this.content.color_calibration?.length ?? 3)
-                  .map((label, index) => this.renderRangeField(
-                    `${label} calibration`,
-                    this.content?.color_calibration?.[index] ?? 50,
-                    this.controls?.color_calibration?.minimum ?? 1,
-                    this.controls?.color_calibration?.maximum ?? 100,
-                    value => this.updateContent(content => {
-                      if (content.color_calibration === undefined) return;
-                      content.color_calibration[index] = clampInteger(
-                        value,
-                        this.controls?.color_calibration?.minimum ?? 1,
-                        this.controls?.color_calibration?.maximum ?? 100,
-                      );
-                    }),
-                  ))
-              : nothing}
+            ${imageFields.map(field => this.renderScalarField(field))}
           </div>
         </section>
-
-        <section
-          class="card brightness-card"
-          ?hidden=${!relativeBrightness}
-        >
-          <div class="card-heading">
-            <h3 class="section-title">Relative brightness</h3>
-            ${mixedBrightness
-              ? html`<span class="status-chip">Mixed edges</span>`
-              : nothing}
-          </div>
-          <div class="parameter-stack">
-            ${this.renderRangeField(
-              "Uniform brightness",
-              uniformBrightness,
-              1,
-              100,
-              (value) =>
-                this.updateContent((content) => {
-                  content.relative_brightness =
-                    applyUniformRelativeBrightness(value, brightness);
-                }),
-              mixedBrightness ? "relative-brightness-note" : undefined,
-            )}
-            ${mixedBrightness
-              ? html`
-                  <p class="section-note muted" id="relative-brightness-note">
-                    Zones differ. Adjust Uniform brightness to align all zones,
-                    or adjust them individually.
-                  </p>
-                `
-              : nothing}
-            <div
-              class="screen-brightness"
-              role="group"
-              aria-label="Screen edge brightness"
-            >
-              ${this.renderScreenEdgeControl("top", "Top", brightness.top)}
-              ${this.renderScreenEdgeControl("left", "Left", brightness.left)}
-              <div class="virtual-screen" aria-hidden="true">
-                ${BRIGHTNESS_EDGE_OPTIONS.map(
-                  ({ key }) => html`
-                    <span
-                      class="screen-edge screen-edge-${key}"
-                      style=${`--edge-level: ${brightness[key] / 100}`}
-                    ></span>
-                  `,
-                )}
-                <div class="screen-image">
-                  <span>Screen</span>
-                </div>
-                <div class="screen-stand"></div>
-              </div>
-              ${this.renderScreenEdgeControl(
-                "right",
-                "Right",
-                brightness.right,
-              )}
-              ${this.renderScreenEdgeControl(
-                "bottom",
-                "Bottom",
-                brightness.bottom,
-              )}
-            </div>
-            ${(this.controls?.brightness_zones ?? []).filter(zone => zone === "strip_left" || zone === "strip_right").map(zone =>
-              this.renderRangeField(zone === "strip_left" ? "Strip left" : "Strip right", brightness[zone] ?? 100, 1, 100,
-                value => this.updateRelativeBrightnessEdge(zone, value)))}
-          </div>
-        </section>
+        ${zoneSettings.map(setting => this.renderZoneSetting(setting))}
       </div>
     `;
+  }
+
+  private settingIncluded(setting: VideoSettingDescriptor): boolean {
+    return this.content ? videoSettingIncluded(this.content, setting) : false;
+  }
+
+  private toggleSetting(setting: VideoSettingDescriptor, included: boolean): void {
+    this.updateContent(content => updateVideoSetting(content, setting, included));
+  }
+
+  private renderScalarField(field: VideoScalarField) {
+    if (field.when_true && !Boolean(this.content?.[field.when_true])) return nothing;
+    const value = this.content?.[field.key] ?? field.control.default;
+    if (field.control.kind === "switch") {
+      return this.renderCheckboxField(field.label, Boolean(value), checked =>
+        this.updateContent(content => { content[field.key] = checked; }));
+    }
+    if (field.control.kind === "select") {
+      const control = field.control;
+      return html`
+        <label class="field">
+          <span>${field.label}</span>
+          <select
+            aria-label=${field.label}
+            ?disabled=${this.disabled}
+            @change=${(event: Event) => {
+              const selected = (event.target as HTMLSelectElement).value;
+              const option = control.options.find(candidate => String(candidate.value) === selected);
+              if (option) this.updateContent(content => { content[field.key] = option.value; });
+            }}
+          >
+            ${control.options.map(option => html`
+              <option value=${String(option.value)} .selected=${value === option.value}>${option.label}</option>
+            `)}
+          </select>
+        </label>
+      `;
+    }
+    const control = field.control;
+    if (!control.endpoints) {
+      return this.renderRangeField(
+        field.label,
+        typeof value === "number" ? value : control.default,
+        control.min,
+        control.max,
+        next => this.updateContent(content => {
+          content[field.key] = clampInteger(next, control.min, control.max);
+        }),
+      );
+    }
+    return this.renderEndpointRangeField(field, typeof value === "number" ? value : control.default);
+  }
+
+  private renderEndpointRangeField(field: VideoScalarField, value: number) {
+    const control = field.control.kind === "number" ? field.control : undefined;
+    if (!control?.endpoints) return nothing;
+    return html`
+      <label class="range-field white-balance-field">
+        <span class="parameter-label">${field.label}</span>
+        <div class="slider-with-endpoints">
+          <input
+            type="range"
+            min=${control.min}
+            max=${control.max}
+            .value=${String(clampInteger(value, control.min, control.max))}
+            aria-label=${field.label}
+            ?disabled=${this.disabled}
+            @input=${(event: Event) => this.updateScalarNumber(field, Number((event.target as HTMLInputElement).value), "changing")}
+            @change=${(event: Event) => this.updateScalarNumber(field, Number((event.target as HTMLInputElement).value), "committed")}
+          />
+          <div class="endpoint-labels" aria-hidden="true">
+            <span>${control.endpoints[0]}</span>
+            <span>${control.endpoints[1]}</span>
+          </div>
+        </div>
+      </label>
+    `;
+  }
+
+  private updateScalarNumber(field: VideoScalarField, value: number, interaction: LivePreviewInteraction): void {
+    const control = field.control;
+    if (control.kind !== "number") return;
+    this.updateContent(content => {
+      content[field.key] = clampInteger(value, control.min, control.max);
+    }, interaction);
+  }
+
+  private renderBlankScreenPolicy(setting: VideoScalarSetting) {
+    const policy = setting.blank_screen_policy;
+    if (!policy) return nothing;
+    return html`
+      ${this.renderCheckboxField(
+        "Edit blank-screen policy",
+        this.content?.blank_screen_detection !== undefined,
+        checked => this.updateContent(content => {
+          if (checked) {
+            content.blank_screen_detection = policy.default_detection;
+            content.blank_screen_low_brightness_duration_seconds = policy.default_low_brightness_seconds;
+            content.blank_screen_same_tone_duration_seconds = policy.default_same_tone_seconds;
+          } else {
+            delete content.blank_screen_detection;
+            delete content.blank_screen_low_brightness_duration_seconds;
+            delete content.blank_screen_same_tone_duration_seconds;
+          }
+        }),
+      )}
+      <p class="muted">Without policy editing, the device's blank-screen policy is retained.</p>
+      ${this.content?.blank_screen_detection === undefined ? nothing : html`
+        <label class="field"><span>Blank-screen detection</span>
+          <select aria-label="Blank-screen detection" ?disabled=${this.disabled}
+            @change=${(event: Event) => this.updateContent(content => {
+              content.blank_screen_detection = Number((event.target as HTMLSelectElement).value);
+            })}>
+            <option value="1" .selected=${this.content.blank_screen_detection === 1}>Low brightness</option>
+            <option value="2" .selected=${this.content.blank_screen_detection === 2}>Same tone</option>
+          </select>
+        </label>
+        ${(["blank_screen_low_brightness_duration_seconds", "blank_screen_same_tone_duration_seconds"] as const)
+          .map((field, index) => html`
+            <label class="field"><span>${index === 0 ? "Low-brightness seconds" : "Same-tone seconds"}</span>
+              <input type="number"
+                min=${policy.duration_min}
+                max=${policy.duration_max}
+                step="1" ?disabled=${this.disabled}
+                .value=${String(this.content?.[field] ?? 0)}
+                @change=${(event: Event) => {
+                  const input = event.target as HTMLInputElement;
+                  if (input.value !== "" && input.reportValidity()) this.updateContent(content => {
+                    content[field] = input.valueAsNumber;
+                  });
+                }} />
+            </label>`)}
+      `}
+    `;
+  }
+
+  private renderZoneSetting(setting: VideoZonesSetting) {
+    if (!this.settingIncluded(setting)) return nothing;
+    const brightness = this.zoneBrightness(setting);
+    const mixedBrightness = uniformRelativeBrightnessValue(brightness) === undefined;
+    const uniformBrightness = uniformBrightnessControlValue(brightness, setting.min, setting.max);
+    const labelForEdge = (edge: VideoRelativeBrightnessEdge) =>
+      BRIGHTNESS_EDGE_OPTIONS.find(option => option.key === edge)?.label ?? edge;
+    return html`
+      <section class="card brightness-card">
+        <div class="card-heading">
+          <h3 class="section-title">${setting.label}</h3>
+          ${mixedBrightness ? html`<span class="status-chip">Mixed edges</span>` : nothing}
+        </div>
+        <div class="parameter-stack">
+          ${this.renderRangeField(
+            "Uniform brightness",
+            uniformBrightness,
+            setting.min,
+            setting.max,
+            value => this.updateContent(content => { content[setting.key] = applyUniformRelativeBrightness(value, setting); }),
+            mixedBrightness ? "relative-brightness-note" : undefined,
+          )}
+          ${mixedBrightness ? html`
+            <p class="section-note muted" id="relative-brightness-note">
+              Zones differ. Adjust Uniform brightness to align all zones, or adjust them individually.
+            </p>
+          ` : nothing}
+          <div class="screen-brightness" role="group" aria-label="Screen edge brightness">
+            ${setting.zones.includes("top") ? this.renderScreenEdgeControl(setting, "top", labelForEdge("top"), brightness.top) : nothing}
+            ${setting.zones.includes("left") ? this.renderScreenEdgeControl(setting, "left", labelForEdge("left"), brightness.left) : nothing}
+            <div class="virtual-screen" aria-hidden="true">
+              ${setting.zones.map(edge => html`
+                <span
+                  class="screen-edge screen-edge-${edge}"
+                  style=${`--edge-level: ${brightness[edge] / setting.max}`}
+                ></span>
+              `)}
+              <div class="screen-image"><span>Screen</span></div>
+              <div class="screen-stand"></div>
+            </div>
+            ${setting.zones.includes("right") ? this.renderScreenEdgeControl(setting, "right", labelForEdge("right"), brightness.right) : nothing}
+            ${setting.zones.includes("bottom") ? this.renderScreenEdgeControl(setting, "bottom", labelForEdge("bottom"), brightness.bottom) : nothing}
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  private zoneBrightness(setting: VideoZonesSetting): RelativeBrightness {
+    const value = this.content?.[setting.key];
+    const existing = typeof value === "object" && value !== null ? value : {};
+    return Object.fromEntries(setting.zones.map(zone => [zone, typeof existing[zone] === "number" ? existing[zone] : setting.default]));
   }
 
   private renderCheckboxField(
@@ -616,8 +335,7 @@ export class GoveeVideoProfileEditor extends LitElement {
         .label=${label}
         .checked=${checked}
         .disabled=${this.disabled}
-        @checked-changed=${(event: CustomEvent<CheckboxControlChange>) =>
-          changed(event.detail.checked)}
+        @checked-changed=${(event: CustomEvent<CheckboxControlChange>) => changed(event.detail.checked)}
       ></govee-checkbox-control>
     `;
   }
@@ -639,68 +357,14 @@ export class GoveeVideoProfileEditor extends LitElement {
         .describedBy=${describedBy}
         .disabled=${this.disabled}
         @value-changed=${(event: CustomEvent<SliderControlChange>) =>
-          this.runInteraction(
-            event.detail.interaction,
-            () => changed(event.detail.value),
-          )}
+          this.runInteraction(event.detail.interaction, () => changed(event.detail.value))}
       ></govee-slider-control>
     `;
   }
 
-  private renderWhiteBalanceField(value: number) {
-    const minimum = this.controls?.white_balance.minimum ?? 1;
-    const maximum = this.controls?.white_balance.maximum ?? 20;
-    return html`
-      <label class="range-field white-balance-field">
-        <span class="parameter-label">White balance</span>
-        <div class="slider-with-endpoints">
-          <input
-            type="range"
-            min=${minimum}
-            max=${maximum}
-            .value=${String(clampInteger(value, minimum, maximum))}
-            aria-label="White balance"
-            ?disabled=${this.disabled}
-            @input=${(event: Event) =>
-              this.updateWhiteBalance(
-                Number((event.target as HTMLInputElement).value),
-                "changing",
-              )}
-            @change=${(event: Event) =>
-              this.updateWhiteBalance(
-                Number((event.target as HTMLInputElement).value),
-                "committed",
-              )}
-          />
-          <div class="endpoint-labels" aria-hidden="true">
-            <span>Cool</span>
-            <span>Warm</span>
-          </div>
-        </div>
-      </label>
-    `;
-  }
-
-  private updateWhiteBalance(
-    value: number,
-    interaction: LivePreviewInteraction,
-  ): void {
-    this.updateContent((content) => {
-      const next = clampInteger(
-        value,
-        this.controls?.white_balance.minimum ?? 1,
-        this.controls?.white_balance.maximum ?? 20,
-      );
-      if (this.controls?.white_balance.representation === "scalar") {
-        content.white_balance_value = next;
-      } else {
-        content.white_balance_position = next;
-      }
-    }, interaction);
-  }
-
   private renderScreenEdgeControl(
-    edge: RelativeBrightnessEdge,
+    setting: VideoZonesSetting,
+    edge: VideoRelativeBrightnessEdge,
     label: string,
     value: number,
   ) {
@@ -709,50 +373,38 @@ export class GoveeVideoProfileEditor extends LitElement {
         <span class="parameter-label">${label}</span>
         <input
           type="range"
-          min="1"
-          max="100"
+          min=${setting.min}
+          max=${setting.max}
           .value=${String(value)}
           aria-label=${label}
           ?disabled=${this.disabled}
-          @input=${(event: Event) =>
-            this.updateRelativeBrightnessEdge(
-              edge,
-              Number((event.target as HTMLInputElement).value),
-              "changing",
-            )}
-          @change=${(event: Event) =>
-            this.updateRelativeBrightnessEdge(
-              edge,
-              Number((event.target as HTMLInputElement).value),
-              "committed",
-            )}
+          @input=${(event: Event) => this.updateRelativeBrightnessEdge(
+            setting, edge, Number((event.target as HTMLInputElement).value), "changing")}
+          @change=${(event: Event) => this.updateRelativeBrightnessEdge(
+            setting, edge, Number((event.target as HTMLInputElement).value), "committed")}
         />
       </label>
     `;
   }
 
   private updateRelativeBrightnessEdge(
-    edge: RelativeBrightnessEdge,
+    setting: VideoZonesSetting,
+    edge: VideoRelativeBrightnessEdge,
     value: number,
-    interaction: LivePreviewInteraction = this.interaction,
+    interaction: LivePreviewInteraction,
   ): void {
-    this.updateContent(
-      (content) => {
-        if (content.relative_brightness !== null) {
-          content.relative_brightness[edge] = clampInteger(value, 1, 100);
-        }
-      },
-      interaction,
-    );
+    this.updateContent(content => {
+      const current = this.zoneBrightness(setting);
+      current[edge] = clampInteger(value, setting.min, setting.max);
+      content[setting.key] = current;
+    }, interaction);
   }
 
   private updateContent(
     changed: (content: VideoProfileContent) => void,
     interaction: LivePreviewInteraction = this.interaction,
   ): void {
-    if (!this.content) {
-      return;
-    }
+    if (!this.content) return;
     const next = cloneVideoProfileContent(this.content);
     changed(next);
     this.emitContent(next, interaction);
@@ -767,10 +419,7 @@ export class GoveeVideoProfileEditor extends LitElement {
         content: VideoProfileContent;
         interaction: LivePreviewInteraction;
       }>("content-changed", {
-        detail: {
-          content: cloneVideoProfileContent(content),
-          interaction,
-        },
+        detail: { content: cloneVideoProfileContent(content), interaction },
         bubbles: true,
         composed: true,
       }),

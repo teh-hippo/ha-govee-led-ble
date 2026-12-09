@@ -91,13 +91,15 @@ def scene_selector(code: int) -> bytes:
     return serialize_frame(root)
 
 
-def music_selector(mode_id: int, sensitivity: int) -> bytes:
+def music_selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
     root, body = _multi(Cmd.MultiSub.music, Selectors.MusicSelector)
     body.mode_id = Selectors.MusicMode(mode_id)
     body.sensitivity = sensitivity
     if body.has_inline_style:
-        body.style = 0
-        body.has_fixed_colour = 0
+        body.style = int(calm)
+        body.has_fixed_colour = int(colour is not None)
+        if colour is not None:
+            body.rgb = rgb_node(body, colour)
     return serialize_frame(root)
 
 

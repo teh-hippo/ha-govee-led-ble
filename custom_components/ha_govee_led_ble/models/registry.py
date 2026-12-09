@@ -19,8 +19,8 @@ def _models() -> list[Model]:
 MODELS: dict[str, Model] = {model.sku: model for model in _models()}
 
 _BLE_NAME = re.compile(
-    r"(?:(?:ihoment|Govee|Minger|GBK|GVH)_(H[0-9A-Z]{4})(?:_|$)|^GVH?([0-9A-Z]{4})(?:_[0-9A-Z]+|[0-9A-Z]{4}|$)$"
-    r"|^(H[0-9A-Z]{4})_[0-9A-Z]+$)",
+    r"(?:(?:ihoment|Govee|Minger|GBK|GVH)_(H[0-9A-Z]{4,6})(?:_|$)|^GVH?([0-9A-Z]{4,6})(?:_[0-9A-Z]+|[0-9A-Z]{4,6}|$)$"
+    r"|^(H[0-9A-Z]{4,6})_[0-9A-Z]+$)",
     re.IGNORECASE,
 )
 

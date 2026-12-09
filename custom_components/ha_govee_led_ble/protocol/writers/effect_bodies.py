@@ -77,9 +77,7 @@ def _fit(layer: Any, ic: int) -> None:
     """Clamp selections and movement to the installed ICs."""
     area_ic = _area_ics(layer, ic)
     kind = int(layer.select_type)
-    if area_ic < (_SEGMENT_MIN_ICS if kind == _SEGMENT else 1 if kind in (_CONTINUOUS, _RANDOM, _CUSTOM) else 0):
-        layer.applied_area.width_tenths = FULL_WIDTH_TENTHS
-        area_ic = ic
+    area_ic = max(0, area_ic)
     p1, p2 = layer.select_param_1, layer.select_param_2
     if kind in (_SEGMENT, _CONTINUOUS):
         quantity = int.from_bytes((p1, p2), "big")
@@ -91,7 +89,7 @@ def _fit(layer: Any, ic: int) -> None:
         p1, p2 = min(p1, area_ic), min(p2, max(0, area_ic - _SPARE_ICS))
     layer.select_type, layer.select_param_1, layer.select_param_2 = SharedValues.SelectType(kind), p1, p2
     for movement in (layer.selected_area_movement, layer.overall_movement):
-        movement.interval = min(movement.interval, max(0, ic - _SPARE_ICS))
+        movement.interval = min(movement.interval, max(0, area_ic - _SPARE_ICS))
 
 
 def layered_scene(param: bytes, pages: Sequence[SpeedPage], speed_index: int | None) -> list[bytes]:
@@ -129,6 +127,11 @@ class Layer:
 
 def layered_effect(layers: Sequence[Layer], geometry: SceneGeometry | None) -> list[bytes]:
     """Upload authored layers, fitted to the installed geometry."""
+    return fragment_a3(Subtype.layered_effect, layered_effect_body(layers, geometry))
+
+
+def layered_effect_body(layers: Sequence[Layer], geometry: SceneGeometry | None) -> bytes:
+    """Serialise authored layers without the upload envelope."""
     root = EffectBodies.LayeredEffect()
     root.num_records = len(layers)
     root.records = []
@@ -162,8 +165,7 @@ def layered_effect(layers: Sequence[Layer], geometry: SceneGeometry | None) -> l
     if geometry is not None:
         for record in root.records:
             _fit(record.body, geometry.physical_ic_count)
-    param = serialize(root, 1 + sum(1 + record.len_body for record in root.records))  # num_records, len_body each
-    return fragment_a3(Subtype.layered_effect, param)
+    return serialize(root, 1 + sum(1 + record.len_body for record in root.records))
 
 
 def paint_diy(

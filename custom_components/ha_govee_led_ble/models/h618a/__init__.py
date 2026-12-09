@@ -1,24 +1,27 @@
 """H618A RGBIC Strip Lights."""
 
-from dataclasses import replace
-
-from ...protocol.converters import KelvinTable
-from ...protocol.writers.effect_bodies import SceneGeometry
 from ..vocab import (
+    DIY_ROUTE,
     MUSIC_PALETTE,
+    PHYSICAL_IC_PAINT,
     STANDARD_EFFECTS,
-    STANDARD_MUSIC_MODES,
+    STANDARD_PALETTE,
     Cap,
     Case,
+    EffectKind,
+    KelvinTable,
     Model,
     Music,
     MusicMode,
     MusicPreset,
     Rule,
+    SceneGeometry,
     Scenes,
     StandardCommands,
     StandardStatus,
     When,
+    replace,
+    rgbic_layered_presets,
 )
 
 _PROTOCOL_IDS = frozenset({(2, 1), (3, 1)})  # spoken the same way
@@ -44,8 +47,24 @@ _STATUS = StandardStatus(
 _HOPPING_BACKGROUND = (1, 1, 1)
 _MUSIC = Music(
     modes=(
-        *STANDARD_MUSIC_MODES,
-        MusicMode("separation", 0x32, MusicPreset(MUSIC_PALETTE, {"point": 3, "gradient": 0, "speed": 97})),
+        MusicMode(
+            "energetic",
+            0x05,
+            default_sensitivity=99,
+            colour_modes=(),
+            default_colour_mode=None,
+        ),
+        MusicMode("rhythm", 0x03, default_sensitivity=99, supports_calm=True),
+        MusicMode("spectrum", 0x04, default_sensitivity=99),
+        MusicMode("rolling", 0x06, default_sensitivity=99),
+        MusicMode(
+            "separation",
+            0x32,
+            MusicPreset(MUSIC_PALETTE, {"point": 3, "gradient": 0, "speed": 97}),
+            default_sensitivity=99,
+            colour_modes=(),
+            default_colour_mode=None,
+        ),
         MusicMode(
             "hopping",
             0x33,
@@ -61,6 +80,9 @@ _MUSIC = Music(
                     "piece_count_max": 6,
                 },
             ),
+            default_sensitivity=99,
+            colour_modes=(),
+            default_colour_mode=None,
         ),
         MusicMode(
             "piano_keys",
@@ -68,18 +90,43 @@ _MUSIC = Music(
             MusicPreset(
                 MUSIC_PALETTE, {"gradient": 0, "key_count": 11, "speed": 10, "off_minimum": 4, "off_maximum": 5}
             ),
+            default_sensitivity=99,
+            colour_modes=(),
+            default_colour_mode=None,
         ),
         MusicMode(
             "fountain",
             0x35,
             MusicPreset(MUSIC_PALETTE, {"start_point": 1, "piece_len": 1, "piece_num": 3, "speed": 80}),
+            default_sensitivity=99,
+            colour_modes=(),
+            default_colour_mode=None,
         ),
-        MusicMode("day_and_night", 0x37, MusicPreset(MUSIC_PALETTE, {"piece_count": 7, "speed": 10, "gradient": 0})),
-        MusicMode("bloom", 0x30, MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80})),
+        MusicMode(
+            "day_and_night",
+            0x37,
+            MusicPreset(MUSIC_PALETTE, {"piece_count": 7, "speed": 10, "gradient": 0}),
+            default_sensitivity=99,
+            colour_modes=(),
+            default_colour_mode=None,
+        ),
+        MusicMode(
+            "bloom",
+            0x30,
+            MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80}),
+            default_sensitivity=99,
+            colour_modes=(),
+            default_colour_mode=None,
+            supports_calm=True,
+        ),
         MusicMode(
             "shiny",
             0x31,
             MusicPreset(MUSIC_PALETTE, {"minimum_brightness": 5, "maximum_brightness": 100, "speed": 10}),
+            default_sensitivity=99,
+            colour_modes=(),
+            default_colour_mode=None,
+            supports_calm=True,
         ),
     )
 )
@@ -87,6 +134,12 @@ _MUSIC = Music(
 _SCENES = Scenes("h618a", frozenset({0, 1}), SceneGeometry(physical_ic_count=_LIGHTS))
 
 _STATUS_FOUR_PER_PAGE = replace(_STATUS, segment_group_size=4)
+_EFFECTS = {
+    **STANDARD_EFFECTS,
+    EffectKind.PAINTED: replace(DIY_ROUTE, default_code=800),
+    EffectKind.PALETTE: replace(DIY_ROUTE, default_code=24),
+    EffectKind.PALETTE_COMBINED: replace(DIY_ROUTE, default_code=24),
+}
 
 
 MODEL = Model(
@@ -97,7 +150,11 @@ MODEL = Model(
     status=_STATUS,
     music=_MUSIC,
     scenes=_SCENES,
-    effects=STANDARD_EFFECTS,
+    effects=_EFFECTS,
+    paint=PHYSICAL_IC_PAINT,
+    palette=STANDARD_PALETTE,
+    layered_presets=rgbic_layered_presets(_LIGHTS),
+    lights=_LIGHTS,
     rules=(
         Rule(
             "segment read-back: the reference reads brightness and colour three per page on every H618A. Deviation: "

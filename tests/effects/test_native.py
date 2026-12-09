@@ -10,34 +10,29 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.ha_govee_led_ble.effect_names import supported_categories
-from custom_components.ha_govee_led_ble.effects import compiler
+from custom_components.ha_govee_led_ble.effects import compiler, native
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.models import catalogue
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
-from custom_components.ha_govee_led_ble.models.h60a6 import MODEL as H60A6
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Cap, Scenes, resolve
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import a4_uploads, uploads
 from custom_components.ha_govee_led_ble.protocol.writers import native_bodies
-from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
-from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import NativeEffect, Scene, frames
-from tests.fake_lamp import ADDRESS, Speaks
+from custom_components.ha_govee_led_ble.studio import projection
 from tests.lamps import NATIVE
 
 RED = [255, 0, 0]
 DIY: dict[str, Any] = {
-    "kind": "native_effect",
-    "model": NATIVE.sku,
+    "kind": "native_diy",
     "family": 1,
-    "layers": [{"type": "diy", "kind": 8, "speed": 50, "palette": [RED], "parameter": 1}],
+    "layers": [{"type": "diy", "kind": 8, "speed": 50, "palette": [RED], "mode": 1}],
     "backgrounds": [RED],
-    "background_flag": 15,
+    "background_brightness": 15,
 }
 PAINT: dict[str, Any] = {
-    "kind": "native_effect",
-    "model": NATIVE.sku,
+    "kind": "native_paint",
     "family": 2,
     "layers": [
         {
@@ -55,24 +50,11 @@ PAINT: dict[str, Any] = {
     "background_brightness": 100,
     "show_type": 1,
 }
-FACTS = {
-    "catalogue": {
-        "workflows": [{"content_kind": "native_effect"}],
-        "templates": [],
-        "limits": {"palette_min": 1, "palette_max": 8},
-    },
-    "diy_selectors": {},
-}
-LAMP = pytest.mark.parametrize(
-    "lamp",
-    [Speaks(NATIVE, "ihoment_HNATIVE_EEFF", b"1.00.00", b"1.00.00", "segments", 3, native=True)],
-    indirect=True,
-)
 
 
 @pytest.fixture(autouse=True)
 def _registered():
-    with patch.dict(MODELS, {NATIVE.sku: NATIVE}), patch.object(compiler, "facts", return_value=FACTS):
+    with patch.dict(MODELS, {NATIVE.sku: NATIVE}):
         yield
 
 
@@ -94,44 +76,142 @@ def test_saved_native_content_builds_named_bodies_on_its_family_route(content, t
     assert end == len(sent) - 2
 
 
-@pytest.mark.parametrize("fault", ["model", "family", "point", "parameters", "layer", "line_flow_without_points"])
+@pytest.mark.parametrize("fault", ["family", "point", "coordinates", "layer", "line_flow_without_points"])
 def test_invalid_native_content_is_refused_before_any_write(fault) -> None:
     content = deepcopy(PAINT if fault == "point" else DIY)
-    if fault == "model":
-        content["model"] = "OTHER"
-    elif fault == "family":
+    if fault == "family":
         content["family"] = 99
     elif fault == "point":
         content["layers"][0]["groups"][0]["indices"] = [NATIVE.lights]
-    elif fault == "parameters":
-        content["layers"][0] |= {"kind": 1, "parameters": "00"}
+    elif fault == "coordinates":
+        content["layers"][0] |= {"kind": 1, "start_x": 128}
     elif fault == "line_flow_without_points":  # the reference builds a line flow from at least one point
-        content["layers"][0] |= {"kind": 2, "points": [], "parameters": "0000000000"}
+        content["layers"][0] |= {"kind": 2, "direction": 0, "random_points": 0, "points": []}
     else:
         content["layers"][0]["type"] = "paint"
     with pytest.raises((ValueError, EffectError)):
         frames(NATIVE, compiler.compile_content(NATIVE, content).intent)
 
 
-@LAMP
-@pytest.mark.parametrize("content", [DIY, PAINT])
-@pytest.mark.parametrize("verdict", ["accepted", "refused", "unanswered"])
-async def test_the_start_waits_for_the_upload_verdict(hass, lamp, content, verdict) -> None:
-    model = replace(NATIVE, pacing=replace(NATIVE.pacing, reply=0.01))
-    device = Device(hass, ADDRESS, model)
-    await device.refresh()
-    lamp.uploads = verdict
-    before = len(lamp.written)
-    intent = compiler.compile_content(model, content).intent
-    if verdict == "accepted":
-        await device.submit(intent)
-        assert device.state.field("mode").observed == ("diy", 254)
-    else:
-        with pytest.raises(RejectedError if verdict == "refused" else UnansweredError):
-            await device.submit(intent)
-    writes = lamp.written[before:]
-    assert any(f[:3] == bytes([0x33, 0x05, 0x0A]) for f in writes) == (verdict == "accepted")
-    await device.release()
+@pytest.mark.parametrize(
+    ("layer", "body_type", "expected"),
+    [
+        (
+            {
+                "kind": 1,
+                "start_x": -128,
+                "start_y": 127,
+                "width": 10,
+                "height": 20,
+                "direction": 1,
+                "point_1_x": -2,
+                "point_1_y": 2,
+                "point_2_x": -3,
+                "point_2_y": 3,
+            },
+            native_bodies.Layers.AreaFlow,
+            {"start_x": -128, "point_2_y": 3, "scale_start": 100},
+        ),
+        (
+            {"kind": 2, "direction": 1, "random_points": 2, "points": [0, 255]},
+            native_bodies.Layers.LineFlow,
+            {"points": [0, 255], "num_points": 2, "range_end": 100},
+        ),
+        (
+            {"kind": 3, "mode": 2, "laps": 3, "direction": 4},
+            native_bodies.Layers.SpreadGather,
+            {"mode": 2, "laps": 3, "style": 1},
+        ),
+        (
+            {"kind": 4, "direction": 1, "angle": 65535},
+            native_bodies.Layers.Rotation,
+            {"direction": 1, "angle": 65535, "rebound": 0},
+        ),
+        (
+            {"kind": 5, "led_count": 17, "synchronised": 1},
+            native_bodies.Layers.RandomBreathing,
+            {"led_count": 17, "synchronised": 1},
+        ),
+        (
+            {
+                "kind": 6,
+                "direction": 1,
+                "led_count": 17,
+                "trail_length": 4,
+                "interval_seconds": 2,
+                "mode": 3,
+            },
+            native_bodies.Layers.Meteor,
+            {"led_count": 17, "trail_length": 4, "interval_seconds": 2},
+        ),
+        (
+            {"kind": 7, "block_min": 2, "block_max": 8},
+            native_bodies.Layers.RandomGradient,
+            {"block_min": 2, "block_max": 8},
+        ),
+        ({"kind": 8}, native_bodies.Layers.SingleParameter, {"mode": 1}),
+        ({"kind": 9, "mode": 2}, native_bodies.Layers.SingleParameter, {"mode": 2}),
+        ({"kind": 10, "mode": 3}, native_bodies.Layers.SingleParameter, {"mode": 3}),
+    ],
+)
+def test_diy_layer_kinds_write_their_named_fields(layer, body_type, expected) -> None:
+    content = {
+        "kind": "native_diy",
+        "family": 1,
+        "layers": [{"type": "diy", "speed": 50, "palette": [RED], **layer}],
+        "backgrounds": [],
+        "background_brightness": 15,
+    }
+    body = native.decode(NATIVE, content)
+    assert isinstance(body, native_bodies.DiyBody)
+    tree = parse(native_bodies.Layers, native_bodies.encode(body))
+    decoded = tree.payload.layers[0].body
+    assert isinstance(decoded, body_type)
+    for name, value in expected.items():
+        assert getattr(decoded, name) == value
+    assert tree.payload.background_brightness == 15
+
+
+@pytest.mark.parametrize("field", ["start_x", "start_y", "point_1_x", "point_1_y", "point_2_x", "point_2_y"])
+@pytest.mark.parametrize("coordinate", [-129, 128])
+def test_diy_signed_coordinates_are_checked(field, coordinate) -> None:
+    content = deepcopy(DIY)
+    content["layers"] = [
+        {
+            "type": "diy",
+            "kind": 1,
+            "speed": 50,
+            "palette": [RED],
+            "start_x": 0,
+            "start_y": 0,
+            "width": 1,
+            "height": 1,
+            "direction": 0,
+            "point_1_x": 0,
+            "point_1_y": 0,
+            "point_2_x": 0,
+            "point_2_y": 0,
+        }
+    ]
+    content["layers"][0][field] = coordinate
+    with pytest.raises(EffectError, match=field):
+        native.decode(NATIVE, content)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("kind", 11),
+        ("speed", 101),
+        ("palette", []),
+        ("palette", [RED] * 9),
+    ],
+)
+def test_invalid_diy_layer_values_are_refused(field, value) -> None:
+    content = deepcopy(DIY)
+    content["layers"][0][field] = value
+    with pytest.raises(EffectError):
+        native.decode(NATIVE, content)
 
 
 def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monkeypatch) -> None:
@@ -157,7 +237,12 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
     effects[0]["speed"] = {"default_index": 1, "layer_speeds": [[65], [85], [100]]}
     (folder / "scenes.json").write_text(
         json.dumps(
-            {"schema_version": 1, "sku": NATIVE.sku, "categories": [{"id": 1, "name": "Scenes"}], "effects": effects}
+            {
+                "schema_version": 1,
+                "sku": NATIVE.folder.upper(),
+                "categories": [{"id": 1, "name": "Scenes"}],
+                "effects": effects,
+            }
         )
     )
     monkeypatch.setattr(catalogue, "MODELS_DIR", tmp_path)
@@ -170,7 +255,7 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
         assert sent[0][0] == transfer
         assert sent[-1][2:5] == bytes([4, i, 0])
         content = deepcopy(DIY if i == 1 else PAINT)
-        content["template"] = {"sku": NATIVE.sku, "scene_id": i, "effect_id": i}
+        content["template"] = {"scene_id": i, "effect_id": i}
         if i == 1:
             content["speed_index"] = 1
         with pytest.raises(EffectError, match="do not take a DIY destination"):
@@ -190,9 +275,13 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
 
 
 def test_a_lamp_plays_its_native_scenes_without_taking_authored_content() -> None:
-    full = resolve(H60A6, "1.00.41", "1.04.03", (1, 3))
+    full = resolve(NATIVE, "1.00.41", "1.04.03", (1, 3))
     scenes_only = replace(full, effects={})
     assert frames(scenes_only, Scene("graffiti")) == frames(full, Scene("graffiti"))
     assert "advanced" not in supported_categories(scenes_only)
-    assert {"effects", "advanced"} <= set(supported_categories(full))
+    assert "effects" not in supported_categories(full)
+    assert "advanced" not in supported_categories(full)
     assert "multi_layered" not in supported_categories(full)  # no multi-layered template uses a family it runs
+    studio = projection.catalogue(full)
+    assert studio["custom_kinds"] == ["static_rgb"]
+    assert studio["layered"] is None

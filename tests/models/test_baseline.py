@@ -22,8 +22,13 @@ from typing import Any
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.effects.content import EffectError
-from custom_components.ha_govee_led_ble.models.catalogue import studio
+from custom_components.ha_govee_led_ble.effects.content import (
+    PAINTED_KIND,
+    PALETTE_COMBINED_KIND,
+    PALETTE_KIND,
+    EffectError,
+)
+from custom_components.ha_govee_led_ble.models.authoring import music_template, video_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
     IdentityValue,
@@ -32,6 +37,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Register,
     VideoSetting,
     any_identity,
+    outcomes,
     required,
     resolve,
 )
@@ -61,6 +67,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
     steps,
 )
+from custom_components.ha_govee_led_ble.studio import projection
+from tests.lamps import SYNTHETIC_MODELS
 
 BASELINE = json.loads((Path(__file__).parents[2] / "tools/rebuild_baseline/baseline.json").read_text())["full"]
 VIDEO_TEMPLATES = "effect.video."
@@ -124,6 +132,10 @@ SCENE_FORMAT_AT_HARDWARE_1_00_03 = (
 SCENE_AS_CATALOGUED = (
     "master fitted a layered scene to the light count and folded its layer options on older lamps; the reference sends "
     "a catalogue scene as the catalogue gives it, at the speed chosen, and the rebuild follows it (decided 2026-12-07)"
+)
+INITIALISED_LAYERED_BACKGROUND = (
+    "H617A's 501 template now follows the reference's initialised blue background and rainbow split, matching H618A; "
+    "master emitted the previous uninitialised green seed"
 )
 SECTIONS_WITH_LEVELS = (
     "master read older H618A section pages colour only, four per page; the reference reads every H618A's brightness "
@@ -189,6 +201,13 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H617A", "fw1.6-hw1.0.2", "scene.flying", "refused", SCENE_FORMAT_AT_HARDWARE_1_00_03),
     ("H617E", "fw1.06.00-hw1.00.02", "scene.green reign", "refused", SCENE_FORMAT_AT_HARDWARE_1_00_03),
     ("H617A", "", "scene.mother's day", "differs", SCENE_AS_CATALOGUED),
+    (
+        "H617A",
+        "",
+        "effect.advanced.template:native-diy:501",
+        "differs",
+        INITIALISED_LAYERED_BACKGROUND,
+    ),
     ("H618A", "", "scene.mother's day", "differs", SCENE_AS_CATALOGUED),
     ("H617E", "fw1.0", "scene.dreamland-b", "differs", SCENE_AS_CATALOGUED),
     ("H618A", "fw1.06.00-hw1.00.01", "query.segments.", "differs", SECTIONS_WITH_LEVELS),
@@ -211,14 +230,56 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
 
 
 @cache
-def _facts(sku: str) -> dict[str, Any]:
-    facts = studio(MODELS[sku].folder)
-    assert facts is not None
-    return facts
-
-
 def _templates(sku: str) -> dict[str, Any]:
-    return {template["id"]: template["content"] for template in _facts(sku)["catalogue"]["templates"]}
+    templates: dict[str, Any] = {}
+    for resolved in outcomes(MODELS[sku]):
+        authored = dict(projection.templates(resolved))
+        if resolved.paint is not None:
+            capacity = resolved.lights if resolved.paint.addressing == "lights" else resolved.commands.segments
+            assert capacity is not None
+            authored["template:paint"] = {
+                "kind": PAINTED_KIND,
+                "effect": resolved.paint.default_style,
+                "speed": resolved.paint.default_speed,
+                "brightness": resolved.paint.default_brightness,
+                "segments": [None] * capacity,
+            }
+        if resolved.palette is not None:
+            for family in resolved.palette.families:
+                for style in family.substyles:
+                    content = {
+                        "kind": PALETTE_KIND,
+                        "family": family.code,
+                        "variant": style.code,
+                        "speed": 50,
+                        "palette": [list(colour) for colour in resolved.palette.default_colours[: family.palette_max]],
+                    }
+                    authored[f"template:single:{family.code}:{style.code}"] = content
+                    if family.supports_multi:
+                        authored[f"template:multi:{family.code}:{style.code}"] = {
+                            **content,
+                            "kind": PALETTE_COMBINED_KIND,
+                            "effects": [{"family": family.code, "variant": style.code}],
+                        }
+        if resolved.music is not None:
+            authored.update(
+                {f"template:music:{mode.slug}": music_template(resolved, mode.slug) for mode in resolved.music.modes}
+            )
+        if resolved.video is not None:
+            authored.update(
+                {f"template:video:{mode.slug}": video_template(resolved, mode.slug) for mode in resolved.video.modes}
+            )
+        for template_id, content in authored.items():
+            current = templates.get(template_id)
+            score = (content.get("sensitivity", 0), sum(value is not None for value in content.values()))
+            current_score = (
+                (-1, -1)
+                if current is None
+                else (current.get("sensitivity", 0), sum(value is not None for value in current.values()))
+            )
+            if score > current_score:
+                templates[template_id] = content
+    return templates
 
 
 def _ungraded(name: str) -> str | None:
@@ -519,15 +580,6 @@ NOT_READY = sorted(
 )
 
 
-def test_only_the_pinned_identities_are_not_ready() -> None:
-    assert sorted(NOT_READY_PINNED) == NOT_READY
-
-
-@pytest.mark.parametrize(("sku", "label"), sorted(NOT_READY_PINNED))
-def test_a_pinned_identity_is_not_ready(sku: str, label: str) -> None:
-    assert _missing_required(sku, label)
-
-
 def test_the_rebuild_takes_every_recorded_input() -> None:
     missing = {
         f"{sku} {label}": _missing_inputs(sku, label)
@@ -542,12 +594,12 @@ def _byte_cases(sku: str, label: str) -> list[str]:
     return [name for name, record in _records(sku, label).items() if _graded(record, name) and "frames" in record]
 
 
-def test_every_ready_identity_contributes_byte_cases() -> None:
-    assert [identity for identity in _ready_identities() if not _byte_cases(*identity)] == []
-
-
-def test_every_registered_model_contributes_byte_cases() -> None:
-    assert {sku for sku, label in _ready_identities() if _byte_cases(sku, label)} == set(MODELS)
+def test_every_recorded_identity_and_model_contributes_ready_byte_cases() -> None:
+    assert sorted(NOT_READY_PINNED) == NOT_READY
+    assert all(_missing_required(sku, label) for sku, label in NOT_READY_PINNED)
+    ready = _ready_identities()
+    assert all(_byte_cases(sku, label) for sku, label in ready)
+    assert {sku for sku, label in ready if _byte_cases(sku, label)} == set(MODELS) & set(BASELINE)
 
 
 def test_every_record_is_graded_or_listed_as_ungraded() -> None:
@@ -566,5 +618,5 @@ def test_every_record_is_graded_or_listed_as_ungraded() -> None:
 
 
 def test_every_model_has_a_baseline() -> None:
-    missing = set(MODELS) - set(BASELINE)
+    missing = set(MODELS) - set(BASELINE) - set(SYNTHETIC_MODELS)
     assert not missing, f"no full baseline for {sorted(missing)}: capture it first (tools/rebuild_baseline)"

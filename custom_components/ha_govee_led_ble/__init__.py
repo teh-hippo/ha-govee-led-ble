@@ -29,9 +29,9 @@ from .const import (
 from .coordinator import GoveeCoordinator
 from .defaults import async_setup_defaults
 from .effect_names import every_category
-from .models.catalogue import scenes, studio
+from .models import catalogue
 from .models.registry import MODELS, model_from_ble_name, resolve_model
-from .models.vocab import CameraControl, Model, Switch, any_identity, outcomes
+from .models.vocab import CameraControl, Model, Switch, any_identity
 from .protocol.frame import schema_root
 from .services import async_register_services, async_register_studio_services
 from .storage import async_restore
@@ -66,7 +66,6 @@ _CAMERA_SUFFIXES = (*(f"_{control}" for control in CameraControl), "_camera_stat
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    await hass.async_add_executor_job(_load_model_files)
     async_register_services(hass)
     loaded = None
     if await async_restore(hass):
@@ -117,11 +116,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
     advertised = model_from_ble_name(info.name) if info is not None else None
     if advertised is not None and advertised != sku:
         _LOGGER.info("Migrating config entry %s from %s to advertised model %s", entry.entry_id, sku, advertised)
-        _switch_model(hass, entry, sku, advertised)
+        await _switch_model(hass, entry, sku, advertised)
         sku = advertised
     ir.async_delete_issue(hass, DOMAIN, issue_id)
+    model = MODELS[sku]
+    await hass.async_add_executor_job(_warm_entry, model)
 
-    coordinator = GoveeCoordinator(hass, entry, MODELS[sku])
+    coordinator = GoveeCoordinator(hass, entry, model)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     _flag_music_mode_replaced(hass, entry)
@@ -130,17 +131,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _link_studio(hass, entry)
     return True
-
-
-def _load_model_files() -> None:
-    """Import and read every model's files here, off the event loop: Studio lists every model, and an entry may
-    switch model or never load, so later uses on the loop only ever hit the caches."""
-    for model in MODELS.values():
-        schema_root(model.schema)
-        studio(model.folder)
-        for outcome in outcomes(model):
-            if outcome.scenes is not None:
-                scenes(outcome.scenes.catalogue)
 
 
 def _link_studio(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -164,7 +154,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await async_update_panel(hass, studio=get_studio(hass) is not None, excluding=entry.entry_id)
 
 
-def _switch_model(hass: HomeAssistant, entry: ConfigEntry, old: str, new: str) -> None:
+async def _switch_model(hass: HomeAssistant, entry: ConfigEntry, old: str, new: str) -> None:
     """The device advertises another registered model: follow it, keeping what the user customised."""
     options = dict(entry.options)
     options.pop(CONF_EFFECT_FAMILIES, None)
@@ -187,6 +177,11 @@ def _switch_model(hass: HomeAssistant, entry: ConfigEntry, old: str, new: str) -
         if device.name in (None, f"Govee {old}"):
             updates["name"] = f"Govee {new}"
         registry.async_update_device(device.id, **updates)
+
+
+def _warm_entry(model: Model) -> None:
+    schema_root(model.schema)
+    catalogue.warm_scenes(model)
 
 
 def _flag_music_mode_replaced(hass: HomeAssistant, entry: ConfigEntry) -> None:

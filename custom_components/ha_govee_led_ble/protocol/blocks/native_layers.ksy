@@ -27,7 +27,7 @@ types:
         type: shared_values::rgb
         repeat: expr
         repeat-expr: num_backgrounds
-      - id: background_flag
+      - id: background_brightness
         type: u1
       - id: layers
         type: layer
@@ -71,8 +71,32 @@ types:
     seq:
       - id: speed
         type: u1
-      - id: unknown_parameters
-        size: 13
+      - id: start_x
+        type: s1
+      - id: start_y
+        type: s1
+      - id: width
+        type: u1
+      - id: height
+        type: u1
+      - id: direction
+        type: u1
+      - id: point_1_x
+        type: s1
+      - id: point_1_y
+        type: s1
+      - id: point_2_x
+        type: s1
+      - id: point_2_y
+        type: s1
+      - id: scale_start
+        type: u1
+      - id: scale_end
+        type: u1
+      - id: mode
+        type: u1
+      - id: rebound
+        type: u1
       - id: palette
         type: palette
       - id: unknown_tail
@@ -81,9 +105,9 @@ types:
     seq:
       - id: speed
         type: u1
-      - id: unknown_parameter
+      - id: direction
         type: u1
-      - id: unknown_flag
+      - id: random_points
         type: u1
       - id: num_points
         type: u1
@@ -93,8 +117,16 @@ types:
         type: u1
         repeat: expr
         repeat-expr: num_points
-      - id: unknown_parameters
-        size: 5
+      - id: range_start
+        type: u1
+      - id: range_end
+        type: u1
+      - id: mode
+        type: u1
+      - id: colourful
+        type: u1
+      - id: rebound
+        type: u1
       - id: palette
         type: palette
       - id: unknown_tail
@@ -103,8 +135,20 @@ types:
     seq:
       - id: speed
         type: u1
-      - id: unknown_parameters
-        size: 7
+      - id: mode
+        type: u1
+      - id: laps
+        type: u1
+      - id: direction
+        type: u1
+      - id: range_start
+        type: u1
+      - id: range_end
+        type: u1
+      - id: style
+        type: u1
+      - id: rebound
+        type: u1
       - id: palette
         type: palette
       - id: unknown_tail
@@ -117,7 +161,7 @@ types:
         type: u1
       - id: angle
         type: u2
-      - id: unknown_flag
+      - id: rebound
         type: u1
       - id: palette
         type: palette
@@ -127,8 +171,10 @@ types:
     seq:
       - id: speed
         type: u1
-      - id: unknown_parameters
-        size: 2
+      - id: led_count
+        type: u1
+      - id: synchronised
+        type: u1
       - id: palette
         type: palette
       - id: unknown_tail
@@ -137,8 +183,16 @@ types:
     seq:
       - id: speed
         type: u1
-      - id: unknown_parameters
-        size: 5
+      - id: direction
+        type: u1
+      - id: led_count
+        type: u1
+      - id: trail_length
+        type: u1
+      - id: interval_seconds
+        type: u1
+      - id: mode
+        type: u1
       - id: palette
         type: palette
       - id: unknown_tail
@@ -147,8 +201,10 @@ types:
     seq:
       - id: speed
         type: u1
-      - id: unknown_parameters
-        size: 2
+      - id: block_min
+        type: u1
+      - id: block_max
+        type: u1
       - id: palette
         type: palette
       - id: unknown_tail
@@ -157,7 +213,7 @@ types:
     seq:
       - id: speed
         type: u1
-      - id: unknown_parameter
+      - id: mode
         type: u1
       - id: palette
         type: palette

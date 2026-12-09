@@ -89,7 +89,7 @@ export class PanelPreviewController {
   private readonly refreshedDefaultSequences = new Set<string>();
   private readonly snapshotDefaultSequences = new Set<number>();
   private readonly reportedPreviewErrors = new Set<string>();
-  private cancellation?: Promise<void>;
+  private cancellation?: Promise<string[]>;
   private deferredPreviewRequest?: PanelPreviewRequest;
   private readonly progress = new LivePreviewProgressController({
     changed: (visible) => {
@@ -104,7 +104,7 @@ export class PanelPreviewController {
 
   public canOpen(api: EffectStudioApi): boolean {
     return typeof api.subscribePreview === "function" &&
-      typeof api.closePreviewSession === "function";
+      typeof api.cancelPreview === "function";
   }
 
   public async open(
@@ -253,6 +253,7 @@ export class PanelPreviewController {
   }
 
   public async destinationConsentChanged(): Promise<void> {
+    this.deferredPreviewRequest = undefined;
     await this.cancel();
     const request = this.currentRequest();
     if (request) {
@@ -294,14 +295,25 @@ export class PanelPreviewController {
     this.cancellation = cancellation;
     let succeeded = false;
     try {
-      await cancellation;
+      const outcomes = await cancellation;
       succeeded = true;
+      const notice =
+        outcomes.includes("live_only")
+          ? "Live stopped, but the light stayed on the preview because its previous appearance could not be restored."
+          : outcomes.includes("restored_static")
+            ? "Live stopped and restored the light's static appearance. The previous effect could not be restarted."
+            : undefined;
+      if (notice) {
+        this.model.patch({ previewNotice: notice });
+      }
     } catch (error) {
       if (errorCode(error) !== "preview_session_not_found") {
         if (propagateErrors) throw error;
         this.model.update((model) => {
           model.notice = `Could not cancel Live: ${errorMessage(error)}`;
         });
+      } else {
+        succeeded = true;
       }
     } finally {
       if (this.cancellation === cancellation) {
@@ -333,6 +345,18 @@ export class PanelPreviewController {
   }
 
   public submit(request: PanelPreviewRequest): void {
+    if (request.kind === "snapshot" && this.model.destinationRangeFor(request.content) !== undefined) {
+      const current = this.model.destinationConsentFor(request.content);
+      if (
+        current === undefined ||
+        request.destinationConsent?.config_entry_id !== current.config_entry_id ||
+        request.destinationConsent?.destination !== current.destination ||
+        request.destinationConsent?.minimum !== current.minimum ||
+        request.destinationConsent?.maximum !== current.maximum
+      ) {
+        return;
+      }
+    }
     if (this.cancellation) {
       this.deferredPreviewRequest = request;
       return;

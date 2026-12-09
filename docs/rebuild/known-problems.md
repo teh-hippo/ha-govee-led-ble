@@ -5,39 +5,12 @@ Remove an entry when it is fixed; do not mark it done.
 
 Migration from master is deferred and no model carries any of it: see [migration](../migration.md).
 
-## Studio (reworked once the first three models are in and the model structure is settled)
+## Studio
 
-- **Effect rules exist twice:** `effects/content.py` and `frontend/src/validation.ts`. The integration must own them alone.
-- **The panel packs layer flags with bit masks** (`frontend/src/advanced-effect-model.ts`), duplicating the schema's
-  bit fields; the Studio document format should carry the fields by name.
-- **The panel knows about specific models:** SKU names in several frontend files, per-model editors (H60B0, H7025,
-  projector) and `native-effect-policies.ts`; the H60B0 editor has its segment count (8) written in. The integration
-  should describe the model; the panel should have screens per feature, never per model (architecture §5.1).
-- **`studio.json` is still read:** each of the five models keeps one, and `effects/compiler.py`, `effects/native.py`,
-  `defaults.py`, `effect_names.py`, `studio/` and `tests/models/check.py` read it (so does
-  `tools/rebuild_baseline/studio_facts.py`). The design (architecture §5.1) is no per-model Studio file: shared
-  authoring defaults on each effect route, a per-device `device` command instead of `custom/catalogue`, lazily loaded
-  `scenes.json`, and shape-named content kinds. Until it lands, Studio's facts are per model, not per device, and its
-  starter drafts are invented ones.
-- **The panel re-checks everything the integration sends:** about 2,900 lines of TypeScript decoders.
-- **Nothing proves the panel and the integration agree:** the frontend test data comes from a script that builds what
-  it thinks the integration sends (`tools/generate_frontend_contract_fixtures.py`, which imports modules that no
-  longer exist, so `make check` and CI fail). It is not kept in git and covers a different set of models. A second,
-  separate check (`tests/contract/test_studio.py`) compares against a fixed snapshot.
-- **Version machinery:** four version numbers kept in step by hand (`studio/contracts.py`, `frontend/src/contracts.ts`)
-  plus an asset loader and manifest. Goal: one version, the integration's own.
-- **Studio's catalogue has an H617A at its top** (`LEGACY_CATALOGUE_SKU`), because the panel reads it there and for
-  saved items without a model; generic DIY items take the first model that runs them. Which lamp runs an item is
-  decided per light by its compatibility, so nothing runs on the wrong lamp.
-- **Six commands the panel offers answer "unavailable"** (`studio/websocket.py`: scene detail, apply, reset and
-  default, scene Live and music edits), and Live saves only template defaults: the scene browser and scene default
-  editing do not work yet.
 - **Cancel cannot put back everything a lamp reports as unknown.** A white balance the lamp chose itself has no
   position to write, so a preview's white balance stays; a scene starts again at its default speed and music at the
-  model's default sensitivity, which the lamp does not report. The panel shows only a failed Cancel, so `restored_static` goes unseen.
-- **Preview health is a fixed "healthy"**; the panel decodes it and never shows it. Drop it or make it real.
-- **A DIY destination consent's `authority` is never checked:** the integration grants none, so the panel never
-  builds a consent; one sent anyway must name this light, its model's route and its range.
+  model's default sensitivity, which the lamp does not report.
+- **Ceiling point-group and multi-part authoring have no Studio screen yet:** H60A6 keeps its scene catalogue in Studio and its native effect definitions in Python, while its point-group DIY and paint screens wait for the multi-part Studio surface.
 
 ## Models
 
@@ -59,9 +32,6 @@ Migration from master is deferred and no model carries any of it: see [migration
 - **H618A read-back layouts are unqualified**, except four per page on 3/1 with hardware 3.08.01, which was
   observed on a real lamp although the reference reads every H618A three per page. Three per page is unobserved, and
   H618A's scene-mode reply is assumed to match the H617A's zero padding.
-- **Authored layered effects are fitted to the installed light count**, unchecked against the reference: its
-  catalogue scenes are sent as the catalogue gives them, but the path for effects authored in its editor is not yet
-  traced.
 - **H617E music presets follow the reference's own defaults at 30 lights, not master ** piano keys
   9 keys, keys off 1 to 10; hopping on no background colour at brightness 25; fountain from both ends, pieces 2 long,
   3 of them; separation at point 3, gradient off, speed 99, on the standard palette. Day and night already matched.
@@ -107,9 +77,6 @@ Migration from master is deferred and no model carries any of it: see [migration
 
 ## Docs and tooling
 
-- **The test suite does not yet meet the [test rules](../../CONTRIBUTING.md#tests).** Per-model test files and SKU names
-  outside `tests/models/` remain, the fake lamp has a default lamp, and there is no all-models smoke test or structure
-  check. They are rewritten feature by feature, and the structure check's allow-list shrinks to nothing.
 - **There is no scene catalogue refresh tool.**
 - **Identity inputs and conditions beyond the advertisement and version queries are not built:** the encryption
   handshake and marker reply, the Bluetooth name, a user-configured value, protocol type or code ranges, firmware and

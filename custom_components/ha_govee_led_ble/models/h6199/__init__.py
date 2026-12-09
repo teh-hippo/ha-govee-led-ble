@@ -1,35 +1,36 @@
 """H6199 DreamView T1: a light strip behind a screen, with a camera that follows the picture."""
 
-from dataclasses import replace
-
-from ...protocol.converters import BrightnessRegister, KelvinTable
-from ...protocol.transport import Transfer
-from ...protocol.writers import early_commands
-from ..catalogue import SceneType
 from ..vocab import (
     DIY_ROUTE,
+    EARLY_COMMANDS,
     LAYERED_ROUTE,
     SEGMENT_READS,
-    STANDARD_MUSIC_MODES,
+    STANDARD_PALETTE,
     STATE_READS,
     VERSION_READS,
     WIFI_VERSION_READS,
     BlankScreenPolicy,
+    BrightnessRegister,
     Cap,
     Case,
     EffectRoute,
+    KelvinTable,
     Model,
     Music,
     MusicMode,
     Rule,
     Scenes,
+    SceneType,
     StandardCommands,
     StandardStatus,
     Start,
+    Transfer,
     Video,
     VideoMode,
+    VideoSettings,
     When,
     Writers,
+    replace,
 )
 
 _EARLY = frozenset({(1, 1)})  # the early command language
@@ -54,9 +55,20 @@ _STATUS = StandardStatus(
 )
 
 _MUSIC = Music(
-    modes=STANDARD_MUSIC_MODES,
+    modes=(
+        MusicMode(
+            "energetic",
+            0x05,
+            default_sensitivity=100,
+            colour_modes=(),
+            default_colour_mode=None,
+        ),
+        MusicMode("rhythm", 0x03, default_sensitivity=100, supports_calm=True),
+        MusicMode("spectrum", 0x04, default_sensitivity=100),
+        MusicMode("rolling", 0x06, default_sensitivity=100),
+    ),
     sensitivity_max=100,
-    sensitivity_default=99,
+    sensitivity_default=100,
 )
 
 _SAME_TONE = 2
@@ -87,6 +99,7 @@ _WHITE_BALANCE = (
 _BLANK_SCREEN = BlankScreenPolicy(_SAME_TONE, 10, 120)
 _VIDEO = Video(
     modes=(VideoMode("movie", 0), VideoMode("game", 1)),
+    authoring_defaults=VideoSettings(whole_screen=True),
     white_balance=_WHITE_BALANCE,
     edges=("left", "top", "right", "bottom"),
     blank_screen=_BLANK_SCREEN,
@@ -97,9 +110,9 @@ _SCENES = Scenes("h6199", frozenset({0, 1}))
 _CAPS_EARLY = _CAPS - {Cap.SEGMENT_BRIGHTNESS}  # its colour-only pages and frames carry no segment level
 _REGISTER = BrightnessRegister(20, 254)
 _WRITERS_EARLY = Writers(
-    brightness=early_commands.brightness,
-    static_colour=early_commands.static_colour,
-    music_selector=early_commands.music_selector,
+    brightness=EARLY_COMMANDS.brightness,
+    static_colour=EARLY_COMMANDS.static_colour,
+    music_selector=EARLY_COMMANDS.music_selector,
 )
 _COMMANDS_EARLY = StandardCommands(
     segments=_SEGMENTS,
@@ -112,15 +125,28 @@ _COMMANDS_EARLY = StandardCommands(
 _STATUS_COLOUR_ONLY = replace(_STATUS, segment_query="colour_segments", colour_mode_selector=1)
 _MUSIC_EARLY = Music(
     modes=(
-        MusicMode("energetic", 0x00),
-        MusicMode("rhythm", 0x05),
-        MusicMode("spectrum", 0x03),
-        MusicMode("rolling", 0x02),
-    )
+        MusicMode(
+            "energetic",
+            0x00,
+            default_sensitivity=99,
+            colour_modes=(),
+            default_colour_mode=None,
+        ),
+        MusicMode("rhythm", 0x05, default_sensitivity=99, supports_calm=True),
+        MusicMode("spectrum", 0x03, default_sensitivity=99),
+        MusicMode("rolling", 0x02, default_sensitivity=99),
+    ),
+    sensitivity_max=99,
+    sensitivity_default=99,
 )
 # The early language runs every uploaded scene, and every uploaded layered effect, of a type through one selector.
 _TYPE_SELECTORS_EARLY = {SceneType.PALETTE: 199, SceneType.LAYERED: 401}
-_PALETTE_EARLY = EffectRoute(Transfer.A1, Start.DIY)  # its palette DIY travels in A1 frames
+_PALETTE = replace(DIY_ROUTE, destination_range=(1, 240))
+_PALETTE_EARLY = EffectRoute(
+    Transfer.A1,
+    Start.DIY,
+    destination_range=(1, 240),
+)  # its palette DIY travels in A1 frames
 # Firmware without scene uploads runs these built-in scenes by their selector alone.
 _SELECTOR_CODES = frozenset({0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22})
 _DREAMVIEW_MEMBERS = 5  # the reference's limit for this product type
@@ -133,6 +159,7 @@ MODEL = Model(
     commands=_COMMANDS,
     status=_STATUS,
     scenes=_SCENES,
+    palette=STANDARD_PALETTE,
     upload_acks=frozenset(),  # starts an upload whatever its acknowledgement says, as the integration always has
     video=_VIDEO,
     dreamview_members=_DREAMVIEW_MEMBERS,
@@ -149,7 +176,8 @@ MODEL = Model(
                         "status": _STATUS,
                         "music": _MUSIC,
                         "scenes.type_selectors": {},
-                        "effects.palette": DIY_ROUTE,
+                        "effects.palette": _PALETTE,
+                        "effects.palette_combined": _PALETTE,
                     },
                 ),
                 Case(
@@ -161,6 +189,7 @@ MODEL = Model(
                         "music": _MUSIC_EARLY,
                         "scenes.type_selectors": _TYPE_SELECTORS_EARLY,
                         "effects.palette": _PALETTE_EARLY,
+                        "effects.palette_combined": _PALETTE_EARLY,
                     },
                 ),
             ),
@@ -171,6 +200,7 @@ MODEL = Model(
                 "music": _MUSIC_EARLY,
                 "scenes.type_selectors": {},
                 "effects.palette": None,
+                "effects.palette_combined": None,
             },
         ),
         Rule(

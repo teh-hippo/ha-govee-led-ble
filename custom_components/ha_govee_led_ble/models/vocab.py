@@ -1,18 +1,72 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
+from dataclasses import replace as _replace
 from enum import StrEnum
 from itertools import product
 from types import MappingProxyType
 from typing import Any, Literal, get_args, get_type_hints
 
-from ..protocol.converters import KelvinTable, Rgb, brightness_percent, segment_mask_lsb
-from ..protocol.transport import Transfer
-from ..protocol.writers import parts, standard_commands
-from ..protocol.writers.effect_bodies import SceneGeometry
-from .catalogue import Scene, SceneType, scenes
+from ..protocol.converters import (
+    BrightnessRegister as _BrightnessRegister,
+)
+from ..protocol.converters import (
+    KelvinTable as _KelvinTable,
+)
+from ..protocol.converters import (
+    brightness_percent,
+    segment_mask_lsb,
+)
+from ..protocol.transport import Transfer as _Transfer
+from ..protocol.writers import early_commands, native_bodies, parts, standard_commands, whole_colour
+from ..protocol.writers.effect_bodies import SceneGeometry as _SceneGeometry
+from .authoring import (
+    PHYSICAL_IC_PAINT as _PHYSICAL_IC_PAINT,
+)
+from .authoring import (
+    STANDARD_PAINT as _STANDARD_PAINT,
+)
+from .authoring import (
+    STANDARD_PALETTE as _STANDARD_PALETTE,
+)
+from .authoring import (
+    MusicParameterSpec,
+    PaintSpec,
+    PaletteSpec,
+    Rgb,
+)
+from .authoring import (
+    music_parameter_specs as _music_parameter_specs,
+)
+from .catalogue import Scene, scenes
+from .catalogue import SceneType as _SceneType
+from .layered_presets import DEFAULT_BLANK_LAYER as _DEFAULT_BLANK_LAYER
+from .layered_presets import LayeredPreset
+from .layered_presets import rgbic_layered_presets as _rgbic_layered_presets
+from .native_presets import CEILING_NATIVE_PRESETS as _CEILING_NATIVE_PRESETS
+from .native_presets import NativePreset
 from .versions import Version, parse
+
+NATIVE_BODY_SUBTYPE = native_bodies.SUBTYPE
+DEFAULT_BLANK_LAYER = _DEFAULT_BLANK_LAYER
+WHOLE_COLOUR = whole_colour.static_colour
+EARLY_COMMANDS = early_commands
+BrightnessRegister = _BrightnessRegister
+CEILING_NATIVE_PRESETS = _CEILING_NATIVE_PRESETS
+KelvinTable = _KelvinTable
+PHYSICAL_IC_PAINT = _PHYSICAL_IC_PAINT
+STANDARD_PAINT = _STANDARD_PAINT
+STANDARD_PALETTE = _STANDARD_PALETTE
+SceneGeometry = _SceneGeometry
+SceneType = _SceneType
+Transfer = _Transfer
+replace = _replace
+rgbic_layered_presets = _rgbic_layered_presets
+
+
+def music_parameter_specs(slug: str, lights: int, preset: Mapping[str, Any]) -> dict[str, MusicParameterSpec]:
+    return _music_parameter_specs(slug, lights, preset)
 
 
 class Cap(StrEnum):
@@ -50,9 +104,12 @@ class Start(StrEnum):
 class EffectRoute:
     """How a lamp takes one kind of uploaded effect: the transfer its body travels in, and what starts it."""
 
-    transfer: Transfer
+    transfer: _Transfer
     start: Start
-    code: int | None = None  # the code that starts every such effect, where the lamp fixes one; else the effect's own
+    speed_max: int = field(default=100, kw_only=True)
+    default_code: int | None = field(default=None, kw_only=True)
+    fixed_code: int | None = field(default=None, kw_only=True)
+    destination_range: tuple[int, int] | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -60,12 +117,12 @@ class NativeFamily:
     """How one native effect family's body travels, for the lamp's own scenes and for content authored for it."""
 
     body: EffectKind  # the body format: NATIVE_DIY layers or NATIVE_PAINT point groups
-    transfer: Transfer
+    transfer: _Transfer
     subtype: int  # the upload subtype the body travels under
 
 
 DIY_ROUTE = EffectRoute(Transfer.A3, Start.DIY)
-LAYERED_ROUTE = EffectRoute(Transfer.A3, Start.SCENE)
+LAYERED_ROUTE = EffectRoute(Transfer.A3, Start.SCENE, default_code=403)
 # Every uploaded effect of the standard language, each started by its own code.
 STANDARD_EFFECTS: Mapping[EffectKind, EffectRoute] = MappingProxyType(
     {
@@ -284,7 +341,7 @@ class Writers:
     static_colour: Callable[[Rgb, int, Rgb, int], bytes] = standard_commands.static_colour
     static_brightness: Callable[[int, int], bytes] = standard_commands.static_brightness
     gradual: Callable[[int], bytes] = standard_commands.gradual
-    music_selector: Callable[[int, int], bytes] = standard_commands.music_selector
+    music_selector: Callable[..., bytes] = standard_commands.music_selector
     part_enable: Callable[[int, bool], bytes] = parts.enable
 
 
@@ -293,7 +350,7 @@ class StandardCommands:
     """Command axis: the standard "33" frame and its selectors."""
 
     segments: int
-    kelvin: KelvinTable
+    kelvin: _KelvinTable
     brightness: Callable[[int], int] = brightness_percent  # a percentage to what the frame carries
     brightness_reply: Callable[[int], int] = brightness_percent  # what a reply carries to a percentage
     mask: Callable[[Iterable[int], int], int] = segment_mask_lsb
@@ -356,11 +413,11 @@ class StandardStatus:
 class Scenes:
     catalogue: str  # the model folder whose scenes.json this is: normally the model's own
     scene_formats: frozenset[int]  # scene formats the lamp accepts for type-2 catalogue scenes
-    geometry: SceneGeometry | None = None
+    geometry: _SceneGeometry | None = None
     selector_codes: frozenset[int] = frozenset()  # built-in scenes it runs by their selector alone, uploading nothing
     uploads: bool = True  # it takes scene uploads, which every other scene needs
     # Lamps that run uploaded scenes of a type through one selector, whichever scene it is.
-    type_selectors: Mapping[SceneType, int] = field(default_factory=dict)
+    type_selectors: Mapping[_SceneType, int] = field(default_factory=dict)
 
     @property
     def by_name(self) -> Mapping[str, Scene]:
@@ -409,6 +466,7 @@ class BlankScreenPolicy:
 class Video:
     modes: tuple[VideoMode, ...]
     defaults: VideoSettings = VideoSettings()
+    authoring_defaults: VideoSettings = VideoSettings()
     white_balance: tuple[tuple[int, int], ...] = ()  # (red, blue) for each position, from position 1
     edges: tuple[str, ...] = ()  # the screen edges relative brightness sets, in wire order
     blank_screen: BlankScreenPolicy | None = None  # the policy sent when a profile names none
@@ -440,6 +498,11 @@ class MusicMode:
     slug: str
     code: int
     preset: MusicPreset | None = None
+    default_sensitivity: int = 50
+    colour_modes: tuple[Literal["auto", "specified"], ...] = ("auto", "specified")
+    default_colour_mode: Literal["auto", "specified"] | None = "auto"
+    supports_calm: bool = False
+    parameters: Mapping[str, MusicParameterSpec] = field(default_factory=dict)
 
 
 # The music modes of the standard language, and the palette most presets carry.
@@ -607,6 +670,10 @@ class Model:
     scenes: Scenes | None = None
     music: Music | None = None
     effects: Mapping[EffectKind, EffectRoute] = field(default_factory=dict)  # the uploaded effects it takes
+    paint: PaintSpec | None = None
+    palette: PaletteSpec | None = None
+    layered_presets: tuple[LayeredPreset, ...] = ()
+    native_presets: tuple[NativePreset, ...] = ()
     lights: int | None = None  # physical lights, independent of logical segments
     installed: Installed | None = None  # segments and lights from the lamp's own count, which it must report
     # Native effect families by ID: how each body travels. Its scenes need only this; authored content of a family also
@@ -627,6 +694,22 @@ class Model:
     experimental: bool = False
     confirmation_issue: int | None = None  # the model's support request, linked from setup and Studio
 
+    def __post_init__(self) -> None:
+        if self.music is None or self.lights is None:
+            return
+        modes = tuple(
+            replace(
+                mode,
+                parameters=music_parameter_specs(mode.slug, self.lights, mode.preset.settings)
+                if mode.preset is not None and not mode.parameters
+                else mode.parameters,
+                colour_modes=() if mode.preset is not None else mode.colour_modes,
+                default_colour_mode=None if mode.preset is not None else mode.default_colour_mode,
+            )
+            for mode in self.music.modes
+        )
+        object.__setattr__(self, "music", replace(self.music, modes=modes))
+
     @property
     def studio_categories(self) -> frozenset[str]:
         """Effect Studio's categories for the uploaded effects the lamp takes, besides scenes, music and native content
@@ -641,7 +724,7 @@ class Model:
         return colour_read and bool(self.caps & {Cap.RGB, Cap.SEGMENT_RGB, Cap.COLOUR_TEMP})
 
     @property
-    def transfers(self) -> frozenset[Transfer]:
+    def transfers(self) -> frozenset[_Transfer]:
         """The transfers its uploads may travel in."""
         effects = {route.transfer for route in self.effects.values()}
         return frozenset({Transfer.A3, *effects, *(family.transfer for family in self.native_families.values())})

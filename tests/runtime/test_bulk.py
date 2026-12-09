@@ -82,7 +82,7 @@ async def test_power_on_select_keeps_its_registry_identity_and_three_options(
     hass, setup_entry, lamp, option, value
 ) -> None:
 
-    entry = await setup_entry(title="Govee HBULK", data={"model": BULK.sku})
+    entry = await setup_entry(BULK.sku, title="Govee HBULK")
     assert entry.state.value == "loaded", entry.reason
     registry = er.async_get(hass)
     entity_id = registry.async_get_entity_id("select", DOMAIN, "aabbccddeeff_power_on_behaviour")

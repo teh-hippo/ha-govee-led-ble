@@ -2,8 +2,6 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.h618a import MODEL
-from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
 from custom_components.ha_govee_led_ble.models.vocab import resolve
 from custom_components.ha_govee_led_ble.protocol.transport import A1_PREFIX, A1_UPLOAD, COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
@@ -11,6 +9,8 @@ from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import
 from custom_components.ha_govee_led_ble.runtime.intents import PaletteDiy, frames
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import frame
+from tests.lamps import HPAGES as MODEL
+from tests.lamps import HVIDEO as VIDEO_MODEL
 
 RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
 PAGE = [(10, RED), (20, GREEN), (30, BLUE), (40, WHITE)]
@@ -44,7 +44,7 @@ def _full(group: int, records: list[tuple[int, tuple[int, int, int]]]) -> bytes:
             id="four-per-page",
         ),
         pytest.param(
-            H6199,
+            VIDEO_MODEL,
             ("1.06.00", "1.00.05", (1, 1)),
             frame(QUERY_PREFIX, Query.Domain.colour_segments, 2, b"".join(bytes(rgb) for _level, rgb in PAGE)),
             {("colour", n): rgb for n, (_level, rgb) in enumerate(PAGE, 5)},
@@ -59,7 +59,7 @@ def test_segment_pages_follow_the_identity(model, identity, data, fields) -> Non
 
 
 def test_an_early_upload_waits_for_one_acknowledgement_at_its_end() -> None:
-    model = resolve(H6199, "1.06.00", "1.00.05", (1, 1))  # protocol 1/1 speaks the early language
+    model = resolve(VIDEO_MODEL, "1.06.00", "1.00.05", (1, 1))  # protocol 1/1 speaks the early language
     sent = frames(model, PaletteDiy(((0, 0),), 50, (RED, GREEN), combined=False, code=1))
 
     keys = reply_keys(model, sent)

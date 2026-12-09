@@ -17,6 +17,7 @@ import {
   installAdvancedLayerLabels,
   withAppliedAreaSegments,
 } from "../../src/advanced-effect-model";
+import { updateAdvancedEditorContent } from "../../src/effect-editor-model";
 
 test("blank advanced content contains an editable default layer", () => {
   const content = blankAdvancedContent();
@@ -40,29 +41,45 @@ test("advanced and layered scene clones do not share nested state", () => {
   const scene = {
     kind: "scene_layered" as const,
     template: {
-      sku: "H6199",
       scene_id: 1,
       effect_id: 2,
-      catalogue_schema_version: 1,
     },
-    effect: { layers: source.layers },
+    layers: source.layers ,
     speed_index: null,
-    raw_param: "",
+    padding_len: 0,
   };
   const sceneClone = cloneLayeredSceneContent(scene);
 
   advancedClone.layers[0].palette[0][0] = 0;
   sceneClone.template.scene_id = 9;
-  sceneClone.effect.layers[0].area.start_tenths = 4;
+  sceneClone.layers[0].area.start_tenths = 4;
 
   expect(source.layers[0].palette[0]).toEqual([255, 0, 0]);
   expect(scene.template.scene_id).toBe(1);
   expect(source.layers[0].area.start_tenths).toBe(0);
   expect(advancedLayerLabels(advancedClone)).toEqual([7]);
   expect(advancedLayerLabels({
-    kind: "advanced",
-    layers: sceneClone.effect.layers,
+    kind: "layered",
+    layers: sceneClone.layers,
   })).toEqual([7]);
+});
+
+test("editing a layered scene clears its inherited speed preset", () => {
+  const content = {
+    kind: "scene_layered" as const,
+    template: { scene_id: 1, effect_id: 2 },
+    layers: [blankLayer()],
+    speed_index: 2,
+    padding_len: 0,
+  };
+  const edited = blankAdvancedContent();
+  edited.layers[0].colour_speed = 87;
+
+  expect(updateAdvancedEditorContent(content, edited)).toMatchObject({
+    kind: "scene_layered",
+    speed_index: null,
+    layers: [{ colour_speed: 87 }],
+  });
 });
 
 test("invalid layer metadata falls back to positional labels", () => {

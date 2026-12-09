@@ -20,33 +20,19 @@ PROTOCOL_INPUTS := $(PROTOCOL_SCHEMAS) scripts/generate-kaitai.sh .kaitai-versio
 TEST_LAMP_SCHEMAS := $(sort $(wildcard tests/lamps/*.ksy))
 TEST_LAMP_OUTPUTS := $(addprefix tests/lamps/generated/,$(addsuffix .py,$(basename $(notdir $(TEST_LAMP_SCHEMAS)))))
 
-FRONTEND_MANIFEST := $(FRONTEND_OUTPUT_DIR)/manifest.json
 FRONTEND_BOOTSTRAP := $(FRONTEND_OUTPUT_DIR)/effect-studio-bootstrap.js
-FRONTEND_CHUNK_NAMES := $(shell \
-	python3 -c 'import json, pathlib; path = pathlib.Path("$(FRONTEND_MANIFEST)"); print(" ".join(json.loads(path.read_text()).get("chunks", [])) if path.is_file() else "")' \
-	2>/dev/null)
-FRONTEND_CHUNKS := $(addprefix $(FRONTEND_OUTPUT_DIR)/,$(FRONTEND_CHUNK_NAMES))
-FRONTEND_OUTPUTS := $(FRONTEND_BOOTSTRAP) $(FRONTEND_CHUNKS) $(FRONTEND_MANIFEST)
+FRONTEND_OUTPUTS := $(FRONTEND_BOOTSTRAP)
 FRONTEND_NODE_MODULES_LOCK := frontend/node_modules/.package-lock.json
 FRONTEND_SOURCE := $(shell find frontend/src -type f -print | LC_ALL=C sort)
 FRONTEND_CONFIG := frontend/package.json frontend/package-lock.json frontend/tsconfig.json frontend/vite.config.ts frontend/vite.dev.config.ts frontend/vitest.config.ts
 FRONTEND_CONTRACTS := \
-	frontend/src/contracts.ts \
-	tools/generate_frontend_contract_fixtures.py \
-	$(INTEGRATION_DIR)/studio/contracts.py \
+	$(INTEGRATION_DIR)/manifest.json \
 	$(wildcard $(INTEGRATION_DIR)/models/*/scenes.json)
 FRONTEND_INPUTS := $(sort $(FRONTEND_SOURCE) $(FRONTEND_CONFIG) $(FRONTEND_CONTRACTS) scripts/generate-frontend.sh .node-version Makefile)
-FRONTEND_FIXTURE := frontend/tests/fixtures/backend-contracts.json
-FRONTEND_FIXTURE_INPUTS := \
-	$(shell find $(INTEGRATION_DIR) -type f -name '*.py' ! -path '$(INTEGRATION_DIR)/protocol/generated/*' -print | LC_ALL=C sort) \
-	$(wildcard $(INTEGRATION_DIR)/models/*/scenes.json) \
-	tools/generate_frontend_contract_fixtures.py \
-	$(wildcard pyproject.toml uv.lock) \
-	Makefile
 
 PACKAGE_PATH := $(DIST_DIR)/ha_govee_led_ble.zip
 
-.PHONY: bootstrap fixtures protocol frontend build check check-fast check-core check-code check-lint check-static check-tests \
+.PHONY: bootstrap protocol frontend build check check-fast check-core check-code check-lint check-static check-tests \
 	package clean verify-node verify-kaitai verify-protocol verify-frontend verify-generated
 
 bootstrap:
@@ -104,14 +90,9 @@ verify-frontend: frontend
 	rm -rf $(BUILD_DIR)/verify-frontend
 	mkdir -p $(BUILD_DIR)/verify-frontend
 	bash scripts/generate-frontend.sh $(BUILD_DIR)/verify-frontend/runtime >/dev/null
-	LC_ALL=C diff --brief --recursive --no-dereference --exclude='editor-loader.js' --exclude='editor.js' $(BUILD_DIR)/verify-frontend/runtime $(FRONTEND_OUTPUT_DIR)
+	LC_ALL=C diff --brief --recursive --no-dereference --exclude='editor.js' $(BUILD_DIR)/verify-frontend/runtime $(FRONTEND_OUTPUT_DIR)
 
 verify-generated: verify-protocol verify-frontend
-
-$(FRONTEND_FIXTURE): $(FRONTEND_FIXTURE_INPUTS)
-	uv run --no-sync python -m tools.generate_frontend_contract_fixtures
-
-fixtures: $(FRONTEND_FIXTURE)
 
 check: check-core
 	CI=true $(NPM) --prefix frontend run test:browser
@@ -121,7 +102,6 @@ check-fast:
 	uv sync --locked
 	$(MAKE) --no-print-directory check-lint
 	$(MAKE) --no-print-directory build
-	$(MAKE) --no-print-directory fixtures
 	$(MAKE) --no-print-directory check-static
 
 check-core: check-fast
@@ -138,7 +118,6 @@ check-lint:
 	uv run --no-sync ruff format --check .
 
 check-static:
-	@test -s $(FRONTEND_FIXTURE)
 	$(NPM) --prefix frontend run typecheck
 	$(NPM) --prefix frontend run test:unit
 	uv run --no-sync vulture $(INTEGRATION_DIR) vulture_whitelist.py --min-confidence 60 --exclude "*/protocol/generated/*"
@@ -153,4 +132,4 @@ package: build verify-generated
 
 clean:
 	rm -rf $(BUILD_DIR) $(DIST_DIR)
-	rm -f $(PROTOCOL_OUTPUTS) $(TEST_LAMP_OUTPUTS) $(FRONTEND_OUTPUTS) $(FRONTEND_FIXTURE)
+	rm -f $(PROTOCOL_OUTPUTS) $(TEST_LAMP_OUTPUTS) $(FRONTEND_OUTPUTS)

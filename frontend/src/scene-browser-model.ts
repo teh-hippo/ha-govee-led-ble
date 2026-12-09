@@ -20,8 +20,7 @@ export type SceneListEntry =
   | { kind: "builtin"; scene: SceneSummary; label: string };
 export type SceneInitialSelection =
   | { kind: "none" }
-  | { kind: "saved"; itemId: string }
-  | { kind: "native"; effect: string };
+  | { kind: "saved"; itemId: string };
 export type ScenePreviewRequest =
   | {
       kind: "scene";
@@ -36,20 +35,6 @@ export type ScenePreviewRequest =
       persistDefault?: boolean;
     };
 
-type SceneDeviceIdentity = Pick<
-  DeviceCapabilities,
-  "config_entry_id" | "model"
->;
-
-export function sameSceneDeviceIdentity(
-  left: SceneDeviceIdentity | undefined,
-  right: SceneDeviceIdentity | undefined,
-): boolean {
-  return (
-    left?.config_entry_id === right?.config_entry_id &&
-    left?.model === right?.model
-  );
-}
 export type NativeSceneActionId =
   | "apply"
   | "save-as"
@@ -109,19 +94,14 @@ export function sceneSelectionKey(state: SceneBrowserViewState): string | undefi
   return state.selectedScene ? sceneKey(state.selectedScene) : undefined;
 }
 
-export function normaliseSceneName(value: string): string {
-  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
-}
-
 export function compatibleCustomScenes(
   items: LibrarySummary[], catalogue: SceneCatalogue | undefined, device?: DeviceCapabilities,
 ): LibrarySummary[] {
   if (!catalogue) return [];
   return items.filter(item => {
     if (!isSceneKind(item.kind)) return false;
-    if (item.template?.sku === catalogue.sku) return true;
     const result = device?.effect_compatibilities?.[item.id];
-    return result?.version === item.version && result.state === "compatible" && result.template?.sku === catalogue.sku;
+    return result?.version === item.version && result.state === "compatible";
   });
 }
 
@@ -186,19 +166,13 @@ export function findCatalogueScene(
   );
 }
 
-export function findNativeScene(catalogue: SceneCatalogue, effect: string): SceneSummary | undefined {
-  const key = normaliseSceneName(effect);
-  return catalogue.scenes.find(
-    (scene) => normaliseSceneName(scene.display_name) === key || normaliseSceneName(scene.name) === key,
-  );
-}
-
 export function isSceneContent(content: LibraryItem["content"]): content is SceneContent {
-  return isSceneKind(content.kind) && (content.kind !== "native_effect" || content.template !== null);
+  return isSceneKind(content.kind) && ("template" in content && content.template !== null);
 }
 
 function isSceneKind(kind: string): boolean {
-  return kind === "scene_builtin" || kind === "scene_palette" || kind === "scene_layered" || kind === "native_effect";
+  return kind === "scene_builtin" || kind === "scene_palette" || kind === "scene_layered" ||
+    kind === "native_diy" || kind === "native_paint";
 }
 
 export function sceneSpeedOptions(optionCount: number, defaultIndex: number): SegmentedControlOption<number>[] {
@@ -217,6 +191,7 @@ export function nativeSceneActions(
   _liveApplyEnabled = true,
   defaultWritePending = false,
   readOnly = false,
+  canEdit = true,
 ): NativeSceneAction[] {
   if (readOnly) {
     return [];
@@ -231,7 +206,9 @@ export function nativeSceneActions(
       ...(defaultWritePending ? { disabled: true } : {}),
     });
   }
-  actions.push({ id: "edit", label: "Edit", style: "secondary" });
+  if (canEdit) {
+    actions.push({ id: "edit", label: "Edit", style: "secondary" });
+  }
   if (
     !defaultWritePending &&
     defaultDirty &&
@@ -275,7 +252,7 @@ export function clonePaletteSceneContent(content: PaletteSceneContent): PaletteS
 }
 
 export function cloneSceneContent(content: SceneContent): SceneContent {
-  if (content.kind === "native_effect") return structuredClone(content);
+  if (content.kind === "native_diy" || content.kind === "native_paint") return structuredClone(content);
   if (content.kind === "scene_palette") {
     return clonePaletteSceneContent(content);
   }
@@ -285,15 +262,8 @@ export function cloneSceneContent(content: SceneContent): SceneContent {
   return { ...content, template: { ...content.template } };
 }
 
-export function sceneContentAtSpeed(content: SceneContent, speedIndex: number | null, layerSpeeds?: readonly (readonly number[])[]): SceneContent {
+export function sceneContentAtSpeed(content: SceneContent, speedIndex: number | null): SceneContent {
   const copy = cloneSceneContent(content);
-  if (copy.kind === "native_effect" && copy.family === 797 && speedIndex !== null && layerSpeeds !== undefined) {
-    const row = layerSpeeds[speedIndex];
-    if (!row || row.length !== copy.layers.length || copy.layers.some(layer => layer.type !== "diy")) {
-      throw new Error("Native scene speed metadata does not match its typed layers.");
-    }
-    copy.layers = copy.layers.map((layer, index) => ({ ...layer, speed: row[index] }));
-  }
   return { ...copy, speed_index: speedIndex };
 }
 
@@ -305,11 +275,8 @@ export function hasCurrentSceneContent(state: SceneBrowserViewState, activeSelec
     catalogue &&
       selectedScene &&
       content &&
-      content.template?.sku === source?.sku &&
       content.template?.scene_id === source?.scene_id &&
       content.template?.effect_id === source?.effect_id &&
-      content.template?.catalogue_schema_version === source?.catalogue_schema_version &&
-      reference?.sku === catalogue.sku &&
       reference?.scene_id === selectedScene.scene_id &&
       reference?.effect_id === selectedScene.effect_id &&
       activeSelectionIdentity === sceneSelectionKey(state),

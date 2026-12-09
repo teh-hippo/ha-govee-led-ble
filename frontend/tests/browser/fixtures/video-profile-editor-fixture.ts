@@ -1,82 +1,94 @@
 import "../../../src/video-profile-editor";
 import type { GoveeVideoProfileEditor } from "../../../src/video-profile-editor";
+import type { VideoProfileContent, VideoSettingDescriptor } from "../../../src/types";
 
-const editor = document.querySelector<GoveeVideoProfileEditor>(
-  "govee-video-profile-editor",
-);
-if (!editor) {
-  throw new Error("Video profile editor fixture is missing.");
-}
+const editor = document.querySelector<GoveeVideoProfileEditor>("govee-video-profile-editor");
+if (!editor) throw new Error("Video profile editor fixture is missing.");
 
-editor.settings = ["saturation"];
-editor.content = {
-  kind: "video_profile",
-  model: "H7000",
-  mode: "movie",
-  full_screen: null,
-  saturation: 50,
-  sound_effects: null,
-  sound_effects_softness: null,
-  white_balance_position: null,
-  relative_brightness: null,
-  blank_screen: null,
+const saturation: VideoSettingDescriptor = {
+  id: "saturation", label: "Saturation", kind: "scalar",
+  fields: [{ key: "saturation", label: "Saturation", section: "image",
+    control: { kind: "number", default: 50, min: 0, max: 100 } }],
+  blank_screen_policy: null,
+};
+const capture: VideoSettingDescriptor = {
+  id: "capture_region", label: "Capture region", kind: "scalar",
+  fields: [{ key: "full_screen", label: "Capture area", section: "general", control: {
+    kind: "select", default: true,
+    options: [{ value: true, label: "Full screen" }, { value: false, label: "Part screen" }],
+  } }],
+  blank_screen_policy: null,
+};
+const sound: VideoSettingDescriptor = {
+  id: "sound_effects", label: "Sound effects", kind: "scalar",
+  fields: [
+    { key: "sound_effects", label: "Sound effects", section: "general", control: { kind: "switch", default: false } },
+    { key: "sound_effects_softness", label: "Softness", section: "general", when_true: "sound_effects",
+      control: { kind: "number", default: 50, min: 1, max: 99 } },
+  ],
+  blank_screen_policy: null,
+};
+const blank: VideoSettingDescriptor = {
+  id: "blank_screen", label: "Blank screen", kind: "scalar",
+  fields: [{ key: "blank_screen", label: "Blank screen", section: "general", control: { kind: "switch", default: false } }],
+  blank_screen_policy: {
+    default_detection: 2, default_low_brightness_seconds: 10, default_same_tone_seconds: 120,
+    duration_min: 0, duration_max: 65_535,
+  },
+};
+const whiteBalance: VideoSettingDescriptor = {
+  id: "white_balance", label: "White balance", kind: "scalar",
+  fields: [{ key: "white_balance_position", label: "White balance", section: "image", control: {
+    kind: "number", default: 1, min: 0, max: 2, endpoints: ["Cool", "Warm"],
+  } }],
+  blank_screen_policy: null,
+};
+const relativeBrightness: VideoSettingDescriptor = {
+  id: "relative_brightness", label: "Relative brightness", kind: "zones",
+  key: "relative_brightness", zones: ["left", "top", "right", "bottom"], min: 1, max: 100, default: 100,
 };
 
-if (new URLSearchParams(location.search).has("alternate")) {
-  editor.settings = ["white_balance", "relative_brightness"];
-  editor.controls = {
-    saturation_min: 0,
-    blank_screen: {representation: "camera", duration_min: 0, duration_max: 65_535, duration_default: 30},
-    white_balance: {representation: "scalar", minimum: 0, maximum: 2, default: 1},
-    brightness_zones: ["left", "top", "right", "bottom", "strip_left", "strip_right"],
-  };
-  editor.content = {...editor.content, saturation: null, white_balance_value: 1,
-    relative_brightness: {left: 10, top: 20, right: 30, bottom: 40, strip_left: 50, strip_right: 60}};
-  editor.addEventListener("content-changed", event => {
-    editor.content = (event as CustomEvent).detail.content;
-  });
+const base: VideoProfileContent = {
+  kind: "video", mode: "movie", full_screen: null, saturation: 50, sound_effects: null,
+  sound_effects_softness: null, white_balance_position: null, relative_brightness: null, blank_screen: null,
+};
+editor.settings = [saturation];
+editor.content = base;
+const query = new URLSearchParams(location.search);
+
+editor.addEventListener("content-changed", event => {
+  editor.content = (event as CustomEvent<{ content: VideoProfileContent }>).detail.content;
+});
+if (query.has("alternate")) {
+  editor.settings = [whiteBalance, relativeBrightness];
+  editor.content = { ...base, saturation: null, white_balance_position: 1,
+    relative_brightness: { left: 10, top: 20, right: 30, bottom: 40 } };
 }
-if (new URLSearchParams(location.search).has("gated")) {
-  editor.applicability = {white_balance: "evidence_gap"};
+if (query.has("camera")) {
+  editor.settings = [capture, saturation, sound, { ...blank, fields: blank.kind === "scalar" ? blank.fields : [] }];
+  editor.content = { ...base, full_screen: true, blank_screen: false };
 }
-if (new URLSearchParams(location.search).has("h6099")) {
-  editor.settings = ["saturation", "blank_screen", "black_border"];
-  editor.content = {...editor.content, model: "H6099", blank_screen: false};
-  editor.controls = {
-    saturation_min: 1,
-    blank_screen: {representation: "camera", duration_min: 0, duration_max: 65_535, duration_default: 30},
-    white_balance: {representation: "scalar", minimum: 1, maximum: 100, default: 50},
-    brightness_zones: ["left", "top", "right", "bottom"],
-  };
-  editor.applicability = {black_border: "evidence_gap", saturation: "supported", blank_screen: "supported"};
-  editor.addEventListener("content-changed", event => {
-    editor.content = (event as CustomEvent).detail.content;
-  });
+if (query.has("whole")) {
+  editor.settings = [sound, relativeBrightness];
+  editor.content = { ...base, sound_effects: true, sound_effects_softness: 1,
+    relative_brightness: { left: 47, top: 47, right: 47, bottom: 47 }, saturation: null };
 }
-if (new URLSearchParams(location.search).has("whole")) {
-  editor.settings = ["sound_effects", "whole_relative_brightness"];
-  editor.controls = {
-    saturation_min: 1, softness_min: 0, softness_max: 99,
-    blank_screen: {representation: "camera", duration_min: 0, duration_max: 65_535, duration_default: 30},
-    white_balance: {representation: "position", minimum: 1, maximum: 25, default: 13},
-    brightness_zones: ["left", "top", "right", "bottom"],
-  };
-  editor.content = {...editor.content, sound_effects: true, sound_effects_softness: 0,
-    whole_relative_brightness: 47, saturation: null};
-  editor.addEventListener("content-changed", event => {
-    editor.content = (event as CustomEvent).detail.content;
-  });
+if (query.has("custom")) {
+  editor.settings = [{
+    id: "contrast", label: "Contrast", kind: "scalar",
+    fields: [
+      { key: "contrast", label: "Contrast", section: "image",
+        control: { kind: "number", default: 25, min: 0, max: 50 } },
+      { key: "colour_shift", label: "Colour shift", section: "image", control: {
+        kind: "select", default: "auto",
+        options: [{ value: "auto", label: "Auto" }, { value: "warm", label: "Warm" }],
+      } },
+    ],
+    blank_screen_policy: null,
+  }];
+  editor.content = { ...base, saturation: null, contrast: 12, colour_shift: "warm" };
 }
-if (new URLSearchParams(location.search).has("h8604")) {
-  editor.settings = ["blank_screen"];
-  editor.content = {...editor.content, model: "H8604", blank_screen: false};
-  editor.controls = {
-    saturation_min: 1,
-    blank_screen: {representation: "hdmi", duration_min: 15, duration_max: 300, duration_default: 30},
-    white_balance: {representation: "scalar", minimum: 1, maximum: 100, default: 50},
-    brightness_zones: ["left", "top", "right", "bottom"],
-  };
-  editor.addEventListener("content-changed", event => {
-    editor.content = (event as CustomEvent).detail.content;
-  });
+if (query.has("three-edges")) {
+  editor.settings = [{ ...relativeBrightness, zones: ["left", "top", "right"] } as VideoSettingDescriptor];
+  editor.content = { ...base, saturation: null, relative_brightness: { left: 10, top: 20, right: 30 } };
 }

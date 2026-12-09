@@ -64,6 +64,7 @@ _.darkest_retention
 _.num_palette
 _.padding
 _.num_groups
+_.num_steps  # protocol/writers scene serializer
 _.num_segment_indices
 _.segment_indices
 _.len_palette
@@ -87,6 +88,43 @@ _.num_colours
 _.num_points
 _.num_indices
 _.len_payload
-_.unknown_flag
-_.unknown_parameter
 _.trailing
+
+# --- Effect authoring fields projected from dataclasses into saved JSON ---
+_.start_tenths
+_.param_1
+_.param_2
+_.distance
+_.enter_exit
+_.change_speed
+_.scope_high
+_.scope_low
+_.default_style  # models/authoring.py; read by tests that construct samples from model specs
+_.default_speed
+_.default_brightness
+_.default_colours
+templates  # studio/projection.py; catalogue-template contract consumed by tests
+
+# --- Pytest hooks and fixtures are found by name ---
+pytest_sessionstart
+pytest_unconfigure
+hass_config_dir
+auto_enable_custom_integrations
+enable_custom_integrations
+synthetic_models
+enable_bluetooth
+quick_reads
+_lamp_in_range
+_registered
+tz
+
+# --- Model data read through generic projection ---
+_.colour_modes
+_.default_colour_mode
+STANDARD_MUSIC_MODES
+
+# --- Kaitai generated classes and fake clients expose these through their generated/runtime protocols ---
+_._dirty
+_.write_back_handler
+_._invalidate_is_success
+_.is_connected

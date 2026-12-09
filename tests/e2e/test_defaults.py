@@ -3,20 +3,27 @@
 from typing import Any
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
-from custom_components.ha_govee_led_ble.models.h617a import MODEL
+from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND
 from custom_components.ha_govee_led_ble.models.vocab import outcomes
 from custom_components.ha_govee_led_ble.protocol.writers import effect_bodies
 from tests.conftest import call, govee_entry
 from tests.e2e.test_light import ENTITY, writes
-from tests.fake_lamp import SEGMENTS
+from tests.lamps import HRGBIC as MODEL
 from tests.studio_client import cancel, live, ws
 
+LAMP_SKU = MODEL.sku
 SCENES = next(outcome.scenes for outcome in reversed(outcomes(MODEL)) if outcome.scenes).by_name
 FOREST, AURORA = SCENES["forest"], SCENES["aurora"]
 SAVED_SPEED = 2
 SAVED_SENSITIVITY = 40
 UPDATED_AT = "2026-12-01T00:00:00+00:00"
-PAINT = {"kind": "h617a_painted", "effect": "clockwise", "speed": 50, "brightness": 80, "segments": [None] * SEGMENTS}
+PAINT = {
+    "kind": PAINTED_KIND,
+    "effect": "clockwise",
+    "speed": 50,
+    "brightness": 80,
+    "segments": [None] * MODEL.commands.segments,
+}
 
 
 def _store(key: str, entry_id: str, records: dict[str, Any]) -> dict[str, Any]:
@@ -25,7 +32,7 @@ def _store(key: str, entry_id: str, records: dict[str, Any]) -> dict[str, Any]:
 
 async def _with_defaults(hass, hass_storage, setup_entry):
     """Forest saved with Aurora's body at another speed, and Energetic saved at another sensitivity."""
-    entry = govee_entry()
+    entry = govee_entry(MODEL.sku)
     entry.add_to_hass(hass)
     scene_id, effect_id = FOREST.template
     scene = {
@@ -42,7 +49,14 @@ async def _with_defaults(hass, hass_storage, setup_entry):
         "model": MODEL.sku,
         "template_id": "template:music:energetic",
         "updated_at": "2026-12-01T00:00:00+00:00",
-        "content": {"kind": "music_profile", "model": MODEL.sku, "mode": "energetic", "sensitivity": SAVED_SENSITIVITY},
+        "content": {
+            "kind": "music",
+            "mode": "energetic",
+            "sensitivity": SAVED_SENSITIVITY,
+            "colour": None,
+            "calm": None,
+            "parameters": {},
+        },
         "content_hash": "0" * 64,
     }
     hass_storage[f"{DOMAIN}.native_scene_defaults"] = _store(
@@ -88,7 +102,7 @@ ENERGETIC = "template:music:energetic"
 
 async def test_a_template_default_is_saved_reset_and_saved_from_live(hass, hass_ws_client, setup_entry, lamp) -> None:
     lamp.power = True
-    entry = await setup_entry()
+    entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     target = {"config_entry_id": entry.entry_id, "template_id": ENERGETIC}
     catalogue = (await ws(client, "template/default/get", **target))["result"]
@@ -104,7 +118,8 @@ async def test_a_template_default_is_saved_reset_and_saved_from_live(hass, hass_
     same = await ws(client, "template/default/set", **target, content=catalogue["content"], updated_at=UPDATED_AT)
     assert same["result"]["has_default"] is False  # the catalogue's own version keeps nothing
     await ws(client, "template/default/set", **target, content=own, updated_at=UPDATED_AT)
-    assert (await ws(client, "template/default/reset", **target))["result"]["has_default"] is False
+    reset = await ws(client, "template/default/set", **target, content=catalogue["content"], updated_at=UPDATED_AT)
+    assert reset["result"]["has_default"] is False
 
     origin = {"origin_kind": "catalogue_template", "origin_id": ENERGETIC, "persist_default": True}
     assert (await live(client, entry, 1, own, **origin))["success"]

@@ -1,6 +1,7 @@
 """A thin coordinator: entities subscribe to it; replies push changes and a routine poll sees outside changes."""
 
 import logging
+from collections.abc import Callable
 from datetime import timedelta
 
 from bleak.exc import BleakError
@@ -134,10 +135,10 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         """The model is experimental, or this device reports a protocol ID the model does not list."""
         return (self._resolved or self.model).experimental
 
-    async def submit(self, intent: Intent, owner: object = None) -> bool:
+    async def submit(self, intent: Intent, owner: object = None, *, when: Callable[[], bool] | None = None) -> bool:
         """Whether the lamp confirmed every value the request asked for."""
         try:
-            return await self.device.submit(intent, owner)
+            return await self.device.submit(intent, owner, when=when)
         finally:
             self.async_update_listeners()
 
@@ -165,7 +166,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             return ()
         if self._saved[0] != studio.library.generation:
             entry = self.config_entry
-            items = studio.compatible_items(entry)
+            items = studio.selectable_items(entry)
             visible = None if self._all_saved else self.effect_categories
             self._saved = (studio.library.generation, saved_effects(items, visible))
             self._entries.clear()

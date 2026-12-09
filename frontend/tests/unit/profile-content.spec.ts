@@ -1,0 +1,143 @@
+import { expect, test } from "vitest";
+
+import { cloneMusicProfileContent, updateVideoSetting, videoSettingIncluded } from "../../src/profile-model";
+import { decodeEffectContent, decodeModelEffectCatalogue } from "../../src/validation";
+import type { MusicProfileContent, VideoSettingDescriptor, VideoProfileContent } from "../../src/types";
+
+test("music profiles normalise omitted optional fields when decoding and cloning", () => {
+  const raw = {
+    kind: "music",
+    mode: "rhythm",
+    sensitivity: 80,
+  };
+  const expected = {
+    ...raw,
+    colour: null,
+    calm: null,
+    parameters: {},
+  };
+
+  const decoded = decodeEffectContent(raw);
+  expect(decoded).toEqual(expected);
+  expect(cloneMusicProfileContent(decoded as MusicProfileContent)).toEqual(expected);
+  expect(cloneMusicProfileContent(raw as MusicProfileContent)).toEqual(expected);
+});
+
+test("video descriptors toggle custom scalar fields and all declared zones", () => {
+  const custom: VideoSettingDescriptor = {
+    id: "custom",
+    label: "Contrast",
+    kind: "scalar",
+    fields: [{ key: "contrast", label: "Contrast", section: "image",
+      control: { kind: "number", default: 25, min: 0, max: 50 } }],
+    blank_screen_policy: null,
+  };
+  const zones: VideoSettingDescriptor = {
+    id: "relative_brightness",
+    label: "Relative brightness",
+    kind: "zones",
+    key: "relative_brightness",
+    zones: ["left", "top", "right"],
+    min: 1,
+    max: 100,
+    default: 70,
+  };
+  const content: VideoProfileContent = { kind: "video", mode: "movie", contrast: 12, relative_brightness: null };
+
+  expect(videoSettingIncluded(content, custom)).toBe(true);
+  updateVideoSetting(content, custom, false);
+  expect(content.contrast).toBeNull();
+  updateVideoSetting(content, custom, true);
+  expect(content.contrast).toBe(25);
+  updateVideoSetting(content, zones, true);
+  expect(content.relative_brightness).toEqual({ left: 70, top: 70, right: 70 });
+});
+
+test("video profile decoding preserves unknown scalar setting keys", () => {
+  expect(decodeEffectContent({
+    kind: "video",
+    mode: "movie",
+    contrast: 12,
+    camera_mode: "wide",
+    enabled: true,
+    relative_brightness: { left: 10, top: 20, right: 30 },
+  })).toEqual({
+    kind: "video",
+    mode: "movie",
+    contrast: 12,
+    camera_mode: "wide",
+    enabled: true,
+    relative_brightness: { left: 10, top: 20, right: 30 },
+  });
+});
+
+test("unchecking blank screen removes its policy overrides", () => {
+  const setting: VideoSettingDescriptor = {
+    id: "blank_screen",
+    label: "Blank screen",
+    kind: "scalar",
+    fields: [{ key: "blank_screen", label: "Blank screen", section: "general",
+      control: { kind: "switch", default: false } }],
+    blank_screen_policy: {
+      default_detection: 2,
+      default_low_brightness_seconds: 10,
+      default_same_tone_seconds: 120,
+      duration_min: 0,
+      duration_max: 65_535,
+    },
+  };
+  const content: VideoProfileContent = {
+    kind: "video",
+    mode: "movie",
+    blank_screen: true,
+    blank_screen_detection: 1,
+    blank_screen_low_brightness_duration_seconds: 20,
+    blank_screen_same_tone_duration_seconds: 40,
+  };
+
+  updateVideoSetting(content, setting, false);
+  expect(content).toEqual({ kind: "video", mode: "movie", blank_screen: null });
+});
+
+test("partial multi-field video overrides count as included and keep existing values", () => {
+  const sound: VideoSettingDescriptor = {
+    id: "sound_effects",
+    label: "Sound effects",
+    kind: "scalar",
+    fields: [
+      { key: "sound_effects", label: "Sound effects", section: "general", control: { kind: "switch", default: false } },
+      { key: "sound_effects_softness", label: "Softness", section: "general", when_true: "sound_effects",
+        control: { kind: "number", default: 50, min: 1, max: 100 } },
+    ],
+    blank_screen_policy: null,
+  };
+  const content: VideoProfileContent = {
+    kind: "video",
+    mode: "movie",
+    sound_effects: true,
+    sound_effects_softness: null,
+  };
+
+  expect(videoSettingIncluded(content, sound)).toBe(true);
+  updateVideoSetting(content, sound, true);
+  expect(content).toEqual({ kind: "video", mode: "movie", sound_effects: true, sound_effects_softness: 50 });
+  updateVideoSetting(content, sound, false);
+  expect(content).toEqual({ kind: "video", mode: "movie", sound_effects: null, sound_effects_softness: null });
+});
+
+test("model catalogues require the optional capability block shape", () => {
+  const catalogue = {
+    custom_kinds: [],
+    destinations: {},
+    painted: null,
+    palette: null,
+    layered: null,
+    music: null,
+    video: null,
+  };
+  expect(decodeModelEffectCatalogue(catalogue)).toEqual(catalogue);
+  expect(() => decodeModelEffectCatalogue({
+    ...catalogue,
+    painted: { count: 15 },
+  })).toThrow(/painted.defaults/);
+});

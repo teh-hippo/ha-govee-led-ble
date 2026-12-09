@@ -17,63 +17,18 @@ mkdir -p "$stage" "$output"
 
 FRONTEND_OUT_DIR="$stage" npm --prefix frontend run build
 
-mapfile -t expected < <(python3 - "$stage/manifest.json" <<'PY'
-import json
-import re
-import sys
-from pathlib import Path
-
-manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-if manifest.get("bootstrap") != "effect-studio-bootstrap.js":
-    raise SystemExit("frontend manifest contains an invalid bootstrap filename")
-chunks = manifest.get("chunks")
-if chunks != []:
-    raise SystemExit("frontend manifest must not contain secondary chunks")
-for filename in sorted(["effect-studio-bootstrap.js", *chunks, "manifest.json"]):
-    print(filename)
-PY
-)
-
-[[ -f "$stage/effect-studio-bootstrap.js" ]] || {
-  echo "frontend bootstrap effect-studio-bootstrap.js was not generated" >&2
-  exit 1
-}
-
 mapfile -t generated < <(
   find "$stage" -mindepth 1 -printf '%P\n' | LC_ALL=C sort
 )
-if ! diff -u <(printf '%s\n' "${expected[@]}") <(printf '%s\n' "${generated[@]}"); then
-  echo "frontend build output does not match its manifest" >&2
+if ! diff -u <(printf '%s\n' "effect-studio-bootstrap.js") <(printf '%s\n' "${generated[@]}"); then
+  echo "frontend build must generate exactly effect-studio-bootstrap.js" >&2
   exit 1
 fi
 
-if [[ -f "$output/manifest.json" ]]; then
-  mapfile -t previous_chunks < <(python3 - "$output/manifest.json" <<'PY'
-import json
-import re
-import sys
-from pathlib import Path
-
-manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-for chunk in manifest.get("chunks", []):
-    if isinstance(chunk, str) and re.fullmatch(
-        r"effect-studio-[a-zA-Z0-9_-]+-[a-zA-Z0-9_-]+\.js",
-        chunk,
-    ):
-        print(chunk)
-PY
-)
-  for filename in "${previous_chunks[@]}"; do
-    rm -f "$output/$filename"
-  done
-fi
-
-for filename in "$output"/effect-studio-*-*.js; do
+for filename in "$output"/effect-studio-*-*.js "$output/manifest.json"; do
   [[ -f "$filename" ]] && rm -f "$filename"
 done
 
-for filename in "${expected[@]}"; do
-  temporary="$output/.$filename.new-${BASHPID}"
-  install -m 0644 "$stage/$filename" "$temporary"
-  mv -f "$temporary" "$output/$filename"
-done
+temporary="$output/.effect-studio-bootstrap.js.new-${BASHPID}"
+install -m 0644 "$stage/effect-studio-bootstrap.js" "$temporary"
+mv -f "$temporary" "$output/effect-studio-bootstrap.js"

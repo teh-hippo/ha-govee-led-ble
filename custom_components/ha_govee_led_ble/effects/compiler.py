@@ -4,20 +4,29 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ..models.catalogue import Scene, scenes, studio
-from ..models.vocab import BlankScreenPolicy, Model, outcomes
-from ..protocol.converters import PERCENT_MAX
-from ..protocol.frame import SharedValues, pack, parse
-from ..protocol.writers.effect_bodies import FULL_WIDTH_TENTHS, EffectBodies, Layer, Movement
+from ..models.catalogue import Scene
+from ..models.vocab import BlankScreenPolicy, Cap, EffectKind, EffectRoute, Model, outcomes
+from ..protocol.converters import PERCENT_MAX, Rgb
 from ..runtime import intents
-from . import native
-from .content import PALETTE_DIY_KIND, VIDEO_KIND, EffectError, integer, rgb
+from . import native, scenes
+from .content import (
+    LAYERED_KIND,
+    MUSIC_KIND,
+    NATIVE_DIY_KIND,
+    NATIVE_PAINT_KIND,
+    PAINTED_KIND,
+    PALETTE_COMBINED_KIND,
+    PALETTE_KIND,
+    SCENE_BUILTIN_KIND,
+    STATIC_RGB_KIND,
+    VIDEO_KIND,
+    EffectError,
+    integer,
+    rgb,
+)
 
-COMPILER_VERSION = 14
-_BYTE_MAX = 0xFF
-_NIBBLE_MAX = 0x0F
-_DIRECTION_MAX = 3  # movement_flags.direction is two bits
 _DIY_CODE_MAX = 0xFFFF  # DIY codes travel as two bytes
+_MUSIC_PALETTE_MAX = 8
 _SECONDS_MAX = 0xFFFF  # blank-screen delays travel as two bytes
 _BLANK_DETECTIONS = (1, 2)  # low brightness, same tone
 _BLANK_POLICY = (
@@ -25,11 +34,19 @@ _BLANK_POLICY = (
     "blank_screen_low_brightness_duration_seconds",
     "blank_screen_same_tone_duration_seconds",
 )
-# Settings other camera and HDMI lamps take; a profile carrying one cannot run on a model without them.
-_OTHER_VIDEO_SETTINGS = (
-    *("white_balance_value", "blank_screen_duration_seconds", "video_sensitivity", "hdmi_input", "hdmi_box_light"),
-    *("hdmi_box_brightness", "hdmi_box_automatic", "hdmi_box_effect", "color_calibration"),
-    *("whole_relative_brightness", "black_border", "hdr_enabled", "hdr_contrast"),
+_ALLOWED_VIDEO_KEYS = frozenset(
+    {
+        "kind",
+        "mode",
+        "full_screen",
+        "saturation",
+        "sound_effects",
+        "sound_effects_softness",
+        "white_balance_position",
+        "relative_brightness",
+        "blank_screen",
+        *_BLANK_POLICY,
+    }
 )
 
 
@@ -37,7 +54,7 @@ _OTHER_VIDEO_SETTINGS = (
 class Compiled:
     intent: intents.Intent
     kind: str
-    mode: tuple[str, int]  # the colour mode and code the lamp reports once the effect runs
+    mode: tuple[str, int | None]  # the colour mode and code the lamp reports once the effect runs
 
     @property
     def signature(self) -> str:
@@ -45,7 +62,7 @@ class Compiled:
         code that mode reports differs between command languages."""
         if isinstance(self.intent, intents.MusicIntent):
             return music_signature(self.intent.mode)
-        return f"{self.mode[0]}:{self.mode[1]}"
+        return self.mode[0] if self.mode[0] == "static" else f"{self.mode[0]}:{self.mode[1]}"
 
     @property
     def diy_code(self) -> int | None:
@@ -61,14 +78,29 @@ def reported_signatures(model: Model, mode: tuple[str, int | None]) -> set[str]:
     this lamp reports by that code."""
     if mode[0] == "music" and model.music is not None:
         return {music_signature(m.slug) for m in model.music.modes if m.code == mode[1]}
+    if mode[0] == "static":
+        return {"static"}
     return {f"{mode[0]}:{mode[1]}"}
 
 
-def facts(model: Model) -> dict[str, Any]:
-    data = studio(model.folder)
-    if data is None:
-        raise EffectError(f"{model.sku} has no Effect Studio")
-    return data
+def content_route(model: Model, content: Mapping[str, Any]) -> EffectRoute | None:
+    """The upload route content uses, excluding catalogue scenes that start by their catalogue identity."""
+    kind = content.get("kind")
+    if not isinstance(kind, str):
+        return None
+    uploaded = {
+        PAINTED_KIND: EffectKind.PAINTED,
+        PALETTE_KIND: EffectKind.PALETTE,
+        PALETTE_COMBINED_KIND: EffectKind.PALETTE_COMBINED,
+        LAYERED_KIND: EffectKind.LAYERED,
+    }.get(kind)
+    if uploaded is not None:
+        return model.effects.get(uploaded)
+    if kind in {NATIVE_DIY_KIND, NATIVE_PAINT_KIND}:
+        family_id = content.get("family")
+        family = model.native_families.get(family_id) if isinstance(family_id, int) else None
+        return model.effects.get(family.body) if family is not None and content.get("template") is None else None
+    return None
 
 
 def compile_content(model: Model, content: Mapping[str, Any], diy_code: int | None = None) -> Compiled:
@@ -80,56 +112,66 @@ def compile_content(model: Model, content: Mapping[str, Any], diy_code: int | No
 
 
 def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None) -> intents.Intent:
-    data = facts(model)
-    catalogue = data["catalogue"]
     kind = content["kind"]
-    if not any(flow["content_kind"] == kind for flow in catalogue["workflows"]):
-        raise EffectError(f"{model.sku} cannot run {kind} effects")
-    limits = catalogue["limits"]
-    if kind in data["diy_selectors"]:
-        code = data["diy_selectors"][kind] if diy_code is None else diy_code
-        if not 0 <= code <= _DIY_CODE_MAX:
-            raise EffectError(f"DIY code must be an integer from 0 to {_DIY_CODE_MAX}")
-        speed = integer(content, "speed", limits["speed_min"], limits["speed_max"])
-        if "segments" in content:
-            return _paint(content, catalogue, model, speed, code)
-        return _palette(content, catalogue, speed, code)
-    if kind == PALETTE_DIY_KIND:  # written to a DIY destination the user chooses, not a fixed selector
-        low, high = catalogue["diy_destination_min"], catalogue["diy_destination_max"]
-        if diy_code is None or not low <= diy_code <= high:
-            raise EffectError(f"{model.sku} palette DIY needs a DIY destination from {low} to {high}")
-        speed = integer(content, "speed", limits["speed_min"], limits["speed_max"])
-        return _palette(content, catalogue, speed, diy_code)
-    if kind == "native_effect":
-        return _native(model, content, data, diy_code)
-    if kind == "scene_builtin":
+    uploaded = {
+        PAINTED_KIND: EffectKind.PAINTED,
+        PALETTE_KIND: EffectKind.PALETTE,
+        PALETTE_COMBINED_KIND: EffectKind.PALETTE_COMBINED,
+    }.get(kind)
+    if uploaded is not None:
+        route = model.effects.get(uploaded)
+        if route is None:
+            raise EffectError(f"{model.sku} cannot run {kind} effects")
+        code = _diy_code(model, route, diy_code)
+        low = (
+            0
+            if uploaded is EffectKind.PAINTED
+            else (model.palette.basic_speed_min if uploaded is EffectKind.PALETTE else model.palette.combined_speed_min)
+            if model.palette is not None
+            else 0
+        )
+        speed = integer(content, "speed", low, route.speed_max)
+        if uploaded is EffectKind.PAINTED:
+            return _paint(content, model, speed, code)
+        return _palette(content, model, speed, code)
+    if kind in {NATIVE_DIY_KIND, NATIVE_PAINT_KIND}:
+        return _native(model, content, diy_code)
+    if kind == SCENE_BUILTIN_KIND:
         return _builtin_scene(model, content)
-    if kind == "music_profile":
-        return _music(content, model, limits)
-    if kind == "advanced":
-        return _advanced(content, catalogue)
+    if kind in {"scene_palette", "scene_layered"}:
+        return _editable_scene(model, content)
+    if kind == MUSIC_KIND:
+        return _music(content, model)
+    if kind == LAYERED_KIND:
+        return _advanced(model, content, diy_code)
     if kind == VIDEO_KIND:
-        return _video(content, model, catalogue["video_controls"])
+        return _video(content, model)
+    if kind == STATIC_RGB_KIND:
+        return _static_rgb(content, model)
     raise EffectError(f"{kind} effects cannot be applied by this release")
 
 
-def _paint(
-    content: Mapping[str, Any], catalogue: Mapping[str, Any], model: Model, speed: int, code: int
-) -> intents.PaintDiy:
-    names = {effect["id"] for effect in catalogue["painted_effects"]}
+def _paint(content: Mapping[str, Any], model: Model, speed: int, code: int) -> intents.PaintDiy:
+    paint = model.paint
+    if paint is None:
+        raise EffectError(f"{model.sku} has no paint authoring specification")
+    names = {style.key: style.code for style in paint.styles}
     if content.get("effect") not in names:
         raise EffectError(f"unknown painted effect {content.get('effect')!r}")
-    level = integer(content, "brightness", catalogue["limits"]["brightness_min"], catalogue["limits"]["brightness_max"])
+    level = integer(content, "brightness", 0, PERCENT_MAX)
     segments = content.get("segments")
-    if not isinstance(segments, Sequence) or len(segments) != model.commands.segments:
-        raise EffectError(f"painted effects need {model.commands.segments} segments")
+    capacity = model.lights if paint.addressing == "lights" else model.commands.segments
+    if not isinstance(capacity, int) or capacity < 1:
+        raise EffectError("painted effects need addressing capacity")
+    if not isinstance(segments, Sequence) or len(segments) != capacity:
+        raise EffectError(f"painted effects need {capacity} {'lights' if paint.addressing == 'lights' else 'segments'}")
     groups: dict[tuple[int, int, int], list[int]] = {}
     for index, colour in enumerate(segments):
         if colour is not None:
             groups.setdefault(rgb(colour, "painted segment"), []).append(index)
     background = rgb(content.get("background", [0, 0, 0]), "painted background")
     return intents.PaintDiy(
-        int(EffectBodies.PaintEffect[content["effect"]]),
+        names[str(content["effect"])],
         speed,
         level,
         background,
@@ -138,61 +180,129 @@ def _paint(
     )
 
 
-def _palette(content: Mapping[str, Any], catalogue: Mapping[str, Any], speed: int, code: int) -> intents.PaletteDiy:
-    limits = catalogue["limits"]
-    combined = "effects" in content
-    raw = content["effects"] if combined else [content]
-    if not isinstance(raw, Sequence) or not 1 <= len(raw) <= (limits["multi_max"] if combined else 1):
-        raise EffectError(f"Multi must contain 1 to {limits['multi_max']} effects")
-    families = {effect["family"]: effect for effect in catalogue["effects"]}
+def _palette(content: Mapping[str, Any], model: Model, speed: int, code: int) -> intents.PaletteDiy:
+    palette = model.palette
+    if palette is None:
+        raise EffectError(f"{model.sku} has no palette authoring specification")
+    kind = content["kind"]
+    raw: Sequence[Any]
+    if kind == PALETTE_KIND:
+        if "effects" in content:
+            raise EffectError("single palette effects do not take an effects list")
+        combined, raw = False, (content,)
+    elif kind == PALETTE_COMBINED_KIND:
+        effects = content.get("effects")
+        if not isinstance(effects, Sequence) or isinstance(effects, str):
+            raise EffectError("combined palette effects need an effects sequence")
+        combined, raw = True, effects
+    else:
+        raise EffectError("palette content has an unknown kind")
+    maximum = 4 if combined else 1
+    if not isinstance(raw, Sequence) or not 1 <= len(raw) <= maximum:
+        raise EffectError(f"Multi must contain 1 to {maximum} effects")
+    families = {family.code: family for family in palette.families}
     pairs = []
     for pair in raw:
-        family = families.get(pair.get("family"))
-        variants = {variation["variant"] for variation in family["variations"]} if family else set()
-        if family is None or pair.get("variant") not in variants or (combined and not family["supports_multi"]):
-            raise EffectError(f"effect {pair.get('family')}/{pair.get('variant')} is not in the catalogue")
-        pairs.append((family["family"], int(pair["variant"])))
-    palette = content.get("palette")
-    maximum = min((families[f].get("palette_max", limits["palette_max"]) for f, _v in pairs), default=0)
-    if not isinstance(palette, Sequence) or not limits["palette_min"] <= len(palette) <= maximum:
-        raise EffectError(f"palette must contain {limits['palette_min']} to {maximum} colours")
-    colours = tuple(rgb(colour, "palette colour") for colour in palette)
+        family_code = pair.get("family") if isinstance(pair, Mapping) else None
+        family = families.get(family_code) if isinstance(family_code, int) else None
+        variant = pair.get("variant") if isinstance(pair, Mapping) else None
+        variants = {style.code for style in family.substyles} if family else set()
+        if family is None or variant not in variants or (combined and not family.supports_multi):
+            raise EffectError(f"effect {family_code}/{variant} is not in the catalogue")
+        pairs.append((family.code, int(variant)))
+    colours_raw = content.get("palette")
+    palette_max = min((families[code].palette_max for code, _variant in pairs), default=0)
+    if not isinstance(colours_raw, Sequence) or not 1 <= len(colours_raw) <= palette_max:
+        raise EffectError(f"palette must contain 1 to {palette_max} colours")
+    colours = tuple(rgb(colour, "palette colour") for colour in colours_raw)
     return intents.PaletteDiy(tuple(pairs), speed, colours, combined, code)
 
 
-def _music(content: Mapping[str, Any], model: Model, limits: Mapping[str, Any]) -> intents.MusicIntent:
+def _music(content: Mapping[str, Any], model: Model) -> intents.MusicIntent:
     # Content is compiled before identity is known; any identity's mode names it, and frames use the lamp's own.
     slugs = {mode.slug for resolved in outcomes(model) if resolved.music for mode in resolved.music.modes}
     if content.get("mode") not in slugs:
         raise EffectError(f"unknown music mode {content.get('mode')!r}")
-    sensitivity = integer(content, "sensitivity", limits["music_sensitivity_min"], limits["music_sensitivity_max"])
-    # shortcut: only the default companion body is built; edited music parameters need the music body writer.
-    if content.get("parameters") or content.get("colour") is not None or content.get("palette") or content.get("zones"):
-        raise EffectError("edited music settings cannot be applied by this release")
-    return intents.MusicIntent(content["mode"], sensitivity)
+    sensitivity_max = max((m.music.sensitivity_max for m in outcomes(model) if m.music is not None), default=0)
+    sensitivity = integer(content, "sensitivity", 0, sensitivity_max)
+    mode = next(
+        each
+        for outcome in outcomes(model)
+        if outcome.music
+        for each in outcome.music.modes
+        if each.slug == content["mode"]
+    )
+    calm = content.get("calm")
+    if calm is not None and not isinstance(calm, bool):
+        raise EffectError("calm must be true, false or null")
+    if calm is not None and not mode.supports_calm:
+        raise EffectError(f"{mode.slug} has no calm style")
+    colour = None if content.get("colour") is None else rgb(content.get("colour"), "music colour")
+    if colour is not None and "specified" not in mode.colour_modes:
+        raise EffectError(f"{mode.slug} has no fixed colour")
+    palette_raw = content.get("palette")
+    palette = None
+    if palette_raw is not None:
+        if not isinstance(palette_raw, Sequence) or not 1 <= len(palette_raw) <= _MUSIC_PALETTE_MAX:
+            raise EffectError(f"music palette must contain 1 to {_MUSIC_PALETTE_MAX} colours")
+        palette = tuple(rgb(value, "music palette colour") for value in palette_raw)
+    parameters = content.get("parameters", {})
+    if not isinstance(parameters, Mapping):
+        raise EffectError("music parameters must be a mapping")
+    unknown = set(parameters) - set(mode.parameters)
+    if unknown:
+        raise EffectError(f"{mode.slug} has no music parameter {min(unknown)}")
+    checked: dict[str, Any] = {}
+    for key, value in parameters.items():
+        spec = mode.parameters[key]
+        if spec.kind == "colour":
+            if value is None and not spec.allow_none:
+                raise EffectError(f"music parameter {key} cannot be null")
+            checked[key] = None if value is None else rgb(value, f"music parameter {key}")
+        elif spec.kind == "switch":
+            if not isinstance(value, bool):
+                raise EffectError(f"music parameter {key} must be true or false")
+            checked[key] = value
+        elif spec.kind == "number":
+            if not isinstance(value, int) or isinstance(value, bool) or not spec.minimum <= value <= spec.maximum:
+                raise EffectError(f"music parameter {key} must be an integer from {spec.minimum} to {spec.maximum}")
+            checked[key] = value
+        else:
+            if not isinstance(value, str) or value not in spec.options:
+                raise EffectError(f"music parameter {key} must be one of {', '.join(spec.options)}")
+            checked[key] = value
+    return intents.MusicIntent(
+        content["mode"],
+        sensitivity,
+        calm,
+        colour,
+        palette,
+        tuple(checked.items()),
+        auto_colour="colour" in content and content["colour"] is None,
+    )
 
 
-def _video(content: Mapping[str, Any], model: Model, controls: Mapping[str, Any]) -> intents.VideoIntent:
+def _video(content: Mapping[str, Any], model: Model) -> intents.VideoIntent:
     """A profile's settings; which ones the lamp takes depends on identity, so frames refuse the rest."""
     video = model.video
     if video is None or content.get("mode") not in {mode.slug for mode in video.modes}:
         raise EffectError(f"unknown video mode {content.get('mode')!r}")
-    if other := [key for key in _OTHER_VIDEO_SETTINGS if content.get(key) is not None]:
-        raise EffectError(f"{model.sku} has no video setting {', '.join(other)}")
+    unknown = sorted(key for key in content if key not in _ALLOWED_VIDEO_KEYS and content[key] is not None)
+    if unknown:
+        raise EffectError(f"{model.sku} has no video setting {', '.join(unknown)}")
     given: dict[str, Any] = {}
     if content.get("full_screen") is not None:
         given["whole_screen"] = _flag(content, "full_screen")
     if content.get("saturation") is not None:
-        given["saturation"] = integer(content, "saturation", controls["saturation_min"], PERCENT_MAX)
+        given["saturation"] = integer(content, "saturation", 0, PERCENT_MAX)
     if content.get("sound_effects") is not None:
         given["sound_effects"] = _flag(content, "sound_effects")
     if content.get("sound_effects_softness") is not None:
-        softness = (controls["softness_min"], controls["softness_max"])
+        softness = (1, PERCENT_MAX)
         given["softness"] = integer(content, "sound_effects_softness", *softness)
     position = None
     if content.get("white_balance_position") is not None:
-        scale = controls["white_balance"]
-        position = integer(content, "white_balance_position", scale["minimum"], scale["maximum"])
+        position = integer(content, "white_balance_position", 1, len(video.white_balance))
     edges = None
     if (levels := content.get("relative_brightness")) is not None:
         if not isinstance(levels, Mapping):
@@ -226,84 +336,26 @@ def _flag(raw: Mapping[str, Any], key: str) -> bool:
     return value
 
 
-def _advanced(content: Mapping[str, Any], catalogue: Mapping[str, Any]) -> intents.LayeredEffect:
-    codes = {t["content"].get("native_diy") for t in catalogue["templates"] if t["content"]["kind"] == "advanced"}
-    code = content.get("native_diy")
-    if code is None or code not in codes:
-        raise EffectError("advanced effects need one of the model's DIY scene codes")
+def _advanced(model: Model, content: Mapping[str, Any], diy_code: int | None) -> intents.LayeredEffect:
+    route = model.effects.get(EffectKind.LAYERED)
+    if route is None:
+        raise EffectError(f"{model.sku} cannot run layered effects")
+    codes = {preset.preset_id for preset in model.layered_presets}
+    content_code = content.get("preset_id")
+    if content_code is not None and content_code not in codes:
+        raise EffectError("layered effects need one of the model's preset identifiers")
+    if model.commands.segments < 1 and (model.lights is None or model.lights < 1):
+        raise EffectError("advanced effects need light geometry")
+    if content_code is not None:
+        if diy_code not in (None, 0, content_code):
+            raise EffectError(f"layered preset {content_code} runs only from code {content_code}")
+        code = int(content_code)
+    else:
+        code = _diy_code(model, route, diy_code)
     layers = content.get("layers")
     if not isinstance(layers, Sequence) or not layers:
         raise EffectError("advanced effects need layers")
-    return intents.LayeredEffect(tuple(_layer(layer) for layer in layers), code)
-
-
-def _byte(raw: Mapping[str, Any], key: str, high: int = _BYTE_MAX) -> int:
-    return integer(raw, key, 0, high)
-
-
-def _layer(raw: Mapping[str, Any]) -> Layer:
-    try:
-        area, selection, distribution = raw["area"], raw["selection"], raw["distribution"]
-        return Layer(
-            applied_area=pack(
-                SharedValues.AppliedArea,
-                0,
-                width_tenths=_byte(area, "width_tenths", FULL_WIDTH_TENTHS),
-                start_tenths=_byte(area, "start_tenths", _NIBBLE_MAX),
-            ),
-            select_type=_byte(selection, "type", max(SharedValues.SelectType)),
-            select_params=(_byte(selection, "param_1"), _byte(selection, "param_2")),
-            layer_flags=pack(
-                SharedValues.LayerFlags,
-                _byte(raw, "unknown_flags"),
-                brightness_gradient=raw["brightness_gradient"] is True,
-            ),
-            brightness=tuple(
-                (
-                    _byte(p, "scope_high"),
-                    _byte(p, "scope_low"),
-                    _byte(p, "order", max(SharedValues.BrightnessOrder)),
-                    _byte(p, "change_speed"),
-                    _byte(p, "brightest_retention"),
-                    _byte(p, "darkest_retention"),
-                )
-                for p in raw["brightness_patterns"]
-            ),
-            distribution=pack(
-                SharedValues.Distribution,
-                _extensions(distribution),
-                backwards=distribution["backwards"] is True,
-                method=_byte(distribution, "method", _NIBBLE_MAX),
-            ),
-            colour_speed=_byte(raw, "colour_speed"),
-            colour_retention=_byte(raw, "colour_retention"),
-            palette=tuple(rgb(colour, "layer colour") for colour in raw["palette"]),
-            movements=(_movement(raw["selected_movement"]), _movement(raw["overall_movement"])),
-            priority=_byte(raw, "priority"),
-            excess=bytes.fromhex(raw["excess"]),
-        )
-    except (KeyError, TypeError, ValueError) as err:
-        raise EffectError(f"advanced layer is invalid: {err}") from err
-
-
-def _extensions(distribution: Mapping[str, Any]) -> int:
-    """Distribution bits the document carries apart from direction and method; a set named bit is refused."""
-    extensions = _byte(distribution, "extensions") if "extensions" in distribution else 0
-    named = parse(SharedValues.Distribution, bytes((extensions,)))
-    if named.backwards or named.method:
-        raise EffectError("distribution extensions must not set the direction or method")
-    return extensions
-
-
-def _movement(raw: Mapping[str, Any]) -> Movement:
-    flags = pack(
-        SharedValues.MovementFlags,
-        _byte(raw, "unknown_flags"),
-        enabled=raw["enabled"] is True,
-        enter_exit_effect=raw["enter_exit"] is True,
-        direction=_byte(raw, "direction", _DIRECTION_MAX),
-    )
-    return Movement(flags, _byte(raw, "distance"), _byte(raw, "speed"))
+    return intents.LayeredEffect(tuple(scenes.layer_from_content(layer) for layer in layers), code)
 
 
 def _builtin_scene(model: Model, content: Mapping[str, Any]) -> intents.Scene:
@@ -320,38 +372,39 @@ def _builtin_scene(model: Model, content: Mapping[str, Any]) -> intents.Scene:
     return intents.Scene(found[0], speed)
 
 
+def _editable_scene(model: Model, content: Mapping[str, Any]) -> intents.Scene:
+    template = content.get("template")
+    if model.scenes is None or not isinstance(template, Mapping):
+        raise EffectError("a saved scene names its catalogue entry")
+    found = _saved_scene(model.scenes.by_name, template)
+    if found is None or not model.scenes.accepts(found[1]):
+        raise EffectError("the saved scene is not in this lamp's catalogue")
+    speed = content.get("speed_index")
+    if speed is not None and (not isinstance(speed, int) or isinstance(speed, bool)):
+        raise EffectError("a scene speed index must be an integer")
+    return intents.Scene(found[0], speed, scenes.encode(model, content, found[1]))
+
+
 def _saved_scene(own: Mapping[str, Scene], template: Mapping[str, Any]) -> tuple[str, Scene] | None:
-    """The lamp's scene a saved one names. Catalogue IDs name one scene whichever model lists it; a scene saved for
-    another model whose IDs this lamp does not list is the one scene of this lamp's with the same body."""
+    """The one scene in this lamp's catalogue that a saved item names."""
     ids = (template.get("scene_id"), template.get("effect_id"))
     found = [(key, scene) for key, scene in own.items() if scene.template == ids]
-    sku = template.get("sku")
-    if not found and isinstance(sku, str) and sku.isalnum():
-        try:
-            saved = [scene for scene in scenes(sku.lower()).values() if scene.template == ids and scene.param]
-        except OSError, ValueError, KeyError:
-            saved = []
-        bodies = {(scene.scene_type, scene.param) for scene in saved}
-        found = [(key, scene) for key, scene in own.items() if (scene.scene_type, scene.param) in bodies]
     return found[0] if len(found) == 1 else None
 
 
-def _native(
-    model: Model, content: Mapping[str, Any], data: Mapping[str, Any], diy_code: int | None
-) -> intents.NativeEffect:
+def _native(model: Model, content: Mapping[str, Any], diy_code: int | None) -> intents.NativeEffect:
     template = content.get("template")
-    body = native.decode(model, content, data, scene=template is not None)
+    body = native.decode(model, content, scene=template is not None)
     family = int(content["family"])
-    code = 0 if diy_code is None else diy_code
-    if not isinstance(code, int) or isinstance(code, bool) or not 0 <= code <= _DIY_CODE_MAX:
-        raise EffectError("native DIY code is outside its range")
     scene = template is not None
-    kind = None if scene else intents.effect_kind(intents.NativeEffect(body, code, family))
+    kind = None if scene else intents.effect_kind(intents.NativeEffect(body, 0, family))
     route = model.effects.get(kind) if kind is not None else None
-    if route is not None and route.code is not None and diy_code not in (None, route.code):
-        raise EffectError(f"{model.sku} runs saved native effects only from code {route.code}")
+    code = 0 if scene else _diy_code(model, route, diy_code)
     speeds: tuple[int, ...] = ()
-    if not scene and content.get("speed_index") is not None:
+    speed = content.get("speed_index")
+    if speed is not None and (not isinstance(speed, int) or isinstance(speed, bool)):
+        raise EffectError("a native scene speed index must be an integer")
+    if not scene and speed is not None:
         raise EffectError("a native speed index needs a catalogue scene")
     if scene:
         if diy_code is not None:
@@ -363,7 +416,58 @@ def _native(
         if found is None or found.native_family != content["family"] or not model.scenes.accepts(found):
             raise EffectError("native scene identity is not in the catalogue")
         code = model.scenes.selector(found)
-        if content.get("speed_index") is not None:
+        if speed is not None:
             index = integer(content, "speed_index", 0, found.speed_options - 1)
             speeds = found.native_speeds[index]
     return intents.NativeEffect(body, code, family, scene, speeds)
+
+
+def _static_rgb(content: Mapping[str, Any], model: Model) -> intents.SegmentColour:
+    if Cap.SEGMENT_RGB not in model.caps:
+        raise EffectError(f"{model.sku} cannot render static RGB segments")
+    segments = content.get("segments")
+    if not isinstance(segments, Sequence) or len(segments) != model.commands.segments:
+        raise EffectError(f"static RGB needs {model.commands.segments} segments")
+    scale = integer(content, "rgb_scale", 0, 100)
+    groups: dict[Rgb, list[int]] = {}
+    for index, value in enumerate(segments, 1):
+        if value is not None:
+            channels = rgb(value, "static RGB segment")
+            scaled = (
+                (channels[0] * scale + 50) // 100,
+                (channels[1] * scale + 50) // 100,
+                (channels[2] * scale + 50) // 100,
+            )
+            groups.setdefault(scaled, []).append(index)
+    if not groups:
+        raise EffectError("static RGB needs at least one segment")
+    return intents.SegmentColour(tuple((tuple(indices), colour) for colour, indices in groups.items()))
+
+
+def _diy_code(
+    model: Model,
+    route: EffectRoute | None,
+    supplied: int | None,
+    *,
+    fallback: int | None = None,
+    caller_required: bool = True,
+) -> int:
+    if route is None:
+        raise EffectError(f"{model.sku} has no upload route for this effect")
+    if route.fixed_code is not None:
+        if supplied not in (None, 0, route.fixed_code):
+            raise EffectError(f"{model.sku} runs this effect only from code {route.fixed_code}")
+        return route.fixed_code
+    if route.destination_range is not None:
+        low, high = route.destination_range
+        if supplied is None:
+            raise EffectError(f"{model.sku} needs a DIY destination from {low} to {high}")
+        if not low <= supplied <= high:
+            raise EffectError(f"{model.sku} needs a DIY destination from {low} to {high}")
+        return supplied
+    code = supplied if supplied is not None else fallback if fallback is not None else route.default_code
+    if code is None:
+        code = supplied if supplied is not None and caller_required else fallback
+    if code is None or isinstance(code, bool) or not 0 <= code <= _DIY_CODE_MAX:
+        raise EffectError(f"DIY code must be an integer from 0 to {_DIY_CODE_MAX}")
+    return code

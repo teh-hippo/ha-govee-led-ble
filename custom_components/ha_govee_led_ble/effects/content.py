@@ -21,17 +21,19 @@ MAX_TIMESTAMP_LENGTH = 64
 MAX_SAFE_INTEGER = 9_007_199_254_740_991  # the largest integer the frontend's JSON numbers hold exactly
 MAX_EFFECT_DOCUMENT_BYTES = 65_536
 MAX_LIBRARY_ITEMS = 256
-MAX_EDITOR_DEVICES = 512
-MAX_DEPLOYMENT_RECORDS = 128
-MAX_SCENE_CATALOGUE_ENTRIES = 512
 SOURCE_KINDS = frozenset({"authored", "imported", "catalogue_template", "migrated"})
-# Stored kind names are compatibility identifiers: the "h617a_" prefix is historical, and the kinds are generic DIY.
-PAINTED_KIND = "h617a_painted"
-SINGLE_KIND = "h617a_single"
-MULTI_KIND = "h617a_multi"
-PALETTE_DIY_KIND = "palette_diy"
-VIDEO_KIND = "video_profile"
-GENERIC_DIY_KINDS = frozenset({PAINTED_KIND, SINGLE_KIND, MULTI_KIND})
+PAINTED_KIND = "painted"
+PALETTE_KIND = "palette"
+PALETTE_COMBINED_KIND = "palette_combined"
+LAYERED_KIND = "layered"
+STATIC_RGB_KIND = "static_rgb"
+NATIVE_DIY_KIND = "native_diy"
+NATIVE_PAINT_KIND = "native_paint"
+MUSIC_KIND = "music"
+VIDEO_KIND = "video"
+SCENE_BUILTIN_KIND = "scene_builtin"
+SCENE_PALETTE_KIND = "scene_palette"
+SCENE_LAYERED_KIND = "scene_layered"
 LEGACY_PAINTED_SEGMENTS = 15  # first-release painted documents always addressed fifteen segments
 RETIRED_KINDS = frozenset({"special_diy"})
 
@@ -166,7 +168,8 @@ class Item:
 def migrate_painted_v1(value: Mapping[str, Any]) -> dict[str, Any]:
     """First-release painted content (background plus groups) becomes one colour per segment."""
     raw = dict(value)
-    if raw.get("kind") != PAINTED_KIND or "segments" in raw:
+    kind = raw.get("kind")
+    if (kind != PAINTED_KIND and not (isinstance(kind, str) and kind.endswith("_painted"))) or "segments" in raw:
         return raw
     background = rgb(raw.get("background"), "legacy painted background")
     segments: list[list[int] | None] = [

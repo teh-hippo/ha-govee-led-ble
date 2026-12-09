@@ -4,198 +4,126 @@ import { PanelModalController } from "../../src/panel-modal-controller";
 import { PanelModel } from "../../src/panel-model";
 import { PanelPreviewController } from "../../src/panel-preview-controller";
 import type {
-  CustomEffectCatalogue,
   DeviceCapabilities,
   LibraryItem,
   ModelEffectCatalogue,
-  ModelSku,
   PaintedContent,
-  PaletteDiyEffectContent,
   VideoProfileContent,
 } from "../../src/types";
+import { blankLayer } from "../../src/advanced-effect-model";
 
-export function device(
-  id: string,
-  model: ModelSku,
-): DeviceCapabilities {
+export function testCatalogue(): ModelEffectCatalogue {
+  return {
+    custom_kinds: ["static_rgb", "painted", "palette", "palette_combined", "layered"],
+    destinations: {},
+    painted: {
+      count: 15,
+      addressing: "segments",
+      background: [0, 0, 0],
+      effects: [{ id: "cycle", label: "Cycle" }],
+      defaults: { effect: "cycle", speed: 50, brightness: 100 },
+      speed_min: 0, speed_max: 100, brightness_min: 0, brightness_max: 100,
+    },
+    palette: {
+      effects: [{
+        id: "fade",
+        label: "Fade",
+        family: 1,
+        variations: [{ id: "base", label: "Base", variant: 0 }],
+        supports_multi: true,
+        rate: "speed",
+        rate_min: 0,
+        rate_max: 100,
+        multi_rate_min: 0,
+        category: "single_layer",
+      }],
+      default_palette: [[255, 0, 0], [0, 255, 0], [0, 0, 255]],
+      palette_min: 1, palette_max: 8, multi_max: 4, speed_min: 0, speed_max: 100,
+    },
+    layered: { default_layer: blankLayer(), templates: [] },
+    music: {
+      modes: [{ id: "energetic", label: "Energetic" }, { id: "rhythm", label: "Rhythm" }],
+      settings: {
+        energetic: { available: true, style: false, calm_default: false, colour: true,
+          evidence: "fixture", palette_size: 0, parameters: {} },
+        rhythm: { available: true, style: true, calm_default: false, colour: true,
+          evidence: "fixture", palette_size: 0, parameters: {} },
+      },
+      sensitivity_min: 0,
+      sensitivity_max: 100,
+    },
+    video: {
+      modes: [{ id: "movie", label: "Movie" }, { id: "game", label: "Game" }],
+      settings: [
+        { id: "capture_region", label: "Capture region", kind: "scalar", fields: [
+          { key: "full_screen", label: "Capture area", section: "general", control: {
+            kind: "select", default: true,
+            options: [{ value: true, label: "Full screen" }, { value: false, label: "Part screen" }],
+          } },
+        ], blank_screen_policy: null },
+        { id: "saturation", label: "Saturation", kind: "scalar", fields: [
+          { key: "saturation", label: "Saturation", section: "image",
+            control: { kind: "number", default: 50, min: 0, max: 100 } },
+        ], blank_screen_policy: null },
+      ],
+    },
+  };
+}
+
+export function device(id: string, model = "TEST"): DeviceCapabilities {
   return {
     config_entry_id: id,
     light_entity_id: `light.${id}`,
-    can_read: true,
     can_control: true,
     model,
     support_quality: "supported",
+    confirmation_issue: null,
     display_name: id,
     segment_count: 15,
-    custom_effects: {
-      painted: "supported",
-      single: "unsupported",
-      multi: "unsupported",
-      palette_diy: "unsupported",
-      advanced: "unsupported",
-      workshop: "unsupported",
-    },
-    profiles: {
-      music: "unsupported",
-      video: "unsupported",
-    },
-    readback: "supported",
-    preview_health: {
-      config_entry_id: id,
-      revision: 0,
-      phase: "healthy",
-      incident_id: null,
-      error_code: null,
-      error_message: null,
-      write_disposition: "not_started",
-      checked_at: "2026-08-24T00:00:00Z",
-    },
-    effect_categories: [
-      "scenes",
-      "video",
-      "effects",
-      "multi_layered",
-      "reactive",
-      "advanced",
-    ],
+    show_experimental_feedback: false,
+    hw_version: null,
+    fw_version: null,
+    wifi_fw_version: null,
+    wifi_hw_version: null,
+    live_restore: true,
+    effect_categories: ["scenes", "video", "effects", "multi_layered", "reactive", "advanced"],
+    effect_compatibilities: {},
     active_state: null,
+    retained_music_edit: null,
+    catalogue: structuredClone(testCatalogue()),
   };
 }
 
 export function painted(): PaintedContent {
   return {
-    kind: "h617a_painted",
+    kind: "painted",
     effect: "cycle",
     speed: 50,
     brightness: 100,
-    segments: [
-      [1, 2, 3],
-      ...Array.from({ length: 14 }, () => null),
-    ],
+    segments: [[1, 2, 3], ...Array.from({ length: 14 }, () => null)],
   };
 }
 
-export function videoProfile(
-  model: ModelSku,
-  mode: string,
-): VideoProfileContent {
+export function videoProfile(_model: string, mode: string): VideoProfileContent {
   return {
-    kind: "video_profile",
-    model,
+    kind: "video",
     mode,
     full_screen: true,
     saturation: 50,
     sound_effects: false,
     sound_effects_softness: 50,
     white_balance_position: 17,
-    relative_brightness: {
-      left: 100,
-      top: 100,
-      right: 100,
-      bottom: 100,
-    },
+    relative_brightness: { left: 100, top: 100, right: 100, bottom: 100 },
     blank_screen: false,
   };
 }
 
-export function h6199Catalogue(): ModelEffectCatalogue {
-  return {
-    sku: "H6199",
-    diy_destination_policy: "explicit_destination",
-    diy_destination_route: "H6199:H6199:default:ack",
-    diy_destination_min: 1,
-    diy_destination_max: 240,
-    painted_effects: [],
-    effects: [
-      {
-        id: "fade",
-        label: "Fade",
-        family: 1,
-        variations: [{ id: "base", label: "Base", variant: 0 }],
-        supports_multi: false,
-        rate: "speed",
-        rate_min: 0,
-        rate_max: 100,
-        category: "single_layer",
-      },
-    ],
-    music_settings: {
-      energetic: {available: true, style: false, calm_default: false, colour: true, evidence: "fixture", palette_size: 0, parameters: {}},
-      rhythm: {available: true, style: true, calm_default: false, colour: true, evidence: "fixture", palette_size: 0, parameters: {}},
-    },
-    music_modes: [
-      { id: "energetic", label: "Energetic" },
-      { id: "rhythm", label: "Rhythm" },
-    ],
-    video_modes: [
-      { id: "movie", label: "Movie" },
-      { id: "game", label: "Game" },
-    ],
-    video_settings: [
-      "capture_region",
-      "saturation",
-      "sound_effects",
-      "white_balance",
-      "relative_brightness",
-      "blank_screen",
-    ],
-    templates: [
-      {
-        id: "template:video:movie",
-        label: "Movie",
-        category: "video",
-        content: videoProfile("H6199", "movie"),
-      },
-      {
-        id: "template:video:game",
-        label: "Game",
-        category: "video",
-        content: videoProfile("H6199", "game"),
-      },
-    ],
-    workshop_templates: [],
-    workflows: [],
-    supports: {
-      multi: "unsupported",
-      advanced: "supported",
-      workshop: "unsupported",
-    },
-    limits: {
-      palette_min: 1,
-      speed_min: 0,
-      speed_max: 100,
-      brightness_min: 0,
-      brightness_max: 100,
-      palette_max: 8,
-      multi_max: 5,
-      music_sensitivity_min: 0,
-      music_sensitivity_max: 100,
-    },
-    apply: {
-      painted: "unsupported",
-      single: "unsupported",
-      multi: "unsupported",
-      palette_diy: "supported",
-      workshop: "unsupported",
-    },
-  };
+export function installTestCatalogue(model: PanelModel): void {
+  model.devices = model.devices.length ? model.devices : [device("entry-a")];
+  for (const selected of model.devices) selected.catalogue = structuredClone(testCatalogue());
 }
 
-export function installH6199Catalogue(model: PanelModel): void {
-  const catalogue = h6199Catalogue();
-  model.customCatalogue = {
-    ...catalogue,
-    schema_version: 12,
-    sku: "H617A",
-    models: {
-      H617A: { ...catalogue, sku: "H617A" },
-      H617E: { ...catalogue, sku: "H617E" },
-      H6199: catalogue,
-    },
-  } as CustomEffectCatalogue;
-}
-
-export function item(content: PaintedContent): LibraryItem {
+export function item(content: LibraryItem["content"]): LibraryItem {
   return {
     schema_version: 1,
     id: "item-1",
@@ -217,73 +145,18 @@ export function panelModal(model: PanelModel): PanelModalController {
   });
 }
 
-export function flowWorkspaceDevice(id: string): DeviceCapabilities {
-  const selected = device(id, "H6199");
-  selected.compatibility_revision = "1:1";
-  selected.diy_destination_authority = "physical:1:1";
-  selected.custom_effects.palette_diy = "supported";
-  const content: PaletteDiyEffectContent = {
-    kind: "palette_diy",
-    model: "H6199",
-    family: 1,
-    variant: 0,
-    speed: 73,
-    palette: [[12, 34, 56]],
-  };
-  selected.active_state = {
-    config_entry_id: selected.config_entry_id,
-    mode: "custom",
-    observed_at: "2026-08-25T00:00:00Z",
-    confidence: "write_completed",
-    diy_code: 73,
-    effect: null,
-    native_mode: null,
-    matched_operation_id: "operation-flow",
-    active_effect: {
-      source_kind: "snapshot",
-      selector_label: "Flow",
-      content_hash: "a".repeat(64),
-      origin: {
-        kind: "catalogue_template",
-        source_id: "template:single:1:0",
-      },
-      observable_signature: "custom:73",
-      confidence: "write_completed",
-      item_id: null,
-      item_version: null,
-    },
-  };
-  selected.active_workspace = {
-    config_entry_id: selected.config_entry_id,
-    model: selected.model,
-    selector_label: "Flow",
-    content,
-    content_hash: "a".repeat(64),
-    origin: {
-      kind: "catalogue_template",
-      source_id: "template:single:1:0",
-    },
-    observable_signature: "custom:73",
-    updated_at: "2026-08-25T00:00:00Z",
-    generation: 1,
-    confidence: "write_completed",
-  };
-  return selected;
-}
-
 export function installFlowCatalogue(model: PanelModel): void {
-  installH6199Catalogue(model);
-  model.customCatalogue!.models.H6199.effects[0] = {
-    ...model.customCatalogue!.models.H6199.effects[0],
-    id: "flow",
-    label: "Flow",
-  };
+  installTestCatalogue(model);
+  if (model.modelCatalogue) {
+    model.modelCatalogue.destinations.palette = { min: 1, max: 240 };
+    model.modelCatalogue.destinations.palette_combined = { min: 1, max: 240 };
+  }
+  if (model.modelCatalogue?.palette?.effects[0]) {
+    model.modelCatalogue.palette.effects[0] = { ...model.modelCatalogue.palette.effects[0], id: "flow", label: "Flow" };
+  }
 }
 
-export function panelControllerHarness(
-  model: PanelModel,
-  saveSceneWork?: () => Promise<boolean>,
-) {
+export function panelControllerHarness(model: PanelModel, saveSceneWork?: () => Promise<boolean>) {
   const preview = new PanelPreviewController(model);
   const modal = panelModal(model);
   let controller!: PanelController;
@@ -293,17 +166,11 @@ export function panelControllerHarness(
     editorTransitionStarted: () => controller.cancelPendingAutoSave(),
     contentCommitted: () => undefined,
   });
-  controller = new PanelController(
-    model,
-    editorController,
-    preview,
-    modal,
-    {
-      connected: () => true,
-      pathname: () => "/ha-govee-led-ble",
-      replacePath: () => undefined,
-      saveSceneWork,
-    },
-  );
+  controller = new PanelController(model, editorController, preview, modal, {
+    connected: () => true,
+    pathname: () => "/ha-govee-led-ble",
+    replacePath: () => undefined,
+    saveSceneWork,
+  });
   return { controller, editorController, preview, modal };
 }

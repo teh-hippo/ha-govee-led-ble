@@ -4,13 +4,16 @@ import asyncio
 from typing import Any
 
 import probatio as vol
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import service
 
 from .const import DOMAIN
 from .protocol.converters import PERCENT_MAX
+from .studio import get_studio
 
 
 def _whole(low: int, high: int | None) -> Any:
@@ -83,8 +86,27 @@ def _device_service(func: str) -> Any:
         owners = list({id(owner): owner for e in entities if (owner := getattr(e, "device_light", e))}.values())
 
         async def run(owner: Any) -> Any:
+            if func == "async_apply_custom_effect" and call.context.user_id is not None:
+                user = await owner.hass.auth.async_get_user(call.context.user_id)
+                if (
+                    user is not None
+                    and not user.is_admin
+                    and not user.permissions.check_entity(owner.entity_id, POLICY_CONTROL)
+                ):
+                    raise Unauthorized(
+                        context=call.context,
+                        user_id=call.context.user_id,
+                        entity_id=owner.entity_id,
+                        permission=POLICY_CONTROL,
+                    )
             owner.async_set_context(call.context)
-            return await owner.async_request_call(getattr(owner, func)(**call.data))
+            result = await owner.async_request_call(getattr(owner, func)(**call.data))
+            if func in {"async_set_segment_color", "async_paint_segments"}:
+                studio = get_studio(owner.hass)
+                entry = owner.coordinator.config_entry
+                if studio is not None and entry is not None:
+                    await studio.forget_applied(entry.entry_id)
+            return result
 
         results = await asyncio.gather(*(run(owner) for owner in owners))
         if not call.return_response:

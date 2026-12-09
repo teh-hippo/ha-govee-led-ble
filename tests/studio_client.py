@@ -3,9 +3,7 @@
 from typing import Any
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
-from tests.fake_lamp import DEFAULT_SKU
 
-ENTITY = f"light.govee_{DEFAULT_SKU.lower()}"
 SESSION = "00000000-0000-4000-8000-00000000000a"
 
 
@@ -19,7 +17,7 @@ async def live(
 ) -> Any:
     return await ws(
         client,
-        "preview/apply_snapshot",
+        "preview/apply",
         session_id=session,
         sequence=sequence,
         config_entry_id=entry.entry_id,
@@ -43,7 +41,7 @@ async def saved(client: Any, name: str, content: dict[str, Any]) -> dict[str, An
     return item
 
 
-async def apply_custom_effect(hass: Any, entity: str = ENTITY, **data: Any) -> dict[str, Any]:
+async def apply_custom_effect(hass: Any, entity: str, **data: Any) -> dict[str, Any]:
     response = await hass.services.async_call(
         DOMAIN, "apply_custom_effect", {"entity_id": entity, **data}, blocking=True, return_response=True
     )

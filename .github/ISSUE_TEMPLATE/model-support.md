@@ -11,21 +11,21 @@ Include the exact SKU in the title and details, and keep Bluetooth addresses, se
 
 ## Device details
 
-Use the device label and Govee app settings for these details.
+Use the device label and vendor app settings for these details.
 Enter `unknown` for unavailable values and identify each version number's source.
 
 - SKU printed on the device:
 - Product name and public product/manual link:
 - Firmware version:
 - Hardware version:
-- Version source (Govee app, integration diagnostics or unknown):
-- Does the Govee app offer an update?
+- Version source (vendor app, integration diagnostics or unknown):
+- Does the vendor app offer an update?
 - Integration and Home Assistant versions, if installed:
 - Bluetooth connection (local adapter or ESPHome proxy):
 
 ## Behaviour
 
-- Controls available in the Govee app:
+- Controls available in the vendor app:
 - Controls that already work or fail in this integration, if tested:
 
 ## Additional evidence, if available

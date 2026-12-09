@@ -5,33 +5,30 @@ import { PanelEditorController } from "../../src/panel-editor-controller";
 import { PanelModel } from "../../src/panel-model";
 import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { activeStudioContext, editorDevicePath, synchroniseDeviceSelect } from "../../src/studio-navigation";
-import { blankCustomEffect, blankPainted } from "../../src/effect-editor-model";
+import { blankPainted } from "../../src/effect-editor-model";
 import { blankAdvancedContent } from "../../src/advanced-effect-model";
-import { cloneBuiltInDefaultBaselines } from "../../src/built-in-default-state";
-import type { CatalogueTemplateDefaultDetail, DeviceCapabilities, LibraryItem, ModelSku, PaintedContent, PaletteDiyEffectContent } from "../../src/types";
-import { device, painted, videoProfile, installH6199Catalogue, item, panelModal, flowWorkspaceDevice, installFlowCatalogue, panelControllerHarness } from "./panel-test-support";
+import type { CatalogueTemplateDefaultDetail, DeviceCapabilities, LibraryItem, ModelSku, PaletteContent } from "../../src/types";
+import { device, painted, videoProfile, installTestCatalogue, item, panelModal, installFlowCatalogue, panelControllerHarness } from "./panel-test-support";
 
 function templateDefaultDetail(
   templateId: string,
-  model: ModelSku = "H6199",
+  model: ModelSku = "TEST-DEST",
 ): CatalogueTemplateDefaultDetail {
   const content =
     templateId.startsWith("template:video:")
       ? videoProfile(model, templateId.endsWith(":game") ? "game" : "movie")
       : templateId.startsWith("template:music:")
         ? {
-            kind: "music_profile" as const,
-            model,
+            kind: "music" as const,
             mode: templateId.slice("template:music:".length),
-            sensitivity: model === "H6199" ? 100 : 99,
+            sensitivity: model === "TEST-DEST" ? 100 : 99,
             colour: null,
             calm: null,
             parameters: {},
           }
-        : model === "H6199"
+        : model === "TEST-DEST"
           ? {
-              kind: "palette_diy" as const,
-              model,
+              kind: "palette" as const,
               family: 1,
               variant: 0,
               speed: 50,
@@ -46,7 +43,7 @@ function templateDefaultDetail(
   };
 }
 
-function workspaceModel(selected: DeviceCapabilities): PanelModel {
+function flowCatalogueModel(selected: DeviceCapabilities): PanelModel {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.devices = [selected];
@@ -71,12 +68,12 @@ test("draft eligibility coalesces changes and never publishes an old recipient's
   model.isAdmin = true;
   model.liveApplyEnabled = false;
   model.devices = ["entry-a", "entry-b"].map(id => ({
-    ...device(id, "H6199"), effect_compatibilities: {}, compatibility_revision: "1:1",
+    ...device(id, "TEST-DEST"), effect_compatibilities: {},
   }));
   model.selectedDeviceId = "entry-a";
-  installH6199Catalogue(model);
+  installTestCatalogue(model);
   const {controller, editorController} = panelControllerHarness(model);
-  editorController.newEffect("palette_diy");
+  editorController.newEffect("palette");
   let finishFirst!: (value: unknown) => void;
   let finishSecond!: (value: unknown) => void;
   let enteredSecond!: () => void;
@@ -88,7 +85,7 @@ test("draft eligibility coalesces changes and never publishes an old recipient's
     .mockImplementationOnce(() => {enteredSecond(); return second;});
   controller.api = {contentCompatibility: resolveContent} as unknown as EffectStudioApi;
   controller.refreshContentCompatibility();
-  model.content = {...model.content, speed: 21} as PaletteDiyEffectContent;
+  model.content = {...model.content, speed: 21} as PaletteContent;
   controller.refreshContentCompatibility();
   model.selectedDeviceId = "entry-b";
   controller.refreshContentCompatibility();
@@ -105,7 +102,7 @@ test("draft eligibility coalesces changes and never publishes an old recipient's
 
 test.each(["cancel", "subscribe", "remember"])("a superseded device transition stops after %s", async (pause) => {
   const model = new PanelModel(() => undefined);
-  model.devices = ["entry-a", "entry-b", "entry-c"].map(id => device(id, "H6199"));
+  model.devices = ["entry-a", "entry-b", "entry-c"].map(id => device(id, "TEST-DEST"));
   model.selectedDeviceId = "entry-a";
   model.liveApplyEnabled = false;
   const preview = new PanelPreviewController(model);
@@ -201,22 +198,19 @@ test("opening the layered editor transfers scene-work ownership", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.sceneWorkDirty = true;
-  const selected = device("entry-a", "H617A");
-  selected.custom_effects.advanced = "supported";
+  const selected = device("entry-a", "TEST-PAINT");
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
   const { controller } = panelControllerHarness(model);
   const scene = {
     kind: "scene_layered" as const,
     template: {
-      sku: "H617A" as const,
       scene_id: 1,
       effect_id: 2,
-      catalogue_schema_version: 1,
     },
-    effect: { layers: blankAdvancedContent().layers },
+    layers: blankAdvancedContent().layers ,
     speed_index: null,
-    raw_param: "",
+    padding_len: 0,
   };
 
   await controller.openSceneEditor({
@@ -234,25 +228,24 @@ test("opening the layered editor transfers scene-work ownership", async () => {
 test("category transitions stay blank without a matching active item", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
-  const selected = device("entry-a", "H6199");
-  selected.custom_effects = {
-    painted: "unsupported",
-    single: "unsupported",
-    multi: "unsupported",
-    palette_diy: "supported",
-    advanced: "supported",
-    workshop: "unsupported",
-  };
-  selected.profiles = { music: "supported", video: "supported" };
+  const selected = device("entry-a", "TEST-DEST");
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
   model.section = "video";
-  installH6199Catalogue(model);
+  installTestCatalogue(model);
+  selected.catalogue.custom_kinds = ["palette", "layered"];
   const { controller, editorController, preview } = panelControllerHarness(model);
   const templatePreview = vi.spyOn(preview, "scheduleTemplateSelection");
 
   const videoEpoch = editorController.beginSelectionTransition();
-  editorController.openVideoTemplate("movie", "Movie", false, videoEpoch);
+  editorController.openEditableTemplate(
+    "Movie",
+    videoProfile(selected.model, "movie"),
+    "template:video:movie",
+    { section: "video" },
+    false,
+    videoEpoch,
+  );
   expect(model.editorOwnedByActiveView).toBe(true);
   expect(templatePreview).not.toHaveBeenCalled();
 
@@ -264,7 +257,7 @@ test("category transitions stay blank without a matching active item", async () 
   await controller.selectSection("custom", "music");
   expect(model.editorSource.kind).toBe("none");
   expect(model.name).toBe("");
-  expect(model.content.kind).not.toBe("palette_diy");
+  expect(model.content.kind).not.toBe("palette");
 
   editorController.openMusicTemplate("energetic", "Energetic");
   expect(model.editorAction("cancel")?.visible).toBe(false);
@@ -281,86 +274,13 @@ test("category transitions stay blank without a matching active item", async () 
   expect(model.name).toBe("");
 });
 
-test("automatic restoration selects only a matching fresh native category", async () => {
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  const selected = device("entry-a", "H6199");
-  selected.profiles = { music: "supported", video: "supported" };
-  model.devices = [selected];
-  model.selectedDeviceId = selected.config_entry_id;
-  model.userState = {
-    owner_id: "user-a",
-    recent_colours: [],
-    selected_config_entry_id: selected.config_entry_id,
-    navigation: { section: "scenes" },
-  };
-  installH6199Catalogue(model);
-  const { controller, preview } = panelControllerHarness(model);
-  const templatePreview = vi.spyOn(preview, "scheduleTemplateSelection");
-  let refreshed = structuredClone(selected);
-  refreshed.active_state = {
-    config_entry_id: selected.config_entry_id,
-    mode: "scene",
-    observed_at: "2026-08-23T00:00:00Z",
-    confidence: "unknown",
-    diy_code: null,
-    effect: "candlelight",
-    native_mode: "candlelight",
-    matched_operation_id: null,
-    active_effect: null,
-  };
-  selected.active_state = structuredClone(refreshed.active_state);
-  const applySavedEffect = vi.fn();
-  controller.api = {
-    device: vi.fn().mockImplementation(async () => structuredClone(selected)),
-    updateUserState: vi.fn().mockResolvedValue(model.userState),
-    applySavedEffect,
-    templateDefault: vi
-      .fn()
-      .mockImplementation(async (_deviceId: string, templateId: string) =>
-        templateDefaultDetail(templateId, "H6199")),
-  } as unknown as EffectStudioApi;
-
-  await controller.openInitialContext();
-  expect(model.sceneInitialSelection).toEqual({
-    kind: "native",
-    effect: "candlelight",
-  });
-
-  await controller.selectSection("video");
-  expect(model.editorSource.kind).toBe("none");
-  expect(model.name).toBe("");
-
-  refreshed.active_state = {
-    ...refreshed.active_state!,
-    mode: "video",
-    effect: null,
-    native_mode: "movie",
-  };
-  selected.active_state = structuredClone(refreshed.active_state);
-  await controller.selectSection("video");
-  expect(model.templateSelection).toBe("template:video:movie");
-
-  refreshed.active_state = {
-    ...refreshed.active_state!,
-    mode: "music",
-    native_mode: "energetic",
-  };
-  selected.active_state = structuredClone(refreshed.active_state);
-  await controller.selectSection("custom", "music");
-  expect(model.templateSelection).toBe("template:music:energetic");
-  expect(templatePreview).not.toHaveBeenCalled();
-  expect(applySavedEffect).not.toHaveBeenCalled();
-});
-
 test("navigation does not request device refreshes", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
-  const selected = device("entry-a", "H6199");
-  selected.profiles = { music: "supported", video: "supported" };
+  const selected = device("entry-a", "TEST-DEST");
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
-  installH6199Catalogue(model);
+  installTestCatalogue(model);
   const { controller } = panelControllerHarness(model);
   const deviceRefresh = vi.fn();
   controller.api = {
@@ -380,11 +300,11 @@ test("navigation does not request device refreshes", async () => {
 test("late device restoration cannot clear newer editor work", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
-  const first = device("entry-a", "H617A");
-  const second = device("entry-b", "H617A");
+  const first = device("entry-a", "TEST-PAINT");
+  const second = device("entry-b", "TEST-PAINT");
   model.devices = [first, second];
   model.selectedDeviceId = first.config_entry_id;
-  installH6199Catalogue(model);
+  installTestCatalogue(model);
   const { controller, editorController } = panelControllerHarness(model);
   let finishRemembering!: () => void;
   const remembering = new Promise<void>((resolve) => {
@@ -408,29 +328,25 @@ test("late device restoration cannot clear newer editor work", async () => {
   expect(model.section).toBe("custom");
   expect(model.customEffectCategory).toBe("advanced");
   expect(model.editorSource.kind).toBe("new");
-  expect(model.content.kind).toBe("advanced");
+  expect(model.content.kind).toBe("layered");
 });
 
 test("Flow selection and edits survive Effects to Scenes to Effects navigation", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
-  const selected = device("entry-a", "H617A");
+  model.liveApplyEnabled = true;
+  const selected = device("entry-a", "TEST-PAINT");
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
-  installH6199Catalogue(model);
+  installTestCatalogue(model);
   const { controller, editorController } = panelControllerHarness(model);
-  editorController.openEditableTemplate(
+  editorController.openEditableDraft(
     "Flow",
     painted(),
     "template:single:1:0",
     { section: "custom", category: "single-layer" },
   );
   editorController.updatePaintedContent({ speed: 73 }, "committed");
-  model.builtInBaselines = cloneBuiltInDefaultBaselines(
-    painted(),
-    model.content as PaintedContent,
-    true,
-  );
 
   await controller.selectSection("scenes");
 
@@ -441,110 +357,18 @@ test("Flow selection and edits survive Effects to Scenes to Effects navigation",
   await controller.selectSection("custom", "single-layer");
 
   expect(model.section).toBe("custom");
-  expect(model.templateSelection).toBe("template:single:1:0");
-  expect(model.catalogueSourceLabel).toBe("Flow");
-  expect(model.content).toMatchObject({ kind: "h617a_painted", speed: 73 });
+  expect(model.templateSelection).toBeUndefined();
+  expect(model.catalogueSourceLabel).toBeUndefined();
+  expect(model.editorSource.kind).toBe("new");
+  expect(model.content).toMatchObject({ kind: "painted", speed: 73 });
   expect(model.editorOwnedByActiveView).toBe(true);
 });
 
-test("edited Flow workspace restores on initial load with catalogue Reset defaults", async () => {
-  const model = workspaceModel(flowWorkspaceDevice("entry-a"));
-  const { controller, editorController, preview } =
-    panelControllerHarness(model);
-  const templatePreview = vi.spyOn(preview, "scheduleTemplateSelection");
-  const editedPreview = vi.spyOn(preview, "scheduleEdited");
-
-  await controller.openInitialContext();
-
-  expect(model.section).toBe("custom");
-  expect(model.customEffectCategory).toBe("single-layer");
-  expect(model.templateSelection).toBe("template:single:1:0");
-  expect(model.catalogueSourceLabel).toBe("Flow");
-  expect(model.content).toMatchObject({
-    kind: "palette_diy",
-    family: 1,
-    variant: 0,
-    speed: 73,
-    palette: [[12, 34, 56]],
-  });
-  expect(model.resetBaseline).toMatchObject({
-    kind: "palette_diy",
-    family: 1,
-    variant: 0,
-    speed: 50,
-  });
-  expect(templatePreview).not.toHaveBeenCalled();
-  expect(editedPreview).not.toHaveBeenCalled();
-
-  editorController.resetContent();
-  expect(model.content).toMatchObject({
-    kind: "palette_diy",
-    family: 1,
-    variant: 0,
-    speed: 50,
-  });
-});
-
-test("Effects to Scenes to Effects reopens the active Flow workspace", async () => {
-  const model = workspaceModel(flowWorkspaceDevice("entry-a"));
-  const { controller } = panelControllerHarness(model);
-  await controller.openInitialContext();
-
-  await controller.selectSection("scenes");
-  if (model.content.kind !== "palette_diy") {
-    throw new Error("Flow workspace content changed kind");
-  }
-  model.content = {
-    ...model.content,
-    speed: 99,
-  };
-  await controller.selectSection("custom", "single-layer");
-
-  expect(model.pendingTransitionDialog?.primaryLabel).toBe("Save");
-  expect(model.section).toBe("scenes");
-  await controller.declinePendingTransition();
-  expect(model.section).toBe("custom");
-  expect(model.templateSelection).toBe("template:single:1:0");
-  expect(model.content).toMatchObject({
-    kind: "palette_diy",
-    speed: 73,
-    palette: [[12, 34, 56]],
-  });
-});
-
-test("device switching opens the target device Flow workspace", async () => {
-  const first = device("entry-a", "H6199");
-  const second = flowWorkspaceDevice("entry-b");
-  const model = workspaceModel(first);
-  model.devices = [first, second];
-  const { controller, preview } = panelControllerHarness(model);
-  const templatePreview = vi.spyOn(preview, "scheduleTemplateSelection");
-  controller.api = {
-    subscribeDevice: vi.fn().mockResolvedValue(() => undefined),
-    updateUserState: vi.fn().mockResolvedValue(model.userState),
-    templateDefault: vi
-      .fn()
-      .mockImplementation(async (_deviceId: string, templateId: string) =>
-        templateDefaultDetail(templateId, "H6199")),
-  } as unknown as EffectStudioApi;
-
-  await controller.deviceChanged(second.config_entry_id);
-
-  expect(model.selectedDeviceId).toBe(second.config_entry_id);
-  expect(model.section).toBe("custom");
-  expect(model.templateSelection).toBe("template:single:1:0");
-  expect(model.content).toMatchObject({
-    kind: "palette_diy",
-    speed: 73,
-  });
-  expect(templatePreview).not.toHaveBeenCalled();
-});
-
 test("a stale device switch cannot restore another device's Live status", async () => {
-  const first = device("entry-a", "H6199");
-  const second = device("entry-b", "H6199");
-  const third = device("entry-c", "H6199");
-  const model = workspaceModel(first);
+  const first = device("entry-a", "TEST-DEST");
+  const second = device("entry-b", "TEST-DEST");
+  const third = device("entry-c", "TEST-DEST");
+  const model = flowCatalogueModel(first);
   model.devices = [first, second, third];
   const { controller, preview } = panelControllerHarness(model);
   let releaseFirst!: () => void;
@@ -560,7 +384,6 @@ test("a stale device switch cannot restore another device's Live status", async 
   controller.api = {
     subscribeDevice: vi.fn().mockResolvedValue(() => undefined),
     updateUserState: vi.fn().mockResolvedValue(model.userState),
-    templateDefault: vi.fn().mockResolvedValue(templateDefaultDetail("template:single:1:0")),
   } as unknown as EffectStudioApi;
 
   const changingToSecond = controller.deviceChanged(second.config_entry_id);
@@ -572,192 +395,6 @@ test("a stale device switch cannot restore another device's Live status", async 
   expect(model.selectedDeviceId).toBe(third.config_entry_id);
   expect(deviceSelected).not.toHaveBeenCalledWith(second.config_entry_id);
   expect(deviceSelected).toHaveBeenLastCalledWith(third.config_entry_id);
-});
-
-test("page-style controller reinitialisation recovers the same Flow workspace", async () => {
-  const payload = flowWorkspaceDevice("entry-a");
-  const firstModel = workspaceModel(structuredClone(payload));
-  const first = panelControllerHarness(firstModel);
-  await first.controller.openInitialContext();
-
-  const reloadedModel = workspaceModel(structuredClone(payload));
-  const reloaded = panelControllerHarness(reloadedModel);
-  const templatePreview = vi.spyOn(
-    reloaded.preview,
-    "scheduleTemplateSelection",
-  );
-  await reloaded.controller.openInitialContext();
-
-  expect(reloadedModel.templateSelection).toBe("template:single:1:0");
-  expect(reloadedModel.content).toEqual(firstModel.content);
-  expect(reloadedModel.resetBaseline).toEqual(firstModel.resetBaseline);
-  expect(templatePreview).not.toHaveBeenCalled();
-});
-
-test("workspace recovery infers only unambiguous structural identity", async () => {
-  const inferredDevice = flowWorkspaceDevice("entry-a");
-  if (!inferredDevice.active_workspace) {
-    throw new Error("Flow device is missing its active workspace");
-  }
-  inferredDevice.active_workspace.origin = {
-    kind: "authored",
-    source_id: null,
-  };
-  const inferredModel = workspaceModel(inferredDevice);
-  const inferred = panelControllerHarness(inferredModel);
-  await inferred.controller.openInitialContext();
-  expect(inferredModel.templateSelection).toBe("template:single:1:0");
-
-  const ambiguousDevice = flowWorkspaceDevice("entry-ambiguous");
-  ambiguousDevice.active_workspace!.origin = {
-    kind: "authored",
-    source_id: null,
-  };
-  ambiguousDevice.active_workspace!.selector_label = "Unsaved effect";
-  const ambiguousModel = workspaceModel(ambiguousDevice);
-  ambiguousModel.customCatalogue!.models.H6199.effects.push({
-    ...ambiguousModel.customCatalogue!.models.H6199.effects[0],
-    id: "duplicate-flow",
-    label: "Duplicate Flow",
-  });
-  const ambiguous = panelControllerHarness(ambiguousModel);
-  await ambiguous.controller.openInitialContext();
-  expect(ambiguousModel.editorSource.kind).toBe("new");
-  expect(ambiguousModel.templateSelection).toBeUndefined();
-  expect(ambiguousModel.currentItem).toBeUndefined();
-  expect(ambiguousModel.name).toBe("Unsaved effect");
-
-  const invalidDevice = flowWorkspaceDevice("entry-b");
-  if (!invalidDevice.active_workspace) {
-    throw new Error("Flow device is missing its active workspace");
-  }
-  invalidDevice.active_workspace.origin.source_id =
-    "template:single:999:0";
-  const invalidModel = workspaceModel(invalidDevice);
-  const invalid = panelControllerHarness(invalidModel);
-  await invalid.controller.openInitialContext();
-
-  expect(invalidModel.editorSource.kind).toBe("none");
-  expect(invalidModel.name).toBe("");
-});
-
-test("painted workspace restoration keeps variation content under the fixed Paint identity", async () => {
-  const selected = device("entry-painted", "H617A");
-  const workspaceContent: PaintedContent = {
-    ...painted(),
-    effect: "clockwise",
-    speed: 64,
-    brightness: 83,
-  };
-  selected.active_workspace = {
-    config_entry_id: selected.config_entry_id,
-    model: selected.model,
-    selector_label: "Clockwise",
-    content: workspaceContent,
-    content_hash: "painted-workspace",
-    origin: { kind: "authored", source_id: null },
-    observable_signature: "custom:1",
-    updated_at: "2026-08-26T00:00:00Z",
-    generation: 1,
-    confidence: "write_completed",
-  };
-  const model = workspaceModel(selected);
-  model.customCatalogue!.models.H617A.painted_effects = [
-    { id: "cycle", label: "Cycle" },
-    { id: "clockwise", label: "Clockwise" },
-    { id: "twinkle", label: "Twinkle" },
-  ];
-  model.customCatalogue!.models.H617A.apply.painted = "supported";
-  const { controller } = panelControllerHarness(model);
-
-  await controller.openInitialContext();
-
-  expect(model.templateSelection).toBe("template:paint");
-  expect(model.editorSource).toMatchObject({
-    kind: "catalogue",
-    selectionIdentity: "template:paint",
-    label: "Paint",
-  });
-  expect(model.catalogueSourceLabel).toBe("Paint");
-  expect(model.name).toBe("Paint");
-  expect(model.content).toEqual(workspaceContent);
-  expect(model.resetBaseline).toEqual(blankCustomEffect("h617a_painted", model.modelCatalogue!, selected.segment_count));
-});
-
-test("active workspace does not open a category disabled by options", async () => {
-  const selected = flowWorkspaceDevice("entry-a");
-  selected.effect_categories = ["scenes"];
-  const model = workspaceModel(selected);
-  const { controller } = panelControllerHarness(model);
-
-  await controller.openInitialContext();
-
-  expect(model.section).toBe("scenes");
-  expect(model.customEffectsAvailable).toBe(false);
-  expect(model.editorSource.kind).toBe("none");
-  expect(model.name).toBe("");
-});
-
-test("initial load and device switching navigate to each active context", async () => {
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  const first = device("entry-a", "H6199");
-  first.profiles.video = "supported";
-  first.active_state = {
-    config_entry_id: first.config_entry_id,
-    mode: "video",
-    observed_at: "2026-08-25T00:00:00Z",
-    confidence: "unknown",
-    diy_code: null,
-    effect: null,
-    native_mode: "movie",
-    matched_operation_id: null,
-    active_effect: null,
-  };
-  const second = device("entry-b", "H6199");
-  second.active_state = {
-    config_entry_id: second.config_entry_id,
-    mode: "scene",
-    observed_at: "2026-08-25T00:00:01Z",
-    confidence: "unknown",
-    diy_code: null,
-    effect: "Candlelight",
-    native_mode: "Candlelight",
-    matched_operation_id: null,
-    active_effect: null,
-  };
-  model.devices = [first, second];
-  model.selectedDeviceId = first.config_entry_id;
-  model.userState = {
-    owner_id: "user-a",
-    recent_colours: [],
-    selected_config_entry_id: first.config_entry_id,
-    navigation: { section: "scenes" },
-  };
-  installH6199Catalogue(model);
-  const { controller } = panelControllerHarness(model);
-  controller.api = {
-    subscribeDevice: vi.fn().mockResolvedValue(() => undefined),
-    updateUserState: vi.fn().mockResolvedValue(model.userState),
-    templateDefault: vi
-      .fn()
-      .mockImplementation(async (_deviceId: string, templateId: string) =>
-        templateDefaultDetail(templateId, "H6199")),
-  } as unknown as EffectStudioApi;
-
-  await controller.openInitialContext();
-
-  expect(model.section).toBe("video");
-  expect(model.templateSelection).toBe("template:video:movie");
-
-  await controller.deviceChanged(second.config_entry_id);
-
-  expect(model.section).toBe("scenes");
-  expect(model.sceneInitialSelection).toEqual({
-    kind: "native",
-    effect: "Candlelight",
-  });
-  expect(model.editorSource.kind).toBe("none");
 });
 
 test("a library subscription reload cannot clobber a mid-flight local edit", async () => {
@@ -799,7 +436,7 @@ test("a library subscription reload cannot clobber a mid-flight local edit", asy
   await reload;
 
   expect(model.currentItem?.version).toBe(source.version);
-  expect(model.content).toMatchObject({ kind: "h617a_painted", speed: 73 });
+  expect(model.content).toMatchObject({ kind: "painted", speed: 73 });
   expect(model.modalState).toMatchObject({
     kind: "error",
     message: "This effect changed elsewhere. Reload it before saving.",
@@ -817,7 +454,7 @@ test("older library generations cannot replace newer subscription state", async 
         version: 1,
         updated_at: "2026-08-27T00:00:00Z",
         name: "Newer",
-        kind: "advanced",
+        kind: "layered",
         content_hash: "4".repeat(64),
         origin: { kind: "authored", source_id: null },
       },
@@ -867,7 +504,7 @@ test("automatic saved restoration reads without applying, previewing, or saving"
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = true;
-  const selected = device("entry-a", "H617A");
+  const selected = device("entry-a", "TEST-PAINT");
   const saved = item(painted());
   const summary = {
     id: saved.id,
@@ -878,20 +515,15 @@ test("automatic saved restoration reads without applying, previewing, or saving"
     content_hash: saved.content_hash,
     origin: saved.origin,
   };
+  selected.effect_compatibilities[saved.id] = {
+    state: "compatible", reasons: [], version: saved.version,
+  };
   selected.active_state = {
-    config_entry_id: selected.config_entry_id,
     mode: "custom",
-    observed_at: "2026-08-23T00:00:00Z",
-    confidence: "activation_match",
     diy_code: 800,
-    effect: null,
-    native_mode: null,
-    matched_operation_id: "operation-a",
     active_effect: {
       source_kind: "saved_effect",
-      selector_label: saved.name,
       content_hash: saved.content_hash,
-      origin: saved.origin,
       observable_signature: "custom:800",
       confidence: "activation_match",
       item_id: saved.id,
@@ -900,11 +532,10 @@ test("automatic saved restoration reads without applying, previewing, or saving"
   };
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
-  installH6199Catalogue(model);
-  model.customCatalogue!.models.H617A.painted_effects = [
+  installTestCatalogue(model);
+  model.modelCatalogue!.painted!.effects = [
     { id: "cycle", label: "Cycle" },
   ];
-  model.customCatalogue!.models.H617A.apply.painted = "supported";
   model.library = { items: [summary] };
   model.userState = {
     owner_id: "user-a",
@@ -962,7 +593,7 @@ test("automatic saved restoration reads without applying, previewing, or saving"
 
 test("initial navigation preserves unavailable deep links without a feedback banner", async () => {
   const model = new PanelModel(() => undefined);
-  model.devices = [device("entry-a", "H617A")];
+  model.devices = [device("entry-a", "TEST-PAINT")];
   model.userState = {
     owner_id: "user-a",
     recent_colours: [],
@@ -996,7 +627,7 @@ test("initial navigation preserves unavailable deep links without a feedback ban
 });
 
 test("dirty saved transitions prompt before mutation and Cancel is inert", async () => {
-  const selected = device("entry-a", "H617A");
+  const selected = device("entry-a", "TEST-PAINT");
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.devices = [selected];
@@ -1032,87 +663,14 @@ test("dirty saved transitions prompt before mutation and Cancel is inert", async
   expect(model.content).toEqual(before.content);
 });
 
-test("Live-on No and reload present an authored Sena workspace as structural Flow", async () => {
-  const selected = flowWorkspaceDevice("entry-a");
-  selected.active_state!.active_effect = null;
-  selected.active_workspace = {
-    ...selected.active_workspace!,
-    selector_label: "Sena",
-    origin: { kind: "authored", source_id: null },
-  };
-  const model = workspaceModel(selected);
-  model.section = "custom";
-  model.customEffectCategory = "single-layer";
-  model.liveApplyEnabled = true;
-  const { controller, editorController } = panelControllerHarness(model);
-  const saved: LibraryItem = {
-    schema_version: 1,
-    id: "sena",
-    version: 4,
-    updated_at: "2026-08-25T00:00:00Z",
-    name: "Sena",
-    content: {
-      ...selected.active_workspace!.content,
-      speed: 68,
-    } as PaletteDiyEffectContent,
-    content_hash: "s".repeat(64),
-    origin: { kind: "authored", source_id: null },
-    extensions: {},
-  };
-  editorController.applyLibraryItem(saved);
-  if (model.content.kind !== "palette_diy") {
-    throw new Error("saved content changed kind");
-  }
-  editorController.customContentChanged(
-    { ...model.content, speed: 91 },
-    "committed",
-  );
-  const updateItem = vi.fn();
-  const applySavedEffect = vi.fn();
-  controller.api = {
-    updateItem,
-    applySavedEffect,
-    updateUserState: vi.fn().mockResolvedValue(model.userState),
-  } as unknown as EffectStudioApi;
-
-  await controller.selectSection("scenes");
-  await controller.declinePendingTransition();
-  await controller.selectSection("custom", "single-layer");
-
-  expect(updateItem).not.toHaveBeenCalled();
-  expect(applySavedEffect).not.toHaveBeenCalled();
-  expect(model.editorSource.kind).toBe("catalogue");
-  expect(model.templateSelection).toBe("template:single:1:0");
-  expect(model.name).toBe("Flow");
-  expect(model.catalogueSourceLabel).toBe("Flow");
-  expect(model.currentItem).toBeUndefined();
-  expect(model.content).toMatchObject({ speed: 73 });
-  expect(model.resetBaseline).toMatchObject({ speed: 50 });
-
-  const reloadedModel = workspaceModel(structuredClone(selected));
-  const reloaded = panelControllerHarness(reloadedModel);
-  await reloaded.controller.openInitialContext();
-
-  expect(reloadedModel.templateSelection).toBe("template:single:1:0");
-  expect(reloadedModel.editorSource).toMatchObject({
-    kind: "catalogue",
-    label: "Flow",
-    selectionIdentity: "template:single:1:0",
-  });
-  expect(reloadedModel.name).toBe("Flow");
-  expect(reloadedModel.currentItem).toBeUndefined();
-  expect(reloadedModel.content).toMatchObject({ speed: 73 });
-  expect(reloadedModel.resetBaseline).toMatchObject({ speed: 50 });
-});
-
-test("catalogue default drafts are protected regardless of Live state", async () => {
-  const selected = device("entry-a", "H617A");
+test("Paint drafts are protected when Live is off and save to the library", async () => {
+  const selected = device("entry-a", "TEST-PAINT");
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
   const { controller, editorController } = panelControllerHarness(model);
-  editorController.openEditableTemplate(
+  editorController.openEditableDraft(
     "Flow",
     painted(),
     "template:paint",
@@ -1122,16 +680,11 @@ test("catalogue default drafts are protected regardless of Live state", async ()
 
   model.liveApplyEnabled = true;
   await controller.selectSection("scenes");
-  expect(model.pendingTransitionDialog).toMatchObject({
-    primaryLabel: "Save",
-    requiresName: false,
-  });
-  expect(model.section).toBe("custom");
-  await controller.declinePendingTransition();
   expect(model.section).toBe("scenes");
+  expect(model.pendingTransitionDialog).toBeUndefined();
 
   await controller.selectSection("custom", "single-layer");
-  editorController.openEditableTemplate(
+  editorController.openEditableDraft(
     "Flow",
     painted(),
     "template:paint",
@@ -1143,9 +696,10 @@ test("catalogue default drafts are protected regardless of Live state", async ()
   expect(model.pendingTransitionDialog).toMatchObject({
     primaryLabel: "Save",
     saveName: "Flow",
-    requiresName: false,
+    requiresName: true,
   });
   const savedContent = { ...painted(), speed: 81 };
+  const createItem = vi.fn().mockResolvedValue(item(savedContent));
   const setTemplateDefault = vi.fn().mockResolvedValue({
     template_id: "template:paint",
     content: savedContent,
@@ -1153,16 +707,14 @@ test("catalogue default drafts are protected regardless of Live state", async ()
     has_default: true,
   });
   controller.api = {
+    createItem,
     setTemplateDefault,
   } as unknown as EffectStudioApi;
 
   await controller.savePendingTransition();
 
-  expect(setTemplateDefault).toHaveBeenCalledWith(
-    selected.config_entry_id,
-    "template:paint",
-    savedContent,
-  );
+  expect(createItem).toHaveBeenCalledOnce();
+  expect(setTemplateDefault).not.toHaveBeenCalled();
   expect(model.section).toBe("scenes");
 });
 
@@ -1170,7 +722,7 @@ test("unload protection covers only unrecoverable work", () => {
   const model = new PanelModel(() => undefined);
   const { controller, editorController } = panelControllerHarness(model);
   model.isAdmin = true;
-  editorController.openEditableTemplate(
+  editorController.openEditableDraft(
     "Flow",
     painted(),
     "template:paint",
@@ -1179,7 +731,7 @@ test("unload protection covers only unrecoverable work", () => {
   editorController.updatePaintedContent({ speed: 75 }, "committed");
 
   model.liveApplyEnabled = true;
-  expect(controller.unloadProtectionRequired).toBe(true);
+  expect(controller.unloadProtectionRequired).toBe(false);
   model.liveApplyEnabled = false;
   expect(controller.unloadProtectionRequired).toBe(true);
 
@@ -1190,23 +742,18 @@ test("unload protection covers only unrecoverable work", () => {
 });
 
 test("Live-off No discards local saved edits and reopens the clean active item", async () => {
-  const selected = device("entry-a", "H617A");
+  const selected = device("entry-a", "TEST-PAINT");
   const saved = item(painted());
   const summary = { ...saved, kind: saved.content.kind };
+  selected.effect_compatibilities[saved.id] = {
+    state: "compatible", reasons: [], version: saved.version,
+  };
   selected.active_state = {
-    config_entry_id: selected.config_entry_id,
     mode: "custom",
-    observed_at: "2026-08-26T00:00:00Z",
-    confidence: "activation_match",
     diy_code: 24,
-    effect: null,
-    native_mode: null,
-    matched_operation_id: "operation-sena",
     active_effect: {
       source_kind: "saved_effect",
-      selector_label: saved.name,
       content_hash: saved.content_hash,
-      origin: saved.origin,
       observable_signature: "custom:24",
       confidence: "activation_match",
       item_id: saved.id,
@@ -1219,11 +766,10 @@ test("Live-off No discards local saved edits and reopens the clean active item",
   model.selectedDeviceId = selected.config_entry_id;
   model.library = { items: [summary] };
   model.liveApplyEnabled = false;
-  installH6199Catalogue(model);
-  model.customCatalogue!.models.H617A.painted_effects = [
+  installTestCatalogue(model);
+  model.modelCatalogue!.painted!.effects = [
     { id: "cycle", label: "Cycle" },
   ];
-  model.customCatalogue!.models.H617A.apply.painted = "supported";
   const { controller, editorController } = panelControllerHarness(model);
   editorController.applyLibraryItem(saved);
   editorController.updatePaintedContent({ speed: 92 }, "committed");
@@ -1241,7 +787,6 @@ test("Live-off No discards local saved edits and reopens the clean active item",
       selected,
       model.library.items,
       (candidate) => model.libraryItemAvailable(candidate),
-      model.modelCatalogue,
     ).kind,
   ).toBe("saved");
   expect(model.section).toBe("scenes");
@@ -1279,18 +824,17 @@ test("guarded Home Assistant navigation redispatches once after resolution", asy
 });
 
 test("device, item, scene, and New transitions share the pre-mutation guard", async () => {
-  const first = device("entry-a", "H617A");
-  const second = device("entry-b", "H617A");
+  const first = device("entry-a", "TEST-PAINT");
+  const second = device("entry-b", "TEST-PAINT");
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;
   model.devices = [first, second];
   model.selectedDeviceId = first.config_entry_id;
-  installH6199Catalogue(model);
-  model.customCatalogue!.models.H617A.painted_effects = [
+  installTestCatalogue(model);
+  model.modelCatalogue!.painted!.effects = [
     { id: "cycle", label: "Cycle" },
   ];
-  model.customCatalogue!.models.H617A.apply.painted = "supported";
   const { controller, editorController } = panelControllerHarness(model);
   const saved = item(painted());
   editorController.applyLibraryItem(saved);
@@ -1324,24 +868,62 @@ test("device, item, scene, and New transitions share the pre-mutation guard", as
   }
 });
 
+test.each([
+  { kind: "paint", key: "template:paint", label: "Paint", category: "single-layer" },
+  {
+    kind: "single",
+    key: "template:single:1:0",
+    label: "Flow",
+    category: "single-layer",
+    family: 1,
+    variant: 0,
+  },
+  { kind: "preset", key: "template:native-diy:501", label: "Native DIY 501", category: "advanced" },
+] as const)("sidebar starter $label opens as a draft", async (entry) => {
+  const selected = device("entry-a", "TEST-PAINT");
+  const model = new PanelModel(() => undefined);
+  model.isAdmin = true;
+  model.liveApplyEnabled = false;
+  model.devices = [selected];
+  model.selectedDeviceId = selected.config_entry_id;
+  installTestCatalogue(model);
+  model.modelCatalogue!.layered!.templates = [{
+    id: entry.key,
+    label: "Native DIY 501",
+    category: "advanced",
+  }];
+  const { controller } = panelControllerHarness(model);
+  const templateDefault = vi.fn().mockImplementation(
+    async (_deviceId: string, templateId: string) => templateDefaultDetail(templateId, "TEST-DEST"),
+  );
+  controller.api = { templateDefault } as unknown as EffectStudioApi;
+
+  await controller.selectCustomEffectEntry(entry);
+
+  expect(model.editorSource.kind).toBe("new");
+  expect(model.editorAction("save")?.visible).toBe(true);
+  expect(model.editorAction("reset")?.visible).toBe(true);
+  if (entry.kind === "preset") expect(templateDefault).toHaveBeenCalledOnce();
+  else expect(templateDefault).not.toHaveBeenCalled();
+});
+
 test("video template selection is guarded and restores focus on Cancel", async () => {
-  const selected = device("entry-a", "H6199");
-  selected.profiles.video = "supported";
+  const selected = device("entry-a", "TEST-DEST");
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
   model.section = "video";
-  installH6199Catalogue(model);
+  installTestCatalogue(model);
   const { controller, editorController } = panelControllerHarness(model);
   controller.api = {
     templateDefault: vi
       .fn()
       .mockImplementation(async (_deviceId: string, templateId: string) =>
-        templateDefaultDetail(templateId, "H6199")),
+        templateDefaultDetail(templateId, "TEST-DEST")),
   } as unknown as EffectStudioApi;
-  const content = videoProfile("H6199", "movie");
+  const content = videoProfile("TEST-DEST", "movie");
   const saved: LibraryItem = {
     schema_version: 1,
     id: "saved-video",
@@ -1370,7 +952,7 @@ test("video template selection is guarded and restores focus on Cancel", async (
   expect(model.pendingTransitionDialog?.primaryLabel).toBe("Save");
   expect(model.editorTransitionEpoch).toBe(epoch);
   expect(model.content).toMatchObject({
-    kind: "video_profile",
+    kind: "video",
     mode: "movie",
     saturation: 77,
   });
@@ -1384,14 +966,14 @@ test("video template selection is guarded and restores focus on Cancel", async (
   expect(model.editorSource.kind).toBe("catalogue");
   expect(model.templateSelection).toBe("template:video:game");
   expect(model.content).toMatchObject({
-    kind: "video_profile",
+    kind: "video",
     mode: "game",
   });
 });
 
 test("cancelled device selection restores the visible value and remains operable", async () => {
-  const first = device("entry-a", "H617A");
-  const second = device("entry-b", "H617A");
+  const first = device("entry-a", "TEST-PAINT");
+  const second = device("entry-b", "TEST-PAINT");
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;

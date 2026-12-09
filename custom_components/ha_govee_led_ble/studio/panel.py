@@ -1,6 +1,6 @@
 """The Effect Studio sidebar panel, its static assets and the per-device deep link."""
 
-import json
+from hashlib import sha256
 from pathlib import Path
 
 from homeassistant.components import frontend
@@ -11,7 +11,6 @@ from homeassistant.util.hass_dict import HassKey
 from ..const import CONF_MODEL, CONF_REGISTER_EFFECT_STUDIO, DOMAIN
 from ..effect_names import every_category
 from ..models.registry import MODELS, resolve_model
-from .contracts import EDITOR_API_VERSION, EDITOR_ASSET_VERSION, EFFECT_COMPILER_VERSION, EFFECT_SCHEMA_VERSION
 
 PANEL_PATH = "ha-govee-led-ble"
 STATIC_URL = f"/{DOMAIN}_static"
@@ -25,24 +24,11 @@ def editor_url(config_entry_id: str) -> str:
 
 
 def _module_url() -> str:
-    """The packaged bundle when its manifest matches these contract versions, else the fallback page."""
     try:
-        manifest = json.loads((_STATIC / "manifest.json").read_text(encoding="utf-8"))
-    except OSError, UnicodeDecodeError, json.JSONDecodeError:
+        digest = sha256((_STATIC / "effect-studio-bootstrap.js").read_bytes()).hexdigest()[:8]
+    except OSError:
         return _FALLBACK
-    expected = {
-        "asset_version": EDITOR_ASSET_VERSION,
-        "api_version": EDITOR_API_VERSION,
-        "effect_schema_version": EFFECT_SCHEMA_VERSION,
-        "compiler_version": EFFECT_COMPILER_VERSION,
-        "chunks": [],
-        "bootstrap": "effect-studio-bootstrap.js",
-    }
-    if not isinstance(manifest, dict) or any(manifest.get(key) != value for key, value in expected.items()):
-        return _FALLBACK
-    if not (_STATIC / "effect-studio-bootstrap.js").is_file() or not (_STATIC / "editor-loader.js").is_file():
-        return _FALLBACK
-    return f"{STATIC_URL}/editor-loader.js?asset_version={EDITOR_ASSET_VERSION}"
+    return f"{STATIC_URL}/effect-studio-bootstrap.js?v={digest}"
 
 
 def studio_visible(hass: HomeAssistant, excluding: str | None = None) -> bool:
@@ -64,7 +50,7 @@ async def async_update_panel(hass: HomeAssistant, *, studio: bool, excluding: st
         frontend.async_remove_panel(hass, PANEL_PATH, warn_if_unknown=False)
         return
     if not hass.data.get(_REGISTERED):
-        await hass.http.async_register_static_paths([StaticPathConfig(STATIC_URL, str(_STATIC), cache_headers=False)])
+        await hass.http.async_register_static_paths([StaticPathConfig(STATIC_URL, str(_STATIC), cache_headers=True)])
         hass.data[_REGISTERED] = True
     module_url = await hass.async_add_executor_job(_module_url) if studio else _FALLBACK
     frontend.async_register_built_in_panel(

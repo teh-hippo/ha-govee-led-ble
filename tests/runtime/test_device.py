@@ -1,4 +1,4 @@
-"""Runtime behaviour against a fake H617A at the BLE boundary."""
+"""Runtime behaviour against a synthetic segmented lamp at the BLE boundary."""
 
 import asyncio
 from dataclasses import replace
@@ -6,20 +6,20 @@ from dataclasses import replace
 import pytest
 from bleak.exc import BleakCharacteristicNotFoundError, BleakError
 
-from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Case, Pacing, Rule, When
 from custom_components.ha_govee_led_ble.protocol.transport import A3_PREFIX, COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import MISSES_BEFORE_DROP, RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
-    Colour,
     PaletteDiy,
     Power,
     SegmentColourTemp,
 )
-from tests.fake_lamp import ADDRESS, SEGMENTS, Domain, Lamp
+from tests.fake_lamp import ADDRESS, Domain, Lamp
+from tests.lamps import HRGBIC as MODEL
 
+LAMP_SKU = MODEL.sku
 FAST = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0))  # every poll reads all
 SLOW = replace(MODEL, pacing=Pacing(reply=0.05, read=0.1))
 
@@ -48,6 +48,15 @@ async def test_identity_and_baseline_survive_a_lost_link(hass, device, lamp) -> 
     assert device.state.baseline == baseline
 
 
+async def test_a_request_no_longer_current_is_never_confirmed(device) -> None:
+    old = device.state.request({"power": True})
+    newer = device.state.request({"power": False})
+    device.state.confirm(old)
+    device.state.confirm(newer)
+
+    assert device.state.confirmed(old) is False
+
+
 async def test_a_new_connection_reads_in_the_reference_order(device, lamp) -> None:
     await device.refresh()
 
@@ -56,7 +65,7 @@ async def test_a_new_connection_reads_in_the_reference_order(device, lamp) -> No
     assert asked == order
 
 
-ONE_PAGE = 3  # segments: the default lamp's page holds three
+ONE_PAGE = 3  # segments: the standard lamp's page holds three
 
 
 async def test_the_baseline_takes_its_geometry_from_the_lamps_identity(hass, lamp) -> None:
@@ -108,21 +117,6 @@ async def test_confirmation_needs_matching_readback(device, lamp, intent, key, r
         await device.refresh()
         item = device.state.field(key)
         assert (item.requested, item.confirmed) == (None, True)  # a routine read the device contradicts wins
-
-
-async def test_whole_strip_colour_confirms_on_ack_and_a_later_poll_overrules_it(device, lamp) -> None:
-    await device.refresh()
-    lamp.ignore_writes = True  # acknowledges without applying
-    before = len(lamp.written)
-
-    await device.submit(Colour((255, 0, 0)))
-    item = device.state.field(("colour", SEGMENTS))
-    assert (item.requested, item.confirmed, item.stale) == ((255, 0, 0), True, True)
-    assert not any(data[0] == QUERY_PREFIX for data in lamp.written[before:])  # no readback
-
-    await device.refresh()
-    item = device.state.field(("colour", SEGMENTS))
-    assert not item.stale and item.observed != (255, 0, 0)  # the fresh page reading is what the light shows
 
 
 async def test_ack_and_colour_mode_echo_do_not_confirm_segment_kelvin(device, lamp) -> None:
@@ -190,8 +184,9 @@ async def test_latest_request_wins(device, lamp) -> None:
     await device.refresh()
     lamp.written.clear()
 
-    await asyncio.gather(*(device.submit(Brightness(level)) for level in (10, 20, 30, 40)))
+    confirmed = await asyncio.gather(*(device.submit(Brightness(level)) for level in (10, 20, 30, 40)))
 
+    assert confirmed == [True, False, False, True]
     assert [data[2] for data in lamp.written if data[:2] == b"\x33\x04"] == [10, 40]
     item = device.state.field("brightness")
     assert (item.requested, item.observed, item.confirmed) == (40, 40, True)

@@ -47,14 +47,14 @@ def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> byte
     return serialize_frame(root)
 
 
-def music_selector(mode_id: int, sensitivity: int) -> bytes:
+def music_selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
     root, body = _multi(Early.MultiSub.music, Early.MusicSelector)
     body.mode_id = Early.MusicMode(mode_id)
     body.sensitivity = sensitivity
     if body.mode_id == Early.MusicMode.rhythm:
-        body.is_calm = 0
+        body.is_calm = int(calm)
     if body.mode_id != Early.MusicMode.energetic:
-        body.has_fixed_colour = 0
-        body.rgb = rgb_node(body, (0, 0, 0))
+        body.has_fixed_colour = int(colour is not None)
+        body.rgb = rgb_node(body, colour or (0, 0, 0))
     body.unknown_tail = bytes(_MUSIC_TAIL.get(body.mode_id, _MUSIC_TAIL_WITH_COLOUR))
     return serialize_frame(root)

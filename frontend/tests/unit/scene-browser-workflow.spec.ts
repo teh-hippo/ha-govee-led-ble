@@ -10,6 +10,7 @@ import type {
   LibraryItem,
   LibrarySummary,
   LayeredSceneContent,
+  PaletteSceneContent,
   SceneCatalogue,
   SceneDetail,
   SceneSummary,
@@ -20,10 +21,7 @@ const firstScene: SceneSummary = {
   effect_id: 11,
   category_id: 1,
   category: "Natural",
-  name: "Glacier",
-  variant: "",
   display_name: "Glacier",
-  scene_type: 1,
   selector_only: false,
   parameter_kind: "none",
   speed: { option_count: 3, default_index: 1 },
@@ -32,12 +30,9 @@ const secondScene: SceneSummary = {
   ...firstScene,
   scene_id: 2,
   effect_id: 22,
-  name: "Sunrise",
   display_name: "Sunrise",
 };
 const catalogue: SceneCatalogue = {
-  schema_version: 1,
-  sku: "H617A",
   enabled: true,
   categories: [{ id: 1, name: "Natural" }],
   scenes: [firstScene, secondScene],
@@ -50,10 +45,8 @@ function content(scene: SceneSummary, speedIndex: number | null = null): Builtin
   return {
     kind: "scene_builtin",
     template: {
-      sku: catalogue.sku,
       scene_id: scene.scene_id,
       effect_id: scene.effect_id,
-      catalogue_schema_version: catalogue.schema_version,
     },
     speed_index: speedIndex,
   };
@@ -135,45 +128,72 @@ function harness(api: EffectStudioApi) {
 }
 
 describe("SceneBrowserWorkflow", () => {
-  test("disconnect invalidates pending initial-scene completion", async () => {
-    const pending = deferred<SceneDetail>();
-    const sceneDetail = vi.fn(() => pending.promise);
-    const api = {
-      sceneCatalogue: vi.fn().mockResolvedValue(catalogue),
-      sceneDetail,
-    } as unknown as EffectStudioApi;
-    const { workflow, initialSelectionFinished } = harness(api);
-    workflow.setInitialSelection({ kind: "native", effect: firstScene.name });
+  test.each(["native_diy", "native_paint"] as const)(
+    "Save As preserves %s scene content",
+    async (kind) => {
+      const template = {
+        scene_id: firstScene.scene_id,
+        effect_id: firstScene.effect_id,
+      };
+      const nativeContent = {
+        kind,
+        template,
+        family: 1,
+        layers: [],
+        background_brightness: 100,
+        opaque: "",
+        speed_index: 1,
+        ...(kind === "native_diy"
+          ? { backgrounds: [[255, 0, 0] as const] }
+          : { background: [255, 0, 0] as const, show_type: 1 }),
+      } as SceneDetail["content"];
+      const saved: LibraryItem = {
+        ...libraryItem("native-copy", firstScene, "Glacier copy"),
+        content: nativeContent,
+      };
+      const createItem = vi.fn().mockResolvedValue(saved);
+      const api = {
+        sceneCatalogue: vi.fn().mockResolvedValue(catalogue),
+        sceneDetail: vi.fn().mockResolvedValue({
+          ...detail(firstScene),
+          content: nativeContent,
+          catalogue_content: nativeContent,
+        }),
+        createItem,
+      } as unknown as EffectStudioApi;
+      const { workflow } = harness(api);
+      await workflow.loadCatalogue();
+      await workflow.selectBuiltin(firstScene);
 
-    const loading = workflow.loadCatalogue();
-    await vi.waitFor(() => expect(sceneDetail).toHaveBeenCalledOnce());
-    workflow.disconnect();
-    pending.resolve(detail(firstScene));
-    await loading;
-
-    expect(initialSelectionFinished).not.toHaveBeenCalled();
-  });
+      expect(workflow.startCopy(true)).toBe(true);
+      await expect(workflow.save(true)).resolves.toBe(true);
+      expect(createItem).toHaveBeenCalledWith(
+        "Glacier copy",
+        expect.objectContaining({ kind, template }),
+        expect.any(Function),
+      );
+    },
+  );
 
   test("portable saved scenes apply with target IDs while rename and reload preserve their source reference", async () => {
     const candle: SceneSummary = {
-      ...firstScene, scene_id: 153, effect_id: 135, name: "Candlelight", display_name: "Candlelight", scene_type: 0, speed: null,
+      ...firstScene, scene_id: 153, effect_id: 135, display_name: "Candlelight", speed: null,
     };
     const source = libraryItem("portable-candle", candle, "Portable Candle");
-    source.content = {kind: "scene_builtin", template: {
-      sku: "H617A", scene_id: 1042, effect_id: 1104, catalogue_schema_version: 1,
+    source.content = {kind: "scene_builtin", template: { scene_id: 1042, effect_id: 1104,
     }, speed_index: null};
     const renamed = {...source, version: 2, name: "Renamed Candle"};
-    const targetTemplate = {...(source.content as BuiltinSceneContent).template, sku: "H6199", scene_id: 153, effect_id: 135};
+    const targetTemplate = {...(source.content as BuiltinSceneContent).template, scene_id: 153, effect_id: 135};
     const recipient = {
-      ...deviceFixture("recipient", "H6199"),
-      config_entry_id: "recipient", model: "H6199",
+      ...deviceFixture("recipient", "TEST-DEST"),
+      config_entry_id: "recipient", model: "TEST-DEST",
       effect_compatibilities: {[source.id]: {version: 1, state: "compatible", reasons: [], template: targetTemplate}},
     } as DeviceCapabilities;
     const targetContent: BuiltinSceneContent = {kind: "scene_builtin", template: targetTemplate, speed_index: null};
     const applySavedEffect = vi.fn().mockResolvedValue(undefined);
     const updateItem = vi.fn().mockResolvedValue(renamed);
     const api = {
-      sceneCatalogue: vi.fn().mockResolvedValue({...catalogue, sku: "H6199", scenes: [candle]}),
+      sceneCatalogue: vi.fn().mockResolvedValue({...catalogue, scenes: [candle]}),
       sceneDetail: vi.fn().mockResolvedValue({
         scene: candle, content: targetContent, catalogue_content: targetContent, has_default: false,
       }),
@@ -209,14 +229,14 @@ describe("SceneBrowserWorkflow", () => {
     }
   });
 
-  test.each([2, 6])("opens the shared layer editor for catalogue type %s", async (sceneType) => {
-    const scene: SceneSummary = { ...firstScene, scene_type: sceneType, parameter_kind: "layers" };
+  test("opens the shared layer editor for layered catalogue content", async () => {
+    const scene: SceneSummary = { ...firstScene, parameter_kind: "layers" };
     const layered: LayeredSceneContent = {
       kind: "scene_layered",
       template: content(scene).template,
-      effect: { layers: [{ ...blankLayer(), excess: "00020001ff" }] },
+      layers: [{ ...blankLayer(), excess: "00020001ff" }],
       speed_index: 1,
-      raw_param: "",
+      padding_len: 0,
     };
     const api = {
       sceneCatalogue: vi.fn().mockResolvedValue({ ...catalogue, scenes: [scene] }),
@@ -234,9 +254,50 @@ describe("SceneBrowserWorkflow", () => {
     expect(selection?.catalogue_content).toEqual(layered);
     expect(workflow.state.editingCopy).toBe(false);
     if (selection?.content.kind === "scene_layered") {
-      selection.content.effect.layers[0].excess = "";
+      selection.content.layers[0].excess = "";
     }
-    expect(layered.effect.layers[0].excess).toBe("00020001ff");
+    expect(layered.layers[0].excess).toBe("00020001ff");
+  });
+
+  test("palette scene edits preserve authored colours in copies and previews", async () => {
+    const scene = { ...firstScene, parameter_kind: "palette" as const, speed: null };
+    const paletteScene: PaletteSceneContent = {
+      kind: "scene_palette",
+      template: content(scene).template,
+      layout: 0,
+      colour_stride: 3,
+      brightness_flag: true,
+      unknown_flag: false,
+      steps: [],
+      palette: [[1, 2, 3]],
+      speed_index: null,
+      padding_len: 0,
+    };
+    const api = {
+      sceneCatalogue: vi.fn().mockResolvedValue({ ...catalogue, scenes: [scene] }),
+      sceneDetail: vi.fn().mockResolvedValue({
+        scene, content: paletteScene, catalogue_content: paletteScene, has_default: false,
+      }),
+    } as unknown as EffectStudioApi;
+    const { workflow } = harness(api);
+    await workflow.loadCatalogue();
+    await workflow.selectBuiltin(scene);
+    const palette: PaletteSceneContent["palette"] = [[9, 8, 7]];
+
+    expect(workflow.startCopy(false)).toBe(false);
+    expect(workflow.startCopy(true)).toBe(true);
+    workflow.setPalette(palette);
+    palette[0][0] = 0;
+
+    expect(workflow.state.name).toBe("Glacier copy");
+    expect(workflow.state.content).toMatchObject({
+      kind: "scene_palette",
+      palette: [[9, 8, 7]],
+    });
+    expect(workflow.previewRequest(true)).toMatchObject({
+      kind: "snapshot",
+      content: { kind: "scene_palette", palette: [[9, 8, 7]] },
+    });
   });
 
   test("a stale scene response cannot replace the latest selection", async () => {
@@ -285,6 +346,12 @@ describe("SceneBrowserWorkflow", () => {
       sceneDetail: vi.fn().mockResolvedValue(detail(firstScene)),
     } as unknown as EffectStudioApi;
     const { workflow, initialSelectionFinished } = harness(api);
+    workflow.updateDevice({
+      ...device,
+      effect_compatibilities: {
+        [item.id]: { state: "compatible", reasons: [], version: item.version },
+      },
+    });
     workflow.setLibrary({ items: [summary(item)] });
     workflow.setInitialSelection({ kind: "saved", itemId: item.id });
 
@@ -295,53 +362,6 @@ describe("SceneBrowserWorkflow", () => {
     expect(workflow.state.content).not.toBe(item.content);
     expect(initialSelectionFinished).toHaveBeenCalledOnce();
     expect(initialSelectionFinished).toHaveBeenCalledWith(true);
-  });
-
-  test("Spring category restoration reveals Candlelight and explicit clearing removes it", async () => {
-    const spring = {
-      ...firstScene,
-      name: "Spring",
-      display_name: "Spring",
-    };
-    const candlelight = {
-      ...secondScene,
-      category_id: 2,
-      category: "Cosy",
-      name: "Candlelight",
-      display_name: "Candlelight",
-    };
-    const categorisedCatalogue: SceneCatalogue = {
-      ...catalogue,
-      categories: [
-        { id: 1, name: "Spring" },
-        { id: 2, name: "Cosy" },
-      ],
-      scenes: [spring, candlelight],
-    };
-    const api = {
-      sceneCatalogue: vi.fn().mockResolvedValue(categorisedCatalogue),
-      sceneDetail: vi.fn(
-        async (_deviceId: string, sceneId: number) =>
-          detail(sceneId === spring.scene_id ? spring : candlelight),
-      ),
-    } as unknown as EffectStudioApi;
-    const { workflow } = harness(api);
-    await workflow.loadCatalogue();
-    workflow.setCategory(spring.category_id);
-    await workflow.selectBuiltin(spring);
-
-    workflow.setInitialSelection({ kind: "native", effect: "Candlelight" });
-    await workflow.openInitialSelection();
-
-    expect(workflow.state.category).toBe(candlelight.category_id);
-    expect(workflow.state.selectedScene).toEqual(candlelight);
-
-    workflow.setInitialSelection({ kind: "none" });
-    await workflow.openInitialSelection();
-
-    expect(workflow.state.category).toBe(candlelight.category_id);
-    expect(workflow.state.selectedScene).toBeUndefined();
-    expect(workflow.state.content).toBeUndefined();
   });
 
   test("a subscription reload cannot replace edits made while its detail is loading", async () => {
@@ -394,7 +414,7 @@ describe("SceneBrowserWorkflow", () => {
     const { workflow, libraryItemSaved } = harness(api);
     await workflow.loadCatalogue();
     await workflow.selectBuiltin(firstScene);
-    workflow.edit(true);
+    workflow.startCopy(true);
     workflow.setName("  Glacier custom  ");
     workflow.setSpeedIndex(2);
 
@@ -411,7 +431,7 @@ describe("SceneBrowserWorkflow", () => {
     expect(workflow.state.notice).toBeUndefined();
   });
 
-  test.each([false, true])("an owned source save survives a profile revision update (%s)", async (profileUpdate) => {
+  test("an owned source save survives a live device update", async () => {
     const pending = deferred<LibraryItem>();
     const original = libraryItem("saved-copy", firstScene, "Glacier custom");
     const saved = {
@@ -433,7 +453,7 @@ describe("SceneBrowserWorkflow", () => {
     workflow.setName("Renamed");
 
     const save = workflow.save(true);
-    if (profileUpdate) workflow.updateDevice({...device, compatibility_revision: "2:2"});
+    workflow.updateDevice({...device});
     workflow.setName("Ignored");
     workflow.setSpeedIndex(2);
     pending.resolve(saved);
@@ -453,7 +473,7 @@ describe("SceneBrowserWorkflow", () => {
     const { workflow } = harness(api);
     await workflow.loadCatalogue();
     await workflow.selectBuiltin(firstScene);
-    workflow.edit(true);
+    workflow.startCopy(true);
     workflow.setName("Changed copy");
     workflow.setSpeedIndex(2);
 
@@ -952,7 +972,6 @@ describe("SceneBrowserWorkflow", () => {
     const api = {
       sceneCatalogue: vi.fn().mockResolvedValue(catalogue),
       sceneDetail: vi.fn().mockResolvedValue(detail(firstScene, 2, true)),
-      resetScene: vi.fn(),
     } as unknown as EffectStudioApi;
     const { workflow } = harness(api);
     await workflow.loadCatalogue();
@@ -960,7 +979,6 @@ describe("SceneBrowserWorkflow", () => {
 
     const reset = workflow.resetToCatalogue(true);
 
-    expect(api.resetScene).not.toHaveBeenCalled();
     expect(workflow.state.speedIndex).toBe(firstScene.speed?.default_index);
     expect(workflow.state.content?.speed_index).toBe(firstScene.speed?.default_index);
     expect(workflow.state.hasDefault).toBe(true);
@@ -1102,7 +1120,7 @@ describe("SceneBrowserWorkflow", () => {
     const { workflow, libraryItemSaved } = harness(api);
     await workflow.loadCatalogue();
     await workflow.selectBuiltin(firstScene);
-    workflow.edit(true);
+    workflow.startCopy(true);
 
     const save = workflow.save(true);
     workflow.setCategory("custom");

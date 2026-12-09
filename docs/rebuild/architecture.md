@@ -400,7 +400,7 @@ addition.
 the event loop, never per device. Music, video and scene defaults come from `scenes.json`, `Model.music` and
 `Model.video`. Names from other catalogues are migration (known problems).
 
-**The integration validates; the panel asks.** A draft is checked by the `device` command with content, the same
+**The integration validates; the panel asks.** A draft is checked by the `validate` command with content, the same
 compile that runs on apply, and the panel shows the reasons it returns. The panel uses the description's ranges only
 to set up its controls.
 

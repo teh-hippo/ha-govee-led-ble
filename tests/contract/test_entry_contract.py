@@ -1,4 +1,4 @@
-"""Stored config entries, registry rows and options load unchanged, and H617A offers its scene names."""
+"""Stored config entries, registry rows and options load unchanged, and HRGBIC offers its scene names."""
 
 import json
 from typing import Any
@@ -17,30 +17,37 @@ from pytest_homeassistant.components.diagnostics import get_diagnostics_for_conf
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
-from custom_components.ha_govee_led_ble.models.h617a import MODEL
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import govee_entry
-from tests.fake_lamp import ADDRESS, SEGMENTS, WHITE, Domain
+from tests.fake_lamp import ADDRESS, WHITE, Domain
+from tests.lamps import HRGBIC as MODEL
 
-SCENE = next(iter(scenes("h617a").values())).label
-ENTITY = "light.govee_h617a"
+assert MODEL.scenes is not None
+SCENE = next(iter(scenes(MODEL.scenes.catalogue).values())).label
+LAMP_SKU = MODEL.sku
+ENTITY = "light.govee_hrgbic"
 CATEGORIES = ["scenes", "effects", "multi_layered", "reactive", "advanced"]
+
+
+@pytest.fixture(autouse=True)
+def _lamp_in_range(lamp) -> None:
+    pass
 
 
 async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry) -> None:
     """A version-8 entry and the light row it created keep their ids; nothing else is created."""
-    entry = govee_entry(options={"register_effect_studio": True, "connection_mode": "hold"})
+    entry = govee_entry(MODEL.sku, options={"register_effect_studio": True, "connection_mode": "hold"})
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
     registry.async_get_or_create(
-        "light", DOMAIN, "aabbccddeeff", config_entry=entry, has_entity_name=True, suggested_object_id="govee_h617a"
+        "light", DOMAIN, "aabbccddeeff", config_entry=entry, has_entity_name=True, suggested_object_id="govee_hrgbic"
     )
 
     await setup_entry(entry)
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version, entry.title) == (8, 1, "Govee H617A")
-    assert entry.data == {"model": "H617A"}
+    assert (entry.version, entry.minor_version, entry.title) == (8, 1, "Govee HRGBIC")
+    assert entry.data == {"model": "HRGBIC"}
     assert entry.options == {"register_effect_studio": True, "connection_mode": "hold"}
     assert entry.runtime_data.device.link.hold
     rows = er.async_entries_for_config_entry(registry, entry.entry_id)
@@ -51,10 +58,10 @@ async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry)
     device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
     assert device is not None and device.connections == {("bluetooth", ADDRESS)}
     assert (device.name, device.manufacturer, device.model, device.model_id) == (
-        "Govee H617A",
+        "Govee HRGBIC",
         "Govee",
-        "H617A",
-        "H617A",
+        "HRGBIC",
+        "HRGBIC",
     )
     assert (device.sw_version, device.hw_version) == ("1.06.10", "1.00.05")
 
@@ -64,7 +71,7 @@ async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry)
     [
         pytest.param(
             1,
-            "Govee H617A Lamp",
+            "Govee HRGBIC Lamp",
             {},
             {"experimental": {"timers": True}, "keep_me": 1},
             {"keep_me": 1, "effect_categories": CATEGORIES},
@@ -72,8 +79,8 @@ async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry)
         ),
         pytest.param(
             7,
-            "Govee H617A",
-            {"model": "h617a"},
+            "Govee HRGBIC",
+            {"model": "hrgbic"},
             {"effect_families": ["music"], "prefix_effect_names": True},
             {"effect_categories": CATEGORIES, "prefix_effect_names": True},
             id="v7-legacy-families",
@@ -81,17 +88,17 @@ async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry)
     ],
 )
 async def test_old_entries_migrate_as_before(hass, setup_entry, version, title, data, options, expected) -> None:
-    entry = await setup_entry(version=version, title=title, data=data, options=options)
+    entry = await setup_entry(MODEL.sku, version=version, title=title, data=data, options=options)
 
     assert entry.state is ConfigEntryState.LOADED
     assert entry.version == 8
-    assert entry.data == {"model": "H617A"}
+    assert entry.data == {"model": "HRGBIC"}
     assert entry.title == title
     assert entry.options == {"prefix_effect_names": False, "always_include_custom_effects": False, **expected}
 
 
 async def test_legacy_families_still_filter_names_until_categories_are_saved(hass, setup_entry) -> None:
-    await setup_entry(options={"effect_families": ["music"]})
+    await setup_entry(MODEL.sku, options={"effect_families": ["music"]})
 
     effects = hass.states.get(ENTITY).attributes["effect_list"]
     assert effects[0] == "off" and len(effects) > 1 and SCENE not in effects
@@ -99,14 +106,14 @@ async def test_legacy_families_still_filter_names_until_categories_are_saved(has
 
 @pytest.mark.parametrize("prefix", [False, True], ids=["plain", "prefix"])
 async def test_light_offers_its_scene_names(hass, setup_entry, prefix) -> None:
-    await setup_entry(options={"prefix_effect_names": prefix})
+    await setup_entry(MODEL.sku, options={"prefix_effect_names": prefix})
 
     assert (f"Scene: {SCENE}" if prefix else SCENE) in hass.states.get(ENTITY).attributes["effect_list"]
 
 
 async def test_setup_waits_for_identity(hass, hass_client, setup_entry, lamp, quick_reads) -> None:
     lamp.drop = {Domain.hardware: 99}  # hardware never answers
-    entry = await setup_entry()
+    entry = await setup_entry(MODEL.sku)
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert "hardware" in str(entry.reason)
@@ -120,7 +127,7 @@ async def test_setup_waits_for_identity(hass, hass_client, setup_entry, lamp, qu
 
 
 async def test_a_firmware_change_sets_the_lamp_up_again(hass, setup_entry, lamp) -> None:
-    entry = await setup_entry()
+    entry = await setup_entry(MODEL.sku)
     newer = hass.states.get(ENTITY).attributes["effect_list"]
 
     lamp.versions[Domain.firmware] = b"1.05.00"  # an update reboots the lamp, which ends the link
@@ -133,7 +140,7 @@ async def test_a_firmware_change_sets_the_lamp_up_again(hass, setup_entry, lamp)
 
 
 async def test_a_lost_link_keeps_the_effect_list(hass, setup_entry, lamp) -> None:
-    await setup_entry()
+    await setup_entry(MODEL.sku)
     listed = hass.states.get(ENTITY).attributes["effect_list"]
 
     client = lamp.clients[-1]
@@ -145,13 +152,13 @@ async def test_a_lost_link_keeps_the_effect_list(hass, setup_entry, lamp) -> Non
 
 @pytest.mark.parametrize(("mode", "seconds"), [("release", 30), ("hold", MODEL.pacing.hold_poll)])
 async def test_the_poll_follows_the_connection_mode(hass, setup_entry, lamp, mode, seconds) -> None:
-    entry = await setup_entry(options={"register_effect_studio": True, "connection_mode": mode})
+    entry = await setup_entry(MODEL.sku, options={"register_effect_studio": True, "connection_mode": mode})
 
     assert entry.runtime_data.update_interval.total_seconds() == seconds
 
 
 async def test_a_lamp_out_of_range_is_not_connected_to(hass, setup_entry, lamp) -> None:
-    entry = await setup_entry()
+    entry = await setup_entry(MODEL.sku)
     await entry.runtime_data.device.release()
     clients = len(lamp.clients)
 
@@ -164,7 +171,7 @@ async def test_a_lamp_out_of_range_is_not_connected_to(hass, setup_entry, lamp) 
 
 
 async def test_a_held_link_reconnects_when_the_lamp_ends_it(hass, setup_entry, lamp) -> None:
-    entry = await setup_entry(options={"register_effect_studio": True, "connection_mode": "hold"})
+    entry = await setup_entry(MODEL.sku, options={"register_effect_studio": True, "connection_mode": "hold"})
     client = lamp.clients[-1]
 
     client.lost(client)
@@ -174,7 +181,7 @@ async def test_a_held_link_reconnects_when_the_lamp_ends_it(hass, setup_entry, l
 
 
 async def test_legacy_entities_are_removed_but_the_light_survives(hass, setup_entry) -> None:
-    entry = govee_entry()
+    entry = govee_entry(MODEL.sku)
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
     suffixes = ["_music_mode", "_scene_speed", "_gradual", "_configured_strings", "_camera_status", "_white_balance"]
@@ -192,7 +199,7 @@ async def test_legacy_entities_are_removed_but_the_light_survives(hass, setup_en
 
 
 async def test_unknown_model_raises_the_same_repair(hass, setup_entry) -> None:
-    entry = await setup_entry(data={"model": "H0000"})
+    entry = await setup_entry(MODEL.sku, data={"model": "H0000"})
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
     issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unsupported_model_{entry.entry_id}")
@@ -200,7 +207,7 @@ async def test_unknown_model_raises_the_same_repair(hass, setup_entry) -> None:
 
 
 async def test_segment_brightness_defaults_to_full(hass, setup_entry, lamp) -> None:
-    await setup_entry()
+    await setup_entry(MODEL.sku)
     lamp.segments[0] = (40, WHITE)
 
     await hass.services.async_call(
@@ -211,7 +218,7 @@ async def test_segment_brightness_defaults_to_full(hass, setup_entry, lamp) -> N
 
 
 async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
-    await setup_entry()
+    await setup_entry(MODEL.sku)
     services = hass.services.async_services_for_domain(DOMAIN)
     assert sorted(services) == [
         "apply_custom_effect",  # registered because Studio storage loaded
@@ -264,17 +271,17 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
         await hass.services.async_call(
             DOMAIN,
             "set_segment_color",
-            {"entity_id": ENTITY, "segments": [SEGMENTS + 1], "color": [1, 2, 3]},
+            {"entity_id": ENTITY, "segments": [MODEL.commands.segments + 1], "color": [1, 2, 3]},
             blocking=True,
         )
 
 
 async def test_diagnostics_keep_the_entry_block_and_never_show_the_address(hass, hass_client, setup_entry) -> None:
-    entry = await setup_entry()
+    entry = await setup_entry(MODEL.sku)
 
     diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, entry)
 
-    assert diagnostics["entry"]["data"] == {"model": "H617A"}
+    assert diagnostics["entry"]["data"] == {"model": "HRGBIC"}
     assert diagnostics["entry"]["options"] == {"register_effect_studio": True}
     assert diagnostics["entry"]["unique_id"] == "**REDACTED**"
     text = json.dumps(diagnostics)
@@ -291,7 +298,7 @@ async def test_discovery_and_manual_entry_create_the_same_entry(hass, lamp) -> N
     (discovered,) = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert (discovered["step_id"], discovered["context"]["title_placeholders"]) == (
         "bluetooth_confirm",
-        {"name": "H617A"},
+        {"name": "HRGBIC"},
     )
     discovered = await hass.config_entries.flow.async_configure(discovered["flow_id"], {})
     assert discovered["step_id"] == "effect_studio"
@@ -300,8 +307,8 @@ async def test_discovery_and_manual_entry_create_the_same_entry(hass, lamp) -> N
     created = discovered["result"]
     assert (created.unique_id, created.title, created.data, created.options) == (
         ADDRESS,
-        "Govee H617A",
-        {"model": "H617A"},
+        "Govee HRGBIC",
+        {"model": "HRGBIC"},
         {"register_effect_studio": True},
     )
     await hass.config_entries.async_unload(created.entry_id)
@@ -310,11 +317,11 @@ async def test_discovery_and_manual_entry_create_the_same_entry(hass, lamp) -> N
     manual = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     with patch("custom_components.ha_govee_led_ble.config_flow.async_validate_ble_connection"):
         manual = await hass.config_entries.flow.async_configure(
-            manual["flow_id"], {"address": "aa-bb-cc-dd-ee-ff", "model": "H617A"}
+            manual["flow_id"], {"address": "aa-bb-cc-dd-ee-ff", "model": "HRGBIC"}
         )
     manual = await hass.config_entries.flow.async_configure(manual["flow_id"], {"register_effect_studio": False})
     assert manual["type"] is FlowResultType.CREATE_ENTRY
-    assert (manual["result"].unique_id, manual["result"].data) == (ADDRESS, {"model": "H617A"})
+    assert (manual["result"].unique_id, manual["result"].data) == (ADDRESS, {"model": "HRGBIC"})
     await hass.config_entries.async_unload(manual["result"].entry_id)
 
 
@@ -332,7 +339,7 @@ async def test_discovery_and_manual_entry_create_the_same_entry(hass, lamp) -> N
 async def test_a_typed_address_becomes_the_unique_id(hass, lamp, typed, error) -> None:
     flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     with patch("custom_components.ha_govee_led_ble.config_flow.async_validate_ble_connection"):
-        flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"address": typed, "model": "H617A"})
+        flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"address": typed, "model": "HRGBIC"})
 
     if error is not None:
         assert flow["errors"] == {"address": error}
@@ -343,12 +350,12 @@ async def test_a_typed_address_becomes_the_unique_id(hass, lamp, typed, error) -
 
 async def test_reconfiguring_to_the_same_model_keeps_the_effect_options(hass, setup_entry) -> None:
     options = {"effect_categories": ["scenes"], "prefix_effect_names": True, "always_include_custom_effects": True}
-    entry = await setup_entry(options=options)
+    entry = await setup_entry(MODEL.sku, options=options)
 
     flow = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
     )
-    result = await hass.config_entries.flow.async_configure(flow["flow_id"], {"model": "H617A"})
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], {"model": "HRGBIC"})
     await hass.async_block_till_done()
 
     assert result["reason"] == "reconfigure_successful"
@@ -356,7 +363,7 @@ async def test_reconfiguring_to_the_same_model_keeps_the_effect_options(hass, se
 
 
 async def test_options_offer_release_by_default_and_keep_their_keys(hass, setup_entry) -> None:
-    entry = await setup_entry(options={"effect_families": ["scenes"], "keep_me": 1})
+    entry = await setup_entry(MODEL.sku, options={"effect_families": ["scenes"], "keep_me": 1})
 
     form = await hass.config_entries.options.async_init(entry.entry_id)
     assert form["step_id"] == "init"

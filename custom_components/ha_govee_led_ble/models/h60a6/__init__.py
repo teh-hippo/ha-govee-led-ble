@@ -1,14 +1,12 @@
 """H60A6: a ceiling panel and ring, with native layer and point-group uploads."""
 
-from dataclasses import replace
-
-from ...protocol.converters import KelvinTable
-from ...protocol.transport import Transfer
-from ...protocol.writers import native_bodies, whole_colour
 from ..vocab import (
     ACK,
+    CEILING_NATIVE_PRESETS,
+    NATIVE_BODY_SUBTYPE,
     STANDARD_CONFIRM,
     VERSION_READS,
+    WHOLE_COLOUR,
     WIFI_VERSION_READS,
     Cap,
     Case,
@@ -16,6 +14,7 @@ from ..vocab import (
     ConnectRead,
     EffectKind,
     EffectRoute,
+    KelvinTable,
     Model,
     NativeFamily,
     Part,
@@ -26,8 +25,10 @@ from ..vocab import (
     StandardCommands,
     StandardStatus,
     Start,
+    Transfer,
     When,
     Writers,
+    replace,
 )
 
 _PROTOCOL_IDS = frozenset({(1, 1), (1, 2), (1, 3)})
@@ -49,12 +50,13 @@ _STATUS = StandardStatus(
 )
 _SCENES = Scenes("h60a6", frozenset({0}))
 _EFFECTS = {
-    EffectKind.NATIVE_DIY: EffectRoute(Transfer.A3, Start.DIY, 254),
-    EffectKind.NATIVE_PAINT: EffectRoute(Transfer.A4, Start.DIY, 254),
+    EffectKind.NATIVE_DIY: EffectRoute(Transfer.A3, Start.DIY, fixed_code=254),
+    EffectKind.NATIVE_PAINT: EffectRoute(Transfer.A4, Start.DIY, fixed_code=254),
 }
 _NATIVE_FAMILIES = {
-    797: NativeFamily(EffectKind.NATIVE_DIY, Transfer.A3, native_bodies.SUBTYPE),
-    798: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.A4, native_bodies.SUBTYPE),
+    774: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.A4, NATIVE_BODY_SUBTYPE),
+    797: NativeFamily(EffectKind.NATIVE_DIY, Transfer.A3, NATIVE_BODY_SUBTYPE),
+    798: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.A4, NATIVE_BODY_SUBTYPE),
 }
 _CONFIRM = {**STANDARD_CONFIRM, Cap.BRIGHTNESS: ACK}  # no standalone brightness read; bulk replies also carry it
 
@@ -67,7 +69,7 @@ _STATUS_PAGES = replace(
     polled=(*_STATUS.polled, PolledRead(Read.SEGMENTS, Clock.SEGMENTS)),
 )
 _PARTS_RGB = tuple(replace(p, caps=p.caps - {Cap.COLOUR_TEMP}) for p in _PARTS)
-_COMMANDS_WHOLE = replace(_COMMANDS, segments=1, writers=Writers(static_colour=whole_colour.static_colour))
+_COMMANDS_WHOLE = replace(_COMMANDS, segments=1, writers=Writers(static_colour=WHOLE_COLOUR))
 _PARTS_WHOLE = (Part("panel", (), 0, frozenset({Cap.BRIGHTNESS})), Part("ring", (), 1))
 _PARTS_SWITCHED = (Part("panel", (), 0), Part("ring", (), 1))  # on/off only where colour is not qualified
 _WHOLE = {
@@ -99,6 +101,7 @@ MODEL = Model(
     confirm=_CONFIRM,
     scenes=_SCENES,
     effects=_EFFECTS,
+    native_presets=CEILING_NATIVE_PRESETS,
     lights=_LIGHTS,
     native_families=_NATIVE_FAMILIES,
     power_on_behaviour=True,  # the reference offers it to the product type, whatever the identity

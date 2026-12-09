@@ -4,8 +4,6 @@ from dataclasses import replace
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.h617a import MODEL
-from custom_components.ha_govee_led_ble.models.h6199 import MODEL as H6199
 from custom_components.ha_govee_led_ble.models.vocab import (
     Case,
     Model,
@@ -14,9 +12,11 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     When,
 )
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
+from tests.lamps import HRGBIC as MODEL
+from tests.lamps import HVIDEO as VIDEO_MODEL
 
 LISTED, UNLISTED = (10, 1), (11, 1)
-ON_LISTED, OTHERWISE = (Scenes("h617a", frozenset({n})) for n in (1, 0))
+ON_LISTED, OTHERWISE = (Scenes(MODEL.folder, frozenset({n})) for n in (1, 0))
 BY_PROTOCOL = replace(
     MODEL,
     rules=(
@@ -82,10 +82,10 @@ def test_two_protocol_ids_at_once_refuse() -> None:
 
 
 def test_firmware_and_hardware_are_required_and_the_wifi_versions_are_not() -> None:
-    identity = Identity(H6199)
+    identity = Identity(VIDEO_MODEL)
     identity.advertisement(STANDARD_LANGUAGE)
     assert identity.missing == ["firmware version", "hardware version"]
-    assert identity.current == H6199  # identity is still being read with the declared model
+    assert identity.current == VIDEO_MODEL  # identity is still being read with the declared model
 
     identity.update({"firmware": "1.10.04", "hardware": "3.02.01"})
 
@@ -104,7 +104,10 @@ def test_an_advertisement_without_manufacturer_data_is_an_older_lamp() -> None:
 
 def test_a_protocol_id_counts_only_under_the_names_the_model_reads_it_under() -> None:
     model = replace(BY_PROTOCOL, protocol_id_names=("GBK_",))
-    for name, scenes in (("ihoment_H617A_EEFF", OTHERWISE), ("GBK_H617A_EEFF", ON_LISTED)):
+    for name, scenes in (
+        (f"ihoment_{MODEL.sku}_EEFF", OTHERWISE),
+        (f"GBK_{MODEL.sku}_EEFF", ON_LISTED),
+    ):
         identity = _identified(model)
         identity.advertisement(_advertising(LISTED), name)
         assert identity.current.scenes == scenes, name
@@ -127,7 +130,7 @@ def test_a_conflict_is_never_mistaken_for_unknown_identity() -> None:
 
 
 def test_a_version_the_lamp_has_not_reported_holds_no_condition() -> None:
-    identity = Identity(H6199)
+    identity = Identity(VIDEO_MODEL)
     identity.update({"firmware": "1.10.04", "hardware": "3.02.01"})
     identity.advertisement(STANDARD_LANGUAGE)
 

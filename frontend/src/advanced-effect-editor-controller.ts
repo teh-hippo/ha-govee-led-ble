@@ -92,23 +92,22 @@ export class AdvancedEffectEditorController {
     }
     if (key === "distribution") {
       const distribution = this.activeLayer.distribution;
-      const extensions = (distribution.extensions ?? 0) | (distribution.method & 0x70);
       return this.updateLayer({ distribution: {
         ...distribution,
-        method: distribution.method & 15,
-        ...(extensions ? { extensions } : {}),
         ...update,
       } });
     }
     return this.updateLayer({ [key]: { ...this.activeLayer[key], ...update } } as Partial<EffectLayer>);
   }
 
-  public addLayer(): AdvancedContent | undefined {
+  public addLayer(defaultLayer?: EffectLayer): AdvancedContent | undefined {
     if (!this.content || this.disabled || this.content.layers.length >= AUTHORING_LAYER_LIMIT) {
       return undefined;
     }
-    const layer = blankLayer();
-    layer.excess = this.content.layers[this.activeLayerIndex]?.excess ?? "";
+    const layer = blankLayer(defaultLayer);
+    if (!defaultLayer) {
+      layer.excess = this.content.layers[this.activeLayerIndex]?.excess ?? "";
+    }
     setAdvancedLayerLabel(layer, nextAdvancedLayerLabel(this.content));
     const layers = [...this.content.layers.map(cloneLayer), layer];
     this.activateLayer(layers.length - 1);
@@ -214,7 +213,7 @@ export class AdvancedEffectEditorController {
   }
 
   private contentChange(layers: EffectLayer[], install = false): AdvancedContent {
-    const content: AdvancedContent = { ...this.content!, kind: "advanced", layers };
+    const content: AdvancedContent = { ...this.content!, kind: "layered", layers };
     if (install) {
       this.content = content;
     }

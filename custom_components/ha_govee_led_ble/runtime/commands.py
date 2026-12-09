@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator, Hashable, Iterable, Mapping
+from collections.abc import AsyncIterator, Callable, Hashable, Iterable, Mapping
 from contextlib import asynccontextmanager
 
 from bleak.exc import BleakError
@@ -67,11 +67,11 @@ class Commands:
                 waiter.set_result(None)
         self._waiters.clear()
 
-    async def submit(self, intent: Intent, owner: object = None) -> bool:
+    async def submit(self, intent: Intent, owner: object = None, *, when: Callable[[], bool] | None = None) -> bool:
         """Run an intent for its owner, who now owns the light's appearance unless it is a read; whether the lamp
         confirmed every value it asked for."""
-        if not isinstance(intent, Query):
-            self.owner = owner
+        if not isinstance(intent, Query) and owner is None:
+            self.owner = None
         mode = self.state.value("mode")
         intent = intents.complete(intent, self.state.reported, self.saved)
         m = self.identity.current
@@ -80,9 +80,14 @@ class Commands:
         generations = self.state.request(values)
         key = _control(intent)
         token = self._latest[key] = object()
+        sent = False
+        ok = False
         try:
             async with self._lock:
-                if self._latest.get(key) is token:
+                if self._latest.get(key) is token and (when is None or when()):
+                    if not isinstance(intent, Query):
+                        self.owner = owner
+                    sent = True
                     writes = None
                     started = time.monotonic()
                     try:
@@ -95,7 +100,7 @@ class Commands:
                                 if (fresh := self._values(m, intent, steps)) != values:
                                     values, generations = fresh, self.state.request(fresh)
                             ready = time.monotonic()
-                            await self._execute(m, intent, steps, generations, values)
+                            ok = await self._execute(m, intent, steps, generations, values)
                             if also := intents.also_changed(m, intent, mode):
                                 await self.read([Query(read) for read in also])
                         _LOGGER.debug(
@@ -109,10 +114,12 @@ class Commands:
                         if writes in (None, self._writes):
                             self.state.withdraw(generations)  # nothing reached the device
                         raise
+                else:
+                    self.state.withdraw(generations)
         finally:
             if self._latest.get(key) is token:
                 del self._latest[key]
-        return self.state.confirmed(generations)
+        return sent and ok
 
     def check(self, intent: Intent) -> None:
         """Build an intent as `submit` would, sending nothing: raises what it would refuse."""
@@ -242,21 +249,26 @@ class Commands:
         steps: list[tuple[Intent, list[bytes]]],
         generations: dict[FieldKey, int],
         values: Mapping[FieldKey, object],
-    ) -> None:
+    ) -> bool:
         covered: set[FieldKey] = set()
+        confirmed = True
         try:
             for step, frames in steps:
                 # A step answers for the values it leaves as the request's: not one a later step replaces.
                 keys = [key for key, value in self._fields(m, step).items() if values[key] == value]
                 owned = {k: generations[k] for k in keys}
-                await self._execute_step(m, step, frames, owned, {k: values[k] for k in keys})
+                confirmed = await self._execute_step(m, step, frames, owned, {k: values[k] for k in keys}) and confirmed
                 covered.update(keys)
         except BaseException:
             self.state.withdraw({k: generations[k] for k in values.keys() - covered})  # what was never sent
             raise
         if rest := values.keys() - covered:  # what the request's own evidence shows, such as the effect it left
             evidence = intents.evidence(m, intent)
-            await self._confirm(m, evidence, {k: generations[k] for k in rest}, {k: values[k] for k in rest})
+            confirmed = (
+                await self._confirm(m, evidence, {k: generations[k] for k in rest}, {k: values[k] for k in rest})
+                and confirmed
+            )
+        return confirmed
 
     async def _execute_step(
         self,
@@ -265,7 +277,7 @@ class Commands:
         frames: list[bytes],
         generations: dict[FieldKey, int],
         values: Mapping[FieldKey, object],
-    ) -> None:
+    ) -> bool:
         try:
             events = await self._send(frames, m.pacing.reply, uploads_acknowledged=_upload_acked(m, intent))
         except RejectedError, UnansweredError:
@@ -284,25 +296,26 @@ class Commands:
         if evidence == ACK:
             if acknowledged:
                 self.state.confirm(generations)
-            return
-        await self._confirm(m, evidence, generations, values)
+            return acknowledged
+        return await self._confirm(m, evidence, generations, values)
 
     async def _confirm(
         self, m: Model, evidence: Evidence | None, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
-    ) -> None:
+    ) -> bool:
         """Read what confirms a write. A mismatch earns one re-read, never acceptance; without a matching fresh reply
         the value stays requested."""
         if evidence is None or evidence == ACK or not values:
-            return
+            return True
         queries = _checks(m, evidence, values)
         try:
             for _attempt in range(_READS_PER_CHECK):
                 fresh = await self.read(queries)
                 if all(key in fresh and self.state.matches(key, value, fresh[key]) for key, value in values.items()):
                     self.state.confirm(generations)
-                    return
+                    return True
         except UnansweredError:
-            return  # the write was sent; the value stays requested until the next connection reads it
+            return False  # the write was sent; the value stays requested until the next connection reads it
+        return False
 
     async def read(self, queries: list[Query], *, once: bool = False) -> dict[FieldKey, object]:
         """Send queries and return the fields their replies carried. As in the reference, an unanswered query is
@@ -426,7 +439,7 @@ class Commands:
 
 
 def _upload_acked(m: Model, intent: Intent) -> bool:
-    return (intents.CAPS.get(type(intent)) or intents.effect_kind(intent)) in m.upload_acks
+    return (intents.capability(intent) or intents.effect_kind(intent)) in m.upload_acks
 
 
 def _groups(m: Model, segments: Iterable[int]) -> list[int]:

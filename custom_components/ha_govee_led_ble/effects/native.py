@@ -1,39 +1,46 @@
 """Saved native content becomes named layer settings; unknown wire fields are retained."""
 
 from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from typing import Any
 
+from ..models.native_presets import NativePaintPreset
 from ..models.vocab import EffectKind, Model
 from ..protocol.writers import native_bodies as bodies
-from .content import EffectError, integer, rgb
+from .content import NATIVE_DIY_KIND, NATIVE_PAINT_KIND, EffectError, integer, rgb
 
 _BYTE = 0xFF
 _WORD = 0xFFFF
 _PERCENT = 100
-_CATEGORY = {"single-layer": "effects", "multi-layered": "multi_layered", "advanced": "advanced"}
+_PALETTE_MIN = 1
+_PALETTE_MAX = 8
+_SIGNED_MIN = -128
+_SIGNED_MAX = 127
+_LAYER_KINDS = bodies.Layers.LayerKind
 
 
-def categories(model: Model, catalogue: Mapping[str, Any]) -> frozenset[str]:
-    """Studio's categories for the native templates whose family this identity takes authored content of."""
-    return frozenset(
-        _CATEGORY.get(template["category"], "effects")
-        for template in catalogue["templates"]
-        if (family := model.native_families.get(template["content"].get("family"))) is not None
-        and family.body in model.effects
-    )
+def categories(model: Model) -> frozenset[str]:
+    """Studio's native authored category when this identity supports a native body."""
+    found: set[str] = set()
+    if {EffectKind.NATIVE_DIY, EffectKind.NATIVE_PAINT} & model.effects.keys():
+        found.add("effects")
+    if EffectKind.NATIVE_PAINT in model.effects and any(
+        isinstance(preset, NativePaintPreset) for preset in model.native_presets
+    ):
+        found.add("advanced")
+    return frozenset(found)
 
 
-def decode(
-    model: Model, content: Mapping[str, Any], catalogue: Mapping[str, Any], *, scene: bool = False
-) -> bodies.Body:
+def decode(model: Model, content: Mapping[str, Any], *, scene: bool = False) -> bodies.Body:
     """The body of saved native content: a scene needs only its family's route; authored content also the lamp's
     permission for the family's body format."""
-    if content.get("model") != model.sku:
-        raise EffectError("native content belongs to another model")
     family = model.native_families.get(integer(content, "family", 0, _WORD))
     if family is None or not (scene or family.body in model.effects):
         raise EffectError("native effect family is not supported by this identity")
     kind = family.body
+    expected = NATIVE_DIY_KIND if kind is EffectKind.NATIVE_DIY else NATIVE_PAINT_KIND
+    if content.get("kind") != expected:
+        raise EffectError(f"native family requires {expected} content")
     if any(content.get(key) for key in ("projector_layers", "revision", "combined", "section_tail")):
         raise EffectError("native fields do not match this body's format")
     layers = _sequence(content.get("layers"), "layers", 1, _BYTE)
@@ -51,11 +58,83 @@ def decode(
     if kind is not EffectKind.NATIVE_DIY:
         raise EffectError("native family has no layer reader")
     return bodies.DiyBody(
-        tuple(_diy(_mapping(layer), catalogue["catalogue"]["limits"]) for layer in layers),
+        tuple(_diy(_mapping(layer)) for layer in layers),
         tuple(rgb(c, "background") for c in _sequence(content.get("backgrounds"), "backgrounds", 0, _BYTE)),
-        integer(content, "background_flag", 0, _BYTE),
+        integer(content, "background_brightness", 0, _BYTE),
         _hex(content, "opaque"),
     )
+
+
+def content(
+    body: bodies.Body,
+    family: int,
+    template: Mapping[str, int] | None = None,
+    speed: int | None = None,
+) -> dict[str, Any]:
+    if isinstance(body, bodies.PaintBody):
+        return {
+            "kind": NATIVE_PAINT_KIND,
+            "family": family,
+            "layers": [_paint_content(layer) for layer in body.layers],
+            "background": list(body.background),
+            "background_brightness": body.background_brightness,
+            "show_type": body.show_type,
+            "opaque": body.unknown_tail.hex(),
+            "preset_id": None,
+            "template": dict(template) if template is not None else None,
+            "speed_index": speed,
+        }
+    return {
+        "kind": NATIVE_DIY_KIND,
+        "family": family,
+        "layers": [_diy_content(layer) for layer in body.layers],
+        "backgrounds": [list(colour) for colour in body.backgrounds],
+        "background_brightness": body.background_brightness,
+        "opaque": body.unknown_tail.hex(),
+        "preset_id": None,
+        "template": dict(template) if template is not None else None,
+        "speed_index": speed,
+    }
+
+
+def _paint_content(layer: bodies.PaintLayer | bodies.OpaqueLayer) -> dict[str, Any]:
+    if isinstance(layer, bodies.OpaqueLayer):
+        return {"type": "opaque", "kind": layer.kind, "data": layer.unknown_data.hex()}
+    return {
+        "type": "paint",
+        "groups": [{"colour": list(group.colour), "indices": list(group.indices)} for group in layer.groups],
+        "action": layer.action,
+        "speed": layer.speed,
+        "brightness": layer.brightness,
+        "priority": layer.priority,
+        "duration": layer.duration,
+        "opaque": layer.unknown_tail.hex(),
+        "data_opaque": layer.unknown_data_tail.hex(),
+        "trailing": layer.unknown_trailing.hex(),
+    }
+
+
+def _diy_content(layer: bodies.DiyLayer | bodies.OpaqueLayer) -> dict[str, Any]:
+    if isinstance(layer, bodies.OpaqueLayer):
+        return {"type": "opaque", "kind": layer.kind, "data": layer.unknown_data.hex()}
+    fields = asdict(layer)
+    fields["palette"] = [list(colour) for colour in layer.palette]
+    fields["opaque"] = fields.pop("unknown_tail").hex()
+    fields["type"] = "diy"
+    fields["kind"] = (
+        layer.kind
+        if isinstance(layer, bodies.SingleParameterLayer)
+        else {
+            bodies.AreaFlowLayer: bodies.Layers.LayerKind.area_flow,
+            bodies.LineFlowLayer: bodies.Layers.LayerKind.line_flow,
+            bodies.SpreadGatherLayer: bodies.Layers.LayerKind.spread_gather,
+            bodies.RotationLayer: bodies.Layers.LayerKind.rotation,
+            bodies.RandomBreathingLayer: bodies.Layers.LayerKind.random_breathing,
+            bodies.MeteorLayer: bodies.Layers.LayerKind.meteor,
+            bodies.RandomGradientLayer: bodies.Layers.LayerKind.random_gradient,
+        }[type(layer)]
+    )
+    return fields
 
 
 def _mapping(value: object) -> Mapping[str, Any]:
@@ -80,15 +159,21 @@ def _hex(raw: Mapping[str, Any], key: str) -> bytes:
         raise EffectError(f"{key} must be hexadecimal") from error
 
 
-def _optional(raw: Mapping[str, Any], key: str, high: int = _BYTE) -> int:
-    return integer({key: raw.get(key, 0)}, key, 0, high)
+def _optional(raw: Mapping[str, Any], key: str, default: int = 0, high: int = _BYTE) -> int:
+    return integer({key: raw.get(key, default)}, key, 0, high)
 
 
-def _indices(value: object, high: int, count: int = _WORD) -> tuple[int, ...]:
-    return tuple(integer({"point": p}, "point", 0, high) for p in _sequence(value, "points", 0, count))
+def _indices(value: object, high: int, count: int = _WORD, low: int = 0) -> tuple[int, ...]:
+    return tuple(integer({"point": p}, "point", 0, high) for p in _sequence(value, "points", low, count))
 
 
-def _diy(raw: Mapping[str, Any], limits: Mapping[str, Any]) -> bodies.DiyLayer | bodies.OpaqueLayer:
+def _palette(raw: Mapping[str, Any]) -> tuple[tuple[int, int, int], ...]:
+    return tuple(
+        rgb(colour, "palette") for colour in _sequence(raw.get("palette"), "palette", _PALETTE_MIN, _PALETTE_MAX)
+    )
+
+
+def _diy(raw: Mapping[str, Any]) -> bodies.DiyLayer | bodies.OpaqueLayer:
     kind = integer(raw, "kind", 0, _BYTE)
     if raw.get("type") == "opaque":
         return bodies.OpaqueLayer(kind, _hex(raw, "data"))
@@ -99,21 +184,92 @@ def _diy(raw: Mapping[str, Any], limits: Mapping[str, Any]) -> bodies.DiyLayer |
         or raw.get("temperatures")
     ):
         raise EffectError("native layer does not match the DIY format")
-    return bodies.DiyLayer(
-        kind,
-        integer(raw, "speed", 0, _PERCENT),
-        tuple(
-            rgb(c, "palette")
-            for c in _sequence(raw.get("palette"), "palette", limits["palette_min"], limits["palette_max"])
-        ),
-        _hex(raw, "parameters"),
-        _optional(raw, "parameter"),
-        _optional(raw, "flag"),
-        _indices(raw.get("points", []), _BYTE, _BYTE),
-        _optional(raw, "direction"),
-        _optional(raw, "angle", _WORD),
-        _hex(raw, "opaque"),
-    )
+    speed, palette, unknown_tail = integer(raw, "speed", 0, _PERCENT), _palette(raw), _hex(raw, "opaque")
+    if kind == _LAYER_KINDS.area_flow:
+        return bodies.AreaFlowLayer(
+            speed,
+            palette,
+            integer(raw, "start_x", _SIGNED_MIN, _SIGNED_MAX),
+            integer(raw, "start_y", _SIGNED_MIN, _SIGNED_MAX),
+            integer(raw, "width", 0, _BYTE),
+            integer(raw, "height", 0, _BYTE),
+            integer(raw, "direction", 0, _BYTE),
+            integer(raw, "point_1_x", _SIGNED_MIN, _SIGNED_MAX),
+            integer(raw, "point_1_y", _SIGNED_MIN, _SIGNED_MAX),
+            integer(raw, "point_2_x", _SIGNED_MIN, _SIGNED_MAX),
+            integer(raw, "point_2_y", _SIGNED_MIN, _SIGNED_MAX),
+            _optional(raw, "scale_start", _PERCENT),
+            _optional(raw, "scale_end", _PERCENT),
+            _optional(raw, "mode", 1),
+            _optional(raw, "rebound", 1),
+            unknown_tail,
+        )
+    if kind == _LAYER_KINDS.line_flow:
+        return bodies.LineFlowLayer(
+            speed,
+            palette,
+            integer(raw, "direction", 0, _BYTE),
+            integer(raw, "random_points", 0, _BYTE),
+            _indices(raw.get("points"), _BYTE, _BYTE, _PALETTE_MIN),
+            _optional(raw, "range_start", _PERCENT),
+            _optional(raw, "range_end", _PERCENT),
+            _optional(raw, "mode", 1),
+            _optional(raw, "colourful", 1),
+            _optional(raw, "rebound"),
+            unknown_tail,
+        )
+    if kind == _LAYER_KINDS.spread_gather:
+        return bodies.SpreadGatherLayer(
+            speed,
+            palette,
+            integer(raw, "mode", 0, _BYTE),
+            integer(raw, "laps", 0, _BYTE),
+            integer(raw, "direction", 0, _BYTE),
+            _optional(raw, "range_start", _PERCENT),
+            _optional(raw, "range_end", _PERCENT),
+            _optional(raw, "style", 1),
+            _optional(raw, "rebound", 1),
+            unknown_tail,
+        )
+    if kind == _LAYER_KINDS.rotation:
+        return bodies.RotationLayer(
+            speed,
+            palette,
+            integer(raw, "direction", 0, _BYTE),
+            integer(raw, "angle", 0, _WORD),
+            _optional(raw, "rebound"),
+            unknown_tail,
+        )
+    if kind == _LAYER_KINDS.random_breathing:
+        return bodies.RandomBreathingLayer(
+            speed,
+            palette,
+            integer(raw, "led_count", 0, _BYTE),
+            integer(raw, "synchronised", 0, _BYTE),
+            unknown_tail,
+        )
+    if kind == _LAYER_KINDS.meteor:
+        return bodies.MeteorLayer(
+            speed,
+            palette,
+            integer(raw, "direction", 0, _BYTE),
+            integer(raw, "led_count", 0, _BYTE),
+            integer(raw, "trail_length", 0, _BYTE),
+            integer(raw, "interval_seconds", 0, _BYTE),
+            integer(raw, "mode", 0, _BYTE),
+            unknown_tail,
+        )
+    if kind == _LAYER_KINDS.random_gradient:
+        return bodies.RandomGradientLayer(
+            speed,
+            palette,
+            integer(raw, "block_min", 0, _BYTE),
+            integer(raw, "block_max", 0, _BYTE),
+            unknown_tail,
+        )
+    if kind in {_LAYER_KINDS.fade, _LAYER_KINDS.breathing, _LAYER_KINDS.flashing}:
+        return bodies.SingleParameterLayer(kind, speed, palette, _optional(raw, "mode", 1), unknown_tail)
+    raise EffectError(f"unknown native DIY layer kind {kind}")
 
 
 def _paint(raw: Mapping[str, Any], capacity: int) -> bodies.PaintLayer | bodies.OpaqueLayer:

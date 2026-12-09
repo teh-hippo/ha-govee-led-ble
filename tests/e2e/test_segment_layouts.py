@@ -1,21 +1,21 @@
-"""An H618A through HA, for each identity: the lamp only answers the segment page layout it speaks."""
+"""An HPAGES through HA, for each identity: the lamp only answers the segment page layout it speaks."""
 
 import pytest
 from homeassistant.const import STATE_ON
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
-from custom_components.ha_govee_led_ble.models.h618a import MODEL
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import WHITE, Domain, Lamp, Speaks
+from tests.lamps import HPAGES as MODEL
 
-ENTITY = "light.govee_h618a"
-NAME = "ihoment_H618A_EEFF"
+ENTITY = "light.govee_hpages"
+NAME = "ihoment_HPAGES_EEFF"
 RED = (255, 0, 0)
 # Manufacturer data keyed as HA keys it: company 0x88vv (broadcast version vv), then magic, type u2be, code.
 THREE_PER_PAGE = Speaks(MODEL, NAME, b"1.06.00", b"1.00.02", "segments", 3, {0x8803: bytes.fromhex("ec000201")})
 # As an owner's lamp reported itself (architecture §3.1, the labelled deviation).
 FOUR_PER_PAGE = Speaks(MODEL, NAME, b"1.00.11", b"3.08.01", "segments", 4, {0x8803: bytes.fromhex("ec000301")})
-# An older lamp, read as every H618A is: broadcast version 0 carries no protocol ID.
+# An older lamp, read as every HPAGES is: broadcast version 0 carries no protocol ID.
 OLDER = Speaks(MODEL, NAME, b"1.05.00", b"1.00.01", "segments", 3, {0x8800: bytes.fromhex("ec000201")})
 LAMPS = pytest.mark.parametrize(
     "lamp",

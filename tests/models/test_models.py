@@ -3,6 +3,7 @@
 import json
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from homeassistant.util.yaml import load_yaml_dict
@@ -80,6 +81,14 @@ def test_discovery_matchers_name_exactly_the_registered_models() -> None:
     assert {registry.model_from_ble_name(name) for name in names} == {model.sku for model in MODELS}
 
 
+def test_ble_names_only_match_the_named_prefix_forms() -> None:
+    assert registry.model_from_ble_name("Kitchen_H617A_Lamp") is None
+    with patch.dict(registry.MODELS, {"H617A": registry.MODELS["H617A"]}):
+        assert registry.model_from_ble_name("ihoment_H617A_1234") == "H617A"
+    with patch.dict(registry.MODELS, {"HRGBIC": registry.MODELS["H617A"]}):
+        assert registry.model_from_ble_name("ihoment_HRGBIC_AABB") == "HRGBIC"
+
+
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
 def test_model_is_consistent(model: Model) -> None:
     assert check(model) == []
@@ -119,6 +128,17 @@ def _query(read: Read) -> bytes:
 
 
 H617A = registry.MODELS["H617A"]
+H617E = registry.MODELS["H617E"]
+
+
+def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
+    assert H617E.music is not None
+    mode = next(mode for mode in H617E.music.modes if mode.slug == "piano_keys")
+    assert mode.preset is not None
+
+    sent = frames(H617E, MusicIntent(mode.slug, palette=tuple(reversed(mode.preset.palette))))
+
+    assert b"\x00\x09\x23\x01\x0a" in b"".join(sent)
 
 
 def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identity() -> None:

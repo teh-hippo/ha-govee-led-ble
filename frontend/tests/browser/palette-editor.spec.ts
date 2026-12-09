@@ -1,11 +1,5 @@
 import { expect, test, type Locator, type Page } from "./test";
 
-const CONTEXTS = [
-  "direct-context",
-  "custom-context",
-  "advanced-context",
-] as const;
-
 test.beforeEach(async ({ page }) => {
   await page.goto("/tests/browser/fixtures/palette-editor.html");
 });
@@ -28,25 +22,23 @@ test("effect sequences retain their card layout without container-query support"
   )).toBe(true);
 });
 
-for (const contextName of CONTEXTS) {
-  test(`${contextName} activates an existing colour from touch completion`, async ({
-    page,
-  }) => {
-    const context = page.getByTestId(contextName);
-    const swatch = context.getByRole("button", {
-      name: /Edit colour 1,/,
-    });
-
-    await touchItem(swatch);
-
-    await expect(
-      context.getByRole("dialog", { name: "Edit colour" }),
-    ).toBeVisible();
-    await expect(
-      context.getByRole("button", { name: "Remove colour 1" }),
-    ).toBeVisible();
+test("direct-context activates an existing colour from touch completion", async ({
+  page,
+}) => {
+  const context = page.getByTestId("direct-context");
+  const swatch = context.getByRole("button", {
+    name: /Edit colour 1,/,
   });
-}
+
+  await touchItem(swatch);
+
+  await expect(
+    context.getByRole("dialog", { name: "Edit colour" }),
+  ).toBeVisible();
+  await expect(
+    context.getByRole("button", { name: "Remove colour 1" }),
+  ).toBeVisible();
+});
 
 test("touch compatibility clicks do not double-activate colours", async ({
   page,

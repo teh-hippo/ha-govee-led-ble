@@ -1,9 +1,8 @@
 import type {
-  CustomEffectCatalogue,
   CatalogueTemplateContent,
   CatalogueTemplateDefaultDetail,
   DeviceCapabilities,
-  EditorApiInfo,
+  DeviceLiveState,
   EffectContent,
   DiyDestinationConsent,
   EffectUserState,
@@ -23,12 +22,12 @@ import {
 } from "./effect-editor-model";
 import { errorCode } from "./ui-utils";
 import {
-  decodeCustomCatalogue,
   decodeCatalogueTemplateDefaultDetail,
+  decodeDeviceLiveState,
   decodeDevices,
+  decodeDevicesResponse,
   decodeEffectCompatibility,
   decodeRetainedMusicEdit,
-  decodeEditorApiInfo,
   decodeEffectUserState,
   decodeLibraryItem,
   decodeLibrarySnapshot,
@@ -62,13 +61,8 @@ export class EffectStudioApi {
     this.overwriteConfirmation = confirm;
   }
 
-  public async info(): Promise<EditorApiInfo> {
-    return decodeEditorApiInfo(await this.call("info"));
-  }
-
-  public async devices(): Promise<DeviceCapabilities[]> {
-    const result = await this.call("devices");
-    return decodeDevices(resultField(result, "devices"));
+  public async devices(): Promise<{ integration_version: string | null; devices: DeviceCapabilities[] }> {
+    return decodeDevicesResponse(await this.call("devices"));
   }
 
   public async device(configEntryId: string): Promise<DeviceCapabilities> {
@@ -80,19 +74,19 @@ export class EffectStudioApi {
   }
 
   public async contentCompatibility(configEntryId: string, content: EffectContent) {
-    const result = await this.call("device", {config_entry_id: configEntryId, content: effectContentToWire(content)});
+    const result = await this.call("validate", {config_entry_id: configEntryId, content: effectContentToWire(content)});
     return decodeEffectCompatibility(resultField(result, "compatibility"));
   }
 
   public subscribeDevice(
     configEntryId: string,
-    callback: (device: DeviceCapabilities) => void,
+    callback: (device: DeviceLiveState) => void,
     onError?: (error: Error) => void,
   ): Promise<() => void> {
     return this.hass.connection.subscribeMessage(
       (payload) => {
         try {
-          callback(decodeDevices([resultField(payload, "device")])[0]);
+          callback(decodeDeviceLiveState(resultField(payload, "device_state")));
         } catch (error) {
           onError?.(asError(error));
         }
@@ -102,11 +96,6 @@ export class EffectStudioApi {
         config_entry_id: configEntryId,
       },
     );
-  }
-
-  public async customCatalogue(): Promise<CustomEffectCatalogue> {
-    const result = await this.call("custom/catalogue");
-    return decodeCustomCatalogue(resultField(result, "catalogue"));
   }
 
   public async editRetainedMusic(configEntryId: string, edit: import("./types").RetainedMusicEdit,
@@ -250,10 +239,9 @@ export class EffectStudioApi {
     configEntryId: string,
     item: Pick<LibraryItem, "id" | "version">,
     diyCode?: number,
-    live = false,
     destinationConsent?: DiyDestinationConsent,
   ): Promise<void> {
-    await this.call("apply", {
+    const response = await this.call("apply", {
       config_entry_id: configEntryId,
       item_id: item.id,
       expected_version: item.version,
@@ -262,8 +250,8 @@ export class EffectStudioApi {
       ...(destinationConsent === undefined ? {} : {
         diy_destination_consent: destinationConsent,
       }),
-      ...(live ? { live: true } : {}),
     });
+    assertConfirmedDeployment(response);
   }
 
   public async applySnapshot(
@@ -274,7 +262,7 @@ export class EffectStudioApi {
     diyCode?: number,
     destinationConsent?: DiyDestinationConsent,
   ): Promise<void> {
-    await this.call("apply_snapshot", {
+    const response = await this.call("apply", {
       config_entry_id: configEntryId,
       name,
       content: effectContentToWire(content),
@@ -285,26 +273,7 @@ export class EffectStudioApi {
         diy_destination_consent: destinationConsent,
       }),
     });
-  }
-
-  public async applyScene(
-    configEntryId: string,
-    scene: SceneSummary,
-    speedIndex: number | null,
-  ): Promise<void> {
-    await this.call("scene/apply", {
-      config_entry_id: configEntryId,
-      scene_id: scene.scene_id,
-      effect_id: scene.effect_id,
-      ...(speedIndex === null ? {} : { speed_index: speedIndex }),
-    });
-  }
-
-  public async closePreviewSession(sessionId: string): Promise<void> {
-    const result = await this.call("preview/session/close", {
-      session_id: sessionId,
-    });
-    throwPreviewCancellationFailure(result);
+    assertConfirmedDeployment(response);
   }
 
   public async previewSnapshot(
@@ -318,7 +287,7 @@ export class EffectStudioApi {
     diyCode?: number,
     destinationConsent?: DiyDestinationConsent,
   ): Promise<void> {
-    await this.call("preview/apply_snapshot", {
+    await this.call("preview/apply", {
       session_id: sessionId,
       sequence,
       config_entry_id: configEntryId,
@@ -342,7 +311,7 @@ export class EffectStudioApi {
     speedIndex: number | null,
     persistDefault = false,
   ): Promise<void> {
-    await this.call("preview/apply_scene", {
+    await this.call("preview/apply", {
       session_id: sessionId,
       sequence,
       config_entry_id: configEntryId,
@@ -357,12 +326,12 @@ export class EffectStudioApi {
   public async cancelPreview(
     sessionId: string,
     configEntryId?: string,
-  ): Promise<void> {
+  ): Promise<string[]> {
     const result = await this.call("preview/cancel", {
       session_id: sessionId,
       ...(configEntryId ? { config_entry_id: configEntryId } : {}),
     });
-    throwPreviewCancellationFailure(result);
+    return previewCancellationOutcomes(result);
   }
 
   public async sceneCatalogue(
@@ -386,17 +355,6 @@ export class EffectStudioApi {
       config_entry_id: configEntryId,
       scene_id: sceneId,
       effect_id: effectId,
-    }).then(decodeSceneDetail);
-  }
-
-  public resetScene(
-    configEntryId: string,
-    scene: SceneSummary,
-  ): Promise<SceneDetail> {
-    return this.call("scene/reset", {
-      config_entry_id: configEntryId,
-      scene_id: scene.scene_id,
-      effect_id: scene.effect_id,
     }).then(decodeSceneDetail);
   }
 
@@ -433,16 +391,6 @@ export class EffectStudioApi {
       template_id: templateId,
       content: effectContentToWire(content),
       updated_at: new Date().toISOString(),
-    }).then(decodeCatalogueTemplateDefaultDetail);
-  }
-
-  public resetTemplateDefault(
-    configEntryId: string,
-    templateId: string,
-  ): Promise<CatalogueTemplateDefaultDetail> {
-    return this.call("template/default/reset", {
-      config_entry_id: configEntryId,
-      template_id: templateId,
     }).then(decodeCatalogueTemplateDefaultDetail);
   }
 
@@ -562,8 +510,8 @@ export class EffectStudioApi {
     if (guard && !guard()) {
       throw new EffectSaveCancelledError();
     }
-    return this.libraryMutation("library/overwrite", {
-      target_item_id: status.item.id,
+    return this.libraryMutation("library/update", {
+      item_id: status.item.id,
       expected_version: status.item.version,
       expected_updated_at: status.item.updated_at,
       name,
@@ -605,6 +553,15 @@ class StaleLibraryMutationError extends Error {
   }
 }
 
+class ApplyUnconfirmedError extends Error {
+  public constructor(
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 function decodeLibraryMutation(value: unknown): LibraryMutationResult {
   return {
     item: decodeLibraryItem(resultField(value, "item")),
@@ -622,17 +579,42 @@ function resultField(value: unknown, field: string): unknown {
   return (value as Record<string, unknown>)[field];
 }
 
-function throwPreviewCancellationFailure(value: unknown): void {
+function assertConfirmedDeployment(value: unknown): void {
+  if (typeof value !== "object" || value === null || !("deployment" in value)) return;
+  const deployment = value.deployment;
+  if (
+    typeof deployment !== "object" ||
+    deployment === null ||
+    !("phase" in deployment) ||
+    deployment.phase === "confirmed"
+  ) {
+    return;
+  }
+  const details = deployment as Record<string, unknown>;
+  const code = typeof details.error_code === "string"
+    ? details.error_code
+    : "apply_unconfirmed";
+  const message = code === "device_state_unconfirmed"
+    ? "The light did not confirm the applied effect."
+    : "The applied effect was not confirmed.";
+  throw new ApplyUnconfirmedError(code, message);
+}
+
+function previewCancellationOutcomes(value: unknown): string[] {
   const devices = resultField(value, "devices");
   if (!Array.isArray(devices)) {
     throw new Error("Malformed Effect Studio server payload: preview cancellation devices must be an array.");
   }
+  const outcomes: string[] = [];
   for (const device of devices) {
     if (typeof device !== "object" || device === null || Array.isArray(device)) {
       throw new Error("Malformed Effect Studio server payload: preview cancellation device must be an object.");
     }
     const details = device as Record<string, unknown>;
     if (details.outcome !== "failed") {
+      if (typeof details.outcome === "string") {
+        outcomes.push(details.outcome);
+      }
       continue;
     }
     throw new Error(
@@ -641,6 +623,7 @@ function throwPreviewCancellationFailure(value: unknown): void {
         : "Live cancellation could not restore the original light state.",
     );
   }
+  return outcomes;
 }
 
 function asError(error: unknown): Error {

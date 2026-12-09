@@ -1,4 +1,4 @@
-"""An H6199 through HA: both command languages, video, scenes by firmware, and power only without a protocol ID."""
+"""An HVIDEO through HA: both command languages, video, scenes by firmware, and power only without a protocol ID."""
 
 from dataclasses import replace
 from typing import Any
@@ -14,15 +14,22 @@ from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
-from custom_components.ha_govee_led_ble.models.catalogue import studio
-from custom_components.ha_govee_led_ble.models.h6199 import MODEL
-from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX, REPORT_PREFIX
+from custom_components.ha_govee_led_ble.models.authoring import video_template
+from custom_components.ha_govee_led_ble.models.vocab import outcomes
+from custom_components.ha_govee_led_ble.protocol.transport import (
+    A1_PREFIX,
+    A3_PREFIX,
+    COMMAND_PREFIX,
+    QUERY_PREFIX,
+    REPORT_PREFIX,
+)
 from tests.conftest import call, govee_entry, setup_loaded
 from tests.fake_lamp import HEALTHY, Domain, Lamp, Speaks, frame
+from tests.lamps import HVIDEO as MODEL
 from tests.studio_client import apply_custom_effect, cancel, live, saved, ws
 
-ENTITY = "light.govee_h6199"
-NAME = "ihoment_H6199_EEFF"
+ENTITY = "light.govee_hvideo"
+NAME = "ihoment_HVIDEO_EEFF"
 # Manufacturer data keyed as HA keys it: company 0x88vv (broadcast version vv), then magic, type u2be, code.
 WIFI = (b"1.00.30", b"1.03.00")
 STANDARD_PROTOCOL = {0x8803: bytes.fromhex("ec000201")}
@@ -47,9 +54,7 @@ CAMERA_ROWS = {
 }
 ANTICLOCKWISE = 1
 NEVER = 10**6  # replies dropped: the lamp never answers
-_STUDIO = studio(MODEL.folder)
-assert _STUDIO is not None
-MOVIE = next(t["content"] for t in _STUDIO["catalogue"]["templates"] if t["id"] == "template:video:movie")
+MOVIE = video_template(max(outcomes(MODEL), key=lambda m: len(m.video_settings)), "movie")
 MOVIE_SELECTOR = 0  # the video mode sub-command
 DETAIL_REPORT, LIGHT_STATUS = 0x30, 0x01  # lamp_reports.ksy
 MEMBERS_REPORT, DREAMVIEW_REPORT, DREAMVIEW_SWITCH = 0x40, 0x60, 0x01
@@ -131,6 +136,75 @@ async def test_the_early_language_drives_the_light(hass, setup_entry, lamp: Lamp
 
 
 @pytest.mark.parametrize(
+    ("lamp", "selector"),
+    [
+        pytest.param(EARLY_UPLOADS, 401, id="early"),
+        pytest.param(UPLOADS, 403, id="standard"),
+    ],
+    indirect=["lamp"],
+)
+async def test_layered_effects_use_the_resolved_scene_selector(
+    hass, setup_entry, lamp: Lamp, hass_ws_client, selector: int
+) -> None:
+    lamp.power = True
+    entry = await setup_entry(MODEL.sku)
+    client = await hass_ws_client(hass)
+    (device,) = (await ws(client, "devices"))["result"]["devices"]
+    content = {"kind": "layered", "layers": [device["catalogue"]["layered"]["default_layer"]]}
+
+    result = await live(client, entry, 1, content)
+
+    assert result["success"], result
+    await hass.async_block_till_done()
+    assert lamp.mode is not None
+    assert int.from_bytes(lamp.mode[1:], "little") == selector
+    await cancel(client)
+
+
+@pytest.mark.parametrize(
+    ("lamp", "transfer"),
+    [
+        pytest.param(EARLY_UPLOADS, A1_PREFIX, id="early"),
+        pytest.param(UPLOADS, A3_PREFIX, id="standard"),
+    ],
+    indirect=["lamp"],
+)
+async def test_combined_palette_requires_destination_consent_and_uses_the_command_language_transfer(
+    hass, setup_entry, lamp: Lamp, hass_ws_client, transfer: int
+) -> None:
+    lamp.power = True
+    entry = await setup_entry(MODEL.sku)
+    client = await hass_ws_client(hass)
+    (device,) = (await ws(client, "devices"))["result"]["devices"]
+    assert device["catalogue"]["destinations"]["palette_combined"] == {"min": 1, "max": 240}
+    content = {
+        "kind": "palette_combined",
+        "effects": [{"family": 0, "variant": 0}],
+        "speed": 50,
+        "palette": [[255, 0, 0]],
+    }
+    consent = {
+        "config_entry_id": entry.entry_id,
+        "destination": 1,
+        "minimum": 1,
+        "maximum": 240,
+        "overwrite_confirmed": True,
+    }
+
+    mark = len(lamp.written)
+    bare = await live(client, entry, 1, content, diy_code=consent["destination"])
+    rejected = await live(client, entry, 2, content, diy_destination_consent={**consent, "maximum": 239})
+    accepted = await live(client, entry, 3, content, diy_destination_consent=consent)
+
+    assert bare["error"]["code"] == "unsupported_model"
+    assert rejected["error"]["code"] == "unsupported_model"
+    assert accepted["success"], accepted
+    await hass.async_block_till_done()
+    assert {frame[0] for frame in lamp.written[mark:] if frame[0] in (A1_PREFIX, A3_PREFIX)} == {transfer}
+    await cancel(client)
+
+
+@pytest.mark.parametrize(
     ("lamp", "scenes"),
     [
         pytest.param(EARLY, ["Breathe"], id="selector-only"),
@@ -170,7 +244,116 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
     await setup_loaded(setup_entry, MODEL)
     client = await hass_ws_client(hass)
     (device,) = (await ws(client, "devices"))["result"]["devices"]
-    assert set(device["video_control_states"].values()) == {"supported"}
+    settings = device["catalogue"]["video"]["settings"]
+    assert settings == [
+        {
+            "id": "capture_region",
+            "label": "Capture region",
+            "kind": "scalar",
+            "fields": [
+                {
+                    "key": "full_screen",
+                    "label": "Capture area",
+                    "section": "general",
+                    "control": {
+                        "kind": "select",
+                        "default": True,
+                        "options": [
+                            {"value": True, "label": "Full screen"},
+                            {"value": False, "label": "Part screen"},
+                        ],
+                    },
+                }
+            ],
+            "blank_screen_policy": None,
+        },
+        {
+            "id": "sound_effects",
+            "label": "Sound effects",
+            "kind": "scalar",
+            "fields": [
+                {
+                    "key": "sound_effects",
+                    "label": "Sound effects",
+                    "section": "general",
+                    "control": {"kind": "switch", "default": False},
+                },
+                {
+                    "key": "sound_effects_softness",
+                    "label": "Softness",
+                    "section": "general",
+                    "when_true": "sound_effects",
+                    "control": {"kind": "number", "default": 50, "min": 1, "max": 100},
+                },
+            ],
+            "blank_screen_policy": None,
+        },
+        {
+            "id": "blank_screen",
+            "label": "Blank screen",
+            "kind": "scalar",
+            "fields": [
+                {
+                    "key": "blank_screen",
+                    "label": "Blank screen",
+                    "section": "general",
+                    "control": {"kind": "switch", "default": False},
+                }
+            ],
+            "blank_screen_policy": {
+                "default_detection": 2,
+                "default_low_brightness_seconds": 10,
+                "default_same_tone_seconds": 120,
+                "duration_min": 0,
+                "duration_max": 65535,
+            },
+        },
+        {
+            "id": "saturation",
+            "label": "Saturation",
+            "kind": "scalar",
+            "fields": [
+                {
+                    "key": "saturation",
+                    "label": "Saturation",
+                    "section": "image",
+                    "control": {"kind": "number", "default": 50, "min": 0, "max": 100},
+                }
+            ],
+            "blank_screen_policy": None,
+        },
+        {
+            "id": "white_balance",
+            "label": "White balance",
+            "kind": "scalar",
+            "fields": [
+                {
+                    "key": "white_balance_position",
+                    "label": "White balance",
+                    "section": "image",
+                    "control": {
+                        "kind": "number",
+                        "default": 17,
+                        "min": 1,
+                        "max": 20,
+                        "endpoints": ["Cool", "Warm"],
+                    },
+                }
+            ],
+            "blank_screen_policy": None,
+        },
+        {
+            "id": "relative_brightness",
+            "label": "Relative brightness",
+            "kind": "zones",
+            "key": "relative_brightness",
+            "zones": ["left", "top", "right", "bottom"],
+            "min": 1,
+            "max": 100,
+            "default": 100,
+        },
+    ]
+    assert "video_control_states" not in device
     await saved(client, "Film night", MOVIE)
 
     mark = len(lamp.written)
@@ -198,9 +381,9 @@ async def test_the_wifi_chip_decides_the_video_registers(
     await setup_loaded(setup_entry, MODEL)
     client = await hass_ws_client(hass)
     (device,) = (await ws(client, "devices"))["result"]["devices"]
-    states = device["video_control_states"]
+    settings = {setting["id"] for setting in device["catalogue"]["video"]["settings"]}
     registers = {"white_balance", "relative_brightness", "blank_screen"}
-    assert {k for k, v in states.items() if v == "supported"} & registers == supported
+    assert settings & registers == supported
 
 
 async def _observed(hass, hass_client, entry) -> dict[str, Any]:
@@ -218,7 +401,7 @@ async def test_dreamview_is_read_with_the_settings_and_switched_by_its_service(
         Domain.dreamview_members: bytes([1]).ljust(10, b"\0"),
         Domain.dreamview_brightness: bytes([100, 60]),
     }
-    entry = await setup_entry(title="Govee H6199", data={"model": MODEL.sku})
+    entry = await setup_entry(MODEL.sku, title="Govee HVIDEO")
     observed = await _observed(hass, hass_client, entry)
     assert observed["dreamview"] is False
     assert observed["dreamview_saturation"] == 80
@@ -244,7 +427,7 @@ async def test_every_dreamview_setting_is_written_as_the_reference_writes_it(
     hass, hass_client, setup_entry, lamp: Lamp
 ) -> None:
     lamp.dreamview[Domain.dreamview_members] = bytes([1]).ljust(10, b"\0")
-    entry = await setup_entry(title="Govee H6199", data={"model": MODEL.sku})
+    entry = await setup_entry(MODEL.sku, title="Govee HVIDEO")
     calls: dict[str, dict[str, Any]] = {
         "set_dreamview_saturation": {"saturation": 70},
         "set_dreamview_video_settings": {"apply_area": "part", "content_mode": "movie"},
@@ -273,7 +456,7 @@ async def test_every_dreamview_setting_is_written_as_the_reference_writes_it(
 @_lamps(UPLOADS)
 async def test_dreamview_the_lamp_reports_unasked_is_taken(hass, hass_client, setup_entry, lamp: Lamp) -> None:
     entry = await setup_entry(
-        title="Govee H6199", data={"model": MODEL.sku}, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD}
+        MODEL.sku, title="Govee HVIDEO", data={"model": MODEL.sku}, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD}
     )
     lamp.clients[-1].notify(frame(REPORT_PREFIX, DREAMVIEW_REPORT, DREAMVIEW_SWITCH, 1))
     lamp.clients[-1].notify(frame(REPORT_PREFIX, MEMBERS_REPORT, 1, 1))
@@ -297,7 +480,7 @@ async def test_a_power_change_the_lamp_reports_is_shown_and_everything_is_read_a
 ) -> None:
     lamp.power = True
     entry = await setup_entry(
-        title="Govee H6199", data={"model": MODEL.sku}, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD}
+        MODEL.sku, title="Govee HVIDEO", data={"model": MODEL.sku}, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD}
     )
     assert hass.states.get(ENTITY).state == STATE_ON
 
@@ -313,19 +496,34 @@ async def test_a_power_change_the_lamp_reports_is_shown_and_everything_is_read_a
 
 
 @_lamps(UPLOADS)
-async def test_a_video_write_keeps_what_the_lamp_reports(hass, setup_entry, lamp: Lamp, hass_ws_client) -> None:
+@pytest.mark.parametrize(
+    ("reported", "expected"),
+    [
+        pytest.param(None, bytes([MOVIE_SELECTOR, 0, 1, 50, 0, 50, 50]), id="reference-defaults"),
+        pytest.param(
+            bytes([MOVIE_SELECTOR, 0, 0, 30, 0, 40, 70]),
+            bytes([MOVIE_SELECTOR, 0, 1, 30, 0, 40, 70]),
+            id="reported-settings",
+        ),
+    ],
+)
+async def test_a_video_write_keeps_what_the_lamp_reports(
+    hass, setup_entry, lamp: Lamp, hass_ws_client, reported: bytes | None, expected: bytes
+) -> None:
     lamp.power = True
-    lamp.mode = bytes([MOVIE_SELECTOR, 0, 0, 30, 0, 40, 70])  # part of the screen, saturation 30, brightness 70
-    lamp.blank_screen = bytes([1, 1, 5, 0, 60, 0])  # on, low brightness after 5 s, same tone after 60 s
+    lamp.mode = reported
+    if reported is not None:
+        lamp.blank_screen = bytes([1, 1, 5, 0, 60, 0])  # on, low brightness after 5 s, same tone after 60 s
     await setup_loaded(setup_entry, MODEL)
 
     await call(hass, ENTITY, effect="Game")
-    assert lamp.mode == bytes([MOVIE_SELECTOR, 0, 1, 30, 0, 40, 70])
+    assert lamp.mode == expected
 
-    client = await hass_ws_client(hass)
-    await saved(client, "Film night", {**MOVIE, "blank_screen": True})
-    await apply_custom_effect(hass, ENTITY, effect="film night")
-    assert lamp.blank_screen == bytes([1, 1, 5, 0, 60, 0])
+    if reported is not None:
+        client = await hass_ws_client(hass)
+        await saved(client, "Film night", {**MOVIE, "blank_screen": True})
+        await apply_custom_effect(hass, ENTITY, effect="film night")
+        assert lamp.blank_screen == bytes([1, 1, 5, 0, 60, 0])
 
 
 @_lamps(UPLOADS)
@@ -350,13 +548,6 @@ async def test_cancel_puts_back_the_video_mode_and_settings_live_changed(
 
     assert cancelled[0]["outcome"] == "restored", cancelled
     assert (lamp.mode, lamp.edges, lamp.blank_screen) == before
-
-
-@_lamps(UPLOADS)
-async def test_a_video_write_starts_from_the_reference_values(hass, setup_entry, lamp: Lamp) -> None:
-    await setup_loaded(setup_entry, MODEL)
-    await call(hass, ENTITY, effect="Game")
-    assert lamp.mode == bytes([MOVIE_SELECTOR, 0, 1, 50, 0, 50, 50])  # part of the screen, saturation and softness 50
 
 
 @_lamps(UPLOADS)
@@ -386,7 +577,7 @@ async def test_a_video_profile_is_refused_where_its_settings_are_not_taken(
     await setup_loaded(setup_entry, MODEL)
     client = await hass_ws_client(hass)
     (device,) = (await ws(client, "devices"))["result"]["devices"]
-    assert {k for k, v in device["video_control_states"].items() if v == "supported"} == {
+    assert {setting["id"] for setting in device["catalogue"]["video"]["settings"]} == {
         "capture_region",
         "saturation",
     }
@@ -402,7 +593,7 @@ async def test_a_video_profile_is_refused_where_its_settings_are_not_taken(
 
 
 def _entry():
-    return govee_entry(title="Govee H6199", data={"model": MODEL.sku})
+    return govee_entry(MODEL.sku, title="Govee HVIDEO")
 
 
 @_lamps(UPLOADS, NO_UPLOADS, EARLY)
@@ -454,7 +645,7 @@ async def test_categories_follow_this_lamps_identity_not_the_models_declaration(
 
 
 async def test_the_options_offer_what_any_identity_of_the_model_takes(hass) -> None:
-    entry = govee_entry(title="Govee H6199", data={"model": MODEL.sku})
+    entry = govee_entry(MODEL.sku, title="Govee HVIDEO")
     entry.add_to_hass(hass)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
@@ -482,16 +673,18 @@ async def test_studio_offers_this_lamp_only_the_uploads_it_takes(hass, setup_ent
 
     (device,) = (await ws(client, "devices"))["result"]["devices"]
 
-    assert device["custom_effects"]["advanced"] == "unsupported"  # this firmware takes no layered uploads
-    assert device["custom_effects"]["palette_diy"] == "supported"
-    assert device["catalogue"]["supports"]["advanced"] == "unsupported"  # the panel reads this one
-    kinds = {flow["content_kind"] for flow in device["catalogue"]["workflows"]}
-    assert "advanced" not in kinds and "palette_diy" in kinds
-    assert "scene_layered" not in kinds and "scene_palette" not in kinds  # this firmware takes no scene uploads
-    assert "scene_builtin" in kinds
+    assert "layered" not in device["catalogue"]["custom_kinds"]
+    assert "palette" in device["catalogue"]["custom_kinds"]
 
 
-RHYTHM = {"kind": "music_profile", "model": MODEL.sku, "mode": "rhythm", "sensitivity": 99, "parameters": {}}
+RHYTHM = {
+    "kind": "music",
+    "mode": "rhythm",
+    "sensitivity": 99,
+    "colour": None,
+    "calm": None,
+    "parameters": {},
+}
 
 
 @_lamps(UPLOADS, EARLY_UPLOADS)

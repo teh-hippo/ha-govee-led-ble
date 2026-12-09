@@ -29,10 +29,9 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
 from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
+from tests.lamps import NATIVE, SYNTHETIC_MODELS
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
-DEFAULT_SKU = "H617A"  # the lamp a test gets unless it says what the lamp speaks
-NAME = f"ihoment_{DEFAULT_SKU}_EEFF"
 WHITE = (255, 255, 255)
 Domain = Query.Domain
 HARDWARE_PREFIX = b"\x03"  # standard_status.ksy hardware_version_body
@@ -79,22 +78,33 @@ class Speaks:
     lights: int | None = None  # the lights it counts installed, on a lamp that reports them
 
 
-def default_lamp() -> Speaks:
-    return Speaks(MODELS[DEFAULT_SKU], NAME, b"1.06.10", b"1.00.05", "segments", 3)
-
-
-def __getattr__(name: str) -> Any:
-    """SEGMENTS is the default lamp's, looked up on use: a suite without that model still collects."""
-    if name == "SEGMENTS":
-        return MODELS[DEFAULT_SKU].commands.segments
-    raise AttributeError(name)
+def lamp_for(sku: str) -> Speaks:
+    model = SYNTHETIC_MODELS[sku] if sku in SYNTHETIC_MODELS else MODELS[sku]
+    video = model.video is not None
+    advertised = {0x8803: bytes.fromhex("ec000201")} if video else {}
+    wifi = (b"1.00.30", b"1.03.00") if video else None
+    if model is NATIVE:
+        advertised = {0x8803: bytes.fromhex("ec000103")}
+        wifi = (b"1.00.10", b"1.00.01")
+    return Speaks(
+        model,
+        f"ihoment_{sku}_EEFF",
+        b"1.10.04" if video else b"1.06.10",
+        b"3.02.01" if video else b"1.00.05",
+        "segments",
+        4 if video or model is NATIVE else 3,
+        advertised,
+        part_count=2 if model is NATIVE else None,
+        native=model is NATIVE,
+        wifi=wifi,
+    )
 
 
 class Lamp:
     """Scriptable faults: delayed or dropped replies, ignored writes and failing GATT calls."""
 
-    def __init__(self, speaks: Speaks | None = None) -> None:
-        self.speaks = speaks = speaks or default_lamp()
+    def __init__(self, speaks: Speaks) -> None:
+        self.speaks = speaks
         self._write = schema_root(speaks.model.schema).Write
         self.power, self.brightness, self.kelvin = False, 100, 0
         self.mode: bytes | None = None  # colour-mode reply body for scene or music; None while static
@@ -186,7 +196,7 @@ class Lamp:
                 self._apply(write.body, data)
             echo = (
                 data[2:3] if int(write.body.opcode) == Domain.dreamview_module else b""
-            )  # its setting, as an H6199 sent
+            )  # its setting, as a video lamp sent
             client.notify(frame(COMMAND_PREFIX, write.body.opcode, echo))
             if _named(write.body.opcode) == "part_enable":  # a lamp with parts reports their state after a change
                 client.notify(frame(REPORT_PREFIX, *LIGHT_STATUS, self.power, *self.parts))
@@ -271,7 +281,7 @@ class Lamp:
             else bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour])
         )
         values = {
-            Domain.power: bytes([self.power, *self.dreamview[Domain.dreamview]]),  # as an H6199 replied
+            Domain.power: bytes([self.power, *self.dreamview[Domain.dreamview]]),  # as a video lamp replied
             Domain.brightness: bytes([self.brightness]),
             Domain.colour_mode: self.mode or static_colour + self.kelvin.to_bytes(2),
         }
