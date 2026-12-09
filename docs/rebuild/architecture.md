@@ -63,9 +63,9 @@ Evidence lives on the model (`experimental`, `confirmation_issue`), not in a fol
   `tests/models/check.py` validates every model (Kaitai paths exist, params allowed per axis). Axis parameters are typed
   per axis, not free dicts.
 - **How a capability becomes bytes:** each shared Kaitai block has one shared Python writer (`protocol/writers/`).
-  The model maps a capability to a writer and converter. Every outgoing frame is parsed back with the SKU's own root
-  schema before sending, and refused if it doesn't parse. The SKU schema both documents the device and guards it,
-  with no per-model admission code.
+  The model maps a capability to a writer and converter. Every outgoing command, query and upload frame is parsed back
+  with the SKU's own root schema before sending, and refused if it doesn't parse. The SKU schema both documents the
+  device and guards it, with no per-model admission code.
 - **Entity existence uses the model-wide union of capabilities**, never the current rules' outcome, so entities don't flap
   with identity timing (#373, #569) and legacy-entity cleanup can't delete real entities. Rules (§3.1) only
   decide what a lamp may do now.
@@ -238,7 +238,7 @@ Small components, each owning one thing, behind one thin `DataUpdateCoordinator`
 
 | Component | Owns |
 |---|---|
-| `Link` | HA Bluetooth device lookup, `bleak-retry-connector`, hold/release, notify subscription |
+| `Link` | HA Bluetooth device lookup, `bleak-retry-connector`, hold/release, notify subscription, versioned session encryption (`v2` implemented, minimum version latched per device from advertisements and characteristic `2b12`) |
 | `Identity` | Gathering the lamp's identity (§3.1) from advertisements and replies; whether the values setup needs are in |
 | `DeviceState` | Per-field `observed` and `requested` values with confirmation status; last observed static baseline |
 | `Commands` | intent → mapping → Kaitai writer → frames → send → await declared evidence. The first request goes out at once; later ones coalesce latest-wins per control. The last state-changing request's owner lets Live/foreground supersede ; what a write may also change (a left effect, power, DreamView members) is read back after it; a request answers whether the lamp confirmed every value it asked for, which Studio's Apply, Live and Cancel report |

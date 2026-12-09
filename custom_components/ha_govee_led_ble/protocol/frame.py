@@ -54,10 +54,22 @@ def schema_root(module: str) -> Any:
     return load_generated_class(module, "".join(part.capitalize() for part in module.split("_")))
 
 
-def parse(struct_type: Any, data: bytes, *params: Any) -> Any:
+def parse(struct_type: Any, data: bytes, *params: Any, root: Any = None) -> Any:
     """`params` are the type's Kaitai parameters, in schema order."""
-    parsed = struct_type(*params, KaitaiStream(io.BytesIO(data)))
+    parsed = (
+        struct_type(*params, KaitaiStream(io.BytesIO(data)))
+        if root is None
+        else struct_type(*params, KaitaiStream(io.BytesIO(data)), root, root)
+    )
     parsed._read()
+    return parsed
+
+
+def parse_exact(struct_type: Any, data: bytes, *, root: Any = None) -> Any:
+    """Parse `data` as `struct_type` and require the whole buffer to be consumed."""
+    parsed = parse(struct_type, data, root=root)
+    if not parsed._io.is_eof():
+        raise ValueError("trailing bytes")
     return parsed
 
 

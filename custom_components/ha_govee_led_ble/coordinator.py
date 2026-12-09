@@ -9,23 +9,27 @@ from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util.hass_dict import HassKey
 
 from .const import (
     CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS,
     CONF_CONNECTION_MODE,
     CONF_PREFIX_EFFECT_NAMES,
     CONNECTION_MODE_HOLD,
+    DOMAIN,
 )
 from .defaults import get_defaults
 from .effect_names import Entry, categories_from_options, entries, native_categories, saved_effects
 from .models.vocab import Model, Part, ProtocolId, any_identity, outcomes
 from .runtime.device import Device
+from .runtime.encryption import EncryptionLatch
 from .runtime.identity import ProtocolConflictError
 from .runtime.intents import Intent
 from .studio import get_studio
 
 _LOGGER = logging.getLogger(__name__)
 _RELEASE_POLL = timedelta(seconds=30)  # release mode connects for each poll, so polls are sparse
+ENCRYPTION_LATCHES: HassKey[dict[str, EncryptionLatch]] = HassKey(f"{DOMAIN}_encryption")
 
 
 def _poll(model: Model, hold: bool) -> timedelta | None:
@@ -48,7 +52,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         assert entry.unique_id is not None
         self.address = entry.unique_id
         self.model = model
-        self.device = Device(hass, self.address, model)
+        latch = hass.data.setdefault(ENCRYPTION_LATCHES, {}).setdefault(self.address, EncryptionLatch())
+        self.device = Device(hass, self.address, model, latch=latch)
         self.device.on_change = self.async_update_listeners
         self.device.on_lost = self._lost
         self.device.commands.saved = self._saved_default
@@ -180,7 +185,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
 
     @callback
     def _seen(self, info: bluetooth.BluetoothServiceInfoBleak, _change: bluetooth.BluetoothChange) -> None:
-        self.device.identity.advertisement(info.manufacturer_data, info.name)
+        self.device.advertisement(info.manufacturer_data, info.name)
         if not self._present:
             self._present = True
             self.async_update_listeners()

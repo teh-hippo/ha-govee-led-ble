@@ -13,14 +13,22 @@ MAGIC = b"\x88\xec"
 _COMPANY_ID_SIZE = 2  # HA strips the company ID the schema starts with
 
 
+def advertisements(manufacturer_data: Mapping[int, bytes]) -> list[Any]:
+    """Recognised manufacturer records; malformed entries stay unknown."""
+    found = (_read(company_id, payload) for company_id, payload in manufacturer_data.items())  # HA keys are u16
+    return [parsed for parsed in found if parsed is not None and parsed.magic == MAGIC]
+
+
+def read_advertisement(manufacturer_data: Mapping[int, bytes]) -> tuple[frozenset[tuple[int, int]], bool]:
+    """Every (type, code) pair and whether any `88 ec` record sets the encryption flag."""
+    records = advertisements(manufacturer_data)
+    ids = frozenset((parsed.protocol_type, parsed.protocol_code) for parsed in records if parsed.broadcast_version != 0)
+    return ids, any(parsed.encrypted for parsed in records)
+
+
 def protocol_ids(manufacturer_data: Mapping[int, bytes]) -> frozenset[tuple[int, int]]:
     """Every (type, code) pair in the manufacturer data; broadcast version 0 carries none."""
-    found = (_read(company_id, payload) for company_id, payload in manufacturer_data.items())  # HA keys are u16
-    return frozenset(
-        (parsed.protocol_type, parsed.protocol_code)
-        for parsed in found
-        if parsed is not None and parsed.magic == MAGIC and parsed.broadcast_version != 0
-    )
+    return read_advertisement(manufacturer_data)[0]
 
 
 def _read(company_id: int, payload: bytes) -> Any:

@@ -2,9 +2,10 @@
 
 import asyncio
 import logging
+import warnings
 from collections.abc import Callable
 from contextlib import suppress
-from typing import cast
+from typing import Any, cast
 
 from bleak import BleakClient
 from bleak.exc import BleakCharacteristicNotFoundError, BleakDBusError, BleakError, BleakGATTProtocolError
@@ -16,6 +17,8 @@ from bleak_retry_connector import (
 )
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
+
+from ..protocol.transport import LIGHT_SERVICE_UUID
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -110,3 +113,33 @@ async def _close_by_address(address: str) -> None:
             await close_stale_connections_by_address(address)
     except (BleakError, TimeoutError) as err:
         raise BleakError("Failed to close the validation connection") from err
+
+
+def light_characteristic(client: BleakClient, uuid: str) -> Any | None:
+    """Characteristic `uuid` scoped to the Govee light service, ignoring OTA or other services (#651)."""
+    return next(
+        (
+            candidate
+            for service in client.services
+            if service.uuid == LIGHT_SERVICE_UUID
+            for candidate in service.characteristics
+            if candidate.uuid == uuid
+        ),
+        None,
+    )
+
+
+def _read_mtu(client: BleakClient) -> int:
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", message="Using default MTU value", category=UserWarning)
+        mtu = client.mtu_size
+    return mtu if isinstance(mtu, int) and not isinstance(mtu, bool) else 0
+
+
+async def async_ensure_mtu(client: BleakClient, minimum: int) -> int:
+    """BlueZ reports the default 23-byte MTU until `_acquire_mtu` reads the negotiated value."""
+    mtu = _read_mtu(client)
+    if mtu < minimum and callable(acquire := getattr(getattr(client, "_backend", None), "_acquire_mtu", None)):
+        await acquire()
+        mtu = _read_mtu(client)
+    return mtu

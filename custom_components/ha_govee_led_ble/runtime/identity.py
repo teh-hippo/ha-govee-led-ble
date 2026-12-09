@@ -33,14 +33,17 @@ class Identity:
         if (count := values.get(Read.PHYSICAL_IC_COUNT)) is not None:
             self.physical_ic_count = int(count)
 
+    def observe_advertisement(self, found: frozenset[ProtocolId], name: str = "") -> None:
+        names = self.model.protocol_id_names
+        if (names is None or name.startswith(names)) and found:
+            self.protocol_ids = found
+        self.advertised = True
+
     def advertisement(self, manufacturer_data: Mapping[int, bytes], name: str = "") -> None:
         """Older lamps advertise no protocol ID, and some models' IDs count only under certain names. One already seen
         is never forgotten: an advertisement can arrive before HA merges the data that carries it, and a later one
         corrects the identity with a reload."""
-        names = self.model.protocol_id_names
-        if (names is None or name.startswith(names)) and (found := protocol_ids(manufacturer_data)):
-            self.protocol_ids = found
-        self.advertised = True
+        self.observe_advertisement(protocol_ids(manufacturer_data), name)
 
     @property
     def protocol_id(self) -> ProtocolId | None:

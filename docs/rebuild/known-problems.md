@@ -72,16 +72,15 @@ Migration from master is deferred and no model carries any of it: see [migration
 - **The white-balance reply's reset gains are unused.** The reply carries the gains a reset restores, then the gains in
   use; only the second is read, and no reset is offered.
 - A request for sound effects off is not refused on a lamp without them: off is what such a lamp does.
-- **The advertisement's encryption flag (bit 6 of the first byte) is not yet read** in `protocol/blocks/advertisement.ksy`;
-  this comes with the first model whose rules use it.
 
 ## Docs and tooling
 
 - **There is no scene catalogue refresh tool.**
 - **Identity inputs and conditions beyond the advertisement and version queries are not built:** the encryption
-  handshake and marker reply, the Bluetooth name, a user-configured value, protocol type or code ranges, firmware and
-  hardware in the same family, and "known or unknown" conditions. Encrypted sessions (v1 and v2) are not implemented
-  in `runtime/link.py`, so no model whose lamps need one can be added yet.
+  handshake's identity and format-2 marker's protocol ID, the Bluetooth name, a user-configured value, protocol type
+  or code ranges, firmware and hardware in the same family, and "known or unknown" conditions.
+- **v1 session encryption and factory-encryption SKU seeding are not built** (`H60B2` and `H61F5` need `v1` when
+  migrated).
 - **A model master never shipped fails `test_every_model_has_a_baseline`** in `tests/models/test_baseline.py` until the
   baseline is deleted.
 - **Pushes to `rebuild` get no CI:** `validate.yml` runs only for `master`.

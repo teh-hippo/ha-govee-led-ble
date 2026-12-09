@@ -72,7 +72,8 @@ def lamp(hass, enable_bluetooth, request):
 def quick_reads(lamp):
     """An unanswered query is asked many times before the link ends; a short read wait keeps such tests quick."""
     model = lamp.speaks.model
-    with patch.dict(MODELS, {model.sku: replace(model, pacing=replace(model.pacing, read=QUICK_READ))}):
+    pacing = replace(model.pacing, read=QUICK_READ, handshake=QUICK_READ)
+    with patch.dict(MODELS, {model.sku: replace(model, pacing=pacing)}):
         yield
 
 

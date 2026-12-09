@@ -26,7 +26,7 @@ from .const import (
     ISSUES_URL,
     address_id,
 )
-from .coordinator import GoveeCoordinator
+from .coordinator import ENCRYPTION_LATCHES, GoveeCoordinator
 from .defaults import async_setup_defaults
 from .effect_names import every_category
 from .models import catalogue
@@ -150,6 +150,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> bo
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, f"unsupported_model_{entry.entry_id}")
     ir.async_delete_issue(hass, DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
+    if entry.unique_id is not None:
+        hass.data.get(ENCRYPTION_LATCHES, {}).pop(entry.unique_id, None)
     entry_removed(hass, entry.entry_id)
     await async_update_panel(hass, studio=get_studio(hass) is not None, excluding=entry.entry_id)
 

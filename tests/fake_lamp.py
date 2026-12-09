@@ -7,13 +7,36 @@ taken from the integration's rules: a query in a layout the lamp does not speak 
 import asyncio
 from dataclasses import dataclass, field
 from functools import reduce
+from types import SimpleNamespace
 from typing import Any, Literal
 
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pytest_homeassistant.components.bluetooth import MockBleakClient
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Model
-from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
+from custom_components.ha_govee_led_ble.protocol.encryption import (
+    SCHEMA,
+    Encryption,
+    EncryptionVersion,
+    parse_marker,
+)
+from custom_components.ha_govee_led_ble.protocol.encryption_v2 import (
+    HANDSHAKE_KEY,
+    HANDSHAKE_MAGIC,
+    IDENTITY_SIZE,
+    REQUEST_HEADER_SIZE,
+    RESPONSE_HEADER_SIZE,
+    RESPONSE_SIZE,
+    SKU_SIZE,
+    TAG_SIZE,
+    HandshakeKind,
+    derive_v2_key,
+    is_v2_handshake,
+    open_frame,
+    seal,
+)
+from custom_components.ha_govee_led_ble.protocol.frame import child, parse, schema_root, serialize
 from custom_components.ha_govee_led_ble.protocol.transport import (
     A1_PREFIX,
     A1_UPLOAD,
@@ -22,7 +45,9 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     A4_PREFIX,
     BULK_PREFIX,
     COMMAND_PREFIX,
+    ENCRYPTION_UUID,
     FRAME_SIZE,
+    LIGHT_SERVICE_UUID,
     QUERY_PREFIX,
     REPORT_PREFIX,
 )
@@ -32,6 +57,7 @@ from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import
 from tests.lamps import NATIVE, SYNTHETIC_MODELS
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
+OTA_SERVICE_UUID = "00010203-0405-0607-0809-0a0b0c0d1912"
 WHITE = (255, 255, 255)
 Domain = Query.Domain
 HARDWARE_PREFIX = b"\x03"  # standard_status.ksy hardware_version_body
@@ -76,6 +102,7 @@ class Speaks:
     early: bool = False  # speaks the early command language: its own colour and music selectors, A1 uploads
     wifi: tuple[bytes, bytes] | None = None  # the Wi-Fi chip's firmware and hardware, on a lamp that has one
     lights: int | None = None  # the lights it counts installed, on a lamp that reports them
+    marker: bytes | None = None  # characteristic 2b12 payload when the lamp exposes it
 
 
 def lamp_for(sku: str) -> Speaks:
@@ -122,7 +149,13 @@ class Lamp:
         self.drop: dict[int, int] = {}  # query domain -> replies to drop
         self.ignore_writes = False  # acknowledge, update only the colour-mode echo
         self.uploads: Literal["accepted", "refused", "unanswered"] = "accepted"  # how it answers a finished upload
-        self.fail: dict[str, BaseException] = {}  # "notify" or "write" -> error
+        self.fail: dict[str, BaseException] = {}  # "notify", "read" or "write" -> error
+        self.marker = speaks.marker
+        self.mtu_size = 512
+        self.acquired_mtu: int | None = None
+        self.marker_action: list[Literal["normal", "stall", "drop"]] = []
+        self.handshake: list[Literal["accepted", "corrupt", "unanswered", "drop", "reply_then_drop"]] = []
+        self.disconnect_gate: asyncio.Event | None = None
         self.camera: dict[int, int] = dict.fromkeys(_CAMERA_REGISTERS, 0) | {Domain.camera_status: HEALTHY}
         self.white_balance = AUTO_GAINS
         self.blank_screen = bytes([0, 2, 10, 0, 120, 0])  # off, same tone, 10 s and 120 s
@@ -311,18 +344,59 @@ class FakeClient(MockBleakClient):  # type: ignore[misc]
         self.lost = disconnected_callback
         self.connected, self.cache_cleared = True, False
         self.callback: Any = None
+        self._mtu_size: Any = self.lamp.mtu_size
+        self.raw_written: list[bytes] = []
+        self.cipher: tuple[bytes, bytes, bytes] | None = None
+        self.disconnect_started = asyncio.Event()
+        self._in_counter = 0
+        self._out_counter = 1
+        if self.lamp.acquired_mtu is not None:
+            self._backend = SimpleNamespace(_acquire_mtu=self._acquire_mtu)
         self.lamp.clients.append(self)
+
+    async def _acquire_mtu(self) -> None:
+        self._mtu_size = self.lamp.acquired_mtu
+
+    @property
+    def mtu_size(self) -> Any:
+        return self._mtu_size
 
     @property
     def is_connected(self) -> bool:
         return self.connected
 
+    @property
+    def services(self) -> tuple[Any, ...]:
+        ota = SimpleNamespace(
+            uuid=OTA_SERVICE_UUID,
+            characteristics=(SimpleNamespace(uuid=ENCRYPTION_UUID, is_ota=True),),
+        )
+        if self.lamp.marker is None:
+            return (ota,)
+        characteristic = SimpleNamespace(uuid=ENCRYPTION_UUID, is_ota=False)
+        return (ota, SimpleNamespace(uuid=LIGHT_SERVICE_UUID, characteristics=(characteristic,)))
+
     async def disconnect(self, *args, **kwargs) -> None:
+        self.disconnect_started.set()
+        if self.lamp.disconnect_gate is not None:
+            await self.lamp.disconnect_gate.wait()
         self.connected = False
 
     async def clear_cache(self, *args, **kwargs) -> bool:
         self.cache_cleared = True
         return True
+
+    async def read_gatt_char(self, characteristic, **kwargs) -> bytearray:
+        assert not getattr(characteristic, "is_ota", False)
+        if error := self.lamp.fail.get("read"):
+            raise error
+        action = self.lamp.marker_action.pop(0) if self.lamp.marker_action else "normal"
+        if action == "stall":
+            await asyncio.get_running_loop().create_future()
+        assert self.lamp.marker is not None
+        if action == "drop":
+            self.lost(self)
+        return bytearray(self.lamp.marker)
 
     async def start_notify(self, _uuid, callback, **kwargs) -> None:
         if error := self.lamp.fail.get("notify"):
@@ -332,11 +406,68 @@ class FakeClient(MockBleakClient):  # type: ignore[misc]
     async def write_gatt_char(self, _uuid, data, response=False) -> None:
         if error := self.lamp.fail.get("write"):
             raise error
-        self.lamp.handle(self, bytes(data))
+        raw = bytes(data)
+        self.raw_written.append(raw)
+        if self.lamp.marker is not None and parse_marker(self.lamp.marker) == EncryptionVersion.v2:
+            if self.cipher is None:
+                if is_v2_handshake(raw):
+                    self._accept_handshake(raw)
+                return
+            counter, plain = open_frame(raw, self.cipher[0], self.cipher[2])
+            assert counter == self._in_counter + 1
+            self._in_counter = counter
+            self.lamp.handle(self, plain)
+            return
+        self.lamp.handle(self, raw)
 
-    def notify(self, data: bytes) -> None:
+    def _accept_handshake(self, raw: bytes) -> None:
+        action = self.lamp.handshake.pop(0) if self.lamp.handshake else "accepted"
+        if action == "unanswered":
+            self.raw_notify(frame(REPORT_PREFIX, *LIGHT_STATUS, 0))
+            return
+        if action == "drop":
+            self.lost(self)
+            return
+        if action == "corrupt":
+            self.raw_notify(HANDSHAKE_MAGIC + b"\x01" + bytes(RESPONSE_SIZE - 3))
+            return
+        request = parse(Encryption.V2Request, raw, root=SCHEMA)
+        assert request.header.tag_length == TAG_SIZE
+        aad = serialize(request.header, REQUEST_HEADER_SIZE)
+        client_iv = AESGCM(HANDSHAKE_KEY).decrypt(request.header.nonce, request.sealed, aad)
+        device_iv = b"lamp-iv!"
+        sku = self.lamp.speaks.model.sku.encode("ascii")[:SKU_SIZE].ljust(SKU_SIZE, b"0")
+        mac = bytes.fromhex(ADDRESS.replace(":", ""))
+        key = derive_v2_key(sku, mac)
+        identity = child(Encryption.V2Identity, SCHEMA)
+        identity.iv_key, identity.sku, identity.mac_wire_order = device_iv, sku, mac
+        reply = child(Encryption.V2Response, SCHEMA)
+        header = child(Encryption.V2ResponseHeader, reply)
+        header.magic, header.kind, header.nonce = HANDSHAKE_MAGIC, HandshakeKind.response, b"lamp-nonce!!"
+        reply_aad = serialize(header, RESPONSE_HEADER_SIZE)
+        reply.header = header
+        reply.sealed = AESGCM(HANDSHAKE_KEY).encrypt(header.nonce, serialize(identity, IDENTITY_SIZE), reply_aad)
+        self.cipher = (client_iv, device_iv, key)
+        self.raw_notify(serialize(reply, RESPONSE_SIZE))
+        if action == "reply_then_drop":
+            self.lost(self)
+
+    def next_out_counter(self) -> int:
+        counter = self._out_counter
+        self._out_counter += 1
+        return counter
+
+    def raw_notify(self, data: bytes) -> None:
         if self.connected:
             self.callback(None, bytearray(data))
+
+    def notify(self, data: bytes) -> None:
+        if not self.connected:
+            return
+        if self.cipher is not None:
+            data = seal(data, self.cipher[1], self.cipher[2], self._out_counter)
+            self._out_counter += 1
+        self.raw_notify(data)
 
 
 def bulk_frames(payload: bytes) -> list[bytes]:

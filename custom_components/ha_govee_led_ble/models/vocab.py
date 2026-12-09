@@ -331,6 +331,7 @@ class Pacing:
     hold_poll: float = 2.0
     state_poll: float = 15.0
     segment_poll: float = 60.0
+    handshake: float = 6.0
 
 
 @dataclass(frozen=True)
