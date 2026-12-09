@@ -3,10 +3,13 @@
 # fmt: off
 import asyncio
 import logging
+import os
+import traceback
 from collections.abc import Awaitable, Callable, Generator, Mapping
 from contextlib import AsyncExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, replace
 from functools import partial
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -138,6 +141,24 @@ PARALLEL_UPDATES = 0
 _LIGHT_MODE_ATTRS = frozenset({ATTR_RGB_COLOR, ATTR_COLOR_TEMP_KELVIN, ATTR_EFFECT})
 
 _LOGGER = logging.getLogger(__name__)
+_PACKAGE_DIR = f"{Path(__file__).parent}{os.sep}"
+
+
+def _failure_origin(error: BaseException) -> str:
+    """Describe an exception chain by type, trusted translation key and raise site, never by message."""
+    parts: list[str] = []
+    current: BaseException | None = error
+    while current is not None and len(parts) < 4:
+        part = type(current).__name__
+        if isinstance(current, HomeAssistantError) and current.translation_key:
+            part += f"[{current.translation_key}]"
+        if frames := traceback.extract_tb(current.__traceback__):
+            # The innermost integration frame says which operation failed; library frames rarely do.
+            frame = next((frame for frame in reversed(frames) if frame.filename.startswith(_PACKAGE_DIR)), frames[-1])
+            part += f" at {Path(frame.filename).name}:{frame.lineno}"
+        parts.append(part)
+        current = current.__cause__ or (None if current.__suppress_context__ else current.__context__)
+    return " <- ".join(parts)
 
 
 @dataclass(frozen=True, slots=True)
@@ -308,6 +329,7 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
             for snapshot, mode in reversed(modes):
                 if not transaction.mode_observed(snapshot):
                     self._attr_color_mode = mode
+            _LOGGER.debug("Light command failed model=%s failure=%s", self.coordinator.model, _failure_origin(err))
             if isinstance(err, HomeAssistantError):
                 raise
             raise HomeAssistantError(
@@ -1621,6 +1643,7 @@ class GoveeBLELight(_GoveeLightServicesMixin, GoveeBLEEntity, RestoreEntity, Lig
         except HomeAssistantError:
             raise
         except Exception as exc:
+            _LOGGER.debug("Saved effect apply failed model=%s failure=%s", self.coordinator.model, _failure_origin(exc))
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="effect_apply_failed",
