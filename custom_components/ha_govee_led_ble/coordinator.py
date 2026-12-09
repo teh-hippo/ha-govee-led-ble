@@ -1724,9 +1724,8 @@ class GoveeBLECoordinator(
             self.music_mode = "off"
         self.video_parameters = None
         self._configured_strings_confirmed = False
-        if self.profile.can_read(ReadDomain.PHYSICAL_IC_COUNT) and get_profile(self.model).physical_ic_count is None:
-            self._observed_physical_ic_count = None
-            self.profile = replace(self.profile, physical_ic_count=None)
+        # The observed physical IC count stays in the profile (revoking its confirmation above is enough):
+        # clearing it made every reconnect yield an unequal profile and trip profile-changed write guards.
         if self._client and self._client.is_connected:
             await self._disconnect_locked()
         elif self._client is not None:
@@ -2035,10 +2034,8 @@ class GoveeBLECoordinator(
             self.low_blue_light = None
             self.power_on_behaviour = None
             self.power_on_open_flag = None
+        # Only confirmation is per-connection; the observed IC count survives disconnects (see _ensure_connected).
         self._physical_ic_count_confirmed = False
-        if self.profile.can_read(ReadDomain.PHYSICAL_IC_COUNT) and get_profile(self.model).physical_ic_count is None:
-            self._observed_physical_ic_count = None
-            self.profile = replace(self.profile, physical_ic_count=None)
         self._stop_keep_alive()
         self._disconnect_generation += 1
         if self._cancel_disconnect:
