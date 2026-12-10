@@ -244,13 +244,12 @@ HEARLY = Model(
     ),
 )
 
-_PAGE_STATUS = replace(_STATUS, colour_mode_selector=1)
 HPAGES = Model(
     sku="HPAGES",
     protocol_ids=frozenset({(2, 1), (3, 1)}),
     capabilities=_CAPABILITIES,
     commands=_COMMANDS,
-    status=_PAGE_STATUS,
+    status=StandardStatus(retained_palette=True, colour_mode_selector=1),
     music=_MUSIC,
     scenes=Scenes(_PAGES_FOLDER, geometry=SceneGeometry(physical_ic_count=15)),
     effects=STANDARD_EFFECTS,
@@ -264,10 +263,10 @@ HPAGES = Model(
             cases=(
                 Case(
                     (When(hardware_at_least="3.00.00", protocol_ids=frozenset({(3, 1)})),),
-                    {"status": replace(_PAGE_STATUS, segment_group_size=4)},
+                    {"status.segment_group_size": 4},
                 ),
             ),
-            otherwise={"status": _PAGE_STATUS},
+            otherwise={"status.segment_group_size": 3},
         ),
         Rule(
             "scene format 1",
@@ -397,9 +396,24 @@ HVIDEO = Model(
             cases=(
                 Case(
                     (
-                        When("1.06.01", "1.00.00", "2.00.00", _VIDEO_EARLY | frozenset({(2, 1)})),
-                        When("1.07.02", "3.00.00", "3.04.00", _VIDEO_EARLY | frozenset({(2, 1)})),
-                        When("1.07.02", "3.05.00", "4.00.00", _VIDEO_EARLY | frozenset({(2, 1)})),
+                        When(
+                            "1.06.01",
+                            "1.00.00",
+                            hardware_below="2.00.00",
+                            protocol_ids=_VIDEO_EARLY | frozenset({(2, 1)}),
+                        ),
+                        When(
+                            "1.07.02",
+                            "3.00.00",
+                            hardware_below="3.04.00",
+                            protocol_ids=_VIDEO_EARLY | frozenset({(2, 1)}),
+                        ),
+                        When(
+                            "1.07.02",
+                            "3.05.00",
+                            hardware_below="4.00.00",
+                            protocol_ids=_VIDEO_EARLY | frozenset({(2, 1)}),
+                        ),
                         When(protocol_ids=_VIDEO_NEWER),
                     ),
                     {

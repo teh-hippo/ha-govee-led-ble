@@ -76,8 +76,8 @@ _MUSIC_EARLY = Music(
     ),
 )
 
-_PALETTE = replace(DIY_ROUTE, destination_range=(1, 240))
-_PALETTE_EARLY = EffectRoute(Transfer.A1, Start.DIY, destination_range=(1, 240))
+_PALETTE_ROUTE = replace(DIY_ROUTE, destination_range=(1, 240))
+_PALETTE_ROUTE_EARLY = EffectRoute(Transfer.A1, Start.DIY, destination_range=(1, 240))
 
 MODEL = Model(
     sku="H6199",
@@ -133,8 +133,8 @@ MODEL = Model(
                         "status.colour_mode_selector": 0,
                         "music": Music(modes=STANDARD_MUSIC_MODES, sensitivity_max=100),
                         "scenes.type_selectors": {},
-                        "effects.palette": _PALETTE,
-                        "effects.palette_combined": _PALETTE,
+                        "effects.palette": _PALETTE_ROUTE,
+                        "effects.palette_combined": _PALETTE_ROUTE,
                     },
                 ),
                 Case(
@@ -146,8 +146,8 @@ MODEL = Model(
                         "status.colour_mode_selector": 1,
                         "music": _MUSIC_EARLY,
                         "scenes.type_selectors": {SceneType.PALETTE: 199, SceneType.LAYERED: 401},
-                        "effects.palette": _PALETTE_EARLY,
-                        "effects.palette_combined": _PALETTE_EARLY,
+                        "effects.palette": _PALETTE_ROUTE_EARLY,
+                        "effects.palette_combined": _PALETTE_ROUTE_EARLY,
                     },
                 ),
             ),
@@ -167,9 +167,9 @@ MODEL = Model(
             cases=(
                 Case(
                     (
-                        When("1.06.01", "1.00.00", "2.00.00", _EARLY | _STANDARD),
-                        When("1.07.02", "3.00.00", "3.04.00", _EARLY | _STANDARD),
-                        When("1.07.02", "3.05.00", "4.00.00", _EARLY | _STANDARD),
+                        When("1.06.01", "1.00.00", hardware_below="2.00.00", protocol_ids=_EARLY | _STANDARD),
+                        When("1.07.02", "3.00.00", hardware_below="3.04.00", protocol_ids=_EARLY | _STANDARD),
+                        When("1.07.02", "3.05.00", hardware_below="4.00.00", protocol_ids=_EARLY | _STANDARD),
                         When(protocol_ids=_NEWER),
                     ),
                     {

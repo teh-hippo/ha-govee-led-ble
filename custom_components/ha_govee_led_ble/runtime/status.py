@@ -53,7 +53,7 @@ def decode(model: Model, frame: bytes, bulk: BulkAssembly | None = None) -> Ack 
         notify = parse(
             schema_root(model.schema).Notify, frame, model.commands.segments, model.status.segment_group_size
         )
-    except KaitaiStructError, EOFError, UnicodeDecodeError, ValueError:
+    except KaitaiStructError, EOFError, TypeError, UnicodeDecodeError, ValueError:
         if bulk is not None and frame[0] == BULK_PREFIX:
             bulk.reset()
         return None
@@ -78,7 +78,7 @@ def decode(model: Model, frame: bytes, bulk: BulkAssembly | None = None) -> Ack 
                     model.status.segment_group_size,
                 ),
             )
-        except KaitaiStructError, EOFError, UnicodeDecodeError, ValueError:
+        except KaitaiStructError, EOFError, TypeError, UnicodeDecodeError, ValueError:
             return None
     if notify.header == REPORT_PREFIX:
         return Reply((REPORT, int(body.report)), _report(model, body))

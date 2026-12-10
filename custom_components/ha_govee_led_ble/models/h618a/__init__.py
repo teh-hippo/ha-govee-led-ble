@@ -20,12 +20,10 @@ from ..vocab import (
     StandardCommands,
     StandardStatus,
     When,
-    replace,
     rgbic_layered_presets,
 )
 
 _LIGHTS = 15
-_STATUS = StandardStatus(segment_group_size=3, retained_palette=True, colour_mode_selector=1)
 _CHIP_3 = When(hardware_at_least="3.00.00", protocol_ids=frozenset({(3, 1)}))
 
 MODEL = Model(
@@ -45,7 +43,7 @@ MODEL = Model(
         }
     ),
     commands=StandardCommands(segments=15, kelvin=KelvinRange(2000, 9000)),
-    status=_STATUS,
+    status=StandardStatus(retained_palette=True, colour_mode_selector=1),
     music=Music(
         modes=(
             *STANDARD_MUSIC_MODES,
@@ -111,8 +109,8 @@ MODEL = Model(
         Rule(
             "segment read-back. Deviation: four per page observed on 3/1 hardware 3.08.01, firmware 1.00.11; the "
             "reference reads three",
-            cases=(Case((_CHIP_3,), {"status": replace(_STATUS, segment_group_size=4)}),),
-            otherwise={"status": _STATUS},
+            cases=(Case((_CHIP_3,), {"status.segment_group_size": 4}),),
+            otherwise={"status.segment_group_size": 3},
         ),
         Rule(
             "scene format 1. Deviation: accepted on 3/1 hardware 3.08.01, firmware 1.00.11 despite 1.00.11 < 1.06.00",

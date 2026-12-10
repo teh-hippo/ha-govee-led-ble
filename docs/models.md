@@ -82,8 +82,9 @@ and you extend it with what you learn. It stays outside the repository.
   transfer and upload subtype, as the reference routes it. Its own scenes need only that. Content authored for a
   family is offered only where the family's body format is also in `effects`, with its start; Studio's categories for
   it come from the templates whose family the identity runs, never granted wholesale.
-- **Schema:** every command, query and reply the reference has for the lamp, not only the ones a capability uses.
-  Unknown bytes stay opaque (`unknown_*`), with no invented validation. Never edit `protocol/generated/`.
+- **Schema:** every reachable command, query and reply the reference has for the lamp, not only the ones a capability
+  uses. `doc:` describes wire framing, never model rules. Unknown bytes stay opaque (`unknown_*`), with no invented
+  validation. Never edit `protocol/generated/`.
 - **Registers:** a setting the lamp keeps (gradual, strip direction, camera position) is shown by what the reference
   shows: `camera_controls` for a camera lamp's installation selects, `switches` for an on/off switch. Each says only
   how it is shown; the register underneath is shared.
@@ -103,7 +104,7 @@ cases), ordered logically before `MODEL`:
 
 1. Protocol IDs and shared rule conditions (`_PROTOCOL_IDS`, `_CHIP_3`).
 2. Geometry, parts and shared capabilities (`_LIGHTS`, `_SEGMENTS`, `_PARTS`, `_CAPABILITIES`).
-3. Shared command, status, music or route values (`_COMMANDS`, `_STATUS`, `_MUSIC_EARLY`, `_PALETTE`).
+3. Shared command, status, music or route values (`_COMMANDS`, `_STATUS`, `_MUSIC_EARLY`, `_PALETTE_ROUTE`).
 4. `MODEL`: `sku`, `protocol_ids`, `capabilities`, `commands`, `status`, then `music`, `scenes`, `effects`, `video`,
    `rules` and the rest. Effect Studio's categories follow from `effects`.
 

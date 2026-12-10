@@ -227,7 +227,7 @@ shared code.
 |---|---|---|
 | H617A | 10/1 | Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.03. |
 | H618A | 2/1, 3/1 | Segment read-back: the two cases above. Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02, or 3/1 on hardware ≥ 3.00.00 (observed on hardware 3.08.01, firmware 1.00.11). |
-| H6199 | 1/1, 2/1, 3/1, 4/1 | Writers: 1/1 uses its own brightness, colour, music and DIY upload writers. Several features each mirror their own reference check (uploaded scenes, sound effects and others), using protocol ID, hardware ranges and firmware. |
+| H6199 | 1/1, 2/1, 3/1, 4/1 | Writers: 1/1 uses its own brightness, colour, music and DIY upload writers. Each reference check has its own rule (scene uploads and video sound effects, relative brightness and blank screen, white balance, camera controls, DreamView and group brightness), using protocol ID, hardware ranges and firmware. |
 | A model identified by its Bluetooth name | none, beside its listed IDs | Bluetooth name prefix, exact firmware and hardware, sometimes the handshake's plaintext marker. |
 
 **Product type** stays a documentation hint about which SKUs may behave alike. It is never a rule input.

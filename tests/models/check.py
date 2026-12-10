@@ -21,6 +21,7 @@ from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     IDENTITY_READS,
+    STANDARD_MUSIC_MODES,
     VERSION_READS,
     Capability,
     EffectKind,
@@ -315,6 +316,8 @@ def _settings(model: Model) -> list[str]:
         modes = model.music.modes
         if len({m.slug for m in modes}) != len(modes) or len({m.code for m in modes}) != len(modes):
             errors.append("music mode slugs and codes must be unique")
+        if any(m == std and m is not std for m in modes for std in STANDARD_MUSIC_MODES):
+            errors.append("music modes identical to STANDARD_MUSIC_MODES must come from vocab")
 
     errors += _identity(model)
     errors += _authoring(model)

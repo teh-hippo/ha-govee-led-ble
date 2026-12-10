@@ -18,6 +18,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Clock,
     ConnectRead,
     Model,
+    MusicMode,
     PolledRead,
     Read,
     Rule,
@@ -221,3 +222,10 @@ def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
     model = replace(H617A, rules=(*H617A.rules, rule))
     assert check(model) == []
     assert music_template(resolve(model, "2.00.00", "1.00.03", (10, 1)), "spectrum")["sensitivity"] == 80
+
+
+def test_copied_standard_music_mode_is_flagged() -> None:
+    assert H617A.music is not None
+    copied = (MusicMode("energetic", 0x05, colour_modes=(), default_colour_mode=None), *H617A.music.modes[1:])
+    model = replace(H617A, music=replace(H617A.music, modes=copied))
+    assert any("STANDARD_MUSIC_MODES" in error for error in check(model))

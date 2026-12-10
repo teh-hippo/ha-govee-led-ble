@@ -1,7 +1,7 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import KW_ONLY, dataclass, field
 from dataclasses import replace as _replace
 from enum import StrEnum
 from itertools import product
@@ -394,7 +394,7 @@ class StandardStatus:
     # What the lamp's combined reply carries beyond power, brightness and mode, when asked for it: the mode read then
     # asks for these too, and is answered only when all of them came. Empty: no combined reply.
     bulk: frozenset[Read] = frozenset()
-    retained_palette: bool = False  # segment pages read during an effect report the retained static colours
+    retained_palette: bool = False  # segment writes publish no pages; during effects, pages report static colours
     # Which query reads segments: "segments" pages carry brightness and colour, "colour_segments" pages colour only.
     segment_query: Literal["segments", "colour_segments"] = "segments"
     gradual_query: Literal["gradual", "gradual_early"] = "gradual"  # which query reads the gradual register
@@ -574,6 +574,7 @@ class When:
 
     firmware_at_least: str | None = None
     hardware_at_least: str | None = None
+    _: KW_ONLY
     hardware_below: str | None = None  # with hardware_at_least, one hardware family
     protocol_ids: frozenset[ProtocolId] | None = None  # the protocol ID is one of these
     firmware_one_of: frozenset[str] | None = None
@@ -705,11 +706,13 @@ class Model:
             replace(
                 mode,
                 parameters=music_parameter_specs(mode.slug, self.lights, mode.preset.settings)
-                if mode.preset is not None and not mode.parameters
+                if not mode.parameters
                 else mode.parameters,
-                colour_modes=() if mode.preset is not None else mode.colour_modes,
-                default_colour_mode=None if mode.preset is not None else mode.default_colour_mode,
+                colour_modes=(),
+                default_colour_mode=None,
             )
+            if mode.preset is not None
+            else mode
             for mode in self.music.modes
         )
         object.__setattr__(self, "music", replace(self.music, modes=modes))

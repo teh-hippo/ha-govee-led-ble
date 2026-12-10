@@ -58,6 +58,11 @@ def test_segment_pages_follow_the_identity(model, identity, data, fields) -> Non
     assert isinstance(reply, Reply) and dict(reply.fields) == fields
 
 
+def test_segment_page_before_identity_resolves_group_size_is_ignored() -> None:
+    assert MODEL.status.segment_group_size is None
+    assert decode(MODEL, _full(2, PAGE[:3])) is None
+
+
 def test_an_early_upload_waits_for_one_acknowledgement_at_its_end() -> None:
     model = resolve(VIDEO_MODEL, "1.06.00", "1.00.05", (1, 1))  # protocol 1/1 speaks the early language
     sent = frames(model, PaletteDiy(((0, 0),), 50, (RED, GREEN), combined=False, code=1))

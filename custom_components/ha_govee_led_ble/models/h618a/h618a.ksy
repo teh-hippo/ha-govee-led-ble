@@ -9,7 +9,6 @@ meta:
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/segment_page
-    - ../../protocol/blocks/colour_segment_page
     - ../../protocol/blocks/command_ack
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
@@ -17,9 +16,8 @@ doc: |
   Everything H618A sends and receives. Every frame is 20 bytes and ends with the
   XOR of bytes 0 through 18. `write` is every frame we may send; outgoing frames
   that do not parse with it are refused. `notify` is every frame the device sends.
-  Segment read-back takes one of three layouts, chosen by the model's rules and
-  passed in as the page size: brightness and colour three or four per page (0xa5),
-  or colour only four per page (0xa2). No gradual control is established.
+  Segment replies carry fifteen logical segments across A5 pages of `segment_group_size`
+  records. No gradual control is established.
 types:
   write:
     seq:
@@ -126,7 +124,6 @@ types:
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
             - standard_queries::domain::segments
-            - standard_queries::domain::colour_segments
       - id: body
         size: 17
         type:
@@ -138,7 +135,6 @@ types:
             'standard_queries::domain::firmware': standard_queries::zero_body
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
             'standard_queries::domain::segments': standard_queries::segment_query_body(5)
-            'standard_queries::domain::colour_segments': standard_queries::segment_query_body(4)
   status_reply:
     params:
       - id: segment_count
@@ -157,7 +153,6 @@ types:
             - standard_status::domain::firmware
             - standard_status::domain::hardware
             - standard_status::domain::segments
-            - standard_status::domain::colour_segments
       - id: body
         size: 17
         type:
@@ -169,7 +164,6 @@ types:
             'standard_status::domain::firmware': standard_status::version_body
             'standard_status::domain::hardware': standard_status::hardware_version_body
             'standard_status::domain::segments': segment_page(segment_count, segment_group_size, false)
-            'standard_status::domain::colour_segments': colour_segment_page(segment_count, segment_group_size)
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:

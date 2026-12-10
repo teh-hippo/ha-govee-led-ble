@@ -34,7 +34,8 @@ rules), `models/vocab.py` and the closest existing model. Moving a model over fr
    find the earliest divergence; someone other than the author traces it again before you call it the cause.
 4. **Act:**
    - `add`: write the model's files as [models](../../../docs/models.md) says, `experimental=True` for a new model.
-   - `repair`: fix the root cause where it lives (model data before shared code), with a test that fails without it.
+   - `repair`: fix the root cause where it lives (model data and `<sku>.ksy` before shared code, removing any
+     unrouted `.ksy` domains alongside rule fixes), with a test that fails without it.
    - `affirm`: change nothing; report.
    - Treat `tests/models/check.py` failures as evidence alarms, never invariants to weaken: re-trace reachability from
      the device-list entry (or verify on a real lamp) before proposing any change to `check.py` or `Model`.

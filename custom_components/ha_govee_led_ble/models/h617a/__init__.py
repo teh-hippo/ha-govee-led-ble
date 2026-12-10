@@ -46,7 +46,6 @@ MODEL = Model(
         }
     ),
     commands=StandardCommands(segments=15, kelvin=KelvinRange(2000, 9000)),
-    # Segment writes do not publish pages unasked; during scenes and music the pages report static colours.
     status=StandardStatus(segment_group_size=3, retained_palette=True),
     music=Music(
         modes=(
