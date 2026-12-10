@@ -31,6 +31,9 @@ from .authoring import (
     STANDARD_PALETTE as _STANDARD_PALETTE,
 )
 from .authoring import (
+    WHOLE_LIGHT_PALETTE as _WHOLE_LIGHT_PALETTE,
+)
+from .authoring import (
     MusicParameterSpec,
     PaintSpec,
     PaletteSpec,
@@ -58,6 +61,7 @@ KelvinRange = _KelvinRange
 PHYSICAL_IC_PAINT = _PHYSICAL_IC_PAINT
 STANDARD_PAINT = _STANDARD_PAINT
 STANDARD_PALETTE = _STANDARD_PALETTE
+WHOLE_LIGHT_PALETTE = _WHOLE_LIGHT_PALETTE
 SceneGeometry = _SceneGeometry
 SceneType = _SceneType
 Transfer = _Transfer

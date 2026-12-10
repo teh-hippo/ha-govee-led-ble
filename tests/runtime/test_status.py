@@ -1,16 +1,20 @@
 """Replies decode in the form the lamp's identity gives: segment page layouts, and acknowledgements of its uploads."""
 
+from dataclasses import replace
+
 import pytest
 
-from custom_components.ha_govee_led_ble.models.vocab import resolve
+from custom_components.ha_govee_led_ble.models.vocab import Read, resolve
 from custom_components.ha_govee_led_ble.protocol.transport import A1_PREFIX, A1_UPLOAD, COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
 from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
 from custom_components.ha_govee_led_ble.runtime.intents import PaletteDiy, frames
+from custom_components.ha_govee_led_ble.runtime.intents import Query as QueryIntent
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import frame
 from tests.lamps import HPAGES as MODEL
 from tests.lamps import HVIDEO as VIDEO_MODEL
+from tests.lamps import NATIVE
 
 RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
 PAGE = [(10, RED), (20, GREEN), (30, BLUE), (40, WHITE)]
@@ -61,6 +65,31 @@ def test_segment_pages_follow_the_identity(model, identity, data, fields) -> Non
 def test_segment_page_before_identity_resolves_group_size_is_ignored() -> None:
     assert MODEL.status.segment_group_size is None
     assert decode(MODEL, _full(2, PAGE[:3])) is None
+
+
+def test_binary_serial_device_info_reply_stays_out_of_identity_and_waiter_key() -> None:
+    assert reply_keys(NATIVE, frames(NATIVE, QueryIntent(Read.HARDWARE))) == [("hardware", 0)]
+    assert decode(NATIVE, frame(QUERY_PREFIX, Query.Domain.hardware, 2, b"12345678")) == Reply(("hardware", 2))
+    assert decode(NATIVE, frame(QUERY_PREFIX, Query.Domain.firmware, 0)) == Reply(
+        ("firmware", 0), identity={"firmware": ""}
+    )
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        (bytes.fromhex("1122330000000000"), (17, 34, 51)),
+        (bytes.fromhex("ffffff0fa0ffd5a1"), 4000),
+    ],
+)
+def test_standalone_whole_static_mode_decodes_rgb_and_kelvin(payload: bytes, expected: object) -> None:
+    bulb = replace(
+        MODEL,
+        commands=replace(MODEL.commands, segments=1),
+        status=replace(MODEL.status, mode_colour=True),
+    )
+    reply = decode(bulb, frame(QUERY_PREFIX, Query.Domain.colour_mode, Cmd.MultiSub.whole_static, payload))
+    assert isinstance(reply, Reply) and reply.fields[("colour", 1)] == expected
 
 
 def test_an_early_upload_waits_for_one_acknowledgement_at_its_end() -> None:

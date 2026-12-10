@@ -3,6 +3,7 @@ meta:
   title: Standard "aa" status-reply bodies
   endian: le
   imports:
+    - shared_values
     - selectors
     - early_commands
 doc: |
@@ -39,6 +40,7 @@ enums:
     0x00: video
     0x0b: early_static
     0x0c: early_music
+    0x0d: whole_static
     0x15: static
     0x04: scene
     0x0a: diy
@@ -70,6 +72,7 @@ types:
           cases:
             'colour_mode::video': selectors::video_selector
             'colour_mode::early_music': early_commands::music_selector
+            'colour_mode::whole_static': whole_static_mode
             'colour_mode::static': static_mode
             'colour_mode::scene': scene_mode
             'colour_mode::diy': selectors::diy_selector
@@ -80,6 +83,16 @@ types:
         type: u1
       - id: kelvin
         type: u2be
+      - id: unknown_tail
+        size-eos: true
+  whole_static_mode:
+    seq:
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2be
+      - id: companion
+        type: shared_values::rgb
       - id: unknown_tail
         size-eos: true
   scene_mode:
@@ -110,6 +123,22 @@ types:
         type: u1
         valid: 0
         repeat: eos
+  device_info_body:
+    doc: Selector 0x02 carries an 8-byte serial; selector 0x03 carries the ASCII hardware version.
+    seq:
+      - id: selector
+        type: u1
+        valid:
+          any-of: [0x02, 0x03]
+      - id: serial
+        size: 8
+        if: selector == 0x02
+      - id: text
+        type: strz
+        encoding: ASCII
+        if: selector == 0x03
+      - id: unknown_tail
+        size-eos: true
   physical_ic_count_body:
     seq:
       - id: count

@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pytest_homeassistant.components.bluetooth import MockBleakClient
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Model
+from custom_components.ha_govee_led_ble.models.vocab import Model, resolve
 from custom_components.ha_govee_led_ble.protocol.encryption import (
     SCHEMA,
     Encryption,
@@ -100,6 +100,7 @@ class Speaks:
     part_count: int | None = None
     native: bool = False  # native A3/58 acknowledgements carry a prefix before the status
     early: bool = False  # speaks the early command language: its own colour and music selectors, A1 uploads
+    whole_colour: bool = False  # static colour-mode replies use whole_static (0x0d)
     wifi: tuple[bytes, bytes] | None = None  # the Wi-Fi chip's firmware and hardware, on a lamp that has one
     lights: int | None = None  # the lights it counts installed, on a lamp that reports them
     marker: bytes | None = None  # characteristic 2b12 payload when the lamp exposes it
@@ -112,16 +113,21 @@ def lamp_for(sku: str) -> Speaks:
     wifi = (b"1.00.30", b"1.03.00") if video else None
     if model is NATIVE:
         advertised = {0x8803: bytes.fromhex("ec000103")}
+    firmware = b"1.10.04" if video else b"1.06.10"
+    hardware = b"3.02.01" if video else b"1.00.05"
+    protocol_id = (2, 1) if video else (1, 3) if model is NATIVE else None
+    resolved = resolve(model, firmware.decode(), hardware.decode(), protocol_id)
     return Speaks(
         model,
         f"ihoment_{sku}_EEFF",
-        b"1.10.04" if video else b"1.06.10",
-        b"3.02.01" if video else b"1.00.05",
+        firmware,
+        hardware,
         "segments",
         4 if video or model is NATIVE else 3,
         advertised,
         part_count=2 if model is NATIVE else None,
         native=model is NATIVE,
+        whole_colour=resolved.status.mode_colour,
         wifi=wifi,
     )
 
@@ -243,10 +249,9 @@ class Lamp:
         return
 
     def _apply(self, command: Any, data: bytes) -> None:
-        multi = command.body if command.opcode == Cmd.CommandOp.multi else None
-        static = multi.sub_body if multi is not None and multi.sub == Cmd.MultiSub.static else None
-        if static is not None and static.static_sub == Cmd.StaticSub.colour:
-            self.kelvin = static.static_body.kelvin
+        if command.opcode == Cmd.CommandOp.multi:
+            self._apply_multi(command.body, data)
+            return
         if self.ignore_writes:
             return
         if _named(command.opcode) == "part_enable":  # shares its code with a camera register
@@ -276,11 +281,23 @@ class Lamp:
         elif command.opcode == Cmd.CommandOp.brightness:  # stored as the frame carries it: a percent or a register
             body = command.body
             self.brightness = body.register if hasattr(body, "register") else body.percent
-        elif multi is not None and multi.sub == Cmd.MultiSub.video:
+
+    def _apply_multi(self, multi: Any, data: bytes) -> None:
+        static = multi.sub_body if multi.sub == Cmd.MultiSub.static else None
+        if static is not None and static.static_sub == Cmd.StaticSub.colour:
+            self.kelvin = static.static_body.kelvin
+        if self.ignore_writes:
+            return
+        if multi.sub == Cmd.MultiSub.video:
             self.mode = data[_VIDEO_ECHO]
-        elif multi is not None and multi.sub in _MODE_SUBS:
+        elif multi.sub in _MODE_SUBS:
             self.mode = data[_MODE_ECHO]
-        elif multi is not None and multi.sub == Cmd.MultiSub.early_static_colour:
+        elif int(multi.sub) == Cmd.MultiSub.whole_static:
+            self.mode, body = None, multi.sub_body
+            self.kelvin = body.kelvin
+            rgb = body.rgb_preview if self.kelvin else body.rgb_direct
+            self.segments[0] = (self.segments[0][0], (rgb.red, rgb.green, rgb.blue))
+        elif multi.sub == Cmd.MultiSub.early_static_colour:
             self.mode, body = None, multi.sub_body
             self.kelvin = body.kelvin
             for n in range(len(self.segments)):
@@ -307,15 +324,18 @@ class Lamp:
             if domain == Domain.colour_segments:
                 return frame(QUERY_PREFIX, domain, group, b"".join(bytes(rgb) for _level, rgb in page))
             return frame(QUERY_PREFIX, domain, group, b"".join(bytes([level, *rgb]) for level, rgb in page))
-        static_colour = (
-            bytes([Cmd.MultiSub.early_static_colour])
-            if self.speaks.early
-            else bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour])
-        )
+        if self.speaks.whole_colour:
+            colour = bytes(self.segments[0][1])
+            direct, companion = (bytes(WHITE), colour) if self.kelvin else (colour, bytes(3))
+            static_reply = bytes([Cmd.MultiSub.whole_static]) + direct + self.kelvin.to_bytes(2) + companion
+        elif self.speaks.early:
+            static_reply = bytes([Cmd.MultiSub.early_static_colour]) + self.kelvin.to_bytes(2)
+        else:
+            static_reply = bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour]) + self.kelvin.to_bytes(2)
         values = {
             Domain.power: bytes([self.power, *self.dreamview[Domain.dreamview]]),  # as a video lamp replied
             Domain.brightness: bytes([self.brightness]),
-            Domain.colour_mode: self.mode or static_colour + self.kelvin.to_bytes(2),
+            Domain.colour_mode: self.mode or static_reply,
         }
         if domain in self.camera:
             return frame(QUERY_PREFIX, domain, self.camera[domain])

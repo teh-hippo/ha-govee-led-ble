@@ -89,29 +89,19 @@ def _decode_palette(param: bytes) -> dict[str, Any]:
         root = parse(EffectBodies.PaletteScene, param)
     except (EOFError, KaitaiStructError, TypeError, ValueError, ValidationFailedError) as err:
         raise EffectError("scene palette body is invalid") from err
-    steps = []
-    for step in root.steps:
-        if root.layout:
-            steps.append(
-                {
-                    "colour": _rgb(step.param.colour),
-                    "value": step.param.value,
-                    "inline_colour": _rgb(step.colour),
-                    "unknown_extra": getattr(step, "unknown_extra", None),
-                }
-            )
-        else:
-            steps.append(
-                {"colour": _rgb(step.colour), "value": step.value, "inline_colour": None, "unknown_extra": None}
-            )
+    if root.layout != 0:
+        raise EffectError("layout-1 palette scene uploads are not supported")
     return {
         "kind": SCENE_PALETTE_KIND,
-        "layout": int(root.layout),
+        "layout": 0,
         "colour_stride": int(root.colour_stride),
         "brightness_flag": bool(root.brightness_flag),
         "unknown_flag": bool(root.unknown_flag),
-        "steps": steps,
-        "palette": [_rgb(colour) for colour in (root.palette if root.layout == 0 else ())],
+        "steps": [
+            {"colour": _rgb(step.colour), "value": step.value, "inline_colour": None, "unknown_extra": None}
+            for step in root.steps
+        ],
+        "palette": [_rgb(colour) for colour in root.palette],
         "padding_len": len(root.padding),
     }
 

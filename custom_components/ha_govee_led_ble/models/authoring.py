@@ -255,6 +255,16 @@ class PaletteSpec:
 
 
 STANDARD_PALETTE = PaletteSpec()
+WHOLE_LIGHT_PALETTE = PaletteSpec(
+    families=(
+        PaletteFamily(0, "fade", "Fade", (PaletteSubstyle(0, "whole", "Whole light"),)),
+        PaletteFamily(1, "jumping", "Jumping", (PaletteSubstyle(0, "whole", "Whole light"),)),
+        PaletteFamily(2, "blinking", "Blinking", (PaletteSubstyle(0, "whole", "Whole light"),)),
+        PaletteFamily(5, "breathe", "Breathe", (PaletteSubstyle(0, "whole", "Whole light"),)),
+    ),
+    basic_speed_min=0,
+    combined_speed_min=0,
+)
 
 
 def music_parameter_specs(slug: str, lights: int, preset: Mapping[str, Any]) -> dict[str, MusicParameterSpec]:

@@ -5,6 +5,7 @@ meta:
   imports:
     - shared_values
     - selectors
+    - whole_colour
 doc: |
   20-byte command frame. The final byte is the XOR of bytes 0 through 18.
   This root is the shape the shared writer builds. Importing it grants nothing:
@@ -51,6 +52,7 @@ enums:
     0x04: scene
     0x0b: early_static_colour  # early_commands bodies; the standard root leaves them raw
     0x0c: early_music
+    0x0d: whole_static
     0x0a: diy
     0x13: music
     0x15: static
@@ -97,6 +99,7 @@ types:
             'multi_sub::scene': selectors::scene_activate
             'multi_sub::diy': selectors::diy_selector
             'multi_sub::music': selectors::music_selector
+            'multi_sub::whole_static': whole_colour::colour
             'multi_sub::static': static_cmd
   static_cmd:
     seq:

@@ -136,5 +136,7 @@ def test_palette_scene_layout_zero_round_trips_but_layout_one_is_not_uploadable(
 
     assert decoded["unknown_flag"] is False
     assert decoded["steps"][0]["unknown_extra"] is None
+    layout_one = bytes.fromhex("9301ff0000000100ff00")
+    assert catalogue_content(CURRENT_RGBIC_MODEL, scene, layout_one)["kind"] == "scene_builtin"
     with pytest.raises(EffectError, match="layout-1 palette scene uploads are not supported"):
         encode(CURRENT_RGBIC_MODEL, {**content, "layout": 1}, scene)

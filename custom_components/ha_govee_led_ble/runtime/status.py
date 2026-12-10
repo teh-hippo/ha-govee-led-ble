@@ -94,7 +94,9 @@ def decode(model: Model, frame: bytes, bulk: BulkAssembly | None = None) -> Ack 
             colour = _whole_colour(model, data) if model.status.mode_colour else {}
             return Reply((domain, 0), {"mode": _mode(data), **colour, **_video_settings(data)})
         case "firmware" | "hardware" | "wifi_firmware" | "wifi_hardware":
-            return Reply((domain, 0), identity={domain: data.text})
+            if (text := getattr(data, "text", None)) is not None:
+                return Reply((domain, 0), identity={domain: text})
+            return Reply((domain, int(data.selector)))
         case "physical_ic_count":
             return Reply((domain, 0), identity={domain: str(data.count)})
         case "segments":
