@@ -47,8 +47,8 @@ No model carries any of this.
 4. **Proving set:** first capture full per-identity baseline bytes for every model (the
    baseline held them for 3 of 48, hashes only for the rest). Then migrate one model per gap the first three left,
    each matched byte for byte: another write dialect (H6125), independent light sources (H60A6), configured strings
-   and installed IC count (H705A), RGB without Kelvin (H70C2) and identity from the Bluetooth name, under which
-   the reference reads the protocol ID or not (H6181).
+   and installed IC count (H705A) and identity from the Bluetooth name, under which the reference reads the
+   protocol ID or not (H6181).
 5. **Lock-in:** the decisions in the architecture become final.
 6. **Bulk migration:** all remaining models in one pass, checked against the byte baseline and the generic consistency test.
 7. **Studio rework.**

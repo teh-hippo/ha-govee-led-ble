@@ -83,8 +83,8 @@ Migration from master is deferred and no model carries any of it: see [migration
 - **Identity inputs and conditions beyond the advertisement and version queries are not built:** the encryption
   handshake's identity and format-2 marker's protocol ID, the Bluetooth name, a user-configured value, protocol type
   or code ranges, firmware and hardware in the same family, and "known or unknown" conditions.
-- **v1 session encryption and factory-encryption SKU seeding are not built** (`H60B2` and `H61F5` need `v1` when
-  migrated).
+- **v1 session encryption and factory-encryption SKU seeding are not built** (`H60B2`, `H61F5` and `H70C2` need `v1`
+  when migrated).
 - **A model master never shipped fails `test_every_model_has_a_baseline`** in `tests/models/test_baseline.py` until the
   baseline is deleted.
 - **Pushes to `rebuild` get no CI:** `validate.yml` runs only for `master`.
