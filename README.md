@@ -17,6 +17,7 @@ Connect over Bluetooth or ESPHome Bluetooth proxies, and create custom effects w
 | **H617E** | ✅ Supported |
 | **H618A** | ✅ Supported |
 | **H6199** | ✅ Supported |
+| **H619A** | ✅ Supported |
 
 To request another model or suggest a device-specific fix, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

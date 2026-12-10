@@ -133,6 +133,10 @@ SCENE_FORMAT_AT_HARDWARE_1_00_03 = (
     "master offered scene format 1 from hardware 1.00.02; for this product type the reference needs 1.00.03, and the "
     "rebuild follows it (decided 2026-12-07)"
 )
+SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS = (
+    "master converted format-1 scenes below firmware 1.06.00 or hardware 1.00.02 through an unreachable path; the "
+    "live reference screen withholds format 1 there, and the rebuild follows it"
+)
 SCENE_AS_CATALOGUED = (
     "master fitted a layered scene to the light count and folded its layer options on older lamps; the reference sends "
     "a catalogue scene as the catalogue gives it, at the speed chosen, and the rebuild follows it (decided 2026-12-07)"
@@ -142,8 +146,8 @@ INITIALISED_LAYERED_BACKGROUND = (
     "master emitted the previous uninitialised green seed"
 )
 SECTIONS_WITH_LEVELS = (
-    "master read older H618A section pages colour only, four per page; the reference reads every H618A's brightness "
-    "and colour three per page, and the rebuild follows it (decided 2026-12-07)"
+    "master read older section pages colour only, four per page, from an unrouted screen; the live reference screen "
+    "reads brightness and colour three per page on every identity, and the rebuild follows it (decided 2026-12-07)"
 )
 UNLISTED_PROTOCOL = "master narrows an unlisted protocol ID; the rebuild treats it as the newest listed ID"
 # Records whose bytes follow the reference rather than master: H617E music presets take the reference's own defaults
@@ -205,6 +209,10 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H618A", "pact3-hw3", "scene.flying", "extra", CHIP_3_SCENE_FORMAT_1),
     ("H617A", "fw1.6-hw1.0.2", "scene.flying", "refused", SCENE_FORMAT_AT_HARDWARE_1_00_03),
     ("H617E", "fw1.06.00-hw1.00.02", "scene.green reign", "refused", SCENE_FORMAT_AT_HARDWARE_1_00_03),
+    ("H619A", "fw1.05.99-hw1.00.02", "scene.awaken c", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
+    ("H619A", "fw1.05.99-hw1.00.02", "scene.green reign", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
+    ("H619A", "fw1.06.00-hw1.00.01", "scene.awaken c", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
+    ("H619A", "fw1.06.00-hw1.00.01", "scene.green reign", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
     ("H617A", "", "scene.mother's day", "differs", SCENE_AS_CATALOGUED),
     (
         "H617A",
@@ -221,6 +229,10 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H618A", "fw1.06.00-hw1.00.01", "query.segments.5", "extra", SECTIONS_WITH_LEVELS),
     ("H618A", "legacy", "query.segments.5", "extra", SECTIONS_WITH_LEVELS),
     ("H618A", "pact3.1-fw1.05.00-hw2.99.99", "query.segments.5", "extra", SECTIONS_WITH_LEVELS),
+    ("H619A", "fw1.05.99-hw1.00.02", "query.segments.", "differs", SECTIONS_WITH_LEVELS),
+    ("H619A", "fw1.06.00-hw1.00.01", "query.segments.", "differs", SECTIONS_WITH_LEVELS),
+    ("H619A", "fw1.05.99-hw1.00.02", "query.segments.4", "extra", SECTIONS_WITH_LEVELS),
+    ("H619A", "fw1.06.00-hw1.00.01", "query.segments.4", "extra", SECTIONS_WITH_LEVELS),
     ("H60A6", "fw1.00.41-hw1.04.02", "boolean.panel_enabled.", "extra", PRODUCT_TYPE_SETTINGS),
     ("H60A6", "fw1.00.41-hw1.04.02", "boolean.ring_enabled.", "extra", PRODUCT_TYPE_SETTINGS),
     ("H60A6", "fw1.00.41-hw1.04.02", "power_on_behaviour.query", "extra", PRODUCT_TYPE_SETTINGS),
@@ -577,6 +589,7 @@ NOT_READY_PINNED = {
     ("H617E", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
     ("H618A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
     ("H6199", "no-pact"): "setup waits for its firmware and hardware, neither of them reported",
+    ("H619A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
 }
 NOT_READY = sorted(
     (sku, label)
