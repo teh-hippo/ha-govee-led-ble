@@ -207,3 +207,197 @@ for (const legacyCss of [false, true]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("off light shows dark Live card, allows Disable Live, and confirms Apply", async ({ page }) => {
+  await page.route("**/packaged-studio/**", async route => {
+    const filename = basename(new URL(route.request().url()).pathname);
+    if (filename === "index.html") {
+      await route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+          <style>
+            body { margin: 0; --primary-text-color: #212121; --primary-background-color: #fff; }
+          </style>`,
+      });
+      return;
+    }
+    const body = await readFile(resolve(assets, filename), "utf8");
+    await route.fulfill({
+      contentType: filename.endsWith(".json") ? "application/json" : "text/javascript",
+      body,
+    });
+  });
+  await page.goto("/packaged-studio/index.html");
+  await page.evaluate(async (integrationVersion) => {
+    localStorage.setItem("ha_govee_led_ble/effect_studio/live_apply", "true");
+    const modulePath = "/packaged-studio/effect-studio-bootstrap.js";
+    await import(/* @vite-ignore */ modulePath);
+    const device = {
+      config_entry_id: "entry-off",
+      display_name: "Bedroom Strip",
+      model: "TEST",
+      segment_count: 15,
+      light_entity_id: "light.bedroom_strip",
+      confirmation_issue: null,
+      support_quality: "supported",
+      effect_categories: ["scenes", "effects"],
+      show_experimental_feedback: false,
+      hw_version: null,
+      fw_version: null,
+      wifi_fw_version: null,
+      wifi_hw_version: null,
+      can_control: true,
+      live_restore: true,
+      active_state: null,
+      retained_music_edit: null,
+      effect_compatibilities: {},
+      catalogue: {
+        custom_kinds: ["static_rgb", "painted"],
+        destinations: {},
+        painted: {
+          count: 15,
+          addressing: "segments",
+          background: [0, 0, 0],
+          effects: [{ id: "cycle", label: "Cycle" }],
+          defaults: { effect: "cycle", speed: 50, brightness: 100 },
+          speed_min: 0,
+          speed_max: 100,
+          brightness_min: 0,
+          brightness_max: 100,
+        },
+        palette: null,
+        layered: null,
+        music: null,
+        video: null,
+      },
+    };
+    const userState = {
+      owner_id: "test-owner",
+      recent_colours: [],
+      selected_config_entry_id: device.config_entry_id,
+      navigation: { section: "scenes", auto_save: false },
+    };
+    const calls: string[] = [];
+    const panel = document.createElement("ha-govee-led-ble-editor") as GoveeLedEffectStudio;
+    const states: HomeAssistant["states"] = {
+      "light.bedroom_strip": { state: "off" },
+    };
+    panel.hass = {
+      user: { is_admin: true },
+      states,
+      async callWS<T>(message: Record<string, unknown>): Promise<T> {
+        const type = String(message.type).replace("ha_govee_led_ble/editor/", "");
+        if (type === "devices") return { integration_version: integrationVersion, devices: [device] } as T;
+        if (type === "device") return { device } as T;
+        if (type === "library/list") return { generation: 0, items: [] } as T;
+        if (type === "user_state/get" || type === "user_state/update") return { user_state: userState } as T;
+        if (type === "preview/cancel") return { cancelled: true, devices: [] } as T;
+        if (type === "validate") return { compatibility: { state: "compatible", reasons: [], version: 1 } } as T;
+        if (type === "scene/catalogue/list") {
+          return {
+            catalogue: {
+              enabled: true,
+              categories: [{ id: 1, name: "Test" }],
+              scenes: [{
+                scene_id: 1,
+                effect_id: 2,
+                category_id: 1,
+                category: "Test",
+                display_name: "Sunrise",
+                selector_only: false,
+                parameter_kind: "none",
+                speed: null,
+              }],
+            },
+          } as T;
+        }
+        if (type === "scene/catalogue/get") {
+          return {
+            scene: {
+              scene_id: 1,
+              effect_id: 2,
+              category_id: 1,
+              category: "Test",
+              display_name: "Sunrise",
+              selector_only: false,
+              parameter_kind: "none",
+              speed: null,
+            },
+            content: { kind: "scene_builtin", template: { scene_id: 1, effect_id: 2 }, speed_index: null },
+            catalogue_content: { kind: "scene_builtin", template: { scene_id: 1, effect_id: 2 }, speed_index: null },
+            has_default: false,
+          } as T;
+        }
+        if (type === "apply") {
+          calls.push("apply");
+          panel.dataset.calls = JSON.stringify(calls);
+          return {
+            deployment: {
+              operation_id: "op-1",
+              config_entry_id: device.config_entry_id,
+              diy_code: null,
+              content_kind: "scene_builtin",
+              target_mode: "scene",
+              target_effect: null,
+              phase: "confirmed",
+              updated_at: "2026-12-10T00:00:00Z",
+              item_id: null,
+              item_version: null,
+              source_kind: "snapshot",
+              selector_label: null,
+              source_origin_kind: null,
+              source_origin_id: null,
+              source_content_hash: "abc",
+              error_code: null,
+              progress_current: 1,
+              progress_total: 1,
+              verification_confidence: "activation_match",
+              evidence_codes: [],
+            },
+          } as T;
+        }
+        throw new Error(`Unexpected WebSocket call: ${type}`);
+      },
+      async callService(domain: string, service: string) {
+        calls.push(`${domain}.${service}`);
+        panel.dataset.calls = JSON.stringify(calls);
+        panel.hass = {
+          ...panel.hass!,
+          states: { "light.bedroom_strip": { state: "on" } },
+        };
+      },
+      connection: { async subscribeMessage() { return () => undefined; } },
+    } as HomeAssistant;
+    document.body.append(panel);
+  }, integrationManifest.version);
+
+  const panel = page.locator("ha-govee-led-ble-editor");
+  const offCard = panel.locator(".off-workspace");
+  await expect(offCard.getByRole("heading", { name: "Bedroom Strip is off" })).toBeVisible();
+  await expect(offCard.getByText("Live preview requires the light to be turned on.")).toBeVisible();
+  expect(
+    await offCard.locator(".off-workspace-card").evaluate(el => getComputedStyle(el).backgroundColor),
+  ).not.toBe("rgba(0, 0, 0, 0)");
+
+  await offCard.getByRole("button", { name: "Disable Live", exact: true }).click();
+  await expect(offCard).toBeHidden();
+  await expect(panel.getByRole("button", { name: "Sunrise", exact: true })).toBeVisible();
+
+  await panel.getByRole("button", { name: "Sunrise", exact: true }).click();
+  await panel.getByRole("button", { name: "Apply", exact: true }).click();
+  const dialog = panel.locator(".power-on-dialog");
+  await expect(dialog.getByText("Turn the light on to apply this effect?")).toBeVisible();
+  await expect(panel.locator('[aria-modal="true"]')).toHaveCount(1);
+
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(await panel.getAttribute("data-calls")).toBeNull();
+
+  await panel.getByRole("button", { name: "Apply", exact: true }).click();
+  await dialog.getByRole("button", { name: "Turn on", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => JSON.parse((await panel.getAttribute("data-calls")) ?? "[]")).toEqual([
+    "light.turn_on",
+    "apply",
+  ]);
+});

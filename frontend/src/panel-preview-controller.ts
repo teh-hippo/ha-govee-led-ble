@@ -96,7 +96,10 @@ export class PanelPreviewController {
       this.model.patch({ previewProgressVisible: visible });
     },
   });
-  public constructor(private readonly model: PanelModel) {}
+  public constructor(
+    private readonly model: PanelModel,
+    private readonly canSubmit?: () => boolean,
+  ) {}
 
   public get ready(): boolean {
     return this.session?.ready === true;
@@ -363,7 +366,8 @@ export class PanelPreviewController {
     }
     if (
       this.model.liveApplyEnabled &&
-      request.configEntryId === this.model.selectedDeviceId
+      request.configEntryId === this.model.selectedDeviceId &&
+      (this.canSubmit ? this.canSubmit() : true)
     ) {
       const sequence = this.session?.submit(request);
       const sourceIdentity = this.pendingDefaultIdentity(request);

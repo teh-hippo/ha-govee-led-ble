@@ -93,12 +93,21 @@ export class GoveeLedEffectStudio extends LitElement {
   @state()
   private modelRevision = 0;
 
+  @state()
+  private turningOnLight = false;
+
+  private pendingPowerAction?: () => Promise<unknown>;
+  private readonly lightOnWaiters = new Map<string, Set<() => void>>();
+
   private readonly model = new PanelModel(() => {
     this.controller?.refreshContentCompatibility();
     this.syncUnloadProtection();
     this.modelRevision += 1;
   });
-  private readonly preview = new PanelPreviewController(this.model);
+  private readonly preview = new PanelPreviewController(
+    this.model,
+    () => !this.selectedLightOff,
+  );
   private readonly modal = new PanelModalController(this.model, {
     updateComplete: () => this.updateComplete,
     root: () => this.shadowRoot,
@@ -225,6 +234,28 @@ export class GoveeLedEffectStudio extends LitElement {
   protected updated(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("hass")) {
       this.model.syncAdmin(this.hass);
+      for (const [entityId, waiters] of this.lightOnWaiters) {
+        if (classifyLightEntityState(this.hass?.states, entityId) === "on") {
+          for (const notify of [...waiters]) {
+            notify();
+          }
+        }
+      }
+      const device = this.model.selectedDevice;
+      const entityId = lightControlEntityId(device);
+      const previousHass = changed.get("hass") as HomeAssistant | undefined;
+      if (
+        device &&
+        entityId &&
+        this.model.liveApplyEnabled &&
+        classifyLightEntityState(previousHass?.states, entityId) === "off" &&
+        classifyLightEntityState(this.hass?.states, entityId) === "on"
+      ) {
+        this.preview.scheduleEdited(
+          "committed",
+          this.currentScenePreviewRequest(),
+        );
+      }
     }
     if (changed.has("hass") && this.hass && !this.controller.api) {
       void this.controller.load(this.hass, this.isAdmin);
@@ -287,6 +318,9 @@ export class GoveeLedEffectStudio extends LitElement {
             : this.renderNoEffectCategories()
           : this.renderMissingDevice()}
       </div>
+      ${this.model.modalState?.kind === "power-on"
+        ? this.renderPowerOnDialog()
+        : nothing}
       ${this.model.saveNameDialogOpen ? this.renderSaveNameDialog() : nothing}
       ${this.model.deleteCandidate ? this.renderDeleteConfirmation() : nothing}
       ${this.model.pendingTransitionDialog
@@ -341,9 +375,15 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderStudio() {
+    const showOffWorkspace =
+      this.selectedLightOff &&
+      this.canControl &&
+      this.model.liveApplyEnabled;
     return html`
+      ${showOffWorkspace ? this.renderOffWorkspace() : nothing}
       <main
         class="studio ${this.section}-mode"
+        ?hidden=${showOffWorkspace}
       >
         <nav class="primary-nav" aria-label="Create">
           ${studioNavigationItems(
@@ -390,6 +430,10 @@ export class GoveeLedEffectStudio extends LitElement {
                     returnFocus,
                     save,
                   )}
+                .requestApply=${(
+                  action: () => Promise<unknown>,
+                  returnFocus: HTMLElement,
+                ) => this.runWithLightPower(action, returnFocus)}
                 @library-item-saved=${this.sceneLibraryItemSaved}
                 @library-item-delete-requested=${this.sceneLibraryItemDeleteRequested}
                 @scene-edit-selected=${this.sceneTemplateSelected}
@@ -428,6 +472,196 @@ export class GoveeLedEffectStudio extends LitElement {
         ${this.section === "video" ? this.renderVideo() : nothing}
         ${this.section === "custom" ? this.renderCustomEffects() : nothing}
       </main>
+    `;
+  }
+
+  private get selectedLightOff(): boolean {
+    const entityId = lightControlEntityId(this.model.selectedDevice);
+    return (
+      entityId !== undefined &&
+      classifyLightEntityState(this.hass?.states, entityId) === "off"
+    );
+  }
+
+  private waitForEntityOn(entityId: string, timeoutMs = 5000): Promise<boolean> {
+    if (classifyLightEntityState(this.hass?.states, entityId) === "on") {
+      return Promise.resolve(true);
+    }
+    return new Promise<boolean>((resolve) => {
+      const finish = (ok: boolean) => {
+        clearTimeout(timer);
+        const set = this.lightOnWaiters.get(entityId);
+        set?.delete(onReady);
+        if (set?.size === 0) {
+          this.lightOnWaiters.delete(entityId);
+        }
+        resolve(ok);
+      };
+      const onReady = () => finish(true);
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      const set = this.lightOnWaiters.get(entityId) ?? new Set<() => void>();
+      set.add(onReady);
+      this.lightOnWaiters.set(entityId, set);
+    });
+  }
+
+  private runWithLightPower(
+    action: () => Promise<unknown>,
+    returnFocus?: HTMLElement,
+  ): void {
+    const device = this.model.selectedDevice;
+    if (this.selectedLightOff && device) {
+      const targetEntryId = device.config_entry_id;
+      const epoch = this.model.editorTransitionEpoch;
+      if (this.modal.requestPowerOn(device.display_name, returnFocus)) {
+        this.pendingPowerAction = async () => {
+          if (
+            this.model.selectedDeviceId !== targetEntryId ||
+            this.model.editorTransitionEpoch !== epoch ||
+            this.selectedLightOff
+          ) {
+            return;
+          }
+          await action();
+        };
+      }
+      return;
+    }
+    void action();
+  }
+
+  private async turnOnSelectedLight(timeoutMs = 5000): Promise<boolean> {
+    const device = this.model.selectedDevice;
+    const entityId = lightControlEntityId(device);
+    if (!device || !entityId || !this.hass || this.turningOnLight) {
+      return false;
+    }
+    this.turningOnLight = true;
+    const waitOn = this.waitForEntityOn(entityId, timeoutMs);
+    try {
+      await this.hass.callService("light", "turn_on", { entity_id: entityId });
+      const reportedOn = await waitOn;
+      if (!reportedOn) {
+        this.modal.showError("The light did not report turning on.", {
+          title: "Could not turn light on",
+          resumeWorkflow: false,
+        });
+        return false;
+      }
+      return true;
+    } catch (error) {
+      void waitOn;
+      this.modal.showError(String(error), {
+        title: "Could not turn light on",
+        resumeWorkflow: false,
+      });
+      return false;
+    } finally {
+      this.turningOnLight = false;
+    }
+  }
+
+  private async confirmPowerPrompt(): Promise<void> {
+    const action = this.pendingPowerAction;
+    await this.modal.confirmPowerOn(
+      () => this.turnOnSelectedLight(),
+      async () => {
+        if (this.pendingPowerAction === action) {
+          this.pendingPowerAction = undefined;
+        }
+        await action?.();
+      },
+    );
+  }
+
+  private renderOffWorkspace() {
+    const device = this.model.selectedDevice;
+    if (!device) {
+      return nothing;
+    }
+    return html`
+      <section class="off-workspace" aria-label="Light is off">
+        <div class="off-workspace-card">
+          <div class="off-workspace-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path
+                fill-rule="evenodd"
+                d="M20 15.31 23.31 12 20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69ZM12 6a6 6 0 1 0 0 12 6 6 0 1 0 0-12Z"
+              ></path>
+            </svg>
+          </div>
+          <h2>${device.display_name} is off</h2>
+          <p>Live preview requires the light to be turned on.</p>
+          <div class="off-workspace-actions">
+            <button
+              class="primary"
+              type="button"
+              ?disabled=${this.turningOnLight}
+              @click=${() => void this.turnOnSelectedLight()}
+            >
+              ${this.turningOnLight ? "Turning on..." : "Turn on"}
+            </button>
+            <button
+              class="secondary"
+              type="button"
+              ?disabled=${this.turningOnLight}
+              @click=${() =>
+                void this.controller.toggleLive(
+                  this.currentScenePreviewRequest(),
+                )}
+            >
+              Disable Live
+            </button>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  private renderPowerOnDialog() {
+    const dialog = this.model.modalState;
+    if (dialog?.kind !== "power-on") {
+      return nothing;
+    }
+    return html`
+      <div
+        class="dialog-backdrop"
+        @click=${() => this.modal.cancelPowerOn()}
+      >
+        <section
+          class="dialog-card power-on-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="power-on-dialog-title"
+          tabindex="-1"
+          @click=${(event: Event) => event.stopPropagation()}
+          @keydown=${(event: KeyboardEvent) =>
+            this.modal.dialogKeyDown(event, () =>
+              this.modal.cancelPowerOn(),
+            )}
+        >
+          <h2 id="power-on-dialog-title">${dialog.deviceName} is off</h2>
+          <p>Turn the light on to apply this effect?</p>
+          <div class="dialog-actions">
+            <button
+              class="secondary"
+              type="button"
+              ?disabled=${dialog.busy}
+              @click=${() => this.modal.cancelPowerOn()}
+            >
+              Cancel
+            </button>
+            <button
+              class="primary"
+              type="button"
+              ?disabled=${dialog.busy}
+              @click=${() => void this.confirmPowerPrompt()}
+            >
+              ${dialog.busy ? "Turning on..." : "Turn on"}
+            </button>
+          </div>
+        </section>
+      </div>
     `;
   }
 
@@ -1782,10 +2016,14 @@ export class GoveeLedEffectStudio extends LitElement {
       case "apply":
         return html`
           <button
-            class="${this.editorActionClass(action)} apply-action"
+            class=${this.editorActionClass(action)}
             type="button"
             ?disabled=${!action.enabled}
-            @click=${() => void this.controller.applyCurrentDraft()}
+            @click=${(event: Event) =>
+              this.runWithLightPower(
+                () => this.controller.applyCurrentDraft(),
+                event.currentTarget as HTMLElement,
+              )}
           >
             ${this.model.applying ? "Applying..." : action.label}
           </button>

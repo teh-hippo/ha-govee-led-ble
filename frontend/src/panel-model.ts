@@ -91,13 +91,20 @@ export interface FeedbackDialog {
   copyMessage?: string;
 }
 
+export interface PowerOnDialog {
+  kind: "power-on";
+  deviceName: string;
+  busy: boolean;
+}
+
 export type PanelModalState =
   | SaveNameDialog
   | DeleteDialog
   | PendingTransitionModal
   | ErrorDialog
   | OverwriteDialog
-  | FeedbackDialog;
+  | FeedbackDialog
+  | PowerOnDialog;
 
 export class PanelModel {
   public loading = true;

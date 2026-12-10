@@ -422,10 +422,6 @@ export const studioEditorStyles = css`
     gap: var(--studio-action-gap);
   }
 
-  .actions > .apply-action {
-    margin-right: auto;
-  }
-
   .actions > button {
     width: var(--studio-editor-action-width);
     min-width: var(--studio-editor-action-width);

@@ -115,6 +115,12 @@ export class GoveeSceneBrowser extends LitElement {
     save?: () => Promise<boolean>,
   ) => Promise<void>;
 
+  @property({ attribute: false })
+  public requestApply?: (
+    action: () => Promise<unknown>,
+    returnFocus: HTMLElement,
+  ) => void;
+
   @state()
   private viewState: SceneBrowserViewState;
 
@@ -463,14 +469,20 @@ export class GoveeSceneBrowser extends LitElement {
           ${!this.liveApplyEnabled
             ? html`
                 <button
-                  class="secondary apply-action"
+                  class="secondary"
                   type="button"
                   ?disabled=${!this.canControl ||
                   state.saving ||
                   state.applying ||
                   !this.workflow.hasCurrentSceneContent()}
-                  @click=${() =>
-                    void this.workflow.applyCurrent(this.canControl)}
+                  @click=${(event: Event) => {
+                    const action = () => this.workflow.applyCurrent(this.canControl);
+                    if (this.requestApply) {
+                      this.requestApply(action, event.currentTarget as HTMLElement);
+                    } else {
+                      void action();
+                    }
+                  }}
                 >
                   ${state.applying ? "Applying..." : "Apply"}
                 </button>
