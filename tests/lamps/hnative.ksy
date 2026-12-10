@@ -144,8 +144,6 @@ types:
             - standard_status::domain::power
             - standard_status::domain::firmware
             - standard_status::domain::hardware
-            - standard_status::domain::wifi_hardware
-            - standard_status::domain::wifi_firmware
             - standard_status::domain::segments
       - id: body
         size: 17
@@ -155,8 +153,6 @@ types:
             'standard_status::domain::power': standard_status::power_body
             'standard_status::domain::firmware': standard_status::version_body
             'standard_status::domain::hardware': standard_status::device_info_body
-            'standard_status::domain::wifi_hardware': standard_status::version_body
-            'standard_status::domain::wifi_firmware': standard_status::version_body
             'standard_status::domain::segments': segment_page::segment_page(segment_count, segment_group_size, false)
   bulk_payload:
     params:

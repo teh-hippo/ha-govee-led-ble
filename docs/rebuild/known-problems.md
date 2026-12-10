@@ -30,8 +30,7 @@ Migration from master is deferred and no model carries any of it: see [migration
 - **The byte baseline keeps its recorded labels** (`tools/rebuild_baseline/baseline.json` "revisions": `legacy`,
   `modern`, `pact…`); `tests/models/test_baseline.py` maps each to an identity from its recorded context.
 - **H618A read-back layouts are unqualified**, except four per page on 3/1 with hardware 3.08.01, which was
-  observed on a real lamp although the reference reads every H618A three per page. Three per page is unobserved, and
-  H618A's scene-mode reply is assumed to match the H617A's zero padding.
+  observed on a real lamp although the reference reads every H618A three per page. Three per page is unobserved.
 - **H618A format-1 scenes on protocol 3/1 hardware 3.x deviate from the reference's firmware threshold.** The reference
   checks firmware at least 1.06.00 and hardware at least 1.00.02 across chip families; a real H618A on protocol 3/1
   with hardware 3.08.01 and firmware 1.00.11 accepted and reported format-1 scenes (codes 2184 and 10005), so protocol

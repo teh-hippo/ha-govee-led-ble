@@ -38,6 +38,12 @@ rules), `models/vocab.py` and the closest existing model. Moving a model over fr
    - `repair`: fix the root cause where it lives (model data and `<sku>.ksy` before shared code, removing any
      unrouted `.ksy` domains alongside rule fixes), with a test that fails without it.
    - `affirm`: change nothing; report.
+   - Scope gate: adding or repairing a model normally touches `models/<sku>/`, `manifest.json`, `README.md`,
+     `services.yaml`, `strings.json` and `translations/en.json`, `protocol/blocks/`, `protocol/writers/`,
+     `protocol/converters.py`, `models/` presets, `docs/rebuild/known-problems.md`, and `tests/fake_lamp.py` (plus
+     `tests/models/test_baseline.py` during migration). Stop and ask (or return to the caller with the evidence)
+     before adding new `Model` fields or mechanics in `runtime/`, `effects/`, `studio/`, `frontend/`,
+     `protocol/frame.py`, `protocol/transport.py`, or integration-root modules.
    - Treat `tests/models/check.py` failures as evidence alarms, never invariants to weaken: re-trace reachability from
      the device-list entry (or verify on a real lamp) before proposing any change to `check.py` or `Model`.
 5. **Findings:** each difference as `match`, `defect`, `missing support`, `evidence conflict`, `deviation` (we follow
@@ -45,10 +51,13 @@ rules), `models/vocab.py` and the closest existing model. Moving a model over fr
 
 ## Done
 
-- An independent `code-review` pass checks every rule's reachability from the device-list entry, any shared change,
-  [models](../../../docs/models.md) layout rules, and every baseline or known-problems entry.
-- The checks [CONTRIBUTING](../../../CONTRIBUTING.md#development) lists pass.
-- Commit as conventional commits (`feat: add the <SKU> model`), with lines added and removed per commit, and no push.
+- When files change (`add` and `repair`, not read-only `affirm`):
+  - Run `make check-fast verify-protocol` and `uv run --no-sync pytest tests/models/ -q` while iterating, then full
+    `make check` ([CONTRIBUTING](../../../CONTRIBUTING.md#development)) before committing.
+  - Run one independent `code-review` pass after automated checks pass (checking reachability from the device-list
+    entry, any shared change, [models](../../../docs/models.md) layout rules, and baseline or known-problems entries);
+    fix valid findings and re-run `make check` without looping repeated review passes.
+  - Commit as conventional commits (`feat: add the <SKU> model`), with lines added and removed per commit, and no push.
 - The report starts `Result: PASS`, `FAIL`, `MIXED` or `BLOCKED`, then one sentence on what users notice, then the
   findings, each shared change, and what is left `unchecked`.
 - Issues, PRs, pushes and comments need the operator's approval. `govee-resolve` promotes a model once its owner

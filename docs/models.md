@@ -19,9 +19,12 @@ is edited.
 
 There is no Studio file: its screens follow from the mapping ([architecture §5.1](rebuild/architecture.md#51-what-studio-knows-about-a-lamp)).
 
-Anything else is a **shared change** (a block, writer, converter, `Model` field, rule condition or runtime behaviour), and the [architecture](rebuild/architecture.md#2-layers) says where each lives.
-Make it generic and name it for what it does, never for a model. No SKU appears in `protocol/`, `runtime/`,
-`effects/`, `studio/`, the HA layer or the panel.
+Anything else is a **shared change** (`protocol/blocks/`, `protocol/writers/`, `protocol/converters.py`, `models/`
+presets, `services.yaml`, `strings.json` and `translations/en.json`), and the
+[architecture](rebuild/architecture.md#2-layers) says where each lives. Make it generic and name it for what it does,
+never for a model; stop and confirm before adding new `Model` fields or mechanics in `runtime/`, `effects/`,
+`studio/`, `frontend/`, `protocol/frame.py`, `protocol/transport.py`, or integration-root modules. No SKU appears in
+`protocol/`, `runtime/`, `effects/`, `studio/`, the HA layer or the panel.
 
 ## Reference code that counts
 
@@ -85,10 +88,11 @@ and you extend it with what you learn. It stays outside the repository.
   transfer and upload subtype, as the reference routes it. Its own scenes need only that. Content authored for a
   family is offered only where the family's body format is also in `effects`, with its start; Studio's categories for
   it come from the templates whose family the identity runs, never granted wholesale.
-- **Schema:** `write` admits the commands and `Read` queries the model may send (as `guard()` enforces it); `notify`
-  documents every reachable reply and report the reference has for the lamp, leaving non-goal domains opaque. `doc:`
-  describes wire framing, never model rules. Unknown bytes stay opaque (`unknown_*`), with no invented validation.
-  Never edit `protocol/generated/`.
+- **Schema:** `write` admits the commands and `Read` queries the model may send (as `guard()` enforces it); standalone
+  `0xaa` `status_reply` reuses `standard_status::domain` and `standard_status::colour_mode_body` for the domains the
+  model reads, and `notify` documents the lamp's unsolicited `lamp_reports` and combined `bulk_status` records (leaving
+  non-goal records inside bulk streams opaque). `doc:` describes wire framing, never model rules. Unknown bytes stay
+  opaque (`unknown_*`), with no invented validation. Never edit `protocol/generated/`.
 - **Registers:** a setting the lamp keeps (gradual, strip direction, camera position) is shown by what the reference
   shows: `camera_controls` for a camera lamp's installation selects, `switches` for an on/off switch. Each says only
   how it is shown; the register underneath is shared.

@@ -13,9 +13,10 @@ Delete this file when the migration is done.
    finds it). Nothing comes over unreviewed: names, fields, schemas and cruft are judged against the reference.
 3. **No migration parts.** Nothing that keeps master's names or data working (other catalogues' scene names,
    effect-name aliases, recorded name lists) goes in a model; that is deferred work (below).
-4. **Shared changes first, in their own commits.** When the model needs a block, writer, `Model` field or runtime
-   behaviour that does not exist, add it generically before the model commit, with its own test, so it can land on
-   `rebuild` alone. Never shape shared code around one model, and never edit another model to fit.
+4. **Shared changes first, in their own commits.** When the model needs a shared block, writer, converter or preset
+   that does not exist, add it generically before the model commit, with its own test, so it can land on `rebuild`
+   alone; stop and confirm with the operator before adding new `Model` fields or runtime/effect/studio mechanics.
+   Never shape shared code around one model, and never edit another model to fit.
 5. **Grade against the byte baseline.** Registering the model makes `tests/models/test_baseline.py` replay every
    identity master recorded for it. Trace each difference through master and the new code: a new-code mistake is
    fixed; a deliberate fix of an old bug (the reference disagrees with master) goes in `KNOWN_FAILURES` or

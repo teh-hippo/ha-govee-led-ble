@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pytest_homeassistant.components.bluetooth import MockBleakClient
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Model, resolve
+from custom_components.ha_govee_led_ble.models.vocab import IdentityValue, Model, required, resolve
 from custom_components.ha_govee_led_ble.protocol.encryption import (
     SCHEMA,
     Encryption,
@@ -54,7 +54,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
 from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
-from tests.lamps import NATIVE, SYNTHETIC_MODELS
+from tests.lamps import SYNTHETIC_MODELS
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 OTA_SERVICE_UUID = "00010203-0405-0607-0809-0a0b0c0d1912"
@@ -109,26 +109,40 @@ class Speaks:
 def lamp_for(sku: str) -> Speaks:
     model = SYNTHETIC_MODELS[sku] if sku in SYNTHETIC_MODELS else MODELS[sku]
     video = model.video is not None
-    advertised = {0x8803: bytes.fromhex("ec000201")} if video else {}
+    protocol_id = (
+        ((2, 1) if video else max(model.protocol_ids))
+        if IdentityValue.PROTOCOL_ID in required(model) and model.protocol_ids
+        else None
+    )
+    advertised = {0x8803: bytes([0xEC, 0, protocol_id[0], protocol_id[1]])} if protocol_id is not None else {}
     wifi = (b"1.00.30", b"1.03.00") if video else None
-    if model is NATIVE:
-        advertised = {0x8803: bytes.fromhex("ec000103")}
     firmware = b"1.10.04" if video else b"1.06.10"
-    hardware = b"3.02.01" if video else b"1.00.05"
-    protocol_id = (2, 1) if video else (1, 3) if model is NATIVE else None
-    resolved = resolve(model, firmware.decode(), hardware.decode(), protocol_id)
+    hardware = b"3.02.01" if video else b"3.08.01" if protocol_id == (3, 1) else b"1.00.05"
+    lights = (
+        model.lights or model.commands.segments * model.installed.per_segment if model.installed is not None else None
+    )
+    resolved = resolve(
+        model,
+        firmware.decode(),
+        hardware.decode(),
+        protocol_id,
+        wifi_firmware=wifi[0].decode() if wifi else None,
+        wifi_hardware=wifi[1].decode() if wifi else None,
+        lights=lights,
+    )
     return Speaks(
         model,
         f"ihoment_{sku}_EEFF",
         firmware,
         hardware,
-        "segments",
-        4 if video or model is NATIVE else 3,
+        resolved.status.segment_query,
+        resolved.status.segment_group_size or 3,
         advertised,
-        part_count=2 if model is NATIVE else None,
-        native=model is NATIVE,
+        part_count=len(resolved.parts) or None,
+        native=bool(resolved.native_families),
         whole_colour=resolved.status.mode_colour,
         wifi=wifi,
+        lights=lights,
     )
 
 
@@ -198,7 +212,11 @@ class Lamp:
                 client.notify(frame(A3_PREFIX, self._upload, *prefix, self.uploads == "refused"))
             return
         if write.header == BULK_PREFIX:
-            records = {1: bytes([int(self.power)]), 4: bytes([self.brightness]), 5: self.mode or bytes([0x15, 1, 0, 0])}
+            records = {
+                1: bytes([int(self.power)]),
+                4: bytes([self.brightness]),
+                5: self.mode or self._static_reply(),
+            }
             if self.bulk_mode_misses:
                 records.pop(5)
                 self.bulk_mode_misses -= 1
@@ -315,6 +333,15 @@ class Lamp:
                 for n in hit:
                     self.segments[n] = (body.percent, self.segments[n][1])
 
+    def _static_reply(self) -> bytes:
+        if self.speaks.whole_colour:
+            colour = bytes(self.segments[0][1])
+            direct, companion = (bytes(WHITE), colour) if self.kelvin else (colour, bytes(3))
+            return bytes([Cmd.MultiSub.whole_static]) + direct + self.kelvin.to_bytes(2) + companion
+        if self.speaks.early:
+            return bytes([Cmd.MultiSub.early_static_colour]) + self.kelvin.to_bytes(2)
+        return bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour]) + self.kelvin.to_bytes(2)
+
     def _reply(self, domain: int, group: int) -> bytes | None:
         if domain in (Domain.segments, Domain.colour_segments):
             if domain != Domain[self.speaks.pages]:
@@ -324,18 +351,10 @@ class Lamp:
             if domain == Domain.colour_segments:
                 return frame(QUERY_PREFIX, domain, group, b"".join(bytes(rgb) for _level, rgb in page))
             return frame(QUERY_PREFIX, domain, group, b"".join(bytes([level, *rgb]) for level, rgb in page))
-        if self.speaks.whole_colour:
-            colour = bytes(self.segments[0][1])
-            direct, companion = (bytes(WHITE), colour) if self.kelvin else (colour, bytes(3))
-            static_reply = bytes([Cmd.MultiSub.whole_static]) + direct + self.kelvin.to_bytes(2) + companion
-        elif self.speaks.early:
-            static_reply = bytes([Cmd.MultiSub.early_static_colour]) + self.kelvin.to_bytes(2)
-        else:
-            static_reply = bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour]) + self.kelvin.to_bytes(2)
         values = {
             Domain.power: bytes([self.power, *self.dreamview[Domain.dreamview]]),  # as a video lamp replied
             Domain.brightness: bytes([self.brightness]),
-            Domain.colour_mode: self.mode or static_reply,
+            Domain.colour_mode: self.mode or self._static_reply(),
         }
         if domain in self.camera:
             return frame(QUERY_PREFIX, domain, self.camera[domain])

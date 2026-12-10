@@ -99,10 +99,8 @@ types:
     seq:
       - id: scene_id
         type: u2le
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
+      - id: unknown_tail
+        size-eos: true
   version_body:
     seq:
       - id: text

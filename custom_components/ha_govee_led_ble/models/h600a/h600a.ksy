@@ -130,53 +130,24 @@ types:
     seq:
       - id: domain
         type: u1
-        enum: reply_domain
+        enum: standard_status::domain
         valid:
-          in-enum: true
+          any-of:
+            - standard_status::domain::power
+            - standard_status::domain::brightness
+            - standard_status::domain::colour_mode
+            - standard_status::domain::firmware
+            - standard_status::domain::hardware
       - id: body
         size: 17
         type:
           switch-on: domain
           cases:
-            'reply_domain::power': standard_status::power_body
-            'reply_domain::brightness': standard_status::brightness_body
-            'reply_domain::colour_mode': colour_mode_body
-            'reply_domain::firmware': standard_status::version_body
-            'reply_domain::hardware': standard_status::device_info_body
-            'reply_domain::sleep': opaque
-            'reply_domain::wake': opaque
-            'reply_domain::wifi_mac': opaque
-            'reply_domain::wifi_hardware': standard_status::version_body
-            'reply_domain::wifi_firmware': standard_status::version_body
-            'reply_domain::schedules': opaque
-  colour_mode_body:
-    seq:
-      - id: mode
-        type: u1
-        enum: standard_status::colour_mode
-        valid:
-          any-of:
-            - standard_status::colour_mode::scene
-            - standard_status::colour_mode::diy
-            - standard_status::colour_mode::whole_static
-      - id: mode_body
-        size: 16
-        type:
-          switch-on: mode
-          cases:
-            'standard_status::colour_mode::scene': scene_mode
-            'standard_status::colour_mode::diy': selectors::diy_selector
-            'standard_status::colour_mode::whole_static': standard_status::whole_static_mode
-  scene_mode:
-    seq:
-      - id: scene_id
-        type: u2le
-      - id: unknown_tail
-        size-eos: true
-  opaque:
-    seq:
-      - id: unknown_body
-        size-eos: true
+            'standard_status::domain::power': standard_status::power_body
+            'standard_status::domain::brightness': standard_status::brightness_body
+            'standard_status::domain::colour_mode': standard_status::colour_mode_body
+            'standard_status::domain::firmware': standard_status::version_body
+            'standard_status::domain::hardware': standard_status::device_info_body
   upload_body:
     seq:
       - id: header
@@ -195,16 +166,3 @@ types:
           cases:
             'effect_bodies::upload_subtype::palette_scene': effect_bodies::palette_scene
             'effect_bodies::upload_subtype::palette_diy': effect_bodies::palette_diy
-enums:
-  reply_domain:
-    0x01: power
-    0x04: brightness
-    0x05: colour_mode
-    0x06: firmware
-    0x07: hardware
-    0x11: sleep
-    0x12: wake
-    0x14: wifi_mac
-    0x20: wifi_hardware
-    0x21: wifi_firmware
-    0x23: schedules

@@ -17,7 +17,7 @@ from custom_components.ha_govee_led_ble.effects.content import (
     EffectError,
 )
 from custom_components.ha_govee_led_ble.models.authoring import music_template, video_template
-from custom_components.ha_govee_led_ble.models.catalogue import scenes
+from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     IDENTITY_READS,
@@ -298,6 +298,10 @@ def _settings(model: Model) -> list[str]:
         errors.append("Kelvin range must lie on the companion table")
     if _SEGMENT_CAPABILITIES & model.capabilities and cmd.segments < 1:
         errors.append("segment capabilities need segments")
+    if model.status.mode_colour and (
+        cmd.segments != 1 or model.installed is not None or not {Read.COLOUR_MODE, Read.BULK_STATUS} & model.reads
+    ):
+        errors.append("colour from the mode reply needs a one-segment lamp that reads its mode")
     if Read.SEGMENTS in model.status.reads and (model.status.segment_group_size or 0) < 1:
         errors.append("segment pages need a positive group size")
     if model.installed is not None and IdentityValue.PHYSICAL_IC_COUNT not in required(model):
@@ -320,21 +324,35 @@ def _settings(model: Model) -> list[str]:
             errors.append("music modes identical to STANDARD_MUSIC_MODES must come from vocab")
 
     errors += _identity(model)
-    errors += _authoring(model)
+    errors += _authoring(model, resolved)
     errors += _video(model, frozenset().union(*(m.video_settings for m in resolved)))
     errors += _templates(model)
+    errors += _catalogues(resolved)
     for outcome in resolved:
         errors += [error for error in parts(outcome) if error not in errors]
-
-    for catalogue in {m.scenes.catalogue for m in resolved if m.scenes is not None}:
-        try:
-            scenes(catalogue)
-        except (OSError, ValueError, KeyError) as error:
-            errors.append(f"scene catalogue {catalogue}: {error}")
     return errors
 
 
-def _authoring(model: Model) -> list[str]:
+def _catalogues(resolved: tuple[Model, ...]) -> list[str]:
+    errors: list[str] = []
+    for catalogue in {m.scenes.catalogue for m in resolved if m.scenes is not None}:
+        try:
+            loaded = scenes(catalogue)
+        except (OSError, ValueError, KeyError) as error:
+            errors.append(f"scene catalogue {catalogue}: {error}")
+            continue
+        available = {0} | {s.scene_format for s in loaded.values() if s.scene_type is SceneType.LAYERED}
+        if any(
+            m.scenes is not None
+            and m.scenes.catalogue == catalogue
+            and (0 not in m.scenes.scene_formats or not m.scenes.scene_formats <= available)
+            for m in resolved
+        ):
+            errors.append(f"scene catalogue {catalogue} has no scenes for the declared scene_formats")
+    return errors
+
+
+def _authoring(model: Model, resolved: tuple[Model, ...]) -> list[str]:
     errors: list[str] = []
     if EffectKind.PAINTED in model.effects and model.paint is None:
         errors.append("painted effects need a paint specification")
@@ -349,6 +367,18 @@ def _authoring(model: Model) -> list[str]:
         errors.append("palette effects need a palette specification")
     if EffectKind.NATIVE_PAINT in model.effects and (not isinstance(model.lights, int) or model.lights < 1):
         errors.append("native paint needs at least one physical light")
+    if any(m.paint is not None for m in resolved) and not any(EffectKind.PAINTED in m.effects for m in resolved):
+        errors.append("paint specification has no painted effect route")
+    if any(m.palette is not None for m in resolved) and not any(
+        {EffectKind.PALETTE, EffectKind.PALETTE_COMBINED} & m.effects.keys() for m in resolved
+    ):
+        errors.append("palette specification has no palette effect route")
+    if any(m.layered_presets for m in resolved) and not any(EffectKind.LAYERED in m.effects for m in resolved):
+        errors.append("layered presets have no layered effect route")
+    if any(m.scenes is not None and m.scenes.geometry is not None for m in resolved) and not any(
+        EffectKind.LAYERED in m.effects for m in resolved
+    ):
+        errors.append("scene geometry has no layered effect route")
     for kind, route in model.effects.items():
         if kind is EffectKind.LAYERED:
             continue

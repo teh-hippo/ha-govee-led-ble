@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.authoring import music_template
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.vocab import (
+    ACK,
     DISPLAY_SETTING_READS,
     WIFI_VERSION_READS,
     Capability,
@@ -117,6 +118,10 @@ def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
             assert frames(resolved, VideoIntent(video.slug))
         for read in resolved.reads - {Read.SEGMENTS}:
             assert frames(resolved, Query(read))
+        if Read.SEGMENTS in resolved.reads and (size := resolved.status.segment_group_size):
+            segments = resolved.installed.most_segments if resolved.installed else resolved.commands.segments
+            for group in range(1, (segments + size - 1) // size + 1):
+                assert frames(resolved, Query(Read.SEGMENTS, group=group))
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
@@ -136,7 +141,7 @@ def test_whole_colour_mode_replies_are_readable(model: Model) -> None:
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
 def test_schema_refuses_unlisted_queries(model: Model) -> None:
     readable = frozenset().union(*(resolved.reads for resolved in outcomes(model)))
-    for read in set(Read) - readable - {Read.SEGMENTS}:
+    for read in set(Read) - readable:
         with pytest.raises(RefusedFrameError):
             guard(model.schema, [_query(read)])
 
@@ -148,6 +153,8 @@ def _query(read: Read) -> bytes:
         return standard_queries.query(DISPLAY_SETTING, setting=read.value)
     if read is Read.DREAMVIEW_SAME_BRIGHTNESS:
         return standard_queries.query(DREAMVIEW_MODULE, setting=DREAMVIEW_SAME_BRIGHTNESS)
+    if read is Read.SEGMENTS:
+        return standard_queries.query(read.value, group=1)
     return standard_queries.query(read.value)
 
 
@@ -246,6 +253,23 @@ def test_exposed_registers_do_not_belong_in_connect_reads() -> None:
         status=replace(H617A.status, connect=(*H617A.status.connect, ConnectRead(Read.GRADUAL))),
     )
     assert any("setting_reads" in found for found in check(model))
+
+
+def test_dead_scene_formats_authoring_and_multi_segment_mode_colour_are_flagged() -> None:
+    bulb = registry.MODELS["H600A"]
+    assert bulb.scenes is not None
+    bad_formats = replace(bulb, scenes=replace(bulb.scenes, scene_formats=frozenset({0, 1})))
+    assert any("scene_formats" in found for found in check(bad_formats))
+    unused_paint = replace(bulb, paint=H617A.paint)
+    assert any("paint specification has no painted effect route" in found for found in check(unused_paint))
+    bad_mode_colour = replace(H617A, status=replace(H617A.status, mode_colour=True))
+    assert any("one-segment lamp" in found for found in check(bad_mode_colour))
+    unread_mode_colour = replace(
+        bulb,
+        confirm=dict.fromkeys(bulb.confirm, ACK),
+        status=replace(bulb.status, connect=bulb.status.connect[:2], polled=()),
+    )
+    assert any("reads its mode" in found for found in check(unread_mode_colour))
 
 
 def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
