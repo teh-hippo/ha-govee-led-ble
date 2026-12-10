@@ -402,4 +402,13 @@ def _identity(model: Model) -> list[str]:
         f"a rule or setup needs the {value.described}, which status.reads never reads"
         for value in sorted((used | required(model)) - readable)
     ]
+    justified = used | {IdentityValue.FIRMWARE, IdentityValue.HARDWARE, IdentityValue.PROTOCOL_ID}
+    if model.installed is not None:
+        justified |= {IdentityValue.PHYSICAL_IC_COUNT}
+    errors += [
+        f"status.connect reads the {value.described}, which no rule or setup uses"
+        for value in sorted(readable - justified)
+    ]
+    if any(step.read in m.setting_reads for m in outcomes(model) for step in m.status.connect):
+        errors.append("exposed registers come from setting_reads, not status.connect")
     return errors

@@ -26,8 +26,9 @@ rules), `models/vocab.py` and the closest existing model. Moving a model over fr
    ([reference code that counts](../../../docs/models.md#reference-code-that-counts)).
 2. **Brief:** every command, query, reply and capability the reference has for it. List each reference check as
    what it looks at and what it decides; the rules match that list one to one, never grouped because the current
-   release grouped them. Say its connect reads (what the reference reads when adding the lamp and opening its page;
-   we keep our standard order), and which are optional; what it keeps up to date afterwards; which parts it has; how
+   release grouped them. Say its connect reads (only identity and state reads our rules or state use, in our standard
+   order; exposed registers come from `Model.setting_reads`, and never query Wi-Fi MAC, serial numbers or Wi-Fi
+   versions no rule checks), and which are optional; what it keeps up to date afterwards; which parts it has; how
    each uploaded effect travels and starts; which registers it shows and how; whose scene names users know it by.
 3. **Compare** with the model folder, its `.ksy` and the routes that use them; the rules against the brief's list of
    checks, where a rule doing two checks is a defect. For `repair`, start at the reported operation and identity and

@@ -56,12 +56,15 @@ and you extend it with what you learn. It stays outside the repository.
   reference, the text includes "Deviation:" with the evidence, and `known-problems.md` lists it.
 - **Capabilities:** granted only by evidence, listed explicitly. One that some lamps lack is withheld by the rule of
   the check that decides it.
-- **Connect reads:** `StandardStatus.connect`, what a new connection reads once: the reads the reference makes when
-  adding the lamp and opening its page, in our standard order, not the page's (architecture §3.1): versions first
-  (firmware, hardware, then version extras), then power, brightness, mode and the segment pages, then other extras. Each is required
-  unless the reference goes on without its reply (`optional=True`: the Wi-Fi versions). A model on the standard
-  sequence (`STANDARD_READS`) names nothing; one with extras builds it from `VERSION_READS`, its extras,
-  `STATE_READS` and `SEGMENT_READS`. Setup is ready after the last required read.
+- **Connect reads:** `StandardStatus.connect`, what a new connection reads once: the reads from the reference's add
+  and control-page flows that fill identity and state, in our standard order, not the page's (architecture §3.1):
+  versions first (firmware, hardware, then `WIFI_VERSION_READS` when a model's rules test Wi-Fi versions), then power,
+  brightness, mode and the segment pages, then other identity extras (such as `Read.PHYSICAL_IC_COUNT`). Exposed
+  registers come from `Model.setting_reads` and are read automatically after `connect`; never list them in `connect`,
+  and never query provisioning or unused values (Wi-Fi MAC, serial numbers, schedules, timers, or Wi-Fi versions no
+  rule checks). Each is required unless the reference goes on without its reply (`optional=True`: the Wi-Fi versions).
+  A model on the standard sequence (`STANDARD_READS`) names nothing; one with extras builds it from `VERSION_READS`,
+  its extras, `STATE_READS` and `SEGMENT_READS`. Setup is ready after the last required read.
 - **Combined reads:** a lamp whose reference asks for several values in one request names what that reply carries
   in `StandardStatus.bulk` (settings, part flags, segment pages). Its mode read then asks for them together and counts
   as answered only when all came; nothing it carries is read again on its own. Each identity declares its own set, as
@@ -82,9 +85,10 @@ and you extend it with what you learn. It stays outside the repository.
   transfer and upload subtype, as the reference routes it. Its own scenes need only that. Content authored for a
   family is offered only where the family's body format is also in `effects`, with its start; Studio's categories for
   it come from the templates whose family the identity runs, never granted wholesale.
-- **Schema:** every reachable command, query and reply the reference has for the lamp, not only the ones a capability
-  uses. `doc:` describes wire framing, never model rules. Unknown bytes stay opaque (`unknown_*`), with no invented
-  validation. Never edit `protocol/generated/`.
+- **Schema:** `write` admits the commands and `Read` queries the model may send (as `guard()` enforces it); `notify`
+  documents every reachable reply and report the reference has for the lamp, leaving non-goal domains opaque. `doc:`
+  describes wire framing, never model rules. Unknown bytes stay opaque (`unknown_*`), with no invented validation.
+  Never edit `protocol/generated/`.
 - **Registers:** a setting the lamp keeps (gradual, strip direction, camera position) is shown by what the reference
   shows: `camera_controls` for a camera lamp's installation selects, `switches` for an on/off switch. Each says only
   how it is shown; the register underneath is shared.

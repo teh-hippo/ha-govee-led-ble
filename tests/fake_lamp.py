@@ -112,7 +112,6 @@ def lamp_for(sku: str) -> Speaks:
     wifi = (b"1.00.30", b"1.03.00") if video else None
     if model is NATIVE:
         advertised = {0x8803: bytes.fromhex("ec000103")}
-        wifi = (b"1.00.10", b"1.00.01")
     return Speaks(
         model,
         f"ihoment_{sku}_EEFF",

@@ -523,7 +523,6 @@ _NATIVE_STATUS = StandardStatus(
     segment_group_size=4,
     connect=(
         *VERSION_READS,
-        *WIFI_VERSION_READS,
         ConnectRead(Read.POWER),
         ConnectRead(Read.COLOUR_MODE),
     ),

@@ -13,6 +13,7 @@ from custom_components.ha_govee_led_ble.models.authoring import music_template
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.vocab import (
     DISPLAY_SETTING_READS,
+    WIFI_VERSION_READS,
     Capability,
     Case,
     Clock,
@@ -22,6 +23,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     PolledRead,
     Read,
     Rule,
+    Switch,
     When,
     outcomes,
     resolve,
@@ -205,12 +207,26 @@ def test_a_rule_copying_two_checks_is_flagged() -> None:
             "only when a connection opens",
             id="polled-firmware",
         ),
+        pytest.param(
+            lambda connect, polled: ((*connect[:2], *WIFI_VERSION_READS, *connect[2:]), polled),
+            "no rule or setup uses",
+            id="unused-wifi-version",
+        ),
     ],
 )
 def test_identity_is_read_required_and_first_on_every_connection(change, error: str) -> None:
     connect, polled = change(H617A.status.connect, H617A.status.polled)
     model = replace(H617A, status=replace(H617A.status, connect=connect, polled=polled))
     assert any(error in found for found in check(model))
+
+
+def test_exposed_registers_do_not_belong_in_connect_reads() -> None:
+    model = replace(
+        H617A,
+        switches=frozenset({Switch.GRADUAL}),
+        status=replace(H617A.status, connect=(*H617A.status.connect, ConnectRead(Read.GRADUAL))),
+    )
+    assert any("setting_reads" in found for found in check(model))
 
 
 def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:

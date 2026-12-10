@@ -18,11 +18,10 @@ ENTITY = "light.govee_hnative"
 NAME = "ihoment_NATIVE_EEFF"
 WHOLE_COLOUR = {0x8803: bytes.fromhex("ec000101")}  # protocol 1/1: one colour for the whole lamp
 PANEL, RING = f"{ENTITY}_panel", f"{ENTITY}_ring"
-WIFI = (b"1.00.10", b"1.00.01")  # the Wi-Fi chip answers its own version queries
 TEMPLATE = next(iter(studio.templates(MODEL).values()))
 LAMP = pytest.mark.parametrize(
     "lamp",
-    [Speaks(MODEL, "ihoment_NATIVE_EEFF", b"1.00.41", b"1.04.03", "segments", 4, native=True, part_count=2, wifi=WIFI)],
+    [Speaks(MODEL, "ihoment_NATIVE_EEFF", b"1.00.41", b"1.04.03", "segments", 4, native=True, part_count=2)],
     indirect=True,
 )
 
@@ -80,10 +79,8 @@ async def test_cancel_puts_back_the_known_panel_and_ring_flags(hass, setup_entry
 @pytest.mark.parametrize(
     "lamp",
     [
-        Speaks(
-            MODEL, "ihoment_NATIVE_EEFF", b"1.00.42", b"1.04.03", "segments", 4, native=True, part_count=2, wifi=WIFI
-        ),
-        Speaks(MODEL, NAME, b"1.00.41", b"1.04.03", "segments", 4, WHOLE_COLOUR, native=True, part_count=2, wifi=WIFI),
+        Speaks(MODEL, "ihoment_NATIVE_EEFF", b"1.00.42", b"1.04.03", "segments", 4, native=True, part_count=2),
+        Speaks(MODEL, NAME, b"1.00.41", b"1.04.03", "segments", 4, WHOLE_COLOUR, native=True, part_count=2),
     ],
     indirect=True,
     ids=["no-colour", "whole-colour"],
@@ -145,7 +142,6 @@ async def test_scene_browser_describes_native_scenes_and_their_speed_options(
                 {0x8803: bytes([0xEC, 0, 1, code])},
                 native=True,
                 part_count=2,
-                wifi=WIFI,
             ),
             code,
         )

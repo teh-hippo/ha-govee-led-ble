@@ -123,8 +123,6 @@ types:
             - standard_queries::domain::power
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
-            - standard_queries::domain::wifi_hardware
-            - standard_queries::domain::wifi_firmware
             - standard_queries::domain::segments
       - id: body
         size: 17
@@ -134,8 +132,6 @@ types:
             'standard_queries::domain::power': standard_queries::zero_body
             'standard_queries::domain::firmware': standard_queries::zero_body
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
-            'standard_queries::domain::wifi_hardware': standard_queries::zero_body
-            'standard_queries::domain::wifi_firmware': standard_queries::zero_body
             'standard_queries::domain::segments': standard_queries::segment_query_body(5)
   status_reply:
     params:
