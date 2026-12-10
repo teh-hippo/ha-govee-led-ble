@@ -21,7 +21,7 @@ from typing import Any
 
 import pytest
 
-from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content, content_route
 from custom_components.ha_govee_led_ble.effects.content import (
     PAINTED_KIND,
     PALETTE_COMBINED_KIND,
@@ -184,7 +184,11 @@ PRODUCT_TYPE_SETTINGS = (
     "master gave the panel/ring switches and power-on behaviour only to the owner-qualified H60A6; the reference "
     "gives them to the product type whatever the identity, and the rebuild follows it (decided 2026-12-07)"
 )
+DIY_DESTINATION_FROM_ONE = (
+    "master accepted destination 0, while the reference allocates saved DIY effects at destinations 1 through 240"
+)
 KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
+    ("H600A", "unidentified", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     ("H60A6", "pact2.1-fw", "boolean.", "extra", UNLISTED_PROTOCOL),
     ("H60A6", "pact2.1-fw", "color_temp.", "extra", UNLISTED_PROTOCOL),
     ("H60A6", "pact2.1-fw", "power_on_behaviour.query", "extra", UNLISTED_PROTOCOL),
@@ -423,6 +427,9 @@ def intent(model: Model, name: str, args: dict[str, Any]) -> Intent:
             try:
                 compiled = compile_content(model, template, diy_code=args["slot"])
             except EffectError:  # a fixed-route effect refuses the recorded fallback destination; master took none
+                route = content_route(model, template)
+                if route is None or route.fixed_code is None:
+                    raise
                 compiled = compile_content(model, template)
             intent_ = compiled.intent
             return replace(intent_, brightness=BUILDER_BRIGHTNESS) if isinstance(intent_, VideoIntent) else intent_
@@ -626,11 +633,22 @@ def test_every_record_is_graded_or_listed_as_ungraded() -> None:
     unmapped = []
     for name in sorted(names):
         if _ungraded(name) is None:
-            record = next(BASELINE[sku]["declared"][name] for sku in MODELS if name in BASELINE[sku]["declared"])
-            model = MODELS[next(sku for sku in MODELS if name in BASELINE[sku]["declared"])]
+            sku = next(sku for sku in MODELS if name in BASELINE[sku]["declared"])
+            record = BASELINE[sku]["declared"][name]
+            model = MODELS[sku]
             try:
                 if name not in VIDEO_SETTINGS and not name.startswith(VIDEO_TEMPLATES):
                     intent(model, name, record["args"])
+            except EffectError:
+                if not any(
+                    failed_sku == sku
+                    and name.startswith(name_prefix)
+                    and kind == "refused"
+                    and label.startswith(label_prefix)
+                    for failed_sku, label_prefix, name_prefix, kind, _reason in KNOWN_FAILURES
+                    for label in BASELINE[sku]["revisions"]
+                ):
+                    raise
             except AssertionError:
                 unmapped.append(name)
     assert not unmapped, f"records neither graded nor listed in UNGRADED: {unmapped}"

@@ -8,6 +8,8 @@ from unittest.mock import patch
 import pytest
 from homeassistant.util.yaml import load_yaml_dict
 
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.authoring import music_template
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
@@ -29,7 +31,9 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     resolve,
 )
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
+from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.protocol.writers import bulk_status, standard_queries
+from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.intents import (
     DISPLAY_SETTING,
     DREAMVIEW_MODULE,
@@ -106,12 +110,27 @@ def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
             for key, scene in scenes(axis.catalogue).items():
                 if axis.accepts(scene):
                     assert frames(resolved, Scene(key))
+                    assert frames(resolved, compile_content(resolved, catalogue_content(resolved, scene)).intent)
         for mode in resolved.music.modes if resolved.music and Capability.MUSIC in resolved.capabilities else ():
             assert frames(resolved, MusicIntent(mode.slug))
         for video in resolved.video.modes if resolved.video and Capability.VIDEO in resolved.capabilities else ():
             assert frames(resolved, VideoIntent(video.slug))
         for read in resolved.reads - {Read.SEGMENTS}:
             assert frames(resolved, Query(read))
+
+
+@pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
+def test_whole_colour_mode_replies_are_readable(model: Model) -> None:
+    for resolved in outcomes(model):
+        if not resolved.status.mode_colour or Read.BULK_STATUS in resolved.reads:
+            continue
+        for body, expected in (
+            ("11223300000000000000000000000000", (17, 34, 51)),
+            ("ffffff0fa0ffd5a10000000000000000", 4000),
+        ):
+            data = bytes.fromhex(f"aa050d{body}")
+            reply = status.decode(resolved, data + bytes((xor_checksum(data),)))
+            assert isinstance(reply, status.Reply) and reply.fields[("colour", 1)] == expected
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
