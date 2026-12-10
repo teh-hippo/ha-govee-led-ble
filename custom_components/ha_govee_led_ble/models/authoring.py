@@ -34,7 +34,7 @@ def music_template(model: Model, slug: str) -> dict[str, Any]:
     content: dict[str, Any] = {
         "kind": "music",
         "mode": mode.slug,
-        "sensitivity": mode.default_sensitivity,
+        "sensitivity": model.music.sensitivity if mode.default_sensitivity is None else mode.default_sensitivity,
         "colour": None,
         "calm": None,
         "parameters": {

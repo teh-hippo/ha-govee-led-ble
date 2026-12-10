@@ -59,7 +59,7 @@ class BrightnessRegister:
 
 
 @dataclass(frozen=True)
-class KelvinTable:
+class KelvinRange:
     """Clamp to the model's range, round to the Kelvin grid (ties up) and look up the companion."""
 
     low: int

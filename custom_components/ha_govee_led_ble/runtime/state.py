@@ -3,8 +3,8 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from ..models.vocab import Cap, Model
-from ..protocol.converters import KelvinTable
+from ..models.vocab import Capability, Model
+from ..protocol.converters import KelvinRange
 from .status import FieldKey
 
 
@@ -31,7 +31,7 @@ class DeviceState:
         return self._model().commands.segments
 
     @property
-    def kelvin(self) -> KelvinTable:
+    def kelvin(self) -> KelvinRange:
         return self._model().commands.kelvin
 
     def field(self, key: FieldKey) -> Field:
@@ -121,13 +121,13 @@ class DeviceState:
     @property
     def baseline(self) -> dict[FieldKey, object] | None:
         """The complete static appearance this identity can write back, or None while any part of it is unknown."""
-        caps = self._model().caps
+        capabilities = self._model().capabilities
         keys: list[FieldKey] = ["power", "brightness"]
-        if Cap.SEGMENT_RGB in caps:
+        if Capability.SEGMENT_RGB in capabilities:
             keys += [("colour", n) for n in range(1, self.segments + 1)]
-        elif Cap.RGB in caps:
+        elif Capability.RGB in capabilities:
             keys.append(("colour", 1))  # a whole-lamp colour reports as one section
-        if Cap.SEGMENT_BRIGHTNESS in caps:
+        if Capability.SEGMENT_BRIGHTNESS in capabilities:
             keys += [("level", n) for n in range(1, self.segments + 1)]
         if any(key not in self._baseline for key in keys):
             return None

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..models.catalogue import Scene
-from ..models.vocab import BlankScreenPolicy, Cap, EffectKind, EffectRoute, Model, outcomes
+from ..models.vocab import BlankScreenPolicy, Capability, EffectKind, EffectRoute, Model, outcomes
 from ..protocol.converters import PERCENT_MAX, Rgb
 from ..runtime import intents
 from . import native, scenes
@@ -423,7 +423,7 @@ def _native(model: Model, content: Mapping[str, Any], diy_code: int | None) -> i
 
 
 def _static_rgb(content: Mapping[str, Any], model: Model) -> intents.SegmentColour:
-    if Cap.SEGMENT_RGB not in model.caps:
+    if Capability.SEGMENT_RGB not in model.capabilities:
         raise EffectError(f"{model.sku} cannot render static RGB segments")
     segments = content.get("segments")
     if not isinstance(segments, Sequence) or len(segments) != model.commands.segments:

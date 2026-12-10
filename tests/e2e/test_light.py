@@ -19,7 +19,7 @@ from pytest_homeassistant.components.diagnostics import get_diagnostics_for_conf
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Cap
+from custom_components.ha_govee_led_ble.models.vocab import Capability
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, Domain, frame
@@ -279,40 +279,53 @@ async def test_diagnostics_report_a_conflict_instead_of_failing(hass, setup_entr
 
 
 @pytest.mark.parametrize(
-    ("caps", "modes"),
+    ("capabilities", "modes"),
     [
         pytest.param(
-            MODEL.caps - {Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP},
+            MODEL.capabilities
+            - {
+                Capability.RGB,
+                Capability.COLOUR_TEMP,
+                Capability.SEGMENT_RGB,
+                Capability.SEGMENT_BRIGHTNESS,
+                Capability.SEGMENT_COLOUR_TEMP,
+            },
             [ColorMode.BRIGHTNESS],
             id="dims-without-colour",
         ),
         pytest.param(
-            MODEL.caps - {Cap.COLOUR_TEMP, Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP},
+            MODEL.capabilities
+            - {
+                Capability.COLOUR_TEMP,
+                Capability.SEGMENT_RGB,
+                Capability.SEGMENT_BRIGHTNESS,
+                Capability.SEGMENT_COLOUR_TEMP,
+            },
             [ColorMode.RGB],
             id="colour-without-kelvin",
         ),
         pytest.param(
-            MODEL.caps
+            MODEL.capabilities
             - {
-                Cap.RGB,
-                Cap.COLOUR_TEMP,
-                Cap.BRIGHTNESS,
-                Cap.SEGMENT_RGB,
-                Cap.SEGMENT_BRIGHTNESS,
-                Cap.SEGMENT_COLOUR_TEMP,
+                Capability.RGB,
+                Capability.COLOUR_TEMP,
+                Capability.BRIGHTNESS,
+                Capability.SEGMENT_RGB,
+                Capability.SEGMENT_BRIGHTNESS,
+                Capability.SEGMENT_COLOUR_TEMP,
             },
             [ColorMode.ONOFF],
             id="on-off-only",
         ),
         pytest.param(
-            frozenset({Cap.POWER, Cap.SEGMENT_BRIGHTNESS}),
+            frozenset({Capability.POWER, Capability.SEGMENT_BRIGHTNESS}),
             [ColorMode.ONOFF],
             id="segment-dimming-only",
         ),
     ],
 )
-async def test_the_light_offers_each_colour_mode_the_lamp_takes(hass, setup_entry, lamp, caps, modes) -> None:
-    model = replace(MODEL, caps=caps)
+async def test_the_light_offers_each_colour_mode_the_lamp_takes(hass, setup_entry, lamp, capabilities, modes) -> None:
+    model = replace(MODEL, capabilities=capabilities)
     with patch.dict(MODELS, {MODEL.sku: model}):
         await setup_entry(MODEL.sku)
 

@@ -22,7 +22,7 @@ from .effects.content import (
     PALETTE_KIND,
     VIDEO_KIND,
 )
-from .models.vocab import Cap, EffectKind, Model, outcomes
+from .models.vocab import Capability, EffectKind, Model, outcomes
 
 _LABELS = {
     "scenes": "Scene",
@@ -49,13 +49,13 @@ _KIND_CATEGORIES = {
 }
 _ORDER = {category: index for index, category in enumerate(EFFECT_CATEGORIES)}
 _SAVED_ID_CHARS = 8  # enough of a saved effect's id to tell two of the same name apart
-_QUOTES = "\"'\u201c\u201d\u2018\u2019"  # straight and curly quotes
+_QUOTES = "\"'\u201c\u201d\u2018\u2019"
 
 
 def supported_categories(model: Model) -> tuple[str, ...]:
-    native = {"scenes"} if Cap.SCENE in model.caps else set()
-    native |= {"reactive"} if Cap.MUSIC in model.caps else set()
-    native |= {"video"} if Cap.VIDEO in model.caps else set()
+    native = {"scenes"} if Capability.SCENE in model.capabilities else set()
+    native |= {"reactive"} if Capability.MUSIC in model.capabilities else set()
+    native |= {"video"} if Capability.VIDEO in model.capabilities else set()
     return tuple(category for category in EFFECT_CATEGORIES if category in native | model.studio_categories)
 
 
@@ -144,17 +144,17 @@ def entries(
     """Effect names: catalogue scenes supported by `model`'s scene axis, video modes, music modes, then saved
     effects."""
     candidates: list[tuple[Source, str, str, str, tuple[str, ...]]] = []
-    if "scenes" in native and model.scenes is not None and Cap.SCENE in model.caps:
+    if "scenes" in native and model.scenes is not None and Capability.SCENE in model.capabilities:
         candidates += [
             ("scene", "scenes", scene.label, key, (key,))
             for key, scene in model.scenes.by_name.items()
             if model.scenes.accepts(scene)
         ]
-    if "video" in native and model.video is not None and Cap.VIDEO in model.caps:
+    if "video" in native and model.video is not None and Capability.VIDEO in model.capabilities:
         for video in model.video.modes:
             label = video.slug.replace("_", " ").title()
             candidates.append(("video", "video", label, video.slug, (f"Video: {label}",)))
-    if "reactive" in native and model.music is not None and Cap.MUSIC in model.caps:
+    if "reactive" in native and model.music is not None and Capability.MUSIC in model.capabilities:
         for mode in model.music.modes:
             label = mode.slug.replace("_", " ").title()
             candidates.append(("music", "reactive", label, mode.slug, (f"Music: {label}",)))

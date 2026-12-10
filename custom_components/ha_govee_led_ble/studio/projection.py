@@ -5,7 +5,7 @@ from typing import Any
 from ..effects.content import STATIC_RGB_KIND
 from ..models.authoring import MUSIC_PALETTE_MAX, MusicParameterSpec, layer_content, layered_template
 from ..models.native_presets import native_preset_content
-from ..models.vocab import DEFAULT_BLANK_LAYER, Cap, EffectKind, Model, VideoSetting
+from ..models.vocab import DEFAULT_BLANK_LAYER, Capability, EffectKind, Model, VideoSetting
 
 _DEFAULT_WHITE_BALANCE = 17
 _DEFAULT_PERCENT = 100
@@ -29,7 +29,7 @@ def catalogue(model: Model) -> dict[str, Any]:
         for kind in EffectKind
         if kind in model.effects and kind not in {EffectKind.NATIVE_DIY, EffectKind.NATIVE_PAINT}
     ]
-    if Cap.SEGMENT_RGB in model.caps and model.commands.segments > 0:
+    if Capability.SEGMENT_RGB in model.capabilities and model.commands.segments > 0:
         custom_kinds.append(STATIC_RGB_KIND)
     return {
         "custom_kinds": custom_kinds,
@@ -58,7 +58,7 @@ def templates(model: Model) -> dict[str, dict[str, Any]]:
 
 
 def video_settings(model: Model) -> tuple[VideoSetting, ...]:
-    if Cap.VIDEO not in model.caps or model.video is None:
+    if Capability.VIDEO not in model.capabilities or model.video is None:
         return ()
     return tuple(setting for setting in _VIDEO_SETTINGS if setting in model.video_settings)
 
@@ -147,7 +147,7 @@ def _layered(model: Model) -> dict[str, Any] | None:
 
 
 def _music(model: Model) -> dict[str, Any] | None:
-    if Cap.MUSIC not in model.caps or model.music is None:
+    if Capability.MUSIC not in model.capabilities or model.music is None:
         return None
     return {
         "modes": [{"id": mode.slug, "label": mode.slug.replace("_", " ").title()} for mode in model.music.modes],
@@ -193,7 +193,7 @@ def _music_parameter(spec: MusicParameterSpec) -> dict[str, Any]:
 
 
 def _video(model: Model) -> dict[str, Any] | None:
-    if Cap.VIDEO not in model.caps or model.video is None:
+    if Capability.VIDEO not in model.capabilities or model.video is None:
         return None
     return {
         "modes": [{"id": mode.slug, "label": mode.slug.replace("_", " ").title()} for mode in model.video.modes],

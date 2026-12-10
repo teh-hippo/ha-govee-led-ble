@@ -181,7 +181,7 @@ four per page (a labelled deviation); otherwise three per page.
 
 **One rule per reference check.** A rule mirrors exactly one check and names it, because the
 reference sometimes has several different checks for one feature. It gives only the facets that check decides: a whole
-setting, one field of it (`scenes.scene_formats`) or one member of a set (`caps.segment_brightness`). One check may
+setting, one field of it (`scenes.scene_formats`) or one member of a set (`capabilities.segment_brightness`). One check may
 decide several facets (the H6199's command language decides its writers, music and status). No two rules give the
 same facet, so rules never conflict and their order does not matter. A value that follows from another is worked out,
 never stated: where an identity does not read its section pages, its section writes are confirmed by acknowledgement.
@@ -226,7 +226,7 @@ shared code.
 | Model | Supported protocol IDs | Rules |
 |---|---|---|
 | H617A | 10/1 | Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.03. |
-| H618A | 2/1, 3/1 (spoken the same way) | Segment read-back: the two cases above. Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. |
+| H618A | 2/1, 3/1 | Segment read-back: the two cases above. Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02, or 3/1 on hardware ≥ 3.00.00 (observed on hardware 3.08.01, firmware 1.00.11). |
 | H6199 | 1/1, 2/1, 3/1, 4/1 | Writers: 1/1 uses its own brightness, colour, music and DIY upload writers. Several features each mirror their own reference check (uploaded scenes, sound effects and others), using protocol ID, hardware ranges and firmware. |
 | A model identified by its Bluetooth name | none, beside its listed IDs | Bluetooth name prefix, exact firmware and hardware, sometimes the handshake's plaintext marker. |
 

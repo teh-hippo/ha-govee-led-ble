@@ -12,7 +12,7 @@ from ..protocol.converters import (
     BrightnessRegister as _BrightnessRegister,
 )
 from ..protocol.converters import (
-    KelvinTable as _KelvinTable,
+    KelvinRange as _KelvinRange,
 )
 from ..protocol.converters import (
     brightness_percent,
@@ -54,7 +54,7 @@ WHOLE_COLOUR = whole_colour.static_colour
 EARLY_COMMANDS = early_commands
 BrightnessRegister = _BrightnessRegister
 CEILING_NATIVE_PRESETS = _CEILING_NATIVE_PRESETS
-KelvinTable = _KelvinTable
+KelvinRange = _KelvinRange
 PHYSICAL_IC_PAINT = _PHYSICAL_IC_PAINT
 STANDARD_PAINT = _STANDARD_PAINT
 STANDARD_PALETTE = _STANDARD_PALETTE
@@ -69,7 +69,7 @@ def music_parameter_specs(slug: str, lights: int, preset: Mapping[str, Any]) -> 
     return _music_parameter_specs(slug, lights, preset)
 
 
-class Cap(StrEnum):
+class Capability(StrEnum):
     POWER = "power"
     BRIGHTNESS = "brightness"
     RGB = "rgb"
@@ -126,9 +126,9 @@ LAYERED_ROUTE = EffectRoute(Transfer.A3, Start.SCENE, default_code=403)
 # Every uploaded effect of the standard language, each started by its own code.
 STANDARD_EFFECTS: Mapping[EffectKind, EffectRoute] = MappingProxyType(
     {
-        EffectKind.PAINTED: DIY_ROUTE,
-        EffectKind.PALETTE: DIY_ROUTE,
-        EffectKind.PALETTE_COMBINED: DIY_ROUTE,
+        EffectKind.PAINTED: replace(DIY_ROUTE, default_code=800),
+        EffectKind.PALETTE: replace(DIY_ROUTE, default_code=24),
+        EffectKind.PALETTE_COMBINED: replace(DIY_ROUTE, default_code=24),
         EffectKind.LAYERED: LAYERED_ROUTE,
     }
 )
@@ -297,24 +297,24 @@ ACK: Literal["ack"] = "ack"
 type Evidence = Literal["ack"] | Read
 
 # How a standard lamp confirms each capability; a model names only where it differs.
-STANDARD_CONFIRM: Mapping[Cap | EffectKind, Evidence] = MappingProxyType(
+STANDARD_CONFIRM: Mapping[Capability | EffectKind, Evidence] = MappingProxyType(
     {
-        Cap.POWER: Read.POWER,
-        Cap.BRIGHTNESS: Read.BRIGHTNESS,
+        Capability.POWER: Read.POWER,
+        Capability.BRIGHTNESS: Read.BRIGHTNESS,
         # Whole-strip colour trusts the ACK: page reads cost a second per change; the poll re-reads them.
-        Cap.RGB: ACK,
-        Cap.COLOUR_TEMP: ACK,
-        Cap.SEGMENT_RGB: Read.SEGMENTS,
-        Cap.SEGMENT_BRIGHTNESS: Read.SEGMENTS,
-        Cap.SEGMENT_COLOUR_TEMP: Read.SEGMENTS,
-        Cap.SCENE: Read.COLOUR_MODE,
-        Cap.MUSIC: Read.COLOUR_MODE,
-        Cap.VIDEO: Read.COLOUR_MODE,
+        Capability.RGB: ACK,
+        Capability.COLOUR_TEMP: ACK,
+        Capability.SEGMENT_RGB: Read.SEGMENTS,
+        Capability.SEGMENT_BRIGHTNESS: Read.SEGMENTS,
+        Capability.SEGMENT_COLOUR_TEMP: Read.SEGMENTS,
+        Capability.SCENE: Read.COLOUR_MODE,
+        Capability.MUSIC: Read.COLOUR_MODE,
+        Capability.VIDEO: Read.COLOUR_MODE,
         **dict.fromkeys(EffectKind, Read.COLOUR_MODE),
     }
 )
 # What a standard lamp acknowledges once an upload lands: a scene, a music body and every uploaded effect.
-STANDARD_UPLOAD_ACKS: frozenset[Cap | EffectKind] = frozenset({Cap.SCENE, Cap.MUSIC, *EffectKind})
+STANDARD_UPLOAD_ACKS: frozenset[Capability | EffectKind] = frozenset({Capability.SCENE, Capability.MUSIC, *EffectKind})
 
 
 @dataclass(frozen=True)
@@ -351,7 +351,7 @@ class StandardCommands:
     """Command axis: the standard "33" frame and its selectors."""
 
     segments: int
-    kelvin: _KelvinTable
+    kelvin: _KelvinRange
     brightness: Callable[[int], int] = brightness_percent  # a percentage to what the frame carries
     brightness_reply: Callable[[int], int] = brightness_percent  # what a reply carries to a percentage
     mask: Callable[[Iterable[int], int], int] = segment_mask_lsb
@@ -360,7 +360,9 @@ class StandardCommands:
 
 # What a part's light can take: its colour and Kelvin are its own segments'; its brightness is its own segments'
 # (SEGMENT_BRIGHTNESS) or the whole lamp's (BRIGHTNESS).
-PART_CAPS = frozenset({Cap.RGB, Cap.COLOUR_TEMP, Cap.BRIGHTNESS, Cap.SEGMENT_BRIGHTNESS})
+PART_CAPABILITIES = frozenset(
+    {Capability.RGB, Capability.COLOUR_TEMP, Capability.BRIGHTNESS, Capability.SEGMENT_BRIGHTNESS}
+)
 
 
 @dataclass(frozen=True)
@@ -370,11 +372,12 @@ class Part:
     key: str  # its entity's translation key and unique ID suffix
     segments: tuple[int, ...]  # the lamp's segments it is made of, from 1
     enable: int  # its number in the part enable command and in the light status report
-    caps: frozenset[Cap] = frozenset()  # from PART_CAPS; none: on and off only
+    capabilities: frozenset[Capability] = frozenset()  # from PART_CAPABILITIES; none: on and off only
 
     def __post_init__(self) -> None:
-        if not self.caps <= PART_CAPS:
-            raise ValueError(f"part {self.key} names caps a part cannot take: {sorted(self.caps - PART_CAPS)}")
+        if not self.capabilities <= PART_CAPABILITIES:
+            extra = sorted(self.capabilities - PART_CAPABILITIES)
+            raise ValueError(f"part {self.key} names capabilities a part cannot take: {extra}")
 
 
 @dataclass(frozen=True)
@@ -413,7 +416,7 @@ class StandardStatus:
 @dataclass(frozen=True)
 class Scenes:
     catalogue: str  # the model folder whose scenes.json this is: normally the model's own
-    scene_formats: frozenset[int]  # scene formats the lamp accepts for type-2 catalogue scenes
+    scene_formats: frozenset[int] = frozenset({0})  # scene formats the lamp accepts for type-2 catalogue scenes
     geometry: _SceneGeometry | None = None
     selector_codes: frozenset[int] = frozenset()  # built-in scenes it runs by their selector alone, uploading nothing
     uploads: bool = True  # it takes scene uploads, which every other scene needs
@@ -447,7 +450,7 @@ _VIDEO_START = 50  # the reference's saturation, softness and brightness before 
 class VideoSettings:
     """What a video mode command carries besides its source: the reference's values until the lamp reports its own."""
 
-    whole_screen: bool = False  # sample the whole picture, not a part of it
+    whole_screen: bool = False
     saturation: int = _VIDEO_START
     sound_effects: bool = False
     softness: int = _VIDEO_START
@@ -499,7 +502,7 @@ class MusicMode:
     slug: str
     code: int
     preset: MusicPreset | None = None
-    default_sensitivity: int = 50
+    default_sensitivity: int | None = None  # None: Music.sensitivity
     colour_modes: tuple[Literal["auto", "specified"], ...] = ("auto", "specified")
     default_colour_mode: Literal["auto", "specified"] | None = "auto"
     supports_calm: bool = False
@@ -508,8 +511,8 @@ class MusicMode:
 
 # The music modes of the standard language, and the palette most presets carry.
 STANDARD_MUSIC_MODES = (
-    MusicMode("energetic", 0x05),
-    MusicMode("rhythm", 0x03),
+    MusicMode("energetic", 0x05, colour_modes=(), default_colour_mode=None),
+    MusicMode("rhythm", 0x03, supports_calm=True),
     MusicMode("spectrum", 0x04),
     MusicMode("rolling", 0x06),
 )
@@ -656,21 +659,21 @@ class Installed:
 @dataclass(frozen=True)
 class Model:
     sku: str
-    protocol_ids: frozenset[ProtocolId]  # every one the reference lists for this model
-    caps: frozenset[Cap]
+    protocol_ids: frozenset[ProtocolId]
+    capabilities: frozenset[Capability]
     commands: StandardCommands
     status: StandardStatus
     rules: tuple[Rule, ...] = ()
-    confirm: Mapping[Cap | EffectKind, Evidence] = STANDARD_CONFIRM
+    confirm: Mapping[Capability | EffectKind, Evidence] = STANDARD_CONFIRM
     # Uploads the lamp acknowledges: a refused or unanswered one is never started, since the slot holds what it held.
-    upload_acks: frozenset[Cap | EffectKind] = STANDARD_UPLOAD_ACKS
+    upload_acks: frozenset[Capability | EffectKind] = STANDARD_UPLOAD_ACKS
     # Bluetooth name prefixes under which the reference reads the advertised protocol ID; under any other name the lamp
     # counts as advertising none. None: under every name.
     protocol_id_names: tuple[str, ...] | None = None
     parts: tuple[Part, ...] = ()  # physically separate lights, each its own entity; none: the main light only
     scenes: Scenes | None = None
     music: Music | None = None
-    effects: Mapping[EffectKind, EffectRoute] = field(default_factory=dict)  # the uploaded effects it takes
+    effects: Mapping[EffectKind, EffectRoute] = field(default_factory=dict)
     paint: PaintSpec | None = None
     palette: PaletteSpec | None = None
     layered_presets: tuple[LayeredPreset, ...] = ()
@@ -681,14 +684,14 @@ class Model:
     # needs the family's body format among `effects`.
     native_families: Mapping[int, NativeFamily] = field(default_factory=dict)
     video: Video | None = None
-    video_sound_effects: bool = False  # the video mode command's sound effects take effect
+    video_sound_effects: bool = False
     video_registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
     camera_controls: bool = False  # strip direction, camera position, gradient and camera status
     power_on_behaviour: bool = False  # previous, on or off after power returns
-    switches: frozenset[Switch] = frozenset()  # registers shown as switches, whatever else shows them
+    switches: frozenset[Switch] = frozenset()
     dreamview: bool = False  # leads a DreamView group of member lamps
-    dreamview_same_brightness: bool = False  # one brightness for the whole group
-    dreamview_members: int = 0  # how many member lamps a group holds
+    dreamview_same_brightness: bool = False
+    dreamview_members: int = 0
     # Effect families (scenes, music, video) an entry lists when its options name none; None: every supported one.
     default_effect_families: frozenset[str] | None = None
     pacing: Pacing = Pacing()
@@ -722,7 +725,9 @@ class Model:
         """Whether leaving an effect can put the lamp back: a static colour write to leave the effect with, and a read
         of the colour it would put back (section pages, alone or in the combined reply, or the mode reply)."""
         colour_read = Read.SEGMENTS in self.reads or self.status.mode_colour
-        return colour_read and bool(self.caps & {Cap.RGB, Cap.SEGMENT_RGB, Cap.COLOUR_TEMP})
+        return colour_read and bool(
+            self.capabilities & {Capability.RGB, Capability.SEGMENT_RGB, Capability.COLOUR_TEMP}
+        )
 
     @property
     def transfers(self) -> frozenset[_Transfer]:
@@ -730,9 +735,9 @@ class Model:
         effects = {route.transfer for route in self.effects.values()}
         return frozenset({Transfer.A3, *effects, *(family.transfer for family in self.native_families.values())})
 
-    def evidence(self, cap: Cap | EffectKind) -> Evidence | None:
+    def evidence(self, capability: Capability | EffectKind) -> Evidence | None:
         """What confirms a capability. A section write trusts its ACK where the section pages are not read."""
-        found = self.confirm.get(cap)
+        found = self.confirm.get(capability)
         if found == Read.SEGMENTS and Read.SEGMENTS not in self.reads:
             return ACK
         return found
@@ -824,7 +829,8 @@ def _installed(model: Model, installed: Installed, lights: int) -> Model:
 
 def facet(owner: Any, path: str) -> Any:
     """What a rule gives: a setting, a field of one (`scenes.scene_formats`), or whether a set holds a member or what
-    a mapping holds for a key, named by its value (`caps.segment_brightness`, `effects.layered`; None: no entry)."""
+    a mapping holds for a key, named by its value (`capabilities.segment_brightness`, `effects.layered`; None: no
+    entry)."""
     name, _, rest = path.partition(".")
     value = getattr(owner, name)
     if not rest:

@@ -22,7 +22,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     IDENTITY_READS,
     VERSION_READS,
-    Cap,
+    Capability,
     EffectKind,
     EffectRoute,
     IdentityValue,
@@ -37,7 +37,11 @@ from custom_components.ha_govee_led_ble.protocol.frame import schema_root
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.studio.projection import templates
 
-_SEGMENT_CAPS = {Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP}
+_SEGMENT_CAPABILITIES = {
+    Capability.SEGMENT_RGB,
+    Capability.SEGMENT_BRIGHTNESS,
+    Capability.SEGMENT_COLOUR_TEMP,
+}
 _STRINGS = Path(__file__).parents[2] / "custom_components/ha_govee_led_ble/strings.json"
 
 
@@ -151,7 +155,7 @@ def _templates(model: Model) -> list[str]:
         try:
             compiled = compile_content(model, content, diy_code=code)
             cap = intents.capability(compiled.intent) or intents.effect_kind(compiled.intent)
-            if cap is None or isinstance(cap, EffectKind) or cap in model.caps:
+            if cap is None or isinstance(cap, EffectKind) or cap in model.capabilities:
                 for step in intents.steps(model, compiled.intent, lambda _key: None):
                     intents.frames(model, step)
         except (EffectError, KeyError, TypeError, ValueError) as error:
@@ -190,10 +194,10 @@ def _authored(model: Model) -> dict[str, dict[str, Any]]:
                 "speed": model.palette.combined_speed_min,
                 "palette": palette,
             }
-    if Cap.MUSIC in model.caps and model.music is not None:
+    if Capability.MUSIC in model.capabilities and model.music is not None:
         for mode in model.music.modes:
             authored[f"music:{mode.slug}"] = music_template(model, mode.slug)
-    if Cap.VIDEO in model.caps and model.video is not None:
+    if Capability.VIDEO in model.capabilities and model.video is not None:
         for video_mode in model.video.modes:
             authored[f"video:{video_mode.slug}"] = video_template(model, video_mode.slug)
     return authored
@@ -235,7 +239,7 @@ def _music_parameters(model: Model) -> list[str]:
                     content["parameters"][name] = value
                     try:
                         compiled = compile_content(model, content)
-                        if Cap.MUSIC in model.caps:
+                        if Capability.MUSIC in model.capabilities:
                             for step in intents.steps(model, compiled.intent, lambda _key: None):
                                 intents.frames(model, step)
                     except (EffectError, KeyError, TypeError, ValueError) as error:
@@ -261,7 +265,7 @@ def _video(model: Model, settings: frozenset[VideoSetting]) -> list[str]:
 def _settings(model: Model) -> list[str]:
     errors: list[str] = []
     # Checked within this identity: a capability and the read confirming it may come with the same rule.
-    given = model.caps | model.effects.keys()
+    given = model.capabilities | model.effects.keys()
     errors += [f"{cap} has no confirmation evidence: add it to confirm" for cap in given - set(model.confirm)]
     errors += [
         f"{cap} is confirmed by {read}, which this identity does not read"
@@ -269,10 +273,17 @@ def _settings(model: Model) -> list[str]:
         if (read := model.evidence(cap)) not in (ACK, None) and read not in model.reads
     ]
     # An acknowledgement or a colour-mode echo does not show what each segment renders, where the pages can be read.
-    if Read.SEGMENTS in model.reads and model.confirm.get(Cap.SEGMENT_COLOUR_TEMP, Read.SEGMENTS) != Read.SEGMENTS:
+    if (
+        Read.SEGMENTS in model.reads
+        and model.confirm.get(Capability.SEGMENT_COLOUR_TEMP, Read.SEGMENTS) != Read.SEGMENTS
+    ):
         errors.append("segment colour temperature must be confirmed by segment pages")
     # What a lamp is put back to is what it reports: one that writes a value it never reads can never be put back.
-    if model.restorable and Cap.SEGMENT_BRIGHTNESS in model.caps and model.status.segment_query != "segments":
+    if (
+        model.restorable
+        and Capability.SEGMENT_BRIGHTNESS in model.capabilities
+        and model.status.segment_query != "segments"
+    ):
         errors.append("segment brightness is written, but the segment pages this identity reads carry colour only")
 
     cmd = model.commands
@@ -284,7 +295,7 @@ def _settings(model: Model) -> list[str]:
         on_table = False
     if not on_table:
         errors.append("Kelvin range must lie on the companion table")
-    if _SEGMENT_CAPS & model.caps and cmd.segments < 1:
+    if _SEGMENT_CAPABILITIES & model.capabilities and cmd.segments < 1:
         errors.append("segment capabilities need segments")
     if Read.SEGMENTS in model.status.reads and (model.status.segment_group_size or 0) < 1:
         errors.append("segment pages need a positive group size")
@@ -292,11 +303,11 @@ def _settings(model: Model) -> list[str]:
         errors.append("segments from installed lights need the installed light count as a required connect read")
     # Axes are checked under every rule outcome: a rule may give a capability and the axis it needs together.
     resolved = outcomes(model)
-    if any(Cap.SCENE in m.caps and m.scenes is None for m in resolved):
+    if any(Capability.SCENE in m.capabilities and m.scenes is None for m in resolved):
         errors.append("scene capability needs a scene axis")
-    if any(Cap.MUSIC in m.caps and m.music is None for m in resolved):
+    if any(Capability.MUSIC in m.capabilities and m.music is None for m in resolved):
         errors.append("music capability needs a music axis")
-    if any(Cap.VIDEO in m.caps for m in resolved) != (model.video is not None):
+    if any(Capability.VIDEO in m.capabilities for m in resolved) != (model.video is not None):
         errors.append("video capability and video axis go together")
     if model.default_effect_families is not None and not model.default_effect_families <= set(FAMILY_CATEGORIES):
         errors.append("default effect families must be scenes, music or video")

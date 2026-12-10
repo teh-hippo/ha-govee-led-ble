@@ -10,7 +10,7 @@ from ..models.vocab import (
     ACK,
     DISPLAY_SETTING_READS,
     BlankScreenPolicy,
-    Cap,
+    Capability,
     EffectKind,
     EffectRoute,
     Evidence,
@@ -117,7 +117,7 @@ class MusicIntent:
 class VideoIntent:
     """A setting left None keeps what the lamp last reported, or the model's default."""
 
-    mode: str  # a video mode slug
+    mode: str
     whole_screen: bool | None = None
     saturation: int | None = None
     sound_effects: bool | None = None
@@ -308,26 +308,26 @@ _SETTING_READS = {
 # The lamp's saved default for the named effect a request runs: the user's own version of it, or None.
 type Saved = Callable[[Intent], Intent | None]
 
-CAPS = {
-    Power: Cap.POWER,
-    Brightness: Cap.BRIGHTNESS,
-    Colour: Cap.RGB,
-    ColourTemp: Cap.COLOUR_TEMP,
-    SegmentColour: Cap.SEGMENT_RGB,
-    SegmentBrightness: Cap.SEGMENT_BRIGHTNESS,
-    SegmentColourTemp: Cap.SEGMENT_COLOUR_TEMP,
-    Scene: Cap.SCENE,
-    MusicIntent: Cap.MUSIC,
-    VideoIntent: Cap.VIDEO,
-    WhiteBalance: Cap.VIDEO,
-    EdgeBrightness: Cap.VIDEO,
-    BlankScreen: Cap.VIDEO,
+CAPABILITIES = {
+    Power: Capability.POWER,
+    Brightness: Capability.BRIGHTNESS,
+    Colour: Capability.RGB,
+    ColourTemp: Capability.COLOUR_TEMP,
+    SegmentColour: Capability.SEGMENT_RGB,
+    SegmentBrightness: Capability.SEGMENT_BRIGHTNESS,
+    SegmentColourTemp: Capability.SEGMENT_COLOUR_TEMP,
+    Scene: Capability.SCENE,
+    MusicIntent: Capability.MUSIC,
+    VideoIntent: Capability.VIDEO,
+    WhiteBalance: Capability.VIDEO,
+    EdgeBrightness: Capability.VIDEO,
+    BlankScreen: Capability.VIDEO,
 }
 
 
-def capability(intent: Intent) -> Cap | None:
+def capability(intent: Intent) -> Capability | None:
     """The model capability this intent runs through."""
-    return Cap.SCENE if isinstance(intent, NativeEffect) and intent.scene else CAPS.get(type(intent))
+    return Capability.SCENE if isinstance(intent, NativeEffect) and intent.scene else CAPABILITIES.get(type(intent))
 
 
 def effect_kind(intent: Intent) -> EffectKind | None:
@@ -373,16 +373,16 @@ def resumed(
     """The request that starts what the lamp reports running again, where one names it exactly: a scene sharing its
     selector with others is the one last asked for."""
     match mode:
-        case ("scene", int(code)) if m.scenes is not None and Cap.SCENE in m.caps:
+        case ("scene", int(code)) if m.scenes is not None and Capability.SCENE in m.capabilities:
             axis = m.scenes
             found = axis.by_name.items()
             keys = [key for key, each in found if axis.accepts(each) and axis.selector(each) == code]
             key = scene if scene in keys else keys[0] if len(keys) == 1 else None
             return None if key is None else Scene(key)
-        case ("music", int(code)) if m.music is not None and Cap.MUSIC in m.caps:
+        case ("music", int(code)) if m.music is not None and Capability.MUSIC in m.capabilities:
             slug = next((each.slug for each in m.music.modes if each.code == code), None)
             return None if slug is None else MusicIntent(slug)
-        case ("video", int(source)) if m.video is not None and Cap.VIDEO in m.caps:
+        case ("video", int(source)) if m.video is not None and Capability.VIDEO in m.capabilities:
             slug = next((each.slug for each in m.video.modes if each.source == source), None)
             return None if slug is None else complete(VideoIntent(slug), reported)
     return None
@@ -446,9 +446,9 @@ def put_back(m: Model, snapshot: Snapshot, reported: Callable[[FieldKey], object
 
 def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
     """Intents that write a complete static appearance back, keeping Kelvin intent as Kelvin."""
-    if not m.caps & {Cap.RGB, Cap.SEGMENT_RGB, Cap.COLOUR_TEMP}:
+    if not m.capabilities & {Capability.RGB, Capability.SEGMENT_RGB, Capability.COLOUR_TEMP}:
         raise ValueError(f"{m.sku} with this identity has no static colour to leave an effect with")
-    if Cap.SEGMENT_RGB not in m.caps and (whole := baseline.get(("colour", 1))) is not None:
+    if Capability.SEGMENT_RGB not in m.capabilities and (whole := baseline.get(("colour", 1))) is not None:
         return [ColourTemp(whole) if isinstance(whole, int) else Colour(whole), *_parts(m, baseline)]  # type: ignore[arg-type]
     colours: dict[object, list[int]] = defaultdict(list)
     levels: dict[object, list[int]] = defaultdict(list)
@@ -456,7 +456,7 @@ def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
         if isinstance(key, tuple) and key[0] in ("colour", "level"):
             (colours if key[0] == "colour" else levels)[value].append(key[1])
     out: list[Intent] = []
-    if Cap.SEGMENT_COLOUR_TEMP not in m.caps and any(isinstance(value, int) for value in colours):
+    if Capability.SEGMENT_COLOUR_TEMP not in m.capabilities and any(isinstance(value, int) for value in colours):
         if len(colours) == 1:  # one Kelvin across the lamp goes back as whole-lamp Kelvin
             out.append(ColourTemp(next(iter(colours))))  # type: ignore[arg-type]
             colours = {}
@@ -589,7 +589,7 @@ def setting_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
 def frames(m: Model, intent: Intent) -> list[bytes]:
     """Build an intent's frames for a model with its rules applied, refusing anything its schema rejects."""
     cap = capability(intent)
-    if cap is not None and cap not in m.caps:
+    if cap is not None and cap not in m.capabilities:
         raise ValueError(f"{m.sku} does not support {cap}")
     kind = effect_kind(intent)
     if kind is not None and kind not in m.effects:

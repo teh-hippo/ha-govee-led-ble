@@ -9,10 +9,11 @@ import pytest
 from homeassistant.util.yaml import load_yaml_dict
 
 from custom_components.ha_govee_led_ble.models import registry
+from custom_components.ha_govee_led_ble.models.authoring import music_template
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.vocab import (
     DISPLAY_SETTING_READS,
-    Cap,
+    Capability,
     Case,
     Clock,
     ConnectRead,
@@ -22,6 +23,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Rule,
     When,
     outcomes,
+    resolve,
 )
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
 from custom_components.ha_govee_led_ble.protocol.writers import bulk_status, standard_queries
@@ -97,13 +99,13 @@ def test_model_is_consistent(model: Model) -> None:
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
 def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
     for resolved in outcomes(model):
-        if (axis := resolved.scenes) is not None and Cap.SCENE in resolved.caps:
+        if (axis := resolved.scenes) is not None and Capability.SCENE in resolved.capabilities:
             for key, scene in scenes(axis.catalogue).items():
                 if axis.accepts(scene):
                     assert frames(resolved, Scene(key))
-        for mode in resolved.music.modes if resolved.music and Cap.MUSIC in resolved.caps else ():
+        for mode in resolved.music.modes if resolved.music and Capability.MUSIC in resolved.capabilities else ():
             assert frames(resolved, MusicIntent(mode.slug))
-        for video in resolved.video.modes if resolved.video and Cap.VIDEO in resolved.caps else ():
+        for video in resolved.video.modes if resolved.video and Capability.VIDEO in resolved.capabilities else ():
             assert frames(resolved, VideoIntent(video.slug))
         for read in resolved.reads - {Read.SEGMENTS}:
             assert frames(resolved, Query(read))
@@ -151,13 +153,13 @@ def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identit
     on_1_3 = (When(protocol_ids=frozenset({(1, 3)})),)
     model = replace(
         H617A,
-        caps=H617A.caps - {Cap.BRIGHTNESS},
+        capabilities=H617A.capabilities - {Capability.BRIGHTNESS},
         protocol_ids=frozenset({(1, 1), (1, 3)}),
         rules=(
             Rule(
                 "test: brightness and its read from protocol 1/3",
-                cases=(Case(on_1_3, {"caps.brightness": True, "status": status}),),
-                otherwise={"caps.brightness": False, "status": unread},
+                cases=(Case(on_1_3, {"capabilities.brightness": True, "status": status}),),
+                otherwise={"capabilities.brightness": False, "status": unread},
             ),
         ),
     )
@@ -165,8 +167,8 @@ def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identit
     assert not [error for error in check(model) if "does not read" in error]
 
     # A capability given without the read that confirms it is still caught.
-    broken = Case(on_1_3, {"caps.brightness": True, "status": unread})
-    rule = replace(model.rules[0], cases=(broken,), otherwise={"caps.brightness": False, "status": status})
+    broken = Case(on_1_3, {"capabilities.brightness": True, "status": unread})
+    rule = replace(model.rules[0], cases=(broken,), otherwise={"capabilities.brightness": False, "status": status})
     assert any("does not read" in error for error in check(replace(model, rules=(rule,))))
 
 
@@ -208,3 +210,14 @@ def test_identity_is_read_required_and_first_on_every_connection(change, error: 
     connect, polled = change(H617A.status.connect, H617A.status.polled)
     model = replace(H617A, status=replace(H617A.status, connect=connect, polled=polled))
     assert any(error in found for found in check(model))
+
+
+def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
+    rule = Rule(
+        "test: music sensitivity ceiling",
+        cases=(Case((When("2.00.00"),), {"music.sensitivity_max": 80}),),
+        otherwise={"music.sensitivity_max": 99},
+    )
+    model = replace(H617A, rules=(*H617A.rules, rule))
+    assert check(model) == []
+    assert music_template(resolve(model, "2.00.00", "1.00.03", (10, 1)), "spectrum")["sensitivity"] == 80

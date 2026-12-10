@@ -28,6 +28,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     SEGMENT_READS,
     STANDARD_CONFIRM,
     STANDARD_EFFECTS,
+    STANDARD_MUSIC_MODES,
     STANDARD_PAINT,
     STANDARD_PALETTE,
     STATE_READS,
@@ -37,13 +38,13 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     YELLOW,
     BlankScreenPolicy,
     BrightnessRegister,
-    Cap,
+    Capability,
     Case,
     Clock,
     ConnectRead,
     EffectKind,
     EffectRoute,
-    KelvinTable,
+    KelvinRange,
     Model,
     Music,
     MusicMode,
@@ -113,34 +114,29 @@ _NATIVE_FOLDER = _catalogue_folder(lambda data, _path: any(scene.get("scene_type
 
 _SEGMENTS = 15
 _RING = tuple(range(1, _SEGMENTS))
-_KELVIN = KelvinTable(2000, 9000)
-_CAPS = frozenset(
+_KELVIN = KelvinRange(2000, 9000)
+_CAPABILITIES = frozenset(
     {
-        *(Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SCENE, Cap.MUSIC),
-        *(Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS, Cap.SEGMENT_COLOUR_TEMP),
+        Capability.POWER,
+        Capability.BRIGHTNESS,
+        Capability.RGB,
+        Capability.COLOUR_TEMP,
+        Capability.SCENE,
+        Capability.MUSIC,
+        Capability.SEGMENT_RGB,
+        Capability.SEGMENT_BRIGHTNESS,
+        Capability.SEGMENT_COLOUR_TEMP,
     }
 )
 _COMMANDS = StandardCommands(segments=_SEGMENTS, kelvin=_KELVIN)
 _STATUS = StandardStatus(segment_group_size=3, retained_palette=True)
 _MUSIC = Music(
     modes=(
-        MusicMode(
-            "energetic",
-            0x05,
-            default_sensitivity=99,
-            colour_modes=(),
-            default_colour_mode=None,
-        ),
-        MusicMode("rhythm", 0x03, default_sensitivity=99, supports_calm=True),
-        MusicMode("spectrum", 0x04, default_sensitivity=99),
-        MusicMode("rolling", 0x06, default_sensitivity=99),
+        *STANDARD_MUSIC_MODES,
         MusicMode(
             "separation",
             0x32,
             MusicPreset((ORANGE, RED, YELLOW, BLUE, GREEN), {"point": 1, "gradient": 1, "speed": 94}),
-            default_sensitivity=99,
-            colour_modes=(),
-            default_colour_mode=None,
         ),
         MusicMode(
             "hopping",
@@ -157,9 +153,6 @@ _MUSIC = Music(
                     "piece_count_max": 6,
                 },
             ),
-            default_sensitivity=99,
-            colour_modes=(),
-            default_colour_mode=None,
         ),
         MusicMode(
             "piano_keys",
@@ -168,33 +161,21 @@ _MUSIC = Music(
                 MUSIC_PALETTE,
                 {"gradient": 0, "key_count": 15, "speed": 10, "off_minimum": 4, "off_maximum": 7},
             ),
-            default_sensitivity=99,
-            colour_modes=(),
-            default_colour_mode=None,
         ),
         MusicMode(
             "fountain",
             0x35,
             MusicPreset(MUSIC_PALETTE, {"start_point": 0, "piece_len": 1, "piece_num": 5, "speed": 80}),
-            default_sensitivity=99,
-            colour_modes=(),
-            default_colour_mode=None,
         ),
         MusicMode(
             "day_and_night",
             0x37,
             MusicPreset(MUSIC_PALETTE, {"piece_count": 1, "speed": 10, "gradient": 0}),
-            default_sensitivity=99,
-            colour_modes=(),
-            default_colour_mode=None,
         ),
         MusicMode(
             "bloom",
             0x30,
             MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80}),
-            default_sensitivity=99,
-            colour_modes=(),
-            default_colour_mode=None,
             supports_calm=True,
         ),
         MusicMode(
@@ -204,9 +185,6 @@ _MUSIC = Music(
                 (RED, ORANGE, YELLOW, GREEN, BLUE),
                 {"minimum_brightness": 5, "maximum_brightness": 100, "speed": 10},
             ),
-            default_sensitivity=99,
-            colour_modes=(),
-            default_colour_mode=None,
             supports_calm=True,
         ),
     )
@@ -220,22 +198,16 @@ _MUSIC = replace(
         for mode in _MUSIC.modes
     ),
 )
-_EFFECTS = {
-    **STANDARD_EFFECTS,
-    EffectKind.PAINTED: replace(DIY_ROUTE, default_code=800),
-    EffectKind.PALETTE: replace(DIY_ROUTE, default_code=24),
-    EffectKind.PALETTE_COMBINED: replace(DIY_ROUTE, default_code=24),
-}
 
 HRGBIC = Model(
     sku="HRGBIC",
     protocol_ids=frozenset({(10, 1)}),
-    caps=_CAPS,
+    capabilities=_CAPABILITIES,
     commands=_COMMANDS,
     status=_STATUS,
     music=_MUSIC,
-    scenes=Scenes(_RGBIC_FOLDER, frozenset({0, 1}), SceneGeometry(physical_ic_count=15)),
-    effects=_EFFECTS,
+    scenes=Scenes(_RGBIC_FOLDER, geometry=SceneGeometry(physical_ic_count=15)),
+    effects=STANDARD_EFFECTS,
     paint=STANDARD_PAINT,
     palette=STANDARD_PALETTE,
     layered_presets=rgbic_layered_presets(15),
@@ -243,7 +215,7 @@ HRGBIC = Model(
     confirmation_issue=443,
     rules=(
         Rule(
-            "scene format 1 follows the test identity versions",
+            "scene format 1",
             cases=(Case((When("1.06.00", "1.00.03"),), {"scenes.scene_formats": frozenset({0, 1})}),),
             otherwise={"scenes.scene_formats": frozenset({0})},
         ),
@@ -253,19 +225,19 @@ HRGBIC = Model(
 HEARLY = Model(
     sku="HEARLY",
     protocol_ids=frozenset({(10, 1)}),
-    caps=_CAPS,
+    capabilities=_CAPABILITIES,
     commands=_COMMANDS,
     status=_STATUS,
     music=_MUSIC,
-    scenes=Scenes(_EARLY_FOLDER, frozenset({0, 1}), SceneGeometry(physical_ic_count=30)),
-    effects=_EFFECTS,
+    scenes=Scenes(_EARLY_FOLDER, geometry=SceneGeometry(physical_ic_count=30)),
+    effects=STANDARD_EFFECTS,
     paint=STANDARD_PAINT,
     palette=STANDARD_PALETTE,
     lights=30,
     switches=frozenset({Switch.GRADUAL}),
     rules=(
         Rule(
-            "scene format 1 follows the test identity versions",
+            "scene format 1",
             cases=(Case((When("1.06.00", "1.00.03"),), {"scenes.scene_formats": frozenset({0, 1})}),),
             otherwise={"scenes.scene_formats": frozenset({0})},
         ),
@@ -276,19 +248,19 @@ _PAGE_STATUS = replace(_STATUS, colour_mode_selector=1)
 HPAGES = Model(
     sku="HPAGES",
     protocol_ids=frozenset({(2, 1), (3, 1)}),
-    caps=_CAPS,
+    capabilities=_CAPABILITIES,
     commands=_COMMANDS,
     status=_PAGE_STATUS,
     music=_MUSIC,
-    scenes=Scenes(_PAGES_FOLDER, frozenset({0, 1}), SceneGeometry(physical_ic_count=15)),
-    effects=_EFFECTS,
+    scenes=Scenes(_PAGES_FOLDER, geometry=SceneGeometry(physical_ic_count=15)),
+    effects=STANDARD_EFFECTS,
     paint=PHYSICAL_IC_PAINT,
     palette=STANDARD_PALETTE,
     layered_presets=rgbic_layered_presets(15),
     lights=15,
     rules=(
         Rule(
-            "a 3/1 identity on newer hardware answers four sections per page",
+            "segment read-back",
             cases=(
                 Case(
                     (When(hardware_at_least="3.00.00", protocol_ids=frozenset({(3, 1)})),),
@@ -298,7 +270,7 @@ HPAGES = Model(
             otherwise={"status": _PAGE_STATUS},
         ),
         Rule(
-            "scene format 1 follows the test identity versions",
+            "scene format 1",
             cases=(Case((When("1.06.00", "1.00.02"),), {"scenes.scene_formats": frozenset({0, 1})}),),
             otherwise={"scenes.scene_formats": frozenset({0})},
         ),
@@ -309,27 +281,18 @@ _VIDEO_PROTOCOLS = frozenset({(1, 1), (2, 1), (3, 1), (4, 1)})
 _VIDEO_EARLY = frozenset({(1, 1)})
 _VIDEO_STANDARD = frozenset({(2, 1), (3, 1), (4, 1)})
 _VIDEO_NEWER = frozenset({(3, 1), (4, 1)})
-_VIDEO_CAPS = _CAPS | {Cap.VIDEO}
+_VIDEO_CAPABILITIES = _CAPABILITIES | {Capability.VIDEO}
 _VIDEO_STATUS = StandardStatus(
     segment_group_size=4,
     connect=(*VERSION_READS, *WIFI_VERSION_READS, *STATE_READS, *SEGMENT_READS),
 )
-_VIDEO_MUSIC = Music(
-    modes=(
-        MusicMode("energetic", 0x05, default_sensitivity=100, colour_modes=(), default_colour_mode=None),
-        MusicMode("rhythm", 0x03, default_sensitivity=100, supports_calm=True),
-        MusicMode("spectrum", 0x04, default_sensitivity=100),
-        MusicMode("rolling", 0x06, default_sensitivity=100),
-    ),
-    sensitivity_max=100,
-    sensitivity_default=100,
-)
+_VIDEO_MUSIC = Music(modes=STANDARD_MUSIC_MODES, sensitivity_max=100)
 _VIDEO_EARLY_MUSIC = Music(
     modes=(
-        MusicMode("energetic", 0x00, default_sensitivity=99, colour_modes=(), default_colour_mode=None),
-        MusicMode("rhythm", 0x05, default_sensitivity=99, supports_calm=True),
-        MusicMode("spectrum", 0x03, default_sensitivity=99),
-        MusicMode("rolling", 0x02, default_sensitivity=99),
+        MusicMode("energetic", 0x00, colour_modes=(), default_colour_mode=None),
+        MusicMode("rhythm", 0x05, supports_calm=True),
+        MusicMode("spectrum", 0x03),
+        MusicMode("rolling", 0x02),
     ),
 )
 _VIDEO_REGISTER = BrightnessRegister(20, 254)
@@ -351,14 +314,13 @@ _VIDEO_PALETTE_EARLY = EffectRoute(
     Start.DIY,
     destination_range=(1, 240),
 )
-_VIDEO_SCENES = Scenes(_VIDEO_FOLDER, frozenset({0, 1}))
 HVIDEO = Model(
     sku="HVIDEO",
     protocol_ids=_VIDEO_PROTOCOLS,
-    caps=_VIDEO_CAPS,
+    capabilities=_VIDEO_CAPABILITIES,
     commands=_COMMANDS,
     status=_VIDEO_STATUS,
-    scenes=_VIDEO_SCENES,
+    scenes=Scenes(_VIDEO_FOLDER),
     palette=STANDARD_PALETTE,
     effects={EffectKind.PALETTE: _VIDEO_PALETTE},
     upload_acks=frozenset(),
@@ -393,12 +355,12 @@ HVIDEO = Model(
     dreamview_members=5,
     rules=(
         Rule(
-            "the test identity's protocol selects its command language",
+            "command language",
             cases=(
                 Case(
                     (When(protocol_ids=_VIDEO_STANDARD),),
                     {
-                        "caps": _VIDEO_CAPS,
+                        "capabilities": _VIDEO_CAPABILITIES,
                         "commands": _COMMANDS,
                         "status": _VIDEO_STATUS,
                         "music": _VIDEO_MUSIC,
@@ -410,7 +372,7 @@ HVIDEO = Model(
                 Case(
                     (When(protocol_ids=_VIDEO_EARLY),),
                     {
-                        "caps": _VIDEO_CAPS - {Cap.SEGMENT_BRIGHTNESS},
+                        "capabilities": _VIDEO_CAPABILITIES - {Capability.SEGMENT_BRIGHTNESS},
                         "commands": _VIDEO_COMMANDS_EARLY,
                         "status": _VIDEO_STATUS_EARLY,
                         "music": _VIDEO_EARLY_MUSIC,
@@ -421,7 +383,7 @@ HVIDEO = Model(
                 ),
             ),
             otherwise={
-                "caps": frozenset({Cap.POWER}),
+                "capabilities": frozenset({Capability.POWER}),
                 "commands": _VIDEO_COMMANDS_EARLY,
                 "status": _VIDEO_STATUS_EARLY,
                 "music": _VIDEO_EARLY_MUSIC,
@@ -515,15 +477,22 @@ HVIDEO = Model(
 PARTS = Model(
     sku="HPART",
     protocol_ids=frozenset(),
-    caps=frozenset(
-        {Cap.POWER, Cap.BRIGHTNESS, Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_RGB, Cap.SEGMENT_BRIGHTNESS}
-        | {Cap.SEGMENT_COLOUR_TEMP}
+    capabilities=frozenset(
+        {
+            Capability.POWER,
+            Capability.BRIGHTNESS,
+            Capability.RGB,
+            Capability.COLOUR_TEMP,
+            Capability.SEGMENT_RGB,
+            Capability.SEGMENT_BRIGHTNESS,
+            Capability.SEGMENT_COLOUR_TEMP,
+        }
     ),
-    commands=StandardCommands(segments=_SEGMENTS, kelvin=KelvinTable(2700, 6500)),
+    commands=StandardCommands(segments=_SEGMENTS, kelvin=KelvinRange(2700, 6500)),
     status=StandardStatus(segment_group_size=3),
     parts=(
-        Part("panel", (_SEGMENTS,), 0, frozenset({Cap.RGB, Cap.COLOUR_TEMP, Cap.BRIGHTNESS})),
-        Part("ring", _RING, 1, frozenset({Cap.RGB, Cap.COLOUR_TEMP, Cap.SEGMENT_BRIGHTNESS})),
+        Part("panel", (_SEGMENTS,), 0, frozenset({Capability.RGB, Capability.COLOUR_TEMP, Capability.BRIGHTNESS})),
+        Part("ring", _RING, 1, frozenset({Capability.RGB, Capability.COLOUR_TEMP, Capability.SEGMENT_BRIGHTNESS})),
     ),
     switches=frozenset({Switch.GRADUAL}),
 )
@@ -551,38 +520,41 @@ _NATIVE_STATUS = StandardStatus(
     bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}),
 )
 _NATIVE_PARTS = (
-    Part("panel", (_NATIVE_SEGMENTS,), 0, frozenset({Cap.RGB, Cap.COLOUR_TEMP, Cap.BRIGHTNESS})),
-    Part("ring", tuple(range(1, _NATIVE_SEGMENTS)), 1, frozenset({Cap.RGB, Cap.COLOUR_TEMP})),
+    Part("panel", (_NATIVE_SEGMENTS,), 0, frozenset({Capability.RGB, Capability.COLOUR_TEMP, Capability.BRIGHTNESS})),
+    Part("ring", tuple(range(1, _NATIVE_SEGMENTS)), 1, frozenset({Capability.RGB, Capability.COLOUR_TEMP})),
 )
-_NATIVE_COMMANDS = StandardCommands(segments=_NATIVE_SEGMENTS, kelvin=KelvinTable(2700, 6500))
-_NATIVE_CAPS = frozenset({Cap.POWER, Cap.BRIGHTNESS, Cap.SCENE})
-_NATIVE_WHOLE_CAPS = _NATIVE_CAPS | {Cap.RGB, Cap.COLOUR_TEMP}
-_NATIVE_SECTION_CAPS = _NATIVE_WHOLE_CAPS | {Cap.SEGMENT_RGB, Cap.SEGMENT_COLOUR_TEMP}
+_NATIVE_COMMANDS = StandardCommands(segments=_NATIVE_SEGMENTS, kelvin=KelvinRange(2700, 6500))
+_NATIVE_CAPABILITIES = frozenset({Capability.POWER, Capability.BRIGHTNESS, Capability.SCENE})
+_NATIVE_WHOLE_CAPABILITIES = _NATIVE_CAPABILITIES | {Capability.RGB, Capability.COLOUR_TEMP}
+_NATIVE_SECTION_CAPABILITIES = _NATIVE_WHOLE_CAPABILITIES | {
+    Capability.SEGMENT_RGB,
+    Capability.SEGMENT_COLOUR_TEMP,
+}
 _NATIVE_BASE: dict[str, Any] = {
-    "caps": _NATIVE_CAPS,
+    "capabilities": _NATIVE_CAPABILITIES,
     "commands": _NATIVE_COMMANDS,
     "status": _NATIVE_STATUS,
 }
 _NATIVE_WHOLE: dict[str, Any] = {
     **_NATIVE_BASE,
-    "caps": _NATIVE_WHOLE_CAPS,
+    "capabilities": _NATIVE_WHOLE_CAPABILITIES,
     "commands": replace(_NATIVE_COMMANDS, segments=1, writers=Writers(static_colour=WHOLE_COLOUR)),
-    "parts": (Part("panel", (), 0, frozenset({Cap.BRIGHTNESS})), Part("ring", (), 1)),
+    "parts": (Part("panel", (), 0, frozenset({Capability.BRIGHTNESS})), Part("ring", (), 1)),
 }
 _NATIVE_SECTIONS: dict[str, Any] = {
     **_NATIVE_WHOLE,
-    "caps": _NATIVE_SECTION_CAPS,
+    "capabilities": _NATIVE_SECTION_CAPABILITIES,
     "commands": _NATIVE_COMMANDS,
     "parts": _NATIVE_PARTS,
 }
 _NATIVE_SECTIONS_RGB: dict[str, Any] = {
     **_NATIVE_SECTIONS,
-    "caps": _NATIVE_SECTION_CAPS - {Cap.SEGMENT_COLOUR_TEMP},
-    "parts": tuple(replace(part, caps=part.caps - {Cap.COLOUR_TEMP}) for part in _NATIVE_PARTS),
+    "capabilities": _NATIVE_SECTION_CAPABILITIES - {Capability.SEGMENT_COLOUR_TEMP},
+    "parts": tuple(replace(part, capabilities=part.capabilities - {Capability.COLOUR_TEMP}) for part in _NATIVE_PARTS),
 }
 _NATIVE_NO_COLOUR: dict[str, Any] = {
     **_NATIVE_WHOLE,
-    "caps": _NATIVE_CAPS,
+    "capabilities": _NATIVE_CAPABILITIES,
     "commands": _NATIVE_COMMANDS,
     "parts": (Part("panel", (), 0), Part("ring", (), 1)),
 }
@@ -590,11 +562,11 @@ _NATIVE_OWNER = When(firmware_one_of=frozenset({"1.00.41"}), hardware_one_of=fro
 NATIVE = Model(
     sku="HNATIVE",
     protocol_ids=frozenset({(1, 1), (1, 2), (1, 3)}),
-    caps=_NATIVE_BASE["caps"],
+    capabilities=_NATIVE_BASE["capabilities"],
     commands=_NATIVE_COMMANDS,
     status=_NATIVE_STATUS,
-    confirm={**STANDARD_CONFIRM, Cap.BRIGHTNESS: ACK},
-    scenes=Scenes(_NATIVE_FOLDER, frozenset({0})),
+    confirm={**STANDARD_CONFIRM, Capability.BRIGHTNESS: ACK},
+    scenes=Scenes(_NATIVE_FOLDER),
     effects={
         EffectKind.NATIVE_DIY: EffectRoute(
             Transfer.A3,
@@ -635,10 +607,10 @@ NATIVE = Model(
             cases=(
                 Case(
                     (When(protocol_ids=frozenset({(1, 2), (1, 3)})),),
-                    {"caps.segment_brightness": True},
+                    {"capabilities.segment_brightness": True},
                 ),
             ),
-            otherwise={"caps.segment_brightness": False},
+            otherwise={"capabilities.segment_brightness": False},
         ),
         Rule(
             "section reads follow the test identity",

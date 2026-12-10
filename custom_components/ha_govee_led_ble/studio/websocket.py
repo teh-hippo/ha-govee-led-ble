@@ -29,7 +29,7 @@ from ..effects.content import (
     check_timestamp,
 )
 from ..models.catalogue import Scene, SceneType, raw_catalogue, scenes
-from ..models.vocab import Cap
+from ..models.vocab import Capability
 from ..runtime import intents
 from ..storage import StorageError
 from . import UNCONFIRMED, SavedNameError, SessionError, Studio, get_studio, loaded_entry, public_record, source
@@ -272,7 +272,7 @@ def _scene_catalogue(
 def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
     """Scenes this lamp's identity accepts, as the panel lists them."""
     model = entry.runtime_data.resolved
-    axis = model.scenes if Cap.SCENE in model.caps else None
+    axis = model.scenes if Capability.SCENE in model.capabilities else None
     if axis is None:
         return {"enabled": False, "categories": [], "scenes": []}
     return copy.deepcopy(_scene_catalogue(axis.catalogue, axis.scene_formats, axis.uploads, axis.selector_codes))
@@ -290,7 +290,7 @@ def _scene(entry: ConfigEntry, scene_id: int, effect_id: int) -> tuple[str, Scen
         None,
     )
     model = entry.runtime_data.resolved
-    if summary is None or Cap.SCENE not in model.caps or model.scenes is None:
+    if summary is None or Capability.SCENE not in model.capabilities or model.scenes is None:
         raise NotFoundError("scene is not in this lamp's catalogue")
     found = [
         (key, scene)
@@ -687,7 +687,7 @@ async def _music_edit_retained(
     entry = _entry(hass, connection, msg, control=True)
     model = entry.runtime_data.resolved
     if (
-        Cap.MUSIC not in model.caps
+        Capability.MUSIC not in model.capabilities
         or model.music is None
         or not any(mode.slug == msg["mode"] for mode in model.music.modes)
     ):

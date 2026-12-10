@@ -30,7 +30,7 @@ class SceneType(IntEnum):
 
 @dataclass(frozen=True)
 class Scene:
-    label: str  # the name users see, as the catalogue spells it
+    label: str
     code: int
     scene_type: SceneType
     param: bytes

@@ -32,6 +32,10 @@ Migration from master is deferred and no model carries any of it: see [migration
 - **H618A read-back layouts are unqualified**, except four per page on 3/1 with hardware 3.08.01, which was
   observed on a real lamp although the reference reads every H618A three per page. Three per page is unobserved, and
   H618A's scene-mode reply is assumed to match the H617A's zero padding.
+- **H618A format-1 scenes on protocol 3/1 hardware 3.x deviate from the reference's firmware threshold.** The reference
+  checks firmware at least 1.06.00 and hardware at least 1.00.02 across chip families; a real H618A on protocol 3/1
+  with hardware 3.08.01 and firmware 1.00.11 accepted and reported format-1 scenes (codes 2184 and 10005), so protocol
+  3/1 on hardware 3.00.00 or later gets format 1 regardless of firmware number.
 - **H617E music presets follow the reference's own defaults at 30 lights, not master ** piano keys
   9 keys, keys off 1 to 10; hopping on no background colour at brightness 25; fountain from both ends, pieces 2 long,
   3 of them; separation at point 3, gradient off, speed 99, on the standard palette. Day and night already matched.

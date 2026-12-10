@@ -15,7 +15,7 @@ from pytest_homeassistant.common import async_fire_time_changed
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD
-from custom_components.ha_govee_led_ble.models.vocab import Cap
+from custom_components.ha_govee_led_ble.models.vocab import Capability
 from custom_components.ha_govee_led_ble.protocol.encryption_v2 import HANDSHAKE_MAGIC, seal
 from custom_components.ha_govee_led_ble.protocol.transport import REPORT_PREFIX
 from tests.conftest import call, setup_loaded
@@ -25,7 +25,9 @@ from tests.lamps import SYNTHETIC_MODELS
 MODEL = next(
     candidate
     for candidate in SYNTHETIC_MODELS.values()
-    if {Cap.POWER, Cap.BRIGHTNESS} <= candidate.caps and not candidate.parts and candidate.video is None
+    if {Capability.POWER, Capability.BRIGHTNESS} <= candidate.capabilities
+    and not candidate.parts
+    and candidate.video is None
 )
 ENTITY = f"light.govee_{MODEL.sku.lower()}"
 ENCRYPTED_ADV = {0x8843: bytes.fromhex("ec00030100")}

@@ -6,7 +6,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
-from custom_components.ha_govee_led_ble.models.vocab import Cap
+from custom_components.ha_govee_led_ble.models.vocab import Capability
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.status import decode
 from custom_components.ha_govee_led_ble.studio import projection as studio
@@ -101,7 +101,7 @@ async def test_a_lamp_that_cannot_be_put_back_previews_live_only(hass, setup_ent
     await hass.async_block_till_done()
     assert outcome["outcome"] == "live_only"
     assert lamp.mode is not None  # the effect stays on the lamp
-    if entry.runtime_data.resolved.caps & {Cap.RGB, Cap.COLOUR_TEMP}:
+    if entry.runtime_data.resolved.capabilities & {Capability.RGB, Capability.COLOUR_TEMP}:
         return
     await hass.services.async_call("light", "turn_off", {"entity_id": ENTITY}, blocking=True)
     mark = len(lamp.written)

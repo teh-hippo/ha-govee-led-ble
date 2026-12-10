@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.protocol.converters import KelvinTable
+from custom_components.ha_govee_led_ble.protocol.converters import KelvinRange
 from custom_components.ha_govee_led_ble.protocol.frame import parse
 from custom_components.ha_govee_led_ble.protocol.writers import whole_colour
 
@@ -21,8 +21,8 @@ def test_whole_device_colour_preserves_rgb_and_kelvin_fields() -> None:
 
 
 def test_a_kelvin_companion_reads_back_as_its_kelvin_within_the_range() -> None:
-    table = KelvinTable(2700, 6500)
-    kelvin, companion = table(5500)
-    assert table.kelvin_of(companion) == kelvin
-    assert table.kelvin_of(KelvinTable(1000, 10000)(9000)[1]) is None  # off this model's range
-    assert table.kelvin_of((1, 2, 3)) is None
+    kelvin_range = KelvinRange(2700, 6500)
+    kelvin, companion = kelvin_range(5500)
+    assert kelvin_range.kelvin_of(companion) == kelvin
+    assert kelvin_range.kelvin_of(KelvinRange(1000, 10000)(9000)[1]) is None  # off this model's range
+    assert kelvin_range.kelvin_of((1, 2, 3)) is None

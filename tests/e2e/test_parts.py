@@ -12,7 +12,7 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Cap, Case, Rule, When
+from custom_components.ha_govee_led_ble.models.vocab import Capability, Case, Rule, When
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from tests.conftest import call, setup_loaded
@@ -157,7 +157,7 @@ async def test_each_part_keeps_its_hidden_enable_switch(hass, setup_entry, lamp)
 
 @LAMP
 async def test_a_request_a_part_cannot_take_is_refused_before_anything_is_sent(hass, setup_entry, lamp) -> None:
-    undimmed = replace(PARTS.parts[1], caps=frozenset({Cap.RGB}))
+    undimmed = replace(PARTS.parts[1], capabilities=frozenset({Capability.RGB}))
     with patch.dict(MODELS, {PARTS.sku: replace(PARTS, parts=(PARTS.parts[0], undimmed))}):
         await setup_loaded(setup_entry, PARTS)  # the lamp is off
         before = len(lamp.written)

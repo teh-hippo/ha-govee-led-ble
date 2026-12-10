@@ -125,6 +125,10 @@ SEGMENT_PAGE_LIMIT = (
     "master offers four segment pages on 3/1 hardware 3.x, which answers four records per page; the rebuild's query "
     "accepts any page number"
 )
+CHIP_3_SCENE_FORMAT_1 = (
+    "master withheld format-1 scenes below firmware 1.06.00; a real H618A on 3/1 hardware 3.08.01, firmware 1.00.11 "
+    "accepted and reported format-1 scenes, so 3/1 hardware 3.x gets format 1"
+)
 SCENE_FORMAT_AT_HARDWARE_1_00_03 = (
     "master offered scene format 1 from hardware 1.00.02; for this product type the reference needs 1.00.03, and the "
     "rebuild follows it (decided 2026-12-07)"
@@ -198,6 +202,7 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H6199", "pact1.1-fw1.10.04-hw3.05.00", "video.white_balance", "extra", PACT_1_1_NO_WHITE_BALANCE),
     ("H6199", "pact5.1-", "dreamview.", "extra", UNLISTED_DREAMVIEW),
     ("H618A", "pact3-hw3", "query.segments.5", "extra", SEGMENT_PAGE_LIMIT),
+    ("H618A", "pact3-hw3", "scene.flying", "extra", CHIP_3_SCENE_FORMAT_1),
     ("H617A", "fw1.6-hw1.0.2", "scene.flying", "refused", SCENE_FORMAT_AT_HARDWARE_1_00_03),
     ("H617E", "fw1.06.00-hw1.00.02", "scene.green reign", "refused", SCENE_FORMAT_AT_HARDWARE_1_00_03),
     ("H617A", "", "scene.mother's day", "differs", SCENE_AS_CATALOGUED),
@@ -475,11 +480,12 @@ def _mismatches(model: Model, sku: str, label: str) -> dict[str, str]:
         except AssertionError as exc:
             found[name] = f"compiled settings differ: {exc}"
             continue
-        expected = [] if "settings" in record else record.get("wire", record["frames"])
-        expected = REFERENCE_FRAMES.get((sku, name), expected)
         if record["outcome"] == "refused":
             found[name] = "sent; master refused it"
-        elif sent != expected:
+            continue
+        expected = [] if "settings" in record else record.get("wire", record["frames"])
+        expected = REFERENCE_FRAMES.get((sku, name), expected)
+        if sent != expected:
             found[name] = f"sent {sent}; master sent {expected}"
     for name, record in _absent(sku, label).items():
         if _ungraded(name) is not None or name.startswith(VIDEO_TEMPLATES):

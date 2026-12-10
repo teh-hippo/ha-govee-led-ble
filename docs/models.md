@@ -51,9 +51,9 @@ and you extend it with what you learn. It stays outside the repository.
 - **Protocol IDs:** every one the reference lists for the model's product type.
 - **Rules:** one per reachable reference check that changes what the lamp takes (firmware, hardware, protocol ID, Wi-Fi
   versions), never two checks in one rule. It gives only the facets that check decides (a setting, `setting.field` or
-  a set member such as `caps.segment_brightness`); a value that follows from another is not stated. `mirrors` says in
-  plain words which check it copies. Where we follow a real lamp against the reference, the text starts "Deviation:"
-  with the evidence, and `known-problems.md` lists it.
+  a set member such as `capabilities.segment_brightness`); a value that follows from another is not stated. `mirrors`
+  names the check concisely without repeating the `When(...)` thresholds. Where we follow a real lamp against the
+  reference, the text includes "Deviation:" with the evidence, and `known-problems.md` lists it.
 - **Capabilities:** granted only by evidence, listed explicitly. One that some lamps lack is withheld by the rule of
   the check that decides it.
 - **Connect reads:** `StandardStatus.connect`, what a new connection reads once: the reads the reference makes when
@@ -75,7 +75,7 @@ and you extend it with what you learn. It stays outside the repository.
 - **Upload acknowledgement:** `upload_acks` names the uploads (scene, music, each effect kind) the lamp acknowledges
   before its start command; a refused or unanswered one is never started. All of them unless the evidence says the
   lamp does not answer one.
-- **Writers:** an action with more than one wire form names its writer in `Writers` (in `_COMMANDS`); standard
+- **Writers:** an action with more than one wire form names its writer in `Writers` (in `commands`); standard
   unless named, and a rule swaps them by version. Never a language switch. An uploaded effect names its transfer and
   start in its `EffectRoute` instead.
 - **Native families:** a lamp with its own effect bodies names each family in `native_families`: body format,
@@ -93,17 +93,19 @@ and you extend it with what you learn. It stays outside the repository.
 
 ## Layout of `__init__.py`
 
-Every model file has the same sections in the same order, and the same names for the same things. A fact only one section uses sits just before it:
+Write `MODEL = Model(...)` directly: its keyword arguments (`segments=15`, `kelvin=KelvinRange(2000, 9000)`,
+`lights=30`, `effects=STANDARD_EFFECTS`) already name each value, so single-use values are inlined rather than bound to
+module constants.
 
-1. `_PROTOCOL_IDS`, `_SEGMENTS` (sections coloured separately), `_LIGHTS` (lights scenes are fitted to, where the lamp has them; separate
-   even when equal), `_PARTS` (separate lights of one lamp, each its own entity; most lamps have none) and `_KELVIN`.
-2. `_CAPS`
-3. `_COMMANDS`, `_STATUS`
-4. `_MUSIC`, `_VIDEO`, `_SCENES`, `_EFFECTS` (those the model has; `STANDARD_EFFECTS` where it takes every
-   uploaded effect the standard way)
-5. The rule outcomes: the same name with what differs, e.g. `_STATUS_COLOUR_ONLY`, `_TYPE_SELECTORS_EARLY`, `_CAPS_EARLY`.
-6. `MODEL`, whose fields are names from above: `sku`, `protocol_ids`, `caps`, `commands`, `status`, then `music`,
-   `effects`, `scenes`, `video`, `rules` and the rest. Effect Studio's categories follow from `effects`.
+Bind a private `_NAME` above `MODEL` only when the same value is referenced two or more times (for example `_LIGHTS`
+shared across `scenes`, `layered_presets` and `lights`, or `_COMMANDS`, `_STATUS` and rule conditions shared across
+cases), ordered logically before `MODEL`:
+
+1. Protocol IDs and shared rule conditions (`_PROTOCOL_IDS`, `_CHIP_3`).
+2. Geometry, parts and shared capabilities (`_LIGHTS`, `_SEGMENTS`, `_PARTS`, `_CAPABILITIES`).
+3. Shared command, status, music or route values (`_COMMANDS`, `_STATUS`, `_MUSIC_EARLY`, `_PALETTE`).
+4. `MODEL`: `sku`, `protocol_ids`, `capabilities`, `commands`, `status`, then `music`, `scenes`, `effects`, `video`,
+   `rules` and the rest. Effect Studio's categories follow from `effects`.
 
 ## No blobs
 
@@ -125,8 +127,7 @@ catalogue (`scenes.json`) keeps the reference's own encoded scene bodies as data
   each facet differs between cases. Rules may change status reads, but not identity reads, retained palette or pacing.
 - A rule mentions only what matters to it. Its `otherwise` is a real outcome, never a catch-all for unknown lamps.
 - Names say what a thing is ("scene format 1", "segment read-back"), never a version label or a model.
-- Name meaningful literals (`_SEGMENTS = 15`); tables of wire values are data. Comments only for a why the data cannot
-  show.
+- Tables of wire values are data. Comments only for a why the data cannot show.
 
 ## Done
 

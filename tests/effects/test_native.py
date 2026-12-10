@@ -15,7 +15,7 @@ from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.models import catalogue
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Cap, Scenes, resolve
+from custom_components.ha_govee_led_ble.models.vocab import Capability, Scenes, resolve
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import a4_uploads, uploads
 from custom_components.ha_govee_led_ble.protocol.writers import native_bodies
@@ -246,7 +246,7 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
         )
     )
     monkeypatch.setattr(catalogue, "MODELS_DIR", tmp_path)
-    model = replace(NATIVE, scenes=Scenes(NATIVE.folder, frozenset({0})), caps=NATIVE.caps | {Cap.SCENE})
+    model = replace(NATIVE, scenes=Scenes(NATIVE.folder), capabilities=NATIVE.capabilities | {Capability.SCENE})
     assert model.scenes is not None
     for i, transfer in ((1, 0xA3), (2, 0xA4)):
         scene = model.scenes.by_name[f"native {i}"]
