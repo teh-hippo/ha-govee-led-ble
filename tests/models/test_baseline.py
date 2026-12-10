@@ -150,9 +150,12 @@ SECTIONS_WITH_LEVELS = (
     "reads brightness and colour three per page on every identity, and the rebuild follows it (decided 2026-12-07)"
 )
 UNLISTED_PROTOCOL = "master narrows an unlisted protocol ID; the rebuild treats it as the newest listed ID"
-# Records whose bytes follow the reference rather than master: H617E music presets take the reference's own defaults
-# at 30 lights, not master's (decided 2026-12-07). Each preset's upload body, from the reference's default parameters.
+# Records whose bytes follow the reference rather than master: H617E (30 lights) and H617F (45 lights) music presets
+# take the live reference screen's own defaults, not master's (decided 2026-12-07).
 _SELECT_MUSIC = "3301010000000000000000000000000000000033"
+LIVE_SCREEN_COLOUR_MODE_SELECTOR = (
+    "master queried colour mode with selector 0 from an unrouted screen; the live reference screen sends selector 1"
+)
 REFERENCE_FRAMES = {
     ("H617E", "music.hopping"): [
         _SELECT_MUSIC,
@@ -178,6 +181,31 @@ REFERENCE_FRAMES = {
         "a3000102413507ff0000ff7f00ffff0000ff0053",
         "a3ff0000ff00ffff8b00ff010203550000000082",
         "3305133563000000000000000000000000000073",
+    ],
+    ("H617F", "music.hopping"): [
+        _SELECT_MUSIC,
+        "a3000103413307ff0000ff7f00ffff0000ff0054",
+        "a3010000ff00ffff8b00ff010101196201030657",
+        "a3ff12000000000000000000000000000000004e",
+        "3305133363000000000000000000000000000075",
+    ],
+    ("H617F", "music.separation"): [
+        _SELECT_MUSIC,
+        "a3000102413207ff0000ff7f00ffff0000ff0054",
+        "a3ff0000ff00ffff8b00ff0300630000000000b7",
+        "3305133263000000000000000000000000000074",
+    ],
+    ("H617F", "music.fountain"): [
+        _SELECT_MUSIC,
+        "a3000102413507ff0000ff7f00ffff0000ff0053",
+        "a3ff0000ff00ffff8b00ff010205550000000084",
+        "3305133563000000000000000000000000000073",
+    ],
+    ("H617F", "music.shiny"): [
+        _SELECT_MUSIC,
+        "a3000102413107ff0000ff7f00ffff0000ff0057",
+        "a3ff0000ff00ffff8b00ff05640a0000000000bc",
+        "3305133163000000000000000000000000000077",
     ],
 }
 PRODUCT_TYPE_SETTINGS = (
@@ -213,6 +241,7 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H618A", "pact3-hw3", "scene.flying", "extra", CHIP_3_SCENE_FORMAT_1),
     ("H617A", "fw1.6-hw1.0.2", "scene.flying", "refused", SCENE_FORMAT_AT_HARDWARE_1_00_03),
     ("H617E", "fw1.06.00-hw1.00.02", "scene.green reign", "refused", SCENE_FORMAT_AT_HARDWARE_1_00_03),
+    ("H617F", "", "query.colour_mode", "differs", LIVE_SCREEN_COLOUR_MODE_SELECTOR),
     ("H619A", "fw1.05.99-hw1.00.02", "scene.awaken c", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
     ("H619A", "fw1.05.99-hw1.00.02", "scene.green reign", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
     ("H619A", "fw1.06.00-hw1.00.01", "scene.awaken c", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
@@ -594,6 +623,7 @@ NOT_READY_PINNED = {
     ("H60A6", "unidentified"): "setup requires firmware and hardware; this recorded identity supplies neither",
     ("H617A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
     ("H617E", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
+    ("H617F", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
     ("H618A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",
     ("H6199", "no-pact"): "setup waits for its firmware and hardware, neither of them reported",
     ("H619A", "unidentified"): "its rules read firmware and hardware, which an unidentified lamp has not reported",

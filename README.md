@@ -16,6 +16,7 @@ Connect over Bluetooth or ESPHome Bluetooth proxies, and create custom effects w
 | **H60A6** | ✅ Supported |
 | **H617A** | ✅ Supported |
 | **H617E** | ✅ Supported |
+| **H617F** | ✅ Supported |
 | **H618A** | ✅ Supported |
 | **H6199** | ✅ Supported |
 | **H619A** | ✅ Supported |
