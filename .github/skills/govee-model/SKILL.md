@@ -20,8 +20,10 @@ rules), `models/vocab.py` and the closest existing model. Moving a model over fr
 
 ## Steps
 
-1. **Identify:** SKU, product type, protocol IDs, what the lamp reaches and every reachable version check that
-   changes what the lamp takes ([reference code that counts](../../../docs/models.md#reference-code-that-counts)).
+1. **Identify:** SKU, product type, protocol IDs, what the lamp reaches starting from the reference's device-list
+   registration (which screen and controller this product type actually opens, before reading family helpers: `master`
+   and older notes often cite unrouted screens) and every reachable version check that changes what the lamp takes
+   ([reference code that counts](../../../docs/models.md#reference-code-that-counts)).
 2. **Brief:** every command, query, reply and capability the reference has for it. List each reference check as
    what it looks at and what it decides; the rules match that list one to one, never grouped because the current
    release grouped them. Say its connect reads (what the reference reads when adding the lamp and opening its page;
@@ -34,11 +36,15 @@ rules), `models/vocab.py` and the closest existing model. Moving a model over fr
    - `add`: write the model's files as [models](../../../docs/models.md) says, `experimental=True` for a new model.
    - `repair`: fix the root cause where it lives (model data before shared code), with a test that fails without it.
    - `affirm`: change nothing; report.
+   - Treat `tests/models/check.py` failures as evidence alarms, never invariants to weaken: re-trace reachability from
+     the device-list entry (or verify on a real lamp) before proposing any change to `check.py` or `Model`.
 5. **Findings:** each difference as `match`, `defect`, `missing support`, `evidence conflict`, `deviation` (we follow
    a lamp against the reference: a labelled rule and a known problem), `non-goal` or `unchecked`.
 
 ## Done
 
+- An independent `code-review` pass checks every rule's reachability from the device-list entry, any shared change,
+  [models](../../../docs/models.md) layout rules, and every baseline or known-problems entry.
 - The checks [CONTRIBUTING](../../../CONTRIBUTING.md#development) lists pass.
 - Commit as conventional commits (`feat: add the <SKU> model`), with lines added and removed per commit, and no push.
 - The report starts `Result: PASS`, `FAIL`, `MIXED` or `BLOCKED`, then one sentence on what users notice, then the

@@ -132,4 +132,6 @@ catalogue (`scenes.json`) keeps the reference's own encoded scene bodies as data
 ## Done
 
 The checks in [CONTRIBUTING](../CONTRIBUTING.md#development) pass, and `tests/models` (the checker and its byte records)
-passes for the model.
+passes for the model. A `tests/models/check.py` failure is an evidence alarm (usually an unrouted screen or `master`
+holdover); never relax `check.py` or `Model` invariants unless a real lamp or a reachable reference call chain proves a
+lamp breaks them.

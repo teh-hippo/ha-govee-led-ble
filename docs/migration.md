@@ -19,7 +19,8 @@ Delete this file when the migration is done.
 5. **Grade against the byte baseline.** Registering the model makes `tests/models/test_baseline.py` replay every
    identity master recorded for it. Trace each difference through master and the new code: a new-code mistake is
    fixed; a deliberate fix of an old bug (the reference disagrees with master) goes in `KNOWN_FAILURES` or
-   `UNGRADED` with a reason in plain words. Never add an entry to make a test pass without that trace.
+   `UNGRADED` with a reason in plain words, never in `docs/rebuild/known-problems.md` (which tracks only `rebuild`'s
+   own gaps and hardware deviations). Never add an entry to make a test pass without that trace.
 6. **Support status:** a model moving over keeps its support status.
 7. **Commit and report:** conventional commits (`feat: add the <SKU> model`), lines added and removed per commit, no
    push. The report lists each shared change, each baseline entry with its reason, and what is left `unchecked`.
