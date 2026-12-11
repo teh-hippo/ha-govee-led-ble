@@ -14,7 +14,6 @@ frontend/node_modules/
 /custom_components/ha_govee_led_ble/protocol/generated/
 /tests/lamps/generated/
 /custom_components/ha_govee_led_ble/frontend/effect-studio-bootstrap.js
-/custom_components/ha_govee_led_ble/frontend/effect-studio-*-*.js
 .playwright-cli/
 .opencode/
 

@@ -25,10 +25,6 @@ if ! diff -u <(printf '%s\n' "effect-studio-bootstrap.js") <(printf '%s\n' "${ge
   exit 1
 fi
 
-for filename in "$output"/effect-studio-*-*.js "$output/manifest.json"; do
-  [[ -f "$filename" ]] && rm -f "$filename"
-done
-
 temporary="$output/.effect-studio-bootstrap.js.new-${BASHPID}"
 install -m 0644 "$stage/effect-studio-bootstrap.js" "$temporary"
 mv -f "$temporary" "$output/effect-studio-bootstrap.js"
