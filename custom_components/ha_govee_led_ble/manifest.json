@@ -340,6 +340,30 @@
         },
         {
             "local_name": "H6020_*"
+        },
+        {
+            "local_name": "ihoment_H6076*"
+        },
+        {
+            "local_name": "Govee_H6076*"
+        },
+        {
+            "local_name": "Minger_H6076*"
+        },
+        {
+            "local_name": "GBK_H6076*"
+        },
+        {
+            "local_name": "GVH_H6076*"
+        },
+        {
+            "local_name": "GVH6076*"
+        },
+        {
+            "local_name": "GV6076*"
+        },
+        {
+            "local_name": "H6076_*"
         }
     ],
     "codeowners": [

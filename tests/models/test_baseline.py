@@ -312,6 +312,14 @@ H6020_VERSION_READS = (
     "master omitted firmware and hardware queries from H6020's read domains; the reference reads both on setup and "
     "the rebuild reads them on every connection"
 )
+PAINT_TEMPLATE_BLACK_BACKGROUND = (
+    "master's H6076 paint template hardcoded a white background; the rebuild's generic paint template omits background "
+    "and compiles to black while PHYSICAL_IC_PAINT supplies white in Studio"
+)
+H6076_KELVIN_WITHOUT_PROTOCOL_ID = (
+    "master gave 2700..6500 K unless protocol ID was 1/1; the reference gives 2200..6500 K whenever protocol type is "
+    "not 2, including when no protocol ID is advertised"
+)
 KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H600A", "unidentified", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     ("H601C", "unidentified", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
@@ -319,6 +327,9 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H6020", "unidentified", "color_temp.min", "differs", H6020_LIVE_KELVIN_RANGE),
     ("H6020", "unidentified", "query.firmware", "extra", H6020_VERSION_READS),
     ("H6020", "unidentified", "query.hardware", "extra", H6020_VERSION_READS),
+    ("H6076", "", "query.colour_mode", "differs", LIVE_SCREEN_COLOUR_MODE_SELECTOR),
+    ("H6076", "", "effect.single-layer.template:paint", "differs", PAINT_TEMPLATE_BLACK_BACKGROUND),
+    ("H6076", "fw1.02.00", "color_temp.below_min", "differs", H6076_KELVIN_WITHOUT_PROTOCOL_ID),
     ("H60A1", "", "query.bulk_status", "refused", H60A1_STANDARD_MODE_QUERY),
     ("H60A1", "", "query.colour_mode", "differs", H60A1_STANDARD_MODE_QUERY),
     ("H60A6", "pact2.1-fw", "boolean.", "extra", UNLISTED_PROTOCOL),
@@ -602,6 +613,10 @@ def _records_versions(sku: str) -> bool:
     )
 
 
+def _records_version(sku: str, field: str) -> bool:
+    return any(entry["context"][field] is not None for entry in BASELINE[sku]["revisions"].values())
+
+
 @cache
 def _resolved(sku: str, label: str) -> Model | None:
     """The model with the identity's rules applied; None where a rule needs a value the identity lacks, or an input
@@ -609,10 +624,17 @@ def _resolved(sku: str, label: str) -> Model | None:
     if _missing_inputs(sku, label):
         return None
     inputs = _inputs(sku, label)
-    if not _missing_required(sku, label):
+    missing = _missing_required(sku, label)
+    if not missing:
         return resolve(MODELS[sku], **inputs)
     if not MODELS[sku].rules and not _records_versions(sku):
         return resolve(MODELS[sku], **inputs | {"firmware": READY_VERSION, "hardware": READY_VERSION})
+    used = frozenset().union(*(rule.uses() for rule in MODELS[sku].rules))
+    unneeded = {
+        value.value: READY_VERSION for value in missing if value not in used and not _records_version(sku, value.value)
+    }
+    if len(unneeded) == len(missing):
+        return resolve(MODELS[sku], **inputs | unneeded)
     if not BASELINE[sku]["identity_independent"]:
         return None
     protocol_ids = MODELS[sku].protocol_ids
@@ -828,6 +850,9 @@ def _video_template(model: Model, name: str, record: dict[str, Any]) -> list[str
 
 # Identities the rules cannot resolve on purpose: master decides them without a value the rebuild waits for.
 NOT_READY_PINNED = {
+    ("H6076", "pact1.1"): "its music rule reads firmware, which this recorded identity does not supply",
+    ("H6076", "pact2.1"): "its music rule reads firmware, which this recorded identity does not supply",
+    ("H6076", "unidentified"): "its music rule reads firmware, which an unidentified lamp has not reported",
     ("H60A1", "pact1.1"): "setup requires firmware and hardware; this recorded identity supplies neither",
     ("H60A1", "pact1.2"): "setup requires firmware and hardware; this recorded identity supplies neither",
     ("H60A1", "pact2.1"): "setup requires firmware and hardware; this recorded identity supplies neither",

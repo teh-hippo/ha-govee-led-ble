@@ -517,3 +517,15 @@ def test_copied_standard_music_mode_is_flagged() -> None:
     copied = (MusicMode("energetic", 0x05, colour_modes=(), default_colour_mode=None), *H617A.music.modes[1:])
     model = replace(H617A, music=replace(H617A.music, modes=copied))
     assert any("STANDARD_MUSIC_MODES" in error for error in check(model))
+
+
+def test_h6076_separation_points_and_h6020_opaque_music_reply() -> None:
+    h6076 = resolve(registry.MODELS["H6076"], "1.02.00", "1.00.00", (1, 1))
+    template = music_template(h6076, "separation")
+    assert frames(h6076, compile_content(h6076, {**template, "parameters": {"point": 3, "gradient": False}}).intent)
+    with pytest.raises(ValueError, match="point"):
+        compile_content(h6076, {**template, "parameters": {"point": 4, "gradient": False}})
+    h6020 = registry.MODELS["H6020"]
+    body = bytes([0xAA, 0x05, 0x13, 0x41, 99]) + bytes(14)
+    reply = status.decode(h6020, body + bytes((xor_checksum(body),)))
+    assert reply == status.Reply(("colour_mode", 0), {"mode": ("music", 0x41)})
