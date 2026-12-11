@@ -45,6 +45,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Clock,
     ConnectRead,
     Control,
+    DreamView,
     EffectKind,
     EffectRoute,
     KelvinRange,
@@ -56,6 +57,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     NativePreset,
     Part,
     PolledRead,
+    ProtocolId,
     Queries,
     Read,
     Rule,
@@ -70,6 +72,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     VideoMode,
     VideoSettings,
     When,
+    WhiteBalanceGains,
     Writers,
     rgbic_layered_presets,
 )
@@ -199,7 +202,7 @@ _MUSIC = Music(
 
 HRGBIC = Model(
     sku="HRGBIC",
-    protocol_ids=frozenset({(10, 1)}),
+    protocol_ids=frozenset({ProtocolId(10, 1)}),
     capabilities=_CAPABILITIES,
     commands=_COMMANDS,
     status=_STATUS,
@@ -210,7 +213,6 @@ HRGBIC = Model(
     palette=STANDARD_PALETTE,
     layered_presets=rgbic_layered_presets(15),
     lights=15,
-    confirmation_issue=443,
     rules=(
         Rule(
             "scene format 1",
@@ -222,7 +224,7 @@ HRGBIC = Model(
 
 HEARLY = Model(
     sku="HEARLY",
-    protocol_ids=frozenset({(10, 1)}),
+    protocol_ids=frozenset({ProtocolId(10, 1)}),
     capabilities=_CAPABILITIES,
     commands=_COMMANDS,
     status=_STATUS,
@@ -244,7 +246,7 @@ HEARLY = Model(
 
 HPAGES = Model(
     sku="HPAGES",
-    protocol_ids=frozenset({(2, 1), (3, 1)}),
+    protocol_ids=frozenset({ProtocolId(2, 1), ProtocolId(3, 1)}),
     capabilities=_CAPABILITIES,
     commands=_COMMANDS,
     status=StandardStatus(retained_palette=True, queries=Queries(colour_mode=COLOUR_MODE_1)),
@@ -260,7 +262,7 @@ HPAGES = Model(
             "segment read-back",
             cases=(
                 Case(
-                    (When(hardware_at_least="3.00.00", protocol_ids=frozenset({(3, 1)})),),
+                    (When(hardware_at_least="3.00.00", protocol_ids=frozenset({ProtocolId(3, 1)})),),
                     {"status.segment_group_size": 4},
                 ),
             ),
@@ -274,10 +276,10 @@ HPAGES = Model(
     ),
 )
 
-_VIDEO_PROTOCOLS = frozenset({(1, 1), (2, 1), (3, 1), (4, 1)})
-_VIDEO_EARLY = frozenset({(1, 1)})
-_VIDEO_STANDARD = frozenset({(2, 1), (3, 1), (4, 1)})
-_VIDEO_NEWER = frozenset({(3, 1), (4, 1)})
+_VIDEO_PROTOCOLS = frozenset({ProtocolId(1, 1), ProtocolId(2, 1), ProtocolId(3, 1), ProtocolId(4, 1)})
+_VIDEO_EARLY = frozenset({ProtocolId(1, 1)})
+_VIDEO_STANDARD = frozenset({ProtocolId(2, 1), ProtocolId(3, 1), ProtocolId(4, 1)})
+_VIDEO_NEWER = frozenset({ProtocolId(3, 1), ProtocolId(4, 1)})
 _VIDEO_CAPABILITIES = _CAPABILITIES | {Capability.VIDEO}
 _VIDEO_STATUS = StandardStatus(
     segment_group_size=4,
@@ -323,37 +325,35 @@ HVIDEO = Model(
     scenes=Scenes(_VIDEO_FOLDER),
     palette=STANDARD_PALETTE,
     effects={EffectKind.PALETTE: _VIDEO_PALETTE},
-    upload_acks=frozenset(),
     video=Video(
         modes=(VideoMode("movie", 0), VideoMode("game", 1)),
         authoring_defaults=VideoSettings(whole_screen=True),
         white_balance=(
-            (7, 10),
-            (8, 8),
-            (9, 5),
-            (10, 8),
-            (10, 6),
-            (11, 6),
-            (12, 7),
-            (12, 6),
-            (13, 5),
-            (13, 3),
-            (14, 5),
-            (14, 3),
-            (15, 4),
-            (15, 3),
-            (16, 5),
-            (16, 4),
-            (16, 3),
-            (18, 6),
-            (18, 4),
-            (21, 5),
+            WhiteBalanceGains(7, 10),
+            WhiteBalanceGains(8, 8),
+            WhiteBalanceGains(9, 5),
+            WhiteBalanceGains(10, 8),
+            WhiteBalanceGains(10, 6),
+            WhiteBalanceGains(11, 6),
+            WhiteBalanceGains(12, 7),
+            WhiteBalanceGains(12, 6),
+            WhiteBalanceGains(13, 5),
+            WhiteBalanceGains(13, 3),
+            WhiteBalanceGains(14, 5),
+            WhiteBalanceGains(14, 3),
+            WhiteBalanceGains(15, 4),
+            WhiteBalanceGains(15, 3),
+            WhiteBalanceGains(16, 5),
+            WhiteBalanceGains(16, 4),
+            WhiteBalanceGains(16, 3),
+            WhiteBalanceGains(18, 6),
+            WhiteBalanceGains(18, 4),
+            WhiteBalanceGains(21, 5),
         ),
-        white_balance_default=17,
-        edges=("left", "top", "right", "bottom"),
+        brightness_zones=("left", "top", "right", "bottom"),
         blank_screen=BlankScreenPolicy(2, 10, 120),
     ),
-    dreamview_members=5,
+    dreamview=DreamView(max_members=5),
     rules=(
         Rule(
             "command language",
@@ -402,19 +402,19 @@ HVIDEO = Model(
                             "1.06.01",
                             "1.00.00",
                             hardware_below="2.00.00",
-                            protocol_ids=_VIDEO_EARLY | frozenset({(2, 1)}),
+                            protocol_ids=_VIDEO_EARLY | frozenset({ProtocolId(2, 1)}),
                         ),
                         When(
                             "1.07.02",
                             "3.00.00",
                             hardware_below="3.04.00",
-                            protocol_ids=_VIDEO_EARLY | frozenset({(2, 1)}),
+                            protocol_ids=_VIDEO_EARLY | frozenset({ProtocolId(2, 1)}),
                         ),
                         When(
                             "1.07.02",
                             "3.05.00",
                             hardware_below="4.00.00",
-                            protocol_ids=_VIDEO_EARLY | frozenset({(2, 1)}),
+                            protocol_ids=_VIDEO_EARLY | frozenset({ProtocolId(2, 1)}),
                         ),
                         When(protocol_ids=_VIDEO_NEWER),
                     ),
@@ -422,7 +422,7 @@ HVIDEO = Model(
                         "scenes.scene_formats": frozenset({0, 1}),
                         "scenes.selector_codes": frozenset(),
                         "scenes.uploads": True,
-                        "video_sound_effects": True,
+                        "video.sound_effects": True,
                         "effects.layered": LAYERED_ROUTE,
                     },
                 ),
@@ -431,7 +431,7 @@ HVIDEO = Model(
                 "scenes.scene_formats": frozenset({0}),
                 "scenes.selector_codes": frozenset({0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22}),
                 "scenes.uploads": False,
-                "video_sound_effects": False,
+                "video.sound_effects": False,
                 "effects.layered": None,
             },
         ),
@@ -447,10 +447,10 @@ HVIDEO = Model(
                             wifi_hardware_one_of=frozenset({"1.03.00"}),
                         ),
                     ),
-                    {"video_registers.relative_brightness": True, "video_registers.blank_screen": True},
+                    {"video.registers.relative_brightness": True, "video.registers.blank_screen": True},
                 ),
             ),
-            otherwise={"video_registers.relative_brightness": False, "video_registers.blank_screen": False},
+            otherwise={"video.registers.relative_brightness": False, "video.registers.blank_screen": False},
         ),
         Rule(
             "white balance follows the complete test identity",
@@ -464,10 +464,10 @@ HVIDEO = Model(
                             wifi_hardware_at_least="1.03.00",
                         ),
                     ),
-                    {"video_registers.white_balance": True},
+                    {"video.registers.white_balance": True},
                 ),
             ),
-            otherwise={"video_registers.white_balance": False},
+            otherwise={"video.registers.white_balance": False},
         ),
         Rule(
             "camera controls need a known command language",
@@ -476,13 +476,13 @@ HVIDEO = Model(
         ),
         Rule(
             "DreamView needs a known command language",
-            cases=(Case((When(protocol_ids=_VIDEO_PROTOCOLS),), {"dreamview": True}),),
-            otherwise={"dreamview": False},
+            cases=(Case((When(protocol_ids=_VIDEO_PROTOCOLS),), {"dreamview.enabled": True}),),
+            otherwise={"dreamview.enabled": False},
         ),
         Rule(
             "the group shares brightness on the qualified test identity",
-            cases=(Case((When("1.09.00", "3.02.01"),), {"dreamview_same_brightness": True}),),
-            otherwise={"dreamview_same_brightness": False},
+            cases=(Case((When("1.09.00", "3.02.01"),), {"dreamview.same_brightness": True}),),
+            otherwise={"dreamview.same_brightness": False},
         ),
     ),
     default_effect_families=frozenset({"video"}),
@@ -576,7 +576,7 @@ _NATIVE_NO_COLOUR: dict[str, Any] = {
 _NATIVE_OWNER = When(firmware_one_of=frozenset({"1.00.41"}), hardware_one_of=frozenset({"1.04.03"}))
 NATIVE = Model(
     sku="HNATIVE",
-    protocol_ids=frozenset({(1, 1), (1, 2), (1, 3)}),
+    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)}),
     capabilities=_NATIVE_BASE["capabilities"],
     commands=_NATIVE_COMMANDS,
     status=_NATIVE_STATUS,
@@ -623,9 +623,9 @@ NATIVE = Model(
         Rule(
             "colour capabilities follow the test identity",
             cases=(
-                Case((When(protocol_ids=frozenset({(1, 3)})),), _NATIVE_SECTIONS),
-                Case((When(protocol_ids=frozenset({(1, 2)})),), _NATIVE_SECTIONS_RGB),
-                Case((When(protocol_ids=frozenset({(1, 1)})),), _NATIVE_WHOLE),
+                Case((When(protocol_ids=frozenset({ProtocolId(1, 3)})),), _NATIVE_SECTIONS),
+                Case((When(protocol_ids=frozenset({ProtocolId(1, 2)})),), _NATIVE_SECTIONS_RGB),
+                Case((When(protocol_ids=frozenset({ProtocolId(1, 1)})),), _NATIVE_WHOLE),
                 Case((_NATIVE_OWNER,), _NATIVE_SECTIONS),
             ),
             otherwise=_NATIVE_NO_COLOUR,
@@ -634,7 +634,7 @@ NATIVE = Model(
             "section brightness belongs to 1/2 and 1/3",
             cases=(
                 Case(
-                    (When(protocol_ids=frozenset({(1, 2), (1, 3)})),),
+                    (When(protocol_ids=frozenset({ProtocolId(1, 2), ProtocolId(1, 3)})),),
                     {"capabilities.segment_brightness": True},
                 ),
             ),
@@ -644,10 +644,13 @@ NATIVE = Model(
             "section reads follow the test identity",
             cases=(
                 Case(
-                    (When(protocol_ids=frozenset({(1, 2), (1, 3)})),),
+                    (When(protocol_ids=frozenset({ProtocolId(1, 2), ProtocolId(1, 3)})),),
                     {"status": replace(_NATIVE_STATUS, bulk=_NATIVE_STATUS.bulk | {Read.SEGMENTS})},
                 ),
-                Case((When(protocol_ids=frozenset({(1, 1), (1, 2), (1, 3)})),), {"status": _NATIVE_STATUS}),
+                Case(
+                    (When(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)})),),
+                    {"status": _NATIVE_STATUS},
+                ),
                 Case(
                     (_NATIVE_OWNER,),
                     {

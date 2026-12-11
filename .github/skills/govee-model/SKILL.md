@@ -26,9 +26,8 @@ rules), `models/vocab.py` and the closest existing model. Moving a model over fr
    ([reference code that counts](../../../docs/models.md#reference-code-that-counts)).
 2. **Brief:** every command, query, reply and capability the reference has for it. List each reference check as
    what it looks at and what it decides; the rules match that list one to one, never grouped because the current
-   release grouped them. Say its connect reads (only identity and state reads our rules or state use, in our standard
-   order; exposed registers come from `Model.setting_reads`, and never query Wi-Fi MAC, serial numbers or Wi-Fi
-   versions no rule checks), and which are optional; what it keeps up to date afterwards; which parts it has; how
+   release grouped them. List required and optional connect reads in the
+   [standard order](../../../docs/models.md#evidence-for-each-part); what it keeps up to date afterwards; which parts it has; how
    each uploaded effect travels and starts; whose scene names users know it by; and a **Settings & Diagnostics table**
    comparing three columns (the reference's reachable screen and device settings, `master`, and `vocab.Control`) with
    exact write opcodes, read domains/selectors and allowed values.
@@ -43,11 +42,9 @@ rules), `models/vocab.py` and the closest existing model. Moving a model over fr
    - Scope gate: adding or repairing a model normally touches `models/<sku>/`, `manifest.json`, `README.md`,
      `services.yaml`, `strings.json` and `translations/en.json`, `protocol/blocks/`, `protocol/writers/`,
      `protocol/converters.py`, `models/` presets, `docs/rebuild/known-problems.md`, and `tests/fake_lamp.py` (plus
-     `tests/models/test_baseline.py` during migration). Stop and ask (returning `Result: BLOCKED` with the reference
-     evidence) before adding new `Model` fields, `Control` or `Register` entries in `models/vocab.py`, or mechanics in
-     `runtime/`, `effects/`, `studio/`, `frontend/`, `protocol/frame.py`, `protocol/transport.py`, platform files
-     (`select.py`, `switch.py`, `sensor.py`, `number.py`, `button.py`, `__init__.py`), or `UNGRADED` edits in
-     `tests/models/test_baseline.py`. Existing `Control` entries in `models/vocab.py` whose options, entity kind and
+     `tests/models/test_baseline.py` during migration). For a [change that needs approval](../../../docs/models.md#a-models-files),
+     stop and ask, returning `Result: BLOCKED` with the reference evidence.
+     Existing `Control` entries in `models/vocab.py` whose options, entity kind and
      wire semantics match the reference are pre-approved (follow the reference over `master`, recording any `master`
      baseline difference in `KNOWN_FAILURES`); stop and return `Result: BLOCKED` only when a setting is not in
      `vocab.Control` or differs in options, entity kind or wire semantics.

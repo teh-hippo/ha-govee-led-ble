@@ -11,7 +11,6 @@ Leave the SKU as `none (shared integration)` only for model-independent bugs (fo
 Check the [Device support table](https://github.com/teh-hippo/ha-govee-led-ble#device-support) first.
 If your SKU is not listed, open a **Model support request** instead.
 If your SKU is listed as **Experimental**, post candidate test results and failures on its linked support request thread, and link any separate bug report from that thread.
-Keep Bluetooth addresses, serial numbers and account details private.
 
 ## Environment and device
 
@@ -22,7 +21,7 @@ Enter `unknown` for unavailable values and identify each version number's source
 - Home Assistant version:
 - Firmware version:
 - Hardware version:
-- Version source (Govee app, integration diagnostics or unknown):
+- Version source (vendor app, integration diagnostics or unknown):
 - Bluetooth connection (local adapter or ESPHome proxy):
 
 ## Problem
@@ -36,5 +35,5 @@ Enter `unknown` for unavailable values and identify each version number's source
 ## Diagnostics and logs
 
 In Home Assistant, download diagnostics from the integration entry under **Settings > Devices & services**.
-After a failure, download them promptly and attach sanitised diagnostics or debug logs here.
-Review diagnostics, screenshots and logs before attaching, removing unique identifiers.
+After a failure, download diagnostics promptly.
+Keep Bluetooth addresses, serial numbers, account details and other unique identifiers out of the report and all attachments.

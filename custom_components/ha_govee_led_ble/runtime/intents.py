@@ -666,8 +666,8 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
         case EdgeBrightness(levels):
             assert m.video is not None
             _require(m, VideoSetting.RELATIVE_BRIGHTNESS)
-            if len(levels) != len(m.video.edges):
-                raise ValueError(f"relative brightness needs a level for each of {', '.join(m.video.edges)}")
+            if len(levels) != len(m.video.brightness_zones):
+                raise ValueError(f"relative brightness needs a level for each of {', '.join(m.video.brightness_zones)}")
             return [video_settings.relative_brightness(levels)]
         case BlankScreen(enabled, policy):
             _require(m, VideoSetting.BLANK_SCREEN)
@@ -812,7 +812,7 @@ def _scene(m: Model, key: str, speed_option: int | None = None, body: bytes | No
 
 
 def _dreamview(m: Model, intent: Intent) -> bytes:
-    if not m.dreamview:
+    if m.dreamview is None or not m.dreamview.enabled:
         raise ValueError(f"{m.sku} with this identity has no DreamView")
     match intent:
         case DreamviewSwitch(enabled):
@@ -826,17 +826,17 @@ def _dreamview(m: Model, intent: Intent) -> bytes:
             _percent(softness, "softness")
             return dreamview.sound(enabled, softness)
         case DreamviewSameBrightness(enabled):
-            if not m.dreamview_same_brightness:
+            if not m.dreamview.same_brightness:
                 raise ValueError(f"{m.sku} with this identity has no single DreamView brightness")
             return dreamview.same_brightness(enabled)
         case DreamviewMemberBrightness(position, level):
             _percent(level, "brightness")
-            if not 0 <= position <= m.dreamview_members:
-                raise ValueError(f"position must be 0 for the lamp or 1 to {m.dreamview_members} for a member")
+            if not 0 <= position <= m.dreamview.max_members:
+                raise ValueError(f"position must be 0 for the lamp or 1 to {m.dreamview.max_members} for a member")
             return dreamview.member_brightness(position, level)
         case DreamviewMemberConnection(member, connected):
-            if not 0 <= member < m.dreamview_members:
-                raise ValueError(f"member must be from 0 to {m.dreamview_members - 1}")
+            if not 0 <= member < m.dreamview.max_members:
+                raise ValueError(f"member must be from 0 to {m.dreamview.max_members - 1}")
             return dreamview.member_connection(member, connected)
     raise ValueError(f"not a DreamView intent: {intent}")
 

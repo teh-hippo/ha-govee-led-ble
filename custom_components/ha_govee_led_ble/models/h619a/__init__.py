@@ -10,6 +10,7 @@ from ..vocab import (
     Control,
     KelvinRange,
     Model,
+    ProtocolId,
     Queries,
     Rule,
     SceneGeometry,
@@ -25,7 +26,7 @@ _LIGHTS = 20
 
 MODEL = Model(
     sku="H619A",
-    protocol_ids=frozenset({(2, 1)}),
+    protocol_ids=frozenset({ProtocolId(2, 1)}),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -56,5 +57,4 @@ MODEL = Model(
             otherwise={"scenes.scene_formats": frozenset({0})},
         ),
     ),
-    confirmation_issue=567,
 )

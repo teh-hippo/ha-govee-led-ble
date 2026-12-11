@@ -7,7 +7,7 @@ labels: []
 Request one exact SKU per issue (for example `H6XXX`).
 Open a separate issue for each model, even if several models are from the same family or share behaviour.
 Check the [Device support table](https://github.com/teh-hippo/ha-govee-led-ble#device-support) first: if your SKU is already listed as **Supported**, open a **Bug report** instead; if it is listed as **Experimental**, post test results on its linked support request thread.
-Include the exact SKU in the title and details, and keep Bluetooth addresses, serial numbers and account details private.
+Include the exact SKU in the title and details.
 
 ## Device details
 
@@ -36,7 +36,7 @@ Enter `unknown` for unavailable values and identify each version number's source
 
 In Home Assistant, download diagnostics from the integration entry under **Settings > Devices & services**.
 After a failure, download them promptly.
-Review diagnostics, screenshots and logs before attaching, removing unique identifiers.
+Keep Bluetooth addresses, serial numbers, account details and other unique identifiers out of the report and all attachments.
 
 ## Testing and follow-up
 

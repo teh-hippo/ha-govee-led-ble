@@ -21,6 +21,7 @@ from ..vocab import (
     NativePreset,
     Part,
     PolledRead,
+    ProtocolId,
     Read,
     Rule,
     Scenes,
@@ -33,8 +34,8 @@ from ..vocab import (
     replace,
 )
 
-_PROTOCOL_IDS = frozenset({(1, 1), (1, 2), (1, 3)})
-_SECTIONED = frozenset({(1, 2), (1, 3)})
+_PROTOCOL_IDS = frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)})
+_SECTIONED = frozenset({ProtocolId(1, 2), ProtocolId(1, 3)})
 _OWNER_QUALIFIED = When(firmware_one_of=frozenset({"1.00.41"}), hardware_one_of=frozenset({"1.04.03"}))
 
 _SEGMENTS = 13
@@ -204,9 +205,9 @@ MODEL = Model(
             "colour and part modes by protocol ID. Deviation: without a protocol ID only firmware 1.00.41 on hardware "
             "1.04.03 gets sections; others keep panel and ring switches without colour",
             cases=(
-                Case((When(protocol_ids=frozenset({(1, 3)})),), _SECTIONS),
+                Case((When(protocol_ids=frozenset({ProtocolId(1, 3)})),), _SECTIONS),
                 Case(
-                    (When(protocol_ids=frozenset({(1, 2)})),),
+                    (When(protocol_ids=frozenset({ProtocolId(1, 2)})),),
                     {
                         **_SECTIONS,
                         "capabilities.segment_colour_temp": False,
@@ -215,7 +216,7 @@ MODEL = Model(
                         ),
                     },
                 ),
-                Case((When(protocol_ids=frozenset({(1, 1)})),), _WHOLE),
+                Case((When(protocol_ids=frozenset({ProtocolId(1, 1)})),), _WHOLE),
                 Case((_OWNER_QUALIFIED,), _SECTIONS),
             ),
             otherwise={

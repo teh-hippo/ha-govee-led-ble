@@ -7,18 +7,19 @@ import pytest
 from custom_components.ha_govee_led_ble.models.vocab import (
     Case,
     ConnectRead,
-    Installed,
     Model,
+    ProtocolId,
     Read,
     Rule,
     Scenes,
+    SegmentLayout,
     When,
 )
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
 from tests.lamps import HRGBIC as MODEL
 from tests.lamps import HVIDEO as VIDEO_MODEL
 
-LISTED, UNLISTED = (10, 1), (11, 1)
+LISTED, UNLISTED = ProtocolId(10, 1), ProtocolId(11, 1)
 ON_LISTED, OTHERWISE = (Scenes(MODEL.folder, frozenset({n})) for n in (1, 0))
 BY_PROTOCOL = replace(
     MODEL,
@@ -137,15 +138,17 @@ def test_a_version_the_lamp_has_not_reported_holds_no_condition() -> None:
     identity.update({"firmware": "1.10.04", "hardware": "3.02.01"})
     identity.advertisement(STANDARD_LANGUAGE)
 
-    assert identity.current.video_registers == frozenset()  # they need the Wi-Fi versions
+    assert identity.current.video is not None
+    assert identity.current.video.registers == frozenset()  # they need the Wi-Fi versions
     identity.update(WIFI)
-    assert identity.current.video_registers  # offered once the lamp reports them
+    assert identity.current.video is not None
+    assert identity.current.video.registers  # offered once the lamp reports them
 
 
 def test_a_model_counting_installed_lights_waits_for_the_count() -> None:
     counted = replace(
         MODEL,
-        installed=Installed(per_segment=2, most_segments=10),
+        segment_layout=SegmentLayout(lights_per_segment=2, max_segments=10),
         status=replace(MODEL.status, connect=(*MODEL.status.connect, ConnectRead(Read.PHYSICAL_IC_COUNT))),
     )
     identity = _identified(counted)

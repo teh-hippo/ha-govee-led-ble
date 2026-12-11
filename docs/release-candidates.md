@@ -6,18 +6,21 @@ This guide covers installation and hardware qualification, not publication.
 ## Installing and qualifying a candidate
 
 1. Confirm the target Home Assistant instance, approved actions and each device's firmware and hardware.
-   Capture the running version and a restorable device baseline, including saved mode and settings when the light is off.
-2. Refresh the integration in **Settings > Marketplace** and select the exact tag in the download/redownload selector.
+   Record the running version and enough of the device's current state to put it back.
+   Include the saved mode and settings when the light is off.
+   If you cannot restore the starting state, stop before changing it.
+2. Open **Govee LED BLE** in **HACS** (shown as **Marketplace** on some setups), refresh the release list and select
+   the exact published tag under **Download** or **Redownload**.
    For automated installation, call `update.install` with that tag as `version`.
    The prerelease preference changes update prompts, not exact-version selection.
 3. Restart Home Assistant when authorised.
-   Verify the running version with `integration_version` in Effect Studio `info` after restart.
-   If restart is deferred, report the installed and running versions separately.
+   After restart, check `integration_version` in the `ha_govee_led_ble/editor/devices` response.
+   If you defer restart, report the version downloaded to disk and the version still running separately.
 4. Exercise the affected workflows.
-   Require fresh device readback where available, not optimistic state.
-   For write-only paths, record completed delivery or acknowledgement and any independent visible observation separately.
+   Check a fresh reply from the device where possible, not just the value Home Assistant requested.
+   When the device cannot report a setting, record delivery or acknowledgement separately from what you see the
+   device do.
 5. Restore device state even after a failed check and verify it by available independent observation.
-   If the baseline is not restorable, stop before changing it.
    Report the exact running version, commit, checks, blocked or unverified items, and cleanup result.
    Keep diagnostics private.
 

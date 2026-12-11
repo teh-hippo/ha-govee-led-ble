@@ -61,7 +61,7 @@ Semantic-release commits use the lightweight path only after exact version-only 
   Install Kaitai from its [official Debian package](https://kaitai.io/#download-linux-deb); `make` verifies the repository-pinned version.
   WebKit also needs its system libraries (`npm --prefix frontend exec -- playwright install-deps webkit`, as root).
   GitHub provisions Kaitai, uv and Node.js with dedicated setup steps, and WebKit through the browser job's container.
-- Prefer the narrowest loop while editing: a focused pytest target (`.venv/bin/python -m pytest tests/<path> -q`), frontend `typecheck`/`test:unit` or the affected generated-output target.
+- Prefer the narrowest check while editing: a focused pytest run (`uv run --no-sync pytest tests -k <expression> -q`), frontend `typecheck` or `test:unit`, or the affected build target.
   The Vite fixture loop runs with `npm --prefix frontend run dev`; it does not require a Home Assistant restart or a release candidate.
 - Keep the single packaged Studio JavaScript bundle compatible with Safari 15.6.
   Supply usable CSS fallbacks for newer features; current Playwright WebKit does not reproduce an older iOS engine.
@@ -101,7 +101,8 @@ not finished. Silence a rule only on the line it misfires on, with the reason be
   cannot say it all. Derive a value from its owner instead of repeating it (`CONFIG_ENTRY_VERSION`, never `8`;
   `max(SharedValues.SelectType)`, never `3`). Stored versions are named for what they hold. `0`, `1`, halving and
   test data are exempt.
-- **One source of truth.** Each fact and each rule lives in one place; a second copy of a check becomes one function.
+- **One source of truth.** Each fact and rule lives in one place; a second copy of a check becomes one function.
+  Keep documentation and agent guidance short, accurate and current.
 - **Closed sets are types.** A fixed set of values is an enum or a `Literal`, not loose strings or numbers.
 - **Names say what they hold**, spelled out (`firmware`, not `fw`), in the terms of the
   [architecture](docs/rebuild/architecture.md#31-identity-and-rules). No retired words.
@@ -166,7 +167,7 @@ A review also asks, by area. Each question points at the standard that answers i
 - **Shared code:** Would a second model use this unchanged? ([Architecture §1](docs/rebuild/architecture.md#1-principles))
 - **A model:** Is each rule one reference check, with the evidence recorded? ([Models](docs/models.md))
 - **Tests:** Does the test fail without the change, and would it survive replacing the lamp? ([Tests](#tests))
-- **Documents:** Does exactly one document own each fact, and is it still true? ([Architecture §1](docs/rebuild/architecture.md#1-principles))
+- **Documents:** Does exactly one document own each fact, and is it still true? ([Code standards](#code-standards))
 
 When a review finds a failure the standards should have caught, fix the standard or the check that should have caught
 it; do not add a line to this list.

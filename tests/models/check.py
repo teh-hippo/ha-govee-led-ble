@@ -74,6 +74,8 @@ def check(model: Model) -> list[str]:
         errors.append("no supported protocol IDs")
     if model.experimental and model.confirmation_issue is None:
         errors.append("an experimental model needs a confirmation issue")
+    if not model.experimental and model.confirmation_issue is not None:
+        errors.append("only an experimental model carries a confirmation issue")
     for outcome in outcomes(model):  # authored native content travels as its family's route says
         if root is not None:
             for condition, name in (
@@ -293,13 +295,10 @@ def _video(model: Model, settings: frozenset[VideoSetting]) -> list[str]:
     if video is None:
         return []
     errors = []
-    if VideoSetting.WHITE_BALANCE in settings:
-        if not video.white_balance:
-            errors.append("white balance needs its positions")
-        elif not 1 <= video.white_balance_default <= len(video.white_balance):
-            errors.append("white balance default is outside its positions")
-    if VideoSetting.RELATIVE_BRIGHTNESS in settings and not video.edges:
-        errors.append("relative brightness needs its edges")
+    if VideoSetting.WHITE_BALANCE in settings and not video.white_balance:
+        errors.append("white balance needs its positions")
+    if VideoSetting.RELATIVE_BRIGHTNESS in settings and not video.brightness_zones:
+        errors.append("relative brightness needs its brightness zones")
     if VideoSetting.BLANK_SCREEN in settings and video.blank_screen is None:
         errors.append("blank screen needs a default policy")
     return errors
@@ -319,9 +318,9 @@ def _controls(model: Model) -> list[str]:
         if write_op != query_op:
             errors.append(f"gradual write opcode 0x{write_op:02x} does not match gradual query opcode 0x{query_op:02x}")
     if Control.LIGHT_COUNT in model.controls and (
-        model.installed is None or not isinstance(model.light_capacity, int) or model.light_capacity < 1
+        model.segment_layout is None or not isinstance(model.light_capacity, int) or model.light_capacity < 1
     ):
-        errors.append("light count control needs installed lights and a positive factory light count")
+        errors.append("light count control needs a segment layout and a positive factory light count")
     return errors
 
 
@@ -362,13 +361,15 @@ def _settings(model: Model) -> list[str]:
     if _SEGMENT_CAPABILITIES & model.capabilities and cmd.segments < 1:
         errors.append("segment capabilities need segments")
     if model.status.mode_colour and (
-        cmd.segments != 1 or model.installed is not None or not {Read.COLOUR_MODE, Read.BULK_STATUS} & model.reads
+        cmd.segments != 1 or model.segment_layout is not None or not {Read.COLOUR_MODE, Read.BULK_STATUS} & model.reads
     ):
         errors.append("colour from the mode reply needs a one-segment lamp that reads its mode")
     if Read.SEGMENTS in model.status.reads and (model.status.segment_group_size or 0) < 1:
         errors.append("segment pages need a positive group size")
-    if model.installed is not None and IdentityValue.PHYSICAL_IC_COUNT not in required(model):
+    if model.segment_layout is not None and IdentityValue.PHYSICAL_IC_COUNT not in required(model):
         errors.append("segments from installed lights need the installed light count as a required connect read")
+    if model.dreamview is not None and model.dreamview.max_members < 1:
+        errors.append("DreamView needs a positive member limit")
     # Axes are checked under every rule outcome: a rule may give a capability and the axis it needs together.
     resolved = outcomes(model)
     if any(Capability.SCENE in m.capabilities and m.scenes is None for m in resolved):
@@ -496,7 +497,7 @@ def _identity(model: Model) -> list[str]:
         for value in sorted((used | required(model)) - readable)
     ]
     justified = used | {IdentityValue.FIRMWARE, IdentityValue.HARDWARE, IdentityValue.PROTOCOL_ID}
-    if model.installed is not None:
+    if model.segment_layout is not None:
         justified |= {IdentityValue.PHYSICAL_IC_COUNT}
     errors += [
         f"status.connect reads the {value.described}, which no rule or setup uses"

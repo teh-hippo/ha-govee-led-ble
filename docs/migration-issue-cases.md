@@ -1,8 +1,10 @@
 # Issue cases for moving models over from master
 
-**Migration only.** These cases check that a model moved over from master keeps what its users relied on. It uses master's words (revision, profile, grammar), and some cases call for pathways the rebuild lacks (see
-[known problems](rebuild/known-problems.md)). Delete this
-file when the migration is done. See [migration](migration.md).
+**Migration only.** These cases check that models moved from `master` keep what users relied on.
+The historical rows retain master's terms, including revision, profile and grammar.
+Where the rebuild replaces an internal mechanism, such as the all-models Studio response, check the same
+user-visible result through the current design. See [known problems](rebuild/known-problems.md) for gaps.
+Delete this file after the [migration audit](migration.md#remaining-gates).
 
 This document turns the 200 most recent GitHub issues (#115 to #839, open and closed, newest first) into acceptance cases for the rebuilt backend.
 Each case says what must be observably true after the rebuild and how to check it.
@@ -228,54 +230,25 @@ Snapshot taken 2026-12-03 from `master` at the 8.0.0-rc line.
 | #117 | H6125 | Discovery | model | closed | #380 | H6125 has its own profile with controller revisions; Supported. | I + N |
 | #115 | H6102 | Discovery | model | closed | #137, #260 | H6102 is identified as H6102, not H617A, and has revision-aware scenes. | U + I |
 
-## Recurring root-cause themes
-
-1. **Readiness of identity, protocol ID and encryption treated as permanent fact.**
-   Examples: #304, #310, #418, #518, #569, #587, #634 (#722), #636 (#644), #651 (#657, #660), #662 (#699), #777 (#820), #293, #303, #802.
-   Late, split, missing or unexpected identity replies were treated in three wrong ways: as a fatal setup error (#418), as permanent lack of support (#569, #636), or as encryption markers (#660).
-   Encryption version 0 (#304) and legacy plaintext protocol ID (#310, #777) were rejected.
-   Background handshake failures made lights unavailable (#587).
-   The rebuild must keep "unknown / temporarily not ready" separate from "unsupported", and must keep safe bootstrap controls.
-2. **One product's defaults leaking into another (borrowed or donor profiles, especially H617A and H6199).**
-   Examples: #115 and #382 (H6102 and H6125 run as H617A), #596, #630, #636, #731 (H705A, H6127, H6159 and H61E5 run on donor profiles), #624 (generic 2000–9000 K or borrowed ranges), #778 (H617A startup RGB published on H617C), #164 (H617A editor limits applied to wire data), #285, #286, #271, #297, #306 (activation, video and DreamView tied to H6199 or SKU identity), #408 (`!= H6099` gates), #769 (catalogue scenes the device refuses).
-   Each SKU needs its own complete profile; shared workflows must be selected by grammar and capability, never by SKU name; wrong-model entries must migrate.
-3. **Recovering the static layout around effects and Live preview.**
-   Examples: #776, #745, #451 (#715, #716), #621 (#674), #565 (#629, #632), #551 (#615), #536 (#806), #622 (#819), #731 (#821), #705 (#717), #662 (#829), #684, #708, #740, #812.
-   The rebuild must capture a qualified static baseline before effects, keep it across reload and attach, and restore it after Off, cancel or failure.
-   It must never refuse with "previous static layout cannot be restored" when independently readable retained values exist.
-4. **Write success treated as confirmation (readback and confirmation semantics).**
-   Examples: #476, #429, #548, #132, #684, #288, #290, #303, #532.
-   The rebuild must confirm from the right readback (segment pages after settling, not an `aa 05` echo), never report `applied` without activation evidence, and never publish or retain state that was not sent.
-5. **Connection lifecycle and resource hygiene.**
-   Examples: #549, #765, #587, #416, #247, #347, #413, #590, #293, plus #534 and #544 (reply pacing).
-   The rebuild must always disconnect and release clients, use the cache-clearing client for stale GATT, retry setup instead of hanging, and keep lights available through transient poll failures.
-6. **Geometry: installed size versus product size.**
-   Examples: #548, #560, #389, #127, #687 (#695), #564 (#737), #767 (H61E5), #810.
-   The installed `aa 40` count governs controls; adverts must not reset it; geometry must be qualified before any mask write.
-7. **Studio state races and payload bounds.**
-   Examples: #812, #652, #168–#192, #441, #427, #709.
-   Every request is bound to its session and generation, stale completions are discarded, payloads stay within the WebSocket limits, and stores are bounded.
-8. **Discovery matchers.**
-   Examples: #400, #340, #835, #621–#623.
-   Every registered SKU has a manifest matcher, including irregular names such as `GVH60A1…` and the `ihoment_` prefix.
-
 ## Most likely to regress in a rebuild
 
-These are ranked by blast radius and by how hard they are to see without owner hardware.
+These are ranked by how many users a regression could affect and how hard it is to see without owner hardware.
+In addition, check discovery matchers (#400, #340, #835, #621–#623): every registered SKU needs a manifest match,
+including irregular names such as `GVH60A1…` with no underscore and names with the `ihoment_` prefix.
 
 | Rank | Issues | Why it is at risk | Minimum guard |
 |---:|---|---|---|
-| 1 | #745, #776, #715/#716, #674, #632, #806, #819, #821 | Static-baseline recovery is spread across admission, attach, reload and effect exit; a rewrite easily reintroduces the "cannot be restored" refusal. | I: per-profile matrix (attach to a running effect, then effect or Off; reload, then effect) + H on H617A/H618A |
-| 2 | #418, #569, #634/#722, #518, #636/#644, #651/#657/#660, #293 | Identity timing is subtle: late, split or missing replies, and OTA bytes read as markers. A clean-room coordinator loses the accumulated rules. | I: fake device that delays, splits, drops and reorders identity replies |
+| 1 | #745, #776, #715/#716, #674, #632, #806, #819, #821 | Capture the previous static appearance and use independently readable retained values across attach, reload, effect exit, Cancel and failures. Do not refuse restoration when those values suffice. | I: per-identity matrix (attach to a running effect, then effect or Off; reload, then effect) + H on H617A/H618A |
+| 2 | #418, #569, #634/#722, #518, #636/#644, #651/#657/#660, #293 | Late, split or missing identity replies mean not ready, not unsupported. Do not mistake unrelated update bytes for encryption markers; keep safe setup controls. | I: fake device that delays, splits, drops and reorders identity replies |
 | 3 | #304, #310, #777/#820, #587, #392, #391, #835 | Encryption selection: plaintext version 0, legacy protocol ID, v1/v2, and handshake failure on a poll. | U crypto vectors + I per encryption mode |
-| 4 | #382, #115, #400, #596, #731 | Wrong-model entries and donor profiles; migration of existing config entries across the rebuild. | I: config-entry migration tests with a mismatched advertised SKU |
-| 5 | #624, #476, #429, #548, #303 | Kelvin ranges, clamping and segment-Kelvin confirmation differ per SKU. | U profile invariant (each Kelvin SKU declares its range) + I confirmation replay |
-| 6 | #549, #765 | Client release and cache clearing are easy to drop in a new transport layer; leaks only show over days. | I: assert disconnect and close on every failure path; the stale-GATT path uses the cache-capable client |
-| 7 | #560, #548, #687/#695, #564/#737 | Installed-geometry handling and advert-driven resets. | I: cut-strip and extended-strip fixtures |
-| 8 | #778, #288, #290, #684 | Optimistic state published as observed. | I: no attribute without an observation; failed zero-write paths leave state unchanged |
-| 9 | #812, #708, #740 | Live ownership and cancellation span the frontend and backend. | U race suite + H on H617A/H6199 |
-| 10 | #441, #427, #588, #709, #712 | Payload limits and idle CPU regress silently as catalogues grow. | U: catalogue payload size budget; I: frame counts per Video apply |
-| 11 | #769, #403, #767, #790 | Scene catalogue filtering and the choice of upload route per SKU. | U: catalogue and profile cross-check (refused codes excluded, route chosen by grammar) |
+| 4 | #382, #115, #400, #596, #731 | Migrate entries assigned to the wrong model. Each SKU declares its own facts; shared behaviour follows capabilities and layouts, not the SKU name. | I: config-entry migration tests with a mismatched advertised SKU |
+| 5 | #624, #476, #429, #548, #303 | Kelvin ranges and clamping differ. Confirm segment Kelvin from segment pages after settling, not an `aa 05` echo. | U: each Kelvin model declares its range; I: confirmation replay |
+| 6 | #549, #765 | Always release clients. Retry setup rather than hanging, and tolerate temporary poll failures. | I: assert disconnect and close on every failure path; the stale-GATT path uses the cache-capable client |
+| 7 | #560, #548, #687/#695, #564/#737 | Use the installed `aa 40` count before building a segment mask. Advertisements must not reset it. | I: cut-strip and extended-strip fixtures |
+| 8 | #778, #288, #290, #684 | Requested values are not observations. Do not report `applied` without activation evidence or publish values that were never sent. | I: no attribute without an observation; failed zero-write paths leave state unchanged |
+| 9 | #812, #708, #740 | Bind Live work to its session and request sequence. Discard stale completions. | U race suite + H on H617A/H6199 |
+| 10 | #441, #427, #588, #709, #712 | Keep WebSocket payloads and stores bounded and avoid unnecessary work as catalogues grow. | U: catalogue payload size budget; I: frame counts per Video apply |
+| 11 | #769, #403, #767, #790 | Offer scenes the light accepts and choose a route it supports. | U: cross-check the catalogue against the model (refused codes excluded, route chosen by message layout) |
 | 12 | #438, #532, #466, #373, #514 | H6199 video and DreamView state and naming. | I + H on H6199 |
 
 The owned hardware (H617A, H618A, H6199) covers ranks 1, 2 (partly), 9 and 12.

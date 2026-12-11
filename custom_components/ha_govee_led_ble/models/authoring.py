@@ -79,9 +79,9 @@ def video_template(model: Model, slug: str) -> dict[str, Any]:
         "saturation": defaults.saturation,
         "sound_effects": defaults.sound_effects,
         "sound_effects_softness": defaults.softness,
-        "white_balance_position": None if "white_balance" not in settings else video.white_balance_default,
+        "white_balance_position": None,
         "relative_brightness": (
-            dict.fromkeys(video.edges, _DEFAULT_PERCENT) if "relative_brightness" in settings else None
+            dict.fromkeys(video.brightness_zones, _DEFAULT_PERCENT) if "relative_brightness" in settings else None
         ),
         "blank_screen": False if "blank_screen" in settings else None,
     }

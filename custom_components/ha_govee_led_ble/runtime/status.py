@@ -99,7 +99,9 @@ def decode(model: Model, frame: bytes, bulk: BulkAssembly | None = None) -> Ack 
             return Reply((domain, int(data.selector)))
         case "physical_ic_count":
             most = (
-                model.installed.most_segments * model.installed.per_segment if model.installed else model.light_capacity
+                model.segment_layout.max_segments * model.segment_layout.lights_per_segment
+                if model.segment_layout
+                else model.light_capacity
             )
             if data.count < 1 or (most is not None and data.count > most):
                 return Reply((domain, 0))
@@ -139,7 +141,7 @@ def decode(model: Model, frame: bytes, bulk: BulkAssembly | None = None) -> Ack 
             fields = {f"dreamview_{setting}": bool(data.body.value)} if setting == "same_brightness" else {}
             return Reply((domain, int(data.setting)), fields)
         case "relative_brightness" if model.video is not None:
-            return Reply((domain, 0), {domain: tuple(data.edges[: len(model.video.edges)])})
+            return Reply((domain, 0), {domain: tuple(data.edges[: len(model.video.brightness_zones)])})
     return Reply((domain, 0))
 
 
@@ -155,9 +157,14 @@ def _report(model: Model, body: Any) -> dict[FieldKey, object]:
             (("part", p.enable), bool(status.parts[p.enable].enabled)) for p in model.parts if p.enable < reported
         )
         return fields
-    if report == "members" and model.dreamview:
+    if report == "members" and model.dreamview is not None and model.dreamview.enabled:
         return {"dreamview_members": tuple(body.body.connected)}
-    if report == "dreamview" and model.dreamview and getattr(body.body.kind, "name", None) == "switch":
+    if (
+        report == "dreamview"
+        and model.dreamview is not None
+        and model.dreamview.enabled
+        and getattr(body.body.kind, "name", None) == "switch"
+    ):
         return {"dreamview": bool(body.body.is_on)}
     return {}
 

@@ -33,10 +33,10 @@ class Identity:
         if (count := values.get(Read.PHYSICAL_IC_COUNT)) is not None:
             self.physical_ic_count = int(count)
 
-    def observe_advertisement(self, found: frozenset[ProtocolId], name: str = "") -> None:
+    def observe_advertisement(self, found: frozenset[ProtocolId] | frozenset[tuple[int, int]], name: str = "") -> None:
         names = self.model.protocol_id_names
         if (names is None or name.startswith(names)) and found:
-            self.protocol_ids = found
+            self.protocol_ids = frozenset(ProtocolId(*pid) for pid in found)
         self.advertised = True
 
     def advertisement(self, manufacturer_data: Mapping[int, bytes], name: str = "") -> None:
@@ -98,4 +98,4 @@ class Identity:
 
 
 def _written(ids: frozenset[ProtocolId]) -> str:
-    return " and ".join(f"{protocol_type}/{code}" for protocol_type, code in sorted(ids))
+    return " and ".join(str(pid) for pid in sorted(ids))

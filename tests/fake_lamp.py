@@ -126,7 +126,9 @@ def lamp_for(sku: str) -> Speaks:
     firmware = b"1.10.04" if video else b"1.06.10"
     hardware = b"3.02.01" if video else b"3.08.01" if protocol_id == (3, 1) else b"1.00.05"
     lights = (
-        model.lights or model.commands.segments * model.installed.per_segment if model.installed is not None else None
+        model.lights or model.commands.segments * model.segment_layout.lights_per_segment
+        if model.segment_layout is not None
+        else None
     )
     resolved = resolve(
         model,
@@ -161,10 +163,10 @@ class Lamp:
         self._write = schema_root(speaks.model.schema).Write
         self.power, self.brightness, self.kelvin = False, 100, 0
         self.mode: bytes | None = None  # colour-mode reply body for scene or music; None while static
-        installed = speaks.model.installed
+        layout = speaks.model.segment_layout
         count = speaks.model.commands.segments
-        if installed is not None and speaks.lights is not None:
-            count = min(speaks.lights // installed.per_segment, installed.most_segments)
+        if layout is not None and speaks.lights is not None:
+            count = min(speaks.lights // layout.lights_per_segment, layout.max_segments)
         self.segments: list[tuple[int, tuple[int, ...]]] = [(100, WHITE)] * count
         self.versions = {Domain.firmware: speaks.firmware, Domain.hardware: HARDWARE_PREFIX + speaks.hardware}
         if speaks.wifi is not None:
@@ -306,13 +308,13 @@ class Lamp:
     def _set_lights(self, lights: int) -> None:
         self.lights = lights
         self.versions[Domain.physical_ic_count] = lights.to_bytes(2)
-        if (installed := self.speaks.model.installed) is not None:
+        if (layout := self.speaks.model.segment_layout) is not None:
             raw = (
-                (lights + installed.per_segment - 1) // installed.per_segment
-                if installed.round_up
-                else lights // installed.per_segment
+                (lights + layout.lights_per_segment - 1) // layout.lights_per_segment
+                if layout.round_up
+                else lights // layout.lights_per_segment
             )
-            count = min(max(1, raw), installed.most_segments)
+            count = min(max(1, raw), layout.max_segments)
             if count < len(self.segments):
                 self.segments = self.segments[:count]
             elif count > len(self.segments):

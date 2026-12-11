@@ -312,7 +312,7 @@ def _video_setting(model: Model, setting: VideoSetting) -> dict[str, Any]:
                     "section": "image",
                     "control": {
                         "kind": "number",
-                        "default": video.white_balance_default,
+                        "default": max(1, (len(video.white_balance) + 1) // 2),
                         "min": 1,
                         "max": max(1, len(video.white_balance)),
                         "endpoints": ["Cool", "Warm"],
@@ -326,7 +326,7 @@ def _video_setting(model: Model, setting: VideoSetting) -> dict[str, Any]:
         "label": "Relative brightness",
         "kind": "zones",
         "key": "relative_brightness",
-        "zones": list(video.edges),
+        "zones": list(video.brightness_zones),
         "min": 1,
         "max": _DEFAULT_PERCENT,
         "default": _DEFAULT_PERCENT,

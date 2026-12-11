@@ -3,20 +3,26 @@
 Wire bytes and status decoding produced by the pre-8.0 backend, kept only so the rebuilt backend can be compared against it.
 Delete this directory once the rebuild has been compared.
 
+## Check the rebuild
+
+On `rebuild`, run `uv run --no-sync pytest tests/models/test_baseline.py -q` after generating the protocol code
+with `make protocol`. The test replays the committed `baseline.json`; it does not run the capture.
+
 ## Regenerate and compare
 
+Run all capture commands from an unpacked export of the exact `master_commit` in `baseline.json`, not from a
+`rebuild` checkout. Unpack it into an empty directory (`git archive <commit> | tar -x -C "$MASTER"`), run
+`make -C "$MASTER" protocol` and copy this tool directory there. Enter `$MASTER` and use master's Python environment.
+The tool checks the tree before it reads any command-line flag.
+
 ```sh
-make protocol                                            # generated Kaitai code is required
-uv run python -m tools.rebuild_baseline.capture          # rewrite baseline.json
-uv run python -m tools.rebuild_baseline.capture --check  # exit 1 if the current code differs
-git diff --word-diff tools/rebuild_baseline/baseline.json
-uv run python -m tools.rebuild_baseline.capture --compare OLD.json  # per SKU, identity and intent: what differs from OLD.json
-uv run python -m tools.rebuild_baseline.capture --audit  # identities whose profiles differ but no recorded command does
+uv run python -m tools.rebuild_baseline.capture                    # rewrite baseline.json
+uv run python -m tools.rebuild_baseline.capture --check            # exit 1 if capture differs from baseline.json
+uv run python -m tools.rebuild_baseline.capture --compare OLD.json # show differences by SKU, identity and request
+uv run python -m tools.rebuild_baseline.capture --audit            # list identities with distinct profiles but identical recorded commands
 ```
 
-The capture imports the code it runs beside, so the committed `baseline.json` comes from master's tree, pinned by `master_commit`:
-copy this directory into an unpacked tree of that commit (`git archive <commit> | tar -x -C "$MASTER"`, then `make -C "$MASTER" protocol`),
-run the capture there with master's virtual environment, and copy `baseline.json` back.
+After regenerating, copy `baseline.json` back to `rebuild` and inspect `git diff --word-diff tools/rebuild_baseline/baseline.json`.
 The capture refuses any tree whose digest differs from `MASTER_TREE_DIGEST`, the digest of that commit's export
 (the integration, the Kaitai sources and `tests/`, which supplies the decoding frames; without generated code, the bundled frontend or bytecode), and any whose generated protocol code differs from `GENERATED_DIGEST`; the refusal prints the digest it found.
 `--compare` takes the earlier file's path and exits 1 when anything differs, including the format.
@@ -24,7 +30,6 @@ Against a file of another format it compares only the byte fields, and it checks
 A SKU with a master revision policy that `identities.py` does not list stops the capture.
 
 Output is deterministic (sorted keys, one line per intent or frame), so a plain diff shows each changed intent.
-`capture.py` runs only against an unpacked export of `master_commit`; on `rebuild`, `tests/models/test_baseline.py` grades registered models against the committed `baseline.json`.
 
 ## Contents
 

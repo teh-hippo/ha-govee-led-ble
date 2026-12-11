@@ -6,8 +6,9 @@ from dataclasses import replace as _replace
 from enum import StrEnum
 from itertools import product
 from types import MappingProxyType
-from typing import Any, Literal, get_args, get_type_hints
+from typing import Any, Literal, NamedTuple, get_args, get_type_hints
 
+from ..protocol.advertisement import ProtocolId as _ProtocolId
 from ..protocol.converters import (
     BrightnessRegister as _BrightnessRegister,
 )
@@ -120,6 +121,7 @@ PaletteFamily = _PaletteFamily
 PaletteSpec = _PaletteSpec
 PaletteSubstyle = _PaletteSubstyle
 PHYSICAL_IC_PAINT = _PHYSICAL_IC_PAINT
+ProtocolId = _ProtocolId
 STANDARD_PAINT = _STANDARD_PAINT
 STANDARD_PALETTE = _STANDARD_PALETTE
 WHOLE_LIGHT_PALETTE = _WHOLE_LIGHT_PALETTE
@@ -457,8 +459,6 @@ STANDARD_CONFIRM: Mapping[Capability | EffectKind, Evidence] = MappingProxyType(
         **dict.fromkeys(EffectKind, Read.COLOUR_MODE),
     }
 )
-# What a standard lamp acknowledges once an upload lands: a scene, a music body and every uploaded effect.
-STANDARD_UPLOAD_ACKS: frozenset[Capability | EffectKind] = frozenset({Capability.SCENE, Capability.MUSIC, *EffectKind})
 
 
 @dataclass(frozen=True)
@@ -619,15 +619,32 @@ class BlankScreenPolicy:
     same_tone_seconds: int
 
 
+class WhiteBalanceGains(NamedTuple):
+    """One position on a camera lamp's cool-to-warm white-balance calibration scale."""
+
+    red: int
+    blue: int
+
+
 @dataclass(frozen=True)
 class Video:
     modes: tuple[VideoMode, ...]
     defaults: VideoSettings = VideoSettings()
     authoring_defaults: VideoSettings = VideoSettings()
-    white_balance: tuple[tuple[int, int], ...] = ()  # (red, blue) for each position, from position 1
-    white_balance_default: int = 1
-    edges: tuple[str, ...] = ()  # the screen edges relative brightness sets, in wire order
+    white_balance: tuple[WhiteBalanceGains, ...] = ()  # cool-to-warm (red, blue) gains, from position 1
+    brightness_zones: tuple[str, ...] = ()  # relative-brightness zones in wire order; count and names vary by model
     blank_screen: BlankScreenPolicy | None = None  # the policy sent when a profile names none
+    sound_effects: bool = False
+    registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
+
+
+@dataclass(frozen=True)
+class DreamView:
+    """DreamView sync-group leadership: member capacity and identity-gated capabilities."""
+
+    max_members: int
+    enabled: bool = False  # leads a DreamView group of member lamps
+    same_brightness: bool = False
 
 
 @dataclass(frozen=True)
@@ -757,12 +774,9 @@ def rgbic_music(lights: int) -> Music:
     )
 
 
-type ProtocolId = tuple[int, int]  # protocol type, protocol code; always compared whole
-
-
 class IdentityValue(StrEnum):
     """What the lamp is: its versions, read from it, and its advertised protocol ID, which rules depend on; and the
-    lights it counts installed, which set its segments (`Installed`)."""
+    lights it counts installed, which set its segments (`SegmentLayout`)."""
 
     FIRMWARE = "firmware"
     HARDWARE = "hardware"
@@ -876,14 +890,15 @@ class Rule:
 
 
 @dataclass(frozen=True)
-class Installed:
-    """Lights the lamp counts itself: its segments follow from them, `per_segment` lights each, rounded up unless
-    `round_up` is false, at least one and up to what its writes address. The declared segments and lights stand for a
-    lamp not yet read."""
+class SegmentLayout:
+    """How a lamp's segments follow from its reported physical light count: `lights_per_segment` lights each, rounded
+    up unless `round_up` is false, at least one and up to `max_segments`. `factory_lights` preserves the uncut factory
+    capacity when `resolve()` replaces `Model.lights` with the reported count."""
 
-    per_segment: int
-    most_segments: int
+    lights_per_segment: int
+    max_segments: int
     round_up: bool = True
+    factory_lights: int | None = None
 
 
 @dataclass(frozen=True)
@@ -895,8 +910,6 @@ class Model:
     status: StandardStatus
     rules: tuple[Rule, ...] = ()
     confirm: Mapping[Capability | EffectKind, Evidence] = STANDARD_CONFIRM
-    # Uploads the lamp acknowledges: a refused or unanswered one is never started, since the slot holds what it held.
-    upload_acks: frozenset[Capability | EffectKind] = STANDARD_UPLOAD_ACKS
     # Bluetooth name prefixes under which the reference reads the advertised protocol ID; under any other name the lamp
     # counts as advertising none. None: under every name.
     protocol_id_names: tuple[str, ...] | None = None
@@ -909,18 +922,13 @@ class Model:
     layered_presets: tuple[LayeredPreset, ...] = ()
     native_presets: tuple[NativePreset, ...] = ()
     lights: int | None = None  # physical lights, independent of logical segments
-    max_lights: int | None = None  # uncut factory light count, preserved when `installed` overrides `lights`
-    installed: Installed | None = None  # segments and lights from the lamp's own count, which it must report
+    segment_layout: SegmentLayout | None = None  # segments and lights from the lamp's own count, which it must report
     # Native effect families by ID: how each body travels. Its scenes need only this; authored content of a family also
     # needs the family's body format among `effects`.
     native_families: Mapping[int, NativeFamily] = field(default_factory=dict)
     video: Video | None = None
-    video_sound_effects: bool = False
-    video_registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
     controls: frozenset[Control] = frozenset()
-    dreamview: bool = False  # leads a DreamView group of member lamps
-    dreamview_same_brightness: bool = False
-    dreamview_members: int = 0
+    dreamview: DreamView | None = None  # DreamView sync-group leadership
     # Effect families (scenes, music, video) an entry lists when its options name none; None: every supported one.
     default_effect_families: frozenset[str] | None = None
     pacing: Pacing = Pacing()
@@ -977,8 +985,10 @@ class Model:
 
     @property
     def light_capacity(self) -> int | None:
-        """The uncut factory light count, even after `installed` replaces `lights` with the current count."""
-        return self.lights if self.max_lights is None else self.max_lights
+        """The uncut factory light count, preserved when `segment_layout` resolves a reported count."""
+        if self.segment_layout is not None and self.segment_layout.factory_lights is not None:
+            return self.segment_layout.factory_lights
+        return self.lights
 
     @property
     def setting_reads(self) -> tuple[Read, ...]:
@@ -987,11 +997,17 @@ class Model:
             for control in Control
             if control in self.controls and (read := CONTROL_SPECS[control].read) not in IDENTITY_READS
         )
-        video = tuple(read for setting, read in VIDEO_SETTING_READS.items() if setting in self.video_registers)
+        video = (
+            tuple(read for setting, read in VIDEO_SETTING_READS.items() if setting in self.video.registers)
+            if self.video is not None
+            else ()
+        )
         dreamview = tuple(
             read
             for read in DREAMVIEW_READS
-            if self.dreamview and (read is not Read.DREAMVIEW_SAME_BRIGHTNESS or self.dreamview_same_brightness)
+            if self.dreamview is not None
+            and self.dreamview.enabled
+            and (read is not Read.DREAMVIEW_SAME_BRIGHTNESS or self.dreamview.same_brightness)
         )
         parts = (Read.PARTS,) if self.parts and Read.PARTS in self.status.bulk else ()
         return tuple(dict.fromkeys((*controls, *video, *dreamview, *parts)))
@@ -1011,8 +1027,8 @@ class Model:
     def video_settings(self) -> frozenset[VideoSetting]:
         if self.video is None:
             return frozenset()
-        sound = {VideoSetting.SOUND_EFFECTS} if self.video_sound_effects else set()
-        return VIDEO_MODE_SETTINGS | sound | self.video_registers
+        sound = {VideoSetting.SOUND_EFFECTS} if self.video.sound_effects else set()
+        return VIDEO_MODE_SETTINGS | sound | self.video.registers
 
     @property
     def folder(self) -> str:
@@ -1029,7 +1045,7 @@ def resolve(
     model: Model,
     firmware: str | None,
     hardware: str | None,
-    protocol_id: ProtocolId | None = None,
+    protocol_id: ProtocolId | tuple[int, int] | None = None,
     *,
     advertised: bool = True,
     wifi_firmware: str | None = None,
@@ -1040,22 +1056,23 @@ def resolve(
 
     An unlisted protocol ID is our miss: the lamp is treated like the model's newest listed one and marked experimental.
     """
-    unlisted = protocol_id is not None and protocol_id not in model.protocol_ids
-    protocol = max(model.protocol_ids) if unlisted else protocol_id
+    normalised = None if protocol_id is None else ProtocolId(*protocol_id)
+    unlisted = normalised is not None and normalised not in model.protocol_ids
+    protocol = max(model.protocol_ids) if unlisted else normalised
     seen = Seen(parse(firmware), parse(hardware), protocol, advertised, parse(wifi_firmware), parse(wifi_hardware))
     resolved = _given(model, [rule.outcome(seen) for rule in model.rules])
-    if model.installed is not None and lights is not None:
-        resolved = _installed(resolved, model.installed, lights)
+    if model.segment_layout is not None and lights is not None:
+        resolved = _segment_layout(resolved, model.segment_layout, lights)
     return replace(resolved, experimental=True) if unlisted else resolved
 
 
-def _installed(model: Model, installed: Installed, lights: int) -> Model:
+def _segment_layout(model: Model, layout: SegmentLayout, lights: int) -> Model:
     raw = (
-        (lights + installed.per_segment - 1) // installed.per_segment
-        if installed.round_up
-        else lights // installed.per_segment
+        (lights + layout.lights_per_segment - 1) // layout.lights_per_segment
+        if layout.round_up
+        else lights // layout.lights_per_segment
     )
-    segments = min(max(1, raw), installed.most_segments)
+    segments = min(max(1, raw), layout.max_segments)
     scenes = model.scenes
     if scenes is not None and scenes.geometry is not None:
         scenes = replace(scenes, geometry=replace(scenes.geometry, physical_ic_count=lights))
@@ -1082,7 +1099,7 @@ def _installed(model: Model, installed: Installed, lights: int) -> Model:
     return replace(
         model,
         lights=lights,
-        max_lights=model.light_capacity,
+        segment_layout=replace(layout, factory_lights=model.light_capacity),
         commands=commands,
         scenes=scenes,
         music=music,

@@ -19,6 +19,7 @@ from ..vocab import (
     PaletteFamily,
     PaletteSpec,
     PaletteSubstyle,
+    ProtocolId,
     Queries,
     Rule,
     Scenes,
@@ -29,7 +30,7 @@ from ..vocab import (
     replace,
 )
 
-_PROTOCOL_IDS = frozenset({(1, 1), (2, 1)})
+_PROTOCOL_IDS = frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})
 _LEGACY_MUSIC_MODES = (
     MusicMode("energetic", 0x00),
     MusicMode("rhythm", 0x04, supports_calm=True),
@@ -121,7 +122,9 @@ MODEL = Model(
     rules=(
         Rule(
             "colour temperature range by protocol ID",
-            cases=(Case((When(protocol_ids=frozenset({(2, 1)})),), {"commands.kelvin": KelvinRange(2700, 6500)}),),
+            cases=(
+                Case((When(protocol_ids=frozenset({ProtocolId(2, 1)})),), {"commands.kelvin": KelvinRange(2700, 6500)}),
+            ),
             otherwise={"commands.kelvin": KelvinRange(2200, 6500)},
         ),
         Rule(

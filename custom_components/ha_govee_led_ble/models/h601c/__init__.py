@@ -14,6 +14,7 @@ from ..vocab import (
     Model,
     Pacing,
     PolledRead,
+    ProtocolId,
     Queries,
     Read,
     Scenes,
@@ -27,7 +28,7 @@ _PALETTE_ROUTE = replace(DIY_ROUTE, destination_range=(1, 240))
 
 MODEL = Model(
     sku="H601C",
-    protocol_ids=frozenset({(1, 1), (2, 1)}),
+    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
     capabilities=frozenset(
         {
             Capability.POWER,

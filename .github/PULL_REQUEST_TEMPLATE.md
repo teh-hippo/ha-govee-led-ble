@@ -7,7 +7,7 @@ For initial Experimental model support, follow [Support status](https://github.c
 
 ## Candidate support scope
 
-State the existing Home Assistant and shared capability paths this work uses.  If minimal SKU bootstrapping is insufficient, identify the missing shared boundary being fixed.
+State which Home Assistant controls and shared capabilities this work uses.  If the model's data files are not enough, name the shared layer that needs to change and why.
 For each affected identity (protocol ID, firmware, hardware) and operation, record the evidence, checks run and unresolved limits.
 
 ## Model-specific changes and owner checks

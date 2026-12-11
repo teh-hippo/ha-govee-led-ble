@@ -59,8 +59,8 @@ MOVIE_SELECTOR = 0  # the video mode sub-command
 DETAIL_REPORT, LIGHT_STATUS = 0x30, 0x01  # lamp_reports.ksy
 MEMBERS_REPORT, DREAMVIEW_REPORT, DREAMVIEW_SWITCH = 0x40, 0x60, 0x01
 PART, MOVIE_CONTENT = 1, 1  # dreamview.ksy sample
-# The Movie template on the wire: mode, white balance position 17, every edge at 100 %, blank screen off.
-MOVIE_FRAMES = ("3305000100320032", "33a900030110", "33ae010464646464", "33a90a0600020a007800")
+# The untouched Movie template on the wire: mode, every zone at 100 %, blank screen off (white balance left unset).
+MOVIE_FRAMES = ("3305000100320032", "33ae010464646464", "33a90a0600020a007800")
 
 
 def _lamps(*speaks: Speaks) -> pytest.MarkDecorator:
@@ -333,7 +333,7 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
                     "section": "image",
                     "control": {
                         "kind": "number",
-                        "default": 17,
+                        "default": 10,
                         "min": 1,
                         "max": 20,
                         "endpoints": ["Cool", "Warm"],
@@ -363,6 +363,12 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
     assert [frame[: len(expected)] for frame, expected in zip(sent, MOVIE_FRAMES, strict=True)] == list(MOVIE_FRAMES)
     assert (record["phase"], record["target_mode"]) == ("confirmed", "video")
     assert hass.states.get(ENTITY).attributes["effect"] == "Film night"
+
+    await saved(client, "Warm film", {**MOVIE, "white_balance_position": 17})
+    mark = len(lamp.written)
+    await apply_custom_effect(hass, ENTITY, effect="warm film")
+    sent = [frame.hex() for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+    assert any(frame.startswith("33a900030110") for frame in sent)
 
 
 @pytest.mark.parametrize(

@@ -8,7 +8,7 @@ The `govee-rc` workflow owns normal master RC dispatch and publication verificat
 
 Select `force_major=true` for an operator-requested major version.
 For example, `gh workflow run release.yml --ref master -f release_type=rc -f force_major=true` uses Python Semantic Release's standard `--major` option.
-Notes cover all changes since the last stable.
+Notes cover all changes since the last stable release.
 Subsequent manually dispatched candidates continue normal RC numbering.
 
 When that candidate is ready for stable, select `release_type=stable` and `force_major=true` again.
@@ -35,10 +35,12 @@ PR preview numbering is independent of stable version calculation.
 Download build-only artefacts with `gh run download <run id>`.
 
 Existing published tags remain unchanged.
-Marketplace includes both master and PR candidates when prerelease updates are enabled; this numbering rule does not provide separate update channels.
+HACS (also called Marketplace) lists both master and PR candidates when prerelease updates are enabled.
+The version numbers do not separate the two into different update channels.
 
 The prerelease workflow verifies branch membership, installs the repository-pinned Kaitai compiler and stamps the packaged manifest.
-Use the public tag for installation. The installed version (`<version>rc<candidate>+pr<number>`) names the candidate at runtime; metadata's source SHA identifies its commit.
+Use the public tag (`<version>-pr-<PR number>.<candidate number>`) to install it.
+The running integration reports `<version>rc<candidate number>+pr<PR number>`; the source SHA in the release metadata identifies its commit.
 Source versions remain unchanged.
 Publish a new candidate for later fixes.
 
@@ -55,14 +57,14 @@ The publisher resolves existing tags, including annotated tags, to that exact co
 For a failed master publication:
 
 1. Stop other publication attempts for that tag and inspect the failed run.
+   Run `gh release view <tag> --json tagName,isDraft`. If the release is already published, stop; nothing needs recovery.
+2. If publication is incomplete, check the saved release metadata before removing any draft.
    Confirm its versioning step completed and the remote tag exists.
    Check newer published versions; GitHub's latest stable must remain the newest stable release.
-   Download its `release-<tag>` artefact, which preserves the release commit, tag, prerelease flag and original Semantic Release notes.
+   Download the failed run's `release-<tag>` artefact, which preserves the release commit, tag, prerelease flag and original Semantic Release notes.
    Recovery requires that original metadata; investigate if it is missing.
-2. Inspect `gh release view <tag> --json tagName,isDraft`.
-   An already published release completes recovery.
-   If an incomplete draft remains, confirm it is still a draft and remove only that draft with `gh release delete <tag> --yes`.
-   Preserve the tag when deleting a draft.
+   If an incomplete draft remains, recheck `isDraft` and remove only the draft with `gh release delete <tag> --yes`.
+   Do not delete the remote tag or pass `--cleanup-tag`.
 3. Use a fresh worktree at the exact tag and download the metadata there.
    The following commands use an absolute path for the recovery worktree:
 

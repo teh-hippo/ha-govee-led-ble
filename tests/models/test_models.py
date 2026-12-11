@@ -35,6 +35,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     MusicMode,
     MusicPreset,
     PolledRead,
+    ProtocolId,
     Queries,
     Read,
     Rule,
@@ -90,7 +91,7 @@ def test_segment_action_pickers_offer_every_models_segments() -> None:
         if name == "segments"
     ]
     most = max(
-        max((m.installed.most_segments if m.installed else m.commands.segments) for m in outcomes(model))
+        max((m.segment_layout.max_segments if m.segment_layout else m.commands.segments) for m in outcomes(model))
         for model in MODELS
     )
     assert pickers and all(options == [str(n) for n in range(1, most + 1)] for options in pickers)
@@ -149,7 +150,7 @@ def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
         for read in resolved.reads - {Read.SEGMENTS}:
             assert frames(resolved, Query(read))
         if Read.SEGMENTS in resolved.reads and (size := resolved.status.segment_group_size):
-            segments = resolved.installed.most_segments if resolved.installed else resolved.commands.segments
+            segments = resolved.segment_layout.max_segments if resolved.segment_layout else resolved.commands.segments
             for group in range(1, (segments + size - 1) // size + 1):
                 assert frames(resolved, Query(Read.SEGMENTS, group=group))
         for register in resolved.registers:
@@ -192,7 +193,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Mod
     for query_fn in {m.status.queries.segments for m in resolved_all if Read.SEGMENTS in m.reads}:
         matching = [m for m in resolved_all if Read.SEGMENTS in m.reads and m.status.queries.segments is query_fn]
         max_pages = max(
-            ((m.installed.most_segments if m.installed else m.commands.segments) + m.status.page_size - 1)
+            ((m.segment_layout.max_segments if m.segment_layout else m.commands.segments) + m.status.page_size - 1)
             // m.status.page_size
             for m in matching
         )
@@ -224,7 +225,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Mod
                 parse(root.UploadBody, bytes([0x01, 0x01, int(subtype)]) + bytes(15))
 
     # Non-DreamView models must refuse DreamView 0xee reports, and unused standalone 0xaa reply domains return None.
-    if not any(m.dreamview for m in resolved_all):
+    if not any(m.dreamview is not None and m.dreamview.enabled for m in resolved_all):
         for report in (0x40, 0x60):
             raw = bytes([0xEE, report, 1, 1]) + bytes(15)
             assert status.decode(model, raw + bytes((xor_checksum(raw),))) is None
@@ -285,9 +286,9 @@ def _used_command_ops(resolved_all: tuple[Model, ...]) -> set[int]:
             ops.add(0xA9)
         if VideoSetting.RELATIVE_BRIGHTNESS in m.video_settings:
             ops.add(0xAE)
-        if m.dreamview:
+        if m.dreamview is not None and m.dreamview.enabled:
             ops.update({0x43, 0x50, 0x51, 0x52, 0x53, 0x54})
-        if m.dreamview_same_brightness:
+        if m.dreamview is not None and m.dreamview.same_brightness:
             ops.add(0x60)
     return ops
 
@@ -349,6 +350,7 @@ def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
 
 def test_experimental_model_requires_a_confirmation_issue() -> None:
     assert "confirmation issue" in " ".join(check(replace(H617A, experimental=True, confirmation_issue=None)))
+    assert "only an experimental model" in " ".join(check(replace(H617A, experimental=False, confirmation_issue=443)))
 
 
 def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identity() -> None:
@@ -358,11 +360,11 @@ def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identit
         connect=tuple(step for step in status.connect if step.read is not Read.BRIGHTNESS),
         polled=tuple(step for step in status.polled if step.read is not Read.BRIGHTNESS),
     )
-    on_1_3 = (When(protocol_ids=frozenset({(1, 3)})),)
+    on_1_3 = (When(protocol_ids=frozenset({ProtocolId(1, 3)})),)
     model = replace(
         H617A,
         capabilities=H617A.capabilities - {Capability.BRIGHTNESS},
-        protocol_ids=frozenset({(1, 1), (1, 3)}),
+        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 3)}),
         rules=(
             Rule(
                 "test: brightness and its read from protocol 1/3",
@@ -448,8 +450,8 @@ def test_duplicate_register_binding_and_mismatched_gradual_opcodes_are_flagged()
     assert any(
         "gradual write opcode 0xa3 does not match gradual query opcode 0x14" in found for found in check(mismatched)
     )
-    missing_installed = replace(H617A, controls=frozenset({Control.LIGHT_COUNT}))
-    assert any("light count control needs installed lights" in found for found in check(missing_installed))
+    missing_layout = replace(H617A, controls=frozenset({Control.LIGHT_COUNT}))
+    assert any("light count control needs a segment layout" in found for found in check(missing_layout))
 
 
 def test_standalone_power_on_queries_and_replies_decode_valid_and_unknown_values() -> None:

@@ -17,7 +17,7 @@ from custom_components.ha_govee_led_ble.models.authoring import (
 from custom_components.ha_govee_led_ble.models.vocab import (
     BlankScreenPolicy,
     EffectKind,
-    Installed,
+    SegmentLayout,
     resolve,
     rgbic_music,
 )
@@ -244,7 +244,7 @@ def test_music_colour_parameter_allows_none_only_when_its_spec_allows_it() -> No
 def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
     strip = replace(
         MODEL,
-        installed=Installed(per_segment=2, most_segments=15),
+        segment_layout=SegmentLayout(lights_per_segment=2, max_segments=15),
         lights=20,
         music=replace(rgbic_music(20), sensitivity_default=80),
     )

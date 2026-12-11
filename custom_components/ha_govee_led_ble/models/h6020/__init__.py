@@ -9,6 +9,7 @@ from ..vocab import (
     KelvinRange,
     Model,
     NativeFamily,
+    ProtocolId,
     Queries,
     Scenes,
     StandardCommands,
@@ -18,7 +19,7 @@ from ..vocab import (
 
 MODEL = Model(
     sku="H6020",
-    protocol_ids=frozenset({(1, 1), (1, 2), (1, 3)}),
+    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)}),
     capabilities=frozenset(
         {
             Capability.POWER,

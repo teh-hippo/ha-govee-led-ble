@@ -477,7 +477,7 @@ def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
     templates: dict[str, Any] = {}
     candidates = [
         resolve(replace(m, rules=()), None, None, lights=lights)
-        if lights is not None and m.installed is not None
+        if lights is not None and m.segment_layout is not None
         else m
         for m in outcomes(MODELS[sku])
     ]
@@ -538,8 +538,8 @@ def _ungraded(name: str) -> str | None:
 def _geometry_target(model: Model, name: str, args: dict[str, Any]) -> tuple[Model, str]:
     """Resolve `geometry.ic<N>.<inner>` records against the model's installed light count."""
     if name.startswith("geometry.ic") and "ic_count" in args.get("geometry", {}):
-        if model.installed is None:
-            raise ValueError(f"{model.sku} has no installed geometry")
+        if model.segment_layout is None:
+            raise ValueError(f"{model.sku} has no segment layout")
         _, _, rest = name.partition(".")
         _, _, inner = rest.partition(".")
         return resolve(replace(model, rules=()), None, None, lights=args["geometry"]["ic_count"]), inner
@@ -679,7 +679,9 @@ def intent(model: Model, name: str, args: dict[str, Any]) -> Intent:
         case "dreamview", _:
             return DREAMVIEW_INTENTS[args["setting"]](args)
         case "effect", _:
-            lights = model.lights if model.installed is not None and model.lights != MODELS[model.sku].lights else None
+            lights = (
+                model.lights if model.segment_layout is not None and model.lights != MODELS[model.sku].lights else None
+            )
             template = _templates(model.sku.upper(), lights).get(args["template"])
             if template is None:
                 raise ValueError(f"{model.sku} has no template {args['template']}")
@@ -829,21 +831,17 @@ def _video_template(model: Model, name: str, record: dict[str, Any]) -> list[str
     assert isinstance(profile, VideoIntent) and model.video is not None
     payload = record["settings"]
     given = {type(setting): setting for setting in profile.settings}
-    white_balance, edges, blank = given[WhiteBalance], given[EdgeBrightness], given[BlankScreen]
-    assert isinstance(white_balance, WhiteBalance) and isinstance(edges, EdgeBrightness)
-    assert isinstance(blank, BlankScreen)
-    assert (profile.mode, white_balance.position, blank.enabled) == (
-        payload["mode"],
-        payload["white_balance_position"],
-        payload["blank_screen"],
-    )
+    assert WhiteBalance not in given  # untouched templates do not write white-balance gains
+    edges, blank = given[EdgeBrightness], given[BlankScreen]
+    assert isinstance(edges, EdgeBrightness) and isinstance(blank, BlankScreen)
+    assert (profile.mode, blank.enabled) == (payload["mode"], payload["blank_screen"])
     assert (profile.whole_screen, profile.saturation, profile.sound_effects, profile.softness) == (
         payload["full_screen"],
         payload["saturation"],
         payload["sound_effects"],
         payload["sound_effects_softness"],
     )
-    assert model.video.white_balance[white_balance.position - 1] == tuple(payload["white_balance_wire"])
+    assert model.video.white_balance[payload["white_balance_position"] - 1] == tuple(payload["white_balance_wire"])
     assert edges.levels == tuple(payload["relative_brightness"])
     return []
 

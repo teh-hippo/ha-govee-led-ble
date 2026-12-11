@@ -15,6 +15,7 @@ from ..vocab import (
     Model,
     PaletteSpec,
     PolledRead,
+    ProtocolId,
     Queries,
     Read,
     Rule,
@@ -26,7 +27,7 @@ from ..vocab import (
     replace,
 )
 
-_PROTOCOL_IDS = frozenset({(1, 1), (2, 1)})
+_PROTOCOL_IDS = frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})
 _STATUS = StandardStatus(
     segment_group_size=4,
     connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),

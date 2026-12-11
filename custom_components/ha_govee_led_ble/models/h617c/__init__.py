@@ -10,6 +10,7 @@ from ..vocab import (
     Control,
     KelvinRange,
     Model,
+    ProtocolId,
     Queries,
     Rule,
     SceneGeometry,
@@ -25,7 +26,7 @@ _LIGHTS = 30
 
 MODEL = Model(
     sku="H617C",
-    protocol_ids=frozenset({(10, 1)}),
+    protocol_ids=frozenset({ProtocolId(10, 1)}),
     capabilities=frozenset(
         {
             Capability.POWER,

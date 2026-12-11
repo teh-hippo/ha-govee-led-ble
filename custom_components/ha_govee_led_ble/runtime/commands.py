@@ -285,7 +285,6 @@ class Commands:
             events = await self._send(
                 frames,
                 m.pacing.reply,
-                uploads_acknowledged=_upload_acked(m, intent),
                 ack_each=ack_each,
             )
         except RejectedError as err:
@@ -374,12 +373,11 @@ class Commands:
         frames: list[bytes],
         wait: float,
         *,
-        uploads_acknowledged: bool = False,
         ack_each: bool = False,
         required: frozenset[FieldKey] = frozenset(),
     ) -> list[Ack | Reply | None]:
         """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write.
-        Where uploads are acknowledged, nothing after an upload goes out until the lamp accepts it."""
+        Nothing after an upload goes out until the lamp accepts it."""
         loop = asyncio.get_running_loop()
         events: list[Ack | Reply | None] = []
         for index, (frame, key) in enumerate(
@@ -424,7 +422,7 @@ class Commands:
                     raise RejectedError("the lamp refused the command")
                 if event is None and index < len(frames) - 1:
                     raise UnansweredError("the lamp did not acknowledge the command")
-            if uploads_acknowledged and key is not None and key[1] in _UPLOADS and key[0] == "ack":
+            if key is not None and key[1] in _UPLOADS and key[0] == "ack":
                 if event is None:
                     raise UnansweredError("the lamp did not acknowledge the upload")
                 if isinstance(event, Ack) and not event.ok:
@@ -474,10 +472,6 @@ class Commands:
                 return intents.setting_fields(m, intent)
         mode = intents.leaves(m, intent)
         return {} if mode is None else {"mode": mode}
-
-
-def _upload_acked(m: Model, intent: Intent) -> bool:
-    return (intents.capability(intent) or intents.effect_kind(intent)) in m.upload_acks
 
 
 def _groups(m: Model, segments: Iterable[int]) -> list[int]:

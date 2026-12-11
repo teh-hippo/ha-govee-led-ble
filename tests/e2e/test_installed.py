@@ -21,8 +21,8 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     VERSION_READS,
     ConnectRead,
     Control,
-    Installed,
     Read,
+    SegmentLayout,
     resolve,
 )
 from tests.conftest import call, govee_entry, setup_loaded
@@ -35,7 +35,7 @@ COUNTED = replace(
     PARTS,
     parts=(),
     lights=LIGHTS,
-    installed=Installed(per_segment=4, most_segments=56),
+    segment_layout=SegmentLayout(lights_per_segment=4, max_segments=56),
     controls=frozenset({Control.LIGHT_COUNT}),
     status=replace(
         PARTS.status, connect=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT), *STATE_READS, *SEGMENT_READS)
@@ -188,7 +188,7 @@ async def test_light_count_start_refusal_skips_cancel_and_dropped_confirm_ack_re
 
 
 def test_installed_rounding_and_minimum_one_segment() -> None:
-    floor_model = replace(COUNTED, installed=Installed(per_segment=4, most_segments=56, round_up=False))
+    floor_model = replace(COUNTED, segment_layout=SegmentLayout(lights_per_segment=4, max_segments=56, round_up=False))
     assert resolve(COUNTED, "1.00.00", "1.00.00", lights=1).commands.segments == 1
     assert resolve(COUNTED, "1.00.00", "1.00.00", lights=5).commands.segments == 2
     assert resolve(floor_model, "1.00.00", "1.00.00", lights=1).commands.segments == 1

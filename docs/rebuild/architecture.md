@@ -1,28 +1,23 @@
 # Architecture
 
-Paths below are relative to `custom_components/ha_govee_led_ble/` unless they start with `tests/`, `frontend/`, `scripts/` or `tools/`.
-
 ## 1. Principles
 
-1. HA does everything it can: Bluetooth stack and proxies, entities, state, restore, readiness, polling, Kelvin maths,
-   versioned storage. We use its patterns rather than working around them, and never build our own version of
-   something HA has. We only teach HA how to talk to Govee devices.
-2. Kaitai is the protocol source of truth: one schema per SKU, built from shared blocks with neutral names.
+1. Use Home Assistant (HA) for Bluetooth discovery and proxies, entities, state restore, setup retries, polling,
+   colour-temperature bounds and versioned storage. The integration handles what is specific to Govee lights.
+2. Kaitai schemas define message layouts: one `.ksy` per SKU, built from shared blocks named for what they describe.
+   The integration checks every outgoing frame against the model's schema before sending it.
 3. A model is data only. Its `Model` declaration grants capabilities; importing a block grants nothing.
-4. Common code owns all behaviour. Model-specific code is not written in shared source, in a model folder or in tests.
-5. State is optimistic but marked unconfirmed until the evidence the mapping declares for that capability confirms it
-   (§4). Nothing is ever confirmed by a timer. Pacing the hardware needs (`Pacing` on the model) is a protocol fact.
-6. One word per idea, as §3.1 defines them. Its retired words do not come back in code, tests, docs or agent
-   instructions.
-7. Files sit where the layers in §2 say, named for what they hold; a model's folder and files are named for its model.
-8. Tests follow the [test rules](../../CONTRIBUTING.md#tests).
-9. Agent instructions and skills are short, accurate and current. Stale guidance is a bug.
-10. Release is the default connection mode; hold is an option on every model.
-11. Compatibility with earlier releases is kept as far as is practical, never at the cost of these principles.
-    [Migration](../migration.md) holds what helps users move over.
+   Keep model-specific logic out of shared code, model folders and feature tests.
+4. Show a requested value as unconfirmed until the lamp provides the evidence the model requires (§4).
+   A timer never confirms a write.
+5. Use the layer boundaries in §2 and the terms in §3.1 across code, tests, docs and agent instructions.
+6. Preserve compatibility with earlier releases where practical without breaking these principles.
+   [Migration](../migration.md) covers the upgrade.
 
 ## 2. Layers
 
+Paths are relative to `custom_components/ha_govee_led_ble/` unless they start with `tests/` or `frontend/`.
+Name files for what they contain and model folders and files for their model.
 Imports only point downward; `tests/test_layers.py` checks that integration subpackages import only the layers below them.
 
 | Layer | Package | Owns | Must not know |
@@ -74,8 +69,9 @@ Evidence lives on the model (`experimental`, `confirmation_issue`), not in a fol
 - **Write dialects become blocks.** A lamp that writes a value another way gets its own Kaitai writer, never a byte rewrite of another lamp's frame.
 - **Capabilities are explicit facts** in the mapping.
 - **One status shape.** `runtime/status.py` decodes replies into `Reply` and `Ack` values, the same for every model.
-- **Converters** are shared and named (`brightness_percent`, `brightness_register(20, 254)`, `kelvin_linear(min, max)`, …).
-  A model picks one by name and can override its parameters. A new converter goes into the shared set, not into a model.
+- **Converters** are shared (`brightness_percent`, `BrightnessRegister(20, 254)`, `KelvinRange(low, high)`).
+  A model picks one and supplies its parameters where needed. A new converter goes into the shared set, not into a model.
+
 ### 3.1 Identity and rules
 
 **Terms.** Use these words everywhere: code, Kaitai, docs and diagnostics.
@@ -91,8 +87,9 @@ Evidence lives on the model (`experimental`, `confirmation_issue`), not in a fol
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
 | Wi-Fi hardware / firmware version | The Wi-Fi chip's own versions, reported by models with one (H6199, queries `0x20` and `0x21`). Part of identity where a model reads them: the H6199's video settings depend on them, as in the reference. |
 | Identity | Everything known about the lamp: protocol ID, firmware, hardware and any extra versions. |
-| Identity source | Where a model gets each identity value: the advertisement (protocol ID) or a query (versions). Declared per model, never assumed. |
+| Identity source | Where a model gets each identity value: the advertisement (protocol ID) or a query (versions and, where needed, the physical light count). Declared per model, never assumed. |
 | Rule | A model setting that depends on identity, written as data. |
+| Facet | One thing a rule can set: a whole setting, a field (`scenes.scene_formats`), a mapping entry, or a set member (`capabilities.segment_brightness`). |
 
 Retired: **revision**, **partition**, **variant** (as an identity), **pact**, **goods type**, **profile**, **grammar**, and
 the group names `modern`, `hw102`, `legacy` and `pending`. "Legacy" still means old user data we clean up.
@@ -109,13 +106,13 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
 
 **One path for every model:**
 
-1. Learn the identity from the sources the model declares. The protocol ID normally comes from advertisements, because
-   HA always listens. Every lamp is registered with HA for active scanning, so scanners that can ask for the scan
-   response do; how a user's proxy scans is left to HA and the user (nothing more advanced for now); a model whose lamp also answers a protocol ID query declares it, and only then is the query a
-   fallback. Firmware, hardware and extra versions are queried on connection, after any encryption handshake.
-2. Check it. Two different protocol IDs at once, or a query that disagrees with the advertisement, is a conflict:
-   refuse and log it. A protocol ID the model does not list is not refused: it is handled as above, and a lamp that
-   advertises none matches only the cases that do not test the protocol ID.
+1. Learn the identity from the sources the model declares. The protocol ID comes from advertisements; a
+   [query fallback is not implemented](known-problems.md#unbuilt-features-and-known-defects).
+   The integration registers every lamp for HA's active scanning, which lets capable scanners request a scan
+   response. The user's proxy settings still apply. Read firmware, hardware and any extra identity values
+   on connection, after any encryption handshake.
+2. Check it. Two different protocol IDs at once are a conflict: refuse and log it.
+   An unlisted ID is handled as above. If the lamp advertises no ID, only conditions that do not test it can match.
 3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh makes the model's
    connect reads, and if a required one goes unanswered it raises "not ready", so HA retries setup and shows why.
    As in the reference, an unanswered required query is sent again until it is answered; more than ten unanswered
@@ -133,35 +130,24 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
 reference reads in two places. Adding a lamp reads its versions only (firmware, hardware, then a model's extras such
 as the H6199's Wi-Fi versions) and keeps them with the account. Opening its control page sets the lamp's clock, then
 reads the state in that device's own order (an H6199 reads brightness and gradual before power), using the stored
-versions until the lamp reports them again; the page is ready after the mode reply. At add time a missing firmware or hardware reply
-fails the connection; only the Wi-Fi versions (and the Wi-Fi MAC) may go unanswered. We do the same: firmware and
-hardware, and where a rule names the protocol ID an advertisement that carries one, are required; HA's "not ready" retry covers a missing reply. Rules choose each setting from the identity, and the identity is complete before any action, so no action is ever built while a
-required value is unknown. A version the lamp has not reported (only an optional one can be missing by then) holds
-no condition, so its feature is not offered until the lamp reports it, and its arrival reloads the entry like any
-identity change. Rules may vary status reads; identity reads and the retained palette stay fixed, since they are used
-before any rule applies.
+versions until the lamp reports them again; the page is ready after the mode reply. At add time a missing firmware or
+hardware reply fails the connection; only the Wi-Fi versions (and the Wi-Fi MAC) may go unanswered.
+We wait for firmware, hardware and any other required identity read. If a rule tests the protocol ID, we also
+wait for an advertisement, whether or not it contains an ID. An unreported optional version satisfies no condition;
+if a later reply changes the rule outcomes, the entry reloads. Rules may change status reads but not identity reads
+or the retained palette read.
 
 **A model's reads.** `StandardStatus` keeps two declarations apart, named for what they are; a
 value may be in one, the other or both:
 
-- `connect`: what a new connection reads once, each read required or optional. Which reads, and which are required,
-  come from the reference; the order is ours (a deliberate deviation): firmware, hardware and a
-  model's version extras first, because we keep no stored copy and the versions decide how replies are read; then
-  power, brightness, mode and the segment pages, the same for every model, with a model's other extras after them.
-  We do not set the clock: we offer no timers, so connecting changes nothing on the lamp. A model on the standard
-  sequence names nothing.
-- `polled`: what a held connection keeps up to date by asking again, each read on a clock from the model's pacing
-  (power every poll; brightness and mode, and the segment pages, on their own clocks). The lamp's own reports and the
-  reads after a write (`Model.confirm`) keep values current too. `reread_on` names the events after which the
-  connect reads (identity aside) and the settings are made again: today, power changing outside the integration.
-
-Our poll, not the reference's heartbeat (a deliberate improvement). While connected, the
-reference's only recurring read is a heartbeat: a power read every 2 s by default, skipped while a transfer is busy,
-and ignored until the connect reads have finished. It makes the connect reads again when the heartbeat shows off to
-on and after a power-on write is acknowledged; versions are never read again within a connection; brightness and mode
-writes trust their acknowledgement. Because the heartbeat carries only power, the reference misses a change made with
-the lamp's wired remote (mode, colour, brightness) until the lamp is switched off and on or reconnects. Our poll reads
-state on its clocks, so Home Assistant follows the remote. `polled` describes that poll; there is no heartbeat support.
+- `connect`: what a new connection reads once, each read required or optional. The reference determines which reads
+  we make and which replies we need, but we use our own order: all identity reads first, including the physical light
+  count where required, then power, brightness, mode and segment pages. The identity determines how those replies
+  are read and how many segment pages to request. We do not set the clock because we offer no timers.
+  Models using the standard sequence need no declaration.
+- `polled`: which values a held connection asks for again and on which schedule (§6).
+  `reread_on` names events that repeat the state and settings reads, currently power changing outside the integration.
+  Lamp reports and the confirmation reads in `Model.confirm` also keep values current.
 
 **Worked out from the identity as it is now.** Anything that depends on a lamp's identity (its
 Studio categories, the features and effects it offers, the route an effect starts by and what Studio then expects to
@@ -181,8 +167,7 @@ in a written "otherwise". For example, H618A segment read-back: protocol 3/1 on 
 four per page (a labelled deviation); otherwise three per page.
 
 **One rule per reference check.** A rule mirrors exactly one check and names it, because the
-reference sometimes has several different checks for one feature. It gives only the facets that check decides: a whole
-setting, one field of it (`scenes.scene_formats`) or one member of a set (`capabilities.segment_brightness`). One check may
+reference sometimes has several different checks for one feature. A rule gives only the facets that check decides. One check may
 decide several facets (the H6199's command language decides its writers, music and status). No two rules give the
 same facet, so rules never conflict and their order does not matter. A value that follows from another is worked out,
 never stated: where an identity does not read its section pages, its section writes are confirmed by acknowledgement.
@@ -204,8 +189,8 @@ Conditions inside one alternative must all hold. A rule may list alternatives, a
 Versions compare part by part as numbers, the way the reference behaviour compares them, including across chip
 families. One shared helper (`models/versions.py`) parses versions; no model does its own number handling.
 
-Pacing is the one setting no rule varies: identity
-is read with it, before any rule can apply.
+`Pacing` records the timing the hardware needs. It is fixed per model because the integration uses it before reading
+identity and applying rules.
 
 **No catch-alls.** A rule's "otherwise" is a written outcome for one setting, never a fallback for unknown lamps:
 a lamp with an unlisted protocol ID is resolved as the model's newest listed one, never through an "otherwise".
@@ -229,9 +214,8 @@ shared code.
 | H617A | 10/1 | Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.03. |
 | H618A | 2/1, 3/1 | Segment read-back: the two cases above. Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02, or 3/1 on hardware ≥ 3.00.00 (observed on hardware 3.08.01, firmware 1.00.11). |
 | H6199 | 1/1, 2/1, 3/1, 4/1 | Writers: 1/1 uses its own brightness, colour, music and DIY upload writers. Each reference check has its own rule (scene uploads and video sound effects, relative brightness and blank screen, white balance, camera controls, DreamView and group brightness), using protocol ID, hardware ranges and firmware. |
-| A model identified by its Bluetooth name | none, beside its listed IDs | Bluetooth name prefix, exact firmware and hardware, sometimes the handshake's plaintext marker. |
-
 **Product type** stays a documentation hint about which SKUs may behave alike. It is never a rule input.
+Bluetooth-name and handshake-marker rule conditions are [not built](known-problems.md#unbuilt-features-and-known-defects).
 
 ## 4. Runtime: what replaces the coordinator
 
@@ -242,7 +226,7 @@ Small components, each owning one thing, behind one thin `DataUpdateCoordinator`
 | `Link` | HA Bluetooth device lookup, `bleak-retry-connector`, hold/release, notify subscription, versioned session encryption (`v2` implemented, minimum version latched per device from advertisements and characteristic `2b12`) |
 | `Identity` | Gathering the lamp's identity (§3.1) from advertisements and replies; whether the values setup needs are in |
 | `DeviceState` | Per-field `observed` and `requested` values with confirmation status; last observed static baseline |
-| `Commands` | intent → mapping → Kaitai writer → frames → send → await declared evidence. The first request goes out at once; later ones coalesce latest-wins per control. The last state-changing request's owner lets Live/foreground supersede ; what a write may also change (a left effect, power, DreamView members) is read back after it; a request answers whether the lamp confirmed every value it asked for, which Studio's Apply, Live and Cancel report |
+| `Commands` | Turns a request into validated frames and waits for the required evidence. When requests queue for the same control, only the latest is sent. Tracks who last requested a change so a newer Apply or light command can take over from Live. Reads back other values the write may have changed, and reports whether the lamp confirmed the requested values. |
 | `Status` | Decodes notifications and replies with the status layout the model's rules choose into replies that `DeviceState` applies |
 | `Effects` (runtime side) | Uploads run through `Commands` as intents that `effects/` compiles; effect readback where the device supports it |
 | `Recovery` (inside `Commands`) | Only what HA does not already do: re-subscribe after reconnect, read identity before the waiting command is built and state after it is sent. It never infers state. A disconnect ends only the waits for replies; identity and state belong to the lamp. A held link the lamp ends is reconnected through the routine refresh |
@@ -333,7 +317,9 @@ lamp that is off, and has no preview restore of its own. The first Live write ta
 back (outcome `restored`). Where the lamp ran an effect no request starts again, Cancel puts back its static
 appearance instead (outcome `restored_static`). An identity that runs no such effect and cannot be put back
 (`Model.restorable`: no static colour write, or no way to read the colours it would write back, either section pages or a mode reply that carries colour) runs Live
-as live only, says so on the Live control, and turning it off leaves the effect (outcome `live_only`). A put back the lamp does not confirm is a failed Cancel (`device_state_unconfirmed`).
+as live only, says so on the Live control, and turning it off leaves the effect (outcome `live_only`).
+A newer Apply or light command can take over (`superseded`), so Cancel does not overwrite it.
+If the lamp does not confirm the restore, Cancel fails with `device_state_unconfirmed`.
 
 ## 5. Effect Studio
 
@@ -365,7 +351,7 @@ table and colour limits, and layer fields by name. They attach to the route auto
 fields where the reference differs. A model repeats nothing shared. There are no starter drafts: Studio offers what the
 reference offers that lamp, nothing invented.
 
-**Effect permissions are separate facts per device.** Playing a built-in scene, editing a palette scene, uploading a
+**Effect operations are separate facts per device.** Playing a built-in scene, editing a palette scene, uploading a
 painted effect, a single or multi DIY, an authored layered effect, and a model's own effect bodies are each a separate
 fact on the mapping, each varied by rules, each with its own upload route and start code where it has one. A model can
 play scenes and music with no DIY (H1A43), or take single but not multi DIY (H6022). Where an upload lands (a
@@ -378,21 +364,14 @@ it (`Start.DIY` or `Start.SCENE`), and its start code or slot range. Rules vary 
 guard lets an upload travel only in a transfer one of the model's routes declares; A3 also carries scenes and music
 bodies on every lamp. A route needing another framing is added with the first model that needs it, never ahead of it.
 
-**The device lists its Studio items.** The integration derives them in Python from the mapping and its routes: a
-painted route gives Canvas, a palette route the Effect Builder, a layered route the Layered editor, zones or parts the
-Multi-part composer, and scenes, music and video the Mode and Scene customiser. The `device` command sends that
-resolved list, with each item's parameters filled from the model's own configuration (Canvas takes its segment or
-light count from the model). The panel draws what it is sent.
+**The device lists its Studio items.** The `device` command sends the resolved `catalogue` and `effect_categories`.
+The panel offers Video, Scenes, Effects, Canvas, Multi-Layered, Reactive and Advanced only where available.
+Segment RGB control gives Canvas (`static_rgb`), which sets static colours. A painted upload route gives Paint
+under Effects; it is not Canvas.
 
-**Shared screens and six controls.** The five screens are Canvas, Effect Builder, Layered editor, Multi-part composer
-and Mode and Scene customiser. The controls are slider, choice, toggle, colour, palette and segment or point picker. A
-new screen or control is a shared addition made with the first model that needs it, never ahead of it. A model whose
-reference has a Studio surface not yet built is added without it, and the gap is recorded.
-
-**Effects describe their own parameters.** Each declares name, control, range or choices, default, and which layers or
-zones it applies to. One editor renders any effect from that. Layouts are shared shapes: painted segments, palette DIY,
-layered (named layer fields, not bit masks), zones and light sources. A model picks shapes; a new shape is a shared
-addition.
+The shared editors use the supplied limits, defaults and choices, including the segment count for Canvas and the
+brightness zones for Video. A new editor or control is shared and added with the first model that needs it.
+Multi-part authoring is [not built](known-problems.md#unbuilt-features-and-known-defects).
 
 **Scenes and defaults.** A lamp's scenes are its own catalogue's, the raw `scenes.json`, loaded once and lazily off
 the event loop, never per device. Music, video and scene defaults come from `scenes.json`, `Model.music` and
@@ -411,14 +390,14 @@ parameters the compiler accepts.
 
 ## 6. Polling and other decisions
 
-- **Polling (after the reference):** one mechanism, HA's coordinator poll. A held link is polled
-  every `Pacing.hold_poll` seconds (2) for power alone, as the reference does; that keeps it busy, and the H617A ends
-  a link 10.0 s after our last frame ("remote user terminated", 12 of 12 samples). When power changed outside HA,
-  everything is read, settings included. Unlike the reference, which watches a lamp only while its page is open and
-  reads again when it reopens, HA also reads brightness and mode every `state_poll` (15 s) and the segment pages
-  every `segment_poll` (60 s), so a remote's colour or scene change is seen. A brightness or power the lamp reports
-  unasked is applied at once, and a reported power change also has the next poll read everything. Release mode polls
-  every 30 s, connecting and reading everything each time. A lamp HA cannot see advertising is not polled at all.
+- **Polling:** Release is the default and Hold is available on every model.
+  Release connects and reads identity, state and settings every 30 s, then frees the connection.
+  Hold keeps the connection open. By default it reads power every 2 s (`Pacing.hold_poll`), brightness and mode every
+  15 s (`state_poll`), and segment pages every 60 s (`segment_poll`). The regular power read keeps the link active:
+  the H617A ended it 10.0 s after our last frame in 12 of 12 samples ("remote user terminated").
+  The reference's recurring read is power only; the extra reads let HA follow changes made with a wired remote.
+  HA applies unsolicited power and brightness reports at once and rereads state and settings after an outside power
+  change. A lamp HA cannot see advertising is not polled.
 - **Model inference from title and advertised-model auto-switch** are kept, isolated in the config-entry setup path.
 - **Home Assistant norms for BLE lights** ([Bluetooth](https://contributors.home-assistant.io/core/integrations/bluetooth/), [adapters](https://www.home-assistant.io/connectivity/bluetooth/), [ESPHome proxy](https://esphome.io/components/bluetooth_proxy/)): list `bluetooth_adapters` as a dependency; never start our own scanner; look the
   device up with `async_ble_device_from_address(..., connectable=True)`; do not reuse a `BleakClient` between

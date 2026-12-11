@@ -14,6 +14,7 @@ from ..vocab import (
     Model,
     Pacing,
     PolledRead,
+    ProtocolId,
     Queries,
     Read,
     Scenes,
@@ -27,7 +28,7 @@ _PALETTE_ROUTE = replace(DIY_ROUTE, destination_range=(1, 240))
 
 MODEL = Model(
     sku="H600A",
-    protocol_ids=frozenset({(1, 1), (2, 1)}),
+    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -56,5 +57,4 @@ MODEL = Model(
     effects={EffectKind.PALETTE: _PALETTE_ROUTE, EffectKind.PALETTE_COMBINED: _PALETTE_ROUTE},
     palette=WHOLE_LIGHT_PALETTE,
     pacing=Pacing(idle_release=1.5),
-    confirmation_issue=494,
 )

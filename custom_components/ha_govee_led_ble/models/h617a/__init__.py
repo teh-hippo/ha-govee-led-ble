@@ -9,6 +9,7 @@ from ..vocab import (
     Case,
     KelvinRange,
     Model,
+    ProtocolId,
     Queries,
     Rule,
     SceneGeometry,
@@ -24,7 +25,7 @@ _LIGHTS = 15
 
 MODEL = Model(
     sku="H617A",
-    protocol_ids=frozenset({(10, 1)}),
+    protocol_ids=frozenset({ProtocolId(10, 1)}),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -54,5 +55,4 @@ MODEL = Model(
             otherwise={"scenes.scene_formats": frozenset({0})},
         ),
     ),
-    confirmation_issue=443,
 )

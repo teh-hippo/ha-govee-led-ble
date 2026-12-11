@@ -9,6 +9,7 @@ from ..vocab import (
     Case,
     KelvinRange,
     Model,
+    ProtocolId,
     Queries,
     Rule,
     SceneGeometry,
@@ -20,12 +21,12 @@ from ..vocab import (
     rgbic_music,
 )
 
-_CHIP_3 = When(hardware_at_least="3.00.00", protocol_ids=frozenset({(3, 1)}))
+_CHIP_3 = When(hardware_at_least="3.00.00", protocol_ids=frozenset({ProtocolId(3, 1)}))
 _LIGHTS = 15
 
 MODEL = Model(
     sku="H618A",
-    protocol_ids=frozenset({(2, 1), (3, 1)}),
+    protocol_ids=frozenset({ProtocolId(2, 1), ProtocolId(3, 1)}),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -61,5 +62,4 @@ MODEL = Model(
             otherwise={"scenes.scene_formats": frozenset({0})},
         ),
     ),
-    confirmation_issue=690,
 )

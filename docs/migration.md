@@ -1,7 +1,8 @@
 # Migration from master
 
-**Migration only.** Everything here helps move models and users over from master. It is not design or standard.
-Delete this file when the migration is done.
+**Migration only.** This guide covers moving existing models and user data from `master` to `rebuild`.
+The [architecture](rebuild/architecture.md) and [model guide](models.md) define the lasting design.
+Delete this guide when the migration is done.
 
 ## Moving a model over from master
 
@@ -66,8 +67,10 @@ checks each model against the evidence. After that the baseline is deleted. See 
 
 These are where an existing install can change; each is helped individually when it matters:
 
-1. **Entity unique IDs:** the switch-suffix swaps, number IDs derived from translation keys, the
-   configured-strings select and the lower-case colonless address. Drift creates `_2` entities and breaks automations.
+1. **Entity unique IDs:** keep the lower-case Bluetooth address without colons and the translation keys used for
+   number IDs. A part's light uses `{addr}_{key}` and retains its hidden `{addr}_{key}_enabled` switch.
+   The old configured-strings select is currently removed as a legacy entity; check its upgrade path when
+   string-light models move over. Unexpected ID changes create `_2` entities and break automations.
 2. **Effect names:** the `effect_list` labels, scene and music aliases and reserved names that automations call.
 3. **Storage versions:** the effect stores across versions, the migration backup, UUID and entry-ID keying. A newer
    version blocks rollback.
@@ -85,4 +88,5 @@ Three documents described master as it stood on 2026-12-03 and were retired once
 them with `git show <commit>:<path>`, using the last commit that held each (`git log --diff-filter=D -- <path>`):
 `docs/rebuild/survey.md` (per-SKU capability matrix, Kaitai inventory, model-specific code in master),
 `docs/rebuild/compatibility-contract.md` (config entries, entities, services, storage and the Studio API master
-exposes) and the issue-case tables' per-area and per-SKU counts.
+exposes). The retired per-area and per-SKU counts are in earlier versions of
+[`docs/migration-issue-cases.md`](migration-issue-cases.md); use `git log -- docs/migration-issue-cases.md` to find them.

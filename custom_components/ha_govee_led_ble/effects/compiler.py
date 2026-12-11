@@ -285,11 +285,11 @@ def _video(content: Mapping[str, Any], model: Model) -> intents.VideoIntent:
     position = None
     if content.get("white_balance_position") is not None:
         position = integer(content, "white_balance_position", 1, len(video.white_balance))
-    edges = None
+    zones = None
     if (levels := content.get("relative_brightness")) is not None:
         if not isinstance(levels, Mapping):
-            raise EffectError("relative brightness must give a level for each edge")
-        edges = tuple(integer(levels, edge, 0, PERCENT_MAX) for edge in video.edges)
+            raise EffectError("relative brightness must give a level for each zone")
+        zones = tuple(integer(levels, zone, 0, PERCENT_MAX) for zone in video.brightness_zones)
     blank = None if content.get("blank_screen") is None else _flag(content, "blank_screen")
     policy = None
     if any(content.get(key) is not None for key in _BLANK_POLICY):
@@ -304,8 +304,8 @@ def _video(content: Mapping[str, Any], model: Model) -> intents.VideoIntent:
     settings: list[intents.VideoSettingIntent] = []
     if position is not None:
         settings.append(intents.WhiteBalance(position))
-    if edges is not None:
-        settings.append(intents.EdgeBrightness(edges))
+    if zones is not None:
+        settings.append(intents.EdgeBrightness(zones))
     if blank is not None:
         settings.append(intents.BlankScreen(blank, policy))
     return intents.VideoIntent(content["mode"], **given, settings=tuple(settings))

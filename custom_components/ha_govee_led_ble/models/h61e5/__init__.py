@@ -11,13 +11,14 @@ from ..vocab import (
     Capability,
     ConnectRead,
     Control,
-    Installed,
     KelvinRange,
     Model,
+    ProtocolId,
     Queries,
     Read,
     SceneGeometry,
     Scenes,
+    SegmentLayout,
     StandardCommands,
     StandardStatus,
     rgbic_layered_presets,
@@ -28,7 +29,7 @@ _LIGHTS = 36
 
 MODEL = Model(
     sku="H61E5",
-    protocol_ids=frozenset({(1, 1), (2, 1)}),
+    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -55,7 +56,7 @@ MODEL = Model(
     palette=STANDARD_PALETTE,
     layered_presets=rgbic_layered_presets(_LIGHTS),
     lights=_LIGHTS,
-    installed=Installed(per_segment=3, most_segments=12),
+    segment_layout=SegmentLayout(lights_per_segment=3, max_segments=12),
     controls=frozenset({Control.POWER_ON_BEHAVIOUR, Control.GRADUAL, Control.LIGHT_COUNT}),
     experimental=True,
     confirmation_issue=731,
