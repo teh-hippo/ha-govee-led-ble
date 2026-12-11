@@ -18,6 +18,7 @@ export interface DeviceCapabilities {
   display_name: string;
   model: string;
   segment_count: number;
+  light_count?: number | null;
   light_entity_id: string | null;
   confirmation_issue: number | null;
   support_quality: SupportQuality;
@@ -38,6 +39,8 @@ export interface DeviceCapabilities {
 export interface DeviceLiveState {
   config_entry_id: string;
   can_control: boolean;
+  segment_count?: number;
+  light_count?: number | null;
   active_state: ObservedEffectState | null;
   effect_compatibilities: Record<string, EffectCompatibility>;
   retained_music_edit: RetainedMusicEdit | null;

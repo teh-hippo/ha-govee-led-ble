@@ -42,7 +42,7 @@ from .studio.websocket import async_register as async_register_studio_websocket
 type GoveeConfigEntry = ConfigEntry[GoveeCoordinator]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS = [Platform.LIGHT, Platform.SELECT, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [Platform.LIGHT, Platform.NUMBER, Platform.SELECT, Platform.SENSOR, Platform.SWITCH]
 _LOGGER = logging.getLogger(__name__)
 _EXPERIMENTAL_OPTION_RETIRED = 2  # entries before this version may carry the retired "experimental" option
 

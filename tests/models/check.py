@@ -30,6 +30,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     EffectKind,
     IdentityValue,
     Model,
+    NumberSpec,
     Read,
     Register,
     SelectSpec,
@@ -140,7 +141,13 @@ def _control_translations() -> list[str]:
         for control in Control:
             spec = CONTROL_SPECS[control]
             platform = (
-                "switch" if isinstance(spec, SwitchSpec) else "select" if isinstance(spec, SelectSpec) else "sensor"
+                "switch"
+                if isinstance(spec, SwitchSpec)
+                else "select"
+                if isinstance(spec, SelectSpec)
+                else "number"
+                if isinstance(spec, NumberSpec)
+                else "sensor"
             )
             entry = entity.get(platform, {}).get(control.value)
             if not isinstance(entry, dict):
@@ -311,6 +318,10 @@ def _controls(model: Model) -> list[str]:
         query_op = model.status.queries.gradual()[1]
         if write_op != query_op:
             errors.append(f"gradual write opcode 0x{write_op:02x} does not match gradual query opcode 0x{query_op:02x}")
+    if Control.LIGHT_COUNT in model.controls and (
+        model.installed is None or not isinstance(model.light_capacity, int) or model.light_capacity < 1
+    ):
+        errors.append("light count control needs installed lights and a positive factory light count")
     return errors
 
 

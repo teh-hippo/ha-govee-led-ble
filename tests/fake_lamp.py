@@ -197,6 +197,10 @@ class Lamp:
         self.clients: list[FakeClient] = []
         self.written: list[bytes] = []
         self._upload = 0
+        self.lights = speaks.lights
+        self._calibrating = False
+        self._pending_lights: int | None = None
+        self.light_count_reply: dict[int, Literal["accepted", "refused", "unanswered", "applied_unanswered"]] = {}
 
     def handle(self, client: FakeClient, data: bytes) -> None:
         self.written.append(data)
@@ -246,6 +250,9 @@ class Lamp:
                 client.notify(frame(A1_PREFIX, A1_UPLOAD, self.uploads == "refused"))
             return
         if write.header == COMMAND_PREFIX:
+            if _named(write.body.opcode) == "light_count":
+                self._handle_light_count(client, write.body.body)
+                return
             if _named(write.body.opcode) == "power_on_behaviour":
                 self.bulk_settings[0x41] = bytes([2, int(write.body.body.state)])
             else:
@@ -265,6 +272,44 @@ class Lamp:
         if (reply := self._reply(domain, int(getattr(body, "group", getattr(body, "setting", 0))))) is not None:
             asyncio.get_running_loop().call_later(self.delay.get(domain, 0), client.notify, reply)
         return
+
+    def _handle_light_count(self, client: FakeClient, op: Any) -> None:
+        action = int(op.action)
+        mode = self.light_count_reply.get(action, "accepted")
+        if mode == "unanswered":
+            return
+        if mode == "refused":
+            client.notify(frame(COMMAND_PREFIX, 0x46, 1))
+            return
+        if action == 0:
+            self._calibrating = True
+            self._pending_lights = None
+        elif action == 1 and self._calibrating:
+            self._pending_lights = int(op.payload.count)
+        elif action == 3:
+            self._calibrating = False
+            self._pending_lights = None
+        elif action == 4 and self._calibrating and self._pending_lights is not None:
+            self._set_lights(self._pending_lights)
+            self._calibrating = False
+            self._pending_lights = None
+        if mode != "applied_unanswered":
+            client.notify(frame(COMMAND_PREFIX, 0x46, 0))
+
+    def _set_lights(self, lights: int) -> None:
+        self.lights = lights
+        self.versions[Domain.physical_ic_count] = lights.to_bytes(2)
+        if (installed := self.speaks.model.installed) is not None:
+            raw = (
+                (lights + installed.per_segment - 1) // installed.per_segment
+                if installed.round_up
+                else lights // installed.per_segment
+            )
+            count = min(max(1, raw), installed.most_segments)
+            if count < len(self.segments):
+                self.segments = self.segments[:count]
+            elif count > len(self.segments):
+                self.segments = [*self.segments, *([(100, WHITE)] * (count - len(self.segments)))]
 
     def _apply(self, command: Any, data: bytes) -> None:
         if command.opcode == Cmd.CommandOp.multi:

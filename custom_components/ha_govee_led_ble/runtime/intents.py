@@ -14,6 +14,7 @@ from ..models.vocab import (
     REGISTER_VALUES,
     BlankScreenPolicy,
     Capability,
+    Control,
     EffectKind,
     EffectRoute,
     Evidence,
@@ -219,6 +220,11 @@ class SetRegister:
 
 
 @dataclass(frozen=True)
+class SetLightCount:
+    count: int
+
+
+@dataclass(frozen=True)
 class PaintDiy:
     """A painted DIY body: zero-based segment groups sharing one fill, activated by `code`."""
 
@@ -293,6 +299,7 @@ type Intent = (
     | EdgeBrightness
     | BlankScreen
     | SetRegister
+    | SetLightCount
     | DreamviewIntent
     | PaintDiy
     | PaletteDiy
@@ -501,6 +508,10 @@ def also_changed(m: Model, intent: Intent, mode: object) -> list[Read]:
         found.append(Read.DREAMVIEW_BRIGHTNESS)  # the positions are read back, not guessed
     if isinstance(intent, DreamviewMemberConnection):
         found.append(Read.DREAMVIEW_MEMBERS)
+    if isinstance(intent, SetLightCount):
+        found.extend((Read.POWER, Read.COLOUR_MODE))
+        if Read.SEGMENTS not in m.status.bulk or Read.COLOUR_MODE not in m.reads:
+            found.append(Read.SEGMENTS)
     return [read for read in found if read in m.reads]
 
 
@@ -508,6 +519,8 @@ def evidence(m: Model, intent: Intent) -> Evidence | None:
     """What confirms an intent. A video setting is confirmed by the lamp accepting it, as the reference does."""
     if isinstance(intent, SetRegister):
         return intent.register.read
+    if isinstance(intent, SetLightCount):
+        return Read.PHYSICAL_IC_COUNT
     if isinstance(intent, PartPower) and Read.PARTS in m.reads:
         return Read.PARTS  # the lamp's fresh part flags, not a bare acknowledgement
     if isinstance(intent, (PartPower, WhiteBalance, EdgeBrightness, BlankScreen, *DREAMVIEW_INTENTS)):
@@ -589,6 +602,11 @@ def setting_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
     return {}
 
 
+def cancel_light_count(m: Model) -> bytes:
+    """Build the guarded cancel frame that exits cuttable-strip calibration mode."""
+    return guard(m.schema, [m.commands.writers.light_count_cancel()], m.transfers)[0]
+
+
 def frames(m: Model, intent: Intent) -> list[bytes]:
     """Build an intent's frames for a model with its rules applied, refusing anything its schema rejects."""
     cap = capability(intent)
@@ -667,6 +685,13 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
             if register is Register.GRADUAL:
                 return [write.gradual(value)]
             return [_REGISTER_WRITERS[register](value)]
+        case SetLightCount(count):
+            if Control.LIGHT_COUNT not in m.controls:
+                raise ValueError(f"{m.sku} with this identity has no light count setting")
+            capacity = m.light_capacity
+            if isinstance(count, bool) or capacity is None or not 1 <= count <= capacity:
+                raise ValueError(f"light count must be between 1 and {capacity}")
+            return write.light_count(count)
         case _ if isinstance(intent, DREAMVIEW_INTENTS):
             return [_dreamview(m, intent)]
         case NativeEffect():

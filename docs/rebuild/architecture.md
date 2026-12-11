@@ -166,7 +166,8 @@ state on its clocks, so Home Assistant follows the remote. `polled` describes th
 **Worked out from the identity as it is now.** Anything that depends on a lamp's identity (its
 Studio categories, the features and effects it offers, the route an effect starts by and what Studio then expects to
 see) is worked out from that lamp's resolved identity, never from the model as declared and never kept from before
-setup read it. The resolved identity is fixed while the entry is loaded because any change to it reloads the entry.
+setup read it. While the entry is loaded, rule and protocol-ID changes reload the entry; a light-count change updates
+the resolved geometry in place without dropping a held connection.
 Choices made before any lamp is known (setup and option forms, entry migration, whether Studio is registered, which
 entities exist) offer what some identity of the model takes, and the lamp's identity then narrows them.
 

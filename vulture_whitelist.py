@@ -51,7 +51,13 @@ _._attr_entity_registry_visible_default  # select.py
 _._attr_entity_registry_enabled_default  # select.py
 _.current_option  # select.py
 _.async_select_option  # select.py
-_.native_value  # sensor.py
+_.native_value  # sensor.py, number.py
+_._attr_mode  # number.py
+_._attr_native_min_value  # number.py
+_.native_max_value  # number.py
+_._attr_native_step  # number.py
+_._attr_native_unit_of_measurement  # number.py
+_.async_set_native_value  # number.py
 
 # --- Model evidence: read by reviewers and tests/models/check.py ---
 _.mirrors  # models/vocab.py

@@ -409,6 +409,8 @@ export function decodeDeviceLiveState(value: unknown): DeviceLiveState {
   return {
     config_entry_id: string(state.config_entry_id, "device config entry ID"),
     can_control: boolean(state.can_control, "device can control"),
+    ...(state.segment_count === undefined ? {} : { segment_count: number(state.segment_count, "device segment count") }),
+    ...(state.light_count === undefined ? {} : { light_count: nullableNumber(state.light_count, "device light count") }),
     active_state: active,
     effect_compatibilities: compatibilities as DeviceLiveState["effect_compatibilities"],
     retained_music_edit: decodeRetainedMusicEdit(state.retained_music_edit),

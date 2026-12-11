@@ -98,7 +98,7 @@ def decode(model: Model, frame: bytes, bulk: BulkAssembly | None = None) -> Ack 
                 return Reply((domain, 0), identity={domain: text})
             return Reply((domain, int(data.selector)))
         case "physical_ic_count":
-            return Reply((domain, 0), identity={domain: str(data.count)})
+            return Reply((domain, 0), {domain: data.count}, identity={domain: str(data.count)})
         case "segments" if Read.SEGMENTS in model.reads:
             fields: dict[FieldKey, object] = {}
             for n, record in enumerate(data.segments, _first(model, data.group)):

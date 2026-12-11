@@ -95,13 +95,16 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         super().__init__(coordinator)
         self._attr_unique_id = self.addr
         model = coordinator.resolved  # entities are created once setup has the identity values it needs
-        self._segments = range(1, model.commands.segments + 1)
         self._kelvin = model.commands.kelvin
         self._attr_min_color_temp_kelvin = self._kelvin.low
         self._attr_max_color_temp_kelvin = self._kelvin.high
         self._dims = Capability.BRIGHTNESS in model.capabilities
         self._attr_supported_color_modes = _colour_modes(model.capabilities, _MAIN_DIMMING)
         self._kelvin_hint: int | None = None  # Kelvin intent whose rendering a uniform RGB readback shows
+
+    @property
+    def _segments(self) -> range:
+        return range(1, self.coordinator.resolved.commands.segments + 1)
 
     def _unconfirmed(self) -> list[str]:
         names = {

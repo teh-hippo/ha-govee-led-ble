@@ -344,6 +344,11 @@
         "name": "Ring"
       }
     },
+    "number": {
+      "light_count": {
+        "name": "Light count"
+      }
+    },
     "select": {
       "strip_direction": {
         "name": "Strip direction",

@@ -211,6 +211,8 @@ class Studio:
         return {
             "config_entry_id": entry.entry_id,
             "can_control": can_control,
+            "segment_count": model.commands.segments,
+            "light_count": model.lights,
             "active_state": _public_active_state(self.docs[DEVICE_CACHE].data["devices"].get(entry.entry_id)),
             "effect_compatibilities": self.compatibilities(entry),
             "retained_music_edit": retained_music_edit,

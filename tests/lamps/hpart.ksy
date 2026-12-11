@@ -9,6 +9,7 @@ meta:
     - /protocol/blocks/lamp_reports
     - /protocol/blocks/segment_page
     - /protocol/blocks/command_ack
+    - /protocol/blocks/light_count
     - /protocol/blocks/parts
     - /protocol/blocks/power_on
 doc: |
@@ -69,6 +70,7 @@ types:
             'command_op::multi': multi
             'command_op::part_enable': parts::enable
             'command_op::power_on_behaviour': power_on::setting
+            'command_op::light_count': light_count::operation
             'command_op::gradual': standard_commands::flag_cmd
             'command_op::gradual_early': standard_commands::flag_cmd
   multi:
@@ -159,4 +161,5 @@ enums:
     0x14: gradual_early
     0x30: part_enable
     0x41: power_on_behaviour
+    0x46: light_count
     0xa3: gradual

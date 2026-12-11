@@ -99,7 +99,9 @@ and you extend it with what you learn. It stays outside the repository.
   `Control` vocabulary (`CONTROL_SPECS` binds each `Control` to its `Register` or `Read`, options and defaults;
   `CAMERA_CONTROLS` is shorthand for a camera lamp's four controls). `power_on_behaviour` reads via `status.bulk` on
   combined-read lamps and via standalone `0xaa 0x41` (`Queries.power_on_behaviour`, selector 0 or 2) on standalone
-  lamps. Every member of `Model.controls` requires direct evidence from a reachable screen or device-settings page for
+  lamps. `Control.LIGHT_COUNT` exposes cuttable-strip calibration (`Writers.light_count`, `Writers.light_count_cancel`)
+  on models with `Model.installed` and factory `Model.lights`, reading `Read.PHYSICAL_IC_COUNT` through `status.connect`
+  and updating `lights` and segment counts live. Every member of `Model.controls` requires direct evidence from a reachable screen or device-settings page for
   that product type in the reference; `master`'s flags are never sufficient evidence to include a control, and
   `UNGRADED` is never edited without operator approval. Controls are never force-fit: if the reference exposes
   different options, wire codes, entity kinds or only a subset of controls, stop and report the exact wire and UI

@@ -20,7 +20,7 @@ from .const import (
 )
 from .defaults import get_defaults
 from .effect_names import Entry, categories_from_options, entries, native_categories, saved_effects
-from .models.vocab import Model, Part, ProtocolId, any_identity, outcomes
+from .models.vocab import Model, Part, ProtocolId, any_identity, outcomes, resolve
 from .runtime.device import Device
 from .runtime.encryption import EncryptionLatch
 from .runtime.identity import ProtocolConflictError
@@ -54,10 +54,11 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self.model = model
         latch = hass.data.setdefault(ENCRYPTION_LATCHES, {}).setdefault(self.address, EncryptionLatch())
         self.device = Device(hass, self.address, model, latch=latch)
-        self.device.on_change = self.async_update_listeners
+        self.device.on_change = self._on_device_change
         self.device.on_lost = self._lost
         self.device.commands.saved = self._saved_default
-        self._resolved: Model | None = None  # what the rules gave at setup; a change reloads the entry
+        self._base: Model | None = None  # rules' outcome without installed light count; a change reloads the entry
+        self._resolved: Model | None = None  # what the rules and installed count give; light count updates in place
         self._protocol_id: ProtocolId | None = None  # the first one seen; a change to another reloads the entry too
         self.device.link.hold = entry.options.get(CONF_CONNECTION_MODE) == CONNECTION_MODE_HOLD
         options = entry.options
@@ -94,13 +95,14 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             raise UpdateFailed(f"{self.model.sku} has not reported its {' and '.join(missing)}")
         try:
             resolved, protocol_id = identity.current, identity.protocol_id
+            base = self._rule_outcome(protocol_id)
         except ProtocolConflictError as err:
             raise UpdateFailed(f"{self.model.sku}: {err}") from err
         if self._protocol_id is None:
             self._protocol_id = protocol_id  # a first advertisement after setup is not a change
         if self._resolved is None:
-            self._resolved = resolved
-        elif (resolved, protocol_id) != (self._resolved, self._protocol_id) and self.config_entry is not None:
+            self._base, self._resolved = base, resolved
+        elif (base, protocol_id) != (self._base, self._protocol_id) and self.config_entry is not None:
             # A firmware update, or an optional Wi-Fi version arriving, changed what the lamp supports: set it
             # up again, as HA does for new capabilities, so everything built at setup (entities, repairs) follows.
             _LOGGER.info(
@@ -111,6 +113,46 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
                 protocol_id,
             )
             self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
+        elif resolved != self._resolved:
+            self._resolved = resolved
+            self._saved = (-1, ())
+            self._entries.clear()
+
+    def _rule_outcome(self, protocol_id: ProtocolId | None) -> Model:
+        identity = self.device.identity
+        return resolve(
+            self.model,
+            identity.firmware,
+            identity.hardware,
+            protocol_id,
+            advertised=identity.advertised,
+            wifi_firmware=identity.wifi_firmware,
+            wifi_hardware=identity.wifi_hardware,
+        )
+
+    def _sync_resolved(self) -> None:
+        """Keep `_resolved` current when only the installed light count changed, without dropping a held link."""
+        identity = self.device.identity
+        if self._resolved is None or identity.missing:
+            return
+        try:
+            protocol_id = identity.protocol_id
+            outcome = self._rule_outcome(protocol_id)
+            if self._protocol_id is None and protocol_id in self.model.protocol_ids and outcome == self._base:
+                self._protocol_id = protocol_id
+            if (outcome, protocol_id) != (self._base, self._protocol_id):
+                return
+            resolved = identity.current
+        except ProtocolConflictError:
+            return
+        if resolved != self._resolved:
+            self._resolved = resolved
+            self._saved = (-1, ())
+            self._entries.clear()
+
+    def _on_device_change(self) -> None:
+        self._sync_resolved()
+        self.async_update_listeners()
 
     def _saved_default(self, intent: Intent) -> Intent | None:
         if (defaults := get_defaults(self.hass)) is None or self.config_entry is None:
@@ -119,7 +161,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
 
     @property
     def resolved(self) -> Model:
-        """The model as far as this lamp's identity was known at setup; a change of identity reloads the entry."""
+        """The model for this lamp's identity: rule changes reload the entry; light count updates live."""
         if self._resolved is None:
             raise RuntimeError("identity is read before the entry is set up")
         return self._resolved
@@ -145,6 +187,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         try:
             return await self.device.submit(intent, owner, when=when)
         finally:
+            self._sync_resolved()
             self.async_update_listeners()
 
     async def async_shutdown(self) -> None:
@@ -159,7 +202,6 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         """Effect names for this lamp's identity."""
         saved = self._saved_effects()
         if (cached := self._entries.get(saved)) is None:
-            # Built once per saved list: every state write reads this list, and identity is fixed while loaded.
             native = native_categories(self.resolved, self._options)
             cached = self._entries[saved] = entries(self.resolved, native, prefix=self._prefix, saved=saved)
         return cached

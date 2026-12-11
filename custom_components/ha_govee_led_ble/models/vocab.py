@@ -19,7 +19,15 @@ from ..protocol.converters import (
     segment_mask_lsb,
 )
 from ..protocol.transport import Transfer as _Transfer
-from ..protocol.writers import early_commands, native_bodies, parts, standard_commands, standard_queries, whole_colour
+from ..protocol.writers import (
+    early_commands,
+    native_bodies,
+    parts,
+    standard_commands,
+    standard_queries,
+    whole_colour,
+)
+from ..protocol.writers import light_count as _light_count
 from ..protocol.writers.effect_bodies import SceneGeometry as _SceneGeometry
 from .authoring import (
     BLUE as _BLUE,
@@ -317,6 +325,7 @@ class Control(StrEnum):
     CAMERA_POSITION = "camera_position"
     GRADIENT = "gradient"
     CAMERA_STATUS = "camera_status"
+    LIGHT_COUNT = "light_count"
 
 
 @dataclass(frozen=True)
@@ -347,7 +356,15 @@ class SensorSpec:
     options: tuple[str, ...]
 
 
-type ControlSpec = SwitchSpec | SelectSpec | SensorSpec
+@dataclass(frozen=True)
+class NumberSpec:
+    read: Read
+    _: KW_ONLY
+    visible_default: bool = True
+    enabled_default: bool = False
+
+
+type ControlSpec = SwitchSpec | SelectSpec | SensorSpec | NumberSpec
 
 _POWER_ON_OFF = 2
 
@@ -378,6 +395,7 @@ CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
             Read.CAMERA_STATUS,
             ("absent", "healthy", "incompatible", "unknown"),
         ),
+        Control.LIGHT_COUNT: NumberSpec(Read.PHYSICAL_IC_COUNT, enabled_default=False),
     }
 )
 CAMERA_CONTROLS = frozenset({Control.STRIP_DIRECTION, Control.CAMERA_POSITION, Control.GRADIENT, Control.CAMERA_STATUS})
@@ -466,6 +484,8 @@ class Writers:
     gradual: Callable[[int], bytes] = standard_commands.gradual
     music_selector: Callable[..., bytes] = standard_commands.music_selector
     part_enable: Callable[[int, bool], bytes] = parts.enable
+    light_count: Callable[[int], list[bytes]] = _light_count.direct_calibration
+    light_count_cancel: Callable[[], bytes] = _light_count.direct_cancel
 
 
 @dataclass(frozen=True)
@@ -885,6 +905,7 @@ class Model:
     layered_presets: tuple[LayeredPreset, ...] = ()
     native_presets: tuple[NativePreset, ...] = ()
     lights: int | None = None  # physical lights, independent of logical segments
+    max_lights: int | None = None  # uncut factory light count, preserved when `installed` overrides `lights`
     installed: Installed | None = None  # segments and lights from the lamp's own count, which it must report
     # Native effect families by ID: how each body travels. Its scenes need only this; authored content of a family also
     # needs the family's body format among `effects`.
@@ -951,8 +972,17 @@ class Model:
         )
 
     @property
+    def light_capacity(self) -> int | None:
+        """The uncut factory light count, even after `installed` replaces `lights` with the current count."""
+        return self.lights if self.max_lights is None else self.max_lights
+
+    @property
     def setting_reads(self) -> tuple[Read, ...]:
-        controls = tuple(CONTROL_SPECS[control].read for control in Control if control in self.controls)
+        controls = tuple(
+            read
+            for control in Control
+            if control in self.controls and (read := CONTROL_SPECS[control].read) not in IDENTITY_READS
+        )
         video = tuple(read for setting, read in VIDEO_SETTING_READS.items() if setting in self.video_registers)
         dreamview = tuple(
             read
@@ -1045,7 +1075,15 @@ def _installed(model: Model, installed: Installed, lights: int) -> Model:
     if model.lights is not None and layered == rgbic_layered_presets(model.lights):
         layered = rgbic_layered_presets(lights)
     commands = replace(model.commands, segments=segments)
-    return replace(model, lights=lights, commands=commands, scenes=scenes, music=music, layered_presets=layered)
+    return replace(
+        model,
+        lights=lights,
+        max_lights=model.light_capacity,
+        commands=commands,
+        scenes=scenes,
+        music=music,
+        layered_presets=layered,
+    )
 
 
 def facet(owner: Any, path: str) -> Any:

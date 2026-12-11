@@ -106,7 +106,27 @@ class DeviceState:
             tracked = part or (segments and isinstance(key, tuple))
             if tracked and not self.matches(key, self._baseline.get(key), value):  # keep the Kelvin it rendered
                 self._baseline[key] = value
+        self._prune_segments()
         return changed
+
+    def _prune_segments(self) -> None:
+        """Drop segment entries past the current segment count so shrunk strips never keep or restore stale segments."""
+        if not any(
+            isinstance(key, tuple) and key[0] in ("colour", "level")
+            for store in (self._baseline, self.fields)
+            for key in store
+        ):
+            return
+        try:
+            limit = self.segments
+        except ValueError:
+            return
+        for store in (self._baseline, self.fields):
+            stale = [
+                key for key in store if isinstance(key, tuple) and key[0] in ("colour", "level") and key[1] > limit
+            ]
+            for key in stale:
+                del store[key]
 
     def settle(self) -> None:
         """After a routine refresh, an unconfirmed request the device contradicts gives way to the device."""
@@ -121,6 +141,7 @@ class DeviceState:
     @property
     def baseline(self) -> dict[FieldKey, object] | None:
         """The complete static appearance this identity can write back, or None while any part of it is unknown."""
+        self._prune_segments()
         capabilities = self._model().capabilities
         keys: list[FieldKey] = []
         if Capability.SEGMENT_RGB in capabilities:

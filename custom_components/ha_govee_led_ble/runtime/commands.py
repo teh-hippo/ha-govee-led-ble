@@ -4,7 +4,7 @@ import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator, Callable, Hashable, Iterable, Mapping
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from bleak.exc import BleakError
 
@@ -101,8 +101,9 @@ class Commands:
                                     values, generations = fresh, self.state.request(fresh)
                             ready = time.monotonic()
                             ok = await self._execute(m, intent, steps, generations, values)
-                            if also := intents.also_changed(m, intent, mode):
-                                await self.read([Query(read) for read in also])
+                            current = self.identity.current
+                            if also := intents.also_changed(current, intent, mode):
+                                await self.read([query for read in also for query in self._queries(current, read)])
                         _LOGGER.debug(
                             "%s: %s took %.2fs (%.2fs before its first write)",
                             self.link.address,
@@ -200,7 +201,7 @@ class Commands:
 
     @staticmethod
     def _queries(m: Model, read: Read) -> list[Query]:
-        if read is Read.SEGMENTS:
+        if read is Read.SEGMENTS and Read.SEGMENTS not in m.status.bulk:
             return [Query(Read.SEGMENTS, group) for group in _groups(m, range(1, m.commands.segments + 1))]
         return [Query(read)]
 
@@ -278,10 +279,30 @@ class Commands:
         generations: dict[FieldKey, int],
         values: Mapping[FieldKey, object],
     ) -> bool:
+        ack_each = isinstance(intent, intents.SetLightCount)
+        writes = self._writes
         try:
-            events = await self._send(frames, m.pacing.reply, uploads_acknowledged=_upload_acked(m, intent))
-        except RejectedError, UnansweredError:
+            events = await self._send(
+                frames,
+                m.pacing.reply,
+                uploads_acknowledged=_upload_acked(m, intent),
+                ack_each=ack_each,
+            )
+        except RejectedError as err:
+            # Frame 0 (`start`) refused means calibration mode was never entered.
+            if ack_each and self._writes > writes + 1 and self.link.connected:
+                await self._cancel_light_count(m)
             self.state.withdraw(generations)  # nothing started it
+            raise err
+        except UnansweredError:
+            if ack_each and self._writes > writes and self.link.connected:
+                await self._cancel_light_count(m)
+            self.state.withdraw(generations)  # nothing started it
+            raise
+        except BaseException:
+            if ack_each and self._writes > writes and self.link.connected:
+                await self._cancel_light_count(m)
+                self.state.withdraw(generations)
             raise
         acks = [event for event in events if isinstance(event, Ack)]
         if any(not ack.ok for ack in acks):
@@ -297,7 +318,10 @@ class Commands:
             if acknowledged:
                 self.state.confirm(generations)
             return acknowledged
-        return await self._confirm(m, evidence, generations, values)
+        confirmed = await self._confirm(m, evidence, generations, values)
+        if ack_each and not confirmed and self.link.connected:
+            await self._cancel_light_count(m)
+        return confirmed
 
     async def _confirm(
         self, m: Model, evidence: Evidence | None, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
@@ -341,19 +365,26 @@ class Commands:
                 fresh.update(event.fields)
         return fresh
 
+    async def _cancel_light_count(self, m: Model) -> None:
+        with suppress(BleakError, TimeoutError, RejectedError, UnansweredError):
+            await self._send([intents.cancel_light_count(m)], m.pacing.reply)
+
     async def _send(
         self,
         frames: list[bytes],
         wait: float,
         *,
         uploads_acknowledged: bool = False,
+        ack_each: bool = False,
         required: frozenset[FieldKey] = frozenset(),
     ) -> list[Ack | Reply | None]:
         """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write.
         Where uploads are acknowledged, nothing after an upload goes out until the lamp accepts it."""
         loop = asyncio.get_running_loop()
         events: list[Ack | Reply | None] = []
-        for frame, key in zip(frames, status.reply_keys(self.identity.current, frames), strict=True):
+        for index, (frame, key) in enumerate(
+            zip(frames, status.reply_keys(self.identity.current, frames), strict=True)
+        ):
             waiter = None
             if key is not None:
                 waiter = self._waiters[key] = loop.create_future()
@@ -388,6 +419,11 @@ class Commands:
                 if key is not None and self._waiters.get(key) is waiter:
                     del self._waiters[key]
             events.append(event)
+            if ack_each and key is not None and key[0] == "ack":
+                if isinstance(event, Ack) and not event.ok:
+                    raise RejectedError("the lamp refused the command")
+                if event is None and index < len(frames) - 1:
+                    raise UnansweredError("the lamp did not acknowledge the command")
             if uploads_acknowledged and key is not None and key[1] in _UPLOADS and key[0] == "ack":
                 if event is None:
                     raise UnansweredError("the lamp did not acknowledge the upload")
@@ -428,6 +464,8 @@ class Commands:
                 return {("part", intents.lamp_part(m, key).enable): on}
             case intents.SetRegister(register, value):
                 return {register.value: value}
+            case intents.SetLightCount(count):
+                return {Read.PHYSICAL_IC_COUNT.value: count}
             case intents.VideoIntent() if m.video is not None:
                 return {"mode": intents.leaves(m, intent), **intents.setting_fields(m, intent)}
             case intents.WhiteBalance() | intents.EdgeBrightness() | intents.BlankScreen():
@@ -451,7 +489,7 @@ def _checks(m: Model, evidence: Evidence | None, values: Mapping[FieldKey, objec
     """The reads that confirm a write, when a read does."""
     if evidence is None or evidence == ACK:
         return []
-    if evidence == Read.SEGMENTS:
+    if evidence == Read.SEGMENTS and Read.SEGMENTS not in m.status.bulk:
         return [
             Query(Read.SEGMENTS, group) for group in _groups(m, (key[1] for key in values if isinstance(key, tuple)))
         ]

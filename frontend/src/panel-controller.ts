@@ -2157,6 +2157,13 @@ export class PanelController {
           ) {
             return;
           }
+          const previous = this.model.devices.find(
+            (current) => current.config_entry_id === deviceState.config_entry_id,
+          );
+          const geometryChanged =
+            previous !== undefined &&
+            ((deviceState.segment_count !== undefined && deviceState.segment_count !== previous.segment_count) ||
+              (deviceState.light_count !== undefined && deviceState.light_count !== previous.light_count));
           this.model.patch({
             devices: this.model.devices.map((current) =>
               current.config_entry_id === deviceState.config_entry_id
@@ -2164,6 +2171,9 @@ export class PanelController {
                 : current,
             ),
           });
+          if (geometryChanged) {
+            void this.refreshSelectedDevice(this.model.editorTransitionEpoch);
+          }
         },
         (error) => {
           if (isCurrent()) {

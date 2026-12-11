@@ -62,9 +62,11 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Query,
     Register,
     Scene,
+    SetLightCount,
     SetRegister,
     Snapshot,
     VideoIntent,
+    cancel_light_count,
     frames,
     put_back,
     settings,
@@ -156,6 +158,12 @@ def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
         for part in resolved.parts:
             for on in (False, True):
                 assert frames(resolved, PartPower(part.key, on))
+        if Control.LIGHT_COUNT in resolved.controls:
+            capacity = resolved.light_capacity
+            assert capacity is not None
+            for count in (1, capacity):
+                assert frames(resolved, SetLightCount(count))
+            assert cancel_light_count(resolved)
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
@@ -201,7 +209,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Mod
 
     # Unlisted 0x33 command opcodes must be refused.
     used_ops = _used_command_ops(resolved_all)
-    for opcode in (*(int(op) for op in standard_commands.Cmd.CommandOp), 0x41):
+    for opcode in (*(int(op) for op in standard_commands.Cmd.CommandOp), 0x41, 0x46):
         if opcode not in used_ops:
             raw = bytes([0x33, opcode]) + bytes(17)
             with pytest.raises(RefusedFrameError):
@@ -271,6 +279,8 @@ def _used_command_ops(resolved_all: tuple[Model, ...]) -> set[int]:
             ops.add(frames(m, PartPower(part.key, True))[0][1])
         for register in m.registers:
             ops.add(frames(m, SetRegister(register, min(REGISTER_VALUES[register])))[0][1])
+        if Control.LIGHT_COUNT in m.controls:
+            ops.add(frames(m, SetLightCount(1))[0][1])
         if VideoSetting.WHITE_BALANCE in m.video_settings or VideoSetting.BLANK_SCREEN in m.video_settings:
             ops.add(0xA9)
         if VideoSetting.RELATIVE_BRIGHTNESS in m.video_settings:
@@ -438,6 +448,8 @@ def test_duplicate_register_binding_and_mismatched_gradual_opcodes_are_flagged()
     assert any(
         "gradual write opcode 0xa3 does not match gradual query opcode 0x14" in found for found in check(mismatched)
     )
+    missing_installed = replace(H617A, controls=frozenset({Control.LIGHT_COUNT}))
+    assert any("light count control needs installed lights" in found for found in check(missing_installed))
 
 
 def test_standalone_power_on_queries_and_replies_decode_valid_and_unknown_values() -> None:
