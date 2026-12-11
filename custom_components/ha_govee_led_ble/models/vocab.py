@@ -69,8 +69,7 @@ from .authoring import (
     YELLOW as _YELLOW,
 )
 from .authoring import (
-    MusicParameterSpec,
-    Rgb,
+    MusicParameterSpec as _MusicParameterSpec,
 )
 from .authoring import (
     PaintSpec as _PaintSpec,
@@ -83,6 +82,9 @@ from .authoring import (
 )
 from .authoring import (
     PaletteSubstyle as _PaletteSubstyle,
+)
+from .authoring import (
+    Rgb,
 )
 from .authoring import (
     music_parameter_specs as _music_parameter_specs,
@@ -102,6 +104,7 @@ NATIVE_BODY_SUBTYPE = native_bodies.SUBTYPE
 DEFAULT_BLANK_LAYER = _DEFAULT_BLANK_LAYER
 WHOLE_COLOUR = whole_colour.static_colour
 EARLY_COMMANDS = early_commands
+MUSIC_SELECTOR_0F = standard_commands.music_selector_0f
 COLOUR_MODE_1 = standard_queries.colour_mode_1
 COLOUR_SEGMENTS = standard_queries.colour_segments
 EARLY_GRADUAL_QUERY = standard_queries.gradual_early
@@ -111,6 +114,7 @@ MUSIC_PALETTE = _MUSIC_PALETTE
 NO_COLOUR = _NO_COLOUR
 BrightnessRegister = _BrightnessRegister
 KelvinRange = _KelvinRange
+MusicParameterSpec = _MusicParameterSpec
 PaintSpec = _PaintSpec
 PaletteFamily = _PaletteFamily
 PaletteSpec = _PaletteSpec

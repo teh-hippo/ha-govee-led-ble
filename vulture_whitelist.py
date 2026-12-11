@@ -84,6 +84,7 @@ _.static_sub  # protocol/writers/standard_commands.py
 _.rgb_preview
 _.unknown_tail
 _.style
+_.dynamic
 _.has_fixed_colour
 _.selector  # protocol/writers/standard_queries.py
 _.zeros

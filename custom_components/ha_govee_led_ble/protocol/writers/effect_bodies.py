@@ -233,9 +233,12 @@ def music_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | R
     root.mode = Selectors.MusicMode(code)
     root.num_palette = len(palette)
     root.palette = [rgb_node(root, colour) for colour in palette]
-    tail = root.tail = child(getattr(EffectBodies, f"{root.mode.name.title().replace('_', '')}Tail"), root)
-    for name, value in settings.items():
-        setattr(tail, name, rgb_node(tail, value) if isinstance(value, tuple) else value)
+    if settings:
+        tail = root.tail = child(getattr(EffectBodies, f"{root.mode.name.title().replace('_', '')}Tail"), root)
+        for name, value in settings.items():
+            setattr(tail, name, rgb_node(tail, value) if isinstance(value, tuple) else value)
+    else:
+        root.tail = b""
     root.padding = []
     size = _MUSIC_HEAD + _RGB * len(palette) + sum(_RGB if isinstance(v, tuple) else 1 for v in settings.values())
     return fragment_a3(Subtype.music_body, serialize(root, size))

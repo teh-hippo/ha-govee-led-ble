@@ -45,6 +45,7 @@ enums:
     0x15: static
     0x04: scene
     0x0a: diy
+    0x0f: music_0f
     0x13: music
 types:
   power_body:
@@ -77,6 +78,7 @@ types:
             'colour_mode::static': static_mode
             'colour_mode::scene': scene_mode
             'colour_mode::diy': selectors::diy_selector
+            'colour_mode::music_0f': selectors::music_0f_selector
             'colour_mode::music': selectors::music_selector
   static_mode:
     seq:

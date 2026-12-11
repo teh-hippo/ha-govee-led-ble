@@ -61,7 +61,14 @@ OTA_SERVICE_UUID = "00010203-0405-0607-0809-0a0b0c0d1912"
 WHITE = (255, 255, 255)
 Domain = Query.Domain
 HARDWARE_PREFIX = b"\x03"  # standard_status.ksy hardware_version_body
-_MODE_SUBS = {Cmd.MultiSub.scene, Cmd.MultiSub.music, Cmd.MultiSub.diy, Cmd.MultiSub.video, Cmd.MultiSub.early_music}
+_MODE_SUBS = {
+    Cmd.MultiSub.scene,
+    Cmd.MultiSub.music,
+    Cmd.MultiSub.music_0f,
+    Cmd.MultiSub.diy,
+    Cmd.MultiSub.video,
+    Cmd.MultiSub.early_music,
+}
 _MODE_ECHO = slice(2, 5)  # a mode command's sub-command and code, which the mode reply carries back
 _VIDEO_ECHO = slice(2, 9)  # sub-command, source and settings
 _DISPLAY_SETTING = Domain.display_setting

@@ -113,7 +113,11 @@ _EARLY_FOLDER = _catalogue_folder(
         and "dreamview" not in (path / f"{path.name}.ksy").read_text()
     )
 )
-_NATIVE_FOLDER = _catalogue_folder(lambda data, _path: any(scene.get("scene_type") == 5 for scene in data["effects"]))
+_NATIVE_FOLDER = _catalogue_folder(
+    lambda data, _path: any(
+        scene.get("scene_type") == 5 and "layer_speeds" in scene.get("speed", {}) for scene in data["effects"]
+    )
+)
 
 _SEGMENTS = 15
 _RING = tuple(range(1, _SEGMENTS))

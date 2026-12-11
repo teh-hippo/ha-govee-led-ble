@@ -54,6 +54,7 @@ enums:
     0x0c: early_music
     0x0d: whole_static
     0x0a: diy
+    0x0f: music_0f
     0x13: music
     0x15: static
   static_sub:
@@ -92,6 +93,7 @@ types:
             'multi_sub::video': selectors::video_selector
             'multi_sub::scene': selectors::scene_activate
             'multi_sub::diy': selectors::diy_selector
+            'multi_sub::music_0f': selectors::music_0f_selector
             'multi_sub::music': selectors::music_selector
             'multi_sub::whole_static': whole_colour::colour
             'multi_sub::static': static_cmd

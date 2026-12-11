@@ -129,7 +129,8 @@ types:
           mode == selectors::music_mode::fountain ? 4 :
           mode == selectors::music_mode::separation ? 3 :
           mode == selectors::music_mode::shiny ? 3 :
-          mode == selectors::music_mode::day_and_night ? 3 : 2
+          mode == selectors::music_mode::day_and_night ? 3 :
+          mode == selectors::music_mode::bloom ? 2 : 0
   bloom_tail:
     doc: 'Bloom tail; explicit styles set both speeds. Variable no-rhythm speed is reconstructed.'
     seq:

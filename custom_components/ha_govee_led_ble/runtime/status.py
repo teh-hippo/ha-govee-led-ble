@@ -173,8 +173,8 @@ def _first(model: Model, group: int) -> int:
 
 
 CAMERA_UNKNOWN = "unknown"
-# The early language's own selectors report the same modes; its static detail establishes no colour or Kelvin.
-_EARLY_MODES = {"early_static": "static", "early_music": "music"}
+# The early language's and 0x0f floor-lamp's own selectors report the same modes; early static detail has no colour.
+_EARLY_MODES = {"early_static": "static", "early_music": "music", "music_0f": "music"}
 
 
 def _rgb(colour: Any) -> tuple[int, int, int]:
@@ -184,7 +184,7 @@ def _rgb(colour: Any) -> tuple[int, int, int]:
 def _mode(data: Any) -> tuple[str, int | None]:
     name = getattr(data.mode, "name", str(data.mode))
     fields = {"static": "kelvin", "scene": "scene_id", "diy": "code", "music": "mode_id", "video": "source"}
-    value = {**fields, "early_music": "mode_id", "whole_static": "kelvin"}.get(name)  # early static detail stays opaque
+    value = {**fields, "early_music": "mode_id", "music_0f": "mode_id", "whole_static": "kelvin"}.get(name)
     raw = getattr(data.mode_body, value, None) if value else None  # a record may stop before it
     return {**_EARLY_MODES, "whole_static": "static"}.get(name, name), None if raw is None else int(
         getattr(raw, "value", raw)

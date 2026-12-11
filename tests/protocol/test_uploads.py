@@ -4,10 +4,11 @@ from dataclasses import replace
 
 import pytest
 
-from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
+from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse
 from custom_components.ha_govee_led_ble.protocol.transport import Transfer, a4_uploads, fragment_a4, xor_checksum
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import music_body, palette_diy, palette_diy_a1
-from custom_components.ha_govee_led_ble.runtime.status import Ack, decode, reply_keys
+from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd, music_selector_0f
+from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import frame
 from tests.lamps import HRGBIC, HVIDEO, PARTS
 
@@ -104,3 +105,24 @@ def test_broken_a4_uploads_are_refused() -> None:
 def test_a_combined_palette_diy_travels_in_a1_frames() -> None:
     upload = palette_diy_a1([(1, 0), (2, 1)], 50, [(255, 0, 0)], combined=True)
     assert guard(HVIDEO.schema, upload, frozenset({Transfer.A1})) == upload
+
+
+def test_music_selector_0f_encodes_inline_rhythm_and_companion_modes() -> None:
+    rhythm = parse(Cmd, music_selector_0f(0x04, 99, calm=False)).body.sub_body
+    assert (int(rhythm.mode_id), rhythm.sensitivity, rhythm.dynamic, rhythm.has_fixed_colour) == (0x04, 99, 1, 0)
+    rhythm_calm = parse(Cmd, music_selector_0f(0x04, 50, calm=True, colour=(1, 2, 3))).body.sub_body
+    assert (rhythm_calm.dynamic, rhythm_calm.has_fixed_colour) == (0, 1)
+    assert (rhythm_calm.rgb.red, rhythm_calm.rgb.green, rhythm_calm.rgb.blue) == (1, 2, 3)
+    energetic = parse(Cmd, music_selector_0f(0x00, 99, colour=(4, 5, 6))).body.sub_body
+    assert (int(energetic.mode_id), energetic.has_fixed_colour) == (0x00, 1)
+    assert (energetic.rgb.red, energetic.rgb.green, energetic.rgb.blue) == (4, 5, 6)
+    companion = parse(Cmd, music_selector_0f(0x50, 99)).body.sub_body
+    assert (int(companion.mode_id), companion.sensitivity, companion.has_inline_colour) == (0x50, 99, False)
+    decoded = decode(HRGBIC, frame(0xAA, 0x05, 0x0F, 0x50, 99))
+    assert isinstance(decoded, Reply) and decoded.fields == {"mode": ("music", 0x50)}
+
+
+def test_palette_only_music_body_writes_empty_tail() -> None:
+    frames = music_body(0x50, [(255, 0, 0), (0, 255, 0)], {})
+    assert guard(SCHEMA, frames) == frames
+    assert frames[0][4:13] == bytes([0x41, 0x50, 0x02, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00])
