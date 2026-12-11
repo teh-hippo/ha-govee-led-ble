@@ -137,9 +137,9 @@ def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None) -> 
     if kind in {NATIVE_DIY_KIND, NATIVE_PAINT_KIND}:
         return _native(model, content, diy_code)
     if kind == SCENE_BUILTIN_KIND:
-        return _builtin_scene(model, content)
+        return _scene(model, content, editable=False)
     if kind in {"scene_palette", "scene_layered"}:
-        return _editable_scene(model, content)
+        return _scene(model, content, editable=True)
     if kind == MUSIC_KIND:
         return _music(content, model)
     if kind == LAYERED_KIND:
@@ -340,8 +340,8 @@ def _advanced(model: Model, content: Mapping[str, Any], diy_code: int | None) ->
     return intents.LayeredEffect(tuple(scenes.layer_from_content(layer) for layer in layers), code)
 
 
-def _builtin_scene(model: Model, content: Mapping[str, Any]) -> intents.Scene:
-    """A saved built-in scene runs as the scene itself, at its saved speed option."""
+def _scene(model: Model, content: Mapping[str, Any], *, editable: bool) -> intents.Scene:
+    """A saved scene runs at its saved speed option, with edited payload bytes when the kind is editable."""
     template = content.get("template")
     if model.scenes is None or not isinstance(template, Mapping):
         raise EffectError("a saved scene names its catalogue entry")
@@ -351,20 +351,7 @@ def _builtin_scene(model: Model, content: Mapping[str, Any]) -> intents.Scene:
     speed = content.get("speed_index")
     if speed is not None and (not isinstance(speed, int) or isinstance(speed, bool)):
         raise EffectError("a scene speed index must be an integer")
-    return intents.Scene(found[0], speed)
-
-
-def _editable_scene(model: Model, content: Mapping[str, Any]) -> intents.Scene:
-    template = content.get("template")
-    if model.scenes is None or not isinstance(template, Mapping):
-        raise EffectError("a saved scene names its catalogue entry")
-    found = _saved_scene(model.scenes.by_name, template)
-    if found is None or not model.scenes.accepts(found[1]):
-        raise EffectError("the saved scene is not in this lamp's catalogue")
-    speed = content.get("speed_index")
-    if speed is not None and (not isinstance(speed, int) or isinstance(speed, bool)):
-        raise EffectError("a scene speed index must be an integer")
-    return intents.Scene(found[0], speed, scenes.encode(model, content, found[1]))
+    return intents.Scene(found[0], speed, scenes.encode(model, content, found[1]) if editable else None)
 
 
 def _saved_scene(own: Mapping[str, Scene], template: Mapping[str, Any]) -> tuple[str, Scene] | None:

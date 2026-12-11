@@ -134,7 +134,8 @@ def reserved_template_names(model: Model) -> frozenset[str]:
         labels.update(mode.slug.replace("_", " ").title() for mode in model.music.modes)
     if model.video is not None:
         labels.update(mode.slug.title() for mode in model.video.modes)
-    labels.update(preset.name for preset in (*model.layered_presets, *model.native_presets))
+    labels.update(preset.name for preset in model.layered_presets)
+    labels.update(preset.name for preset in model.native_presets)
     return frozenset(map(normalise, labels))
 
 

@@ -4,7 +4,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from typing import Any
 
-from ..models.native_presets import NativePaintPreset
 from ..models.vocab import EffectKind, Model
 from ..protocol.writers import native_bodies as bodies
 from .content import NATIVE_DIY_KIND, NATIVE_PAINT_KIND, EffectError, integer, rgb
@@ -17,18 +16,6 @@ _PALETTE_MAX = 8
 _SIGNED_MIN = -128
 _SIGNED_MAX = 127
 _LAYER_KINDS = bodies.Layers.LayerKind
-
-
-def categories(model: Model) -> frozenset[str]:
-    """Studio's native authored category when this identity supports a native body."""
-    found: set[str] = set()
-    if {EffectKind.NATIVE_DIY, EffectKind.NATIVE_PAINT} & model.effects.keys():
-        found.add("effects")
-    if EffectKind.NATIVE_PAINT in model.effects and any(
-        isinstance(preset, NativePaintPreset) for preset in model.native_presets
-    ):
-        found.add("advanced")
-    return frozenset(found)
 
 
 def decode(model: Model, content: Mapping[str, Any], *, scene: bool = False) -> bodies.Body:
@@ -70,6 +57,8 @@ def content(
     family: int,
     template: Mapping[str, int] | None = None,
     speed: int | None = None,
+    *,
+    preset_id: int | None = None,
 ) -> dict[str, Any]:
     if isinstance(body, bodies.PaintBody):
         return {
@@ -80,7 +69,7 @@ def content(
             "background_brightness": body.background_brightness,
             "show_type": body.show_type,
             "opaque": body.unknown_tail.hex(),
-            "preset_id": None,
+            "preset_id": preset_id,
             "template": dict(template) if template is not None else None,
             "speed_index": speed,
         }
@@ -91,7 +80,7 @@ def content(
         "backgrounds": [list(colour) for colour in body.backgrounds],
         "background_brightness": body.background_brightness,
         "opaque": body.unknown_tail.hex(),
-        "preset_id": None,
+        "preset_id": preset_id,
         "template": dict(template) if template is not None else None,
         "speed_index": speed,
     }
@@ -124,15 +113,17 @@ def _diy_content(layer: bodies.DiyLayer | bodies.OpaqueLayer) -> dict[str, Any]:
     fields["kind"] = (
         layer.kind
         if isinstance(layer, bodies.SingleParameterLayer)
-        else {
-            bodies.AreaFlowLayer: bodies.Layers.LayerKind.area_flow,
-            bodies.LineFlowLayer: bodies.Layers.LayerKind.line_flow,
-            bodies.SpreadGatherLayer: bodies.Layers.LayerKind.spread_gather,
-            bodies.RotationLayer: bodies.Layers.LayerKind.rotation,
-            bodies.RandomBreathingLayer: bodies.Layers.LayerKind.random_breathing,
-            bodies.MeteorLayer: bodies.Layers.LayerKind.meteor,
-            bodies.RandomGradientLayer: bodies.Layers.LayerKind.random_gradient,
-        }[type(layer)]
+        else int(
+            {
+                bodies.AreaFlowLayer: bodies.Layers.LayerKind.area_flow,
+                bodies.LineFlowLayer: bodies.Layers.LayerKind.line_flow,
+                bodies.SpreadGatherLayer: bodies.Layers.LayerKind.spread_gather,
+                bodies.RotationLayer: bodies.Layers.LayerKind.rotation,
+                bodies.RandomBreathingLayer: bodies.Layers.LayerKind.random_breathing,
+                bodies.MeteorLayer: bodies.Layers.LayerKind.meteor,
+                bodies.RandomGradientLayer: bodies.Layers.LayerKind.random_gradient,
+            }[type(layer)]
+        )
     )
     return fields
 

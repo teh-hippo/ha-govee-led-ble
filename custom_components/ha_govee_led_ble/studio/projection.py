@@ -3,15 +3,11 @@
 from typing import Any
 
 from ..effects.content import STATIC_RGB_KIND
+from ..effects.native import content as native_content
 from ..models.authoring import MUSIC_PALETTE_MAX, MusicParameterSpec, layer_content, layered_template
-from ..models.native_presets import native_preset_content
 from ..models.vocab import DEFAULT_BLANK_LAYER, Capability, EffectKind, Model, VideoSetting
 
-_DEFAULT_WHITE_BALANCE = 17
 _DEFAULT_PERCENT = 100
-_BLANK_DETECTION = 2
-_BLANK_LOW_BRIGHTNESS_SECONDS = 10
-_BLANK_SAME_TONE_SECONDS = 120
 _BLANK_DURATION_MAX = 0xFFFF
 _VIDEO_SETTINGS = (
     VideoSetting.CAPTURE_REGION,
@@ -52,7 +48,12 @@ def templates(model: Model) -> dict[str, dict[str, Any]]:
         for preset in model.layered_presets
     }
     found.update(
-        {f"template:native:{preset.preset_id}": native_preset_content(preset) for preset in model.native_presets}
+        {
+            f"template:native:{preset.preset_id}": native_content(
+                preset.body, preset.family, preset_id=preset.preset_id
+            )
+            for preset in model.native_presets
+        }
     )
     return found
 
@@ -257,6 +258,8 @@ def _video_setting(model: Model, setting: VideoSetting) -> dict[str, Any]:
         }
     if setting is VideoSetting.BLANK_SCREEN:
         policy = video.blank_screen
+        if policy is None:
+            raise ValueError("blank screen needs a default policy")
         return {
             "id": setting.value,
             "label": "Blank screen",
@@ -270,11 +273,9 @@ def _video_setting(model: Model, setting: VideoSetting) -> dict[str, Any]:
                 }
             ],
             "blank_screen_policy": {
-                "default_detection": policy.detection if policy else _BLANK_DETECTION,
-                "default_low_brightness_seconds": (
-                    policy.low_brightness_seconds if policy else _BLANK_LOW_BRIGHTNESS_SECONDS
-                ),
-                "default_same_tone_seconds": policy.same_tone_seconds if policy else _BLANK_SAME_TONE_SECONDS,
+                "default_detection": policy.detection,
+                "default_low_brightness_seconds": policy.low_brightness_seconds,
+                "default_same_tone_seconds": policy.same_tone_seconds,
                 "duration_min": 0,
                 "duration_max": _BLANK_DURATION_MAX,
             },
@@ -311,9 +312,7 @@ def _video_setting(model: Model, setting: VideoSetting) -> dict[str, Any]:
                     "section": "image",
                     "control": {
                         "kind": "number",
-                        "default": (
-                            1 if not video.white_balance else min(_DEFAULT_WHITE_BALANCE, len(video.white_balance))
-                        ),
+                        "default": video.white_balance_default,
                         "min": 1,
                         "max": max(1, len(video.white_balance)),
                         "endpoints": ["Cool", "Warm"],

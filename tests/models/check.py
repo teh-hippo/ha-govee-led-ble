@@ -254,8 +254,11 @@ def _video(model: Model, settings: frozenset[VideoSetting]) -> list[str]:
     if video is None:
         return []
     errors = []
-    if VideoSetting.WHITE_BALANCE in settings and not video.white_balance:
-        errors.append("white balance needs its positions")
+    if VideoSetting.WHITE_BALANCE in settings:
+        if not video.white_balance:
+            errors.append("white balance needs its positions")
+        elif not 1 <= video.white_balance_default <= len(video.white_balance):
+            errors.append("white balance default is outside its positions")
     if VideoSetting.RELATIVE_BRIGHTNESS in settings and not video.edges:
         errors.append("relative brightness needs its edges")
     if VideoSetting.BLANK_SCREEN in settings and video.blank_screen is None:

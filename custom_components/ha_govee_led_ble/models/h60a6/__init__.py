@@ -1,8 +1,9 @@
-"""H60A6: a ceiling panel and ring, with native layer and point-group uploads."""
+"""H60A6 Ceiling Light."""
 
 from ..vocab import (
     ACK,
-    CEILING_NATIVE_PRESETS,
+    MUSIC_PALETTE,
+    NATIVE_BODIES,
     NATIVE_BODY_SUBTYPE,
     STANDARD_CONFIRM,
     VERSION_READS,
@@ -16,6 +17,7 @@ from ..vocab import (
     KelvinRange,
     Model,
     NativeFamily,
+    NativePreset,
     Part,
     PolledRead,
     Read,
@@ -35,6 +37,118 @@ _SECTIONED = frozenset({(1, 2), (1, 3)})
 _OWNER_QUALIFIED = When(firmware_one_of=frozenset({"1.00.41"}), hardware_one_of=frozenset({"1.04.03"}))
 
 _SEGMENTS = 13
+_BLUE_BACKGROUND = ((0, 0, 255),)
+_PRESETS = (
+    NativePreset(
+        1,
+        "Native preset 1",
+        797,
+        NATIVE_BODIES.DiyBody(
+            (
+                NATIVE_BODIES.AreaFlowLayer(50, MUSIC_PALETTE, -50, 0, 50, 50, 4, 0, 0, 0, 0),
+                NATIVE_BODIES.AreaFlowLayer(50, MUSIC_PALETTE, -100, 0, 50, 50, 4, 0, 0, 0, 0),
+            ),
+            _BLUE_BACKGROUND,
+            15,
+        ),
+    ),
+    NativePreset(
+        2,
+        "Native preset 2",
+        797,
+        NATIVE_BODIES.DiyBody(
+            (NATIVE_BODIES.LineFlowLayer(50, MUSIC_PALETTE, 8, 1, (1, 61)),),
+            _BLUE_BACKGROUND,
+            15,
+        ),
+    ),
+    NativePreset(
+        3,
+        "Native preset 3",
+        797,
+        NATIVE_BODIES.DiyBody(
+            (NATIVE_BODIES.LineFlowLayer(50, MUSIC_PALETTE, 9, 1, (1, 61)),),
+            _BLUE_BACKGROUND,
+            15,
+        ),
+    ),
+    NativePreset(
+        4,
+        "Native preset 4",
+        797,
+        NATIVE_BODIES.DiyBody(
+            (NATIVE_BODIES.LineFlowLayer(50, MUSIC_PALETTE, 10, 1, (1, 61)),),
+            _BLUE_BACKGROUND,
+            15,
+        ),
+    ),
+    NativePreset(
+        5,
+        "Native preset 5",
+        797,
+        NATIVE_BODIES.DiyBody((NATIVE_BODIES.SpreadGatherLayer(50, MUSIC_PALETTE, 1, 5, 6),), _BLUE_BACKGROUND, 15),
+    ),
+    NativePreset(
+        6,
+        "Native preset 6",
+        797,
+        NATIVE_BODIES.DiyBody((NATIVE_BODIES.SpreadGatherLayer(50, MUSIC_PALETTE, 1, 5, 5),), _BLUE_BACKGROUND, 15),
+    ),
+    NativePreset(
+        7,
+        "Native preset 7",
+        797,
+        NATIVE_BODIES.DiyBody((NATIVE_BODIES.RotationLayer(50, MUSIC_PALETTE, 8, 90, 0),), _BLUE_BACKGROUND, 15),
+    ),
+    NativePreset(
+        8,
+        "Native preset 8",
+        797,
+        NATIVE_BODIES.DiyBody((NATIVE_BODIES.RotationLayer(50, MUSIC_PALETTE, 8, 90, 1),), _BLUE_BACKGROUND, 15),
+    ),
+    NativePreset(
+        9,
+        "Native preset 9",
+        797,
+        NATIVE_BODIES.DiyBody((NATIVE_BODIES.RandomBreathingLayer(100, MUSIC_PALETTE, 10, 1),), _BLUE_BACKGROUND, 5),
+    ),
+    NativePreset(
+        10,
+        "Native preset 10",
+        797,
+        NATIVE_BODIES.DiyBody((NATIVE_BODIES.RandomBreathingLayer(50, MUSIC_PALETTE, 10, 0),), _BLUE_BACKGROUND, 15),
+    ),
+    NativePreset(
+        11,
+        "Native preset 11",
+        797,
+        NATIVE_BODIES.DiyBody((NATIVE_BODIES.MeteorLayer(100, MUSIC_PALETTE, 8, 5, 3, 5, 1),), _BLUE_BACKGROUND, 5),
+    ),
+    NativePreset(
+        12,
+        "Native preset 12",
+        797,
+        NATIVE_BODIES.DiyBody((NATIVE_BODIES.MeteorLayer(100, MUSIC_PALETTE, 8, 5, 3, 5, 0),), _BLUE_BACKGROUND, 5),
+    ),
+    NativePreset(
+        13,
+        "Native preset 13",
+        797,
+        NATIVE_BODIES.DiyBody((NATIVE_BODIES.RandomGradientLayer(50, MUSIC_PALETTE, 1, 12),), _BLUE_BACKGROUND, 15),
+    ),
+    NativePreset(
+        14,
+        "Native preset 14",
+        797,
+        NATIVE_BODIES.DiyBody((NATIVE_BODIES.SingleParameterLayer(8, 50, MUSIC_PALETTE),), _BLUE_BACKGROUND, 15),
+    ),
+    NativePreset(
+        15,
+        "Color Painting",
+        774,
+        NATIVE_BODIES.PaintBody((NATIVE_BODIES.PaintLayer((), 1, 50, 100, 1, 0),), (0, 0, 0), 100, 1),
+    ),
+)
 _PARTS = (
     Part("panel", (_SEGMENTS,), 0, frozenset({Capability.RGB, Capability.COLOUR_TEMP, Capability.BRIGHTNESS})),
     Part("ring", tuple(range(1, _SEGMENTS)), 1, frozenset({Capability.RGB, Capability.COLOUR_TEMP})),
@@ -75,7 +189,7 @@ MODEL = Model(
         EffectKind.NATIVE_DIY: EffectRoute(Transfer.A3, Start.DIY, fixed_code=254),
         EffectKind.NATIVE_PAINT: EffectRoute(Transfer.A4, Start.DIY, fixed_code=254),
     },
-    native_presets=CEILING_NATIVE_PRESETS,
+    native_presets=_PRESETS,
     lights=133,
     native_families={
         774: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.A4, NATIVE_BODY_SUBTYPE),

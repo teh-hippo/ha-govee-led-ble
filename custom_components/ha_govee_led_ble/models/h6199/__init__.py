@@ -1,4 +1,4 @@
-"""H6199 DreamView T1: a light strip behind a screen, with a camera that follows the picture."""
+"""H6199 DreamView T1."""
 
 from ..vocab import (
     DIY_ROUTE,
@@ -116,6 +116,7 @@ MODEL = Model(
             (18, 4),
             (21, 5),
         ),
+        white_balance_default=17,
         edges=("left", "top", "right", "bottom"),
         blank_screen=BlankScreenPolicy(2, 10, 120),
     ),

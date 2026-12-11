@@ -15,7 +15,6 @@ from typing import Any
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     BLUE,
-    CEILING_NATIVE_PRESETS,
     DIY_ROUTE,
     EARLY_COMMANDS,
     GREEN,
@@ -50,6 +49,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     MusicMode,
     MusicPreset,
     NativeFamily,
+    NativePreset,
     Part,
     PolledRead,
     Read,
@@ -338,6 +338,7 @@ HVIDEO = Model(
             (18, 4),
             (21, 5),
         ),
+        white_balance_default=17,
         edges=("left", "top", "right", "bottom"),
         blank_screen=BlankScreenPolicy(2, 10, 120),
     ),
@@ -584,7 +585,20 @@ NATIVE = Model(
             destination_range=None,
         ),
     },
-    native_presets=CEILING_NATIVE_PRESETS,
+    native_presets=(
+        NativePreset(
+            1,
+            "Test native DIY",
+            797,
+            native_bodies.DiyBody((native_bodies.SingleParameterLayer(8, 50, MUSIC_PALETTE),), ((0, 0, 255),), 15),
+        ),
+        NativePreset(
+            2,
+            "Test native paint",
+            774,
+            native_bodies.PaintBody((native_bodies.PaintLayer((), 1, 50, 100, 1, 0),), (0, 0, 0), 100, 1),
+        ),
+    ),
     lights=133,
     native_families={
         1: NativeFamily(EffectKind.NATIVE_DIY, Transfer.A3, native_bodies.SUBTYPE),

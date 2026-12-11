@@ -7,7 +7,13 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND, EffectError
-from custom_components.ha_govee_led_ble.models.authoring import MusicParameterSpec, music_template, video_template
+from custom_components.ha_govee_led_ble.models.authoring import (
+    MusicParameterSpec,
+    PaletteSpec,
+    music_template,
+    palette_families,
+    video_template,
+)
 from custom_components.ha_govee_led_ble.models.vocab import (
     BlankScreenPolicy,
     EffectKind,
@@ -107,6 +113,26 @@ def test_palette_shape_uses_its_kind_route() -> None:
         compile_content(MODEL, {**single, "effects": [single]}, diy_code=24)
     with pytest.raises(EffectError, match="effects sequence"):
         compile_content(MODEL, {"kind": "palette_combined", "speed": 50, "palette": [[0, 0, 255]]}, diy_code=24)
+
+
+def test_palette_families_parameterises_whole_label_music_and_chase_limit() -> None:
+    families = palette_families(whole_label="Whole light", include_music=False, chase_max=8)
+    model = replace(MODEL, palette=PaletteSpec(families=families))
+    projected = projection.catalogue(model)["palette"]["effects"]
+    assert all(effect["id"] != "music" for effect in projected)
+    assert projected[0]["variations"][0]["label"] == "Whole light"
+    with pytest.raises(EffectError, match="4/8 is not in the catalogue"):
+        compile_content(
+            model,
+            {"kind": PALETTE_KIND, "family": 4, "variant": 8, "speed": 50, "palette": [[255, 0, 0]]},
+            diy_code=24,
+        )
+    compiled = compile_content(
+        model,
+        {"kind": PALETTE_KIND, "family": 10, "variant": 0, "speed": 50, "palette": [[255, 0, 0]] * 8},
+        diy_code=24,
+    )
+    assert compiled.signature == "diy:24"
 
 
 def test_static_rgb_groups_scaled_segments_from_one() -> None:

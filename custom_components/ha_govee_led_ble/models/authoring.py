@@ -21,7 +21,6 @@ RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET = (
 )
 MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 NO_COLOUR: Rgb = (0x01, 0x01, 0x01)  # how a music preset says a setting carries no colour
-_DEFAULT_WHITE_BALANCE = 17
 _DEFAULT_PERCENT = 100
 _CHANNEL_MAX = 0xFF
 _RGB_CHANNELS = 3
@@ -80,13 +79,7 @@ def video_template(model: Model, slug: str) -> dict[str, Any]:
         "saturation": defaults.saturation,
         "sound_effects": defaults.sound_effects,
         "sound_effects_softness": defaults.softness,
-        "white_balance_position": (
-            None
-            if "white_balance" not in settings
-            else 1
-            if not video.white_balance
-            else min(_DEFAULT_WHITE_BALANCE, len(video.white_balance))
-        ),
+        "white_balance_position": None if "white_balance" not in settings else video.white_balance_default,
         "relative_brightness": (
             dict.fromkeys(video.edges, _DEFAULT_PERCENT) if "relative_brightness" in settings else None
         ),
@@ -173,84 +166,99 @@ class PaletteFamily:
     supports_multi: bool = True
 
 
-STANDARD_PALETTE_FAMILIES = (
-    PaletteFamily(
-        0,
-        "fade",
-        "Fade",
-        (
-            PaletteSubstyle(0, "whole", "Whole strip"),
-            PaletteSubstyle(1, "sections", "Sections"),
-            PaletteSubstyle(2, "cycle", "Cycle"),
+def palette_families(
+    *,
+    whole_label: str = "Whole strip",
+    include_music: bool = True,
+    chase_max: int = 3,
+) -> tuple[PaletteFamily, ...]:
+    return (
+        PaletteFamily(
+            0,
+            "fade",
+            "Fade",
+            (
+                PaletteSubstyle(0, "whole", whole_label),
+                PaletteSubstyle(1, "sections", "Sections"),
+                PaletteSubstyle(2, "cycle", "Cycle"),
+            ),
         ),
-    ),
-    PaletteFamily(
-        1,
-        "jumping",
-        "Jumping",
-        (
-            PaletteSubstyle(0, "whole", "Whole strip"),
-            PaletteSubstyle(2, "cycle", "Cycle"),
+        PaletteFamily(
+            1,
+            "jumping",
+            "Jumping",
+            (
+                PaletteSubstyle(0, "whole", whole_label),
+                PaletteSubstyle(2, "cycle", "Cycle"),
+            ),
         ),
-    ),
-    PaletteFamily(
-        2,
-        "blinking",
-        "Blinking",
-        (
-            PaletteSubstyle(0, "whole", "Whole strip"),
-            PaletteSubstyle(1, "sections", "Sections"),
-            PaletteSubstyle(2, "cycle", "Cycle"),
+        PaletteFamily(
+            2,
+            "blinking",
+            "Blinking",
+            (
+                PaletteSubstyle(0, "whole", whole_label),
+                PaletteSubstyle(1, "sections", "Sections"),
+                PaletteSubstyle(2, "cycle", "Cycle"),
+            ),
         ),
-    ),
-    PaletteFamily(
-        3,
-        "marquee",
-        "Marquee",
-        (
-            PaletteSubstyle(3, "all", "Together"),
-            PaletteSubstyle(4, "gathered", "Gather"),
-            PaletteSubstyle(5, "dispersive", "Disperse"),
+        PaletteFamily(
+            3,
+            "marquee",
+            "Marquee",
+            (
+                PaletteSubstyle(3, "all", "Together"),
+                PaletteSubstyle(4, "gathered", "Gather"),
+                PaletteSubstyle(5, "dispersive", "Disperse"),
+            ),
         ),
-    ),
-    PaletteFamily(
-        4,
-        "music",
-        "Music",
-        (
-            PaletteSubstyle(8, "rhythm", "Rhythm"),
-            PaletteSubstyle(6, "spectrum", "Spectrum"),
-            PaletteSubstyle(7, "rolling", "Rolling"),
+        *(
+            (
+                PaletteFamily(
+                    4,
+                    "music",
+                    "Music",
+                    (
+                        PaletteSubstyle(8, "rhythm", "Rhythm"),
+                        PaletteSubstyle(6, "spectrum", "Spectrum"),
+                        PaletteSubstyle(7, "rolling", "Rolling"),
+                    ),
+                    supports_multi=False,
+                ),
+            )
+            if include_music
+            else ()
         ),
-        supports_multi=False,
-    ),
-    PaletteFamily(
-        8,
-        "stream",
-        "Stream",
-        (
-            PaletteSubstyle(9, "clockwise", "Clockwise"),
-            PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
+        PaletteFamily(
+            8,
+            "stream",
+            "Stream",
+            (
+                PaletteSubstyle(9, "clockwise", "Clockwise"),
+                PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
+            ),
         ),
-    ),
-    PaletteFamily(
-        9,
-        "flow",
-        "Flow",
-        (
-            PaletteSubstyle(9, "clockwise", "Clockwise"),
-            PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
+        PaletteFamily(
+            9,
+            "flow",
+            "Flow",
+            (
+                PaletteSubstyle(9, "clockwise", "Clockwise"),
+                PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
+            ),
         ),
-    ),
-    PaletteFamily(
-        10,
-        "chase",
-        "Chase",
-        (PaletteSubstyle(0, "default", "Default"),),
-        palette_max=3,
-        supports_multi=False,
-    ),
-)
+        PaletteFamily(
+            10,
+            "chase",
+            "Chase",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=chase_max,
+            supports_multi=False,
+        ),
+    )
+
+
+STANDARD_PALETTE_FAMILIES = palette_families()
 
 
 @dataclass(frozen=True)

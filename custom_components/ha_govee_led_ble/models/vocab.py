@@ -67,17 +67,25 @@ from .authoring import (
     Rgb,
 )
 from .authoring import (
+    PaletteFamily as _PaletteFamily,
+)
+from .authoring import (
+    PaletteSubstyle as _PaletteSubstyle,
+)
+from .authoring import (
     music_parameter_specs as _music_parameter_specs,
+)
+from .authoring import (
+    palette_families as _palette_families,
 )
 from .catalogue import Scene, scenes
 from .catalogue import SceneType as _SceneType
 from .layered_presets import DEFAULT_BLANK_LAYER as _DEFAULT_BLANK_LAYER
 from .layered_presets import LayeredPreset
 from .layered_presets import rgbic_layered_presets as _rgbic_layered_presets
-from .native_presets import CEILING_NATIVE_PRESETS as _CEILING_NATIVE_PRESETS
-from .native_presets import NativePreset
 from .versions import Version, parse
 
+NATIVE_BODIES = native_bodies
 NATIVE_BODY_SUBTYPE = native_bodies.SUBTYPE
 DEFAULT_BLANK_LAYER = _DEFAULT_BLANK_LAYER
 WHOLE_COLOUR = whole_colour.static_colour
@@ -86,8 +94,9 @@ BLUE, CYAN, GREEN, ORANGE, RED, VIOLET, YELLOW = _BLUE, _CYAN, _GREEN, _ORANGE, 
 MUSIC_PALETTE = _MUSIC_PALETTE
 NO_COLOUR = _NO_COLOUR
 BrightnessRegister = _BrightnessRegister
-CEILING_NATIVE_PRESETS = _CEILING_NATIVE_PRESETS
 KelvinRange = _KelvinRange
+PaletteFamily = _PaletteFamily
+PaletteSubstyle = _PaletteSubstyle
 PHYSICAL_IC_PAINT = _PHYSICAL_IC_PAINT
 STANDARD_PAINT = _STANDARD_PAINT
 STANDARD_PALETTE = _STANDARD_PALETTE
@@ -95,8 +104,17 @@ WHOLE_LIGHT_PALETTE = _WHOLE_LIGHT_PALETTE
 SceneGeometry = _SceneGeometry
 SceneType = _SceneType
 Transfer = _Transfer
+palette_families = _palette_families
 replace = _replace
 rgbic_layered_presets = _rgbic_layered_presets
+
+
+@dataclass(frozen=True)
+class NativePreset:
+    preset_id: int
+    name: str
+    family: int
+    body: native_bodies.DiyBody | native_bodies.PaintBody
 
 
 class Capability(StrEnum):
@@ -502,6 +520,7 @@ class Video:
     defaults: VideoSettings = VideoSettings()
     authoring_defaults: VideoSettings = VideoSettings()
     white_balance: tuple[tuple[int, int], ...] = ()  # (red, blue) for each position, from position 1
+    white_balance_default: int = 1
     edges: tuple[str, ...] = ()  # the screen edges relative brightness sets, in wire order
     blank_screen: BlankScreenPolicy | None = None  # the policy sent when a profile names none
 
