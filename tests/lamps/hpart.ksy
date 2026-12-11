@@ -10,6 +10,7 @@ meta:
     - /protocol/blocks/segment_page
     - /protocol/blocks/command_ack
     - /protocol/blocks/parts
+    - /protocol/blocks/power_on
 doc: |
   Not a real lamp: the shape a lamp with parts takes, for tests of what parts share.
   A panel (part 0) and a ring (part 1) over fifteen segments, each switched by the
@@ -67,6 +68,7 @@ types:
             'command_op::brightness': standard_commands::brightness_cmd
             'command_op::multi': multi
             'command_op::part_enable': parts::enable
+            'command_op::power_on_behaviour': power_on::setting
             'command_op::gradual': standard_commands::flag_cmd
             'command_op::gradual_early': standard_commands::flag_cmd
   multi:
@@ -95,6 +97,7 @@ types:
             - standard_queries::domain::gradual
             - standard_queries::domain::gradual_early
             - standard_queries::domain::physical_ic_count
+            - standard_queries::domain::power_on_behaviour
             - standard_queries::domain::segments
       - id: body
         size: 17
@@ -109,6 +112,7 @@ types:
             'standard_queries::domain::gradual': standard_queries::zero_body
             'standard_queries::domain::gradual_early': standard_queries::zero_body
             'standard_queries::domain::physical_ic_count': standard_queries::zero_body
+            'standard_queries::domain::power_on_behaviour': power_on::query_body
             'standard_queries::domain::segments': standard_queries::segment_query_body(6)
   status_reply:
     params:
@@ -130,6 +134,7 @@ types:
             - standard_status::domain::gradual
             - standard_status::domain::gradual_early
             - standard_status::domain::physical_ic_count
+            - standard_status::domain::power_on_behaviour
             - standard_status::domain::segments
       - id: body
         size: 17
@@ -144,6 +149,7 @@ types:
             'standard_status::domain::gradual': standard_status::flag_body
             'standard_status::domain::gradual_early': standard_status::flag_body
             'standard_status::domain::physical_ic_count': standard_status::physical_ic_count_body
+            'standard_status::domain::power_on_behaviour': power_on::reply_body
             'standard_status::domain::segments': segment_page(segment_count, segment_group_size, true)
 enums:
   command_op:
@@ -152,4 +158,5 @@ enums:
     0x05: multi
     0x14: gradual_early
     0x30: part_enable
+    0x41: power_on_behaviour
     0xa3: gradual

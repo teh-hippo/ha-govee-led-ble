@@ -11,6 +11,7 @@ from ..models.vocab import (
     ACK,
     DISPLAY_SETTING_READS,
     NO_COLOUR,
+    REGISTER_VALUES,
     BlankScreenPolicy,
     Capability,
     EffectKind,
@@ -410,7 +411,9 @@ def _written(key: FieldKey, value: Any) -> Intent | None:
         case Read.BLANK_SCREEN.value:
             return BlankScreen(*value)
         case str() if key in Register:
-            return SetRegister(Register(key), value)
+            register = Register(key)
+            if isinstance(value, int) and not isinstance(value, bool) and value in REGISTER_VALUES[register]:
+                return SetRegister(register, value)
     return None
 
 
@@ -621,18 +624,7 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
         case PartPower(key, on):
             return [write.part_enable(lamp_part(m, key).enable, on)]
         case Query(read, group):
-            if read not in m.reads:
-                raise ValueError(f"{m.sku} cannot read {read}")
-            if m.status.bulk and read in {Read.COLOUR_MODE, Read.BULK_STATUS}:
-                return [bulk_status.query(r.value for r in m.bulk_domains)]
-            if read in m.status.bulk:
-                return [bulk_status.query((read.value,))]
-            if read in DISPLAY_SETTING_READS:
-                return [standard_queries.query(DISPLAY_SETTING, setting=read.value)]
-            if read is Read.DREAMVIEW_SAME_BRIGHTNESS:
-                return [standard_queries.query(DREAMVIEW_MODULE, setting=DREAMVIEW_SAME_BRIGHTNESS)]
-            domain = {Read.SEGMENTS: m.status.segment_query, Read.GRADUAL: m.status.gradual_query}.get(read, read.value)
-            return [standard_queries.query(domain, group, m.status.colour_mode_selector)]
+            return [_query(m, read, group)]
         case Scene(key, speed, body):
             return _scene(m, key, speed, body)
         case MusicIntent(mode, sensitivity, calm, colour, palette, parameters, _auto_colour, turn_on):
@@ -670,13 +662,11 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
         case SetRegister(register, value):
             if register not in m.registers:
                 raise ValueError(f"{m.sku} with this identity has no {register.replace('_', ' ')} setting")
-            if register is Register.POWER_ON_BEHAVIOUR:
-                return [power_setting.setting(value)]
-            if value not in (0, 1):
-                raise ValueError(f"{register} must be 0 or 1")
+            if isinstance(value, bool) or value not in REGISTER_VALUES[register]:
+                raise ValueError(f"{register} does not accept {value}")
             if register is Register.GRADUAL:
                 return [write.gradual(value)]
-            return [camera_controls.control(register.value, value)]
+            return [_REGISTER_WRITERS[register](value)]
         case _ if isinstance(intent, DREAMVIEW_INTENTS):
             return [_dreamview(m, intent)]
         case NativeEffect():
@@ -700,6 +690,35 @@ def _uploaded(m: Model, intent: PaintDiy | PaletteDiy | LayeredEffect) -> list[b
     geometry = m.scenes.geometry if m.scenes is not None else None
     return [*effect_bodies.layered_effect(intent.layers, geometry), _start(m, route, intent)]
 
+
+def _query(m: Model, read: Read, group: int) -> bytes:
+    if read not in m.reads:
+        raise ValueError(f"{m.sku} cannot read {read}")
+    if m.status.bulk and read in {Read.COLOUR_MODE, Read.BULK_STATUS}:
+        return bulk_status.query(r.value for r in m.bulk_domains)
+    if read in m.status.bulk:
+        return bulk_status.query((read.value,))
+    queries = m.status.queries
+    if read is Read.COLOUR_MODE:
+        return queries.colour_mode()
+    if read is Read.SEGMENTS:
+        return queries.segments(group)
+    if read is Read.GRADUAL:
+        return queries.gradual()
+    if read is Read.POWER_ON_BEHAVIOUR:
+        return queries.power_on_behaviour()
+    if read in DISPLAY_SETTING_READS:
+        return standard_queries.query(DISPLAY_SETTING, setting=read.value)
+    if read is Read.DREAMVIEW_SAME_BRIGHTNESS:
+        return standard_queries.query(DREAMVIEW_MODULE, setting=DREAMVIEW_SAME_BRIGHTNESS)
+    return standard_queries.query(read.value, group)
+
+
+_REGISTER_WRITERS: Mapping[Register, Callable[[int], bytes]] = {
+    Register.POWER_ON_BEHAVIOUR: power_setting.setting,
+    Register.STRIP_DIRECTION: lambda value: camera_controls.control(Register.STRIP_DIRECTION.value, value),
+    Register.CAMERA_POSITION: lambda value: camera_controls.control(Register.CAMERA_POSITION.value, value),
+}
 
 _PALETTE_UPLOADS = {Transfer.A3: effect_bodies.palette_diy, Transfer.A1: effect_bodies.palette_diy_a1}
 

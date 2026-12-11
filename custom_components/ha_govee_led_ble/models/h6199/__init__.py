@@ -1,6 +1,9 @@
 """H6199 DreamView T1."""
 
 from ..vocab import (
+    CAMERA_CONTROLS,
+    COLOUR_MODE_1,
+    COLOUR_SEGMENTS,
     DIY_ROUTE,
     EARLY_COMMANDS,
     LAYERED_ROUTE,
@@ -19,6 +22,7 @@ from ..vocab import (
     Model,
     Music,
     MusicMode,
+    Queries,
     Rule,
     Scenes,
     SceneType,
@@ -76,6 +80,7 @@ _MUSIC_EARLY = Music(
     ),
 )
 
+_QUERIES_EARLY = Queries(colour_mode=COLOUR_MODE_1, segments=COLOUR_SEGMENTS)
 _PALETTE_ROUTE = replace(DIY_ROUTE, destination_range=(1, 240))
 _PALETTE_ROUTE_EARLY = EffectRoute(Transfer.A1, Start.DIY, destination_range=(1, 240))
 
@@ -130,8 +135,7 @@ MODEL = Model(
                     {
                         "capabilities": _CAPABILITIES,
                         "commands": _COMMANDS,
-                        "status.segment_query": "segments",
-                        "status.colour_mode_selector": 0,
+                        "status.queries": Queries(),
                         "music": Music(modes=STANDARD_MUSIC_MODES, sensitivity_max=100),
                         "scenes.type_selectors": {},
                         "effects.palette": _PALETTE_ROUTE,
@@ -143,8 +147,7 @@ MODEL = Model(
                     {
                         "capabilities": _CAPABILITIES - {Capability.SEGMENT_BRIGHTNESS},
                         "commands": _COMMANDS_EARLY,
-                        "status.segment_query": "colour_segments",
-                        "status.colour_mode_selector": 1,
+                        "status.queries": _QUERIES_EARLY,
                         "music": _MUSIC_EARLY,
                         "scenes.type_selectors": {SceneType.PALETTE: 199, SceneType.LAYERED: 401},
                         "effects.palette": _PALETTE_ROUTE_EARLY,
@@ -155,8 +158,7 @@ MODEL = Model(
             otherwise={
                 "capabilities": frozenset({Capability.POWER}),
                 "commands": _COMMANDS_EARLY,
-                "status.segment_query": "colour_segments",
-                "status.colour_mode_selector": 1,
+                "status.queries": _QUERIES_EARLY,
                 "music": _MUSIC_EARLY,
                 "scenes.type_selectors": {},
                 "effects.palette": None,
@@ -219,8 +221,8 @@ MODEL = Model(
         ),
         Rule(
             "camera controls",
-            cases=(Case((_KNOWN_LANGUAGE,), {"camera_controls": True}),),
-            otherwise={"camera_controls": False},
+            cases=(Case((_KNOWN_LANGUAGE,), {"controls": CAMERA_CONTROLS}),),
+            otherwise={"controls": frozenset()},
         ),
         Rule(
             "DreamView",

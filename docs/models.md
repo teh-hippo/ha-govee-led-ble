@@ -81,8 +81,10 @@ and you extend it with what you learn. It stays outside the repository.
 - **Upload acknowledgement:** `upload_acks` names the uploads (scene, music, each effect kind) the lamp acknowledges
   before its start command; a refused or unanswered one is never started. All of them unless the evidence says the
   lamp does not answer one.
-- **Writers:** an action with more than one wire form names its writer in `Writers` (in `commands`); standard
-  unless named, and a rule swaps them by version. Never a language switch. An uploaded effect names its transfer and
+- **Writers and queries:** an action with more than one wire form names its writer in `Writers` (in `commands`), and
+  a standalone read with more than one wire form (`colour_mode`, `segments`, `gradual`, `power_on_behaviour` selector
+  0 or 2) names its query in `Queries` (in `status`); both default to standard forms, and a rule swaps them by
+  version. Never a language switch. Combined reads use `status.bulk`, and an uploaded effect names its transfer and
   start in its `EffectRoute` instead.
 - **Native families:** a lamp with its own effect bodies names each family in `native_families`: body format,
   transfer and upload subtype, as the reference routes it. Its own scenes need only that. Content authored for a
@@ -93,9 +95,15 @@ and you extend it with what you learn. It stays outside the repository.
   model reads, and `notify` documents the lamp's unsolicited `lamp_reports` and combined `bulk_status` records (leaving
   non-goal records inside bulk streams opaque). `doc:` describes wire framing, never model rules. Unknown bytes stay
   opaque (`unknown_*`), with no invented validation. Never edit `protocol/generated/`.
-- **Registers:** a setting the lamp keeps (gradual, strip direction, camera position) is shown by what the reference
-  shows: `camera_controls` for a camera lamp's installation selects, `switches` for an on/off switch. Each says only
-  how it is shown; the register underneath is shared.
+- **Controls and registers:** a configuration or diagnostic control is declared in `Model.controls` from the closed
+  `Control` vocabulary (`CONTROL_SPECS` binds each `Control` to its `Register` or `Read`, options and defaults;
+  `CAMERA_CONTROLS` is shorthand for a camera lamp's four controls). `power_on_behaviour` reads via `status.bulk` on
+  combined-read lamps and via standalone `0xaa 0x41` (`Queries.power_on_behaviour`, selector 0 or 2) on standalone
+  lamps. Every member of `Model.controls` requires direct evidence from a reachable screen or device-settings page for
+  that product type in the reference; `master`'s flags are never sufficient evidence to include a control, and
+  `UNGRADED` is never edited without operator approval. Controls are never force-fit: if the reference exposes
+  different options, wire codes, entity kinds or only a subset of controls, stop and report the exact wire and UI
+  facts rather than reusing a mismatched `Control` or dropping it.
 - **Parts:** only lamps built from physically separate lights the reference switches one by one. Each `Part` key is
   the entity's existing translation key; its segments are the lamp's numbers.
 - **Shared pieces come from `vocab`** (`STANDARD_CONFIRM`, `STANDARD_MUSIC_MODES`, `MUSIC_PALETTE`); never copy them.

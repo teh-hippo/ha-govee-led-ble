@@ -6,6 +6,7 @@ meta:
     - shared_values
     - lamp_reports
     - segment_page
+    - power_on
 doc: |
   Indexed AC03 replies carry length-delimited records. The first frame declares
   the frame count and final payload size; the final continuation uses index FF.
@@ -35,10 +36,6 @@ enums:
     0x0d: whole_static
     0x13: music
     0x15: static
-  power_on_state:
-    0: previous
-    1: "on"
-    2: "off"
 types:
   frame_body:
     seq:
@@ -106,7 +103,7 @@ types:
             'domain::brightness': brightness_body
             'domain::colour_mode': mode_body
             'domain::parts': parts_body
-            'domain::power_on_behaviour': power_on_body
+            'domain::power_on_behaviour': power_on::reply_body
             'domain::segments': segments_body(segment_count, group_size)
   power_body:
     seq:
@@ -175,15 +172,6 @@ types:
       - id: parts
         type: lamp_reports::part_status
         repeat: eos
-  power_on_body:
-    seq:
-      - id: unknown_prefix
-        type: u1
-      - id: state
-        type: u1
-        enum: power_on_state
-      - id: unknown_tail
-        size-eos: true
 
   segments_body:
     params:

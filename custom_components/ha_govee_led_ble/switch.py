@@ -11,7 +11,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import Part, Switch, any_identity
+from .models.vocab import CONTROL_SPECS, Control, Part, SwitchSpec, any_identity
 from .runtime.intents import PartPower, SetRegister
 
 PARALLEL_UPDATES = 0
@@ -21,10 +21,14 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    shown = any_identity(coordinator.model).switches  # every identity's entities
+    shown = any_identity(coordinator.model).controls  # every identity's entities
     async_add_entities(
         [
-            *(GoveeSwitch(coordinator, switch) for switch in Switch if switch in shown),
+            *(
+                GoveeSwitch(coordinator, control, spec)
+                for control in Control
+                if control in shown and isinstance(spec := CONTROL_SPECS[control], SwitchSpec)
+            ),
             *(GoveePartSwitch(coordinator, part) for part in coordinator.parts),
         ]
     )
@@ -33,27 +37,28 @@ async def async_setup_entry(
 class GoveeSwitch(GoveeEntity, SwitchEntity):
     _attr_entity_category = EntityCategory.CONFIG
 
-    def __init__(self, coordinator: GoveeCoordinator, switch: Switch) -> None:
+    def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: SwitchSpec) -> None:
         super().__init__(coordinator)
-        self._switch = switch
-        self._attr_translation_key = switch.value
-        self._attr_unique_id = f"{self.addr}_{switch.value}"
+        self._control = control
+        self._register = spec.register
+        self._attr_translation_key = control.value
+        self._attr_unique_id = f"{self.addr}_{control.value}"
 
     @property
     def available(self) -> bool:
         """Only an identity with this switch reads and writes its register."""
-        return super().available and self._switch in self.coordinator.resolved.switches
+        return super().available and self._control in self.coordinator.resolved.controls
 
     @property
     def is_on(self) -> bool | None:
-        value = self._value(self._switch.register.value)
+        value = self._value(self._register.value)
         return bool(value) if isinstance(value, int) else None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._submit(SetRegister(self._switch.register, 1))
+        await self._submit(SetRegister(self._register, 1))
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._submit(SetRegister(self._switch.register, 0))
+        await self._submit(SetRegister(self._register, 0))
 
 
 class GoveePartSwitch(GoveeEntity, SwitchEntity):

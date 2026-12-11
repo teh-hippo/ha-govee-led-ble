@@ -1,8 +1,5 @@
 """Installation selects and power-on behaviour."""
 
-from collections.abc import Callable
-from operator import attrgetter
-
 from homeassistant.components.select import SelectEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
@@ -11,28 +8,22 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import CameraControl, Model, Register, any_identity
+from .models.vocab import CONTROL_SPECS, Control, SelectSpec, any_identity
 from .runtime.intents import SetRegister
 
 PARALLEL_UPDATES = 0
-# Option names are what automations compare; each one's position is the value the lamp takes.
-OPTIONS = {
-    CameraControl.STRIP_DIRECTION: ["clockwise", "anticlockwise"],
-    CameraControl.CAMERA_POSITION: ["top", "bottom"],
-    CameraControl.GRADIENT: ["off", "on"],
-}
-POWER_ON = ["previous", "on", "off"]
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    widest = any_identity(coordinator.model)  # every identity's entities
-    if widest.power_on_behaviour:
-        async_add_entities([GoveePowerOnSelect(coordinator)])
-    if widest.camera_controls:
-        async_add_entities(GoveeCameraSelect(coordinator, control) for control in CameraControl)
+    shown = any_identity(coordinator.model).controls  # every identity's entities
+    async_add_entities(
+        GoveeRegisterSelect(coordinator, control, spec)
+        for control in Control
+        if control in shown and isinstance(spec := CONTROL_SPECS[control], SelectSpec)
+    )
 
 
 class GoveeRegisterSelect(GoveeEntity, SelectEntity):
@@ -40,44 +31,26 @@ class GoveeRegisterSelect(GoveeEntity, SelectEntity):
 
     _attr_entity_category = EntityCategory.CONFIG
 
-    def __init__(
-        self,
-        coordinator: GoveeCoordinator,
-        key: str,
-        register: Register,
-        options: list[str],
-        shown: Callable[[Model], bool],
-    ) -> None:
+    def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: SelectSpec) -> None:
         super().__init__(coordinator)
-        self._register, self._shown = register, shown
-        self._attr_translation_key = key
-        self._attr_unique_id = f"{self.addr}_{key}"
-        self._attr_options = options
+        self._control = control
+        self._register = spec.register
+        self._to_option = {wire: name for name, wire in spec.options}
+        self._to_wire = dict(spec.options)
+        self._attr_translation_key = control.value
+        self._attr_unique_id = f"{self.addr}_{control.value}"
+        self._attr_options = [name for name, _ in spec.options]
+        self._attr_entity_registry_visible_default = spec.visible_default
+        self._attr_entity_registry_enabled_default = spec.enabled_default
 
     @property
     def available(self) -> bool:
-        return super().available and self._shown(self.coordinator.resolved)
+        return super().available and self._control in self.coordinator.resolved.controls
 
     @property
     def current_option(self) -> str | None:
         value = self._value(self._register.value)
-        return self.options[value] if isinstance(value, int) and 0 <= value < len(self.options) else None
+        return self._to_option.get(value) if isinstance(value, int) else None
 
     async def async_select_option(self, option: str) -> None:
-        await self._submit(SetRegister(self._register, self.options.index(option)))
-
-
-class GoveePowerOnSelect(GoveeRegisterSelect):
-    _attr_entity_registry_visible_default = False
-
-    def __init__(self, coordinator: GoveeCoordinator) -> None:
-        shown = attrgetter("power_on_behaviour")
-        super().__init__(coordinator, "power_on_behaviour", Register.POWER_ON_BEHAVIOUR, POWER_ON, shown)
-
-
-class GoveeCameraSelect(GoveeRegisterSelect):
-    _attr_entity_registry_enabled_default = False
-
-    def __init__(self, coordinator: GoveeCoordinator, control: CameraControl) -> None:
-        shown = attrgetter("camera_controls")
-        super().__init__(coordinator, control.value, control.register, OPTIONS[control], shown)
+        await self._submit(SetRegister(self._register, self._to_wire[option]))

@@ -9,6 +9,7 @@ import pytest
 from homeassistant.util.yaml import load_yaml_dict
 from kaitaistruct import KaitaiStructError
 
+from custom_components.ha_govee_led_ble import _LEGACY_SUFFIXES, _PART_SUFFIXES
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
 from custom_components.ha_govee_led_ble.models import registry
@@ -16,22 +17,27 @@ from custom_components.ha_govee_led_ble.models.authoring import music_template
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
+    COLOUR_SEGMENTS,
     DISPLAY_SETTING_READS,
+    EARLY_GRADUAL_QUERY,
     MUSIC_PALETTE,
+    POWER_ON_QUERY_2,
+    REGISTER_VALUES,
     WIFI_VERSION_READS,
     Capability,
     Case,
     Clock,
     ConnectRead,
+    Control,
     EffectKind,
     Model,
     Music,
     MusicMode,
     MusicPreset,
     PolledRead,
+    Queries,
     Read,
     Rule,
-    Switch,
     Transfer,
     VideoSetting,
     When,
@@ -39,7 +45,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     resolve,
 )
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
-from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, xor_checksum
 from custom_components.ha_govee_led_ble.protocol.writers import (
     bulk_status,
     effect_bodies,
@@ -52,11 +58,18 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     DREAMVIEW_MODULE,
     DREAMVIEW_SAME_BRIGHTNESS,
     MusicIntent,
+    PartPower,
     Query,
+    Register,
     Scene,
+    SetRegister,
+    Snapshot,
     VideoIntent,
     frames,
+    put_back,
+    settings,
 )
+from tests.lamps import PARTS
 from tests.models.check import check
 
 MODELS = list(registry.MODELS.values())
@@ -137,6 +150,12 @@ def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
             segments = resolved.installed.most_segments if resolved.installed else resolved.commands.segments
             for group in range(1, (segments + size - 1) // size + 1):
                 assert frames(resolved, Query(Read.SEGMENTS, group=group))
+        for register in resolved.registers:
+            for value in sorted(REGISTER_VALUES[register]):
+                assert frames(resolved, SetRegister(register, value))
+        for part in resolved.parts:
+            for on in (False, True):
+                assert frames(resolved, PartPower(part.key, on))
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
@@ -162,15 +181,15 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Mod
             guard(model.schema, [_query(read)])
 
     # Segment queries past the model's page count must be refused.
-    for query_name in {m.status.segment_query for m in resolved_all if Read.SEGMENTS in m.reads}:
-        matching = [m for m in resolved_all if Read.SEGMENTS in m.reads and m.status.segment_query == query_name]
+    for query_fn in {m.status.queries.segments for m in resolved_all if Read.SEGMENTS in m.reads}:
+        matching = [m for m in resolved_all if Read.SEGMENTS in m.reads and m.status.queries.segments is query_fn]
         max_pages = max(
             ((m.installed.most_segments if m.installed else m.commands.segments) + m.status.page_size - 1)
             // m.status.page_size
             for m in matching
         )
         with pytest.raises(RefusedFrameError):
-            guard(model.schema, [standard_queries.query(query_name, group=max_pages + 1)])
+            guard(model.schema, [query_fn(max_pages + 1)])
 
     # Non-Read query domains (`protocol_id`, `gradual_early`, `colour_segments`) must also be refused when unused.
     used_query_domains = set(_used_query_domains(resolved_all))
@@ -202,7 +221,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Mod
             raw = bytes([0xEE, report, 1, 1]) + bytes(15)
             assert status.decode(model, raw + bytes((xor_checksum(raw),))) is None
     used_reply_domains = _used_reply_domains(resolved_all)
-    for code in (0x01, 0x04, 0x05, 0x06, 0x07, 0x14, 0x20, 0x21, 0x30, 0x31, 0x32, 0x40, 0xA2, 0xA3, 0xA5):
+    for code in (0x01, 0x04, 0x05, 0x06, 0x07, 0x14, 0x20, 0x21, 0x30, 0x31, 0x32, 0x40, 0x41, 0xA2, 0xA3, 0xA5):
         if code not in used_reply_domains:
             payload = bytes([0x03, 0x31, 0x00]) + bytes(14) if code == 0x07 else bytes([1]) + bytes(16)
             raw = bytes([0xAA, code]) + payload
@@ -210,19 +229,13 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Mod
 
 
 def _used_query_domains(resolved_all: tuple[Model, ...]) -> set[str]:
+    by_code = {int(d): d.name for d in standard_queries.Query.Domain}
     domains: set[str] = set()
     for m in resolved_all:
-        for read in m.reads - m.status.bulk - {Read.BULK_STATUS, Read.PARTS, Read.POWER_ON_BEHAVIOUR}:
-            if read in DISPLAY_SETTING_READS:
-                domains.add(DISPLAY_SETTING)
-            elif read is Read.DREAMVIEW_SAME_BRIGHTNESS:
-                domains.add(DREAMVIEW_MODULE)
-            elif read is Read.SEGMENTS:
-                domains.add(m.status.segment_query)
-            elif read is Read.GRADUAL:
-                domains.add(m.status.gradual_query)
-            else:
-                domains.add(read.value)
+        for read in m.reads:
+            frame = frames(m, Query(read, group=1 if read is Read.SEGMENTS else 0))[0]
+            if frame[0] == QUERY_PREFIX:
+                domains.add(by_code[frame[1]])
     return domains
 
 
@@ -254,14 +267,10 @@ def _used_command_ops(resolved_all: tuple[Model, ...]) -> set[int]:
             or m.effects
         ):
             ops.add(0x05)
-        if m.parts:
-            ops.add(0x30)
-        if m.camera_controls:
-            ops.update({0x30, 0x31, 0xA3})
-        if m.power_on_behaviour:
-            ops.add(0x41)
-        if Switch.GRADUAL in m.switches:
-            ops.add(0x14 if m.status.gradual_query == "gradual_early" else 0xA3)
+        for part in m.parts:
+            ops.add(frames(m, PartPower(part.key, True))[0][1])
+        for register in m.registers:
+            ops.add(frames(m, SetRegister(register, min(REGISTER_VALUES[register])))[0][1])
         if VideoSetting.WHITE_BALANCE in m.video_settings or VideoSetting.BLANK_SCREEN in m.video_settings:
             ops.add(0xA9)
         if VideoSetting.RELATIVE_BRIGHTNESS in m.video_settings:
@@ -301,7 +310,7 @@ def _used_upload_subtypes(resolved_all: tuple[Model, ...]) -> set[int]:
 
 
 def _query(read: Read) -> bytes:
-    if read in {Read.BULK_STATUS, Read.PARTS, Read.POWER_ON_BEHAVIOUR}:
+    if read in {Read.BULK_STATUS, Read.PARTS}:
         return bulk_status.query(() if read is Read.BULK_STATUS else (read.value,))
     if read in DISPLAY_SETTING_READS:
         return standard_queries.query(DISPLAY_SETTING, setting=read.value)
@@ -362,7 +371,10 @@ def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identit
 
 
 def test_a_segment_level_written_but_never_read_is_flagged() -> None:
-    colour_only = replace(H617A, status=replace(H617A.status, segment_query="colour_segments"))
+    colour_only = replace(
+        H617A,
+        status=replace(H617A.status, queries=replace(H617A.status.queries, segments=COLOUR_SEGMENTS)),
+    )
     assert any("carry colour only" in error for error in check(colour_only))
 
 
@@ -409,10 +421,55 @@ def test_identity_is_read_required_and_first_on_every_connection(change, error: 
 def test_exposed_registers_do_not_belong_in_connect_reads() -> None:
     model = replace(
         H617A,
-        switches=frozenset({Switch.GRADUAL}),
+        controls=frozenset({Control.GRADUAL}),
         status=replace(H617A.status, connect=(*H617A.status.connect, ConnectRead(Read.GRADUAL))),
     )
     assert any("setting_reads" in found for found in check(model))
+
+
+def test_duplicate_register_binding_and_mismatched_gradual_opcodes_are_flagged() -> None:
+    duplicate = replace(H617A, controls=frozenset({Control.GRADUAL, Control.GRADIENT}))
+    assert any("both bind register gradual" in found for found in check(duplicate))
+    mismatched = replace(
+        H617A,
+        controls=frozenset({Control.GRADUAL}),
+        status=replace(H617A.status, queries=replace(H617A.status.queries, gradual=EARLY_GRADUAL_QUERY)),
+    )
+    assert any(
+        "gradual write opcode 0xa3 does not match gradual query opcode 0x14" in found for found in check(mismatched)
+    )
+
+
+def test_standalone_power_on_queries_and_replies_decode_valid_and_unknown_values() -> None:
+    standalone_0 = replace(PARTS, controls=PARTS.controls | {Control.POWER_ON_BEHAVIOUR})
+    standalone_2 = replace(
+        standalone_0,
+        status=replace(standalone_0.status, queries=Queries(power_on_behaviour=POWER_ON_QUERY_2)),
+    )
+    assert frames(standalone_0, Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "aa410000000000000000000000000000000000eb"
+    assert frames(standalone_2, Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "aa410200000000000000000000000000000000e9"
+    assert status.reply_keys(standalone_2, frames(standalone_2, Query(Read.POWER_ON_BEHAVIOUR))) == [
+        ("power_on_behaviour", 0)
+    ]
+    for state_byte in (0, 1, 2, 0xFF):
+        body = bytes([0xAA, 0x41, 0x02, state_byte]) + bytes(15)
+        reply = status.decode(standalone_0, body + bytes((xor_checksum(body),)))
+        assert reply == status.Reply(("power_on_behaviour", 0), {"power_on_behaviour": state_byte})
+    assert "power_on_behaviour" not in settings(standalone_0, lambda k: 0xFF if k == "power_on_behaviour" else None)
+    saved = settings(standalone_0, lambda k: 2 if k == "power_on_behaviour" else None)
+    assert put_back(standalone_0, Snapshot(None, effect=Scene("sunrise"), settings=saved), lambda _k: 0) == [
+        SetRegister(Register.POWER_ON_BEHAVIOUR, 2),
+        Scene("sunrise"),
+    ]
+
+
+def test_legacy_and_part_suffixes_stay_in_sync_with_controls_and_strings() -> None:
+    assert not ({f"_{control.value}" for control in Control} & set(_LEGACY_SUFFIXES))
+    strings = json.loads(
+        (Path(__file__).parents[2] / "custom_components/ha_govee_led_ble/strings.json").read_text(encoding="utf-8")
+    )
+    expected_parts = {f"_{key}" for key in strings["entity"]["switch"] if key.endswith("_enabled")}
+    assert set(_PART_SUFFIXES) == expected_parts
 
 
 def test_dead_scene_formats_authoring_and_multi_segment_mode_colour_are_flagged() -> None:

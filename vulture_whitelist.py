@@ -47,6 +47,8 @@ _.async_set_dreamview_member_connect  # light.py, entity service
 overwrite_confirmed  # light.py, apply_custom_effect field accepted for compatibility
 _._attr_translation_key  # select.py
 _._attr_options  # select.py, sensor.py
+_._attr_entity_registry_visible_default  # select.py
+_._attr_entity_registry_enabled_default  # select.py
 _.current_option  # select.py
 _.async_select_option  # select.py
 _.native_value  # sensor.py
@@ -122,6 +124,8 @@ tz
 _.colour_modes
 _.default_colour_mode
 STANDARD_MUSIC_MODES
+EARLY_GRADUAL_QUERY  # models/vocab.py; query callable for models and tests
+POWER_ON_QUERY_2  # models/vocab.py; query callable for models and tests
 
 # --- Kaitai generated classes and fake clients expose these through their generated/runtime protocols ---
 _._dirty

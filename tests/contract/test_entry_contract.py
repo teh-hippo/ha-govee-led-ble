@@ -184,7 +184,16 @@ async def test_legacy_entities_are_removed_but_the_light_survives(hass, setup_en
     entry = govee_entry(MODEL.sku)
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
-    suffixes = ["_music_mode", "_scene_speed", "_gradual", "_configured_strings", "_camera_status", "_white_balance"]
+    suffixes = [
+        "_music_mode",
+        "_scene_speed",
+        "_gradual",
+        "_power_on_behaviour",
+        "_configured_strings",
+        "_left_bar_enabled",
+        "_camera_status",
+        "_white_balance",
+    ]
     for suffix in suffixes:
         registry.async_get_or_create("select", DOMAIN, f"aabbccddeeff{suffix}", config_entry=entry)
     light = registry.async_get_or_create("light", DOMAIN, "aabbccddeeff", config_entry=entry)

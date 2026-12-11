@@ -12,6 +12,7 @@ from ..vocab import (
     Case,
     Clock,
     ConnectRead,
+    Control,
     EffectKind,
     EffectRoute,
     KelvinRange,
@@ -196,7 +197,8 @@ MODEL = Model(
         797: NativeFamily(EffectKind.NATIVE_DIY, Transfer.A3, NATIVE_BODY_SUBTYPE),
         798: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.A4, NATIVE_BODY_SUBTYPE),
     },
-    power_on_behaviour=True,  # the reference offers it to the product type, whatever the identity
+    # The reference offers power-on behaviour to the product type, whatever the identity.
+    controls=frozenset({Control.POWER_ON_BEHAVIOUR}),
     rules=(
         Rule(
             "colour and part modes by protocol ID. Deviation: without a protocol ID only firmware 1.00.41 on hardware "

@@ -20,14 +20,21 @@ from custom_components.ha_govee_led_ble.models.authoring import music_template, 
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
+    COLOUR_SEGMENTS,
+    CONTROL_SPECS,
     IDENTITY_READS,
     STANDARD_MUSIC_MODES,
     VERSION_READS,
     Capability,
+    Control,
     EffectKind,
     IdentityValue,
     Model,
     Read,
+    Register,
+    SelectSpec,
+    SensorSpec,
+    SwitchSpec,
     Transfer,
     VideoSetting,
     facet,
@@ -43,7 +50,9 @@ _SEGMENT_CAPABILITIES = {
     Capability.SEGMENT_BRIGHTNESS,
     Capability.SEGMENT_COLOUR_TEMP,
 }
-_STRINGS = Path(__file__).parents[2] / "custom_components/ha_govee_led_ble/strings.json"
+_INTEGRATION = Path(__file__).parents[2] / "custom_components/ha_govee_led_ble"
+_STRINGS = _INTEGRATION / "strings.json"
+_TRANSLATIONS = _INTEGRATION / "translations/en.json"
 
 
 def check(model: Model) -> list[str]:
@@ -116,9 +125,36 @@ def check(model: Model) -> list[str]:
         for then in (*(case.then for case in rule.cases), rule.otherwise)
         if not any(all(facet(m, path) == value for path, value in then.items()) for m in outcomes(model))
     ]
+    errors += _control_translations()
     # Every identity a lamp can have must make a whole model.
     for resolved in outcomes(model):
         errors += [error for error in _settings(resolved) if error not in errors]
+    return errors
+
+
+def _control_translations() -> list[str]:
+    """Every Control in vocab must have matching entity and option keys in strings.json and translations/en.json."""
+    errors: list[str] = []
+    for label, path in (("strings.json", _STRINGS), ("translations/en.json", _TRANSLATIONS)):
+        entity = json.loads(path.read_text(encoding="utf-8"))["entity"]
+        for control in Control:
+            spec = CONTROL_SPECS[control]
+            platform = (
+                "switch" if isinstance(spec, SwitchSpec) else "select" if isinstance(spec, SelectSpec) else "sensor"
+            )
+            entry = entity.get(platform, {}).get(control.value)
+            if not isinstance(entry, dict):
+                errors.append(f"add {platform}.{control.value} to {label}")
+                continue
+            expected = (
+                {name for name, _ in spec.options}
+                if isinstance(spec, SelectSpec)
+                else set(spec.options)
+                if isinstance(spec, SensorSpec)
+                else None
+            )
+            if expected is not None and set(entry.get("state", {})) != expected:
+                errors.append(f"{platform}.{control.value} state keys in {label} must match {sorted(expected)}")
     return errors
 
 
@@ -262,6 +298,22 @@ def _video(model: Model, settings: frozenset[VideoSetting]) -> list[str]:
     return errors
 
 
+def _controls(model: Model) -> list[str]:
+    errors: list[str] = []
+    seen_registers: dict[Register, Control] = {}
+    for control in Control:
+        if control in model.controls and isinstance(spec := CONTROL_SPECS[control], SwitchSpec | SelectSpec):
+            if (other := seen_registers.get(spec.register)) is not None:
+                errors.append(f"controls {other.value} and {control.value} both bind register {spec.register.value}")
+            seen_registers[spec.register] = control
+    if Register.GRADUAL in model.registers and Read.GRADUAL not in model.status.bulk:
+        write_op = model.commands.writers.gradual(0)[1]
+        query_op = model.status.queries.gradual()[1]
+        if write_op != query_op:
+            errors.append(f"gradual write opcode 0x{write_op:02x} does not match gradual query opcode 0x{query_op:02x}")
+    return errors
+
+
 def _settings(model: Model) -> list[str]:
     errors: list[str] = []
     # Checked within this identity: a capability and the read confirming it may come with the same rule.
@@ -282,9 +334,10 @@ def _settings(model: Model) -> list[str]:
     if (
         model.restorable
         and Capability.SEGMENT_BRIGHTNESS in model.capabilities
-        and model.status.segment_query != "segments"
+        and model.status.queries.segments is COLOUR_SEGMENTS
     ):
         errors.append("segment brightness is written, but the segment pages this identity reads carry colour only")
+    errors += _controls(model)
 
     cmd = model.commands
     try:

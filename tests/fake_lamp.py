@@ -14,7 +14,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pytest_homeassistant.components.bluetooth import MockBleakClient
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import IdentityValue, Model, required, resolve
+from custom_components.ha_govee_led_ble.models.vocab import COLOUR_SEGMENTS, IdentityValue, Model, required, resolve
 from custom_components.ha_govee_led_ble.protocol.encryption import (
     SCHEMA,
     Encryption,
@@ -135,7 +135,7 @@ def lamp_for(sku: str) -> Speaks:
         f"ihoment_{sku}_EEFF",
         firmware,
         hardware,
-        resolved.status.segment_query,
+        "colour_segments" if resolved.status.queries.segments is COLOUR_SEGMENTS else "segments",
         resolved.status.segment_group_size or 3,
         advertised,
         part_count=len(resolved.parts) or None,
@@ -358,6 +358,8 @@ class Lamp:
         }
         if domain in self.camera:
             return frame(QUERY_PREFIX, domain, self.camera[domain])
+        if domain == Domain.power_on_behaviour:
+            return frame(QUERY_PREFIX, domain, self.bulk_settings[0x41])
         if domain == _DISPLAY_SETTING:
             payload = AUTO_GAINS + self.white_balance if group == WHITE_BALANCE else self.blank_screen
             return frame(QUERY_PREFIX, domain, group, len(payload), payload)

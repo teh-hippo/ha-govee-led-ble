@@ -30,7 +30,9 @@ narrow line ranges.
    release grouped them. Say its connect reads (only identity and state reads our rules or state use, in our standard
    order; exposed registers come from `Model.setting_reads`, and never query Wi-Fi MAC, serial numbers or Wi-Fi
    versions no rule checks), and which are optional; what it keeps up to date afterwards; which parts it has; how
-   each uploaded effect travels and starts; which registers it shows and how; whose scene names users know it by.
+   each uploaded effect travels and starts; whose scene names users know it by; and a **Settings & Diagnostics table**
+   comparing three columns (the reference's reachable screen and device settings, `master`, and `vocab.Control`) with
+   exact write opcodes, read domains/selectors and allowed values.
 3. **Compare** with the model folder, its `.ksy` and the routes that use them; the rules against the brief's list of
    checks, where a rule doing two checks is a defect. For `repair`, start at the reported operation and identity and
    find the earliest divergence; someone other than the author traces it again before you call it the cause.
@@ -42,9 +44,14 @@ narrow line ranges.
    - Scope gate: adding or repairing a model normally touches `models/<sku>/`, `manifest.json`, `README.md`,
      `services.yaml`, `strings.json` and `translations/en.json`, `protocol/blocks/`, `protocol/writers/`,
      `protocol/converters.py`, `models/` presets, `docs/rebuild/known-problems.md`, and `tests/fake_lamp.py` (plus
-     `tests/models/test_baseline.py` during migration). Stop and ask (or return to the caller with the evidence)
-     before adding new `Model` fields or mechanics in `runtime/`, `effects/`, `studio/`, `frontend/`,
-     `protocol/frame.py`, `protocol/transport.py`, or integration-root modules.
+     `tests/models/test_baseline.py` during migration). Stop and ask (returning `Result: BLOCKED` with the reference
+     evidence) before adding new `Model` fields, `Control` or `Register` entries in `models/vocab.py`, or mechanics in
+     `runtime/`, `effects/`, `studio/`, `frontend/`, `protocol/frame.py`, `protocol/transport.py`, platform files
+     (`select.py`, `switch.py`, `sensor.py`, `number.py`, `button.py`, `__init__.py`), or `UNGRADED` /
+     `KNOWN_FAILURES` edits for settings in `tests/models/test_baseline.py`. Also stop and return `Result: BLOCKED`
+     whenever: (1) the reference or `master` has a setting not in `vocab.Control`; (2) `master` shipped a setting that
+     the reference's routed screens do not expose (or vice versa); or (3) an existing `Control` in `vocab.py` has
+     different options, entity kind or wire semantics from what the reference shows for this SKU.
    - Treat `tests/models/check.py` failures as evidence alarms, never invariants to weaken: re-trace reachability from
      the device-list entry (or verify on a real lamp) before proposing any change to `check.py` or `Model`.
 5. **Findings:** each difference as `match`, `defect`, `missing support`, `evidence conflict`, `deviation` (we follow

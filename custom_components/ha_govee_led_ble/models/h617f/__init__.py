@@ -1,19 +1,21 @@
 """H617F LED Strip."""
 
 from ..vocab import (
+    COLOUR_MODE_1,
     PHYSICAL_IC_PAINT,
     STANDARD_EFFECTS,
     STANDARD_PALETTE,
     Capability,
     Case,
+    Control,
     KelvinRange,
     Model,
+    Queries,
     Rule,
     SceneGeometry,
     Scenes,
     StandardCommands,
     StandardStatus,
-    Switch,
     When,
     rgbic_layered_presets,
     rgbic_music,
@@ -38,7 +40,7 @@ MODEL = Model(
         }
     ),
     commands=StandardCommands(segments=15, kelvin=KelvinRange(2000, 9000)),
-    status=StandardStatus(segment_group_size=3, retained_palette=True, colour_mode_selector=1),
+    status=StandardStatus(segment_group_size=3, retained_palette=True, queries=Queries(colour_mode=COLOUR_MODE_1)),
     music=rgbic_music(_LIGHTS),
     scenes=Scenes("h617f", geometry=SceneGeometry(physical_ic_count=_LIGHTS)),
     effects=STANDARD_EFFECTS,
@@ -46,7 +48,7 @@ MODEL = Model(
     palette=STANDARD_PALETTE,
     layered_presets=rgbic_layered_presets(_LIGHTS),
     lights=_LIGHTS,
-    switches=frozenset({Switch.GRADUAL}),
+    controls=frozenset({Control.GRADUAL}),
     rules=(
         Rule(
             "scene format 1",

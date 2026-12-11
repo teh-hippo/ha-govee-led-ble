@@ -15,6 +15,9 @@ from typing import Any
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     BLUE,
+    CAMERA_CONTROLS,
+    COLOUR_MODE_1,
+    COLOUR_SEGMENTS,
     DIY_ROUTE,
     EARLY_COMMANDS,
     GREEN,
@@ -41,6 +44,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Case,
     Clock,
     ConnectRead,
+    Control,
     EffectKind,
     EffectRoute,
     KelvinRange,
@@ -52,6 +56,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     NativePreset,
     Part,
     PolledRead,
+    Queries,
     Read,
     Rule,
     SceneGeometry,
@@ -60,7 +65,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     StandardCommands,
     StandardStatus,
     Start,
-    Switch,
     Transfer,
     Video,
     VideoMode,
@@ -224,7 +228,7 @@ HEARLY = Model(
     paint=STANDARD_PAINT,
     palette=STANDARD_PALETTE,
     lights=30,
-    switches=frozenset({Switch.GRADUAL}),
+    controls=frozenset({Control.GRADUAL}),
     rules=(
         Rule(
             "scene format 1",
@@ -239,7 +243,7 @@ HPAGES = Model(
     protocol_ids=frozenset({(2, 1), (3, 1)}),
     capabilities=_CAPABILITIES,
     commands=_COMMANDS,
-    status=StandardStatus(retained_palette=True, colour_mode_selector=1),
+    status=StandardStatus(retained_palette=True, queries=Queries(colour_mode=COLOUR_MODE_1)),
     music=_MUSIC,
     scenes=Scenes(_PAGES_FOLDER, geometry=SceneGeometry(physical_ic_count=15)),
     effects=STANDARD_EFFECTS,
@@ -296,7 +300,10 @@ _VIDEO_COMMANDS_EARLY = StandardCommands(
         music_selector=EARLY_COMMANDS.music_selector,
     ),
 )
-_VIDEO_STATUS_EARLY = replace(_VIDEO_STATUS, segment_query="colour_segments", colour_mode_selector=1)
+_VIDEO_STATUS_EARLY = replace(
+    _VIDEO_STATUS,
+    queries=Queries(colour_mode=COLOUR_MODE_1, segments=COLOUR_SEGMENTS),
+)
 _VIDEO_PALETTE = replace(DIY_ROUTE, destination_range=(1, 240))
 _VIDEO_PALETTE_EARLY = EffectRoute(
     Transfer.A1,
@@ -460,8 +467,8 @@ HVIDEO = Model(
         ),
         Rule(
             "camera controls need a known command language",
-            cases=(Case((When(protocol_ids=_VIDEO_PROTOCOLS),), {"camera_controls": True}),),
-            otherwise={"camera_controls": False},
+            cases=(Case((When(protocol_ids=_VIDEO_PROTOCOLS),), {"controls": CAMERA_CONTROLS}),),
+            otherwise={"controls": frozenset()},
         ),
         Rule(
             "DreamView needs a known command language",
@@ -499,14 +506,14 @@ PARTS = Model(
         Part("panel", (_SEGMENTS,), 0, frozenset({Capability.RGB, Capability.COLOUR_TEMP, Capability.BRIGHTNESS})),
         Part("ring", _RING, 1, frozenset({Capability.RGB, Capability.COLOUR_TEMP, Capability.SEGMENT_BRIGHTNESS})),
     ),
-    switches=frozenset({Switch.GRADUAL}),
+    controls=frozenset({Control.GRADUAL}),
 )
 
 BULK = replace(
     PARTS,
     sku="HBULK",
     status=replace(PARTS.status, bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS})),
-    power_on_behaviour=True,
+    controls=PARTS.controls | {Control.POWER_ON_BEHAVIOUR},
 )
 
 _NATIVE_SEGMENTS = 13
@@ -607,7 +614,7 @@ NATIVE = Model(
         797: NativeFamily(EffectKind.NATIVE_DIY, Transfer.A3, NATIVE_BODY_SUBTYPE),
         798: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.A4, NATIVE_BODY_SUBTYPE),
     },
-    power_on_behaviour=True,
+    controls=frozenset({Control.POWER_ON_BEHAVIOUR}),
     rules=(
         Rule(
             "colour capabilities follow the test identity",

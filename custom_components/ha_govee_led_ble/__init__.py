@@ -31,7 +31,7 @@ from .defaults import async_setup_defaults
 from .effect_names import every_category
 from .models import catalogue
 from .models.registry import MODELS, model_from_ble_name, resolve_model
-from .models.vocab import CameraControl, Model, Switch, any_identity
+from .models.vocab import Control, Model, any_identity
 from .protocol.frame import schema_root
 from .services import async_register_services, async_register_studio_services
 from .storage import async_restore
@@ -57,12 +57,13 @@ _LEGACY_SUFFIXES = (
     *("_sleep_timer_duration", "_video_brightness", "_video_capture_region", "_video_saturation"),
     *("_video_sound_effects", "_video_sound_effects_softness", "_wakeup_timer", "_wakeup_timer_time"),
     *("_white_brightness", "_white_balance_blue", "_white_balance", "_white_balance_preset", "_white_balance_red"),
-    *("_music_calm", "_music_mode"),
-    *("_limit", "_power_off_memory", "_left_bar_enabled", "_middle_enabled", "_right_bar_enabled"),
-    "_configured_strings",
+    *("_music_calm", "_music_mode", "_limit", "_power_off_memory", "_configured_strings"),
 )
-# Rows a model keeps where any identity gives camera controls, though setup creates them for some identities only.
-_CAMERA_SUFFIXES = (*(f"_{control}" for control in CameraControl), "_camera_status")
+_PART_SUFFIXES = (
+    *("_top_enabled", "_middle_enabled", "_side_enabled", "_bottom_enabled", "_panel_enabled", "_ring_enabled"),
+    *("_left_bar_enabled", "_right_bar_enabled", "_pole_enabled", "_base_enabled"),
+    *("_source_0_enabled", "_source_1_enabled"),
+)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -229,10 +230,9 @@ def _flag_unlisted_protocol_id(hass: HomeAssistant, entry: ConfigEntry, coordina
 
 def _cleanup_legacy_entities(hass: HomeAssistant, entry: ConfigEntry, model: Model) -> None:
     widest = any_identity(model)
-    switches = tuple(f"_{switch.value}" for switch in Switch if switch not in widest.switches)
+    unused = tuple(f"_{control.value}" for control in Control if control not in widest.controls)
     live = {f"_{part.key}_enabled" for part in widest.parts}  # a part's switch, whose old name it keeps
-    camera = () if widest.camera_controls else _CAMERA_SUFFIXES
-    retired = tuple(suffix for suffix in (*_LEGACY_SUFFIXES, *switches, *camera) if suffix not in live)
+    retired = tuple(suffix for suffix in (*_LEGACY_SUFFIXES, *_PART_SUFFIXES, *unused) if suffix not in live)
     registry = er.async_get(hass)
     for row in er.async_entries_for_config_entry(registry, entry.entry_id):
         if row.unique_id.endswith(retired):

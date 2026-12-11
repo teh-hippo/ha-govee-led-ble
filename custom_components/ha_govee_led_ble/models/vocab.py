@@ -19,7 +19,7 @@ from ..protocol.converters import (
     segment_mask_lsb,
 )
 from ..protocol.transport import Transfer as _Transfer
-from ..protocol.writers import early_commands, native_bodies, parts, standard_commands, whole_colour
+from ..protocol.writers import early_commands, native_bodies, parts, standard_commands, standard_queries, whole_colour
 from ..protocol.writers.effect_bodies import SceneGeometry as _SceneGeometry
 from .authoring import (
     BLUE as _BLUE,
@@ -94,6 +94,10 @@ NATIVE_BODY_SUBTYPE = native_bodies.SUBTYPE
 DEFAULT_BLANK_LAYER = _DEFAULT_BLANK_LAYER
 WHOLE_COLOUR = whole_colour.static_colour
 EARLY_COMMANDS = early_commands
+COLOUR_MODE_1 = standard_queries.colour_mode_1
+COLOUR_SEGMENTS = standard_queries.colour_segments
+EARLY_GRADUAL_QUERY = standard_queries.gradual_early
+POWER_ON_QUERY_2 = standard_queries.power_on_behaviour_2
 BLUE, CYAN, GREEN, ORANGE, RED, VIOLET, YELLOW = _BLUE, _CYAN, _GREEN, _ORANGE, _RED, _VIOLET, _YELLOW
 MUSIC_PALETTE = _MUSIC_PALETTE
 NO_COLOUR = _NO_COLOUR
@@ -304,27 +308,92 @@ class Register(StrEnum):
         return Read(self.value)
 
 
-class CameraControl(StrEnum):
-    """How a camera lamp is installed; values are the controls' entity keys."""
+class Control(StrEnum):
+    """An approved configuration or diagnostic control; values are entity translation keys and unique-ID suffixes."""
 
+    POWER_ON_BEHAVIOUR = "power_on_behaviour"
+    GRADUAL = "gradual"
     STRIP_DIRECTION = "strip_direction"
     CAMERA_POSITION = "camera_position"
     GRADIENT = "gradient"
+    CAMERA_STATUS = "camera_status"
+
+
+@dataclass(frozen=True)
+class SwitchSpec:
+    register: Register
 
     @property
-    def register(self) -> Register:
-        """The register the control writes and reads back: the gradient is the gradual register."""
-        return Register.GRADUAL if self is CameraControl.GRADIENT else Register(self.value)
+    def read(self) -> Read:
+        return self.register.read
 
 
-class Switch(StrEnum):
-    """A register shown as an on/off switch; values are the switches' entity keys."""
-
-    GRADUAL = "gradual"
+@dataclass(frozen=True)
+class SelectSpec:
+    register: Register
+    options: tuple[tuple[str, int], ...]
+    _: KW_ONLY
+    visible_default: bool = True
+    enabled_default: bool = True
 
     @property
-    def register(self) -> Register:
-        return Register(self.value)
+    def read(self) -> Read:
+        return self.register.read
+
+
+@dataclass(frozen=True)
+class SensorSpec:
+    read: Read
+    options: tuple[str, ...]
+
+
+type ControlSpec = SwitchSpec | SelectSpec | SensorSpec
+
+_POWER_ON_OFF = 2
+
+CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
+    {
+        Control.POWER_ON_BEHAVIOUR: SelectSpec(
+            Register.POWER_ON_BEHAVIOUR,
+            (("previous", 0), ("on", 1), ("off", _POWER_ON_OFF)),
+            visible_default=False,
+        ),
+        Control.GRADUAL: SwitchSpec(Register.GRADUAL),
+        Control.STRIP_DIRECTION: SelectSpec(
+            Register.STRIP_DIRECTION,
+            (("clockwise", 0), ("anticlockwise", 1)),
+            enabled_default=False,
+        ),
+        Control.CAMERA_POSITION: SelectSpec(
+            Register.CAMERA_POSITION,
+            (("top", 0), ("bottom", 1)),
+            enabled_default=False,
+        ),
+        Control.GRADIENT: SelectSpec(
+            Register.GRADUAL,
+            (("off", 0), ("on", 1)),
+            enabled_default=False,
+        ),
+        Control.CAMERA_STATUS: SensorSpec(
+            Read.CAMERA_STATUS,
+            ("absent", "healthy", "incompatible", "unknown"),
+        ),
+    }
+)
+CAMERA_CONTROLS = frozenset({Control.STRIP_DIRECTION, Control.CAMERA_POSITION, Control.GRADIENT, Control.CAMERA_STATUS})
+
+
+def _register_values() -> Mapping[Register, frozenset[int]]:
+    values: dict[Register, set[int]] = {}
+    for spec in CONTROL_SPECS.values():
+        if isinstance(spec, SwitchSpec):
+            values.setdefault(spec.register, set()).update((0, 1))
+        elif isinstance(spec, SelectSpec):
+            values.setdefault(spec.register, set()).update(wire for _, wire in spec.options)
+    return MappingProxyType({register: frozenset(allowed) for register, allowed in values.items()})
+
+
+REGISTER_VALUES: Mapping[Register, frozenset[int]] = _register_values()
 
 
 # In the reference's order: settings, then the members' connections and brightness.
@@ -337,7 +406,6 @@ DREAMVIEW_READS = (
     Read.DREAMVIEW_MEMBERS,
     Read.DREAMVIEW_BRIGHTNESS,
 )
-CAMERA_READS = (*(control.register.read for control in CameraControl), Read.CAMERA_STATUS)
 DISPLAY_SETTING_READS = frozenset({Read.WHITE_BALANCE, Read.BLANK_SCREEN})
 VIDEO_SETTING_READS = {
     VideoSetting.WHITE_BALANCE: Read.WHITE_BALANCE,
@@ -435,6 +503,16 @@ class Part:
 
 
 @dataclass(frozen=True)
+class Queries:
+    """The standalone query each read uses, standard unless named; a rule swaps any of them by version."""
+
+    colour_mode: Callable[[], bytes] = standard_queries.colour_mode
+    segments: Callable[[int], bytes] = standard_queries.segments
+    gradual: Callable[[], bytes] = standard_queries.gradual
+    power_on_behaviour: Callable[[], bytes] = standard_queries.power_on_behaviour
+
+
+@dataclass(frozen=True)
 class StandardStatus:
     """Status axis: standard "aa" queries; segment pages hold `segment_group_size` records."""
 
@@ -449,11 +527,8 @@ class StandardStatus:
     # asks for these too, and is answered only when all of them came. Empty: no combined reply.
     bulk: frozenset[Read] = frozenset()
     retained_palette: bool = False  # segment writes publish no pages; during effects, pages report static colours
-    # Which query reads segments: "segments" pages carry brightness and colour, "colour_segments" pages colour only.
-    segment_query: Literal["segments", "colour_segments"] = "segments"
-    gradual_query: Literal["gradual", "gradual_early"] = "gradual"  # which query reads the gradual register
     mode_colour: bool = False  # the mode reply carries a one-segment lamp's static colour, which Cancel puts back
-    colour_mode_selector: Literal[0, 1] = 0  # the byte the colour mode query carries; its meaning is not established
+    queries: Queries = Queries()
 
     @property
     def reads(self) -> frozenset[Read]:
@@ -778,11 +853,13 @@ class Rule:
 
 @dataclass(frozen=True)
 class Installed:
-    """Lights the lamp counts itself: its segments follow from them, `per_segment` lights each, rounded down, up to
-    what its writes address. The declared segments and lights stand for a lamp not yet read."""
+    """Lights the lamp counts itself: its segments follow from them, `per_segment` lights each, rounded up unless
+    `round_up` is false, at least one and up to what its writes address. The declared segments and lights stand for a
+    lamp not yet read."""
 
     per_segment: int
     most_segments: int
+    round_up: bool = True
 
 
 @dataclass(frozen=True)
@@ -815,9 +892,7 @@ class Model:
     video: Video | None = None
     video_sound_effects: bool = False
     video_registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
-    camera_controls: bool = False  # strip direction, camera position, gradient and camera status
-    power_on_behaviour: bool = False  # previous, on or off after power returns
-    switches: frozenset[Switch] = frozenset()
+    controls: frozenset[Control] = frozenset()
     dreamview: bool = False  # leads a DreamView group of member lamps
     dreamview_same_brightness: bool = False
     dreamview_members: int = 0
@@ -868,27 +943,24 @@ class Model:
 
     @property
     def registers(self) -> frozenset[Register]:
-        """The registers something on the lamp writes: its camera controls and its switches."""
-        camera = {control.register for control in CameraControl} if self.camera_controls else set()
+        """The registers something on the lamp writes."""
         return frozenset(
-            camera
-            | {switch.register for switch in self.switches}
-            | ({Register.POWER_ON_BEHAVIOUR} if self.power_on_behaviour else set())
+            spec.register
+            for control in Control
+            if control in self.controls and isinstance(spec := CONTROL_SPECS[control], SwitchSpec | SelectSpec)
         )
 
     @property
     def setting_reads(self) -> tuple[Read, ...]:
-        camera = CAMERA_READS if self.camera_controls else ()
-        switches = tuple(switch.register.read for switch in Switch if switch in self.switches)
+        controls = tuple(CONTROL_SPECS[control].read for control in Control if control in self.controls)
         video = tuple(read for setting, read in VIDEO_SETTING_READS.items() if setting in self.video_registers)
         dreamview = tuple(
             read
             for read in DREAMVIEW_READS
             if self.dreamview and (read is not Read.DREAMVIEW_SAME_BRIGHTNESS or self.dreamview_same_brightness)
         )
-        power_on = (Read.POWER_ON_BEHAVIOUR,) if self.power_on_behaviour else ()
         parts = (Read.PARTS,) if self.parts and Read.PARTS in self.status.bulk else ()
-        return tuple(dict.fromkeys((*camera, *switches, *video, *dreamview, *power_on, *parts)))
+        return tuple(dict.fromkeys((*controls, *video, *dreamview, *parts)))
 
     @property
     def reads(self) -> frozenset[Read]:
@@ -944,7 +1016,12 @@ def resolve(
 
 
 def _installed(model: Model, installed: Installed, lights: int) -> Model:
-    segments = min(lights // installed.per_segment, installed.most_segments)
+    raw = (
+        (lights + installed.per_segment - 1) // installed.per_segment
+        if installed.round_up
+        else lights // installed.per_segment
+    )
+    segments = min(max(1, raw), installed.most_segments)
     scenes = model.scenes
     if scenes is not None and scenes.geometry is not None:
         scenes = replace(scenes, geometry=replace(scenes.geometry, physical_ic_count=lights))
@@ -964,8 +1041,11 @@ def _installed(model: Model, installed: Installed, lights: int) -> Model:
                     for mode in music.modes
                 ),
             )
+    layered = model.layered_presets
+    if model.lights is not None and layered == rgbic_layered_presets(model.lights):
+        layered = rgbic_layered_presets(lights)
     commands = replace(model.commands, segments=segments)
-    return replace(model, lights=lights, commands=commands, scenes=scenes, music=music)
+    return replace(model, lights=lights, commands=commands, scenes=scenes, music=music, layered_presets=layered)
 
 
 def facet(owner: Any, path: str) -> Any:
@@ -1027,14 +1107,12 @@ def _uses(model: Model) -> frozenset[IdentityValue]:
 
 
 def any_identity(model: Model) -> Model:
-    """The model with what any of its identities shows: each register's controls, switch and part is an entity
+    """The model with what any of its identities shows: each control and part is an entity
     whatever this lamp's identity."""
     found = outcomes(model)
     return replace(
         model,
-        camera_controls=any(m.camera_controls for m in found),
-        power_on_behaviour=any(m.power_on_behaviour for m in found),
-        switches=frozenset().union(*(m.switches for m in found)),
+        controls=frozenset().union(*(m.controls for m in found)),
         parts=tuple({part.key: part for m in found for part in m.parts}.values()),
     )
 

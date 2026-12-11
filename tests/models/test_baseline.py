@@ -36,7 +36,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Read,
     Register,
     VideoSetting,
-    any_identity,
     outcomes,
     required,
     resolve,
@@ -89,23 +88,11 @@ DREAMVIEW_INTENTS: dict[str, Callable[[dict[str, Any]], Intent]] = {
 }
 # Records the rebuild has no command for, by name prefix. A model that gains one removes its line and is graded.
 UNGRADED = {
-    "boolean.": "the rebuild has no other boolean controls",
-    "geometry.": "the rebuild has no installed geometry: a model's segment count and IC count are fixed",
-    "installation.": "the rebuild has no installation commands",
-    "low_blue_light.": "the rebuild has no low blue light",
     "query.pact": "the rebuild takes the protocol ID from advertisements only",
     "dreamview.query.": "the rebuild's DreamView reads are not mapped",
     "dreamview.member_": "the rebuild numbers DreamView members from the lamp itself, master from its first member",
     "dreamview.video_settings": "the rebuild names DreamView sample areas and contents, master numbers them",
     "dreamview.delete_group": "the rebuild has no DreamView group deletion",
-    "dreamview.music": "the rebuild has no DreamView music",
-    "video.black_border": "the rebuild has no black border",
-    "video.hdr_contrast": "the rebuild has no HDR contrast",
-    "video.whole_relative_brightness": "the rebuild has no whole-screen relative brightness",
-    "video.sensitivity": "the rebuild has no video sensitivity",
-    "video.saturation_register": "the rebuild has no saturation register",
-    "video.hdmi_": "the rebuild has no HDMI settings",
-    "video.color_calibration": "the rebuild has no colour calibration",
 }
 # Cases the rebuild's model does not yet reproduce, as (sku, label prefix, name prefix, kind, reason). Remove one when
 # fixed: each is strict, so a fixed case fails until its line is gone. The kind is the difference the reason predicts:
@@ -333,20 +320,26 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
 
 
 @cache
-def _templates(sku: str) -> dict[str, Any]:
+def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
     templates: dict[str, Any] = {}
-    for resolved in outcomes(MODELS[sku]):
+    candidates = [
+        resolve(replace(m, rules=()), None, None, lights=lights)
+        if lights is not None and m.installed is not None
+        else m
+        for m in outcomes(MODELS[sku])
+    ]
+    for resolved in candidates:
         authored = dict(projection.templates(resolved))
         if resolved.paint is not None:
             capacity = resolved.lights if resolved.paint.addressing == "lights" else resolved.commands.segments
-            assert capacity is not None
-            authored["template:paint"] = {
-                "kind": PAINTED_KIND,
-                "effect": resolved.paint.default_style,
-                "speed": resolved.paint.default_speed,
-                "brightness": resolved.paint.default_brightness,
-                "segments": [None] * capacity,
-            }
+            if capacity:
+                authored["template:paint"] = {
+                    "kind": PAINTED_KIND,
+                    "effect": resolved.paint.default_style,
+                    "speed": resolved.paint.default_speed,
+                    "brightness": resolved.paint.default_brightness,
+                    "segments": [None] * capacity,
+                }
         if resolved.palette is not None:
             for family in resolved.palette.families:
                 for style in family.substyles:
@@ -386,10 +379,18 @@ def _templates(sku: str) -> dict[str, Any]:
 
 
 def _ungraded(name: str) -> str | None:
-    part_prefixes = {f"boolean.{part.key}_enabled." for model in MODELS.values() for part in any_identity(model).parts}
-    if name.startswith((*part_prefixes, "boolean.gradual.")):
-        return None
     return next((reason for prefix, reason in UNGRADED.items() if name.startswith(prefix)), None)
+
+
+def _geometry_target(model: Model, name: str, args: dict[str, Any]) -> tuple[Model, str]:
+    """Resolve `geometry.ic<N>.<inner>` records against the model's installed light count."""
+    if name.startswith("geometry.ic") and "ic_count" in args.get("geometry", {}):
+        if model.installed is None:
+            raise ValueError(f"{model.sku} has no installed geometry")
+        _, _, rest = name.partition(".")
+        _, _, inner = rest.partition(".")
+        return resolve(replace(model, rules=()), None, None, lights=args["geometry"]["ic_count"]), inner
+    return model, name
 
 
 def _records(sku: str, label: str) -> dict[str, dict[str, Any]]:
@@ -505,7 +506,10 @@ def intent(model: Model, name: str, args: dict[str, Any]) -> Intent:
         case "dreamview", _:
             return DREAMVIEW_INTENTS[args["setting"]](args)
         case "effect", _:
-            template = _templates(model.sku.upper())[args["template"]]
+            lights = model.lights if model.installed is not None and model.lights != MODELS[model.sku].lights else None
+            template = _templates(model.sku.upper(), lights).get(args["template"])
+            if template is None:
+                raise ValueError(f"{model.sku} has no template {args['template']}")
             try:
                 compiled = compile_content(model, template, diy_code=args["slot"])
             except EffectError:  # a fixed-route effect refuses the recorded fallback destination; master took none
@@ -591,12 +595,16 @@ def _mismatches(model: Model, sku: str, label: str) -> dict[str, str]:
     for name, record in _absent(sku, label).items():
         if _ungraded(name) is not None or name.startswith(VIDEO_TEMPLATES):
             continue
-        if name in VIDEO_SETTINGS:
-            if VIDEO_SETTINGS[name] in model.video_settings:
+        try:
+            target, inner = _geometry_target(model, name, record["args"])
+        except ValueError:
+            continue
+        if inner in VIDEO_SETTINGS:
+            if VIDEO_SETTINGS[inner] in target.video_settings:
                 found[name] = "granted; master never granted it to this identity"
             continue
         try:
-            _frames(model, intent(model, name, record["args"]))
+            _frames(target, intent(target, inner, record["args"]))
         except ValueError:
             continue
         found[name] = "sent; master never granted it to this identity"
@@ -622,6 +630,7 @@ def test_matches_baseline(sku: str, label: str) -> None:
 
 
 def _graded_frames(model: Model, name: str, record: dict[str, Any]) -> list[str]:
+    model, name = _geometry_target(model, name, record["args"])
     if name in VIDEO_SETTINGS:
         return _video_setting_frames(model, name, record)
     if name.startswith(VIDEO_TEMPLATES):
@@ -723,23 +732,35 @@ def test_every_record_is_graded_or_listed_as_ungraded() -> None:
         if _ungraded(name) is None:
             sku = next(sku for sku in MODELS if name in BASELINE[sku]["declared"])
             record = BASELINE[sku]["declared"][name]
-            model = MODELS[sku]
-            try:
-                if name not in VIDEO_SETTINGS and not name.startswith(VIDEO_TEMPLATES):
-                    intent(model, name, record["args"])
-            except EffectError:
-                if not any(
-                    failed_sku == sku
-                    and name.startswith(name_prefix)
-                    and kind == "refused"
-                    and label.startswith(label_prefix)
-                    for failed_sku, label_prefix, name_prefix, kind, _reason in KNOWN_FAILURES
-                    for label in BASELINE[sku]["revisions"]
-                ):
-                    raise
-            except AssertionError:
-                unmapped.append(name)
+            for candidate in outcomes(MODELS[sku]):
+                try:
+                    target, inner = _geometry_target(candidate, name, record["args"])
+                    if inner not in VIDEO_SETTINGS and not inner.startswith(VIDEO_TEMPLATES):
+                        intent(target, inner, record["args"])
+                    break
+                except ValueError:
+                    continue
+                except EffectError:
+                    if not any(
+                        failed_sku == sku
+                        and name.startswith(name_prefix)
+                        and kind == "refused"
+                        and label.startswith(label_prefix)
+                        for failed_sku, label_prefix, name_prefix, kind, _reason in KNOWN_FAILURES
+                        for label in BASELINE[sku]["revisions"]
+                    ):
+                        raise
+                    break
+                except AssertionError:
+                    unmapped.append(name)
+                    break
     assert not unmapped, f"records neither graded nor listed in UNGRADED: {unmapped}"
+
+
+def test_every_ungraded_prefix_is_used_by_a_migrated_model() -> None:
+    names = {name for sku in MODELS.keys() & BASELINE.keys() for name in _union(sku)}
+    unused = [prefix for prefix in UNGRADED if not any(name.startswith(prefix) for name in names)]
+    assert not unused, f"UNGRADED prefixes matching no migrated model: {unused}"
 
 
 def test_every_model_has_a_baseline() -> None:

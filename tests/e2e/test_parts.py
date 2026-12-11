@@ -12,7 +12,16 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Capability, Case, Rule, When
+from custom_components.ha_govee_led_ble.models.vocab import (
+    EARLY_GRADUAL_QUERY,
+    POWER_ON_QUERY_2,
+    Capability,
+    Case,
+    Control,
+    Queries,
+    Rule,
+    When,
+)
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from tests.conftest import call, setup_loaded
@@ -172,8 +181,37 @@ async def test_a_request_a_part_cannot_take_is_refused_before_anything_is_sent(h
 EARLY_GRADUAL = replace(
     PARTS,
     commands=replace(PARTS.commands, writers=replace(PARTS.commands.writers, gradual=standard_commands.gradual_early)),
-    status=replace(PARTS.status, gradual_query="gradual_early"),
+    status=replace(PARTS.status, queries=Queries(gradual=EARLY_GRADUAL_QUERY)),
 )
+
+
+@pytest.mark.parametrize(
+    "queries",
+    [Queries(), Queries(power_on_behaviour=POWER_ON_QUERY_2)],
+    ids=["selector-0", "selector-2"],
+)
+@LAMP
+async def test_standalone_power_on_behaviour_reads_writes_and_handles_unknown_byte(
+    hass, setup_entry, lamp, queries: Queries
+) -> None:
+    standalone = replace(
+        PARTS,
+        controls=PARTS.controls | {Control.POWER_ON_BEHAVIOUR},
+        status=replace(PARTS.status, queries=queries),
+    )
+    lamp.bulk_settings[0x41] = bytes([2, 0xFF])  # uninitialised byte becomes HA unknown
+    with patch.dict(MODELS, {PARTS.sku: standalone}):
+        await setup_loaded(setup_entry, PARTS)
+        entity_id = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{_ADDR}_power_on_behaviour")
+        assert entity_id is not None
+        assert hass.states.get(entity_id).state == "unknown"
+
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": entity_id, "option": "off"}, blocking=True
+        )
+
+        assert lamp.bulk_settings[0x41] == bytes([2, 2])
+        assert hass.states.get(entity_id).state == "off"
 
 
 @pytest.mark.parametrize(

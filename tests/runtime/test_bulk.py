@@ -31,7 +31,7 @@ def test_bulk_queries_include_only_the_settings_the_identity_has() -> None:
     assert frames(BULK, Query(Read.COLOUR_MODE))[0].hex() == "ac030241300000000000000000000000000000dc"
     assert frames(BULK, Query(Read.PARTS))[0].hex() == "ac0301300000000000000000000000000000009e"
     assert frames(BULK, Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "ac030141000000000000000000000000000000ef"
-    assert frames(replace(BULK, parts=(), power_on_behaviour=False), Query(Read.BULK_STATUS))[0].hex() == (
+    assert frames(replace(BULK, parts=(), controls=frozenset()), Query(Read.BULK_STATUS))[0].hex() == (
         "ac030000000000000000000000000000000000af"
     )
 

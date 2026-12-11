@@ -1,4 +1,4 @@
-"""Whether the camera of a lamp with camera controls is connected and usable."""
+"""Diagnostic enum sensors."""
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import EntityCategory
@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import Read, any_identity
+from .models.vocab import CONTROL_SPECS, Control, SensorSpec, any_identity
 from .runtime.status import CAMERA_UNKNOWN
 
 PARALLEL_UPDATES = 0
@@ -18,27 +18,32 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    if any_identity(coordinator.model).camera_controls:  # every identity's entities
-        async_add_entities([GoveeCameraStatus(coordinator)])
+    shown = any_identity(coordinator.model).controls  # every identity's entities
+    async_add_entities(
+        GoveeDiagnosticSensor(coordinator, control, spec)
+        for control in Control
+        if control in shown and isinstance(spec := CONTROL_SPECS[control], SensorSpec)
+    )
 
 
-class GoveeCameraStatus(GoveeEntity, SensorEntity):
+class GoveeDiagnosticSensor(GoveeEntity, SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_translation_key = "camera_status"
 
-    def __init__(self, coordinator: GoveeCoordinator) -> None:
+    def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: SensorSpec) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{self.addr}_camera_status"
-        self._attr_options = ["absent", "healthy", "incompatible", CAMERA_UNKNOWN]
+        self._control = control
+        self._read = spec.read
+        self._attr_translation_key = control.value
+        self._attr_unique_id = f"{self.addr}_{control.value}"
+        self._attr_options = list(spec.options)
 
     @property
     def available(self) -> bool:
-        """Only this lamp's identity has camera controls to read and write."""
-        return super().available and self.coordinator.resolved.camera_controls
+        return super().available and self._control in self.coordinator.resolved.controls
 
     @property
     def native_value(self) -> str:
-        """The last reply's status: a poll without one keeps it, as the camera has not changed."""
-        observed = self.coordinator.device.state.field(Read.CAMERA_STATUS.value).observed
+        """The last reply's status: a poll without one keeps it, as the hardware state has not changed."""
+        observed = self.coordinator.device.state.field(self._read.value).observed
         return observed if isinstance(observed, str) else CAMERA_UNKNOWN

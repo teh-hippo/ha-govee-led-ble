@@ -6,6 +6,7 @@ meta:
     - shared_values
     - selectors
     - early_commands
+    - power_on
 doc: |
   Reply bodies for the standard status domains. Read-only, so there is no writer.
   Each SKU schema declares which domains its reply frame accepts.
@@ -23,6 +24,7 @@ enums:
     0x31: camera_position
     0x32: camera_status
     0x40: physical_ic_count
+    0x41: power_on_behaviour  # power_on::reply_body
     0x43: dreamview_members  # dreamview bodies
     0x50: dreamview_brightness
     0x51: dreamview_saturation

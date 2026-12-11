@@ -2,6 +2,7 @@
 
 from ..vocab import (
     ACK,
+    COLOUR_MODE_1,
     DIY_ROUTE,
     STANDARD_CONFIRM,
     VERSION_READS,
@@ -14,6 +15,7 @@ from ..vocab import (
     Model,
     PaletteSpec,
     PolledRead,
+    Queries,
     Read,
     Rule,
     Scenes,
@@ -29,7 +31,7 @@ _STATUS = StandardStatus(
     segment_group_size=4,
     connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
     polled=(PolledRead(Read.POWER, Clock.EVERY_POLL), PolledRead(Read.COLOUR_MODE, Clock.STATE)),
-    colour_mode_selector=1,
+    queries=Queries(colour_mode=COLOUR_MODE_1),
 )
 _PALETTE_ROUTE = replace(DIY_ROUTE, fixed_code=254)
 

@@ -1,6 +1,7 @@
 """H600A Smart LED Bulb."""
 
 from ..vocab import (
+    COLOUR_MODE_1,
     DIY_ROUTE,
     STATE_READS,
     VERSION_READS,
@@ -13,6 +14,7 @@ from ..vocab import (
     Model,
     Pacing,
     PolledRead,
+    Queries,
     Read,
     Scenes,
     StandardCommands,
@@ -48,7 +50,7 @@ MODEL = Model(
             PolledRead(Read.COLOUR_MODE, Clock.STATE),
         ),
         mode_colour=True,
-        colour_mode_selector=1,
+        queries=Queries(colour_mode=COLOUR_MODE_1),
     ),
     scenes=Scenes("h600a"),
     effects={EffectKind.PALETTE: _PALETTE_ROUTE, EffectKind.PALETTE_COMBINED: _PALETTE_ROUTE},
