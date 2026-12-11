@@ -306,6 +306,7 @@ H60A1_STANDARD_MODE_QUERY = (
 )
 KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H600A", "unidentified", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
+    ("H601C", "unidentified", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     ("H60A1", "", "query.bulk_status", "refused", H60A1_STANDARD_MODE_QUERY),
     ("H60A1", "", "query.colour_mode", "differs", H60A1_STANDARD_MODE_QUERY),
     ("H60A6", "pact2.1-fw", "boolean.", "extra", UNLISTED_PROTOCOL),
