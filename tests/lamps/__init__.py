@@ -67,7 +67,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     VideoSettings,
     When,
     Writers,
-    music_parameter_specs,
     rgbic_layered_presets,
 )
 from custom_components.ha_govee_led_ble.protocol.writers import native_bodies
@@ -188,15 +187,6 @@ _MUSIC = Music(
             supports_calm=True,
         ),
     )
-)
-_MUSIC = replace(
-    _MUSIC,
-    modes=tuple(
-        replace(mode, parameters=music_parameter_specs(mode.slug, _SEGMENTS, mode.preset.settings))
-        if mode.preset is not None
-        else mode
-        for mode in _MUSIC.modes
-    ),
 )
 
 HRGBIC = Model(

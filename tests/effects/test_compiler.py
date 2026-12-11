@@ -7,14 +7,21 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND, EffectError
-from custom_components.ha_govee_led_ble.models.authoring import MusicParameterSpec, video_template
-from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, EffectKind, resolve
+from custom_components.ha_govee_led_ble.models.authoring import MusicParameterSpec, music_template, video_template
+from custom_components.ha_govee_led_ble.models.vocab import (
+    BlankScreenPolicy,
+    EffectKind,
+    Installed,
+    resolve,
+    rgbic_music,
+)
 from custom_components.ha_govee_led_ble.runtime.intents import (
     BlankScreen,
     MusicIntent,
     SegmentColour,
     VideoIntent,
     complete,
+    frames,
 )
 from custom_components.ha_govee_led_ble.studio import projection
 from tests.lamps import HRGBIC as MODEL
@@ -206,3 +213,44 @@ def test_music_colour_parameter_allows_none_only_when_its_spec_allows_it() -> No
 
     assert isinstance(intent, MusicIntent)
     assert intent.parameters == (("value", None),)
+
+
+def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
+    strip = replace(MODEL, installed=Installed(per_segment=2, most_segments=15), lights=15, music=rgbic_music(15))
+    at_15 = resolve(strip, "1.06.00", "1.00.03", lights=15)
+    at_30 = resolve(strip, "1.06.00", "1.00.03", lights=30)
+    at_45 = resolve(strip, "1.06.00", "1.00.03", lights=45)
+
+    for candidate, piano_bounds, seg_max in ((at_15, (8, 15), 7), (at_30, (9, 18), 6), (at_45, (9, 27), 9)):
+        assert candidate.music is not None
+        modes = {mode.slug: mode for mode in candidate.music.modes}
+        assert (modes["separation"].parameters["point"].minimum, modes["separation"].parameters["point"].maximum) == (
+            1,
+            5,
+        )
+        piano = modes["piano_keys"].parameters["key_count"]
+        assert (piano.minimum, piano.maximum) == piano_bounds
+        segments = modes["day_and_night"].parameters["segment_count"]
+        assert (segments.minimum, segments.maximum) == (1, seg_max)
+
+    # Separation gradient speed switches between <30 (94/97) and >=30 (98/99).
+    sep_30 = b"".join(frames(at_30, MusicIntent("separation", parameters=(("gradient", True),))))
+    assert b"\x03\x01\x62" in sep_30
+
+    # Piano keys speed uses strict >30 (10 at 30 lights, 35 at 45 lights).
+    piano_30 = b"".join(frames(at_30, MusicIntent("piano_keys", parameters=(("key_count", 12),))))
+    piano_45 = b"".join(frames(at_45, MusicIntent("piano_keys", parameters=(("key_count", 12),))))
+    assert b"\x00\x0c\x0a\x01\x06" in piano_30
+    assert b"\x00\x0c\x23\x01\x06" in piano_45
+
+    # Fountain one-way vs two-way updates piece length, count, and speed at >=30 lights.
+    fountain_30 = b"".join(frames(at_30, MusicIntent("fountain", parameters=(("direction", "clockwise"),))))
+    fountain_45 = b"".join(frames(at_45, MusicIntent("fountain", parameters=(("direction", "clockwise"),))))
+    assert b"\x00\x03\x05\x55" in fountain_30
+    assert b"\x00\x03\x08\x55" in fountain_45
+
+    # At 30 lights, unedited day_and_night sends piece_count=7 while Studio's picker maximum (6) sends 6.
+    unedited_30 = b"".join(frames(at_30, MusicIntent("day_and_night")))
+    authored_30 = b"".join(frames(at_30, compile_content(at_30, music_template(at_30, "day_and_night")).intent))
+    assert b"\x07\x14\x00" in unedited_30
+    assert b"\x06\x14\x00" in authored_30

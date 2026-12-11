@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from ..models.authoring import MUSIC_PALETTE_MAX, check_music_parameters
 from ..models.catalogue import Scene
 from ..models.vocab import BlankScreenPolicy, Capability, EffectKind, EffectRoute, Model, outcomes
 from ..protocol.converters import PERCENT_MAX, Rgb
@@ -26,7 +27,6 @@ from .content import (
 )
 
 _DIY_CODE_MAX = 0xFFFF  # DIY codes travel as two bytes
-_MUSIC_PALETTE_MAX = 8
 _SECONDS_MAX = 0xFFFF  # blank-screen delays travel as two bytes
 _BLANK_DETECTIONS = (1, 2)  # low brightness, same tone
 _BLANK_POLICY = (
@@ -243,34 +243,16 @@ def _music(content: Mapping[str, Any], model: Model) -> intents.MusicIntent:
     palette_raw = content.get("palette")
     palette = None
     if palette_raw is not None:
-        if not isinstance(palette_raw, Sequence) or not 1 <= len(palette_raw) <= _MUSIC_PALETTE_MAX:
-            raise EffectError(f"music palette must contain 1 to {_MUSIC_PALETTE_MAX} colours")
+        if not isinstance(palette_raw, Sequence) or not 1 <= len(palette_raw) <= MUSIC_PALETTE_MAX:
+            raise EffectError(f"music palette must contain 1 to {MUSIC_PALETTE_MAX} colours")
         palette = tuple(rgb(value, "music palette colour") for value in palette_raw)
     parameters = content.get("parameters", {})
     if not isinstance(parameters, Mapping):
         raise EffectError("music parameters must be a mapping")
-    unknown = set(parameters) - set(mode.parameters)
-    if unknown:
-        raise EffectError(f"{mode.slug} has no music parameter {min(unknown)}")
-    checked: dict[str, Any] = {}
-    for key, value in parameters.items():
-        spec = mode.parameters[key]
-        if spec.kind == "colour":
-            if value is None and not spec.allow_none:
-                raise EffectError(f"music parameter {key} cannot be null")
-            checked[key] = None if value is None else rgb(value, f"music parameter {key}")
-        elif spec.kind == "switch":
-            if not isinstance(value, bool):
-                raise EffectError(f"music parameter {key} must be true or false")
-            checked[key] = value
-        elif spec.kind == "number":
-            if not isinstance(value, int) or isinstance(value, bool) or not spec.minimum <= value <= spec.maximum:
-                raise EffectError(f"music parameter {key} must be an integer from {spec.minimum} to {spec.maximum}")
-            checked[key] = value
-        else:
-            if not isinstance(value, str) or value not in spec.options:
-                raise EffectError(f"music parameter {key} must be one of {', '.join(spec.options)}")
-            checked[key] = value
+    try:
+        checked = check_music_parameters(mode.slug, mode.parameters, parameters)
+    except ValueError as error:
+        raise EffectError(str(error)) from error
     return intents.MusicIntent(
         content["mode"],
         sensitivity,

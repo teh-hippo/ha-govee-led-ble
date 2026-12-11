@@ -5,10 +5,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
+from ..models.authoring import check_music_parameters
 from ..models.catalogue import SceneType
 from ..models.vocab import (
     ACK,
     DISPLAY_SETTING_READS,
+    NO_COLOUR,
     BlankScreenPolicy,
     Capability,
     EffectKind,
@@ -207,8 +209,6 @@ DREAMVIEW_INTENTS = (
     DreamviewMemberBrightness,
     DreamviewMemberConnection,
 )
-_RGB_CHANNELS = 3
-_CHANNEL_MAX = 0xFF
 
 
 @dataclass(frozen=True)
@@ -861,33 +861,35 @@ def _music(
         raise ValueError(f"music mode {slug} has no fixed colour")
     if palette is not None and mode.preset is None:
         raise ValueError(f"music mode {slug} has no editable palette")
-    unknown = set(parameters) - set(mode.parameters)
-    if unknown:
-        raise ValueError(f"music mode {slug} has no parameter {min(unknown)}")
-    for name, value in parameters.items():
-        spec = mode.parameters[name]
-        if spec.kind == "switch" and not isinstance(value, bool):
-            raise ValueError(f"music parameter {name} must be true or false")
-        if spec.kind == "number" and (
-            not isinstance(value, int) or isinstance(value, bool) or not spec.minimum <= value <= spec.maximum
-        ):
-            raise ValueError(f"music parameter {name} must be from {spec.minimum} to {spec.maximum}")
-        if spec.kind == "select" and value not in spec.options:
-            raise ValueError(f"music parameter {name} must be one of {', '.join(spec.options)}")
-        if spec.kind == "colour" and value is not None:
-            if not isinstance(value, tuple) or len(value) != _RGB_CHANNELS:
-                raise ValueError(f"music parameter {name} must be an RGB colour")
-            if any(not isinstance(channel, int) or not 0 <= channel <= _CHANNEL_MAX for channel in value):
-                raise ValueError(f"music parameter {name} must be an RGB colour")
-        if spec.kind == "colour" and value is None and not spec.allow_none:
-            raise ValueError(f"music parameter {name} does not allow null")
+    checked = check_music_parameters(slug, mode.parameters, parameters)
     preset = mode.preset
-    changed_parameters = {name: value for name, value in parameters.items() if value != mode.parameters[name].default}
+    changed_parameters = {
+        name: value
+        for name, value in checked.items()
+        if preset is None or value != _preset_parameter(name, preset.settings, mode.parameters[name].default)
+    }
     changed_palette = palette if palette != (preset.palette if preset is not None else None) else None
     if preset is not None and (calm is not None or changed_palette is not None or changed_parameters):
         preset = _edited_music_preset(mode.slug, preset, calm, changed_palette, changed_parameters, m.lights)
     # A lamp whose scale stops short of 100 runs a higher request at its top.
     return mode.code, min(sensitivity, m.music.sensitivity_max), preset, calm is True, colour
+
+
+_RGBIC_LONG_STRIP_LIGHTS = 30
+
+
+def _preset_parameter(name: str, settings: Mapping[str, int | Rgb], default: object) -> object:
+    if name == "relative_brightness" and "rel_brightness" in settings:
+        return settings["rel_brightness"]
+    if name == "segment_count" and "piece_count" in settings:
+        return settings["piece_count"]
+    if name == "direction" and isinstance(point := settings.get("start_point"), int):
+        return ("clockwise", "two_way", "counterclockwise")[point]
+    if name == "background" and "background" in settings:
+        return None if settings["background"] == NO_COLOUR else settings["background"]
+    if name == "gradient" and "gradient" in settings:
+        return bool(settings["gradient"])
+    return settings.get(name, default)
 
 
 def _edited_music_preset(
@@ -901,24 +903,28 @@ def _edited_music_preset(
     settings = dict(preset.settings)
     values = dict(parameters)
     settings |= {name: value for name, value in values.items() if name != "direction"}
+    long = (lights or 0) >= _RGBIC_LONG_STRIP_LIGHTS
     if slug == "bloom":
         if calm is not None:
-            settings["rhythm_speed"] = 20 if calm else 80
+            settings |= {"no_rhythm_speed": 10, "rhythm_speed": 20 if calm else 80}
     elif slug == "shiny":
         if calm is not None:
             minimum, maximum = (20, 70) if calm else (5, 100)
-            settings |= {"minimum_brightness": minimum, "maximum_brightness": maximum}
+            settings |= {"minimum_brightness": minimum, "maximum_brightness": maximum, "speed": 10}
     elif slug == "separation":
-        gradient = bool(settings["gradient"])
-        if gradient != bool(preset.settings["gradient"]):
-            settings["speed"] = 94 if gradient else max(97, _music_number(preset.settings, "speed"))
+        if "gradient" in values:
+            gradient = bool(settings["gradient"])
+            settings["speed"] = (98 if gradient else 99) if long else (94 if gradient else 97)
     elif slug == "hopping":
         if "background" in values:
-            settings["background"] = (1, 1, 1) if values["background"] is None else values["background"]
+            settings["background"] = NO_COLOUR if values["background"] is None else values["background"]
         if "relative_brightness" in values:
             settings["rel_brightness"] = settings.pop("relative_brightness")
     elif slug == "piano_keys":
         if {"off_minimum", "key_count"} & values.keys():
+            if lights is not None and "off_minimum" not in values:
+                settings["speed"] = 35 if lights > _RGBIC_LONG_STRIP_LIGHTS else 10
+                settings["off_minimum"] = 1 if long else max(1, (lights + 3) // 4)
             settings["off_maximum"] = max(
                 _music_number(settings, "off_minimum"),
                 _music_number(settings, "key_count") // 2,
@@ -927,9 +933,17 @@ def _edited_music_preset(
         if (direction := values.get("direction")) is not None:
             if not isinstance(direction, str):
                 raise ValueError("music direction must be a string")
-            settings["start_point"] = {"clockwise": 0, "counterclockwise": 2, "two_way": 1}[direction]
-            divisor = 5 if direction == "two_way" else 3
-            settings["piece_num"] = max(1, (lights or 1) // divisor)
+            start = {"clockwise": 0, "counterclockwise": 2, "two_way": 1}[direction]
+            two = start == 1
+            count = lights or 1
+            settings["start_point"] = start
+            settings["piece_len"] = (2 if two else 3) if long else 1
+            settings["piece_num"] = max(
+                1,
+                ((count + 9) // 10 if two else (count * 8 + 49) // 50) if long else (count // 4 if two else count // 3),
+            )
+            if lights is not None:
+                settings["speed"] = 85 if long else 80
     elif slug == "day_and_night":
         settings["piece_count"] = settings.pop("segment_count", settings["piece_count"])
     return MusicPreset(palette or preset.palette, settings)

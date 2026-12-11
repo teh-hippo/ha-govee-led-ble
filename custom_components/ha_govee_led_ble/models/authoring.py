@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -10,8 +10,25 @@ if TYPE_CHECKING:
     from .vocab import Model
 
 type Rgb = tuple[int, int, int]
+RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET = (
+    (0xFF, 0x00, 0x00),
+    (0xFF, 0x7F, 0x00),
+    (0xFF, 0xFF, 0x00),
+    (0x00, 0xFF, 0x00),
+    (0x00, 0x00, 0xFF),
+    (0x00, 0xFF, 0xFF),
+    (0x8B, 0x00, 0xFF),
+)
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
+NO_COLOUR: Rgb = (0x01, 0x01, 0x01)  # how a music preset says a setting carries no colour
 _DEFAULT_WHITE_BALANCE = 17
 _DEFAULT_PERCENT = 100
+_CHANNEL_MAX = 0xFF
+_RGB_CHANNELS = 3
+_RGBIC_LONG_STRIP_LIGHTS = 30
+_SEPARATION_POINT_MAX = 5
+_HOPPING_BRIGHTNESS_MAX = 50
+_PIANO_LONG_KEYS_MIN = 9
 MUSIC_PALETTE_MAX = 8
 
 
@@ -235,23 +252,13 @@ STANDARD_PALETTE_FAMILIES = (
     ),
 )
 
-_STANDARD_COLOURS = (
-    (255, 0, 0),
-    (255, 127, 0),
-    (255, 255, 0),
-    (0, 255, 0),
-    (0, 0, 255),
-    (0, 255, 255),
-    (139, 0, 255),
-)
-
 
 @dataclass(frozen=True)
 class PaletteSpec:
     families: tuple[PaletteFamily, ...] = STANDARD_PALETTE_FAMILIES
     basic_speed_min: int = 1
     combined_speed_min: int = 0
-    default_colours: tuple[Rgb, ...] = _STANDARD_COLOURS
+    default_colours: tuple[Rgb, ...] = MUSIC_PALETTE
 
 
 STANDARD_PALETTE = PaletteSpec()
@@ -267,33 +274,83 @@ WHOLE_LIGHT_PALETTE = PaletteSpec(
 )
 
 
+def check_music_parameters(
+    slug: str,
+    specs: Mapping[str, MusicParameterSpec],
+    parameters: Mapping[str, Any],
+) -> dict[str, Any]:
+    unknown = set(parameters) - set(specs)
+    if unknown:
+        raise ValueError(f"{slug} has no music parameter {min(unknown)}")
+    checked: dict[str, Any] = {}
+    for name, value in parameters.items():
+        spec = specs[name]
+        if spec.kind == "switch":
+            if not isinstance(value, bool):
+                raise ValueError(f"music parameter {name} must be true or false")
+            checked[name] = value
+        elif spec.kind == "number":
+            if not isinstance(value, int) or isinstance(value, bool) or not spec.minimum <= value <= spec.maximum:
+                raise ValueError(f"music parameter {name} must be an integer from {spec.minimum} to {spec.maximum}")
+            checked[name] = value
+        elif spec.kind == "select":
+            if not isinstance(value, str) or value not in spec.options:
+                raise ValueError(f"music parameter {name} must be one of {', '.join(spec.options)}")
+            checked[name] = value
+        elif value is None:
+            if not spec.allow_none:
+                raise ValueError(f"music parameter {name} cannot be null")
+            checked[name] = None
+        else:
+            if isinstance(value, (str, bytes)) or not isinstance(value, Sequence) or len(value) != _RGB_CHANNELS:
+                raise ValueError(f"music parameter {name} must be an RGB colour")
+            if any(
+                not isinstance(channel, int) or isinstance(channel, bool) or not 0 <= channel <= _CHANNEL_MAX
+                for channel in value
+            ):
+                raise ValueError(f"music parameter {name} must be an RGB colour")
+            checked[name] = (int(value[0]), int(value[1]), int(value[2]))
+    return checked
+
+
 def music_parameter_specs(slug: str, lights: int, preset: Mapping[str, Any]) -> dict[str, MusicParameterSpec]:
     if slug in {"bloom", "shiny"}:
         return {}
     if slug == "separation":
+        default = min(max(1, int(preset["point"])), _SEPARATION_POINT_MAX)
         return {
-            "point": MusicParameterSpec("number", int(preset["point"]), 1, max(1, lights // 3)),
+            "point": MusicParameterSpec("number", default, 1, _SEPARATION_POINT_MAX),
             "gradient": MusicParameterSpec("switch", bool(preset["gradient"])),
         }
     if slug == "hopping":
-        background = None if preset["background"] == (1, 1, 1) else tuple(preset["background"])
+        background = None if tuple(preset["background"]) == NO_COLOUR else tuple(preset["background"])
         return {
             "background": MusicParameterSpec("colour", background, allow_none=True),
-            "relative_brightness": MusicParameterSpec("number", int(preset["rel_brightness"]), 0, 50),
+            "relative_brightness": MusicParameterSpec(
+                "number", int(preset["rel_brightness"]), 0, _HOPPING_BRIGHTNESS_MAX
+            ),
         }
     if slug == "piano_keys":
+        key_min, key_max = (
+            (max(1, (lights + 1) // 2), max(1, lights))
+            if lights < _RGBIC_LONG_STRIP_LIGHTS
+            else (_PIANO_LONG_KEYS_MIN, max(_PIANO_LONG_KEYS_MIN, (lights * 3 + 4) // 5))
+        )
+        default = min(max(int(preset["key_count"]), key_min), key_max)
         return {
             "gradient": MusicParameterSpec("switch", bool(preset["gradient"])),
-            "key_count": MusicParameterSpec("number", int(preset["key_count"]), 8, min(255, lights)),
+            "key_count": MusicParameterSpec("number", default, key_min, key_max),
         }
     if slug == "fountain":
         directions = ("clockwise", "counterclockwise", "two_way")
         selected = ("clockwise", "two_way", "counterclockwise")[int(preset["start_point"])]
         return {"direction": MusicParameterSpec("select", selected, options=directions)}
     if slug == "day_and_night":
+        seg_max = max(1, lights // 2) if lights < _RGBIC_LONG_STRIP_LIGHTS else max(1, (lights + 4) // 5)
+        default = min(max(1, int(preset["piece_count"])), seg_max)
         return {
-            "segment_count": MusicParameterSpec("number", int(preset["piece_count"]), 1, max(1, lights // 2)),
-            "speed": MusicParameterSpec("number", int(preset["speed"]), 1, 100),
+            "segment_count": MusicParameterSpec("number", default, 1, seg_max),
+            "speed": MusicParameterSpec("number", int(preset["speed"]), 1, _DEFAULT_PERCENT),
             "gradient": MusicParameterSpec("switch", bool(preset["gradient"])),
         }
     return {}

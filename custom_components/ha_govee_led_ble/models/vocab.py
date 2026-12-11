@@ -22,7 +22,28 @@ from ..protocol.transport import Transfer as _Transfer
 from ..protocol.writers import early_commands, native_bodies, parts, standard_commands, whole_colour
 from ..protocol.writers.effect_bodies import SceneGeometry as _SceneGeometry
 from .authoring import (
+    BLUE as _BLUE,
+)
+from .authoring import (
+    CYAN as _CYAN,
+)
+from .authoring import (
+    GREEN as _GREEN,
+)
+from .authoring import (
+    MUSIC_PALETTE as _MUSIC_PALETTE,
+)
+from .authoring import (
+    NO_COLOUR as _NO_COLOUR,
+)
+from .authoring import (
+    ORANGE as _ORANGE,
+)
+from .authoring import (
     PHYSICAL_IC_PAINT as _PHYSICAL_IC_PAINT,
+)
+from .authoring import (
+    RED as _RED,
 )
 from .authoring import (
     STANDARD_PAINT as _STANDARD_PAINT,
@@ -31,7 +52,13 @@ from .authoring import (
     STANDARD_PALETTE as _STANDARD_PALETTE,
 )
 from .authoring import (
+    VIOLET as _VIOLET,
+)
+from .authoring import (
     WHOLE_LIGHT_PALETTE as _WHOLE_LIGHT_PALETTE,
+)
+from .authoring import (
+    YELLOW as _YELLOW,
 )
 from .authoring import (
     MusicParameterSpec,
@@ -55,6 +82,9 @@ NATIVE_BODY_SUBTYPE = native_bodies.SUBTYPE
 DEFAULT_BLANK_LAYER = _DEFAULT_BLANK_LAYER
 WHOLE_COLOUR = whole_colour.static_colour
 EARLY_COMMANDS = early_commands
+BLUE, CYAN, GREEN, ORANGE, RED, VIOLET, YELLOW = _BLUE, _CYAN, _GREEN, _ORANGE, _RED, _VIOLET, _YELLOW
+MUSIC_PALETTE = _MUSIC_PALETTE
+NO_COLOUR = _NO_COLOUR
 BrightnessRegister = _BrightnessRegister
 CEILING_NATIVE_PRESETS = _CEILING_NATIVE_PRESETS
 KelvinRange = _KelvinRange
@@ -67,10 +97,6 @@ SceneType = _SceneType
 Transfer = _Transfer
 replace = _replace
 rgbic_layered_presets = _rgbic_layered_presets
-
-
-def music_parameter_specs(slug: str, lights: int, preset: Mapping[str, Any]) -> dict[str, MusicParameterSpec]:
-    return _music_parameter_specs(slug, lights, preset)
 
 
 class Capability(StrEnum):
@@ -480,18 +506,6 @@ class Video:
     blank_screen: BlankScreenPolicy | None = None  # the policy sent when a profile names none
 
 
-RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET = (
-    (0xFF, 0x00, 0x00),
-    (0xFF, 0x7F, 0x00),
-    (0xFF, 0xFF, 0x00),
-    (0x00, 0xFF, 0x00),
-    (0x00, 0x00, 0xFF),
-    (0x00, 0xFF, 0xFF),
-    (0x8B, 0x00, 0xFF),
-)
-NO_COLOUR = (0x01, 0x01, 0x01)  # how a music preset says a setting carries no colour
-
-
 @dataclass(frozen=True)
 class MusicPreset:
     """What a music mode is uploaded with before it starts: its palette and its settings, each named as the music
@@ -513,14 +527,14 @@ class MusicMode:
     parameters: Mapping[str, MusicParameterSpec] = field(default_factory=dict)
 
 
-# The music modes of the standard language, and the palette most presets carry.
+# The music modes of the standard language, and the unified RGBIC strip presets scaled to an IC count.
 STANDARD_MUSIC_MODES = (
     MusicMode("energetic", 0x05, colour_modes=(), default_colour_mode=None),
     MusicMode("rhythm", 0x03, supports_calm=True),
     MusicMode("spectrum", 0x04),
     MusicMode("rolling", 0x06),
 )
-MUSIC_PALETTE = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
+_RGBIC_LONG_STRIP_LIGHTS = 30
 
 
 @dataclass(frozen=True)
@@ -532,6 +546,86 @@ class Music:
     @property
     def sensitivity(self) -> int:
         return self.sensitivity_max if self.sensitivity_default is None else self.sensitivity_default
+
+
+def rgbic_music(lights: int) -> Music:
+    """The standard and companion music modes of the unified RGBIC strip screen, scaled to its IC count."""
+    long = lights >= _RGBIC_LONG_STRIP_LIGHTS
+    piano_keys = 15 if long else max(1, (lights * 3) // 4)
+    piano_off_min = 1 if long else max(1, (lights + 3) // 4)
+    return Music(
+        modes=(
+            *STANDARD_MUSIC_MODES,
+            MusicMode(
+                "separation",
+                0x32,
+                MusicPreset(MUSIC_PALETTE, {"point": 3, "gradient": 0, "speed": 99 if long else 97}),
+            ),
+            MusicMode(
+                "hopping",
+                0x33,
+                MusicPreset(
+                    MUSIC_PALETTE,
+                    {
+                        "background": NO_COLOUR,
+                        "rel_brightness": 25,
+                        "speed": 98,
+                        "piece_length_min": 1,
+                        "piece_length_max": 3,
+                        "piece_count_min": max(1, (lights * 6 + 49) // 50),
+                        "piece_count_max": max(1, (lights * 2 + 4) // 5),
+                    },
+                ),
+            ),
+            MusicMode(
+                "piano_keys",
+                0x34,
+                MusicPreset(
+                    MUSIC_PALETTE,
+                    {
+                        "gradient": 0,
+                        "key_count": piano_keys,
+                        "speed": 35 if lights > _RGBIC_LONG_STRIP_LIGHTS else 10,
+                        "off_minimum": piano_off_min,
+                        "off_maximum": max(piano_off_min, piano_keys // 2),
+                    },
+                ),
+            ),
+            MusicMode(
+                "fountain",
+                0x35,
+                MusicPreset(
+                    MUSIC_PALETTE,
+                    {
+                        "start_point": 1,
+                        "piece_len": 2 if long else 1,
+                        "piece_num": max(1, (lights + 9) // 10 if long else lights // 4),
+                        "speed": 85 if long else 80,
+                    },
+                ),
+            ),
+            MusicMode(
+                "day_and_night",
+                0x37,
+                MusicPreset(
+                    MUSIC_PALETTE,
+                    {"piece_count": 7 if long else max(1, lights // 2), "speed": 20, "gradient": 0},
+                ),
+            ),
+            MusicMode(
+                "bloom",
+                0x30,
+                MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80}),
+                supports_calm=True,
+            ),
+            MusicMode(
+                "shiny",
+                0x31,
+                MusicPreset(MUSIC_PALETTE, {"minimum_brightness": 5, "maximum_brightness": 100, "speed": 10}),
+                supports_calm=True,
+            ),
+        )
+    )
 
 
 type ProtocolId = tuple[int, int]  # protocol type, protocol code; always compared whole
@@ -709,7 +803,7 @@ class Model:
         modes = tuple(
             replace(
                 mode,
-                parameters=music_parameter_specs(mode.slug, self.lights, mode.preset.settings)
+                parameters=_music_parameter_specs(mode.slug, self.lights, mode.preset.settings)
                 if not mode.parameters
                 else mode.parameters,
                 colour_modes=(),
@@ -831,7 +925,24 @@ def _installed(model: Model, installed: Installed, lights: int) -> Model:
     scenes = model.scenes
     if scenes is not None and scenes.geometry is not None:
         scenes = replace(scenes, geometry=replace(scenes.geometry, physical_ic_count=lights))
-    return replace(model, lights=lights, commands=replace(model.commands, segments=segments), scenes=scenes)
+    music = model.music
+    if music is not None and model.lights is not None:
+        cleared = tuple(replace(m, parameters={}) if m.preset is not None else m for m in music.modes)
+        if replace(music, modes=cleared) == rgbic_music(model.lights):
+            music = rgbic_music(lights)
+        else:
+            music = replace(
+                music,
+                modes=tuple(
+                    replace(mode, parameters={})
+                    if mode.preset is not None
+                    and mode.parameters == _music_parameter_specs(mode.slug, model.lights, mode.preset.settings)
+                    else mode
+                    for mode in music.modes
+                ),
+            )
+    commands = replace(model.commands, segments=segments)
+    return replace(model, lights=lights, commands=commands, scenes=scenes, music=music)
 
 
 def facet(owner: Any, path: str) -> Any:

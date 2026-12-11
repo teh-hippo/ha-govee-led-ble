@@ -103,7 +103,7 @@ class DeviceState:
         segments = self.retained_palette or (isinstance(mode, tuple) and mode[0] == "static")
         for key, value in values.items():
             part = isinstance(key, tuple) and key[0] == "part"  # part flags hold whatever the mode
-            tracked = key in ("power", "brightness") or part or (segments and isinstance(key, tuple))
+            tracked = part or (segments and isinstance(key, tuple))
             if tracked and not self.matches(key, self._baseline.get(key), value):  # keep the Kelvin it rendered
                 self._baseline[key] = value
         return changed
@@ -116,16 +116,16 @@ class DeviceState:
 
     def delivered(self, values: Mapping[FieldKey, object]) -> None:
         """A delivered and acknowledged static write becomes the baseline, keeping Kelvin intent as Kelvin."""
-        self._baseline.update((key, value) for key, value in values.items() if key != "mode")
+        self._baseline.update((key, value) for key, value in values.items() if isinstance(key, tuple))
 
     @property
     def baseline(self) -> dict[FieldKey, object] | None:
         """The complete static appearance this identity can write back, or None while any part of it is unknown."""
         capabilities = self._model().capabilities
-        keys: list[FieldKey] = ["power", "brightness"]
+        keys: list[FieldKey] = []
         if Capability.SEGMENT_RGB in capabilities:
             keys += [("colour", n) for n in range(1, self.segments + 1)]
-        elif Capability.RGB in capabilities:
+        elif capabilities & {Capability.RGB, Capability.COLOUR_TEMP}:
             keys.append(("colour", 1))  # a whole-lamp colour reports as one section
         if Capability.SEGMENT_BRIGHTNESS in capabilities:
             keys += [("level", n) for n in range(1, self.segments + 1)]
