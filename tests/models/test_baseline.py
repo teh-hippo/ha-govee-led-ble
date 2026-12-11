@@ -304,9 +304,21 @@ H60A1_STANDARD_MODE_QUERY = (
     "master sent a bulk AC03 status query from another model's path; the live reference screen for H60A1 uses "
     "standalone AA0501 colour-mode reads with no bulk status"
 )
+H6020_LIVE_KELVIN_RANGE = (
+    "master clamped colour temperature to 2200..6500 from an unrouted helper; the live reference screen clamps "
+    "product type 210 to 2700..6500"
+)
+H6020_VERSION_READS = (
+    "master omitted firmware and hardware queries from H6020's read domains; the reference reads both on setup and "
+    "the rebuild reads them on every connection"
+)
 KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H600A", "unidentified", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     ("H601C", "unidentified", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
+    ("H6020", "unidentified", "color_temp.below_min", "differs", H6020_LIVE_KELVIN_RANGE),
+    ("H6020", "unidentified", "color_temp.min", "differs", H6020_LIVE_KELVIN_RANGE),
+    ("H6020", "unidentified", "query.firmware", "extra", H6020_VERSION_READS),
+    ("H6020", "unidentified", "query.hardware", "extra", H6020_VERSION_READS),
     ("H60A1", "", "query.bulk_status", "refused", H60A1_STANDARD_MODE_QUERY),
     ("H60A1", "", "query.colour_mode", "differs", H60A1_STANDARD_MODE_QUERY),
     ("H60A6", "pact2.1-fw", "boolean.", "extra", UNLISTED_PROTOCOL),

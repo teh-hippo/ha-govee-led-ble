@@ -316,6 +316,30 @@
         },
         {
             "local_name": "H61E5_*"
+        },
+        {
+            "local_name": "ihoment_H6020*"
+        },
+        {
+            "local_name": "Govee_H6020*"
+        },
+        {
+            "local_name": "Minger_H6020*"
+        },
+        {
+            "local_name": "GBK_H6020*"
+        },
+        {
+            "local_name": "GVH_H6020*"
+        },
+        {
+            "local_name": "GVH6020*"
+        },
+        {
+            "local_name": "GV6020*"
+        },
+        {
+            "local_name": "H6020_*"
         }
     ],
     "codeowners": [

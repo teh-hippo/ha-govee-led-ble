@@ -31,6 +31,10 @@ Migration from master is deferred and no model carries any of it: see [migration
 - **H60A6 native uploads have no new hardware qualification.** Their layer fields, A4 framing and acknowledgement
   are qualified by the message definitions and checked against the byte records. Rendering, timing and negative
   upload verdicts are covered by a fake lamp only. The migration retains the existing Supported status.
+- **H6020 custom music modes (`0x13` codes `56..79`) and matrix graffiti DIY authoring are not built yet:** H6020
+  exposes power, brightness, static colour and Kelvin, six segments, gradual control and its 107 stock scenes, while
+  its custom `0x41` music body layouts and matrix graffiti DIY wait for their family codecs (`H6020` / `H6022` /
+  `H6079`).
 
 - **The byte baseline keeps its recorded labels** (`tools/rebuild_baseline/baseline.json` "revisions": `legacy`,
   `modern`, `pact…`); `tests/models/test_baseline.py` maps each to an identity from its recorded context.
