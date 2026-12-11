@@ -1143,7 +1143,10 @@ def test_release_capability_contract_covers_every_preview_workflow() -> None:
 
 
 def test_release_capability_contract_declares_routes_for_every_registered_model() -> None:
-    assert {capability.model for capability in RELEASE_CAPABILITY_CONTRACT} == set(MODEL_PROFILES)
+    # A profile opts out of Effect Studio only by declaring an empty workflow set; every other model needs routes.
+    assert {capability.model for capability in RELEASE_CAPABILITY_CONTRACT} == {
+        model for model, profile in MODEL_PROFILES.items() if profile.effect_workflows != frozenset()
+    }
 
     approved = {
         "H600A",
