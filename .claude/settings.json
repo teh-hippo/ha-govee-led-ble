@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c 'import json, os, subprocess, sys; d = json.load(sys.stdin); ti = d.get(\"tool_input\") or d.get(\"toolArgs\") or {}; p = ti.get(\"file_path\") or ti.get(\"path\") or \"\"; p.endswith(\".py\") and os.path.isfile(p) and (subprocess.run([\"uv\", \"run\", \"--no-sync\", \"ruff\", \"check\", \"--select\", \"I\", \"--fix\", \"--quiet\", p], check=False), subprocess.run([\"uv\", \"run\", \"--no-sync\", \"ruff\", \"format\", \"--quiet\", p], check=False))'"
+          }
+        ]
+      }
+    ]
+  }
+}

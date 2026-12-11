@@ -10,7 +10,8 @@ __pycache__/
 .pytest-lock
 dist/
 frontend/node_modules/
-.claude/
+.claude/*
+!.claude/settings.json
 /custom_components/ha_govee_led_ble/protocol/generated/
 /tests/lamps/generated/
 /custom_components/ha_govee_led_ble/frontend/effect-studio-bootstrap.js

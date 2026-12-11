@@ -62,7 +62,6 @@ Semantic-release commits use the lightweight path only after exact version-only 
   WebKit also needs its system libraries (`npm --prefix frontend exec -- playwright install-deps webkit`, as root).
   GitHub provisions Kaitai, uv and Node.js with dedicated setup steps, and WebKit through the browser job's container.
 - Prefer the narrowest loop while editing: a focused pytest target (`.venv/bin/python -m pytest tests/<path> -q`), frontend `typecheck`/`test:unit` or the affected generated-output target.
-  Search symbols and call sites with LSP or `grep` before reading files, then read narrow line ranges around matches.
   The Vite fixture loop runs with `npm --prefix frontend run dev`; it does not require a Home Assistant restart or a release candidate.
 - Keep the single packaged Studio JavaScript bundle compatible with Safari 15.6.
   Supply usable CSS fallbacks for newer features; current Playwright WebKit does not reproduce an older iOS engine.
