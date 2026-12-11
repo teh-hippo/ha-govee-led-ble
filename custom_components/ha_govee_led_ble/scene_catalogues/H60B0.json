@@ -80,6 +80,8 @@
     {"category_id":1521,"scene_id":27677,"effect_id":39213,"name":"Halloween B","code":15892,"scene_type":6,"command_version":6,"param":"UQAoCgElAAAAAQAB/0AB0RQUAIAUA4sA/wD/AAAA/wAAgAAAgAAAAgAB/wAMAQoBAAFUTQEuAAEA"},
     {"category_id":1521,"scene_id":27678,"effect_id":39214,"name":"Heartbeat","code":15893,"scene_type":6,"command_version":6,"param":"UQAlCgEiAAAAAQAB/zQDxxQUAIAUAv8AAP8ORAAAgAAAgAAAAgAB/wASARABAAE7RQI/AAEC/wAAAAAA"},
     {"category_id":1521,"scene_id":29878,"effect_id":41593,"name":"Mother's Hug","code":16179,"scene_type":6,"command_version":6,"param":"UQArCgEoAAAABAAB2dkBABQUA+sFBP9LJP9jPv+hc/9kGAAAgAAAgAAAAgAB/wASARABAAFORgI3AAEC///+////"},
+    {"category_id":1521,"scene_id":37168,"effect_id":49527,"name":"Cozy Holiday","code":23,"scene_type":0},
+    {"category_id":1521,"scene_id":37169,"effect_id":49528,"name":"Christmas Carol","code":24,"scene_type":0},
     {"category_id":1523,"scene_id":17737,"effect_id":27899,"name":"White Light","code":99,"scene_type":0},
     {"category_id":1523,"scene_id":17738,"effect_id":27900,"name":"Leisure","code":17,"scene_type":0},
     {"category_id":1523,"scene_id":17739,"effect_id":27901,"name":"Soothing","code":13864,"scene_type":6,"command_version":6,"param":"UQBrCgMkAAAAAQIB/zMCABQUA4AUAwD//wCO/wD/VhMA1gAAgAABAQD/JAAAAAECAf8yAAAUFAOAFAMA//8Ajv8A/1YRANYAAIAAAQEA/x4AAAABAAH/AACAFBQAgBQBAAAAAACAAACAAAEBAf8APQMTAwA8CmQBFAABAwD//wCO/wD/VhMDADwKZAEyAAEDAP//AI7/AP9WEwMAPApkATIAAQMA//8Ajv8A/1Y="},
