@@ -99,6 +99,8 @@ and you extend it with what you learn. It stays outside the repository.
 - **Parts:** only lamps built from physically separate lights the reference switches one by one. Each `Part` key is
   the entity's existing translation key; its segments are the lamp's numbers.
 - **Shared pieces come from `vocab`** (`STANDARD_CONFIRM`, `STANDARD_MUSIC_MODES`, `MUSIC_PALETTE`); never copy them.
+  Keep a model-specific spec or preset in `models/<sku>/__init__.py` (using `vocab` constructors) until a second model
+  uses it unchanged.
 
 ## Layout of `__init__.py`
 

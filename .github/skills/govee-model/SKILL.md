@@ -16,7 +16,8 @@ One job behind three entries: reverse engineer the lamp, compare it with what we
 
 [AGENTS.md](../../../AGENTS.md) and the documents it lists, [models](../../../docs/models.md) (it owns the evidence
 rules), `models/vocab.py` and the closest existing model. Moving a model over from master: also
-[migration](../../../docs/migration.md).
+[migration](../../../docs/migration.md). Use LSP or `grep` to locate symbols and checks before reading files, then read
+narrow line ranges.
 
 ## Steps
 
@@ -52,11 +53,12 @@ rules), `models/vocab.py` and the closest existing model. Moving a model over fr
 ## Done
 
 - When files change (`add` and `repair`, not read-only `affirm`):
-  - Run `make check-fast verify-protocol` and `uv run --no-sync pytest tests/models/ -q` while iterating, then full
-    `make check` ([CONTRIBUTING](../../../CONTRIBUTING.md#development)) before committing.
+  - Run `uv run --no-sync pytest tests/models/ -q` while iterating, and `make check-core` for model-only worktrees (or
+    full `make check` when frontend, studio or shared layers change, and always on `rebuild` merges;
+    [CONTRIBUTING](../../../CONTRIBUTING.md#development)).
   - Run one independent `code-review` pass after automated checks pass (checking reachability from the device-list
     entry, any shared change, [models](../../../docs/models.md) layout rules, and baseline or known-problems entries);
-    fix valid findings and re-run `make check` without looping repeated review passes.
+    fix valid findings and re-run the check gate without looping repeated review passes.
   - Commit as conventional commits (`feat: add the <SKU> model`), with lines added and removed per commit, and no push.
 - The report starts `Result: PASS`, `FAIL`, `MIXED` or `BLOCKED`, then one sentence on what users notice, then the
   findings, each shared change, and what is left `unchecked`.

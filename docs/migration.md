@@ -13,15 +13,19 @@ Delete this file when the migration is done.
    finds it). Nothing comes over unreviewed: names, fields, schemas and cruft are judged against the reference.
 3. **No migration parts.** Nothing that keeps master's names or data working (other catalogues' scene names,
    effect-name aliases, recorded name lists) goes in a model; that is deferred work (below).
-4. **Shared changes first, in their own commits.** When the model needs a shared block, writer, converter or preset
-   that does not exist, add it generically before the model commit, with its own test, so it can land on `rebuild`
-   alone; stop and confirm with the operator before adding new `Model` fields or runtime/effect/studio mechanics.
-   Never shape shared code around one model, and never edit another model to fit.
+4. **Shared changes first, in their own commits.** Keep one-off specs in `models/<sku>/__init__.py` until a second
+   model shares them unchanged. When two or more models share a block, writer, converter or preset that does not exist,
+   add it generically before the model commit, with its own test, so it can land on `rebuild` alone; stop and confirm
+   with the operator before adding new `Model` fields or runtime/effect/studio mechanics. Never shape shared code
+   around one model, and never edit another model to fit.
 5. **Grade against the byte baseline.** Registering the model makes `tests/models/test_baseline.py` replay every
-   identity master recorded for it. Trace each difference through master and the new code: a new-code mistake is
-   fixed; a deliberate fix of an old bug (the reference disagrees with master) goes in `KNOWN_FAILURES` or
-   `UNGRADED` with a reason in plain words, never in `docs/rebuild/known-problems.md` (which tracks only `rebuild`'s
-   own gaps and hardware deviations). Never add an entry to make a test pass without that trace.
+   identity master recorded for it (`tools/rebuild_baseline/baseline.json` stores expectations under
+   `full[sku]["declared"]` and per-identity deltas under `revisions[label]["changed" | "removed"]`). Trace each
+   difference through master and the new code: a new-code mistake is fixed; a deliberate fix of an old bug (the
+   reference disagrees with master) goes in `KNOWN_FAILURES` or `UNGRADED` with a reason in plain words, never in
+   `docs/rebuild/known-problems.md` (which tracks only `rebuild`'s own gaps and hardware deviations). Never add an
+   entry to make a test pass without that trace. When the reference contradicts an already-migrated sibling model,
+   report the contradiction in Findings without editing the sibling unasked.
 6. **Support status:** a model moving over keeps its support status.
 7. **Commit and report:** conventional commits (`feat: add the <SKU> model`), lines added and removed per commit, no
    push. The report lists each shared change, each baseline entry with its reason, and what is left `unchecked`.

@@ -46,11 +46,11 @@ The Makefile owns build orchestration:
 | --- | --- |
 | `make bootstrap` | Verify required tools and install locked Python/frontend dependencies and the Playwright WebKit browser that `make check` runs. |
 | `make protocol` | Generate protocol code for backend tests or scene refresh in a fresh checkout, and after `.ksy` changes. |
-| `make verify-protocol` | Audit-only: independently regenerate Kaitai output under `.build`, compare the ignored local runtime mirror, then run parser checks without modifying or importing that mirror. |
 | `make frontend` | Build packaged frontend assets, including those read by Python editor tests. |
 | `make build` | Build protocol and frontend outputs. |
 | `make check-fast` | Run a broad non-hardware checkpoint: lint, generated outputs and frontend/static contracts. |
-| `make check` | Completion gate, including independent generated-output verification, full Python branch coverage and mobile WebKit. |
+| `make check-core` | Run `make check-fast` and the full Python suite without WebKit. |
+| `make check` | Completion gate: `make check-core` plus mobile WebKit. |
 | `make package` | Produce a requested distributable archive. |
 
 CI requires package reproducibility and a fail-closed aggregate Check for source-bearing runs.
@@ -61,8 +61,8 @@ Semantic-release commits use the lightweight path only after exact version-only 
   Install Kaitai from its [official Debian package](https://kaitai.io/#download-linux-deb); `make` verifies the repository-pinned version.
   WebKit also needs its system libraries (`npm --prefix frontend exec -- playwright install-deps webkit`, as root).
   GitHub provisions Kaitai, uv and Node.js with dedicated setup steps, and WebKit through the browser job's container.
-  Install `typescript-language-server` manually on `PATH` for editor support; it is not a build dependency.
 - Prefer the narrowest loop while editing: a focused pytest target (`.venv/bin/python -m pytest tests/<path> -q`), frontend `typecheck`/`test:unit` or the affected generated-output target.
+  Search symbols and call sites with LSP or `grep` before reading files, then read narrow line ranges around matches.
   The Vite fixture loop runs with `npm --prefix frontend run dev`; it does not require a Home Assistant restart or a release candidate.
 - Keep the single packaged Studio JavaScript bundle compatible with Safari 15.6.
   Supply usable CSS fallbacks for newer features; current Playwright WebKit does not reproduce an older iOS engine.
