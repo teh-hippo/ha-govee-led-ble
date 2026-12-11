@@ -1,0 +1,175 @@
+meta:
+  id: h60a1
+  title: Govee H60A1 BLE protocol
+  endian: le
+  imports:
+    - ../../protocol/blocks/standard_commands
+    - ../../protocol/blocks/standard_queries
+    - ../../protocol/blocks/standard_status
+    - ../../protocol/blocks/lamp_reports
+    - ../../protocol/blocks/selectors
+    - ../../protocol/blocks/segment_page
+    - ../../protocol/blocks/command_ack
+    - ../../protocol/blocks/upload
+    - ../../protocol/blocks/effect_bodies
+doc: |
+  Everything H60A1 sends and receives. Every frame is 20 bytes and ends with the
+  XOR of bytes 0 through 18. `write` is every frame we may send; outgoing frames
+  that do not parse with it are refused. `notify` is every frame the device sends.
+  Static writes carry masked colour only (`0x01`); segment replies carry four
+  four-record A5 pages; layered scenes and palette DIY bodies travel in A3 uploads.
+types:
+  write:
+    seq:
+      - id: header
+        type: u1
+        valid:
+          any-of: [0x33, 0xaa, 0xa3]
+      - id: body
+        size: 18
+        type:
+          switch-on: header
+          cases:
+            0x33: command_write
+            0xaa: status_query
+            0xa3: upload::frame_body
+      - id: checksum
+        type: u1
+  notify:
+    params:
+      - id: segment_count
+        type: u1
+      - id: segment_group_size
+        type: u1
+    seq:
+      - id: header
+        type: u1
+        valid:
+          any-of: [0xaa, 0x33, 0xa3, 0xee]
+      - id: body
+        size: 18
+        type:
+          switch-on: header
+          cases:
+            0xaa: status_reply(segment_count, segment_group_size)
+            0xee: lamp_reports
+            _: command_ack::ack(header)
+      - id: checksum
+        type: u1
+  command_write:
+    seq:
+      - id: opcode
+        type: u1
+        enum: standard_commands::command_op
+        valid:
+          any-of:
+            - standard_commands::command_op::power
+            - standard_commands::command_op::brightness
+            - standard_commands::command_op::multi
+      - id: body
+        size: 17
+        type:
+          switch-on: opcode
+          cases:
+            'standard_commands::command_op::power': standard_commands::power_cmd
+            'standard_commands::command_op::brightness': standard_commands::brightness_cmd
+            'standard_commands::command_op::multi': multi
+  multi:
+    seq:
+      - id: sub
+        type: u1
+        enum: standard_commands::multi_sub
+        valid:
+          any-of:
+            - standard_commands::multi_sub::scene
+            - standard_commands::multi_sub::diy
+            - standard_commands::multi_sub::static
+      - id: sub_body
+        size: 16
+        type:
+          switch-on: sub
+          cases:
+            'standard_commands::multi_sub::scene': selectors::scene_activate
+            'standard_commands::multi_sub::diy': selectors::diy_selector
+            'standard_commands::multi_sub::static': static
+  static:
+    seq:
+      - id: static_sub
+        type: u1
+        enum: standard_commands::static_sub
+        valid:
+          any-of:
+            - standard_commands::static_sub::colour
+      - id: static_body
+        size: 15
+        type:
+          switch-on: static_sub
+          cases:
+            'standard_commands::static_sub::colour': standard_commands::static_colour
+  status_query:
+    seq:
+      - id: domain
+        type: u1
+        enum: standard_queries::domain
+        valid:
+          any-of:
+            - standard_queries::domain::power
+            - standard_queries::domain::colour_mode
+            - standard_queries::domain::firmware
+            - standard_queries::domain::hardware
+            - standard_queries::domain::segments
+      - id: body
+        size: 17
+        type:
+          switch-on: domain
+          cases:
+            'standard_queries::domain::power': standard_queries::zero_body
+            'standard_queries::domain::colour_mode': standard_queries::colour_mode_query_body
+            'standard_queries::domain::firmware': standard_queries::zero_body
+            'standard_queries::domain::hardware': standard_queries::hardware_query_body
+            'standard_queries::domain::segments': standard_queries::segment_query_body(4)
+  status_reply:
+    params:
+      - id: segment_count
+        type: u1
+      - id: segment_group_size
+        type: u1
+    seq:
+      - id: domain
+        type: u1
+        enum: standard_status::domain
+        valid:
+          any-of:
+            - standard_status::domain::power
+            - standard_status::domain::colour_mode
+            - standard_status::domain::firmware
+            - standard_status::domain::hardware
+            - standard_status::domain::segments
+      - id: body
+        size: 17
+        type:
+          switch-on: domain
+          cases:
+            'standard_status::domain::power': standard_status::power_body
+            'standard_status::domain::colour_mode': standard_status::colour_mode_body
+            'standard_status::domain::firmware': standard_status::version_body
+            'standard_status::domain::hardware': standard_status::hardware_version_body
+            'standard_status::domain::segments': segment_page(segment_count, segment_group_size, false)
+  upload_body:
+    seq:
+      - id: header
+        type: upload::header
+      - id: subtype
+        type: u1
+        enum: effect_bodies::upload_subtype
+        valid:
+          any-of:
+            - effect_bodies::upload_subtype::layered_effect
+            - effect_bodies::upload_subtype::palette_diy
+      - id: body
+        size-eos: true
+        type:
+          switch-on: subtype
+          cases:
+            'effect_bodies::upload_subtype::layered_effect': effect_bodies::layered_effect
+            'effect_bodies::upload_subtype::palette_diy': effect_bodies::palette_diy

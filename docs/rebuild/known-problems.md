@@ -14,6 +14,11 @@ Migration from master is deferred and no model carries any of it: see [migration
 
 ## Models
 
+- **H60A1 without a protocol ID has one qualified colour identity, write-only panel brightness, and no segment
+  brightness.** Firmware 1.02.20 on hardware 1.04.03 gets fourteen sections, matching master's byte records and
+  owner sessions; other version pairs without an ID keep power, brightness, scenes and palette effects only.
+  Panel brightness is write-only (`ACK`), and per-segment brightness is withheld because owner sessions showed
+  acknowledgement without visible dimming.
 - **H60A6 without a protocol ID has one qualified colour identity.** Firmware 1.00.41 on hardware 1.04.03 gets
   thirteen sections, matching master's byte records and the owner-qualified identity. Other version pairs without an
   ID keep scenes, native effects, the panel/ring switches and power-on behaviour (the reference offers those to the

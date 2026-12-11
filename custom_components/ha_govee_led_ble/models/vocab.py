@@ -62,12 +62,16 @@ from .authoring import (
 )
 from .authoring import (
     MusicParameterSpec,
-    PaintSpec,
-    PaletteSpec,
     Rgb,
 )
 from .authoring import (
+    PaintSpec as _PaintSpec,
+)
+from .authoring import (
     PaletteFamily as _PaletteFamily,
+)
+from .authoring import (
+    PaletteSpec as _PaletteSpec,
 )
 from .authoring import (
     PaletteSubstyle as _PaletteSubstyle,
@@ -95,7 +99,9 @@ MUSIC_PALETTE = _MUSIC_PALETTE
 NO_COLOUR = _NO_COLOUR
 BrightnessRegister = _BrightnessRegister
 KelvinRange = _KelvinRange
+PaintSpec = _PaintSpec
 PaletteFamily = _PaletteFamily
+PaletteSpec = _PaletteSpec
 PaletteSubstyle = _PaletteSubstyle
 PHYSICAL_IC_PAINT = _PHYSICAL_IC_PAINT
 STANDARD_PAINT = _STANDARD_PAINT

@@ -258,8 +258,14 @@ PRODUCT_TYPE_SETTINGS = (
 DIY_DESTINATION_FROM_ONE = (
     "master accepted destination 0, while the reference allocates saved DIY effects at destinations 1 through 240"
 )
+H60A1_STANDARD_MODE_QUERY = (
+    "master sent a bulk AC03 status query from another model's path; the live reference screen for H60A1 uses "
+    "standalone AA0501 colour-mode reads with no bulk status"
+)
 KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H600A", "unidentified", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
+    ("H60A1", "", "query.bulk_status", "refused", H60A1_STANDARD_MODE_QUERY),
+    ("H60A1", "", "query.colour_mode", "differs", H60A1_STANDARD_MODE_QUERY),
     ("H60A6", "pact2.1-fw", "boolean.", "extra", UNLISTED_PROTOCOL),
     ("H60A6", "pact2.1-fw", "color_temp.", "extra", UNLISTED_PROTOCOL),
     ("H60A6", "pact2.1-fw", "power_on_behaviour.query", "extra", UNLISTED_PROTOCOL),
@@ -662,6 +668,10 @@ def _video_template(model: Model, name: str, record: dict[str, Any]) -> list[str
 
 # Identities the rules cannot resolve on purpose: master decides them without a value the rebuild waits for.
 NOT_READY_PINNED = {
+    ("H60A1", "pact1.1"): "setup requires firmware and hardware; this recorded identity supplies neither",
+    ("H60A1", "pact1.2"): "setup requires firmware and hardware; this recorded identity supplies neither",
+    ("H60A1", "pact2.1"): "setup requires firmware and hardware; this recorded identity supplies neither",
+    ("H60A1", "unidentified"): "setup requires firmware and hardware; this recorded identity supplies neither",
     ("H60A6", "pact1.1"): "setup requires firmware and hardware; this recorded identity supplies neither",
     ("H60A6", "pact1.2"): "setup requires firmware and hardware; this recorded identity supplies neither",
     ("H60A6", "pact1.3"): "setup requires firmware and hardware; this recorded identity supplies neither",

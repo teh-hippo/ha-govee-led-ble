@@ -198,6 +198,30 @@
             "local_name": "H600A_*"
         },
         {
+            "local_name": "ihoment_H60A1*"
+        },
+        {
+            "local_name": "Govee_H60A1*"
+        },
+        {
+            "local_name": "Minger_H60A1*"
+        },
+        {
+            "local_name": "GBK_H60A1*"
+        },
+        {
+            "local_name": "GVH_H60A1*"
+        },
+        {
+            "local_name": "GVH60A1*"
+        },
+        {
+            "local_name": "GV60A1*"
+        },
+        {
+            "local_name": "H60A1_*"
+        },
+        {
             "local_name": "ihoment_H60A6*"
         },
         {
