@@ -46,11 +46,11 @@ rules), `models/vocab.py` and the closest existing model. Moving a model over fr
      `tests/models/test_baseline.py` during migration). Stop and ask (returning `Result: BLOCKED` with the reference
      evidence) before adding new `Model` fields, `Control` or `Register` entries in `models/vocab.py`, or mechanics in
      `runtime/`, `effects/`, `studio/`, `frontend/`, `protocol/frame.py`, `protocol/transport.py`, platform files
-     (`select.py`, `switch.py`, `sensor.py`, `number.py`, `button.py`, `__init__.py`), or `UNGRADED` /
-     `KNOWN_FAILURES` edits for settings in `tests/models/test_baseline.py`. Also stop and return `Result: BLOCKED`
-     whenever: (1) the reference or `master` has a setting not in `vocab.Control`; (2) `master` shipped a setting that
-     the reference's routed screens do not expose (or vice versa); or (3) an existing `Control` in `vocab.py` has
-     different options, entity kind or wire semantics from what the reference shows for this SKU.
+     (`select.py`, `switch.py`, `sensor.py`, `number.py`, `button.py`, `__init__.py`), or `UNGRADED` edits in
+     `tests/models/test_baseline.py`. Existing `Control` entries in `models/vocab.py` whose options, entity kind and
+     wire semantics match the reference are pre-approved (follow the reference over `master`, recording any `master`
+     baseline difference in `KNOWN_FAILURES`); stop and return `Result: BLOCKED` only when a setting is not in
+     `vocab.Control` or differs in options, entity kind or wire semantics.
    - Treat `tests/models/check.py` failures as evidence alarms, never invariants to weaken: re-trace reachability from
      the device-list entry (or verify on a real lamp) before proposing any change to `check.py` or `Model`.
 5. **Findings:** each difference as `match`, `defect`, `missing support`, `evidence conflict`, `deviation` (we follow

@@ -10,8 +10,6 @@
 
 Adding, repairing or affirming a model: the [`govee-model` skill](.github/skills/govee-model/SKILL.md); read it as
 instructions on any agent platform. Moving one over from master: also [migration](docs/migration.md).
-Working in [`tests/`](tests/AGENTS.md) or [`models/`](custom_components/ha_govee_led_ble/models/AGENTS.md): read its
-`AGENTS.md` too.
 
 ## Never write
 

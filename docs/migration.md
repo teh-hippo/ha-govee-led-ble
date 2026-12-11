@@ -31,7 +31,7 @@ Delete this file when the migration is done.
    push. The report lists each shared change, each baseline entry with its reason, and what is left `unchecked`.
 
 Some models are told which protocol the controlling side supports after a firmware update, so their protocol ID can
-change. None of the first three models is among them; check when migrating the others.
+change; check when migrating each model.
 
 ## Deferred: what keeps master's users working
 
@@ -43,21 +43,18 @@ No model carries any of this.
 - **Saved Studio items** made for another model, those stored under model-named kinds (`h617a_painted`,
   `h6179_single_diy`, …; the design names kinds for their shape), and stored effect names that collide with built-ins.
 
-## Gates
+## Remaining gates
 
-1. **Framework:** layers, blocks, runtime components, H617A model only. Unit tests green.
-2. **H617A checkpoint (formal):** mounted on HA dev and fully working on hardware, including `apply_custom_effect` and
-   Live apply/cancel through the existing WebSocket API. Needs the operator's approval.
-3. **H618A and H6199** on hardware. Revisit every decision made so far.
-4. **Proving set:** first capture full per-identity baseline bytes for every model (the
-   baseline held them for 3 of 48, hashes only for the rest). Then migrate one model per gap the first three left,
-   each matched byte for byte: another write dialect (H6125), independent light sources (H60A6), configured strings
-   and installed IC count (H705A) and identity from the Bluetooth name, under which the reference reads the
-   protocol ID or not (H6181).
-5. **Lock-in:** the decisions in the architecture become final.
-6. **Bulk migration:** all remaining models in one pass, checked against the byte baseline and the generic consistency test.
-7. **Studio rework.**
-8. **Audits:** per-model comparison with master, the [issue cases](migration-issue-cases.md), delete the baseline tool.
+Framework, hardware qualification (`H617A`, `H618A`, `H6199`), full per-identity byte baseline capture and the Studio
+rework are complete. Remaining before merge:
+
+1. **Remaining models:** migrate the remaining models onto `rebuild`, each checked against the reference, the byte
+   baseline and `tests/models/check.py` (stopping at the settings gate when a model introduces unbuilt dialect,
+   geometry or Bluetooth-name identity shapes such as `H6125`, `H705A` or `H6181`).
+2. **Deferred upgrade compatibility:** wire legacy effect-name aliases, cross-catalogue scene names and saved Studio
+   item migrations above.
+3. **Final audit:** per-model `govee-model affirm`, the [issue cases](migration-issue-cases.md), and deleting the
+   baseline tool and this file.
 
 ## The byte baseline
 

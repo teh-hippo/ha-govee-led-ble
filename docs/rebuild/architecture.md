@@ -337,15 +337,12 @@ as live only, says so on the Live control, and turning it off leaves the effect 
 
 ## 5. Effect Studio
 
-Studio is retained and reworked after the backend. Until the rework, the Studio WebSocket API, the stores,
-`apply_custom_effect` and its deployment phases (`applied` only after activation, #684), preview restore and the panel
-path stay as they are. They are backend contracts. Only the frontend UI may break on the `rebuild` branch until then,
-apart from the commands that answer "unavailable" (known problems). In the rework, Studio owns only what HA cannot
-provide: canvas painting, effect authoring and uploads, and customising a built-in mode's or scene's defaults.
-Everything else (power, colour, brightness, plain scene selection) goes through HA entities and services. Studio has no
-device logic of its own: applying, refusing and putting a lamp back are the runtime's, which Studio calls as the light
-does. Studio keeps its look and style; everything else about it may be reworked. Saved data loads as-is; any format
-change uses HA's versioned `Store` migration.
+Studio owns only what HA cannot provide: canvas painting, effect authoring and uploads, and customising a built-in
+mode's or scene's defaults. Everything else (power, colour, brightness, plain scene selection) goes through HA entities
+and services. Studio has no device logic of its own: applying, refusing and putting a lamp back are the runtime's,
+which Studio calls as the light does, and `apply_custom_effect` reports `applied` only after activation (#684). Saved
+data loads through HA's versioned `Store` migration, and the panel path (`ha-govee-led-ble/editor/<entry_id>`) stays
+stable.
 
 ### 5.1 What Studio knows about a lamp
 

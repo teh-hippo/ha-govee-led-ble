@@ -67,9 +67,9 @@ Semantic-release commits use the lightweight path only after exact version-only 
   Supply usable CSS fallbacks for newer features; current Playwright WebKit does not reproduce an older iOS engine.
 - Use `make check-fast` after broader local changes.
   It is a checkpoint, not permission to push source-bearing work.
-- Run `make check` once on the final source tree before the first push.
-  Reuse that result for unchanged tracked content, including commit-only changes and a no-op rebase.
-  Any source, test, generated-input or workflow change reopens the gate; fix failures before pushing. Before finishing a change, run `make check-lint check-static` and the whole suite, and say which checks you could not run.
+- Run `make check` once on the final source tree before finishing or pushing, and say which checks you could not run.
+  Reuse that result for unchanged tracked content, including commit-only changes and a no-op rebase; any source, test,
+  generated-input or workflow change reopens the gate.
 - Run independent pytest processes serially within a checkout; use the runner's workers for parallel tests.
   Use `PYTEST_WORKERS=1` to diagnose collisions, then fix resource ownership.
 - Use Home Assistant's published `pytest-homeassistant` package, including its `bluetooth` extra, as the test-framework authority.
