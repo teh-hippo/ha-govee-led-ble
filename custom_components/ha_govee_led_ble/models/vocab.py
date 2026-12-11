@@ -551,6 +551,11 @@ class MusicMode:
     supports_calm: bool = False
     parameters: Mapping[str, MusicParameterSpec] = field(default_factory=dict)
 
+    def __post_init__(self) -> None:
+        if self.preset is not None:
+            object.__setattr__(self, "colour_modes", ())
+            object.__setattr__(self, "default_colour_mode", None)
+
 
 # The music modes of the standard language, and the unified RGBIC strip presets scaled to an IC count.
 STANDARD_MUSIC_MODES = (
@@ -826,15 +831,8 @@ class Model:
         if self.music is None or self.lights is None:
             return
         modes = tuple(
-            replace(
-                mode,
-                parameters=_music_parameter_specs(mode.slug, self.lights, mode.preset.settings)
-                if not mode.parameters
-                else mode.parameters,
-                colour_modes=(),
-                default_colour_mode=None,
-            )
-            if mode.preset is not None
+            replace(mode, parameters=_music_parameter_specs(mode.slug, self.lights, mode.preset.settings))
+            if mode.preset is not None and not mode.parameters
             else mode
             for mode in self.music.modes
         )
@@ -953,8 +951,8 @@ def _installed(model: Model, installed: Installed, lights: int) -> Model:
     music = model.music
     if music is not None and model.lights is not None:
         cleared = tuple(replace(m, parameters={}) if m.preset is not None else m for m in music.modes)
-        if replace(music, modes=cleared) == rgbic_music(model.lights):
-            music = rgbic_music(lights)
+        if cleared == rgbic_music(model.lights).modes:
+            music = replace(music, modes=rgbic_music(lights).modes)
         else:
             music = replace(
                 music,

@@ -242,13 +242,18 @@ def test_music_colour_parameter_allows_none_only_when_its_spec_allows_it() -> No
 
 
 def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
-    strip = replace(MODEL, installed=Installed(per_segment=2, most_segments=15), lights=15, music=rgbic_music(15))
+    strip = replace(
+        MODEL,
+        installed=Installed(per_segment=2, most_segments=15),
+        lights=20,
+        music=replace(rgbic_music(20), sensitivity_default=80),
+    )
     at_15 = resolve(strip, "1.06.00", "1.00.03", lights=15)
     at_30 = resolve(strip, "1.06.00", "1.00.03", lights=30)
     at_45 = resolve(strip, "1.06.00", "1.00.03", lights=45)
 
     for candidate, piano_bounds, seg_max in ((at_15, (8, 15), 7), (at_30, (9, 18), 6), (at_45, (9, 27), 9)):
-        assert candidate.music is not None
+        assert candidate.music is not None and candidate.music.sensitivity_default == 80
         modes = {mode.slug: mode for mode in candidate.music.modes}
         assert (modes["separation"].parameters["point"].minimum, modes["separation"].parameters["point"].maximum) == (
             1,
@@ -258,6 +263,14 @@ def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
         assert (piano.minimum, piano.maximum) == piano_bounds
         segments = modes["day_and_night"].parameters["segment_count"]
         assert (segments.minimum, segments.maximum) == (1, seg_max)
+
+    # Unedited companion presets refresh with the reported physical IC count (`20 -> 15` and `20 -> 45`).
+    assert b"\x03\x00\x61" in b"".join(frames(at_15, MusicIntent("separation")))
+    assert b"\x03\x00\x63" in b"".join(frames(at_45, MusicIntent("separation")))
+    assert b"\x00\x0b\x0a\x04\x05" in b"".join(frames(at_15, MusicIntent("piano_keys")))
+    assert b"\x00\x0f\x23\x01\x07" in b"".join(frames(at_45, MusicIntent("piano_keys")))
+    assert b"\x01\x02\x05\x55" in b"".join(frames(at_45, MusicIntent("fountain")))
+    assert b"\x01\x03\x06" in b"".join(frames(at_45, MusicIntent("hopping")))
 
     # Separation gradient speed switches between <30 (94/97) and >=30 (98/99).
     sep_30 = b"".join(frames(at_30, MusicIntent("separation", parameters=(("gradient", True),))))
