@@ -154,13 +154,51 @@ _DAY_AND_NIGHT_7_20 = [
     "a3ff0000ff00ffff8b00ff0714000000000000c4",
     "3305133763000000000000000000000000000071",
 ]
+_DAY_AND_NIGHT_10_20 = [
+    _SELECT_MUSIC,
+    "a3000102413707ff0000ff7f00ffff0000ff0051",
+    "a3ff0000ff00ffff8b00ff0a14000000000000c9",
+    "3305133763000000000000000000000000000071",
+]
+_SEPARATION_SHORT = [
+    _SELECT_MUSIC,
+    "a3000102413207ff0000ff7f00ffff0000ff0054",
+    "a3ff0000ff00ffff8b00ff0300610000000000b5",
+    "3305133263000000000000000000000000000074",
+]
 REFERENCE_FRAMES = {
-    ("H617A", "music.separation"): [
+    ("H612A", "music.day_and_night"): _DAY_AND_NIGHT_10_20,
+    ("H612A", "music.fountain"): [
         _SELECT_MUSIC,
-        "a3000102413207ff0000ff7f00ffff0000ff0054",
-        "a3ff0000ff00ffff8b00ff0300610000000000b5",
-        "3305133263000000000000000000000000000074",
+        "a3000102413507ff0000ff7f00ffff0000ff0053",
+        "a3ff0000ff00ffff8b00ff010105500000000082",
+        "3305133563000000000000000000000000000073",
     ],
+    ("H612A", "music.hopping"): [
+        _SELECT_MUSIC,
+        "a3000103413307ff0000ff7f00ffff0000ff0054",
+        "a3010000ff00ffff8b00ff010101196201030352",
+        "a3ff080000000000000000000000000000000054",
+        "3305133363000000000000000000000000000075",
+    ],
+    ("H612A", "music.separation"): _SEPARATION_SHORT,
+    ("H612A", "music.shiny"): _SHINY_REFERENCE,
+    ("H612A", "geometry.ic1.music.fountain"): [
+        _SELECT_MUSIC,
+        "a3000102413507ff0000ff7f00ffff0000ff0053",
+        "a3ff0000ff00ffff8b00ff010101500000000086",
+        "3305133563000000000000000000000000000073",
+    ],
+    ("H612A", "geometry.ic1.music.hopping"): [
+        _SELECT_MUSIC,
+        "a3000103413307ff0000ff7f00ffff0000ff0054",
+        "a3010000ff00ffff8b00ff010101196201030150",
+        "a3ff01000000000000000000000000000000005d",
+        "3305133363000000000000000000000000000075",
+    ],
+    ("H612A", "geometry.ic1.music.separation"): _SEPARATION_SHORT,
+    ("H612A", "geometry.ic1.music.shiny"): _SHINY_REFERENCE,
+    ("H617A", "music.separation"): _SEPARATION_SHORT,
     ("H617A", "music.hopping"): [
         _SELECT_MUSIC,
         "a3000103413307ff0000ff7f00ffff0000ff0054",
@@ -231,13 +269,12 @@ REFERENCE_FRAMES = {
     ],
     ("H617F", "music.shiny"): _SHINY_REFERENCE,
     ("H618A", "music.day_and_night"): _DAY_AND_NIGHT_7_20,
-    ("H619A", "music.day_and_night"): [
-        _SELECT_MUSIC,
-        "a3000102413707ff0000ff7f00ffff0000ff0051",
-        "a3ff0000ff00ffff8b00ff0a14000000000000c9",
-        "3305133763000000000000000000000000000071",
-    ],
+    ("H619A", "music.day_and_night"): _DAY_AND_NIGHT_10_20,
 }
+DAY_AND_NIGHT_MIN_PIECE = (
+    "master refused day_and_night at one light because lights // 2 produced zero; the rebuild clamps piece_count to at "
+    "least one"
+)
 PRODUCT_TYPE_SETTINGS = (
     "master gave the panel/ring switches and power-on behaviour only to the owner-qualified H60A6; the reference "
     "gives them to the product type whatever the identity, and the rebuild follows it (decided 2026-12-07)"
@@ -286,6 +323,38 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H619A", "fw1.05.99-hw1.00.02", "scene.green reign", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
     ("H619A", "fw1.06.00-hw1.00.01", "scene.awaken c", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
     ("H619A", "fw1.06.00-hw1.00.01", "scene.green reign", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
+    ("H612A", "pact", "geometry.ic1.music.day_and_night", "extra", DAY_AND_NIGHT_MIN_PIECE),
+    ("H612A", "pact", "geometry.ic1.scene.awaken c", "differs", SCENE_AS_CATALOGUED),
+    ("H612A", "pact", "geometry.ic1.scene.dracarys", "differs", SCENE_AS_CATALOGUED),
+    ("H612A", "pact", "geometry.ic1.scene.green reign", "differs", SCENE_AS_CATALOGUED),
+    ("H612A", "pact", "geometry.ic1.effect.advanced.template:native-diy:501", "differs", SCENE_AS_CATALOGUED),
+    ("H612A", "unidentified", "boolean.gradual.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "color_temp.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "effect.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "geometry.ic1.color_temp.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "geometry.ic1.effect.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "geometry.ic1.music.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "geometry.ic1.query.segments.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "geometry.ic1.rgb.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "geometry.ic1.scene.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "geometry.ic1.segment.brightness.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "geometry.ic1.segment.color.all", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "geometry.ic1.segment.color.first", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "geometry.ic1.segment.color.half", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "geometry.ic1.segment.color.two_groups", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "geometry.ic1.segment.color_temp.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "music.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "power_on_behaviour.query", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "query.colour_mode", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "query.segments.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "rgb.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "scene.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "segment.brightness.", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "segment.color.all", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "segment.color.first", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "segment.color.half", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "segment.color.two_groups", "extra", UNLISTED_PROTOCOL),
+    ("H612A", "unidentified", "segment.color_temp.", "extra", UNLISTED_PROTOCOL),
     ("H617A", "", "scene.mother's day", "differs", SCENE_AS_CATALOGUED),
     (
         "H617A",
@@ -442,15 +511,22 @@ def _inputs(sku: str, label: str) -> dict[str, Any]:
 
 
 def _missing_required(sku: str, label: str) -> list[IdentityValue]:
-    """The values setup waits for that the identity lacks (the protocol ID is always known: master was told it)."""
+    """The values setup waits for that the identity lacks (protocol ID and light count come from the record itself)."""
     inputs = _inputs(sku, label)
-    needs = required(MODELS[sku]) - {IdentityValue.PROTOCOL_ID}
+    needs = required(MODELS[sku]) - {IdentityValue.PROTOCOL_ID, IdentityValue.PHYSICAL_IC_COUNT}
     return [value for value in sorted(needs) if inputs[value.value] is None]
 
 
 def _missing_inputs(sku: str, label: str) -> list[str]:
     taken = inspect.signature(resolve).parameters
     return sorted(key for key in _inputs(sku, label) if key not in taken)
+
+
+def _records_versions(sku: str) -> bool:
+    return any(
+        entry["context"]["firmware"] is not None or entry["context"]["hardware"] is not None
+        for entry in BASELINE[sku]["revisions"].values()
+    )
 
 
 @cache
@@ -462,6 +538,8 @@ def _resolved(sku: str, label: str) -> Model | None:
     inputs = _inputs(sku, label)
     if not _missing_required(sku, label):
         return resolve(MODELS[sku], **inputs)
+    if not MODELS[sku].rules and not _records_versions(sku):
+        return resolve(MODELS[sku], **inputs | {"firmware": READY_VERSION, "hardware": READY_VERSION})
     if not BASELINE[sku]["identity_independent"]:
         return None
     protocol_ids = MODELS[sku].protocol_ids

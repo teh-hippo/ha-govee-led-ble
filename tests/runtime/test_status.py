@@ -13,8 +13,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import Query as QueryInt
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import frame
 from tests.lamps import HPAGES as MODEL
+from tests.lamps import HRGBIC, NATIVE
 from tests.lamps import HVIDEO as VIDEO_MODEL
-from tests.lamps import NATIVE
 
 RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
 PAGE = [(10, RED), (20, GREEN), (30, BLUE), (40, WHITE)]
@@ -101,3 +101,9 @@ def test_an_early_upload_waits_for_one_acknowledgement_at_its_end() -> None:
     upload_ack = ("ack", A1_PREFIX, A1_UPLOAD)
     assert keys == [None] * (len(sent) - 2) + [upload_ack, ("ack", COMMAND_PREFIX, Cmd.CommandOp.multi)]
     assert decode(model, frame(A1_PREFIX, A1_UPLOAD)) == Ack(upload_ack, True)
+
+
+@pytest.mark.parametrize("raw", [b"\x00\x00", b"\xff\xff", b"\x00\x1f"])
+def test_out_of_range_physical_ic_count_reply_does_not_update_identity(raw: bytes) -> None:
+    reply = decode(HRGBIC, frame(QUERY_PREFIX, Query.Domain.physical_ic_count, raw[0], raw[1:]))
+    assert reply == Reply(("physical_ic_count", 0))

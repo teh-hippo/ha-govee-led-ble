@@ -98,6 +98,11 @@ def decode(model: Model, frame: bytes, bulk: BulkAssembly | None = None) -> Ack 
                 return Reply((domain, 0), identity={domain: text})
             return Reply((domain, int(data.selector)))
         case "physical_ic_count":
+            most = (
+                model.installed.most_segments * model.installed.per_segment if model.installed else model.light_capacity
+            )
+            if data.count < 1 or (most is not None and data.count > most):
+                return Reply((domain, 0))
             return Reply((domain, 0), {domain: data.count}, identity={domain: str(data.count)})
         case "segments" if Read.SEGMENTS in model.reads:
             fields: dict[FieldKey, object] = {}

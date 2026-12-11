@@ -244,6 +244,30 @@
         },
         {
             "local_name": "H60A6_*"
+        },
+        {
+            "local_name": "ihoment_H612A*"
+        },
+        {
+            "local_name": "Govee_H612A*"
+        },
+        {
+            "local_name": "Minger_H612A*"
+        },
+        {
+            "local_name": "GBK_H612A*"
+        },
+        {
+            "local_name": "GVH_H612A*"
+        },
+        {
+            "local_name": "GVH612A*"
+        },
+        {
+            "local_name": "GV612A*"
+        },
+        {
+            "local_name": "H612A_*"
         }
     ],
     "codeowners": [

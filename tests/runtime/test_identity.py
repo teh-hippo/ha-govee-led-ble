@@ -6,7 +6,10 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models.vocab import (
     Case,
+    ConnectRead,
+    Installed,
     Model,
+    Read,
     Rule,
     Scenes,
     When,
@@ -137,3 +140,16 @@ def test_a_version_the_lamp_has_not_reported_holds_no_condition() -> None:
     assert identity.current.video_registers == frozenset()  # they need the Wi-Fi versions
     identity.update(WIFI)
     assert identity.current.video_registers  # offered once the lamp reports them
+
+
+def test_a_model_counting_installed_lights_waits_for_the_count() -> None:
+    counted = replace(
+        MODEL,
+        installed=Installed(per_segment=2, most_segments=10),
+        status=replace(MODEL.status, connect=(*MODEL.status.connect, ConnectRead(Read.PHYSICAL_IC_COUNT))),
+    )
+    identity = _identified(counted)
+    assert identity.missing == ["installed light count"]
+    identity.update({"physical_ic_count": "12"})
+    assert identity.missing == []
+    assert identity.current.lights == 12
