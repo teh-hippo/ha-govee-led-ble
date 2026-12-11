@@ -34,5 +34,8 @@ async def test_every_model_sets_up_controls_and_unloads(hass, setup_entry, model
     if entries := [e.display_label for e in entry.runtime_data.effect_entries() if e.source != "saved"]:
         state = await call(hass, entity, effect=entries[0])
         assert not state.attributes.get("assumed_state") and state.attributes.get("effect") == entries[0]
+        if resolved.restorable:
+            state = await call(hass, entity, effect="off")
+            assert not state.attributes.get("assumed_state") and state.attributes.get("effect") == "off"
     assert (await call(hass, entity, "turn_off")).state == STATE_OFF
     assert await hass.config_entries.async_unload(entry.entry_id)

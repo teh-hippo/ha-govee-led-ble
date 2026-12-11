@@ -90,23 +90,7 @@ types:
             'standard_commands::multi_sub::scene': selectors::scene_activate
             'standard_commands::multi_sub::diy': selectors::diy_selector
             'standard_commands::multi_sub::music': selectors::music_selector
-            'standard_commands::multi_sub::static': static
-  static:
-    seq:
-      - id: static_sub
-        type: u1
-        enum: standard_commands::static_sub
-        valid:
-          any-of:
-            - standard_commands::static_sub::colour
-            - standard_commands::static_sub::brightness
-      - id: static_body
-        size: 15
-        type:
-          switch-on: static_sub
-          cases:
-            'standard_commands::static_sub::colour': standard_commands::static_colour
-            'standard_commands::static_sub::brightness': standard_commands::static_brightness
+            'standard_commands::multi_sub::static': standard_commands::static_cmd
   status_query:
     seq:
       - id: domain
@@ -173,7 +157,12 @@ types:
         type: u1
         enum: effect_bodies::upload_subtype
         valid:
-          in-enum: true
+          any-of:
+            - effect_bodies::upload_subtype::palette_scene
+            - effect_bodies::upload_subtype::layered_effect
+            - effect_bodies::upload_subtype::paint_diy
+            - effect_bodies::upload_subtype::palette_diy
+            - effect_bodies::upload_subtype::music_body
       - id: body
         size-eos: true
         type:

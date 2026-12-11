@@ -16,6 +16,7 @@ meta:
     - /protocol/blocks/upload16
     - /protocol/blocks/native_layers
     - /protocol/blocks/point_layers
+    - /protocol/blocks/effect_bodies
     - /protocol/blocks/whole_colour
     - /protocol/blocks/selectors
 doc: A test-only receiver for native layers, paint, bulk status and whole-device colour.
@@ -56,26 +57,10 @@ types:
           cases:
             0xac: bulk_status::frame_body
             0xaa: status_reply(segment_count, segment_group_size)
-            0xee: lamp_report
-            _: ack(header)
+            0xee: lamp_reports
+            _: command_ack::ack(header)
       - id: checksum
         type: u1
-  lamp_report:
-    seq:
-      - id: report
-        type: u1
-        enum: lamp_reports::report
-        valid:
-          any-of:
-            - lamp_reports::report::brightness
-            - lamp_reports::report::detail
-      - id: body
-        size-eos: true
-        type:
-          switch-on: report
-          cases:
-            'lamp_reports::report::brightness': lamp_reports::brightness
-            'lamp_reports::report::detail': lamp_reports::detail
   command_write:
     seq:
       - id: opcode
@@ -97,18 +82,22 @@ types:
     seq:
       - id: sub
         type: u1
-        enum: multi_sub
+        enum: standard_commands::multi_sub
         valid:
-          in-enum: true
+          any-of:
+            - standard_commands::multi_sub::scene
+            - standard_commands::multi_sub::diy
+            - standard_commands::multi_sub::whole_static
+            - standard_commands::multi_sub::static
       - id: sub_body
         size: 16
         type:
           switch-on: sub
           cases:
-            'multi_sub::static': standard_commands::static_cmd
-            'multi_sub::whole_static': whole_colour::colour
-            'multi_sub::scene': selectors::scene_activate
-            'multi_sub::diy': selectors::diy_selector
+            'standard_commands::multi_sub::static': standard_commands::static_cmd
+            'standard_commands::multi_sub::whole_static': whole_colour::colour
+            'standard_commands::multi_sub::scene': selectors::scene_activate
+            'standard_commands::multi_sub::diy': selectors::diy_selector
   status_query:
     seq:
       - id: domain
@@ -128,7 +117,7 @@ types:
             'standard_queries::domain::power': standard_queries::zero_body
             'standard_queries::domain::firmware': standard_queries::zero_body
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
-            'standard_queries::domain::segments': standard_queries::segment_query_body(5)
+            'standard_queries::domain::segments': standard_queries::segment_query_body(4)
   status_reply:
     params:
       - id: segment_count
@@ -153,7 +142,7 @@ types:
             'standard_status::domain::power': standard_status::power_body
             'standard_status::domain::firmware': standard_status::version_body
             'standard_status::domain::hardware': standard_status::device_info_body
-            'standard_status::domain::segments': segment_page::segment_page(segment_count, segment_group_size, false)
+            'standard_status::domain::segments': segment_page(segment_count, segment_group_size, false)
   bulk_payload:
     params:
       - id: segment_count
@@ -164,30 +153,14 @@ types:
       - id: records
         type: bulk_status::record(segment_count, group_size)
         repeat: eos
-  ack:
-    params:
-      - id: protocol
-        type: u1
-    seq:
-      - id: opcode
-        type: u1
-      - id: unknown_prefix
-        type: u1
-        if: protocol == 0xa3 and opcode == 0x58
-      - id: status
-        type: u1
-      - id: unknown_tail
-        size-eos: true
-    instances:
-      is_success:
-        value: status == 0
   upload_body:
     seq:
       - id: header
         type: upload::header
       - id: subtype
         type: u1
-        valid: 0x58
+        enum: effect_bodies::upload_subtype
+        valid: effect_bodies::upload_subtype::native_layers
       - id: body
         type: native_layers
       - id: padding
@@ -200,15 +173,11 @@ types:
         type: upload16::header
       - id: subtype
         type: u1
-        valid: 0x58
+        enum: effect_bodies::upload_subtype
+        valid: effect_bodies::upload_subtype::native_layers
       - id: body
         type: point_layers
 enums:
-  multi_sub:
-    0x04: scene
-    0x0a: diy
-    0x0d: whole_static
-    0x15: static
   command_op:
     0x41: power_on_behaviour
     0x01: power

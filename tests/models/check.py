@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from custom_components.ha_govee_led_ble.const import FAMILY_CATEGORIES
-from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content, content_route
 from custom_components.ha_govee_led_ble.effects.content import (
     MUSIC_KIND,
     PAINTED_KIND,
@@ -25,10 +25,10 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     VERSION_READS,
     Capability,
     EffectKind,
-    EffectRoute,
     IdentityValue,
     Model,
     Read,
+    Transfer,
     VideoSetting,
     facet,
     outcomes,
@@ -48,6 +48,7 @@ _STRINGS = Path(__file__).parents[2] / "custom_components/ha_govee_led_ble/strin
 
 def check(model: Model) -> list[str]:
     errors: list[str] = []
+    root = None
     try:
         root = schema_root(model.schema)
         errors += [
@@ -61,7 +62,18 @@ def check(model: Model) -> list[str]:
 
     if not model.protocol_ids:
         errors.append("no supported protocol IDs")
+    if model.experimental and model.confirmation_issue is None:
+        errors.append("an experimental model needs a confirmation issue")
     for outcome in outcomes(model):  # authored native content travels as its family's route says
+        if root is not None:
+            for condition, name in (
+                (Transfer.A4 in outcome.transfers, "A4UploadBody"),
+                (Transfer.A1 in outcome.transfers, "A1UploadBody"),
+                (bool(outcome.status.bulk), "BulkPayload"),
+            ):
+                message = f"schema has no {name} type"
+                if condition and not hasattr(root, name) and message not in errors:
+                    errors.append(message)
         for family_id, family in outcome.native_families.items():
             route = outcome.effects.get(family.body)
             if route is not None and route.transfer is not family.transfer:
@@ -145,7 +157,7 @@ def _welded(given: list[Mapping[str, Any]]) -> bool:
 def _templates(model: Model) -> list[str]:
     errors: list[str] = []
     for template_id, content in _authored(model).items():
-        route = _route(model, content)
+        route = content_route(model, content)
         code = None
         if route is not None and not (content.get("kind") == "layered" and content.get("preset_id") is not None):
             code = route.fixed_code if route.fixed_code is not None else route.default_code
@@ -202,22 +214,6 @@ def _authored(model: Model) -> dict[str, dict[str, Any]]:
         for video_mode in model.video.modes:
             authored[f"video:{video_mode.slug}"] = video_template(model, video_mode.slug)
     return authored
-
-
-def _route(model: Model, content: Mapping[str, Any]) -> EffectRoute | None:
-    kind = content.get("kind")
-    if kind == PAINTED_KIND:
-        return model.effects.get(EffectKind.PAINTED)
-    if kind == PALETTE_KIND:
-        return model.effects.get(EffectKind.PALETTE)
-    if kind == PALETTE_COMBINED_KIND:
-        return model.effects.get(EffectKind.PALETTE_COMBINED)
-    if kind == "layered":
-        return model.effects.get(EffectKind.LAYERED)
-    if kind in {"native_diy", "native_paint"} and isinstance(family_id := content.get("family"), int):
-        family = model.native_families.get(family_id)
-        return model.effects.get(family.body) if family is not None else None
-    return None
 
 
 def _music_parameters(model: Model) -> list[str]:

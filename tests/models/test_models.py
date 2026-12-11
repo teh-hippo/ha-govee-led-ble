@@ -7,33 +7,45 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.util.yaml import load_yaml_dict
+from kaitaistruct import KaitaiStructError
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.authoring import music_template
-from custom_components.ha_govee_led_ble.models.catalogue import scenes
+from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     DISPLAY_SETTING_READS,
+    MUSIC_PALETTE,
     WIFI_VERSION_READS,
     Capability,
     Case,
     Clock,
     ConnectRead,
+    EffectKind,
     Model,
+    Music,
     MusicMode,
+    MusicPreset,
     PolledRead,
     Read,
     Rule,
     Switch,
+    Transfer,
+    VideoSetting,
     When,
     outcomes,
     resolve,
 )
-from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
+from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
-from custom_components.ha_govee_led_ble.protocol.writers import bulk_status, standard_queries
+from custom_components.ha_govee_led_ble.protocol.writers import (
+    bulk_status,
+    effect_bodies,
+    standard_commands,
+    standard_queries,
+)
 from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.intents import (
     DISPLAY_SETTING,
@@ -62,7 +74,10 @@ def test_segment_action_pickers_offer_every_models_segments() -> None:
         for name, field in action.get("fields", {}).items()
         if name == "segments"
     ]
-    most = max(model.commands.segments for model in MODELS)
+    most = max(
+        max((m.installed.most_segments if m.installed else m.commands.segments) for m in outcomes(model))
+        for model in MODELS
+    )
     assert pickers and all(options == [str(n) for n in range(1, most + 1)] for options in pickers)
 
 
@@ -139,11 +154,150 @@ def test_whole_colour_mode_replies_are_readable(model: Model) -> None:
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
-def test_schema_refuses_unlisted_queries(model: Model) -> None:
-    readable = frozenset().union(*(resolved.reads for resolved in outcomes(model)))
+def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Model) -> None:
+    resolved_all = outcomes(model)
+    readable = frozenset().union(*(resolved.reads for resolved in resolved_all))
     for read in set(Read) - readable:
         with pytest.raises(RefusedFrameError):
             guard(model.schema, [_query(read)])
+
+    # Segment queries past the model's page count must be refused.
+    for query_name in {m.status.segment_query for m in resolved_all if Read.SEGMENTS in m.reads}:
+        matching = [m for m in resolved_all if Read.SEGMENTS in m.reads and m.status.segment_query == query_name]
+        max_pages = max(
+            ((m.installed.most_segments if m.installed else m.commands.segments) + m.status.page_size - 1)
+            // m.status.page_size
+            for m in matching
+        )
+        with pytest.raises(RefusedFrameError):
+            guard(model.schema, [standard_queries.query(query_name, group=max_pages + 1)])
+
+    # Non-Read query domains (`protocol_id`, `gradual_early`, `colour_segments`) must also be refused when unused.
+    used_query_domains = set(_used_query_domains(resolved_all))
+    for domain in standard_queries.Query.Domain:
+        if domain.name not in used_query_domains:
+            raw = bytes([0xAA, int(domain), 1 if "segments" in domain.name else 0]) + bytes(16)
+            with pytest.raises(RefusedFrameError):
+                guard(model.schema, [raw + bytes((xor_checksum(raw),))])
+
+    # Unlisted 0x33 command opcodes must be refused.
+    used_ops = _used_command_ops(resolved_all)
+    for opcode in (*(int(op) for op in standard_commands.Cmd.CommandOp), 0x41):
+        if opcode not in used_ops:
+            raw = bytes([0x33, opcode]) + bytes(17)
+            with pytest.raises(RefusedFrameError):
+                guard(model.schema, [raw + bytes((xor_checksum(raw),))])
+
+    # Unlisted A3 upload subtypes must be refused by UploadBody.
+    used_subtypes = _used_upload_subtypes(resolved_all)
+    root = schema_root(model.schema)
+    for subtype in effect_bodies.EffectBodies.UploadSubtype:
+        if int(subtype) not in used_subtypes:
+            with pytest.raises((KaitaiStructError, EOFError, ValueError)):
+                parse(root.UploadBody, bytes([0x01, 0x01, int(subtype)]) + bytes(15))
+
+    # Non-DreamView models must refuse DreamView 0xee reports, and unused standalone 0xaa reply domains return None.
+    if not any(m.dreamview for m in resolved_all):
+        for report in (0x40, 0x60):
+            raw = bytes([0xEE, report, 1, 1]) + bytes(15)
+            assert status.decode(model, raw + bytes((xor_checksum(raw),))) is None
+    used_reply_domains = _used_reply_domains(resolved_all)
+    for code in (0x01, 0x04, 0x05, 0x06, 0x07, 0x14, 0x20, 0x21, 0x30, 0x31, 0x32, 0x40, 0xA2, 0xA3, 0xA5):
+        if code not in used_reply_domains:
+            payload = bytes([0x03, 0x31, 0x00]) + bytes(14) if code == 0x07 else bytes([1]) + bytes(16)
+            raw = bytes([0xAA, code]) + payload
+            assert status.decode(model, raw + bytes((xor_checksum(raw),))) is None
+
+
+def _used_query_domains(resolved_all: tuple[Model, ...]) -> set[str]:
+    domains: set[str] = set()
+    for m in resolved_all:
+        for read in m.reads - m.status.bulk - {Read.BULK_STATUS, Read.PARTS, Read.POWER_ON_BEHAVIOUR}:
+            if read in DISPLAY_SETTING_READS:
+                domains.add(DISPLAY_SETTING)
+            elif read is Read.DREAMVIEW_SAME_BRIGHTNESS:
+                domains.add(DREAMVIEW_MODULE)
+            elif read is Read.SEGMENTS:
+                domains.add(m.status.segment_query)
+            elif read is Read.GRADUAL:
+                domains.add(m.status.gradual_query)
+            else:
+                domains.add(read.value)
+    return domains
+
+
+def _used_reply_domains(resolved_all: tuple[Model, ...]) -> set[int]:
+    codes = {int(d): d.name for d in standard_queries.Query.Domain}
+    names = _used_query_domains(resolved_all)
+    return {code for code, name in codes.items() if name in names}
+
+
+def _used_command_ops(resolved_all: tuple[Model, ...]) -> set[int]:
+    ops: set[int] = set()
+    for m in resolved_all:
+        if Capability.POWER in m.capabilities:
+            ops.add(0x01)
+        if Capability.BRIGHTNESS in m.capabilities:
+            ops.add(0x04)
+        if (
+            m.capabilities
+            & {
+                Capability.RGB,
+                Capability.COLOUR_TEMP,
+                Capability.SEGMENT_RGB,
+                Capability.SEGMENT_BRIGHTNESS,
+                Capability.SEGMENT_COLOUR_TEMP,
+                Capability.SCENE,
+                Capability.MUSIC,
+                Capability.VIDEO,
+            }
+            or m.effects
+        ):
+            ops.add(0x05)
+        if m.parts:
+            ops.add(0x30)
+        if m.camera_controls:
+            ops.update({0x30, 0x31, 0xA3})
+        if m.power_on_behaviour:
+            ops.add(0x41)
+        if Switch.GRADUAL in m.switches:
+            ops.add(0x14 if m.status.gradual_query == "gradual_early" else 0xA3)
+        if VideoSetting.WHITE_BALANCE in m.video_settings or VideoSetting.BLANK_SCREEN in m.video_settings:
+            ops.add(0xA9)
+        if VideoSetting.RELATIVE_BRIGHTNESS in m.video_settings:
+            ops.add(0xAE)
+        if m.dreamview:
+            ops.update({0x43, 0x50, 0x51, 0x52, 0x53, 0x54})
+        if m.dreamview_same_brightness:
+            ops.add(0x60)
+    return ops
+
+
+def _used_upload_subtypes(resolved_all: tuple[Model, ...]) -> set[int]:
+    subtypes: set[int] = set()
+    for m in resolved_all:
+        if m.scenes is not None and Capability.SCENE in m.capabilities and m.scenes.uploads:
+            for scene in scenes(m.scenes.catalogue).values():
+                if m.scenes.accepts(scene):
+                    if scene.scene_type is SceneType.PALETTE:
+                        subtypes.add(0x01)
+                    elif scene.scene_type is SceneType.LAYERED:
+                        subtypes.add(0x02)
+        if EffectKind.LAYERED in m.effects:
+            subtypes.add(0x02)
+        if EffectKind.PAINTED in m.effects:
+            subtypes.add(0x03)
+        if any(
+            kind in m.effects and m.effects[kind].transfer is Transfer.A3
+            for kind in (EffectKind.PALETTE, EffectKind.PALETTE_COMBINED)
+        ):
+            subtypes.add(0x04)
+        if m.music is not None and Capability.MUSIC in m.capabilities and any(mode.preset for mode in m.music.modes):
+            subtypes.add(0x41)
+        for family in m.native_families.values():
+            if family.transfer is Transfer.A3:
+                subtypes.add(family.subtype)
+    return subtypes
 
 
 def _query(read: Read) -> bytes:
@@ -159,17 +313,23 @@ def _query(read: Read) -> bytes:
 
 
 H617A = registry.MODELS["H617A"]
-H617E = registry.MODELS["H617E"]
 
 
 def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
-    assert H617E.music is not None
-    mode = next(mode for mode in H617E.music.modes if mode.slug == "piano_keys")
-    assert mode.preset is not None
+    custom = MusicMode(
+        "piano_keys",
+        0x34,
+        MusicPreset(MUSIC_PALETTE, {"gradient": 0, "key_count": 9, "speed": 35, "off_minimum": 1, "off_maximum": 10}),
+    )
+    model = replace(H617A, lights=30, music=Music(modes=(custom,)))
 
-    sent = frames(H617E, MusicIntent(mode.slug, palette=tuple(reversed(mode.preset.palette))))
+    sent = frames(model, MusicIntent(custom.slug, palette=tuple(reversed(MUSIC_PALETTE))))
 
     assert b"\x00\x09\x23\x01\x0a" in b"".join(sent)
+
+
+def test_experimental_model_requires_a_confirmation_issue() -> None:
+    assert "confirmation issue" in " ".join(check(replace(H617A, experimental=True, confirmation_issue=None)))
 
 
 def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identity() -> None:

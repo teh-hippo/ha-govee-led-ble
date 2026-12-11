@@ -55,7 +55,7 @@ types:
           switch-on: header
           cases:
             0xaa: status_reply(segment_count, segment_group_size)
-            0xee: lamp_reports
+            0xee: lamp_reports::with_dreamview
             _: command_ack::ack(header)
       - id: checksum
         type: u1
@@ -124,25 +124,9 @@ types:
             'standard_commands::multi_sub::scene': selectors::scene_activate
             'standard_commands::multi_sub::diy': selectors::diy_selector
             'standard_commands::multi_sub::music': selectors::music_selector
-            'standard_commands::multi_sub::static': static
+            'standard_commands::multi_sub::static': standard_commands::static_cmd
             'standard_commands::multi_sub::early_static_colour': early_commands::static_colour
             'standard_commands::multi_sub::early_music': early_commands::music_selector
-  static:
-    seq:
-      - id: static_sub
-        type: u1
-        enum: standard_commands::static_sub
-        valid:
-          any-of:
-            - standard_commands::static_sub::colour
-            - standard_commands::static_sub::brightness
-      - id: static_body
-        size: 15
-        type:
-          switch-on: static_sub
-          cases:
-            'standard_commands::static_sub::colour': standard_commands::static_colour
-            'standard_commands::static_sub::brightness': standard_commands::static_brightness
   status_query:
     seq:
       - id: domain
@@ -182,7 +166,7 @@ types:
             'standard_queries::domain::colour_mode': standard_queries::colour_mode_query_body
             'standard_queries::domain::firmware': standard_queries::zero_body
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
-            'standard_queries::domain::segments': standard_queries::segment_query_body(5)
+            'standard_queries::domain::segments': standard_queries::segment_query_body(4)
             'standard_queries::domain::colour_segments': standard_queries::segment_query_body(4)
             'standard_queries::domain::strip_direction': standard_queries::zero_body
             'standard_queries::domain::camera_position': standard_queries::zero_body

@@ -16,7 +16,6 @@ enums:
     0x05: colour_mode
     0x06: firmware
     0x07: hardware
-    0x0f: light_count
     0x14: gradual_early  # flag_body, as gradual
     0x20: wifi_hardware  # version_body
     0x21: wifi_firmware  # version_body
@@ -143,26 +142,8 @@ types:
         type: s2be
       - id: unknown_tail
         size-eos: true
-  light_count_body:
-    doc: |
-      AA0F light-count reply body: the first payload byte is interpreted as a
-      positive signed byte (1..127), stored separately from physical IC metadata,
-      and queried with a zero-filled body. Unconsumed bytes remain unknown.
-      Diagnostic only. The signed-positive boundary and ignored tail are
-      reconstructed. The count never establishes physical IC count or changes
-      logical segment geometry.
-    seq:
-      - id: light_count
-        type: u1
-      - id: unknown
-        size-eos: true
-    instances:
-      is_valid:
-        value: light_count > 0 and light_count <= 127
   flag_body:
-    doc: >
-      Readback of the gradual-change register. The value is persistent device state;
-      paired physical comparisons found no visible behaviour for true.
+    doc: Boolean register reply body; byte 0 carries 0 or 1 and the remaining bytes are zero.
     seq:
       - id: value
         type: u1

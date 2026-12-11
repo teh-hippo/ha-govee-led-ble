@@ -5,12 +5,16 @@ meta:
   bit-endian: be
 doc: |
   A 20-byte frame the lamp sends on its own after a change: header 0xee, the report,
-  its body, then the XOR of bytes 0 through 18. The layouts come from the reference
-  alone. Reports and details without a type here stay opaque.
+  its body, then the XOR of bytes 0 through 18. The root admits the standard lamp
+  reports (brightness and light status); `with_dreamview` adds DreamView group reports.
 seq:
   - id: report
     type: u1
     enum: report
+    valid:
+      any-of:
+        - report::brightness
+        - report::detail
   - id: body
     size-eos: true
     type:
@@ -18,8 +22,6 @@ seq:
       cases:
         'report::brightness': brightness
         'report::detail': detail
-        'report::members': members
-        'report::dreamview': dreamview_report
 enums:
   report:
     0x20: brightness
@@ -31,6 +33,26 @@ enums:
   dreamview_kind:
     0x01: switch
 types:
+  with_dreamview:
+    seq:
+      - id: report
+        type: u1
+        enum: report
+        valid:
+          any-of:
+            - report::brightness
+            - report::detail
+            - report::members
+            - report::dreamview
+      - id: body
+        size-eos: true
+        type:
+          switch-on: report
+          cases:
+            'report::brightness': brightness
+            'report::detail': detail
+            'report::members': members
+            'report::dreamview': dreamview_report
   brightness:
     seq:
       - id: value

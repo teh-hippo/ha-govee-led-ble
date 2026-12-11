@@ -22,17 +22,9 @@ doc: |
   Everything H6199 sends and receives. Every frame is 20 bytes and ends with the
   XOR of bytes 0 through 18. `write` is every frame we may send; outgoing frames
   that do not parse with it are refused. `notify` is every frame the device sends.
-  Protocol 1/1 lamps speak the early command language: a brightness register,
-  their own static colour and music selectors, DIY uploads in A1 frames and colour
-  only segment pages (0xa2). The others speak the standard language and read
-  brightness and colour four per page (0xa5). Brightness is one frame in both,
-  so its byte is a percentage or a register and the schema cannot bound it; the
-  writers do. The lamp has a camera: the video selector sets how it follows the screen,
-  and the video setting commands its white balance, edge brightness and blank screen.
-  DreamView is switched and its settings and members' state are read on every lamp
-  whose command language is known.
-  Camera controls (strip direction, camera position, gradient) and the camera's
-  status are read and written on every lamp whose command language is known.
+  Standard and early selector frames share `0x33`; DIY payloads travel in `0xa3`
+  or `0xa1` frames; segment replies use four-record `0xa5` or colour-only `0xa2`
+  pages; video, camera and DreamView registers travel on their dedicated opcodes.
 types:
   write:
     seq:
@@ -69,7 +61,7 @@ types:
           switch-on: header
           cases:
             0xaa: status_reply(segment_count, segment_group_size)
-            0xee: lamp_reports
+            0xee: lamp_reports::with_dreamview
             _: command_ack::ack(header)
       - id: checksum
         type: u1
@@ -138,25 +130,9 @@ types:
             'standard_commands::multi_sub::scene': selectors::scene_activate
             'standard_commands::multi_sub::diy': selectors::diy_selector
             'standard_commands::multi_sub::music': selectors::music_selector
-            'standard_commands::multi_sub::static': static
+            'standard_commands::multi_sub::static': standard_commands::static_cmd
             'standard_commands::multi_sub::early_static_colour': early_commands::static_colour
             'standard_commands::multi_sub::early_music': early_commands::music_selector
-  static:
-    seq:
-      - id: static_sub
-        type: u1
-        enum: standard_commands::static_sub
-        valid:
-          any-of:
-            - standard_commands::static_sub::colour
-            - standard_commands::static_sub::brightness
-      - id: static_body
-        size: 15
-        type:
-          switch-on: static_sub
-          cases:
-            'standard_commands::static_sub::colour': standard_commands::static_colour
-            'standard_commands::static_sub::brightness': standard_commands::static_brightness
   status_query:
     seq:
       - id: domain
@@ -196,7 +172,7 @@ types:
             'standard_queries::domain::colour_mode': standard_queries::colour_mode_query_body
             'standard_queries::domain::firmware': standard_queries::zero_body
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
-            'standard_queries::domain::segments': standard_queries::segment_query_body(5)
+            'standard_queries::domain::segments': standard_queries::segment_query_body(4)
             'standard_queries::domain::colour_segments': standard_queries::segment_query_body(4)
             'standard_queries::domain::strip_direction': standard_queries::zero_body
             'standard_queries::domain::camera_position': standard_queries::zero_body

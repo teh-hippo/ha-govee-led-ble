@@ -71,13 +71,7 @@ types:
         valid:
           max: 100
   flag_cmd:
-    doc: >
-      Boolean gradual-change register. False is written as the prologue to
-      per-segment paint batches; the switch is labelled gradual colour change. True is
-      accepted, read back and retained across power. Paired native-scene, segment-paint
-      and static-colour comparisons on a model marked as not supporting gradual change
-      produced no visible difference. The raw state is retained as a device register
-      rather than exposed as a capability.
+    doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
     seq:
       - id: value
         type: u1
@@ -106,6 +100,10 @@ types:
       - id: static_sub
         type: u1
         enum: static_sub
+        valid:
+          any-of:
+            - static_sub::colour
+            - static_sub::brightness
       - id: static_body
         size: 15
         type:

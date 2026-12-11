@@ -35,10 +35,6 @@ Migration from master is deferred and no model carries any of it: see [migration
   checks firmware at least 1.06.00 and hardware at least 1.00.02 across chip families; a real H618A on protocol 3/1
   with hardware 3.08.01 and firmware 1.00.11 accepted and reported format-1 scenes (codes 2184 and 10005), so protocol
   3/1 on hardware 3.00.00 or later gets format 1 regardless of firmware number.
-- **H617E music presets follow the reference's own defaults at 30 lights, not master ** piano keys
-  9 keys, keys off 1 to 10; hopping on no background colour at brightness 25; fountain from both ends, pieces 2 long,
-  3 of them; separation at point 3, gradient off, speed 99, on the standard palette. Day and night already matched.
-  The H617A still sends master's presets, which differ from the reference the same way.
 - **No lamp yet tests a protocol ID query**: identity takes the protocol ID from advertisements only, and a query reply that disagrees with the advertisement is not yet refused.
 - **The early command language (H6199 on protocol 1/1) has no device evidence.** Its brightness register, colour and
   music selectors, A1 uploads and their acknowledgement, and its colour-only pages match the baseline byte for

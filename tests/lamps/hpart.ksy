@@ -144,7 +144,7 @@ types:
             'standard_status::domain::gradual': standard_status::flag_body
             'standard_status::domain::gradual_early': standard_status::flag_body
             'standard_status::domain::physical_ic_count': standard_status::physical_ic_count_body
-            'standard_status::domain::segments': segment_page::segment_page(segment_count, segment_group_size, true)
+            'standard_status::domain::segments': segment_page(segment_count, segment_group_size, true)
 enums:
   command_op:
     0x01: power

@@ -316,6 +316,7 @@ enums:
     0x03: paint_diy
     0x04: palette_diy
     0x41: music_body
+    0x58: native_layers
   paint_effect:
     0x02: cycle
     0x09: clockwise

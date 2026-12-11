@@ -150,13 +150,51 @@ SECTIONS_WITH_LEVELS = (
     "reads brightness and colour three per page on every identity, and the rebuild follows it (decided 2026-12-07)"
 )
 UNLISTED_PROTOCOL = "master narrows an unlisted protocol ID; the rebuild treats it as the newest listed ID"
-# Records whose bytes follow the reference rather than master: H617E (30 lights) and H617F (45 lights) music presets
-# take the live reference screen's own defaults, not master's (decided 2026-12-07).
+# Records whose bytes follow the live unified RGBIC reference screen rather than master's unrouted defaults.
 _SELECT_MUSIC = "3301010000000000000000000000000000000033"
 LIVE_SCREEN_COLOUR_MODE_SELECTOR = (
     "master queried colour mode with selector 0 from an unrouted screen; the live reference screen sends selector 1"
 )
+_SHINY_REFERENCE = [
+    _SELECT_MUSIC,
+    "a3000102413107ff0000ff7f00ffff0000ff0057",
+    "a3ff0000ff00ffff8b00ff05640a0000000000bc",
+    "3305133163000000000000000000000000000077",
+]
+_DAY_AND_NIGHT_7_20 = [
+    _SELECT_MUSIC,
+    "a3000102413707ff0000ff7f00ffff0000ff0051",
+    "a3ff0000ff00ffff8b00ff0714000000000000c4",
+    "3305133763000000000000000000000000000071",
+]
 REFERENCE_FRAMES = {
+    ("H617A", "music.separation"): [
+        _SELECT_MUSIC,
+        "a3000102413207ff0000ff7f00ffff0000ff0054",
+        "a3ff0000ff00ffff8b00ff0300610000000000b5",
+        "3305133263000000000000000000000000000074",
+    ],
+    ("H617A", "music.hopping"): [
+        _SELECT_MUSIC,
+        "a3000103413307ff0000ff7f00ffff0000ff0054",
+        "a3010000ff00ffff8b00ff010101196201030253",
+        "a3ff06000000000000000000000000000000005a",
+        "3305133363000000000000000000000000000075",
+    ],
+    ("H617A", "music.piano_keys"): [
+        _SELECT_MUSIC,
+        "a3000102413407ff0000ff7f00ffff0000ff0052",
+        "a3ff0000ff00ffff8b00ff000b0a0405000000d7",
+        "3305133463000000000000000000000000000072",
+    ],
+    ("H617A", "music.fountain"): [
+        _SELECT_MUSIC,
+        "a3000102413507ff0000ff7f00ffff0000ff0053",
+        "a3ff0000ff00ffff8b00ff010103500000000084",
+        "3305133563000000000000000000000000000073",
+    ],
+    ("H617A", "music.day_and_night"): _DAY_AND_NIGHT_7_20,
+    ("H617A", "music.shiny"): _SHINY_REFERENCE,
     ("H617E", "music.hopping"): [
         _SELECT_MUSIC,
         "a3000103413307ff0000ff7f00ffff0000ff0054",
@@ -167,7 +205,7 @@ REFERENCE_FRAMES = {
     ("H617E", "music.piano_keys"): [
         _SELECT_MUSIC,
         "a3000102413407ff0000ff7f00ffff0000ff0052",
-        "a3ff0000ff00ffff8b00ff000923010a000000f6",
+        "a3ff0000ff00ffff8b00ff000f0a0107000000d4",
         "3305133463000000000000000000000000000072",
     ],
     ("H617E", "music.separation"): [
@@ -182,6 +220,8 @@ REFERENCE_FRAMES = {
         "a3ff0000ff00ffff8b00ff010203550000000082",
         "3305133563000000000000000000000000000073",
     ],
+    ("H617E", "music.day_and_night"): _DAY_AND_NIGHT_7_20,
+    ("H617E", "music.shiny"): _SHINY_REFERENCE,
     ("H617F", "music.hopping"): [
         _SELECT_MUSIC,
         "a3000103413307ff0000ff7f00ffff0000ff0054",
@@ -201,11 +241,13 @@ REFERENCE_FRAMES = {
         "a3ff0000ff00ffff8b00ff010205550000000084",
         "3305133563000000000000000000000000000073",
     ],
-    ("H617F", "music.shiny"): [
+    ("H617F", "music.shiny"): _SHINY_REFERENCE,
+    ("H618A", "music.day_and_night"): _DAY_AND_NIGHT_7_20,
+    ("H619A", "music.day_and_night"): [
         _SELECT_MUSIC,
-        "a3000102413107ff0000ff7f00ffff0000ff0057",
-        "a3ff0000ff00ffff8b00ff05640a0000000000bc",
-        "3305133163000000000000000000000000000077",
+        "a3000102413707ff0000ff7f00ffff0000ff0051",
+        "a3ff0000ff00ffff8b00ff0a14000000000000c9",
+        "3305133763000000000000000000000000000071",
     ],
 }
 PRODUCT_TYPE_SETTINGS = (
@@ -240,7 +282,9 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H618A", "pact3-hw3", "query.segments.5", "extra", SEGMENT_PAGE_LIMIT),
     ("H618A", "pact3-hw3", "scene.flying", "extra", CHIP_3_SCENE_FORMAT_1),
     ("H617A", "fw1.6-hw1.0.2", "scene.flying", "refused", SCENE_FORMAT_AT_HARDWARE_1_00_03),
+    ("H617A", "", "query.colour_mode", "differs", LIVE_SCREEN_COLOUR_MODE_SELECTOR),
     ("H617E", "fw1.06.00-hw1.00.02", "scene.green reign", "refused", SCENE_FORMAT_AT_HARDWARE_1_00_03),
+    ("H617E", "", "query.colour_mode", "differs", LIVE_SCREEN_COLOUR_MODE_SELECTOR),
     ("H617F", "", "query.colour_mode", "differs", LIVE_SCREEN_COLOUR_MODE_SELECTOR),
     ("H619A", "fw1.05.99-hw1.00.02", "scene.awaken c", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
     ("H619A", "fw1.05.99-hw1.00.02", "scene.green reign", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),

@@ -140,7 +140,7 @@ types:
             'standard_status::domain::firmware': standard_status::version_body
             'standard_status::domain::hardware': standard_status::hardware_version_body
             'standard_status::domain::gradual': standard_status::flag_body
-            'standard_status::domain::segments': segment_page::segment_page(segment_count, segment_group_size, true)
+            'standard_status::domain::segments': segment_page(segment_count, segment_group_size, true)
   bulk_payload:
     params:
       - id: segment_count

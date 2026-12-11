@@ -9,8 +9,6 @@ doc: |
   20-byte status query. The final byte is the XOR of bytes 0 through 18.
   This root is the shape the shared writer builds. Importing it grants nothing:
   each SKU schema declares which domains it may query.
-  AA0F reuses zero_body based on light-count query behaviour; not device-verified.
-  Direct queries answered both AA0500 and AA0501.
 seq:
   - id: header
     contents: [0xaa]
@@ -30,7 +28,6 @@ seq:
         'domain::wifi_hardware': zero_body
         'domain::wifi_firmware': zero_body
         'domain::protocol_id': zero_body
-        'domain::light_count': zero_body
         'domain::physical_ic_count': zero_body
         'domain::strip_direction': zero_body
         'domain::camera_position': zero_body
@@ -57,7 +54,6 @@ enums:
     0x05: colour_mode
     0x06: firmware
     0x07: hardware
-    0x0f: light_count
     0x14: gradual_early
     0x20: wifi_hardware
     0x21: wifi_firmware

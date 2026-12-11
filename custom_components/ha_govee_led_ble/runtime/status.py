@@ -99,12 +99,12 @@ def decode(model: Model, frame: bytes, bulk: BulkAssembly | None = None) -> Ack 
             return Reply((domain, int(data.selector)))
         case "physical_ic_count":
             return Reply((domain, 0), identity={domain: str(data.count)})
-        case "segments":
+        case "segments" if Read.SEGMENTS in model.reads:
             fields: dict[FieldKey, object] = {}
             for n, record in enumerate(data.segments, _first(model, data.group)):
                 fields["level", n], fields["colour", n] = record.brightness, _rgb(record.colour)
             return Reply((domain, data.group), fields)
-        case "colour_segments":
+        case "colour_segments" if Read.SEGMENTS in model.reads:
             colours = enumerate(data.colours, _first(model, data.group))
             return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
         case "strip_direction" | "camera_position" | "gradual" if hasattr(data, "value"):  # a camera lamp's register
@@ -148,9 +148,9 @@ def _report(model: Model, body: Any) -> dict[FieldKey, object]:
             (("part", p.enable), bool(status.parts[p.enable].enabled)) for p in model.parts if p.enable < reported
         )
         return fields
-    if report == "members":
+    if report == "members" and model.dreamview:
         return {"dreamview_members": tuple(body.body.connected)}
-    if report == "dreamview" and getattr(body.body.kind, "name", None) == "switch":
+    if report == "dreamview" and model.dreamview and getattr(body.body.kind, "name", None) == "switch":
         return {"dreamview": bool(body.body.is_on)}
     return {}
 
