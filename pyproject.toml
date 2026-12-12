@@ -17,7 +17,7 @@ dev = [
     "mypy>=1.15",
     # Home Assistant pins Pillow below its security fixes. Do not override that pin: tests
     # must match what HA ships. Pillow is test-only here and never bundled with the integration.
-    "pytest-homeassistant[bluetooth]==2026.11.3",
+    "pytest-homeassistant[bluetooth]==2026.12.1",
     "pytest-cov>=7.1",
     "pytest-xdist>=3.8",
     "ruff>=0.9",
