@@ -870,6 +870,7 @@ async def test_power_rollback(light, mock_coordinator, caplog):
     assert turn_off.value.translation_key == "device_command_failed"
     assert turn_off.value.__cause__ is cause
     assert f"operation=GoveeBLELight model={mock_coordinator.model} failure=BleakError" in caplog.text
+    assert f"Light command failed model={mock_coordinator.model} failure=BleakError at light.py:" in caplog.text
     assert "private arbitrary error text" not in caplog.text and mock_coordinator.address not in caplog.text
     assert mock_coordinator.is_on is True
 

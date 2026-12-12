@@ -256,11 +256,13 @@ async def test_ic_discovery_is_device_scoped_and_only_initializes_new_defaults(d
     notify(device, "aa40000e")
     assert device.music_piano_key_count == 12
     notify(device, "aa400000")
-    assert device.profile.physical_ic_count == 14
+    assert device.profile.physical_ic_count == 14 and device._physical_ic_count_confirmed
     device._clear_client_state(device._client)
-    assert device.profile.physical_ic_count is None
-    assert device.physical_ic_count_source == "unknown"
+    # The last observation survives the disconnect so the profile stays stable, but must be re-confirmed.
+    assert device.profile.physical_ic_count == 14
+    assert not device._physical_ic_count_confirmed
     notify(device, "aa40003c")
+    assert device.profile.physical_ic_count == 60
     assert device.music_piano_key_count == 12 and device._field_revisions.keys() <= {"physical_ic_count"}
     assert device.physical_ic_count_source == "observed"
 
@@ -341,12 +343,15 @@ async def test_border_reconnect_guard_prevents_optimistic_state(device):
 async def test_ic_reset_precedes_reconnect_await(hass, monkeypatch):
     device = GoveeBLECoordinator(hass, "11:22:33:44:55:66", "H6099", configuration_url="test")
     device.profile = replace(device.profile, physical_ic_count=60)
+    device._physical_ic_count_confirmed = True
     device.subordinate_21_version = "1.00.11"
     device.installation_direction, device.camera_health = 4, "healthy"
     device._client = client = MagicMock(is_connected=False, disconnect=AsyncMock())
 
     async def connect(*args, **kwargs):
-        assert device.profile.physical_ic_count is None
+        # Retained across reconnect so profile-equality write guards stay stable; confirmation is revoked.
+        assert device.profile.physical_ic_count == 60
+        assert not device._physical_ic_count_confirmed
         assert device.installation_direction is None and device.camera_health == "unknown"
         assert device.subordinate_21_version == "1.00.11"
         assert not device.identity_fields_confirmed(frozenset({"subordinate_21_version"}))

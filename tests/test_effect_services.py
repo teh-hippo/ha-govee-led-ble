@@ -12,7 +12,7 @@ import pytest
 import voluptuous as vol
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, SupportsResponse
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.ha_govee_led_ble.const import DOMAIN, get_profile
 from custom_components.ha_govee_led_ble.control_arbiter import ControlIntent
@@ -137,6 +137,40 @@ async def test_entity_action_applies_saved_effect_and_returns_deployment(
         prepare.assert_awaited_once()
     else:
         prepare.assert_not_awaited()
+
+
+async def test_entity_action_logs_failure_origin_without_private_text(mock_coordinator, caplog) -> None:
+    mock_coordinator.effect_categories = frozenset({"effects"})
+    mock_coordinator.profile = replace(mock_coordinator.profile, supports_custom_effects=False)
+    item = LibraryItem.new("Paint", StaticRgbComposition(((255, 0, 0),) * mock_coordinator.profile.segment_count))
+
+    @asynccontextmanager
+    async def saved_effect_for_apply(*_args, **_kwargs):
+        yield item
+
+    application = SimpleNamespace(
+        library_snapshot=MagicMock(return_value=LibrarySnapshot((item,))),
+        get_saved_effect=MagicMock(return_value=item),
+        saved_effect_for_apply=saved_effect_for_apply,
+    )
+    backend = cast(
+        EffectBackend,
+        SimpleNamespace(
+            application=application,
+            engine=SimpleNamespace(async_apply_saved=AsyncMock(side_effect=ValueError("private arbitrary error text"))),
+            preview=SimpleNamespace(async_supersede_device=AsyncMock()),
+            device_cache=SimpleNamespace(get=MagicMock(return_value=None)),
+        ),
+    )
+    entity = GoveeBLELight(mock_coordinator, config_entry_id="entry-a", effect_backend=backend)
+    caplog.clear()
+
+    with pytest.raises(HomeAssistantError) as error:
+        await entity.async_apply_custom_effect(effect=item.name)
+
+    assert error.value.translation_key == "effect_apply_failed"
+    assert f"Saved effect apply failed model={mock_coordinator.model} failure=ValueError at light.py:" in caplog.text
+    assert "private arbitrary error text" not in caplog.text and mock_coordinator.address not in caplog.text
 
 
 @pytest.mark.parametrize(
