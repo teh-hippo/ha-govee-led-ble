@@ -476,6 +476,7 @@ def test_support_quality_has_only_supported_and_experimental_states():
         model for model, profile in MODEL_PROFILES.items() if profile.support_quality is SupportQuality.EXPERIMENTAL
     } == {
         "H1A43",
+        "H6006",
         "H6053",
         "H6020",
         "H6022",

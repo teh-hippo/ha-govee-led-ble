@@ -537,12 +537,41 @@ def test_h600a_reconstructed_upload_results(raw, subtype, success):
     assert generated_protocol_adapter.upload_ack_success(root, subtype, protocol=0xA3) is success
 
 
-def test_h600a_reconstructed_static_reply_preserves_unknowns():
+@pytest.mark.parametrize(
+    ("on", "command", "reply"),
+    [
+        (True, "3301010000000000000000000000000000000033", "aa010100000000000000000000000000000000aa"),
+        (False, "3301000000000000000000000000000000000032", "aa010000000000000000000000000000000000ab"),
+    ],
+)
+def test_h6006_power(on: bool, command: str, reply: str) -> None:
+    profile = get_profile("H6006")
+    assert generated_protocol_adapter.build_power(on, "H6006") == bytes.fromhex(command)
+    frame = bytes.fromhex(reply)
+    parsed = generated_protocol_adapter.parse_status(frame, profile=profile)
+    assert parsed is not None and parsed.domain.name == "power" and parsed.body.is_on == int(on)
+    assert generated_protocol_adapter.parse_status(frame[:-1], profile=profile) is None
+    assert generated_protocol_adapter.parse_status(frame[:-1] + b"\x00", profile=profile) is None
+
+
+@pytest.mark.parametrize("kelvin", [2700, 4000, 6500])
+def test_h6006_basic_commands(kelvin: int) -> None:
+    profile = get_profile("H6006")
+    for packet in (
+        build_color_temp(kelvin, "H6006"),
+        build_color_rgb(17, 34, 51, "H6006"),
+        generated_protocol_adapter.build_brightness(50, "H6006"),
+    ):
+        generated_protocol_adapter.require_profile_packet(packet, profile)
+
+
+@pytest.mark.parametrize("model", ["H600A", "H6006"])
+def test_whole_bulb_reconstructed_static_reply_preserves_unknowns(model):
     packet = bytes.fromhex("aa050d11223300000000000000000000000000a2")
     root = _generated("h600a_status_reply", "H600aStatusReply").from_bytes(packet)
     root._read()
     assert root.body.mode.name == "static_colour" and root.body.detail.kelvin == 0
-    parsed = parse_color_mode(root, "H600A")
+    parsed = parse_color_mode(root, model)
     assert parsed.rgb_color == (17, 34, 51) and parsed.color_temp_kelvin is None
 
 

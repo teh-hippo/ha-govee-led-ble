@@ -818,6 +818,15 @@ RELEASE_CAPABILITY_CONTRACT: Final = (
             (_W.MULTI, "Mixed DIY", MULTI_EFFECT_CONTENT_KIND, _R.HOME_ASSISTANT_CONTROL, _S.GENERIC_DIY_ENGINE),
         )
     ),
+    _capability(
+        "H6006",
+        _W.NATIVE_SCENES,
+        "Scenes",
+        "scene_builtin",
+        _R.STUDIO_SCENE_APPLY,
+        _S.NATIVE_EFFECT_SELECTION,
+        _V.SELECTION_ONLY,
+    ),
     *(
         _capability("H601C", workflow, label, kind, route, strategy, _V.UNVERIFIED)
         for workflow, label, kind, route, strategy in (
