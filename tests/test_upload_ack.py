@@ -165,6 +165,46 @@ def receive(client, data):
     client.start_notify.call_args.args[1](None, bytearray(data))
 
 
+@pytest.mark.parametrize("connected", ["H6006"], indirect=True)
+@pytest.mark.parametrize("accepted", [True, False])
+async def test_h6006_forest_paces_fragments_and_requires_upload_ack(selection_ready, monkeypatch, accepted):
+    c, client = selection_ready
+    c.is_on = True
+    scene = next(entry for entry in SCENE_ENTRIES[c.model] if entry.name == "Forest")
+    # Captured Govee Home writes. Unpaced bursts did not receive the upload ACK.
+    first = bytes.fromhex("a3000103018306ffe3320500ffe4ba0800ffd58d")
+    middle = bytes.fromhex("a301290600ffe7e70a00fff3ff0500ffedff086b")
+    last = bytes.fromhex("a3ff000300ff00aeff00ffff00000000000000f1")
+    events = []
+
+    async def write(_uuid, packet, **_kwargs):
+        events.append(packet)
+        if packet == last:
+            receive(client, frame("a30100" if accepted else "a30101"))
+
+    client.write_gatt_char.side_effect = write
+    monkeypatch.setattr(coordinator_module.asyncio, "sleep", AsyncMock(side_effect=events.append))
+    operation = c.async_apply_native_scene(scene.display_name, scene_entry=scene, verify=False)
+    if accepted:
+        await operation
+    else:
+        with pytest.raises(RuntimeError, match="rejected"):
+            await operation
+    expected = [first, 0.13, middle, 0.13, last]
+    if accepted:
+        expected.append(frame("3305046400"))
+    assert events == expected
+
+
+@pytest.mark.parametrize("connected", ["H6006"], indirect=True)
+async def test_h6006_reading_selects_without_upload(selection_ready):
+    c, client = selection_ready
+    c.is_on = True
+    scene = next(entry for entry in SCENE_ENTRIES[c.model] if entry.name == "Reading")
+    await c.async_apply_native_scene(scene.display_name, scene_entry=scene, verify=False)
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [frame("3305040d00")]
+
+
 @pytest.mark.parametrize("connected", ["H6020"], indirect=True)
 @pytest.mark.parametrize(("label", "ack"), [("Sunrise", "a4580100"), ("Fireworks", "a3580001")])
 async def test_h6020_stock_scene_waits_for_its_carrier_specific_verdict(connected, label, ack):
