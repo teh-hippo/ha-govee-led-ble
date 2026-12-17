@@ -1178,5 +1178,5 @@
     "requirements": [
         "kaitaistruct==0.11"
     ],
-    "version": "8.0.0-rc.77"
+    "version": "9.0.0-rc.1"
 }
