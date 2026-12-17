@@ -9,7 +9,7 @@ from homeassistant.exceptions import HomeAssistantError
 from ..defaults import STORES as DEFAULTS
 from ..defaults import TEMPLATE_DEFAULTS
 from ..effects.compiler import compile_content
-from ..effects.content import EffectError, canonical_hash
+from ..effects.content import PAINTED_KIND, PALETTE_COMBINED_KIND, PALETTE_KIND, EffectError, canonical_hash
 from ..models.registry import MODELS
 from ..models.rules import outcomes
 from ..storage import Doc, Document, StorageError
@@ -17,6 +17,7 @@ from ..studio.store import LIBRARY, STORES, Library
 
 _LOGGER = logging.getLogger(__name__)
 _KINDS = {"music_profile": "music", "video_profile": "video"}
+_DIY = {"h617a_single": PALETTE_KIND, "h617a_multi": PALETTE_COMBINED_KIND, "h617a_painted": PAINTED_KIND}
 
 
 def _convert(record: Doc) -> bool:
@@ -69,11 +70,18 @@ async def _upgrade(hass: HomeAssistant, key: str) -> None:
         return
     if library:
         items = original["items"]
-        if not any(item["content"]["kind"] in _KINDS for item in items.values()):
+        if not any(item["content"]["kind"] in _KINDS.keys() | _DIY.keys() for item in items.values()):
             return
         data = copy.deepcopy(original)
         for item in data["items"].values():
-            _convert(item)
+            content = item["content"]
+            if content["kind"] in _DIY:
+                if canonical_hash(content) != item["content_hash"]:
+                    raise StorageError("Inconsistent saved DIY effect")
+                content["kind"] = _DIY[content["kind"]]
+                item["content_hash"] = canonical_hash(content)
+            else:
+                _convert(item)
         target.data = data
         Library(target).validate()
     else:
