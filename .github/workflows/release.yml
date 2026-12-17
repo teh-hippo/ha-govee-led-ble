@@ -12,7 +12,12 @@ on:
           - stable
           - rc
       force_major:
-        description: Intentionally start the next major version, with notes since the last stable release
+        description: Intentionally start the next major version from the last stable release
+        required: false
+        default: false
+        type: boolean
+      advance_rc_major:
+        description: Start a new major RC from the current RC series instead of the last stable release
         required: false
         default: false
         type: boolean
@@ -38,6 +43,7 @@ jobs:
       SOURCE_SHA: ${{ github.sha }}
       RELEASE_CHANNEL: ${{ inputs.release_type }}
       FORCE_MAJOR: ${{ inputs.force_major }}
+      ADVANCE_RC_MAJOR: ${{ inputs.advance_rc_major }}
       UV_CACHE_DIR: /tmp/.uv-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -91,6 +97,13 @@ jobs:
 
       - name: Select release history
         run: |
+          if [[ "$ADVANCE_RC_MAJOR" == true ]]; then
+            [[ "$RELEASE_CHANNEL" == rc && "$FORCE_MAJOR" == false ]] || exit 1
+            current="$(jq -er .version custom_components/ha_govee_led_ble/manifest.json)"
+            [[ "$current" =~ ^([0-9]+)\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]] || exit 1
+            echo "EXPECTED_RC=$((BASH_REMATCH[1] + 1)).0.0-rc.1" >> "$GITHUB_ENV"
+            git merge-base --is-ancestor "v$current" HEAD
+          fi
           while IFS= read -r tag; do
             if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-pr-[0-9]+\.[0-9]+$ ]] ||
                [[ ( "$RELEASE_CHANNEL" == stable || "$FORCE_MAJOR" == true ) &&
@@ -108,6 +121,9 @@ jobs:
           if [[ "$RELEASE_CHANNEL" == "rc" ]]; then
             args+=(--as-prerelease --prerelease-token rc)
           fi
+          if [[ "$ADVANCE_RC_MAJOR" == true ]]; then
+            FORCE_MAJOR=true
+          fi
           case "$FORCE_MAJOR" in
             false) ;;
             true) args+=(--major) ;;
@@ -116,6 +132,10 @@ jobs:
           semantic_release=(uvx --from python-semantic-release==10.6.1 --with gitpython==3.1.59 semantic-release)
           next_version="$(GITHUB_OUTPUT=/dev/null "${semantic_release[@]}" "${args[@]}" --print)"
           current_version="$(jq -er .version custom_components/ha_govee_led_ble/manifest.json)"
+          if [[ "$ADVANCE_RC_MAJOR" == true && "$next_version" != "$EXPECTED_RC" ]]; then
+            echo "::error::Unexpected next major candidate"
+            exit 1
+          fi
           if ! printf '%s\n' "${current_version%%-*}" "${next_version%%-*}" | sort -V -C; then
             echo "::error::Calculated version is older than master. Select force_major to finalise an intentional major candidate."
             exit 1

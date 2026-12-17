@@ -6,6 +6,12 @@ The `govee-rc` workflow owns normal master RC dispatch and publication verificat
 
 ## Intentionally starting a major version
 
+To move directly from an existing RC series to the next major RC without publishing a stable version,
+dispatch `release_type=rc` with `advance_rc_major=true` and `force_major=false`.
+This retains candidate history and requires the first RC of the next major version.
+Use it once, not for subsequent candidates or stable publication.
+For a skipped stable major, review the eventual stable calculation separately before dispatch.
+
 Select `force_major=true` for an operator-requested major version.
 For example, `gh workflow run release.yml --ref master -f release_type=rc -f force_major=true` uses Python Semantic Release's standard `--major` option.
 Notes cover all changes since the last stable release.
