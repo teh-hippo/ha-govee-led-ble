@@ -12,7 +12,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "bleak==3.0.2",
+    "bleak==3.1.0",
     "mypy>=1.15",
     # Home Assistant pins Pillow below its security fixes. Do not override that pin: tests
     # must match what HA ships. Pillow is test-only here and never bundled with the integration.
