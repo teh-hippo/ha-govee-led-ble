@@ -213,6 +213,7 @@ jobs:
         with:
           enable-cache: false
       - uses: ./.github/actions/setup-kaitai
+      - run: uv sync --locked
       - name: Build reference package
         run: |
           make clean build
