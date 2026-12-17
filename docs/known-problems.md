@@ -152,13 +152,11 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 
 ## Hardware evidence and limits
 
-- **H6125 protocol 10/3 before firmware 1.03.01.** The reference assigns the newer registration
-  when it recognises a 10/3 Bluetooth advertisement during discovery.  A saved device record can
-  carry the same protocol with the original registration.  Below this firmware threshold, opening
-  the original device entry does not switch it to the newer registration.
-  Home Assistant sees the advertised protocol, not the saved registration.  The integration uses
-  the newer brightness, music and blending controls for 10/3.  We have not confirmed this firmware
-  and protocol combination on hardware or established a difference in behaviour on a real light.
+- **H6125 protocol 10/3 before firmware 1.03.01.** The integration uses the newer brightness,
+  music and blending controls, matching how the reference discovers and pairs 10/3 devices.
+  Below this firmware threshold, the reference would retain an older registration if one existed.
+  We found no pairing path that creates such a record for 10/3.  We have not confirmed this
+  protocol and firmware combination on hardware or observed a control failure.
   If an affected light behaves differently, include the advertised name format, protocol, firmware
   and hardware versions in the report, without the address or device-specific suffix.
 
