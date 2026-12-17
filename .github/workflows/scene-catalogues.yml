@@ -14,11 +14,12 @@ permissions:
   pull-requests: write
 
 jobs:
-  check:
-    name: Refresh committed snapshots
+  refresh:
+    name: Refresh committed catalogues
     runs-on: ubuntu-latest
     env:
       DRIFT_BRANCH: automation/scene-catalogue-drift
+      MODELS_DIR: custom_components/ha_govee_led_ble/models
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -31,18 +32,23 @@ jobs:
       - uses: ./.github/actions/setup-kaitai
       - run: uv sync --locked
       - run: make protocol
-      - run: uv run --no-sync python tools/ble/refresh_scene_catalogues.py
-      - id: drift
-        run: |
-          if [[ -n "$(git status --porcelain -- custom_components/ha_govee_led_ble/scene_catalogues)" ]]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.drift.outputs.changed == 'true'
+      - name: Refresh each committed catalogue, one request per SKU
+        id: refresh
+        run: bash scripts/refresh-scene-catalogues.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: scene-responses
+          path: .build/scene_responses
+          if-no-files-found: ignore
+      - if: success() && steps.refresh.outputs.changed == 'true'
+        env:
+          BASE_BRANCH: ${{ github.ref_name }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -C "$DRIFT_BRANCH"
-          git add custom_components/ha_govee_led_ble/scene_catalogues
+          git add "$MODELS_DIR"
           git commit -m "chore: refresh scene catalogues"
           gh auth setup-git
 
@@ -55,9 +61,9 @@ jobs:
 
           if [[ -z "$(gh pr list --head "$DRIFT_BRANCH" --state open --json number --jq '.[0].number // empty')" ]]; then
             gh pr create \
-              --base master \
+              --base "$BASE_BRANCH" \
               --head "$DRIFT_BRANCH" \
               --title "chore: refresh scene catalogues" \
-              --body "Govee's exact-SKU scene catalogue data changed. Review the generated snapshot diff before merging; removals and changed identifiers are not applied automatically." \
+              --body "Govee's per-SKU scene catalogues changed. Review the diff before merging. A download that drops scenes is refused, so removals never arrive here." \
               --reviewer teh-hippo
           fi

@@ -1,0 +1,140 @@
+"""Floor Lamp 2 part switches, DreamView and effect uploads."""
+
+from dataclasses import replace
+
+import pytest
+
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.content import EffectError
+from custom_components.ha_govee_led_ble.effects.templates import native_template
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Pacing, Read
+from custom_components.ha_govee_led_ble.protocol.transport import uploads
+from custom_components.ha_govee_led_ble.runtime import intents
+from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, PartPower, frames
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from tests.fake_lamp import ADDRESS, FakeClient, frame
+
+MODEL = replace(MODELS["H607C"], pacing=Pacing(reply=0.02, read=0.02))
+PARTS = frame(0xAA, 7, 8)
+
+
+def test_music_group_omits_video_group_identifier() -> None:
+    assert frames(MODEL, intents.DreamviewSwitch(True)) == [frame(0x33, 0x60, 1, 1)]
+    assert frames(MODEL, intents.Query(Read.DREAMVIEW)) == [frame(0xAA, 0x60, 1)]
+    assert frames(MODEL, intents.DreamviewSameBrightness(False)) == [frame(0x33, 0x60, 4, 0)]
+    with pytest.raises(ValueError, match="video settings"):
+        frames(MODEL, intents.DreamviewSaturation(50))
+    with pytest.raises(ValueError, match="cannot read"):
+        frames(MODEL, intents.Query(Read.DREAMVIEW_SOUND))
+
+
+def test_dual_music_keeps_part_order_lengths_and_custom_rhythm_settings() -> None:
+    palette = ((1, 2, 3), (4, 5, 6))
+    intent = MusicIntent("paired", 42, palette=palette, parameters=(("pole", "fusion"), ("base", "rhythm")))
+    sent = frames(MODEL, intent)
+    with pytest.raises(ValueError, match="unknown music palette target"):
+        frames(MODEL, replace(intent, part_palettes=(("unknown", palette),)))
+    [(_, envelope)] = uploads(sent)
+    colours = bytes(range(1, 7))
+    expected = b"\x41\x82\x4f\x07\x02" + colours + b"\x72\x0a\x02" + colours + bytes(3)
+    assert envelope[2 : 2 + len(expected)] == expected
+    assert sent[-1].startswith(bytes.fromhex("330513822a"))
+
+
+def test_dual_music_legacy_shared_palette_and_independent_overrides() -> None:
+    content = {
+        "kind": "music",
+        "mode": "paired",
+        "parameters": {"pole": "hopping", "base": "fantasy"},
+        "sensitivity": 50,
+        "palette": [[1, 2, 3]],
+    }
+    legacy = compile_content(MODEL, content).intent
+    [(_, envelope)] = uploads(frames(MODEL, legacy))
+    pole = bytes.fromhex("4182 330d 01010203 01010119620103123a")
+    assert envelope[2:].startswith(pole + bytes.fromhex("7404 01010203"))
+    overrides = {"base": [[4, 5, 6], [7, 8, 9]]}
+    edited = compile_content(MODEL, {**content, "part_palettes": overrides}).intent
+    [(_, envelope)] = uploads(frames(MODEL, edited))
+    assert envelope[2:].startswith(pole + bytes.fromhex("7407 02040506070809"))
+    restored = intents.complete(MusicIntent("paired", 11), lambda _: None, lambda _: edited, model=MODEL)
+    assert frames(MODEL, restored)[:-1] == frames(MODEL, edited)[:-1]
+
+
+def test_dual_music_checks_each_selected_mode_against_its_own_palette() -> None:
+    content = {
+        "kind": "music",
+        "mode": "paired",
+        "sensitivity": 80,
+        "parameters": {"pole": "fantasy", "base": "luminous"},
+    }
+    parts = {"pole": [[1, 2, 3]], "base": [[4, 5, 6]] * 4}
+    assert frames(MODEL, compile_content(MODEL, {**content, "part_palettes": parts}).intent)
+    for target, size in (("pole", 0), ("pole", 9), ("base", 3), ("base", 9)):
+        with pytest.raises(EffectError, match=target):
+            compile_content(MODEL, {**content, "part_palettes": {**parts, target: [[1, 2, 3]] * size}})
+    with pytest.raises(EffectError, match="targets"):
+        compile_content(MODEL, {**content, "part_palettes": {"unknown": [[1, 2, 3]]}})
+
+
+def test_paired_section_editor_uploads_independent_settings_and_selects_saved_code() -> None:
+    content = native_template(MODEL, "template:native:paired")
+    content["effects"] = [
+        {"family": 108, "variant": 13, "speed": 12, "palette": [[1, 2, 3], [4, 5, 6]]},
+        {"family": 110, "variant": 0, "speed": 87, "palette": [[7, 8, 9]], "secondary": [[10, 11, 12]]},
+    ]
+    sent = frames(MODEL, compile_content(MODEL, content, diy_code=37).intent)
+    [(_, envelope)] = uploads(sent)
+    assert envelope[2:].startswith(bytes.fromhex("560b99 6c09 0d0c02 010203040506 6e0a 0057 010a0b0c 01070809"))
+    assert sent[-1].startswith(bytes.fromhex("33050a2500"))
+    with pytest.raises(EffectError):
+        compile_content(MODEL, content, diy_code=0)
+
+
+def test_section_editor_drip_keeps_two_palettes_and_fixed_speed() -> None:
+    content = native_template(MODEL, "template:native:113:0")
+    content.update(palette=[[1, 2, 3], [4, 5, 6]], secondary=[[7, 8, 9], [10, 11, 12]])
+    [(_, envelope)] = uploads(frames(MODEL, compile_content(MODEL, content, diy_code=1).intent))
+    assert envelope[2:].startswith(bytes.fromhex("560b710032 020708090a0b0c 02010203040506"))
+    with pytest.raises(EffectError, match="requires speed"):
+        compile_content(MODEL, {**content, "speed": 51}, diy_code=1)
+
+
+def test_part_info_selector_distinguishes_switches_from_hardware() -> None:
+    reply = decode(MODEL, frame(0xAA, 7, 8, 100, 5))
+    assert isinstance(reply, Reply) and reply.key == ("parts", 0)
+    assert reply.fields == {"power": True, ("part", 0): False, ("part", 1): True}
+    report = decode(MODEL, frame(0xEE, 0x30, 1, 5))
+    assert isinstance(report, Reply) and report.fields == reply.fields
+    assert decode(MODEL, frame(0xAA, 7, 9, 100, 5)) is None
+
+
+@pytest.mark.parametrize("lamp", ["H607C"], indirect=True)
+@pytest.mark.parametrize("response", ["match", "mismatch", "hardware", "silence", "missing_ack"])
+async def test_part_switch_requires_ack_and_fresh_flags(hass, lamp, monkeypatch, response) -> None:
+    device = Device(hass, ADDRESS, MODEL)
+    await device.refresh()
+    assert PARTS in lamp.written
+    lamp.written.clear()
+    lamp.ignore_writes = response == "mismatch"
+    original = FakeClient.write_gatt_char
+
+    async def write(client, characteristic, data, *args, **kwargs):
+        if response == "missing_ack" and data[:2] == b"\x33\x30":
+            lamp.written.append(bytes(data))
+            return
+        if data == PARTS and response in {"hardware", "silence"}:
+            lamp.written.append(bytes(data))
+            if response == "hardware":
+                client.notify(frame(0xAA, 7, 3, b"1.00.00"))
+            return
+        await original(client, characteristic, data, *args, **kwargs)
+
+    monkeypatch.setattr(FakeClient, "write_gatt_char", write)
+    assert await device.submit(PartPower("base", False)) is (response == "match")
+    assert device.state.field(("part", 1)).confirmed is (response == "match")
+    assert lamp.written[0] == frame(0x33, 0x30, 1, 0)
+    assert (PARTS in lamp.written) is (response != "missing_ack")
+    await device.release()

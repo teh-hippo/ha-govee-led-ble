@@ -1,0 +1,160 @@
+"""Editable matrix drawings use different coordinate and image payloads."""
+
+import zlib
+
+import pytest
+
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.content import EffectError
+from custom_components.ha_govee_led_ble.effects.drawing import defaults, encode
+from custom_components.ha_govee_led_ble.models.h6020 import MODEL as RASTER
+from custom_components.ha_govee_led_ble.models.h6022 import MODEL as COORDINATES
+from custom_components.ha_govee_led_ble.protocol.frame import parse_exact, schema_root
+from custom_components.ha_govee_led_ble.protocol.transport import (
+    fragment_byte_indexed,
+    fragment_word_indexed,
+    word_indexed_uploads,
+)
+from custom_components.ha_govee_led_ble.runtime.intents import frames
+from custom_components.ha_govee_led_ble.studio.projection import catalogue
+
+
+@pytest.mark.parametrize(("model", "transport"), [(COORDINATES, 0xA3), (RASTER, 0xA4)])
+def test_canvas_uses_declared_geometry_and_confirmed_slot(model, transport) -> None:
+    content = catalogue(model)["drawing"]["content"]
+    with pytest.raises(EffectError):
+        compile_content(model, content)
+    sent = frames(model, compile_content(model, content, diy_code=37).intent)
+    assert sent[0][0] == transport
+    assert sent[-1][:5] == bytes.fromhex("33 05 0a 25 00")
+    with pytest.raises(EffectError):
+        compile_content(RASTER if model is COORDINATES else COORDINATES, content, diy_code=37)
+
+
+def test_coordinate_colours_are_grouped_by_first_cell() -> None:
+    content = defaults("coordinates")["content"]
+    pixels = content["layers"][0]["pixels"]
+    pixels[12], pixels[131] = [0, 255, 0], [255, 0, 0]
+    payload = encode("coordinates", content, COORDINATES.schema)
+    assert payload == bytes.fromhex(
+        "5a ffffff 64 00 01 1a00 03 0c00 02 02 ff0000 00 83 01 00ff00 0c 32 64 00 00 01 1027 00000000"
+    )
+    parse_exact(schema_root(COORDINATES.schema).MatrixScene, payload)
+
+
+def test_rotation_is_a_single_overlay_action() -> None:
+    content = defaults("coordinates")["content"]
+    content["layers"][0]["action"] = 9
+    payload = encode("coordinates", content, COORDINATES.schema)
+    assert parse_exact(schema_root(COORDINATES.schema).MatrixScene, payload).layers.layers[0].body.action == 9
+    content["layers"] *= 2
+    with pytest.raises(EffectError, match="rotation"):
+        encode("coordinates", content, COORDINATES.schema)
+
+
+def test_coordinate_default_upload() -> None:
+    payload = encode("coordinates", defaults("coordinates")["content"], COORDINATES.schema)
+    assert fragment_byte_indexed(0x58, payload) == [
+        bytes.fromhex("a3000102585affffff6400011400030600010129"),
+        bytes.fromhex("a3ffff00000032640000011027000000000000c3"),
+    ]
+
+
+def test_coordinate_upload_limit_excludes_activation() -> None:
+    content = catalogue(COORDINATES)["drawing"]["content"]
+    pixels = content["layers"][0]["pixels"]
+    pixels[:77] = [[index % 76, 0, 1] for index in range(77)]
+    intent = compile_content(COORDINATES, content, diy_code=37).intent
+    assert len(frames(COORDINATES, intent)) == 24 + 1
+    pixels[77] = pixels[0]
+    with pytest.raises(EffectError, match="24"):
+        compile_content(COORDINATES, content, diy_code=37)
+
+
+def test_coordinate_priority_depends_on_playback() -> None:
+    content = defaults("coordinates")["content"]
+    layer = content["layers"][0]
+    content["layers"] = [layer, {**layer, "duration": 30000, "speed": 1}]
+    schema = schema_root(COORDINATES.schema).MatrixScene
+    overlay = parse_exact(schema, encode("coordinates", content, COORDINATES.schema)).layers
+    assert [item.body.priority for item in overlay.layers] == [1, 2]
+    content["mode"] = "mixed"
+    layer["priority"] = 3
+    content["layers"][1]["role"] = "frame"
+    mixed = parse_exact(schema, encode("coordinates", content, COORDINATES.schema)).layers
+    assert mixed.show_type == 255
+    assert [(item.body.show_type, item.body.priority, item.body.duration) for item in mixed.layers] == [
+        (0, 3, 10000),
+        (1, 1, 30000),
+    ]
+
+
+def test_raster_mixed_banks_use_full_canvas_and_local_ordinals() -> None:
+    content = defaults("raster")["content"]
+    layer = content["layers"][0]
+    content["mode"] = "mixed"
+    content["layers"] = [
+        {**layer, "role": "frame", "duration": 25000, "action": 8},
+        {**layer, "role": "foreground", "target": "base", "pixels": [None] * 230 + [[0, 255, 0]], "action": 4},
+        {**layer, "role": "background", "target": "lamp"},
+        {**layer, "role": "frame", "speed": 0, "duration": 100},
+    ]
+    payload = encode("raster", content, RASTER.schema)
+    ((_, envelope),) = word_indexed_uploads(fragment_word_indexed(0x58, payload))
+    upload = parse_exact(schema_root(RASTER.schema).WordIndexedUploadBody, envelope)
+    assert upload.drawing.len_effect == len(payload) - 2
+    root = upload.drawing.effect.body
+    assert root.group_mode == 255
+    assert root.top.layers[0].record.kind == 2
+    assert [item.record.ordinal for item in root.middle.layers] == [1, 2]
+    assert root.middle.layers[0].record.duration == 25000
+    assert root.middle.layers[1].record.speed == 0
+    assert bytes.fromhex("08326401a8610000") in payload
+    base = root.bottom.layers[0].record
+    assert (base.kind, base.ordinal) == (3, 1)
+    assert base.image[:33] == bytes.fromhex("89504e470d0a1a0a 0000000d 49484452 00000015 0000000b 0802000000 1fa9512a")
+    assert base.image[37:41] == b"IDAT"
+    assert zlib.decompress(base.image[41:-16]) == bytes(11 * (1 + 21 * 3) - 3) + b"\x00\xff\x00"
+    assert zlib.crc32(base.image[37:-16]) == int.from_bytes(base.image[-16:-12])
+
+
+@pytest.mark.parametrize(
+    ("format", "change"),
+    [
+        ("coordinates", {"speed": 0}),
+        ("coordinates", {"target": "lamp"}),
+        ("coordinates", {"action": 11}),
+        ("coordinates", {"priority": 2}),
+        ("coordinates", {"pixels": [[1, 2, True]] * 132}),
+        ("coordinates", {"pixels": [None] * 132}),
+        ("raster", {"pixels": [[255, 0, 0]] * 210}),
+        ("raster", {"target": "base"}),
+        ("raster", {"target": "base", "action": 2, "pixels": [None] * 230 + [[0, 255, 0]]}),
+        ("raster", {"role": "frame"}),
+        ("raster", {"duration": 101}),
+        ("raster", {"duration": 25010}),
+        ("raster", {"action": False}),
+        ("raster", {"image": "opaque"}),
+    ],
+)
+def test_invalid_layer_is_not_encoded(format, change) -> None:
+    content = defaults(format)["content"]
+    content["layers"][0].update(change)
+    with pytest.raises(EffectError):
+        encode(format, content, RASTER.schema if format == "raster" else COORDINATES.schema)
+
+
+@pytest.mark.parametrize(
+    ("format", "role", "count"),
+    [("raster", "background", 5), ("raster", "frame", 10), ("raster", "foreground", 5), ("coordinates", "frame", 3)],
+)
+def test_mixed_bank_limits(format, role, count) -> None:
+    content = defaults(format)["content"]
+    content["mode"] = "mixed"
+    content["layers"][0]["role"] = role
+    content["layers"] *= count
+    schema = RASTER.schema if format == "raster" else COORDINATES.schema
+    encode(format, content, schema)
+    content["layers"].append(content["layers"][0])
+    with pytest.raises(EffectError):
+        encode(format, content, schema)

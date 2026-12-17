@@ -1,0 +1,187 @@
+"""HDMI mode and independent register evidence."""
+
+from dataclasses import replace
+
+import pytest
+
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, Pacing, Read, resolve
+from custom_components.ha_govee_led_ble.runtime import intents, status
+from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.studio.projection import catalogue
+from tests.fake_lamp import ADDRESS, Domain, frame
+
+LAMP_SKU = "H8604"
+
+
+@pytest.mark.parametrize("hdr", [False, True])
+def test_hdmi_studio_fields_compile_and_guard_box_and_calibration(hdr) -> None:
+    model = resolve(
+        MODELS[LAMP_SKU], None, None, (1, 1), wifi_firmware="2.02.11", wifi_hardware="2.01.11" if hdr else "2.01.12"
+    )
+    projection = catalogue(model)["video"]
+    assert projection is not None
+    fields = {
+        field["key"]: field["control"]["default"]
+        for setting in projection["settings"]
+        if setting["id"] in {"hdmi_box_light", "colour_calibration"}
+        for field in setting["fields"]
+    }
+    assert ("calibration_red" in fields) is hdr
+    profile = compile_content(model, {"kind": "video", "mode": "movie", **fields}).intent
+    assert isinstance(profile, intents.VideoIntent)
+    assert [intents.frames(model, setting)[0] for setting in profile.settings] == [
+        frame(0x33, 0xB6, 0, 50, 0, 9),
+        frame(0x33, 0xA9, 5, 4 if hdr else 3, bytes([50] * (4 if hdr else 3))),
+    ]
+
+
+@pytest.fixture
+async def device(hass, lamp):
+    model = replace(MODELS[LAMP_SKU], pacing=Pacing(reply=0.05, read=0.05))
+    device = Device(hass, ADDRESS, model)
+    lamp.ignore_writes = True
+    yield device
+    await device.release()
+
+
+@pytest.mark.parametrize(("effect", "voice", "confirmed"), [(8, 0, True), (7, 0, False), (8, 2, False), (9, 0, False)])
+async def test_hdmi_apply_requires_valid_matching_mode(device, lamp, effect, voice, confirmed) -> None:
+    lamp.mode = bytes([0, 0, effect, 50, voice, 2, 50])
+    assert await device.submit(intents.VideoIntent("movie", whole_screen=False, sound_effects=False)) is confirmed
+    assert frame(0x33, 5, 0, 0, 8, 50, 0, 2, 50) in lamp.written
+
+
+@pytest.mark.parametrize("matching", [False, True])
+async def test_hdmi_apply_checks_separate_saturation_after_identity(device, lamp, matching) -> None:
+    lamp.versions.update({Domain.wifi_firmware: b"2.02.11", Domain.wifi_hardware: b"2.01.11"})
+    lamp.mode = bytes([0, 0, 8, 100, 0, 2, 50])
+    lamp.hdmi[14] = bytes([47 if matching else 48])
+    assert await device.submit(intents.VideoIntent("movie", saturation=47)) is matching
+    assert frame(0x33, 0xA9, 14, 1, 47) in lamp.written
+    assert frame(0xAA, 0xA9, 14) in lamp.written
+
+
+@pytest.mark.parametrize("matching", [False, True])
+@pytest.mark.parametrize("box", [False, True])
+async def test_hdmi_register_apply_requires_matching_readback(device, lamp, matching, box) -> None:
+    if box:
+        request = intents.HdmiSetting(Read.HDMI_BOX_LIGHT, (True, 50, False, 9))
+        query = frame(0xAA, 7, 8)
+        write = frame(0x33, 0xB6, 1, 50, 1, 9)
+        lamp.box_light = bytes([1, 50, int(matching), 9])
+    else:
+        request = intents.HdmiSetting(Read.COLOUR_CALIBRATION, (10, 20, 30))
+        query = frame(0xAA, 0xA9, 5)
+        write = frame(0x33, 0xA9, 5, 3, 10, 20, 30)
+        lamp.hdmi[5] = bytes([10, 20, 30 if matching else 31, 99])
+    assert await device.submit(request) is matching
+    assert write in lamp.written
+    assert query in lamp.written
+
+
+@pytest.mark.parametrize("protocol", [(1, 1), (2, 1), (3, 1)])
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "hdr"),
+    [
+        ("2.02.10", "2.01.11", False),
+        ("2.02.11", "2.01.10", False),
+        ("2.02.11", "2.01.11", True),
+        ("2.02.12", "2.01.11", True),
+        ("2.02.11", "2.01.12", False),
+        ("2.01.11", "2.02.11", False),
+    ],
+)
+def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
+    model = resolve(MODELS["H8604"], None, None, protocol, wifi_firmware=firmware, wifi_hardware=hardware)
+    mode = intents.VideoIntent("movie", whole_screen=False, saturation=50, sound_effects=True, softness=99)
+    steps = intents.steps(model, mode, lambda _: None)
+    expected = [frame(0x33, 5, 0, 0, 8, 100 if hdr else 50, 1, 2, 99)]
+    query = intents.Query(Read.VIDEO_SATURATION)
+    if hdr:
+        expected.append(frame(0x33, 0xA9, 14, 1, 50))
+        assert intents.frames(model, query) == [frame(0xAA, 0xA9, 14)]
+        assert intents.evidence(model, steps[-1]) == Read.VIDEO_SATURATION
+    else:
+        with pytest.raises(ValueError, match="cannot read"):
+            intents.frames(model, query)
+        with pytest.raises(ValueError, match="unsupported HDMI"):
+            intents.frames(model, intents.HdmiSetting(Read.VIDEO_SATURATION, 50))
+    assert [message for step in steps for message in intents.frames(model, step)] == expected
+    reply = status.decode(model, frame(0xAA, 5, 0, 0, 9, 72, 1, 2, 36))
+    assert isinstance(reply, status.Reply)
+    assert reply.fields["video_whole_screen"] is True
+    assert reply.fields["video_softness"] == 36
+    assert reply.fields.get("video_saturation") == (None if hdr else 72)
+    separate = status.decode(model, frame(0xAA, 0xA9, 14, 1, 47))
+    assert isinstance(separate, status.Reply)
+    assert separate.fields.get("video_saturation") == (47 if hdr else None)
+    levels = (10, 20, 30, 40) if hdr else (10, 20, 30)
+    assert intents.frames(model, intents.HdmiSetting(Read.COLOUR_CALIBRATION, levels)) == [
+        frame(0x33, 0xA9, 5, len(levels), *levels)
+    ]
+    with pytest.raises(ValueError, match="invalid HDMI"):
+        intents.frames(model, intents.HdmiSetting(Read.COLOUR_CALIBRATION, levels[:3] if hdr else (*levels, 40)))
+
+
+@pytest.mark.parametrize(
+    "intent",
+    [
+        intents.VideoIntent("movie", inline_zones=(1, 2, 3, 4)),
+        intents.VideoIntent("movie", saturation=101),
+        intents.VideoIntent("movie", sound_effects=1),
+        intents.VideoIntent("movie", softness=100),
+        intents.HdmiSetting(Read.HDMI_INPUT, 5),
+        intents.BlankScreen(True, BlankScreenPolicy(1, 60, 30)),
+    ],
+)
+def test_hdmi_refuses_profile_fields_from_other_video_layouts(intent) -> None:
+    with pytest.raises(ValueError, match="HDMI"):
+        intents.frames(resolve(MODELS[LAMP_SKU], None, None, (1, 1)), intent)
+
+
+def test_hdmi_profile_settings_and_readback() -> None:
+    model = resolve(MODELS["H8604"], None, None, (1, 1))
+    profile = compile_content(
+        model,
+        {
+            "kind": "video",
+            "mode": "movie",
+            "hdmi_input": 4,
+            "video_sensitivity": 25,
+            "calibration_yellow": 10,
+            "calibration_blue": 20,
+            "calibration_purple": 30,
+            "blank_screen": True,
+            "blank_screen_duration_seconds": 300,
+        },
+    ).intent
+    assert isinstance(profile, intents.VideoIntent)
+    for setting, body, fields in zip(
+        profile.settings,
+        (
+            [3, 1, 4],
+            [1, 1, 25],
+            [5, 3, 10, 20, 30],
+            [12, 3, 1, 44, 1],
+        ),
+        (
+            {"hdmi_input": 4, "hdmi_connected": 5},
+            {"video_sensitivity": 25},
+            {"colour_calibration": (10, 20, 30)},
+            {"blank_screen": (True, BlankScreenPolicy(1, 300, 0))},
+        ),
+        strict=True,
+    ):
+        assert intents.frames(model, setting) == [frame(0x33, 0xA9, *body)]
+        read = intents.evidence(model, setting)
+        assert isinstance(read, Read)
+        assert intents.frames(model, intents.Query(read)) == [frame(0xAA, 0xA9, body[0])]
+        response = [3, 2, 4, 0xF5] if body[0] == 3 else body
+        reply = status.decode(model, frame(0xAA, 0xA9, *response))
+        assert isinstance(reply, status.Reply)
+        assert reply.fields == fields
+        snapshot = intents.Snapshot(None, intents.VideoIntent("movie"), {read.value: fields[read.value]})
+        assert intents.put_back(model, snapshot, lambda _: None) == [setting, snapshot.effect]
+        assert intents.put_back(model, snapshot, fields.get) == [snapshot.effect]

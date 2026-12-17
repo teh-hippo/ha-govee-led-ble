@@ -35,7 +35,7 @@ export class GoveeSegmentedControl extends LitElement {
   @property({ type: Boolean })
   public hideLabel = false;
 
-  protected render() {
+  protected override render() {
     return html`
       <div class="parameter-group">
         ${this.hideLabel
@@ -76,7 +76,7 @@ export class GoveeSegmentedControl extends LitElement {
     );
   }
 
-  static styles = [
+  static override styles = [
     studioBaseStyles,
     studioFormStyles,
     css`

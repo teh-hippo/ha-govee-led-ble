@@ -144,7 +144,7 @@ test("replacement errors preserve suspended workflows and retry after close", ()
   const model = new PanelModel(() => undefined);
   const modal = panelModal(model);
 
-  modal.requestTransition("Save", "Draft", false);
+  modal.requestTransition("Draft", false);
   modal.showError("First failure.", { key: "first" });
   modal.showError("Second failure.", { key: "second" });
 
@@ -188,7 +188,7 @@ test("nested overwrite cancellation preserves transition return focus", async ()
     focus,
   } as unknown as HTMLElement;
 
-  modal.requestTransition("Save", "Draft", false, returnFocus);
+  modal.requestTransition("Draft", false, returnFocus);
   const overwrite = modal.requestOverwrite("Existing");
   modal.cancelOverwrite();
   await expect(overwrite).resolves.toBe(false);

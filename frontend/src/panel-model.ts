@@ -16,9 +16,7 @@ import {
 } from "./editor-state";
 import {
   blankPainted,
-  effectContentEligible,
   isEditableEffectContent,
-  libraryItemModel,
   serialiseEditable,
   type CustomEffectCategory,
   type EditableEffectContent,
@@ -26,25 +24,16 @@ import {
 } from "./effect-editor-model";
 import type { SceneInitialSelection } from "./scene-browser";
 import {
+  customEffectCategories,
   videoCatalogueTemplate,
   videoCatalogueTemplates,
   type StudioSection,
 } from "./studio-navigation";
 import type {
-  CustomEffectCatalogue, DeviceCapabilities, DiyEffectFamily, EffectContent, EffectUserState, LibraryItem, LibrarySnapshot,
+  DeviceCapabilities, DiyEffectFamily, EffectContent, EffectUserState, LibraryItem, LibrarySnapshot,
   LibrarySummary, HomeAssistant, ModelEffectCatalogue, ModelSku, PreviewStatus, RGB,
-  DiyDestinationConsent,
+  DiyDestination, DiyDestinationConsent, CustomEffectKind,
 } from "./types";
-import {
-  MULTI_EFFECT_KIND,
-  PAINTED_EFFECT_KIND,
-  SINGLE_EFFECT_KIND,
-  TYPED_MIXED_DIY_KIND,
-  TYPED_SINGLE_DIY_KIND,
-  isSinglePaletteEffectContent,
-  normaliseCustomEffectKind,
-} from "./custom-effect-policies";
-
 const LIVE_APPLY_STORAGE_KEY = "ha_govee_led_ble/effect_studio/live_apply";
 
 function restoredLiveApply(): boolean {
@@ -60,7 +49,6 @@ export type DeleteCandidate = Pick<LibrarySummary, "id" | "version" | "updated_a
 };
 
 export interface PendingTransitionDialog {
-  primaryLabel: "Save" | "Save As";
   saveName: string;
   requiresName: boolean;
   canSave: boolean;
@@ -103,13 +91,20 @@ export interface FeedbackDialog {
   copyMessage?: string;
 }
 
+export interface PowerOnDialog {
+  kind: "power-on";
+  deviceName: string;
+  busy: boolean;
+}
+
 export type PanelModalState =
   | SaveNameDialog
   | DeleteDialog
   | PendingTransitionModal
   | ErrorDialog
   | OverwriteDialog
-  | FeedbackDialog;
+  | FeedbackDialog
+  | PowerOnDialog;
 
 export class PanelModel {
   public loading = true;
@@ -126,7 +121,6 @@ export class PanelModel {
   public sceneEditorOpen = false;
   public editorSource: EditorSource = NO_EDITOR_SOURCE;
   public library: LibrarySnapshot = { items: [] };
-  public customCatalogue?: CustomEffectCatalogue;
   public currentItem?: LibraryItem;
   public savedSceneSelection?: LibraryItem;
   public name = "";
@@ -147,13 +141,7 @@ export class PanelModel {
   public saveNameError?: string;
   public deletingItemId?: string;
   public liveApplyEnabled = restoredLiveApply();
-  public autoSaveEnabled = false;
-  public autoSaveInProgress = false;
-  public autoSaveFailed = false;
   public previewStatus?: PreviewStatus;
-  public previewDefaultStatus?: PreviewStatus;
-  public previewSnapshotRevision = 0;
-  public previewNotice?: string;
   public previewProgressVisible = false;
   public stateUpdatesUnavailable = false;
   public sceneWorkDirty = false;
@@ -256,18 +244,14 @@ export class PanelModel {
   }
 
   private flushReportedErrors(): void {
-    const message = this.notice ?? this.previewNotice;
+    const message = this.notice;
     if (!message || !this.errorHandler) {
       return;
     }
-    const preview = this.previewNotice === message;
     this.notice = undefined;
-    this.previewNotice = undefined;
     this.errorHandler(message, {
-      title: preview ? "Live change failed" : "Effect Studio error",
-      key: preview
-        ? `preview:${message}`
-        : `studio:${++this.errorSequence}`,
+      title: "Effect Studio error",
+      key: `studio:${++this.errorSequence}`,
     });
   }
 
@@ -310,10 +294,10 @@ export class PanelModel {
       `- Model: ${device.model}`,
       `- Hardware version: ${device.hw_version ?? unknown}`,
       `- Firmware version: ${device.fw_version ?? unknown}`,
-      ...(device.subordinate_20_version ? [`- Sub-controller 20 version: ${device.subordinate_20_version}`] : []),
-      ...(device.subordinate_21_version ? [`- Sub-controller 21 version: ${device.subordinate_21_version}`] : []),
+      ...(device.wifi_fw_version !== null ? [`- Wi-Fi firmware version: ${device.wifi_fw_version}`] : []),
+      ...(device.wifi_hw_version !== null ? [`- Wi-Fi hardware version: ${device.wifi_hw_version}`] : []),
       `- Integration version: ${this.integrationVersion ?? "not available (fill from Home Assistant)"}`,
-      "- Version source: integration observations; fill missing versions from the Govee app and identify any changes.",
+      "- Version source: integration observations; fill missing versions from the vendor app and identify any changes.",
       "",
       "### Observations",
       "- What I tried:",
@@ -328,36 +312,39 @@ export class PanelModel {
     ].join("\n");
   }
 
-  public get diyDestinationRequired(): boolean {
-    return (
-      this.modelCatalogue?.diy_destination_policy === "explicit_destination" &&
-      (
-        ["single", "multi"].includes(normaliseCustomEffectKind(this.content.kind) ?? "") ||
-        (this.content.kind === "advanced" && this.content.native_diy !== undefined)
-      )
-    );
+  public destinationRangeFor(content: EffectContent): DiyDestination | undefined {
+    if (content.kind === "opaque") return undefined;
+    return this.modelCatalogue?.destinations[content.kind as CustomEffectKind];
   }
 
-  public get diyDestinationConsent(): DiyDestinationConsent | undefined {
+  public destinationConsentFor(content: EffectContent): DiyDestinationConsent | undefined {
+    const range = this.destinationRangeFor(content);
     const approval = this.diyDestinationApproval;
     const device = this.selectedDevice;
     if (
-      !this.diyDestinationRequired ||
+      range === undefined ||
       approval === undefined ||
       device === undefined ||
-      this.modelCatalogue?.diy_destination_route === undefined ||
-      device.diy_destination_authority === undefined ||
       approval.config_entry_id !== device.config_entry_id ||
-      approval.model !== device.model ||
       approval.destination !== this.diyDestination ||
-      approval.minimum !== (this.modelCatalogue.diy_destination_min ?? 0) ||
-      approval.maximum !== (this.modelCatalogue.diy_destination_max ?? 0xffff) ||
-      approval.route !== this.modelCatalogue.diy_destination_route ||
-      approval.authority !== device.diy_destination_authority
+      approval.minimum !== range.min ||
+      approval.maximum !== range.max
     ) {
       return undefined;
     }
     return approval;
+  }
+
+  public get diyDestinationRequired(): boolean {
+    return this.diyDestinationRange !== undefined;
+  }
+
+  public get diyDestinationRange(): DiyDestination | undefined {
+    return this.destinationRangeFor(this.content);
+  }
+
+  public get diyDestinationConsent(): DiyDestinationConsent | undefined {
+    return this.destinationConsentFor(this.content);
   }
 
   public get observedDiyDestination(): number | undefined {
@@ -365,8 +352,8 @@ export class PanelModel {
       return undefined;
     }
     const code = this.selectedDevice?.active_state?.diy_code;
-    const minimum = this.modelCatalogue?.diy_destination_min ?? 0;
-    const maximum = this.modelCatalogue?.diy_destination_max ?? 0xffff;
+    const minimum = this.diyDestinationRange?.min ?? 0;
+    const maximum = this.diyDestinationRange?.max ?? 0xffff;
     return typeof code === "number" &&
       Number.isSafeInteger(code) &&
       code >= minimum &&
@@ -424,31 +411,11 @@ export class PanelModel {
   }
 
   public get modelCatalogue(): ModelEffectCatalogue | undefined {
-    const device = this.selectedDevice;
-    if (device?.catalogue) {
-      return {...device.catalogue, physical_ic_count: device.physical_ic_count};
-    }
-
-    const model = this.selectedModel;
-    const catalogue = model ? this.customCatalogue?.models[model] : undefined;
-    return catalogue && (catalogue.painted_addressing === "physical_ic" || this.selectedDevice?.music_settings !== undefined)
-      ? {
-          ...catalogue,
-          physical_ic_count: this.selectedDevice?.physical_ic_count,
-          music_settings: this.selectedDevice?.music_settings ?? catalogue.music_settings,
-          music_modes: catalogue.music_modes.filter(mode =>
-            this.selectedDevice?.music_settings === undefined || mode.id in this.selectedDevice.music_settings),
-          templates: catalogue.templates?.filter(template => template.content.kind !== "music_profile" ||
-            this.selectedDevice?.music_settings === undefined || template.content.mode in this.selectedDevice.music_settings),
-        }
-      : catalogue;
+    return this.selectedDevice?.catalogue;
   }
 
   public get editorCatalogue(): ModelEffectCatalogue | undefined {
-    const source = this.currentItem ? libraryItemModel(this.currentItem) : undefined;
-    return source && source !== this.selectedModel
-      ? this.customCatalogue?.models[source] ?? this.modelCatalogue
-      : this.modelCatalogue;
+    return this.modelCatalogue;
   }
 
   public get compatibilityNotice(): string | undefined {
@@ -458,18 +425,11 @@ export class PanelModel {
   }
 
   public get videoAvailable(): boolean {
-    return (
-      this.effectCategoryEnabled("video") &&
-      this.selectedDevice?.profiles.video !== "unsupported" &&
-      this.videoTemplates.length > 0
-    );
+    return this.videoTemplates.length > 0;
   }
 
   public get videoTemplates() {
-    if (
-      !this.effectCategoryEnabled("video") ||
-      this.selectedDevice?.profiles.video === "unsupported"
-    ) {
+    if (!this.effectCategoryEnabled("video")) {
       return [];
     }
     return videoCatalogueTemplates(this.modelCatalogue);
@@ -479,15 +439,12 @@ export class PanelModel {
     return videoCatalogueTemplate(this.modelCatalogue, mode);
   }
 
+  public get availableCustomCategories() {
+    return customEffectCategories(category => this.customEffectCategoryAvailable(category));
+  }
+
   public get customEffectsAvailable(): boolean {
-    const catalogue = this.modelCatalogue;
-    return Boolean(
-      this.selectedDevice?.static_composition || catalogue &&
-        (this.customEffectCategoryAvailable("single-layer") ||
-          this.customEffectCategoryAvailable("multi-layer") ||
-          this.customEffectCategoryAvailable("music") ||
-          this.customEffectCategoryAvailable("advanced")),
-    );
+    return this.availableCustomCategories.length > 0;
   }
 
   public get interactiveEffectsAvailable(): boolean {
@@ -496,10 +453,8 @@ export class PanelModel {
 
   public get customEffectListContext(): CustomEffectListContext {
     return {
-      model: this.selectedModel,
       catalogue: this.modelCatalogue,
       libraryItems: this.library.items,
-      staticComposition: this.selectedDevice?.static_composition,
       compatibilities: this.selectedDevice?.effect_compatibilities,
     };
   }
@@ -535,11 +490,16 @@ export class PanelModel {
     if (this.editorSource.kind === "catalogue") {
       return this.resetDirty;
     }
-    return this.editorSource.kind === "new" && (this.dirty || this.resetDirty);
+    return this.editorSource.kind === "new" && this.dirty;
+  }
+
+  private get completeCanvas(): boolean {
+    if (this.content.kind === "drawing") return this.content.layers.every(layer => layer.pixels.some(Boolean));
+    return this.content.kind !== "static_rgb" || this.content.segments.every(colour => colour !== null);
   }
 
   public get canSaveCurrentDraft(): boolean {
-    if (this.content.kind === "static_rgb" && this.content.segments.some(colour => colour === null)) return false;
+    if (!this.completeCanvas) return false;
     return (
       this.builtInDefaultDirty ||
       this.dirty ||
@@ -583,18 +543,15 @@ export class PanelModel {
         resetAvailable: this.resetBaseline !== undefined,
         resetDirty: this.resetDirty,
         defaultDirty: this.builtInDefaultDirty,
-        autoSaveEnabled: this.autoSaveEnabled,
-        autoSaveFailed: this.autoSaveFailed,
         liveApplyEnabled: this.liveApplyEnabled,
         canApply:
-          isEditableEffectContent(this.content) &&
           this.canApplyCurrentContent &&
           this.canControlSelectedDevice &&
           !this.stateUpdatesUnavailable &&
           (!this.diyDestinationRequired ||
             this.diyDestinationConsent !== undefined),
         canSave: this.canSaveCurrentDraft,
-        canSaveAs: this.content.kind !== "static_rgb" || this.content.segments.every(colour => colour !== null),
+        canSaveAs: this.completeCanvas,
         canMutate: this.isAdmin && !this.stateUpdatesUnavailable,
         busy: this.saving || this.applying || this.deletingCurrentItem,
       },
@@ -629,90 +586,20 @@ export class PanelModel {
   }
 
   public get canApplyCurrentContent(): boolean {
+    if (this.content.kind === "opaque") return false;
     const result = this.contentCompatibility;
-    return this.previewCapability === "supported" ||
-      (result !== undefined && result.deviceId === this.selectedDeviceId &&
-        result.content === this.content && result.result.state === "geometry_pending");
+    if (!result) return false;
+    return this.previewCapability === "supported" &&
+      result.deviceId === this.selectedDeviceId &&
+      result.content === this.content;
   }
 
   public get previewCapability() {
-    if (!isEditableEffectContent(this.content)) {
-      return undefined;
-    }
-    const device = this.selectedDevice;
-    if (!device) {
-      return undefined;
-    }
-    if (device.effect_compatibilities !== undefined) {
-      const result = this.contentCompatibility;
-      if (result?.deviceId === device.config_entry_id && result.content === this.content) {
-        if (result.result.state !== "compatible") return result.result.state === "incompatible" ? "unsupported" : "unknown";
-        if (this.content.kind !== "video_profile") return "supported";
-      } else {
-        return undefined;
-      }
-    }
-    if (device.effect_compatibilities === undefined &&
-        !effectContentEligible(this.content, this.modelCatalogue, device.model, device.segment_count)) {
-      return "unsupported";
-    }
-    switch (this.content.kind) {
-      case "static_rgb":
-        return device.static_composition ? "supported" : "unsupported";
-      case PAINTED_EFFECT_KIND:
-        return device.custom_effects.painted;
-      case SINGLE_EFFECT_KIND:
-        return device.custom_effects.single;
-      case MULTI_EFFECT_KIND:
-        return device.custom_effects.multi;
-      case TYPED_SINGLE_DIY_KIND:
-        return device.custom_effects.single;
-      case TYPED_MIXED_DIY_KIND:
-        return device.custom_effects.multi;
-      case "palette_diy":
-        return device.custom_effects.palette_diy;
-      case "native_effect":
-        return this.content.family === 798
-          ? device.custom_effects.painted
-          : device.custom_effects.single;
-      case "advanced":
-      case "scene_layered":
-        return device.custom_effects.advanced;
-      case "music_profile":
-        return device.profiles.music;
-      case "video_profile":
-        if (this.content.saturation !== null &&
-            this.content.saturation < (this.modelCatalogue?.video_controls?.saturation_min ?? 0)) {
-          return "unsupported";
-        }
-        if (this.content.sound_effects_softness !== null &&
-            (this.content.sound_effects_softness < (this.modelCatalogue?.video_controls?.softness_min ?? 1) ||
-             this.content.sound_effects_softness > (this.modelCatalogue?.video_controls?.softness_max ?? 100))) {
-          return "unsupported";
-        }
-        for (const [control, requested] of Object.entries({
-          capture_region: this.content.full_screen !== null,
-          saturation: this.content.saturation !== null,
-          sound_effects: this.content.sound_effects !== null || this.content.sound_effects_softness !== null,
-          white_balance: this.content.white_balance_position !== null || this.content.white_balance_value !== undefined,
-          relative_brightness: this.content.relative_brightness !== null,
-          whole_relative_brightness: this.content.whole_relative_brightness !== undefined,
-          blank_screen: this.content.blank_screen !== null,
-          black_border: this.content.black_border !== undefined,
-          hdr_contrast: this.content.hdr_enabled !== undefined || this.content.hdr_contrast !== undefined,
-        })) {
-          const state = device.video_control_states?.[control as keyof NonNullable<typeof device.video_control_states>];
-          if (requested && state && state !== "supported") return state;
-        }
-        return device.profiles.video;
-      case "workshop":
-      case "workshop_rgb":
-      case "workshop_rgbic_v2":
-        return device.custom_effects.workshop;
-      case "shared_scene_rgb":
-      case "shared_scene_rgbic_v1":
-        return "supported";
-    }
+    if (this.content.kind === "drawing" && !this.completeCanvas) return "unsupported";
+    if (!isEditableEffectContent(this.content) || !this.selectedDevice) return undefined;
+    const result = this.contentCompatibility;
+    if (!result || result.deviceId !== this.selectedDeviceId || result.content !== this.content) return undefined;
+    return result.result.state === "compatible" ? "supported" : "unsupported";
   }
 
   public get deletingCurrentItem(): boolean {
@@ -723,13 +610,9 @@ export class PanelModel {
   }
 
   public get selectedSingleEffectFamily(): DiyEffectFamily | undefined {
-    if (
-      !isSinglePaletteEffectContent(this.content)
-    ) {
-      return undefined;
-    }
+    if (this.content.kind !== "palette") return undefined;
     const family = this.content.family;
-    return this.modelCatalogue?.effects.find(
+    return this.modelCatalogue?.palette?.effects.find(
       (effect) => effect.family === family,
     );
   }
@@ -752,8 +635,8 @@ export class PanelModel {
   }
 
   private effectCategoryEnabled(category: CustomEffectCategory | "scenes" | "video"): boolean {
-    if (category === "static") return this.selectedDevice?.static_composition === true;
     const option = {
+      static: "effects",
       scenes: "scenes",
       video: "video",
       "single-layer": "effects",
@@ -766,13 +649,9 @@ export class PanelModel {
     return option !== "" && this.selectedDevice?.effect_categories.includes(option) === true;
   }
 
-  public defaultCustomEffectCategory(): CustomEffectCategory {
-    return (
-      ["single-layer", "static", "multi-layer", "music", "advanced"].find(
-        (category) =>
-          this.customEffectCategoryAvailable(category as CustomEffectCategory),
-      ) as CustomEffectCategory | undefined
-    ) ?? "single-layer";
+  public resolveCustomCategory(preferred: unknown): CustomEffectCategory {
+    const available = this.availableCustomCategories;
+    return available.find(({ category }) => category === preferred)?.category ?? available[0]?.category ?? "single-layer";
   }
 
   public customEffectKindAvailable(kind: string): boolean {
@@ -782,6 +661,10 @@ export class PanelModel {
   public get activePaintBrush(): PaintedSegmentDraft {
     if (!this.paintBrushOff) return [...this.paintColour];
     return this.content.kind === "static_rgb" ? [0, 0, 0] : null;
+  }
+
+  public get paintedSegmentCount(): number {
+    return this.modelCatalogue?.painted?.count ?? this.selectedDevice?.segment_count ?? 0;
   }
 
 }

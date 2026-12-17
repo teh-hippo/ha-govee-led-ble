@@ -242,11 +242,6 @@ export const effectStudioPanelStyles = [
       background: color-mix(in srgb, var(--studio-blue) 12%, transparent);
     }
 
-    .toolbar-mode-button.pending {
-      box-shadow: inset 0 0 0 var(--studio-border-width)
-        var(--studio-blue);
-    }
-
     .toolbar-control:focus-visible {
       outline: var(--studio-focus-width) solid var(--studio-blue);
       outline-offset: var(--studio-focus-offset);
@@ -461,6 +456,76 @@ export const effectStudioPanelStyles = [
     .empty-state a {
       color: var(--studio-blue);
       font-weight: var(--studio-font-weight-semibold);
+    }
+
+    .studio[hidden] {
+      display: none !important;
+    }
+
+    .off-workspace {
+      display: flex;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      padding: var(--studio-message-block-padding)
+        var(--studio-message-inline-padding);
+      background: color-mix(
+        in srgb,
+        #000 12%,
+        var(--secondary-background-color, var(--primary-background-color))
+      );
+    }
+
+    .off-workspace-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--studio-section-gap);
+      max-width: var(--studio-dialog-max-width);
+      width: 100%;
+      margin: auto;
+      padding: var(--studio-spacing-3xl, 28px);
+      border: var(--studio-border-width) solid var(--studio-border);
+      border-radius: var(--studio-card-radius);
+      background: var(--studio-card);
+      text-align: center;
+      box-shadow: 0 var(--studio-dialog-shadow-offset)
+        var(--studio-dialog-shadow-blur) rgb(0 0 0 / 22%);
+    }
+
+    .off-workspace-icon {
+      display: grid;
+      place-items: center;
+      width: 56px;
+      height: 56px;
+      border-radius: var(--studio-round-radius);
+      color: var(--studio-muted);
+      background: color-mix(
+        in srgb,
+        var(--primary-text-color, #212121) 7%,
+        var(--studio-card)
+      );
+      border: var(--studio-border-width) solid var(--studio-border);
+    }
+
+    .off-workspace-icon svg {
+      width: 28px;
+      height: 28px;
+      fill: currentColor;
+    }
+
+    .off-workspace-card p {
+      margin: 0;
+      color: var(--primary-text-color);
+      line-height: var(--studio-muted-line-height);
+    }
+
+    .off-workspace-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--studio-control-gap);
+      margin-top: var(--studio-tight-gap);
     }
 
     .studio.scenes-mode {
@@ -924,6 +989,14 @@ export const effectStudioPanelStyles = [
 
       .paint-off.active {
         border-color: var(--studio-blue);
+      }
+
+      .off-workspace {
+        background: var(--secondary-background-color, var(--primary-background-color));
+      }
+
+      .off-workspace-icon {
+        background: var(--primary-background-color);
       }
     }
 

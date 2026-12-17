@@ -1,0 +1,333 @@
+# Upgrade compatibility
+
+Use the last published release to establish user expectations, not device behaviour.  Compare the target branch
+separately.  Apply [support policy](../CONTRIBUTING.md#support-status) and verify [device evidence](evidence.md)
+before explaining any historical difference.  Keep compatibility handling out of model declarations.
+Preserve what users can do, not every historical spelling.  When correcting a name, document the replacement
+and any required automation change.  Prefer a general, unambiguous matching rule over per-model aliases.
+
+## Open upgrade gaps
+
+Back up Home Assistant before updating.  The minimum version rises from 2026.9 to 2026.11.
+Both v7.41.0 and v8.0.0-rc.77 create version-8 config entries.  Keep those entries and their registry rows.
+Entries before version 8 require fresh setup.  The rebuild does not migrate saved effects or preferences.
+An unsupported store version leaves the affected feature unavailable without rewriting the store.
+Recreate older effects in the current format rather than changing version numbers or renaming fields.
+
+Search scripts and automations for these removed `ha_govee_led_ble` actions:
+
+- **H6099:** Replace `set_installation_direction` and `read_installation_controls` with the
+  **Strip direction** select and **Camera status** sensor.  Use the options shown on the device
+  rather than copying the old numeric direction into an automation.
+- **DreamView:** Remove `replace_dreamview_group`, `delete_dreamview_group`, `read_dreamview_group`
+  and `set_dreamview_sample`.  The integration [controls existing groups](known-problems.md) only.
+  Check for member entries disabled by the previous version before expecting independent control.
+- **H1AB2 on v8.0.0-rc.77:** Remove `calibrate_strip`.  Home Assistant can read the installed
+  length but cannot set it.
+
+Studio no longer saves edits automatically.  Use Save to keep a draft and Apply to change the light.
+Turning Live off leaves the light and draft unchanged.  Use Cancel when available to restore the original appearance.
+Movie and Game share current Video settings instead of loading separate defaults on a source switch.
+Use a saved profile to recall specific settings.
+
+The [v7.41.0 device table](https://github.com/teh-hippo/ha-govee-led-ble/blob/v7.41.0/README.md#device-support)
+lists 29 models.  All are registered.
+
+H7025 reads the configured string count (15 bulbs per string, one or two strings) without offering a count change.
+All 114 scene ID pairs remain, including Rainbow (15683, 25512).  For duplicate labels, select Christmas-A/B,
+Halloween-A/B/C/D, Party-A/B or Meditation [Life]/[Emotion].
+H7020, H7025, H7029, H705A and H70C2 require a confirmed destination from 1 to 240 for Basic and Mixed palettes.
+This also applies to H70C2 Paint and H7025 bulb effects.  The bulb upload does not select the destination;
+activation after a successful upload does.
+Star Flash requires a saved secondary colour.  If an older document omitted it, recreate the effect and choose
+the background colour explicitly.
+The [owner confirmation](https://github.com/teh-hippo/ha-govee-led-ble/issues/451) on `master` supersedes the release's Experimental label.
+
+H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
+H6181 and H6182 use A1 for original controllers and A3 for remapped controllers.
+H6179 uses A1.  The `FE` prefix on A1 uploads is not the activation slot.
+Choose a destination from 1 to 240 for saved palettes, including H6046, H6072 and H6076.
+H6072 and H6076 Paint also require a destination where supported.  H607C instead has a separate sketch
+control that always activates 800.  Remove any explicit palette slot from H607C Paint automations.
+
+H1771 retains [owner-confirmed support](https://github.com/teh-hippo/ha-govee-led-ble/issues/558) from `1f8be35b`.
+It keeps the numbered switch IDs and labels them Main and Back.  The reference header sends `33 36 00 <0|1>`
+for main and `33 36 01 <0|1>` for back.  In the combined `36` record, bits 0, 1 and 2 are master, source 0
+and source 1 respectively.  Standalone `AA 36` instead reports two separate source bytes.
+The colour preview gates the first three positions on source 0 and the last on source 1, but its artwork
+labels the three as back and the single position as main.  Physical mapping remains unconfirmed.
+The reference reads static mode `0D`; hardware 3.08.01 with firmware 1.00.09 reported `AA 05 15 00 08 98`
+at 2200 K.  Both replies are accepted without a version gate.  Static writes use `15`.
+Effect Off restores colour, relative brightness and source power without changing Gradual.
+Live restores a changed Gradual setting only from fresh observations.
+All 81 catalogue scenes remain available, with the eight type-5 scenes selected without upload.
+Studio offers four first-section and sixteen second-section presets.  Basic derives the first section from
+the second's temperature or colours.  Advanced permits independent sections, including switching one off.
+Authored effects start at DIY code 254 only after upload acknowledgement.
+
+H605C requires an advertised 1/1 pair.  Existing entries keep their data and options but cannot connect
+on 1/2, an unknown pair or a missing ID.  The 1/2 registration covers setup and calibration, not light control.
+H605C no longer exposes or queries power-on behaviour because the reference does not register that setting.
+Video changes retain reported inline values rather than resetting them.  Where per-zone brightness is unavailable,
+whole-strip brightness requires firmware 1.00.09, Wi-Fi firmware 1.00.04 and Wi-Fi hardware 1.03.30 or later.
+The lamp must report the requested percentage before it is confirmed.  Palette and Paint require a destination from 1 through 240.
+H607C catalogue playback includes compose scenes and their speed options.  Pole and base switches require
+the matching device-information read after acknowledgement.  Nine standalone music modes and a paired mode
+are available.  Paired music allows independent pole and base colours.  Existing shared palettes apply to both
+parts unless overridden, and each selected mode determines its own colour limits.  Music DreamView groups use
+switch and brightness settings without a video group identifier.  Single and paired palette effects and Paint
+use saved destinations 1 through 240.  Existing native documents still need upgrade verification.
+H619A was subsequently promoted to Supported on `master` (`8268da6d`).
+
+All 48 models in the master device table at `a00d1864` are registered.
+
+H1A42 has 12 nominal physical ICs.  Paint and music use the installed count; section reads and writes use
+the lesser of that count and five on both protocol IDs (1/1 and 1/2).
+Paint and palette require saved destinations 1 through 240.  Use editor variants 20–32 instead of selector 501 as a template ID.
+Fire and Forest apply catalogue speed defaults.  Leave codes 42 and 43 out on catalogue refresh (issue #769).
+
+H6093 replays projection power, packed settings, brightness, RGB and catalogue selectors.
+Only protocol 2/1 grants DreamView laser participation.  Track selection starts local playback;
+pause and resume read the current selection independently of speaker volume and sound enable.
+The historical Kelvin commands and layered authoring templates remain recorded but are not exposed.
+
+H8604 has a 240-entry catalogue and replays both HDMI video encodings.
+The six historical Wi-Fi identities reverse firmware and hardware in the saturation gate.
+None exercises the positive case of firmware 2.02.11 or later with hardware 2.01.11.
+Separate admission and readback cases exercise the corrected gate, not the historical transposition.
+
+H705A (#596) is Experimental.  Replay the installation probes against resolved identities,
+not the union of commands in the historical declaration.  Protocol 1/1 offers refresh (`33 42`),
+while 1/2 sets one to nine strings (`33 0F <count>`).  The historical unidentified profile permits
+neither.  The reference settings screen checks for 1/1 and otherwise offers the count selector;
+only 1/1 and 1/2 are registered.  A physical count report updates the displayed string count by
+dividing by 12, not by the four lights used for a colour section.  The catalogue retains all 94
+`master` scene ID pairs and adds one.
+
+H7029 protocol 1/1 retains all 80 scene ID pairs.  The installed bulb count (8, 16, 23 or 24) is read-only.
+Automations that changed the configured strings must stop writing that setting.  Spin presets use four layers
+and start through scene 510 rather than a DIY slot.
+New H7020, H7029 and H705A Spin effects use the editor's seven colours and movement speed 248.
+H7020 and H7029 reverse direction between presets.  H705A starts both presets with the same directions.
+
+On H6125, protocol 10/3 uses 2000–9000 K even on [unconfirmed early firmware](known-problems.md).
+Other registered protocols change from 2700–6500 K to 2000–9000 K at firmware 1.03.01.
+On protocol 1/1 the local scene list then includes Sunrise and Sunset, but not Halloween or Work [Legacy].
+Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
+Choose a destination from 1 to 240 for Paint and saved palettes.  Unlisted 10/4 uses the experimental 10/3 fallback.
+
+The original H6127 controller uses 2700–6500 K.  Firmware 1.03.01 switches to fifteen sections and 2000–9000 K.
+Before firmware 1.01.20, the editor accepts up to four colours per palette rather than eight.
+Music palettes offer Spectrum and Rolling, with Rhythm added at 1.01.20.
+The original editor uses multipart palette transfers, even on firmware
+1.01.16 through 1.01.19 where historical playback used an inline four-colour command.  Mixed palettes
+require 1.01.20.  Protocol 10/3 supports blending.  Unregistered 10/4 uses the experimental 10/3 fallback,
+not a verified 10/4 command set.
+
+H6117, H6127 and H60A1 activate saved Basic and Mixed palettes at the chosen destination (1–240).
+H60B0 uses the same range for source and section fades.  Its combined scenes still start at scene 510.
+H60B0 now gets both BLE versions in the combined connection reply instead of sending master's standalone reads.
+H1771 two-section effects and H60B2 sized palettes also require a destination in this range.
+H60B2 sized palettes now store direction as `up` or `down`.  Recreate drafts saved with numeric direction codes; there is no migration.
+On H6117, H6125 and H6127 the A1 upload prefix stays `FE` regardless of destination.  A3 uploads omit that prefix.
+These saved palettes report as `Custom` and no longer appear in the light effect picker.
+Choose a destination and confirm overwrite in Studio.  For automations, use `apply_custom_effect` with
+`diy_destination` and `overwrite_confirmed: true` after checking which slot will be replaced.
+
+Reconcile the actual release and candidate at publication; this dated comparison is not a live registry.
+
+H6072 now displays 2200–6500 K in Home Assistant.  Automations requesting colour temperature use this
+range instead of the historical 2000–9000 K command range.  The wire range is unchanged.
+
+H1A43 retains all 161 catalogue ID pairs and labels from `master`.  Fire and Forest now use the catalogue
+speed defaults.  Piano Keys starts with 15 keys rather than 10 at the nominal 20 lights.
+Shortened strips expose one section per installed light up to 15.  Paint still addresses each physical light.
+Choose a DIY slot from 1 to 240 for Paint and palettes.
+Where `master` required only power, brightness and colour mode, H1A43 setup now also waits for firmware,
+hardware, installed light count and segment replies.  Missing replies can delay setup.
+
+For H1AB2, select Shine by editor ID 15 rather than `template:layered:shine`.
+Shine and Meteor Shower (16) start scene 2002.  Spin (17) starts temporary DIY 254.
+H1AB2, H612A, H61E5 and H61F5 require a confirmed destination from 1 to 240 for Paint and Basic or Mixed palettes.
+Paint sends direction codes rather than the catalogue IDs 57–62 used by `master`.
+The black background and physical light addressing are unchanged.
+Short strips retain the editor's selection counts and implicit full width instead of fitting Shine to installed length.
+
+For H6102, H6117, H6125, H6127 (protocol 1/1 from firmware 1.04.00), H612A, H617C, H617E, H617F, H61E5 and H61F5, select an editor template by ID 20–32
+where offered, not the historical generic template IDs 501–507.
+The latter are scene selectors for saved effects.  Variants in the same family share their selector,
+so readback confirms the family but cannot distinguish its variants.
+
+Before replacing the published implementation, account for every model, verify the upgrade paths below and
+independently affirm each model against the [regression cases](regression-cases.md) and applicable evidence.
+Include H60A6 identities without a protocol ID.  In particular, do not assume the following are compatible:
+
+- **Effect names:** master's scene aliases (`Scene: X`, `X [Scene]`, `Built-in` forms), legacy music slugs and the
+  reserved names; automations call these.
+- **Scene names from other catalogues:** H617E users know some scenes by H617A's names.
+- **Saved Studio items** made for another model, those stored under model-named kinds (`h617a_painted`,
+  `h6179_single_diy`, …; the design names kinds for their shape), and stored effect names that collide with built-ins.
+
+### Release inventory against `22b985b7`
+
+This compares software contracts, not the reference or observed lamp behaviour.
+Every SKU in the [release contract](https://github.com/teh-hippo/ha-govee-led-ble/blob/v7.41.0/custom_components/ha_govee_led_ble/effect_contracts.py)
+declared `scene_builtin`.  Additional distinct persistent kinds before profile filtering:
+
+- **P** `scene_palette`, **L** `scene_layered`, **D** both `h617a_single` and `h617a_multi`, **T** `h617a_painted`.
+- **M** `music_profile`, **V** `video_profile`, **A** `advanced`, **W** `workshop`, **N** `native_effect`.
+- **H** both `h6179_single_diy` and `h6179_mixed_diy`, **Y** `palette_diy`.
+
+**Exact** counts distinct `(name, scene_id, effect_id)` triples in the
+[release catalogues](https://github.com/teh-hippo/ha-govee-led-ble/tree/v7.41.0/custom_components/ha_govee_led_ble/scene_catalogues)
+also present as `(base_label, *scene.template)` in [scene entries](../custom_components/ha_govee_led_ble/effect_names.py)
+across the union of [model outcomes](../custom_components/ha_govee_led_ble/models/rules.py), with scenes enabled.
+Duplicates by name can have different IDs.  A match proves neither unique selection nor saved playback;
+a miss can mean relabelling or different template IDs, not necessarily a lost scene.
+
+**Entry**: `8` means the version 8 model key resolves, not that setup succeeds.
+All registered rows read firmware and hardware.  Extra inputs from `required`: **ID** means a rule considers
+the advertised protocol ID, not necessarily that absence blocks setup; **IC** installed light count; **S** configured strings.
+**Absent** means no registered target for setup, names or playback.
+
+| SKU | Extra kinds | Exact | Entry and identity |
+|---|---|---:|---|
+| H1771 | NM | 81/81 | 8 |
+| H1A42 | TDM | - | 8 IC |
+| H600A | PD | 63/63 | 8 |
+| H601C | PD | 66/66 | 8 |
+| H6046 | PLDMAW | 74/76 | 8 |
+| H605C | PLTDMVAW | - | Absent |
+| H6072 | PLTDMA | - | Absent |
+| H6076 | LTDMAW | 106/110 | 8 ID |
+| H607C | LNTMW | - | Absent |
+| H6097 | PLTDMV | - | Absent |
+| H6099 | TDMV | 88/240 | 8 IC |
+| H60A1 | LD | 77/79 | 8 ID |
+| H60A6 | N | 86/86 | 8 ID |
+| H60B0 | LNM | 111/111 | 8, ID.  Without a registered protocol pair, power and brightness only. |
+| H6102 | PLTDMA | 88/240 | 8 ID |
+| H6117 | PLTDMAW | 88/240 | 8 ID |
+| H6125 | PLTDMAW | 88/240 | 8 ID |
+| H6179 | HM | 0/83 | 8 |
+| H617A | PLTDMAW | 77/83 | 8 |
+| H617C | PLTDMAW | 88/240 | 8 |
+| H617E | PLTDMAW | 88/240 | 8 |
+| H617F | PLTDMAW | 88/240 | 8 |
+| H6181 | PDM | 79/83 | 8 |
+| H6199 | PLYMVAW | 88/240 | 8 ID |
+| H619A | PLTDMAW | 88/240 | 8 |
+| H61F5 | TDM | - | Absent |
+| H66A0 | TDMV | 151/155 | 8 IC |
+| H7020 | LDAM | 50/51 | 8 ID S |
+| H7025 | LDM | 104/114 | 8 S |
+
+[Saved content](../custom_components/ha_govee_led_ble/effects/content.py) retains the three scene kind names.
+Older Paint, music and native documents are not converted for playback.
+
+H60A6 native preset 15 (Color Painting) uses family 798 and selector 254.  Direct Paint uses selector 800.
+Spatial saves motion settings separately from native imports.  Applying Spatial requires a confirmed
+destination (1–240).  Existing native DIY imports keep selector 254.  Unsupported motions are not substituted.
+The v7.41.0 native validator accepted only families 797 and 798 for H60A6.
+Earlier rebuilds offered preset 15 as family 774, which belongs to H70Dx.
+Studio saved copies as authored content without a source template or model, so even a matching preset ID
+cannot distinguish those copies from foreign content.  They remain stored unchanged but cannot play on H60A6.
+Start from the corrected Color Painting preset and save a new copy.
+The remaining non-scene kinds have no equivalent conversion.  Do not rename their JSON keys to force playback.
+Back up the library and recreate affected effects where available.
+
+The [release checks](../tests/models/test_release_catalogues.py) exercise `Scene: X` and `X [Scene]`
+with one example per registered SKU.  H6179 `Breathe` retains code 10 but its template changes from
+`(100, 97)` to `(10, 0)`.  Use the current displayed name rather than assuming a saved template still works.
+`Built-in` qualifications depend on the displayed collision label.  Recheck music and video names separately.
+H7020 needs protocol 1/1 or 2/1 for its string controls.  Without an ID H60A6 grants sections only on
+firmware 1.00.41 with hardware 1.04.03; see the [declaration](../custom_components/ha_govee_led_ble/models/h60a6/__init__.py).
+
+[Entry setup](../custom_components/ha_govee_led_ble/__init__.py) rejects absent models and conflicting recognised advertisements.
+Use Reconfigure to correct a mismatched model.
+The tests check that failed setup retains data and options.
+H6102 restores `h6102_app_firmware`, `h6102_app_hardware` and `h6102_pact` from the
+[release flow](https://github.com/teh-hippo/ha-govee-led-ble/blob/v7.41.0/custom_components/ha_govee_led_ble/config_flow.py).
+Fresh replies and advertisements replace configured values.  Before firmware 1.01.20 the effective hardware is
+1.00.00.  Before 1.03.01, editing music preserves the extra byte from the lamp rather than displaying a sensitivity
+slider.  Spectrum and Rolling also retain the last reported RGB unless a new colour is chosen.
+Saved palettes always activate at the selected DIY destination.  On protocol 1, the upload starts with
+that destination before firmware 1.03.01 and with `FE` from 1.03.01.
+On H6102 and H6127 protocol 1/1, catalogue selection requires firmware 1.06.00 and hardware 1.00.03 or later
+for format 1 scenes such as Universe B.  The reference's shared-effect check accepts hardware 1.00.02,
+but that does not establish catalogue playback.  Earlier versions that support uploads can still select Universe A.
+H66A0 saved grouped effects keep their layers and start the scene for their family rather than the editor's
+temporary scene 2002.  Existing saved records need no conversion.
+
+H6199 Video profiles can set whole-strip brightness (1–100) on supported firmware and Wi-Fi revisions.
+Protocol 1/1 can offer this alongside zone brightness because the whole-strip value travels in the mode command.
+Where brightness uses a separate register, zone controls replace that register.  Missing Wi-Fi versions leave
+these controls unavailable.  Profiles that omit brightness keep the reported mode value.
+
+On H6199 protocol 1/1, white balance is read-only where available.
+Remove `white_balance_position` from saved Video profiles before applying them on that protocol.
+
+H6117 accepts scene uploads from firmware 1.04.00 on hardware 1.00.02 or later.
+Format 1 scenes such as Green Reign and Awaken C also require firmware 1.06.00.
+H6117 offers Gradual on the Colour screen from hardware 1.00.02 or firmware 1.03.18.  Either threshold suffices.
+Version 8 uses the configured model and `effect_categories`, not the entry title or `effect_families`.
+
+### Current saved effects
+
+The [scene selection test](../tests/models/test_release_upgrade.py) uses a current H617A library.
+On the fake lamp `Sunrise`, `Scene: Sunrise`,
+`Sunrise [Scene]` and the saved copy `Morning [Scene, Saved]` produce the same writes.
+`Morning [Scene, Built-in]` selects a different effect.  Bare `Morning` fails in this collision;
+use the qualified name shown in the light's effect list.
+
+On protocol 10/1, Paint addresses 15, 30, 30 and 45 physical lights on H617A, H617C, H617E and H617F respectively.
+These four strips, H618A and H619A require a confirmed DIY destination from 1 to 240 for Paint,
+Basic and Mixed palettes.  They no longer assume destination 800 for Paint or 24 for palettes.
+H6099 Paint addresses 50 physical lights rather than 14 sections.  It also requires explicit overwrite
+consent for a destination from 1 to 240.  Select the destination in Studio before applying the effect.
+
+## The byte baseline
+
+Run the [historical replay](../tools/rebuild_baseline/README.md) for every recorded identity.
+Compare each difference with the evidence for that identity.  Fix implementation mistakes.  Document proven
+historical disagreements in [`KNOWN_FAILURES`](../tools/rebuild_baseline/expectations.py) with a specific reason.
+Only one exception may match a graded record.  Use `=` for an exact label or command: `=brightness.1`
+does not also match `brightness.100`.  Split overlapping firmware ranges rather than relying on rule order.
+Obtain approval for `UNGRADED`.  Never exempt a case just to pass a test.  Report sibling discrepancies separately.
+Keep the baseline until equivalent protection has been demonstrated and its removal explicitly agreed.
+
+Known baseline limits:
+
+- H6182 discovery is **UNGRADED** for all 34 historical identities: none retained the observed Bluetooth name.
+  Command replay uses explicit original (absent or partial ID) and advertised (complete pair) test profiles only.
+  Setup tests exercise actual name selection separately.  Use Shiny instead of Radiant for music mode 49.
+
+- The baseline keeps its recorded labels (`baseline.json` "revisions": `legacy`, `modern`, `pact…`);
+  `tests/models/test_baseline.py` maps each to an identity from its recorded context.
+- [The inventory](../tools/rebuild_baseline/identities.py) pins the historical commit, SKUs, revision labels and
+  identity inputs, including models not yet registered.  Missing expected records are a coverage defect.
+  Replay applies to registered historical models only.  For a genuinely new SKU, record release tag and branch
+  history checks in [`NEW_MODELS`](../tests/models/test_baseline.py), with [independently reviewed](evidence.md#independent-review)
+  reference evidence, expected success frames and a specific refusal.  Never derive expectations from runtime output.
+- H60A6's recorded unlisted 2/1 identity is resolved as the newest listed ID, 1/3, as the architecture requires,
+  granting sections and settings master withheld. The baseline names every affected request as a known
+  disagreement; protocol-ID-only records still wait for firmware and hardware.
+- H6199 camera controls cover every identity whose command language is known; master offered them on one qualified
+  identity.
+
+## What an upgrade touches
+
+Exercise these paths on upgrade, not just on a clean install:
+
+1. **Entity unique IDs:** keep the lower-case Bluetooth address without colons and the translation keys used for
+   number IDs. A part's light uses `{addr}_{key}` and retains its hidden `{addr}_{key}_enabled` switch.
+   H7020 and H705A retain the `{addr}_configured_strings` select.  H705A retains `{addr}_refresh_installation`
+   on protocol 1/1. Unexpected ID changes create `_2` entities and break automations.
+2. **Effect names:** the `effect_list` labels, scene and music aliases and reserved names that automations call.
+3. **Storage versions:** check exact versions, UUID and entry-ID keying.  Unsupported stores must remain untouched.
+4. **DreamView claims:** members the earlier release disabled stay disabled; nothing touches private HA stores.
+5. **Config-entry semantics:** the entry version, explicit model, H6102's identity keys and refusal of conflicting advertisements.
+6. **Restore state:** brightness, colour and segments must restore on the first boot after upgrade.
+7. **Panel path:** `ha-govee-led-ble/editor/<entry_id>` for bookmarks and the device page link.
+
+Start with [contract tests](../tests/contract/).  Record any untested upgrade scenario as a gap.

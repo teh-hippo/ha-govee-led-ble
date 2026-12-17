@@ -10,55 +10,35 @@ PYTEST_WORKERS ?= 4
 BUILD_DIR := .build
 DIST_DIR := dist
 INTEGRATION_DIR := custom_components/ha_govee_led_ble
-PROTOCOL_DIR := $(INTEGRATION_DIR)/generated_protocol
+PROTOCOL_DIR := $(INTEGRATION_DIR)/protocol/generated
 FRONTEND_OUTPUT_DIR := $(INTEGRATION_DIR)/frontend
 
-PROTOCOL_ROOTS_FILE := scripts/kaitai-runtime-roots.txt
-PROTOCOL_OUTPUTS_FILE := scripts/kaitai-runtime-outputs.txt
-PROTOCOL_OUTPUT_NAMES := $(shell sed -e '/^[[:space:]]*$$/d' -e '/^[[:space:]]*#/d' $(PROTOCOL_OUTPUTS_FILE))
-PROTOCOL_OUTPUTS := $(addprefix $(PROTOCOL_DIR)/,$(PROTOCOL_OUTPUT_NAMES))
-PROTOCOL_INPUTS := $(sort $(shell find tools/ble/kaitai -type f -name '*.ksy' -print)) scripts/generate-kaitai.sh $(PROTOCOL_ROOTS_FILE) $(PROTOCOL_OUTPUTS_FILE) .kaitai-version Makefile
+PROTOCOL_BLOCKS := $(sort $(wildcard $(INTEGRATION_DIR)/protocol/blocks/*.ksy))
+PROTOCOL_MODELS := $(sort $(wildcard $(INTEGRATION_DIR)/models/*/*.ksy))
+PROTOCOL_SCHEMAS := $(sort $(shell find $(INTEGRATION_DIR) -type f -name '*.ksy' -print))
+ifneq ($(filter-out $(PROTOCOL_BLOCKS) $(PROTOCOL_MODELS),$(PROTOCOL_SCHEMAS)),)
+$(error Unexpected .ksy path outside protocol/blocks or models/<sku>: $(filter-out $(PROTOCOL_BLOCKS) $(PROTOCOL_MODELS),$(PROTOCOL_SCHEMAS)))
+endif
+PROTOCOL_BLOCK_OUTPUTS := $(PROTOCOL_DIR)/__init__.py $(addprefix $(PROTOCOL_DIR)/,$(addsuffix .py,$(basename $(notdir $(PROTOCOL_BLOCKS)))))
+PROTOCOL_MODEL_OUTPUTS := $(addprefix $(PROTOCOL_DIR)/,$(addsuffix .py,$(basename $(notdir $(PROTOCOL_MODELS)))))
+PROTOCOL_OUTPUTS := $(PROTOCOL_BLOCK_OUTPUTS) $(PROTOCOL_MODEL_OUTPUTS)
+PROTOCOL_COMMON_INPUTS := $(PROTOCOL_BLOCKS) scripts/generate-kaitai.sh scripts/schema_writers.py .kaitai-version Makefile
+PROTOCOL_STALE_OUTPUTS := $(filter-out $(PROTOCOL_OUTPUTS),$(wildcard $(PROTOCOL_DIR)/*.py))
+TEST_LAMP_SCHEMAS := $(sort $(wildcard tests/lamps/*.ksy))
+TEST_LAMP_OUTPUTS := $(addprefix tests/lamps/generated/,$(addsuffix .py,$(basename $(notdir $(TEST_LAMP_SCHEMAS)))))
+TEST_LAMP_STALE_OUTPUTS := $(filter-out $(TEST_LAMP_OUTPUTS),$(wildcard tests/lamps/generated/*.py))
 
-FRONTEND_MANIFEST := $(FRONTEND_OUTPUT_DIR)/manifest.json
 FRONTEND_BOOTSTRAP := $(FRONTEND_OUTPUT_DIR)/effect-studio-bootstrap.js
-FRONTEND_CHUNK_NAMES := $(shell \
-	python3 -c 'import json, pathlib; path = pathlib.Path("$(FRONTEND_MANIFEST)"); print(" ".join(json.loads(path.read_text()).get("chunks", [])) if path.is_file() else "")' \
-	2>/dev/null)
-FRONTEND_CHUNKS := $(addprefix $(FRONTEND_OUTPUT_DIR)/,$(FRONTEND_CHUNK_NAMES))
-FRONTEND_OUTPUTS := $(FRONTEND_BOOTSTRAP) $(FRONTEND_CHUNKS) $(FRONTEND_MANIFEST)
+FRONTEND_OUTPUTS := $(FRONTEND_BOOTSTRAP)
 FRONTEND_NODE_MODULES_LOCK := frontend/node_modules/.package-lock.json
 FRONTEND_SOURCE := $(shell find frontend/src -type f -print | LC_ALL=C sort)
 FRONTEND_CONFIG := frontend/package.json frontend/package-lock.json frontend/tsconfig.json frontend/vite.config.ts frontend/vite.dev.config.ts frontend/vitest.config.ts
-FRONTEND_CONTRACTS := \
-	frontend/src/contracts.ts \
-	tools/generate_frontend_contract_fixtures.py \
-	$(INTEGRATION_DIR)/const.py \
-	$(wildcard $(INTEGRATION_DIR)/effect_catalogue*.py) \
-	$(INTEGRATION_DIR)/effect_contracts.py \
-	$(INTEGRATION_DIR)/effect_deployments.py \
-	$(INTEGRATION_DIR)/effect_domain.py \
-	$(INTEGRATION_DIR)/effect_identity.py \
-	$(INTEGRATION_DIR)/effect_migration.py \
-	$(INTEGRATION_DIR)/effect_scene_defaults.py \
-	$(INTEGRATION_DIR)/effect_preview.py \
-	$(INTEGRATION_DIR)/effect_scenes.py \
-	$(INTEGRATION_DIR)/effect_storage.py \
-	$(INTEGRATION_DIR)/effect_websocket_payloads.py \
-	$(INTEGRATION_DIR)/scenes.py \
-	$(wildcard $(INTEGRATION_DIR)/scene_catalogues/*.json)
-FRONTEND_INPUTS := $(sort $(FRONTEND_SOURCE) $(FRONTEND_CONFIG) $(FRONTEND_CONTRACTS) scripts/generate-frontend.sh .node-version Makefile)
-FRONTEND_FIXTURE := frontend/tests/fixtures/backend-contracts.json
-FRONTEND_FIXTURE_INPUTS := \
-	$(shell find $(INTEGRATION_DIR) -type f -name '*.py' ! -path '$(INTEGRATION_DIR)/generated_protocol/*' -print | LC_ALL=C sort) \
-	$(wildcard $(INTEGRATION_DIR)/scene_catalogues/*.json) \
-	tools/generate_frontend_contract_fixtures.py \
-	$(wildcard pyproject.toml uv.lock) \
-	Makefile
+FRONTEND_INPUTS := $(sort $(FRONTEND_SOURCE) $(FRONTEND_CONFIG) $(INTEGRATION_DIR)/manifest.json scripts/generate-frontend.sh .node-version Makefile)
 
 PACKAGE_PATH := $(DIST_DIR)/ha_govee_led_ble.zip
 
-.PHONY: bootstrap fixtures protocol frontend build check check-fast check-core check-code check-lint check-static check-tests \
-	package clean verify-node verify-kaitai verify-protocol verify-protocol-fresh verify-frontend verify-generated
+.PHONY: bootstrap protocol frontend build check check-fast check-core check-code check-lint check-static check-tests \
+	check-local package clean verify-node verify-kaitai
 
 bootstrap:
 	@command -v uv >/dev/null 2>&1 || { echo "uv is required; install the version accepted by pyproject.toml" >&2; exit 1; }
@@ -66,6 +46,7 @@ bootstrap:
 	$(MAKE) --no-print-directory verify-kaitai
 	uv sync --locked --all-groups
 	npm --prefix frontend ci --ignore-scripts
+	npm --prefix frontend exec -- playwright install webkit
 
 verify-node:
 	@expected="$$(cat .node-version)"; actual="$$($(NODE) --version)"; \
@@ -75,10 +56,22 @@ verify-node:
 verify-kaitai:
 	@bash scripts/generate-kaitai.sh verify >/dev/null
 
-$(PROTOCOL_OUTPUTS) &: $(PROTOCOL_INPUTS) | verify-kaitai
+$(PROTOCOL_BLOCK_OUTPUTS) &: $(PROTOCOL_COMMON_INPUTS) | verify-kaitai
 	bash scripts/generate-kaitai.sh runtime
 
-protocol: verify-kaitai $(PROTOCOL_OUTPUTS)
+define MODEL_PROTOCOL_RULE
+$(PROTOCOL_DIR)/$(basename $(notdir $(1))).py: $(1) $(PROTOCOL_BLOCK_OUTPUTS) | verify-kaitai
+	@[[ -f "$$@" && ! "$$<" -nt "$$@" && ! "$(PROTOCOL_DIR)/__init__.py" -nt "$$@" ]] || bash scripts/generate-kaitai.sh model $(1)
+endef
+$(foreach spec,$(PROTOCOL_MODELS),$(eval $(call MODEL_PROTOCOL_RULE,$(spec))))
+
+protocol: verify-kaitai $(PROTOCOL_OUTPUTS) $(TEST_LAMP_OUTPUTS)
+ifneq ($(strip $(PROTOCOL_STALE_OUTPUTS) $(TEST_LAMP_STALE_OUTPUTS)),)
+	rm -f $(PROTOCOL_STALE_OUTPUTS) $(TEST_LAMP_STALE_OUTPUTS)
+endif
+
+$(TEST_LAMP_OUTPUTS) &: $(TEST_LAMP_SCHEMAS) $(PROTOCOL_COMMON_INPUTS) | verify-kaitai
+	bash scripts/generate-kaitai.sh tests
 
 $(FRONTEND_NODE_MODULES_LOCK): frontend/package.json frontend/package-lock.json .node-version | verify-node
 	$(NPM) --prefix frontend ci --ignore-scripts
@@ -90,59 +83,17 @@ frontend: verify-node $(FRONTEND_OUTPUTS)
 
 build: protocol frontend
 
-verify-protocol: protocol
-	rm -rf $(BUILD_DIR)/verify-protocol
-	mkdir -p $(BUILD_DIR)/verify-protocol
-	bash scripts/generate-kaitai.sh all $(BUILD_DIR)/verify-protocol/all >/dev/null
-	KAITAI_GENERATED_DIR=$(BUILD_DIR)/verify-protocol/all uv run --no-sync pytest tests/test_kaitai_protocol.py -q
-	bash scripts/generate-kaitai.sh runtime-from \
-		$(BUILD_DIR)/verify-protocol/all $(BUILD_DIR)/verify-protocol/runtime
-	LC_ALL=C diff --brief --recursive --no-dereference --exclude='__pycache__' $(BUILD_DIR)/verify-protocol/runtime $(PROTOCOL_DIR) || \
-		{ echo 'Generated protocol differs: run make protocol. If diff reports "Only in" files absent from scripts/kaitai-runtime-outputs.txt, delete just those ignored files and rerun.' >&2; exit 1; }
-
-verify-protocol-fresh: verify-kaitai
-	rm -rf $(BUILD_DIR)/verify-protocol-fresh
-	mkdir -p $(BUILD_DIR)/verify-protocol-fresh
-	bash scripts/generate-kaitai.sh all $(BUILD_DIR)/verify-protocol-fresh/all >/dev/null
-	bash scripts/generate-kaitai.sh runtime-from \
-		$(BUILD_DIR)/verify-protocol-fresh/all $(BUILD_DIR)/verify-protocol-fresh/runtime
-	@test -d $(PROTOCOL_DIR) || \
-		{ echo 'Local generated protocol mirror is missing: run make protocol.' >&2; exit 1; }
-	@for output in $(PROTOCOL_OUTPUTS); do \
-		[[ -f "$$output" ]] || \
-			{ echo "Local generated protocol mirror is missing $$output: run make protocol." >&2; exit 1; }; \
-	done
-	LC_ALL=C diff --brief --recursive --no-dereference --exclude='__pycache__' $(BUILD_DIR)/verify-protocol-fresh/runtime $(PROTOCOL_DIR) || \
-		{ echo 'Local generated protocol mirror is stale or incompatible: run make protocol. If diff reports "Only in" files absent from scripts/kaitai-runtime-outputs.txt, delete just those ignored files and rerun.' >&2; exit 1; }
-	KAITAI_GENERATED_DIR=$(BUILD_DIR)/verify-protocol-fresh/all \
-		uv run --no-sync python scripts/check_kaitai_generated_protocol.py
-
-verify-frontend: frontend
-	rm -rf $(BUILD_DIR)/verify-frontend
-	mkdir -p $(BUILD_DIR)/verify-frontend
-	bash scripts/generate-frontend.sh $(BUILD_DIR)/verify-frontend/runtime >/dev/null
-	LC_ALL=C diff --brief --recursive --no-dereference --exclude='editor-loader.js' --exclude='editor.js' $(BUILD_DIR)/verify-frontend/runtime $(FRONTEND_OUTPUT_DIR)
-
-verify-generated: verify-protocol verify-frontend
-
-$(FRONTEND_FIXTURE): $(FRONTEND_FIXTURE_INPUTS)
-	uv run --no-sync python -m tools.generate_frontend_contract_fixtures
-
-fixtures: $(FRONTEND_FIXTURE)
-
 check: check-core
 	CI=true $(NPM) --prefix frontend run test:browser
 	@printf '\nAll checks passed.\n'
 
-check-fast:
+check-fast: verify-node verify-kaitai
 	uv sync --locked
 	$(MAKE) --no-print-directory check-lint
 	$(MAKE) --no-print-directory build
-	$(MAKE) --no-print-directory fixtures
 	$(MAKE) --no-print-directory check-static
 
 check-core: check-fast
-	$(MAKE) --no-print-directory verify-generated
 	$(MAKE) --no-print-directory check-tests
 
 check-code:
@@ -152,22 +103,27 @@ check-code:
 
 check-lint:
 	uv run --no-sync ruff check .
+	uv run --no-sync ruff check --select SLF001 $(INTEGRATION_DIR)/*.py $(INTEGRATION_DIR)/effects \
+		$(INTEGRATION_DIR)/runtime $(INTEGRATION_DIR)/protocol/encryption*.py scripts tests
 	uv run --no-sync ruff format --check .
 
+check-local:
+	@for script in scripts/*.sh; do bash -n "$$script"; done
+	$(NPM) --prefix frontend run lint:typed
+
 check-static:
-	@test -s $(FRONTEND_FIXTURE)
 	$(NPM) --prefix frontend run typecheck
 	$(NPM) --prefix frontend run test:unit
-	uv run --no-sync vulture $(INTEGRATION_DIR) vulture_whitelist.py --min-confidence 60 --exclude "*/generated_protocol/*"
+	uv run --no-sync vulture $(INTEGRATION_DIR) vulture_whitelist.py --min-confidence 60 --exclude "*/protocol/generated/*"
 	uv run --no-sync mypy custom_components/ha_govee_led_ble tests
 
-check-tests:
+check-tests: $(TEST_LAMP_OUTPUTS)
 	uv run --no-sync pytest tests/ -n $(PYTEST_WORKERS) --dist worksteal --cov=$(INTEGRATION_DIR) --cov-branch --cov-report= -v --tb=short
-	uv run --no-sync coverage report --precision=2 --include='custom_components/ha_govee_led_ble/*'
+	uv run --no-sync coverage json -o - --include='$(INTEGRATION_DIR)/*' | uv run --no-sync python scripts/check_coverage.py
 
-package: build verify-generated
+package: build
 	$(PYTHON) scripts/package.py --source $(INTEGRATION_DIR) --output $(PACKAGE_PATH)
 
 clean:
-	rm -rf $(BUILD_DIR) $(DIST_DIR)
-	rm -f $(PROTOCOL_OUTPUTS) $(FRONTEND_OUTPUTS) $(FRONTEND_FIXTURE)
+	rm -rf $(BUILD_DIR) $(DIST_DIR) $(PROTOCOL_DIR) tests/lamps/generated
+	rm -f $(FRONTEND_OUTPUTS)

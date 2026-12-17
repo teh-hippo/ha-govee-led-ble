@@ -28,7 +28,7 @@ test("content synchronisation keeps layer and pattern selections in range", () =
   expect(controller.activeLayerIndex).toBe(0);
   expect(controller.activePatternIndex).toBe(0);
 
-  controller.sync({ kind: "advanced", layers: [] }, false);
+  controller.sync({ kind: "layered", layers: [] }, false);
   expect(controller.activeLayerIndex).toBe(0);
   expect(controller.activePatternIndex).toBe(0);
 });
@@ -71,6 +71,7 @@ test("focused layer updates clone nested content without installing it", () => {
   expect(distribution.layers[1].distribution).toEqual({
     method: 2,
     backwards: true,
+    unknown_extensions: 0,
   });
   expect(area.layers[1].area.start_tenths).toBe(4);
   expect(palette.layers[1].palette).toEqual([[1, 2, 3]]);
@@ -85,10 +86,10 @@ test("visual edits preserve hidden and unsupported wire values", () => {
   content.layers[0].distribution.method = 255;
   content.layers[0].brightness_patterns[0].order = 255;
   content.layers[0].priority = 255;
-  content.layers[0].unknown_flags = 0x80;
-  content.layers[0].selected_movement.unknown_flags = 0x20;
+  content.layers[0].brightness_algorithm = 8;
+  content.layers[0].selected_movement.unknown_high = 2;
   content.layers[0].overall_movement.enter_exit = true;
-  content.layers[0].overall_movement.unknown_flags = 0x40;
+  content.layers[0].overall_movement.unknown_middle = 4;
   content.layers[0].excess = "aabb";
   controller.sync(content, false);
 
@@ -100,10 +101,10 @@ test("visual edits preserve hidden and unsupported wire values", () => {
     distribution: { method: 255 },
     brightness_patterns: [{ order: 255 }],
     priority: 255,
-    unknown_flags: 0x80,
+    brightness_algorithm: 8,
     excess: "aabb",
-    selected_movement: { unknown_flags: 0x20 },
-    overall_movement: { enter_exit: true, unknown_flags: 0x40 },
+    selected_movement: { unknown_high: 2 },
+    overall_movement: { enter_exit: true, unknown_middle: 4 },
   });
 });
 

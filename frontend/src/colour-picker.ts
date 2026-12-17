@@ -24,12 +24,12 @@ export class GoveeColourPicker extends LitElement {
 
   private displayedRecentColours = recentColourPalette();
 
-  public connectedCallback(): void {
+  public override connectedCallback(): void {
     super.connectedCallback();
     this.displayedRecentColours = recentColourPalette();
   }
 
-  protected render() {
+  protected override render() {
     const selectedHex = this.selectionActive ? rgbToHex(this.colour) : "";
     const customSelected =
       this.selectionActive &&
@@ -93,7 +93,7 @@ export class GoveeColourPicker extends LitElement {
     );
   }
 
-  static styles = [studioBaseStyles, css`
+  static override styles = [studioBaseStyles, css`
     :host {
       --custom-colour-ring-width: 5px;
       --custom-colour-inner-ring-width: 3px;

@@ -173,7 +173,30 @@ export function scrollSelectedIntoView(container: Element | null): boolean {
   return true;
 }
 
+export function deviceErrorMessage(code: unknown): string | undefined {
+  switch (code) {
+    case "device_command_rejected":
+      return "The light refused the requested operation.";
+    case "device_command_unanswered":
+      return "The light did not provide the reply needed to complete the operation.";
+    case "device_command_timed_out":
+      return "The Bluetooth operation timed out.";
+    case "device_communication_failed":
+      return "Bluetooth communication with the light failed.";
+    case "device_command_failed":
+      return "The device command failed.";
+    case "calibration_uncertain":
+      return "White balance calibration may have started, but completion was not reported.";
+    case "device_state_unconfirmed":
+      return "The light did not confirm the change.";
+    default:
+      return undefined;
+  }
+}
+
 export function errorMessage(error: unknown): string {
+  const deviceMessage = deviceErrorMessage(errorCode(error));
+  if (deviceMessage) return deviceMessage;
   if (error instanceof Error) {
     return error.message;
   }

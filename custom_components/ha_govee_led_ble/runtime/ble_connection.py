@@ -1,0 +1,89 @@
+"""Connect through HA's Bluetooth stack with the cache-clearing client, and recognise stale service caches."""
+
+import asyncio
+import logging
+from collections.abc import Callable
+from contextlib import suppress
+from typing import cast
+
+from bleak import BleakClient
+from bleak.exc import BleakCharacteristicNotFoundError, BleakDBusError, BleakError, BleakGATTProtocolError
+from bleak_retry_connector import BleakClientWithServiceCache, BleakNotFoundError, establish_connection
+from homeassistant.components import bluetooth
+from homeassistant.core import HomeAssistant
+
+_LOGGER = logging.getLogger(__name__)
+
+DISCONNECT_TIMEOUT = 10
+VALIDATION_CONNECT_TIMEOUT = 30
+
+# ATT error codes saying the cached service table no longer matches the lamp (#662, #765): invalid handle,
+# attribute not found, database out of sync.
+_STALE_CODES = frozenset({0x01, 0x0A, 0x12})
+# BlueZ errors for a GATT object that has gone from its cached tree.
+_STALE_DBUS_ERRORS = frozenset({"org.bluez.Error.DoesNotExist", "org.freedesktop.DBus.Error.UnknownObject"})
+_STALE_BLUEZ_KEY = ("org.bluez.GattService1",)  # bleak's KeyError for a vanished service
+
+
+def is_stale_gatt_error(err: BaseException) -> bool:
+    """Whether a failure, or one it was raised from, says the cached service table is out of date. Typed errors only:
+    bleak's own, BlueZ's, and the ATT code an ESPHome proxy passes on. HA's library covers only the connect itself."""
+    pending, seen = [err], set()
+    while pending:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        proxy_code = getattr(getattr(current, "error", None), "error", None)
+        if (
+            isinstance(current, BleakCharacteristicNotFoundError)
+            or (isinstance(current, BleakGATTProtocolError) and current.code in _STALE_CODES)
+            or (isinstance(current, BleakDBusError) and current.dbus_error in _STALE_DBUS_ERRORS)
+            or (isinstance(current, KeyError) and current.args == _STALE_BLUEZ_KEY)
+            or (isinstance(proxy_code, int) and not isinstance(proxy_code, bool) and proxy_code in _STALE_CODES)
+        ):
+            return True
+        pending += [link for link in (current.__cause__, current.__context__) if link is not None]
+    return False
+
+
+async def async_clear_gatt_cache(client: BleakClient) -> None:
+    """Ask the connected client's backend to invalidate stale services."""
+    try:
+        async with asyncio.timeout(DISCONNECT_TIMEOUT):
+            await cast(BleakClientWithServiceCache, client).clear_cache()
+    except Exception as err:  # noqa: BLE001 - a failed clear only costs the next connect a retry
+        _LOGGER.debug("GATT cache clear failed: %s", type(err).__name__)
+
+
+def _with_reachability(hass: HomeAssistant, address: str, err: BleakError | TimeoutError) -> None:
+    """Attach HA's explanation of why the address is or isn't reachable (#765)."""
+    with suppress(RuntimeError):
+        if diagnostic := bluetooth.async_address_reachability_diagnostics(
+            hass, address, bluetooth.BluetoothReachabilityIntent.CONNECTION
+        ):
+            err.add_note(f"Bluetooth reachability: {diagnostic}")
+
+
+async def async_establish_ble_connection(
+    hass: HomeAssistant, address: str, *, disconnected_callback: Callable[[BleakClient], None] | None = None
+) -> BleakClient:
+    """A fresh client from HA's connectable scanners; HA picks the adapter or proxy."""
+    try:
+        device = bluetooth.async_ble_device_from_address(hass, address, connectable=True)
+        if device is None:
+            raise BleakNotFoundError("Device not found")
+        return await establish_connection(
+            BleakClientWithServiceCache, device, address, disconnected_callback=disconnected_callback
+        )
+    except (BleakError, TimeoutError) as err:
+        _with_reachability(hass, address, err)
+        raise
+
+
+async def async_validate_ble_connection(hass: HomeAssistant, address: str) -> None:
+    """Prove a connection can be opened and close only the client owned by this validation."""
+    async with asyncio.timeout(VALIDATION_CONNECT_TIMEOUT):
+        client = await async_establish_ble_connection(hass, address)
+    async with asyncio.timeout(DISCONNECT_TIMEOUT):
+        await client.disconnect()

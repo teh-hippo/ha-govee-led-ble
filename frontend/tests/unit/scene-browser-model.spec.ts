@@ -5,21 +5,16 @@ import {
   cloneSceneContent,
   initialSceneBrowserState,
   nativeSceneActions,
-  normaliseSceneName,
   sceneBrowserCategories,
   sceneBrowserEntries,
   sceneHasParameterSurface,
   sceneKey,
   sceneSpeedOptions,
-  sceneContentAtSpeed,
-  sameSceneDeviceIdentity,
   visibleCategoryForBuiltin,
   visibleCategoryForCustom,
 } from "../../src/scene-browser-model";
 import type {
   LibrarySummary,
-  NativeDiyLayer,
-  NativeSceneContent,
   PaletteSceneContent,
   SceneCatalogue,
   SceneSummary,
@@ -30,59 +25,29 @@ const scene: SceneSummary = {
   effect_id: 2,
   category_id: 3,
   category: "Natural",
-  name: "Glacier",
-  variant: "",
   display_name: "Glacier",
-  scene_type: 2,
   selector_only: false,
   parameter_kind: "layers",
   speed: { option_count: 3, default_index: 2 },
 };
 
-test("scene identity and names use stable normalisation", () => {
+test("scene identity is stable", () => {
   expect(sceneKey(scene)).toBe("builtin:1:2");
-  expect(normaliseSceneName("  Glacier   Blue ")).toBe("glacier blue");
 });
 
-test("native speed choices materialise per-layer speeds without overwriting later manual edits", () => {
-  const layer: NativeDiyLayer = {
-    type: "diy", kind: 1, speed: 10, palette: [[255, 0, 0]], parameters: "00000000000000000000000000",
-    parameter: 0, flag: 0, points: [], direction: 0, angle: 0, opaque: "fa",
+test("a saved builtin previews its own unchanged speed, not the lamp default", () => {
+  const content = { kind: "scene_builtin" as const, template: { scene_id: 1, effect_id: 2 }, speed_index: null };
+  const state = {
+    ...initialSceneBrowserState(),
+    catalogue: { schema_version: 1, enabled: true, scenes: [scene], categories: [] },
+    selectedScene: { ...scene, speed: { minimum: 1, maximum: 100, default_index: 70 } },
+    selectedItem: {
+      schema_version: 1, id: "copy", version: 1, updated_at: "", name: "Copy", content,
+      content_hash: "", origin: { kind: "authored", source_id: null }, extensions: {},
+    },
+    content, name: "Copy", speedIndex: null,
   };
-  const content: NativeSceneContent = {
-    kind: "native_effect", model: "H60A6", family: 797, layers: [layer, { ...layer, speed: 20 }],
-    backgrounds: [[0, 0, 255]], background_flag: 15, background: [0, 0, 0],
-    background_brightness: 100, show_type: 1, opaque: "", preset_id: null,
-    template: { sku: "H60A6", scene_id: 1, effect_id: 2, catalogue_schema_version: 2 }, speed_index: 0,
-  };
-  const chosen = sceneContentAtSpeed(content, 1, [[10, 20], [50, 60]]);
-  expect(chosen.kind).toBe("native_effect");
-  if (chosen.kind !== "native_effect") throw new Error("Expected native content");
-  expect(chosen.layers.map(layer => layer.type === "diy" ? layer.speed : null)).toEqual([50, 60]);
-  expect(content.layers[0]).toEqual(layer);
-  const edited = sceneContentAtSpeed({ ...chosen, layers: [{ ...layer, speed: 75 }, chosen.layers[1]] }, null);
-  expect(edited.kind === "native_effect" && edited.layers[0]).toEqual({ ...layer, speed: 75 });
-  expect(edited.speed_index).toBeNull();
-  expect(() => sceneContentAtSpeed(content, 0, [[10]])).toThrow("does not match");
-});
-
-test("scene device identity ignores pushed state object replacement", () => {
-  const device = {
-    config_entry_id: "entry-a",
-    model: "H617A",
-  } as const;
-
-  expect(
-    sameSceneDeviceIdentity(device, {
-      ...device,
-    }),
-  ).toBe(true);
-  expect(
-    sameSceneDeviceIdentity(device, {
-      ...device,
-      config_entry_id: "entry-b",
-    }),
-  ).toBe(false);
+  expect(buildScenePreviewRequest(state, "custom:copy", true, true)).toEqual({ kind: "snapshot", name: "Copy", content });
 });
 
 test("speed glyphs retain clear accessible labels", () => {
@@ -101,18 +66,13 @@ test("speed glyphs retain clear accessible labels", () => {
 });
 
 test("native default actions use the shared Save, Reset, and Save As model", () => {
-  expect(nativeSceneActions(true, true, false)).toEqual([
+  expect(nativeSceneActions(true, true)).toEqual([
     { id: "save-as", label: "Save As", style: "secondary" },
     { id: "reset-default", label: "Reset", style: "secondary" },
     { id: "edit", label: "Edit", style: "secondary" },
     { id: "save-default", label: "Save", style: "primary" },
   ]);
-  expect(nativeSceneActions(true, true, true).map((action) => action.label)).toEqual([
-    "Save As",
-    "Reset",
-    "Edit",
-  ]);
-  expect(nativeSceneActions(true, true, false, false, true, true)).toEqual([
+  expect(nativeSceneActions(true, true, true)).toEqual([
     { id: "save-as", label: "Save As", style: "secondary" },
     {
       id: "reset-default",
@@ -122,14 +82,15 @@ test("native default actions use the shared Save, Reset, and Save As model", () 
     },
     { id: "edit", label: "Edit", style: "secondary" },
   ]);
-  expect(nativeSceneActions(true, true, false).some((action) => action.label.includes("Saving"))).toBe(false);
-  expect(nativeSceneActions(false, false, false, false, false, false, true)).toEqual([]);
+  expect(nativeSceneActions(true, true).some((action) => action.label.includes("Saving"))).toBe(false);
+  expect(nativeSceneActions(false, false, false, true)).toEqual([]);
+  expect(nativeSceneActions(true, true, false, false, false)
+    .map(action => action.id)).toEqual(["save-as", "reset-default", "save-default"]);
 });
 
 test("palette inspection data does not create a parameter surface", () => {
   const paletteScene: SceneSummary = {
     ...scene,
-    scene_type: 1,
     parameter_kind: "palette",
     speed: null,
   };
@@ -142,16 +103,17 @@ test("scene content clones do not share editable colour arrays", () => {
   const content: PaletteSceneContent = {
     kind: "scene_palette",
     template: {
-      sku: "H617A",
       scene_id: 1,
       effect_id: 2,
-      catalogue_schema_version: 1,
     },
     layout: 0,
+    colour_stride: 3,
+    unknown_flag: false,
     brightness_flag: true,
-    steps: [{ value: 1, colour: [1, 2, 3], inline_colour: null }],
+    steps: [{ value: 1, colour: [1, 2, 3], inline_colour: null, unknown_extra: null }],
     palette: [[4, 5, 6]],
     speed_index: null,
+    padding_len: 0,
   };
   const clone = cloneSceneContent(content);
   if (clone.kind !== "scene_palette") {
@@ -167,8 +129,6 @@ test("scene content clones do not share editable colour arrays", () => {
 
 test("scene categories and entries are derived without DOM state", () => {
   const catalogue: SceneCatalogue = {
-    schema_version: 1,
-    sku: "H617A",
     enabled: true,
     categories: [{ id: 3, name: "Natural" }],
     scenes: [scene],
@@ -182,10 +142,8 @@ test("scene categories and entries are derived without DOM state", () => {
     content_hash: "a".repeat(64),
     origin: { kind: "authored", source_id: null },
     template: {
-      sku: "H617A",
       scene_id: 1,
       effect_id: 2,
-      catalogue_schema_version: 1,
     },
   };
   const state = { ...initialSceneBrowserState(), catalogue };
@@ -214,22 +172,22 @@ test("preview requests use the current selection identity and editable speed", (
   const content: PaletteSceneContent = {
     kind: "scene_palette",
     template: {
-      sku: "H617A",
       scene_id: 1,
       effect_id: 2,
-      catalogue_schema_version: 1,
     },
     layout: 0,
+    colour_stride: 3,
+    unknown_flag: false,
     brightness_flag: false,
     steps: [],
     palette: [],
     speed_index: null,
+    padding_len: 0,
   };
   const state = {
     ...initialSceneBrowserState(),
     catalogue: {
       schema_version: 1,
-      sku: "H617A",
       enabled: true,
       categories: [],
       scenes: [scene],

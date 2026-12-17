@@ -1,0 +1,101 @@
+"""White balance calibration and its independent diagnostic."""
+
+import asyncio
+from dataclasses import replace
+
+import pytest
+
+from custom_components.ha_govee_led_ble.models.h66a0 import MODEL
+from custom_components.ha_govee_led_ble.models.vocab import Read, resolve
+from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
+from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.intents import CalibrateWhiteBalance, Query, frames
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from tests.fake_lamp import ADDRESS, frame, lamp_for
+
+DIAGNOSTIC = Read.WHITE_BALANCE_CALIBRATED
+
+
+@pytest.mark.parametrize("ble", ["1.00.01", "9.99.99"])
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "action", "diagnostic"),
+    [
+        ("1.00.21", "6.01.00", True, False),
+        ("1.00.22", "6.01.00", False, False),
+        ("1.00.21", "6.01.01", False, False),
+        ("1.01.15", None, False, False),
+        ("1.01.16", None, False, True),
+        (None, "6.01.00", False, False),
+        ("bad", "6.01.00", False, False),
+        ("1.00.21", "bad", False, False),
+    ],
+)
+def test_independent_calibration_gates(ble, firmware, hardware, action, diagnostic) -> None:
+    model = resolve(MODEL, ble, ble, wifi_firmware=firmware, wifi_hardware=hardware)
+    if action:
+        assert frames(model, CalibrateWhiteBalance()) == [frame(0x33, 0xA9, 0x12)]
+    else:
+        with pytest.raises(ValueError, match="calibration"):
+            frames(model, CalibrateWhiteBalance())
+    if diagnostic:
+        assert DIAGNOSTIC in model.setting_reads
+        assert frames(model, Query(DIAGNOSTIC)) == [frame(0xAA, 0xA9, 0x13)]
+        for value in (0, 1):
+            event = decode(model, frame(0xAA, 0xA9, 0x13, 0, value))
+            assert isinstance(event, Reply) and event.fields[DIAGNOSTIC.value] is bool(value)
+        assert decode(model, frame(0xAA, 0xA9, 0x13, 1, 2)) is None
+    else:
+        with pytest.raises(ValueError, match="cannot read"):
+            frames(model, Query(DIAGNOSTIC))
+
+
+@pytest.mark.parametrize("lamp", [replace(lamp_for("H66A0"), wifi=(b"1.00.21", b"6.01.00"), lights=14)], indirect=True)
+@pytest.mark.parametrize("result", ["complete", "disconnect", "timeout", "refused", "early"])
+async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, result) -> None:
+    device = Device(hass, ADDRESS, MODEL)
+    device.identity.observe_advertisement(frozenset({(1, 1)}))
+    await device.refresh()
+    assert device.state.value(DIAGNOSTIC.value) is None
+    written = asyncio.Event()
+
+    handle = lamp.handle
+    start = frame(0x33, 0xA9, 0x12)
+
+    def write(client, packet):
+        if packet != start:
+            handle(client, packet)
+            return
+        assert not written.is_set()
+        client.notify(frame(0x33, 0xA9, int(result == "refused")))
+        if result == "early":
+            client.notify(frame(0xEE, 0x30, 0x12))
+        written.set()
+
+    monkeypatch.setattr(lamp, "handle", write)
+    pending = asyncio.create_task(device.submit(CalibrateWhiteBalance()))
+    async with asyncio.timeout(1):
+        await written.wait()
+    if result == "refused":
+        with pytest.raises(RejectedError):
+            await pending
+    elif result == "early":
+        assert await pending
+    else:
+        client = lamp.clients[-1]
+        client.notify(frame(0xEE, 0x30, 0x01))
+        assert not pending.done()
+        if result in ("disconnect", "timeout"):
+            if result == "disconnect":
+                client.lost(client)
+            else:
+                loop = asyncio.get_running_loop()
+                now = loop.time
+                monkeypatch.setattr(loop, "time", lambda: now() + 31)
+            with pytest.raises(UnansweredError):
+                await pending
+        else:
+            client.notify(frame(0xEE, 0x30, 0x12))
+            assert await pending
+        client.notify(frame(0xEE, 0x30, 0x12))
+    await device.release()
+    assert device.state.value(DIAGNOSTIC.value) is None

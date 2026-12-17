@@ -1,0 +1,304 @@
+"""The final A5 position and the independent white registers must not confirm each other."""
+
+import pytest
+
+from custom_components.ha_govee_led_ble.defaults import catalogue_template
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.templates import source_templates
+from custom_components.ha_govee_led_ble.models.h60b0 import MODEL as BASE
+from custom_components.ha_govee_led_ble.models.vocab import Control, EffectKind, Read, Register, resolve
+from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
+from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, uploads, xor_checksum
+from custom_components.ha_govee_led_ble.runtime import intents
+from custom_components.ha_govee_led_ble.runtime.state import DeviceState
+from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
+from custom_components.ha_govee_led_ble.studio.projection import catalogue
+from tests.conftest import call
+from tests.fake_lamp import bulk_frames
+
+MODEL = resolve(BASE, "1.00.12", "3.05.01", (1, 2))
+
+
+@pytest.mark.parametrize(
+    ("request_body", "error"),
+    [
+        (intents.SourceEffect(EffectKind.RIPPLE_COMPOSE, "missing", 510), "unknown ripple"),
+        (intents.SourceEffect(EffectKind.RIPPLE_COMPOSE, "dracarys", 510, 255), "ripple speed"),
+        (intents.SourceEffect(EffectKind.SOURCE_FADE, "whole", 1), "invalid source fade"),
+        (intents.AuthoredUpload(EffectKind.RIPPLE_COMPOSE, 510, b""), "unsupported authored"),
+    ],
+)
+def test_source_effect_rejects_incompatible_scene_or_upload(request_body, error) -> None:
+    with pytest.raises(ValueError, match=error):
+        intents.frames(MODEL, request_body)
+
+
+@pytest.mark.parametrize("revision", [1, 2, 3])
+def test_fade_destination_only_changes_activation(revision: int) -> None:
+    model = resolve(BASE, "1.00.12", "3.05.01", (1, revision))
+    studio = catalogue(model)
+    kind = "section_fade" if revision == 3 else "source_fade"
+    assert studio["destinations"] == {kind: {"min": 1, "max": 240}}
+    assert "ripple_compose" not in studio["custom_kinds"]
+    templates = source_templates(model)
+    fades = [templates[item["id"]] for item in studio["fades"]]
+    assert fades == [catalogue_template(model, item["id"]) for item in studio["fades"]]
+    assert [fade["target"] for fade in fades] == ["top" if revision == 3 else "whole", "side"]
+    for content in fades:
+        first = compile_content(model, content, diy_code=1)
+        last = compile_content(model, content, diy_code=240)
+        assert last.signature == "diy:240"
+        sent = intents.frames(model, last.intent)
+        assert sent[:-1] == intents.frames(model, first.intent)[:-1]
+        assert sent[-1] == _frame("33 05 0a f0 00")
+
+
+def _frame(text: str) -> bytes:
+    payload = bytes.fromhex(text).ljust(19, b"\0")
+    return payload + bytes([xor_checksum(payload)])
+
+
+def _observe(state: DeviceState, text: str) -> None:
+    reply = decode(MODEL, _frame(text))
+    assert isinstance(reply, Reply)
+    state.observe(reply.fields)
+
+
+@pytest.mark.parametrize("code", [1, 2, 3])
+def test_power_on_behaviour_uses_the_memory_selector(code: int) -> None:
+    model = resolve(BASE, "1.00.12", "3.05.01", (1, code))
+    assert Control.POWER_ON_BEHAVIOUR in model.controls
+    for value in range(3):
+        intent = intents.SetRegister(Register.POWER_ON_BEHAVIOUR, value)
+        assert intents.frames(model, intent) == [_frame(f"33 41 02 {value:02x}")]
+
+
+def test_unsolicited_brightness_preserves_source_flags() -> None:
+    state = DeviceState(lambda: MODEL, False)
+    _observe(state, "ee 30 01 b0")
+    _observe(state, "ee 20 25 00")
+    assert state.value("brightness") == 37
+    assert state.value("power") is True
+    assert [state.value(("part", n)) for n in (1, 2, 3)] == [False, True, True]
+
+
+def test_combined_connection_wire_and_records() -> None:
+    query = _frame("ac 03 04 41 a5 42 2c")
+    assert intents.frames(MODEL, intents.Query(Read.BULK_STATUS)) == [query]
+    assert tuple(reply_keys(MODEL, [query])) == (("bulk_status", 0),)
+    bulk = BulkAssembly()
+    bulk.ask(True)
+    payload = bytes.fromhex(
+        "07 11 10 00 01 02 03 04 05 06 07 01 00 0c 03 05 01 00 00"
+        " 07 0d 11 01 02 03 04 05 06 01 02 03 04 05 06"
+        " 04 01 25 05 01 2c 41 02 02 01 42 07 b0 00 00 32 19 64 50"
+        " a5 11 03 32 01 02 03 ff ff ff ff ff ff ff ff ff ff ff ff"
+        " 2c 02 ff ff"
+    )
+    for frame in bulk_frames(payload):
+        reply = decode(MODEL, frame, bulk)
+    assert isinstance(reply, Reply)
+    assert reply.identity == {
+        "firmware": "1.00.12",
+        "hardware": "3.05.01",
+        "wifi_firmware": "1.02.03",
+        "wifi_hardware": "4.05.06",
+    }
+    assert reply.fields == {
+        "brightness": 37,
+        "mode": ("static", None),
+        "power_on_behaviour": 1,
+        "power": True,
+        ("part", 1): False,
+        ("part", 2): True,
+        ("part", 3): True,
+        ("ripple_speed", 1): 50,
+        ("white_kelvin", 3): 6500,
+        ("white_level", 3): 80,
+        ("level", 9): 50,
+        ("colour", 9): (1, 2, 3),
+    }
+
+
+def test_independent_readback_and_restore() -> None:
+    state = DeviceState(lambda: MODEL, False)
+    _observe(state, "aa 05 2c")
+    _observe(state, "aa a5 01" + " 0a 01 02 03" * 4)
+    _observe(state, "aa a5 02" + " 0a 01 02 03" * 4)
+    state.request({("level", 9): 50, ("white_level", 3): 80, ("white_kelvin", 3): 6500})
+    _observe(state, "aa 42 d0 0c80 32 1964 50")
+    assert not state.field(("level", 9)).confirmed
+    assert state.field(("white_level", 3)).confirmed
+    assert state.field(("white_kelvin", 3)).confirmed
+    incomplete = state.baseline
+    assert incomplete is None
+    _observe(state, "aa a5 03 32 01 02 03 ff ff ff ff")
+    assert state.field(("level", 9)).confirmed
+    baseline = state.baseline
+    assert baseline is not None
+    with pytest.raises(ValueError, match="missing white source"):
+        intents.restore(MODEL, {key: value for key, value in baseline.items() if key != ("white_level", 3)})
+    with pytest.raises(ValueError, match="either temperature or level"):
+        intents.WhiteSource(kelvin=3000, level=50)
+    writes = [frame for intent in intents.restore(MODEL, baseline) for frame in intents.frames(MODEL, intent)]
+    assert _frame("33 05 2c 01 02 32") in writes
+    assert _frame("33 05 2c 02 02 0a ff 00") in writes
+    assert _frame("33 05 2c 03 01 1964") in writes
+    assert _frame("33 05 2c 01 03 32") in writes
+    assert _frame("33 05 2c 03 02 50") in writes
+    _observe(state, "aa 42 d0 0c80 32 0000 50")
+    assert state.baseline is None
+
+
+def test_restore_side_and_bottom_to_top_and_side_never_enables_all_three() -> None:
+    state = DeviceState(lambda: MODEL, False)
+    _observe(state, "aa 05 2c")
+    _observe(state, "aa 42 e0 0000 32 1964 50")
+    for group in (1, 2, 3):
+        _observe(state, f"aa a5 {group:02x}" + " 32 01 02 03" * 4)
+    baseline = state.baseline
+    assert baseline is not None
+    _observe(state, "ee 30 01 b0")
+    enabled = {n for n in (1, 2, 3) if state.value(("part", n))}
+    assert enabled == {2, 3}
+    for intent in intents.restore(MODEL, baseline):
+        if isinstance(intent, intents.PartPower):
+            [frame] = intents.frames(MODEL, intent)
+            source, on = frame[2:4]
+            if on:
+                enabled.add(source)
+            else:
+                enabled.discard(source)
+            assert len(enabled) <= 2
+    assert enabled == {1, 2}
+
+
+def test_bottom_confirmation_requires_detail_not_flags() -> None:
+    state = DeviceState(lambda: MODEL, False)
+    intent = intents.WhiteSource(kelvin=5000)
+    assert intents.frames(MODEL, intent) == [_frame("33 05 2c 03 01 1388")]
+    assert intents.evidence(MODEL, intent) is Read.PARTS
+    query = intents.frames(MODEL, intents.Query(Read.PARTS))
+    assert query == [_frame("aa 42")]
+    assert reply_keys(MODEL, query) == [("parts", 0)]
+    state.request({("white_kelvin", 3): 5000})
+    _observe(state, "ee 30 01 b0")
+    assert state.value(("part", 3)) is True
+    assert not state.field(("white_kelvin", 3)).confirmed
+    _observe(state, "aa 42 b0 1388 32 1964 64")
+    assert not state.field(("white_kelvin", 3)).confirmed
+    _observe(state, "aa 42 b0 1964 32 1388 64")
+    assert state.field(("white_kelvin", 3)).confirmed
+
+
+@pytest.mark.parametrize("prefix", ["a3 58", "a3 5a", "a3 41 ff"])
+def test_upload_result_offset(prefix: str) -> None:
+    accepted = decode(MODEL, _frame(prefix + " 00 ff"))
+    refused = decode(MODEL, _frame(prefix + " 01 00"))
+    assert isinstance(accepted, Ack) and accepted.ok
+    assert isinstance(refused, Ack) and not refused.ok
+
+
+@pytest.mark.parametrize(("index", "side", "ripple"), [(0, 216, 40), (2, 244, 85)])
+def test_compound_scene_speed_edits_both_engines(index: int, side: int, ripple: int) -> None:
+    frames = intents.frames(MODEL, intents.Scene("meteor", index))
+    [(_, data)] = uploads(frames)
+    assert data[2:6] == bytes.fromhex("5a 00 9f 04")
+    upload = parse(schema_root(MODEL.schema).UploadBody, data).body
+    assert upload.side.records[0].body.colour_speed == side
+    assert [record.body.movement_speed for record in upload.top.records] == [ripple] * 4
+
+
+def test_pending_or_contradicted_colour_is_not_restored() -> None:
+    state = DeviceState(lambda: MODEL, False)
+    _observe(state, "aa 05 2c")
+    state.request({("colour", 9): 6500})
+    assert state.confirmed_colours() is None
+    _observe(state, "aa a5 03 32 ff f9 fb")
+    assert state.confirmed_colours() == [None] * 8 + [6500]
+    _observe(state, "aa a5 03 32 00 00 ff")
+    _observe(state, "aa a5 03 32 ff f9 fb")
+    assert state.confirmed_colours() is None
+    assert state.value(("colour", 9)) == (255, 249, 251)
+
+
+@pytest.mark.parametrize("lamp", ["H60B0"], indirect=True)
+async def test_source_entities_confirm_separately(hass, setup_entry, lamp) -> None:
+    entry = await setup_entry("H60B0")
+    device = entry.runtime_data.device
+    snapshot = device.snapshot(static=True)
+    assert snapshot is not None
+    combined = _frame("ac 03 04 41 a5 42 2c")
+    assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [combined]
+    lamp.written.clear()
+    top = await call(hass, "light.govee_h60b0_top", brightness=153)
+    assert not top.attributes.get("assumed_state")
+    assert lamp.segments[8][0] == 60
+    assert combined in lamp.written
+    lamp.written.clear()
+    bottom = await call(hass, "light.govee_h60b0_bottom", color_temp_kelvin=4300, brightness=102)
+    assert bottom.attributes["color_temp_kelvin"] == 4300
+    assert not bottom.attributes.get("assumed_state")
+    assert combined in lamp.written
+    assert lamp.white_level == 40
+    assert lamp.segments[8][0] == 60
+    lamp.ripple_speed = 70
+    await device.commands.submit(intents.PutBack(snapshot))
+    assert (lamp.white_kelvin, lamp.white_level, lamp.ripple_speed) == (6500, 80, 50)
+    assert lamp.segments[8][0] == 100
+
+
+@pytest.mark.parametrize("lamp", ["H60B0"], indirect=True)
+async def test_combined_connection_retries_missing_identity(setup_entry, lamp) -> None:
+    lamp.bulk_omissions[7] = 1
+    entry = await setup_entry("H60B0")
+    combined = _frame("ac 03 04 41 a5 42 2c")
+    assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [combined, combined]
+    device = entry.runtime_data.device
+    assert device.identity.firmware == lamp.speaks.firmware.decode()
+    assert device.identity.hardware == lamp.speaks.hardware.decode()
+
+
+@pytest.mark.parametrize("lamp", ["H60B0"], indirect=True)
+@pytest.mark.parametrize(
+    ("omitted", "intent", "field"),
+    [
+        (0x42, intents.WhiteSource(level=40), ("white_level", 3)),
+        (0xA5, intents.SegmentBrightness((9,), 60), ("level", 9)),
+    ],
+)
+async def test_combined_readback_requires_its_own_fresh_record(setup_entry, lamp, omitted, intent, field) -> None:
+    entry = await setup_entry("H60B0")
+    device = entry.runtime_data.device
+    before = device.state.field(field).observed
+    lamp.bulk_omissions[omitted] = 20
+    lamp.written.clear()
+
+    assert not await device.submit(intent)
+    assert device.state.field(field).observed == before
+    assert not device.state.field(field).confirmed
+    assert [frame for frame in lamp.written if frame[0] == 0xAC] == [
+        _frame("ac 03 04 41 a5 42 2c"),
+        _frame("ac 03 04 41 a5 42 2c"),
+    ]
+    assert not any(frame[:2] in (b"\xaa\x42", b"\xaa\xa5") for frame in lamp.written)
+
+
+@pytest.mark.parametrize("lamp", ["H60B0"], indirect=True)
+async def test_confirmed_source_intent_survives_reload(hass, setup_entry, lamp) -> None:
+    entry = await setup_entry("H60B0")
+    side = "light.govee_h60b0_side"
+    top = "light.govee_h60b0_top"
+    await call(hass, top, color_temp_kelvin=6500)
+    await call(hass, side, rgb_color=[255, 249, 251])
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(top).attributes["color_temp_kelvin"] == 6500
+    assert hass.states.get(side).attributes["color_mode"] == "rgb"
+    baseline = entry.runtime_data.device.snapshot(static=True).appearance
+    assert baseline["colour", 1] == (255, 249, 251)
+    assert baseline["colour", 9] == 6500
+    lamp.segments[8] = (100, (0, 0, 255))
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(top).attributes["rgb_color"] == (0, 0, 255)

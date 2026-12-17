@@ -1,6 +1,5 @@
 Identify affected models in the description for model-specific changes.  Keep the plan here, not in `docs/`.
-For initial Experimental model support, reference the request without automatic issue-closing keywords.
-The Supported-promotion workflow decides when to close it.
+For initial Experimental model support, follow [Support status](https://github.com/teh-hippo/ha-govee-led-ble/blob/master/CONTRIBUTING.md#support-status).
 
 ## Request and known context
 
@@ -8,10 +7,9 @@ The Supported-promotion workflow decides when to close it.
 
 ## Candidate support scope
 
-State the existing Home Assistant and shared capability paths this work uses.  If minimal SKU bootstrapping is insufficient, identify the missing shared boundary being fixed.
-For affected revisions and operations, record the evidence, checks run and unresolved limits.
+State which Home Assistant controls and shared capabilities this work uses.  If the model's data files are not enough, name the shared layer that needs to change and why.
+For each affected identity (protocol ID, firmware, hardware) and operation, record the evidence, checks run and unresolved limits.
 
 ## Model-specific changes and owner checks
 
-Classify each difference as a product declaration, Kaitai wire format, distinct semantics or shared defect.  Show how any exception stays behind a profile or declared codec boundary.
-Name the exact contract of any new capability or semantic flag, and the traced callers, observations and recovery paths that depend on it.
+List each difference and where it lives: model data, `.ksy` or shared code.  For a new capability, name its contract and the callers that depend on it.

@@ -1,0 +1,393 @@
+"""Outdoor string settings and upload routes exercised with a synthetic lamp."""
+
+import asyncio
+from dataclasses import replace
+
+import pytest
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN, address_id
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.content import EffectError, Item
+from custom_components.ha_govee_led_ble.effects.templates import layered_template
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Register
+from custom_components.ha_govee_led_ble.protocol.transport import uploads
+from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
+from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.intents import (
+    Colour,
+    MusicIntent,
+    PaletteDiy,
+    RefreshInstallation,
+    Scene,
+    SegmentColour,
+    SetRegister,
+    frames,
+)
+from custom_components.ha_govee_led_ble.runtime.status import Ack, decode
+from custom_components.ha_govee_led_ble.studio.projection import catalogue
+from tests.conftest import call, govee_entry
+from tests.fake_lamp import ADDRESS, BYTE_INDEX_UPLOAD_PREFIX, FINAL_BYTE_INDEX, Domain, frame, lamp_for
+from tests.studio_client import ws
+
+LAMP_SKU = "H7020"
+
+
+@pytest.mark.parametrize(
+    ("lamp", "orders"),
+    [
+        ("H7020", ("1715171517", "1517151715")),
+        ("H7029", ("17151715", "15171517")),
+        ("H705A", ("1517151715", "1517151715")),
+    ],
+    indirect=["lamp"],
+)
+async def test_spin_editor_defaults(setup_entry, lamp, orders) -> None:
+    model = (await setup_entry(lamp.speaks.model.sku)).runtime_data.resolved
+    palette = bytes.fromhex("07 ff0000 ff7f00 ffff00 00ff00 0000ff 00ffff 8b00ff")
+    for preset, order in enumerate(orders, 17):
+        packets = frames(model, compile_content(model, layered_template(model, preset)).intent)
+        _, body = next(uploads(packets))
+        movements = [layer[:3] for layer in body.split(palette)[1:]]
+        assert movements == [bytes((flag, 0, 248)) for flag in bytes.fromhex(order)]
+
+
+@pytest.mark.parametrize("lamp", ["H705A"], indirect=True)
+async def test_rejected_manual_count_does_not_replace_geometry(setup_entry, lamp, monkeypatch) -> None:
+    entry = await setup_entry("H705A", options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    original = lamp.handle
+
+    def echo_count(client, data):
+        if data[:2] == b"\x33\x0f":
+            client.notify(data)
+        else:
+            original(client, data)
+
+    monkeypatch.setattr(lamp, "handle", echo_count)
+    with pytest.raises(RejectedError):
+        await entry.runtime_data.device.submit(SetRegister(Register.CONFIGURED_STRINGS, 9))
+    assert entry.runtime_data.resolved.lights == 36
+    assert entry.runtime_data.resolved.segments == 9
+
+
+@pytest.mark.parametrize("lamp", [replace(lamp_for("H705A"), lights=35)], indirect=True)
+async def test_manual_installation_uses_physical_lights_not_colour_sections(hass, setup_entry, lamp) -> None:
+    entry = await setup_entry("H705A", options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    select = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{address_id(ADDRESS)}_configured_strings")
+    assert select is not None and hass.states.get(select).state == "2"
+    assert entry.runtime_data.resolved.segments == 8
+    lamp.clients[-1].notify(frame(0xEE, 0x21, 0, 72, 6))
+    assert entry.runtime_data.resolved.lights == 35
+    with pytest.raises(ValueError, match="installation refresh"):
+        frames(entry.runtime_data.resolved, RefreshInstallation())
+    await call(hass, select, "select_option", domain="select", option="2")
+    assert not any(packet[:2] == b"\x33\x0f" for packet in lamp.written)
+    mark = len(lamp.written)
+    await call(hass, select, "select_option", domain="select", option="9")
+    assert entry.runtime_data.resolved.lights == 108
+    assert entry.runtime_data.resolved.segments == 27
+    assert frame(0x33, 0x0F, 9) in lamp.written[mark:]
+    assert not any(packet[:2] == b"\xaa\x0f" for packet in lamp.written)
+    assert [packet[2] for packet in lamp.written[mark:] if packet[:2] == b"\xaa\xa5"] == list(range(1, 8))
+
+
+@pytest.mark.parametrize(
+    "lamp", [replace(lamp_for("H705A"), advertised={0x8803: bytes.fromhex("ec000101")})], indirect=True
+)
+async def test_refresh_installation_reads_new_count_before_section_pages(hass, setup_entry, lamp) -> None:
+    entry = await setup_entry("H705A", options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    button = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{address_id(ADDRESS)}_refresh_installation")
+    assert button is not None
+    with pytest.raises(ValueError, match="no configured strings setting"):
+        frames(entry.runtime_data.resolved, SetRegister(Register.CONFIGURED_STRINGS, 1))
+    lamp.versions[Domain.physical_ic_count] = (12).to_bytes(2)
+    lamp.segments = lamp.segments[:3]
+    mark = len(lamp.written)
+    await call(hass, button, "press", domain="button")
+    assert lamp.written[mark:] == [frame(0x33, 0x42), frame(0xAA, 0x40), frame(0xAA, 0xA5, 1)]
+    assert entry.runtime_data.resolved.segments == 3
+    lamp.clients[-1].notify(frame(0xEE, 0x21, 0, 72, 6))
+    assert entry.runtime_data.resolved.lights == 72
+    assert entry.runtime_data.resolved.segments == 18
+    assert frames(entry.runtime_data.resolved, Colour((1, 2, 3)))[0][12:16] == bytes.fromhex("ffff0300")
+
+
+@pytest.mark.parametrize("lamp", ["H7029"], indirect=True)
+async def test_mixed_length_strings_use_reported_bulbs_and_four_layer_spin(setup_entry, lamp) -> None:
+    lamp.configured_strings = 23
+    lamp.segments = (lamp.segments * 3)[:23]
+    model = (await setup_entry("H7029")).runtime_data.resolved
+    assert model.segments == 23
+    assert decode(model, frame(0xAA, 0x0F, 22)) is None
+    with pytest.raises(ValueError, match="no configured strings setting"):
+        frames(model, SetRegister(Register.CONFIGURED_STRINGS, 16))
+    assert frames(model, Colour((1, 2, 3)))[0][12:16] == bytes.fromhex("ffff7f00")
+    packets = frames(model, compile_content(model, layered_template(model, 17)).intent)
+    assert packets[0][4:6] == bytes.fromhex("0204")
+    assert packets[-1][:5] == bytes.fromhex("330504fe01")
+
+
+@pytest.mark.parametrize("lamp", ["H7025"], indirect=True)
+async def test_bulb_ack_checks_status_after_prefix_before_activation(setup_entry, lamp) -> None:
+    entry = await setup_entry("H7025")
+    model = entry.runtime_data.resolved
+    device = entry.runtime_data.device
+    intent = compile_content(model, _saved_bulb(16, 3, secondary=[[1, 2, 3]]).content, diy_code=23).intent
+    for prefix, status in ((0, 1), (0x10, 0)):
+        ack = decode(model, frame(BYTE_INDEX_UPLOAD_PREFIX, 0x58, prefix, status))
+        assert isinstance(ack, Ack) and ack.ok == (status == 0)
+        lamp.upload_ack_prefix = prefix
+        lamp.uploads = "refused" if status else "accepted"
+        lamp.written.clear()
+        if status:
+            with pytest.raises(RejectedError):
+                await device.submit(intent)
+        else:
+            assert await device.submit(intent)
+        assert any(packet[:2] == bytes((BYTE_INDEX_UPLOAD_PREFIX, FINAL_BYTE_INDEX)) for packet in lamp.written)
+        activations = [packet[:5] for packet in lamp.written if packet[:3] == bytes.fromhex("33050a")]
+        assert activations == ([] if status else [bytes.fromhex("33050a1700")])
+
+
+@pytest.mark.parametrize("family", [14, 17])
+@pytest.mark.parametrize(("variant", "minimum"), [(0, 1), (1, 2)])
+def test_bulb_palette_variant_bounds(family: int, variant: int, minimum: int) -> None:
+    model = MODELS["H7025"]
+    option = next(item for item in catalogue(model)["palette"]["effects"] if item["family"] == family)
+    style = next(item for item in option["variations"] if item["variant"] == variant)
+    assert style.get("palette_min", option["palette_min"]) == minimum
+    content = {"kind": "palette", "family": family, "variant": variant, "speed": 0}
+    for size in (minimum, 8):
+        assert frames(model, compile_content(model, {**content, "palette": [[1, 2, 3]] * size}, diy_code=23).intent)
+    for size in (minimum - 1, 9):
+        with pytest.raises(EffectError, match="palette must contain"):
+            compile_content(model, {**content, "palette": [[1, 2, 3]] * size}, diy_code=23)
+
+
+def _saved_bulb(family: int, variant: int, **parameters) -> Item:
+    return Item.new(
+        "Lights",
+        {
+            "kind": "palette",
+            "family": family,
+            "variant": variant,
+            "speed": 0,
+            "palette": [[1, 2, 3], [4, 5, 6]],
+            **parameters,
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    ("item", "prefix"),
+    [
+        (_saved_bulb(12, 5, quantity=10), "0c000a"),
+        (_saved_bulb(13, 2, spray_width=5, spray_gap=2), "0d00020502"),
+        (_saved_bulb(14, 1, direction=2), "0e000201"),
+        (_saved_bulb(15, 1, density=0), "0f0000"),
+        (_saved_bulb(16, 3, secondary=[[12, 34, 56]]), "1000030c2238"),
+        (_saved_bulb(17, 1, direction=2), "11000201"),
+    ],
+)
+def test_saved_bulb_parameters_survive_playback(item, prefix) -> None:
+    model = MODELS["H7025"]
+    content = item.content
+    intent = compile_content(model, content, diy_code=23).intent
+    assert isinstance(intent, PaletteDiy)
+    packets = frames(model, intent)
+    with pytest.raises(ValueError, match="DIY destination"):
+        frames(model, replace(intent, code=254))
+    assert packets[0][4:].startswith(bytes.fromhex(f"58{prefix}02010203040506"))
+    assert packets[-1][:5] == bytes.fromhex("33050a1700")
+
+
+@pytest.mark.parametrize("lamp", ["H7025"], indirect=True)
+async def test_saved_star_flash_applies_without_rewriting_library(
+    hass, hass_storage, hass_ws_client, lamp, setup_entry
+) -> None:
+    item = _saved_bulb(16, 3, secondary=[[12, 34, 56]])
+    key = "ha_govee_led_ble.effect_library"
+    hass_storage[key] = {
+        "key": key,
+        "version": 2,
+        "minor_version": 4,
+        "data": {"generation": 1, "items": {item.id: item.to_dict()}},
+    }
+    entry = await setup_entry("H7025", options={"register_effect_studio": True})
+    client = await hass_ws_client(hass)
+    result = await ws(
+        client,
+        "apply",
+        config_entry_id=entry.entry_id,
+        item_id=item.id,
+        expected_version=1,
+        updated_at=item.updated_at,
+        diy_destination_consent={
+            "config_entry_id": entry.entry_id,
+            "destination": 23,
+            "minimum": 1,
+            "maximum": 240,
+            "overwrite_confirmed": True,
+        },
+    )
+    assert result["result"]["deployment"]["source_content_hash"] == item.content_hash
+    assert any(packet[4:11] == bytes.fromhex("581000030c2238") for packet in lamp.written)
+    assert any(packet[:5] == bytes.fromhex("33050a1700") for packet in lamp.written)
+    assert (await ws(client, "library/get", item_id=item.id))["result"]["item"] == item.to_dict()
+
+
+@pytest.mark.parametrize("lamp", ["H7025"], indirect=True)
+async def test_bulb_string_read_only_geometry_and_music_upload(setup_entry, lamp) -> None:
+    lamp.configured_strings = 2
+    lamp.segments *= 2
+    entry = await setup_entry("H7025")
+    device = entry.runtime_data.device
+    assert entry.runtime_data.resolved.segments == 30
+    with pytest.raises(ValueError, match="no configured strings setting"):
+        frames(entry.runtime_data.resolved, SetRegister(Register.CONFIGURED_STRINGS, 1))
+    assert any(packet[:3] == bytes.fromhex("aaa508") for packet in lamp.written)
+    palette = ((255, 0, 0), (255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255), (0, 255, 255))
+    assert await device.submit(MusicIntent("hopping", 55, palette=palette))
+    assert sum(packet[0] == BYTE_INDEX_UPLOAD_PREFIX for packet in lamp.written) == 2
+    assert any(packet[:5] == bytes.fromhex("3305134837") for packet in lamp.written)
+
+
+@pytest.mark.parametrize("lamp", ["H7025"], indirect=True)
+async def test_bulb_palettes_use_fixed_start_and_distinct_fields(setup_entry, lamp) -> None:
+    model = (await setup_entry("H7025")).runtime_data.resolved
+    for family, variant, prefix in (
+        (13, 2, "0d32020303"),
+        (14, 1, "0e320101"),
+        (15, 1, "0f3201"),
+        (16, 3, "1032030000ff"),
+        (17, 0, "11320100"),
+    ):
+        content = {
+            "kind": "palette",
+            "family": family,
+            "variant": variant,
+            "speed": 50,
+            "palette": [[1, 2, 3], [4, 5, 6]],
+        }
+        packets = frames(model, compile_content(model, content, diy_code=23).intent)
+        assert packets[0][4:].startswith(bytes.fromhex(f"58{prefix}02010203040506"))
+        assert packets[-1][:5] == bytes.fromhex("33050a1700")
+        with pytest.raises(ValueError, match="DIY destination"):
+            compile_content(model, content, diy_code=254)
+
+
+async def test_string_count_select_rereads_the_new_geometry(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    entry = govee_entry(LAMP_SKU, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    address = address_id(ADDRESS)
+    registry.async_get_or_create(
+        "switch", DOMAIN, f"{address}_power_off_memory", config_entry=entry, suggested_object_id="old_memory"
+    )
+    await setup_entry(entry)
+    select = registry.async_get_entity_id("select", DOMAIN, f"{address}_configured_strings")
+    memory = registry.async_get_entity_id("switch", DOMAIN, f"{address}_power_off_memory")
+    assert select is not None and memory == "switch.old_memory"
+    assert hass.states.get(select).state == "2"
+    assert hass.states.get(memory).state == "off"
+    assert (await call(hass, memory, domain="switch")).state == "on"
+    assert (await call(hass, memory, "turn_off", domain="switch")).state == "off"
+    assert [packet[2] for packet in lamp.written if packet[:2] == b"\x33\x41"] == [1, 0]
+    client = lamp.clients[-1]
+    for strings, mask in [(1, "ff7f0000"), (2, "ffffff3f")]:
+        mark = len(lamp.written)
+        state = await call(hass, select, "select_option", domain="select", option=str(strings))
+        assert state.state == str(strings)
+        assert entry.runtime_data.resolved.segments == 15 * strings
+        assert [packet[2] for packet in lamp.written[mark:] if packet[:2] == b"\xaa\xa5"] == list(
+            range(1, 5 * strings + 1)
+        )
+        mark = len(lamp.written)
+        await call(hass, "light.govee_h7020", rgb_color=(strings, 0, 0))
+        (static,) = [packet for packet in lamp.written[mark:] if packet[:4] == b"\x33\x05\x15\x01"]
+        assert static[12:16].hex() == mask
+        assert lamp.clients[-1] is client and client.connected
+
+    lamp.ignore_writes = True
+    with pytest.raises(HomeAssistantError):
+        await call(hass, select, "select_option", domain="select", option="1")
+    assert hass.states.get(select).state == "2"
+    assert not client.connected
+
+
+async def test_queued_mask_and_section_use_confirmed_configured_count(setup_entry, lamp) -> None:
+    lamp.power = True
+    entry = await setup_entry(govee_entry(LAMP_SKU, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD}))
+    device: Device = entry.runtime_data.device
+    assert await device.submit(SetRegister(Register.CONFIGURED_STRINGS, 1))
+    client = lamp.clients[-1]
+    for strings, mask in [(2, "ffffff3f"), (1, "ff7f0000")]:
+        mark = len(lamp.written)
+        lamp.write_started, lamp.write_gate = asyncio.Event(), asyncio.Event()
+        count = asyncio.create_task(device.submit(SetRegister(Register.CONFIGURED_STRINGS, strings)))
+        await asyncio.wait_for(lamp.write_started.wait(), 1)
+
+        async def queued(intent: Colour | SegmentColour, started: asyncio.Event) -> bool:
+            started.set()
+            return await device.submit(intent)
+
+        whole_started, section_started = asyncio.Event(), asyncio.Event()
+        whole = asyncio.create_task(queued(Colour((strings, 0, 0)), whole_started))
+        section = asyncio.create_task(queued(SegmentColour((((16,), (0, strings, 0)),)), section_started))
+        await asyncio.wait_for(asyncio.gather(whole_started.wait(), section_started.wait()), 1)
+        lamp.write_gate.set()
+        confirmed, painted, individual = await asyncio.gather(count, whole, section, return_exceptions=True)
+        assert confirmed is painted is True
+        masks = [packet[12:16].hex() for packet in lamp.written[mark:] if packet[:4] == b"\x33\x05\x15\x01"]
+        if strings == 2:
+            assert individual is True
+            assert masks == [mask, "00800000"]
+        else:
+            assert isinstance(individual, ValueError)
+            assert masks == [mask]
+        assert lamp.clients[-1] is client and client.connected
+
+
+@pytest.mark.parametrize(
+    ("lamp", "preset", "selector"),
+    [
+        (LAMP_SKU, 17, "fc01"),
+        (LAMP_SKU, 18, "fc01"),
+        (LAMP_SKU, 19, "fd01"),
+        (LAMP_SKU, None, "1108"),
+        ("H705A", 17, "fc01"),
+        ("H705A", None, "260b"),
+    ],
+    indirect=["lamp"],
+)
+async def test_scene_and_template_uploads_check_their_own_ack_byte(
+    setup_entry, lamp, monkeypatch, preset, selector
+) -> None:
+    entry = await setup_entry(lamp.speaks.model.sku)
+    device = entry.runtime_data.device
+    model = entry.runtime_data.resolved
+    scene = "sunrise" if model.sku == "H705A" else "candy"
+    intent = Scene(scene) if preset is None else compile_content(model, layered_template(model, preset)).intent
+    original = lamp.handle
+    status = 1
+
+    def handle(client, data):
+        if data[:2] == bytes((BYTE_INDEX_UPLOAD_PREFIX, FINAL_BYTE_INDEX)):
+            lamp.written.append(data)
+            statuses = (status, 1 - status) if preset is None else (1 - status, status)
+            client.notify(frame(BYTE_INDEX_UPLOAD_PREFIX, 2, *statuses))
+        else:
+            original(client, data)
+
+    monkeypatch.setattr(lamp, "handle", handle)
+    mark = len(lamp.written)
+    with pytest.raises(RejectedError):
+        await device.submit(intent)
+    assert not any(packet[:3] == b"\x33\x05\x04" for packet in lamp.written[mark:])
+
+    status = 0
+    assert await device.submit(intent)
+    assert lamp.mode == bytes.fromhex(f"04{selector}")

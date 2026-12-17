@@ -17,7 +17,7 @@ export class GoveeCheckboxControl extends LitElement {
   @property({ type: Boolean })
   public disabled = false;
 
-  protected render() {
+  protected override render() {
     return html`
       <div class="check-control">
         <label class="check-field">
@@ -46,7 +46,7 @@ export class GoveeCheckboxControl extends LitElement {
     );
   }
 
-  static styles = [
+  static override styles = [
     studioBaseStyles,
     studioFormStyles,
     css`

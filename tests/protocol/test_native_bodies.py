@@ -1,0 +1,83 @@
+"""Native edits preserve unknown layers and refuse ambiguous targets."""
+
+import pytest
+
+from custom_components.ha_govee_led_ble.protocol.writers import dual_section, projector, source_parts
+from custom_components.ha_govee_led_ble.protocol.writers import native_bodies as native
+
+PALETTE = ((1, 2, 3), (4, 5, 6))
+UNKNOWN = native.OpaqueLayer(0xFE, b"\x03\x07\x00")
+
+
+def test_native_diy_preserves_mixed_layers_but_cannot_retime_unknown_data() -> None:
+    body = native.DiyBody(
+        (
+            native.SpreadGatherLayer(40, PALETTE, 1, 3, 1),
+            native.RotationLayer(55, PALETTE, 1, 90),
+            UNKNOWN,
+            native.MeteorLayer(33, PALETTE, 1, 20, 4, 2, 1),
+            native.RandomGradientLayer(20, PALETTE, 2, 7),
+            native.SingleParameterLayer(8, 15, PALETTE),
+        ),
+        PALETTE,
+        80,
+    )
+    data = native.encode(body)
+    assert native.decode(data, body_type=native.DiyBody) == body
+    with pytest.raises(ValueError, match="speeds do not match"):
+        native.layer_speeds(data, (50,))
+    with pytest.raises(ValueError, match="unknown layer"):
+        native.layer_speeds(data, (50,) * len(body.layers))
+    with pytest.raises(ValueError, match="matrix scene prefix"):
+        native.matrix_speed(data, 50)
+
+
+def test_native_paint_preserves_unknown_layers_only_with_import_marker() -> None:
+    body = native.PaintBody((UNKNOWN,), PALETTE[0], 50, 1)
+    assert native.decode(native.encode(body), body_type=native.PaintBody) == body
+    with pytest.raises(ValueError, match="import marker"):
+        native.decode(native.direct_paint(body), body_type=native.PaintBody)
+
+
+def test_native_palette_refuses_empty_colours_and_out_of_range_speed() -> None:
+    with pytest.raises(ValueError, match="colour count"):
+        native.SizedPaletteBody(0, 50, ())
+    with pytest.raises(ValueError, match="speed"):
+        native.SizedPaletteBody(0, 101, PALETTE)
+
+
+def test_rotation_cannot_be_encoded_as_a_single_parameter_effect() -> None:
+    layer = native.SingleParameterLayer(4, 50, PALETTE)
+    with pytest.raises(ValueError, match="invalid native body: single-parameter"):
+        native.encode(native.DiyBody((layer,), (), 0))
+
+
+def test_dual_section_requires_an_unambiguous_selection_and_background() -> None:
+    section = dual_section.Section(8, palette=PALETTE)
+    with pytest.raises(ValueError, match="at least one"):
+        dual_section.DualBody(None, None)
+    with pytest.raises(ValueError, match="derives its first"):
+        dual_section.DualBody(section, section, basic=True)
+    with pytest.raises(ValueError, match="needs a background"):
+        dual_section.encode(dual_section.DualBody(None, section))
+
+
+def test_source_selection_depends_on_fade_layout() -> None:
+    with pytest.raises(ValueError, match="source positions"):
+        source_parts.palette(0, 50)
+    with pytest.raises(ValueError, match="section fades"):
+        source_parts.fade("whole", 50, PALETTE, sections=True)
+    with pytest.raises(ValueError, match="legacy fades"):
+        source_parts.fade("top", 50, PALETTE, sections=False)
+
+
+def test_projector_stars_require_brightness_not_colour() -> None:
+    appearance = bytes.fromhex("0000 0032 0032 0100640400 010000ff")
+    with pytest.raises(ValueError, match="no colour palette"):
+        projector.edit(appearance, projector.SourceEdit(True, True, colour=PALETTE[0]))
+    with pytest.raises(ValueError, match="explicit projector source brightness"):
+        projector.edit(appearance, projector.SourceEdit(True, True))
+    with pytest.raises(ValueError, match="invalid projector appearance"):
+        projector.observed(b"\x01\x65" + appearance[2:])
+    changed = projector.edit(appearance, projector.SourceEdit(True, True, brightness=50))
+    assert changed == b"\x01\x32" + appearance[2:]

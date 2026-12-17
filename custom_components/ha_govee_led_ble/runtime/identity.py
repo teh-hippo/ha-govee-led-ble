@@ -1,0 +1,172 @@
+"""What the lamp is, learned from replies and advertisements, and the model settings its rules give."""
+
+from collections.abc import Mapping
+
+from ..models.versions import parse
+from ..models.vocab import (
+    Geometry,
+    IdentityValue,
+    Model,
+    ProtocolConflictError,
+    ProtocolId,
+    Read,
+    required,
+    resolve,
+    resolve_rules,
+)
+from ..protocol.advertisement import protocol_ids
+
+__all__ = ["Identity", "ProtocolConflictError"]
+
+
+class Identity:
+    """A fact about the lamp, not the connection: a disconnect never clears it, and each new connection reads it."""
+
+    def __init__(self, model: Model) -> None:
+        self.model = model
+        self.firmware: str | None = None
+        self._hardware: str | None = None
+        self.wifi_firmware: str | None = None
+        self.wifi_hardware: str | None = None
+        self.physical_ic_count: int | None = None
+        self.configured_strings: int | None = None
+        self.protocol_ids: frozenset[ProtocolId] = frozenset()
+        self.advertised = False  # an advertisement has been seen, so `protocol_ids` is known
+        self._resolved: tuple[tuple[object, ...], Model] | None = None
+
+    def configure(self, data: Mapping[str, object]) -> None:
+        if not (keys := self.model.configured_identity_keys):
+            return
+        firmware, hardware, protocol = (data.get(key) for key in keys)
+        if isinstance(firmware, str) and parse(firmware):
+            self.firmware = firmware
+        if isinstance(hardware, str) and parse(hardware):
+            self.hardware = hardware
+        for pair in self.model.protocol_ids:
+            if protocol == str(pair):
+                self.observe_advertisement(frozenset({pair}))
+
+    @property
+    def hardware(self) -> str | None:
+        limit = parse(self.model.synthetic_hardware_before)
+        if limit and (firmware := parse(self.firmware)) and firmware < limit:
+            return "1.00.00"
+        return self._hardware
+
+    @hardware.setter
+    def hardware(self, value: str | None) -> None:
+        self._hardware = value
+
+    def update(self, values: Mapping[str, str]) -> None:
+        self.firmware = values.get(Read.FIRMWARE, self.firmware)
+        if Read.HARDWARE in values:
+            self.hardware = values[Read.HARDWARE]
+        self.wifi_firmware = values.get(Read.WIFI_FIRMWARE, self.wifi_firmware)
+        self.wifi_hardware = values.get(Read.WIFI_HARDWARE, self.wifi_hardware)
+        if (count := values.get(Read.PHYSICAL_IC_COUNT)) is not None:
+            self.physical_ic_count = int(count)
+        if (strings := values.get(Read.CONFIGURED_STRINGS)) is not None:
+            self.configured_strings = int(strings)
+
+    def observe_advertisement(self, found: frozenset[ProtocolId] | frozenset[tuple[int, int]], name: str = "") -> None:
+        names = self.model.protocol_id_names
+        if originals := self.model.original_controller_names:
+            if any(name.startswith(prefix) and name[len(prefix) :].isalnum() for prefix in originals):
+                self.protocol_ids = frozenset()
+                self.advertised = True
+                return
+            prefix, _, rest = name.partition("_")
+            sku, _, suffix = rest.partition("_")
+            if not names or prefix + "_" not in names or sku != self.model.sku or not suffix.isalnum():
+                return
+        if self.model.require_named_protocol_id and names and name.startswith(names) and not found:
+            return  # neither establish an identity nor discard one established by an earlier complete observation
+        if (names is None or name.startswith(names)) and found:
+            self.protocol_ids = frozenset(ProtocolId(*pid) for pid in found)
+        self.advertised = True
+
+    def advertisement(self, manufacturer_data: Mapping[int, bytes], name: str = "") -> None:
+        """Incomplete advertisements
+        preserve the last ID. A complete original-controller name explicitly supersedes it."""
+        self.observe_advertisement(protocol_ids(manufacturer_data), name)
+
+    @property
+    def protocol_id(self) -> ProtocolId | None:
+        if len(self.protocol_ids) > 1:
+            raise ProtocolConflictError(f"the lamp reports protocol IDs {_written(self.protocol_ids)} at once")
+        pair = next(iter(self.protocol_ids), None)
+        self.model.check_protocol(pair)
+        return pair
+
+    @property
+    def firmware_optional(self) -> bool:
+        """Only an observed original controller can run without the later controller's firmware gates."""
+        return bool(self.model.original_controller_names) and self.advertised and not self.protocol_ids
+
+    def _known(self, value: IdentityValue) -> bool:
+        if value is IdentityValue.PROTOCOL_ID:
+            return self.advertised
+        if value is IdentityValue.PHYSICAL_IC_COUNT:
+            return self.physical_ic_count is not None
+        if value is IdentityValue.CONFIGURED_STRINGS:
+            return self.configured_strings is not None
+        return parse(getattr(self, value)) is not None
+
+    @property
+    def missing(self) -> list[str]:
+        """The required values still unknown; the device is not ready, and nothing is sent, until this is empty."""
+        return [
+            f"{value.described} (from its advertisement)" if value is IdentityValue.PROTOCOL_ID else value.described
+            for value in IdentityValue
+            if value in required(self.model)
+            and not self._known(value)
+            and not (value is IdentityValue.FIRMWARE and self.firmware_optional)
+        ]
+
+    def factory_geometry(self) -> Geometry:
+        return resolve_rules(
+            self.model,
+            self.firmware,
+            self.hardware,
+            self.protocol_id,
+            advertised=self.advertised,
+            wifi_firmware=self.wifi_firmware,
+            wifi_hardware=self.wifi_hardware,
+        ).geometry
+
+    @property
+    def current(self) -> Model:
+        """How to speak to the lamp now: the declared model while identity is being read, then the rules' outcome.
+        ProtocolConflictError while the lamp reports two protocol IDs."""
+        if self.model.require_listed_protocol_id:
+            _ = self.protocol_id
+        if self.missing:
+            return self.model
+        key = (
+            self.firmware,
+            self.hardware,
+            self.wifi_firmware,
+            self.wifi_hardware,
+            self.physical_ic_count,
+            self.configured_strings,
+            self.protocol_ids,
+            self.advertised,
+        )
+        if self._resolved is None or self._resolved[0] != key:
+            model = resolve(
+                self.model,
+                self.firmware,
+                self.hardware,
+                self.protocol_id,
+                advertised=self.advertised,
+                wifi_firmware=self.wifi_firmware,
+                wifi_hardware=self.wifi_hardware,
+                lights=self.physical_ic_count,
+                configured_strings=self.configured_strings,
+            )
+            self._resolved = (key, model)
+        return self._resolved[1]
+
+
+def _written(ids: frozenset[ProtocolId]) -> str:
+    return " and ".join(str(pid) for pid in sorted(ids))

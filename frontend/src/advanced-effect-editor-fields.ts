@@ -74,7 +74,7 @@ export function renderFillPatternControls(
 export function renderDistribution(
   layer: EffectLayer, disabled: boolean, updateDistribution: (update: Partial<EffectLayer["distribution"]>) => void, updateLayer: (update: Partial<EffectLayer>) => void,
 ): TemplateResult {
-  const method = layer.distribution.method & 15;
+  const method = layer.distribution.method;
   const knownMethod = method >= 0 && method <= 3;
   return html`
     <section class="card">

@@ -1,88 +1,18 @@
 import { expect, test, vi } from "vitest";
-import backendContracts from "../fixtures/backend-contracts.json";
 import type { EffectStudioApi } from "../../src/api";
-import { PanelController, restoredAutoSave } from "../../src/panel-controller";
+import { PanelController } from "../../src/panel-controller";
 import { PanelEditorController } from "../../src/panel-editor-controller";
 import { PanelModel } from "../../src/panel-model";
 import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { serialiseEditable } from "../../src/effect-editor-model";
 import { blankAdvancedContent } from "../../src/advanced-effect-model";
-import { decodeCustomCatalogue } from "../../src/validation";
-import type { BuiltinSceneContent, LibraryItem, PaintedContent } from "../../src/types";
-import { device, painted, videoProfile, installH6199Catalogue, item, panelModal, panelControllerHarness, flowWorkspaceDevice } from "./panel-test-support";
+import type { BuiltinSceneContent, LibraryItem } from "../../src/types";
+import { device, painted, videoProfile, installTestCatalogue, item, panelModal, panelControllerHarness } from "./panel-test-support";
 
 function installPaintCatalogue(model: PanelModel): void {
-  installH6199Catalogue(model);
-  model.customCatalogue!.models.H617A.painted_effects = [{ id: "cycle", label: "Cycle" }];
-  model.customCatalogue!.models.H617A.apply.painted = "supported";
+  installTestCatalogue(model);
+  model.modelCatalogue!.painted!.effects = [{ id: "cycle", label: "Cycle" }];
 }
-
-test("Auto Save keeps partial native paints out of the saved library and resumes after the layout is complete", async () => {
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  model.liveApplyEnabled = false;
-  model.autoSaveEnabled = true;
-  const { controller, editorController } = panelControllerHarness(model);
-  const saved: LibraryItem = {
-    ...item(painted()), content: { kind: "static_rgb", segments: Array.from({ length: 15 }, () => [255, 0, 0]), rgb_scale: 100 },
-  };
-  const updateItem = vi.fn(async (base: LibraryItem, name: string, content: LibraryItem["content"]) =>
-    ({ ...base, name, content, version: base.version + 1 }));
-  controller.api = { updateItem } as unknown as EffectStudioApi;
-  editorController.applyLibraryItem(saved);
-  editorController.fillStaticSegments(null);
-  controller.contentCommitted("committed");
-  expect(updateItem).not.toHaveBeenCalled();
-  expect(model.dirty).toBe(true);
-  expect(model.editorAction("saveAs")?.enabled).toBe(false);
-  editorController.fillStaticSegments([0, 0, 255]);
-  controller.contentCommitted("committed");
-  await vi.waitFor(() => expect(model.dirty).toBe(false));
-  expect(updateItem).toHaveBeenCalledTimes(1);
-  expect(model.currentItem?.content).toEqual({ kind: "static_rgb", segments: Array(15).fill([0, 0, 255]), rgb_scale: 100 });
-  controller.disconnect();
-});
-
-test.each(["manual save", "reload"])("autosave uses the accepted item version after %s", async (transition) => {
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  model.liveApplyEnabled = false;
-  const { controller, editorController } = panelControllerHarness(model);
-  let server = item(painted());
-  const updateItem = vi.fn(async (base: LibraryItem, name: string, content: PaintedContent) => {
-    if (base.version !== server.version) throw new Error("Stale version");
-    server = { ...server, name, content, version: server.version + 1 };
-    return server;
-  });
-  controller.api = { updateItem } as unknown as EffectStudioApi;
-  editorController.applyLibraryItem(server);
-  model.autoSaveEnabled = true;
-  editorController.updatePaintedContent({ speed: 60 }, "committed");
-  controller.contentCommitted("committed");
-  await vi.waitFor(() => expect(model.autoSaveInProgress).toBe(false));
-  expect(server.version).toBe(3);
-
-  controller.toggleAutoSave();
-  if (transition === "manual save") {
-    editorController.updatePaintedContent({ speed: 70 }, "committed");
-    expect(await controller.save()).toBe(true);
-  } else {
-    server = { ...server, version: 4, content: { ...painted(), speed: 70 } };
-    editorController.applyLibraryItem(server);
-  }
-  controller.toggleAutoSave();
-  editorController.updatePaintedContent({ speed: 80 }, "committed");
-  controller.contentCommitted("committed");
-  await vi.waitFor(() => expect(model.autoSaveInProgress).toBe(false));
-
-  expect(updateItem.mock.calls.map(([base]) => base.version)).toEqual(
-    transition === "manual save" ? [2, 3, 4] : [2, 4],
-  );
-  expect(server.version).toBe(5);
-  expect(model.autoSaveFailed).toBe(false);
-  expect(model.dirty).toBe(false);
-  controller.disconnect();
-});
 
 test.each([false, true])("explicit Live choices survive reopening, including saved items (%s)", async (savedItem) => {
   const values = new Map<string, string>();
@@ -92,7 +22,7 @@ test.each([false, true])("explicit Live choices survive reopening, including sav
   });
   try {
     const model = new PanelModel(() => undefined);
-    const selected = device("entry-a", "H617A");
+    const selected = device("entry-a", "TEST-PAINT");
     model.isAdmin = true;
     model.devices = [selected];
     model.selectedDeviceId = selected.config_entry_id;
@@ -154,66 +84,21 @@ test("subscription failure disables Live and blocks mutation until reload", () =
   });
 });
 
-test("subscription failure cancels queued auto-save and blocks dirty transitions", async () => {
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  model.autoSaveEnabled = true;
-  model.liveApplyEnabled = false;
-  model.devices = [device("entry-a", "H617A")];
-  model.selectedDeviceId = "entry-a";
-  const { controller, editorController, modal } =
-    panelControllerHarness(model);
-  const source = item(painted());
-  editorController.applyLibraryItem(source);
-  let resolveUpdate!: (item: LibraryItem) => void;
-  const updating = new Promise<LibraryItem>((resolve) => {
-    resolveUpdate = resolve;
-  });
-  const updateItem = vi.fn().mockReturnValue(updating);
-  controller.api = { updateItem } as unknown as EffectStudioApi;
-
-  editorController.updatePaintedContent({ speed: 60 }, "committed");
-  controller.contentCommitted("committed");
-  editorController.updatePaintedContent({ speed: 70 }, "committed");
-  controller.contentCommitted("committed");
-  await vi.waitFor(() => expect(updateItem).toHaveBeenCalledOnce());
-
-  controller.stateUpdatesFailed(new Error("Connection lost."));
-  resolveUpdate({
-    ...source,
-    version: source.version + 1,
-    updated_at: "2026-08-27T00:00:00Z",
-    content: { ...painted(), speed: 60 },
-  });
-  await vi.waitFor(() => expect(model.autoSaveInProgress).toBe(false));
-  modal.closeError();
-  await controller.selectSection("scenes");
-
-  expect(updateItem).toHaveBeenCalledOnce();
-  expect(model.section).toBe("custom");
-  expect(model.dirty).toBe(true);
-  expect(model.modalState).toMatchObject({
-    kind: "error",
-    message: "Reload the page before continuing.",
-  });
-});
-
 test("pending transitions save named new drafts directly", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;
-  model.devices = [device("entry-a", "H617A")];
-  model.devices[0].custom_effects.advanced = "supported";
+  model.devices = [device("entry-a", "TEST-PAINT")];
   model.selectedDeviceId = "entry-a";
-  installH6199Catalogue(model);
+  installTestCatalogue(model);
   const { controller, editorController } = panelControllerHarness(model);
 
-  editorController.newEffect("advanced");
+  editorController.newEffect("layered");
   model.name = "Named Advanced effect";
   await controller.requestTransition(() => undefined);
 
   expect(model.pendingTransitionDialog).toMatchObject({
-    primaryLabel: "Save",
+    canSave: true,
     saveName: "Named Advanced effect",
     requiresName: true,
   });
@@ -222,11 +107,11 @@ test("pending transitions save named new drafts directly", async () => {
 test("controlling non-admin transitions discard local work without a save action", async () => {
   const model = new PanelModel(() => undefined);
   model.liveApplyEnabled = false;
-  model.devices = [device("entry-a", "H617A")];
+  model.devices = [device("entry-a", "TEST-PAINT")];
   model.selectedDeviceId = "entry-a";
-  installH6199Catalogue(model);
+  installTestCatalogue(model);
   const { controller, editorController } = panelControllerHarness(model);
-  editorController.newEffect("advanced");
+  editorController.newEffect("layered");
   model.name = "Local draft";
 
   await controller.requestTransition(() => undefined);
@@ -246,7 +131,7 @@ test("scene-owned transitions use the scene save continuation", async () => {
 
   await controller.requestTransition(execute, undefined, saveScene);
   expect(model.pendingTransitionDialog).toMatchObject({
-    primaryLabel: "Save",
+    canSave: true,
     requiresName: false,
   });
 
@@ -260,13 +145,13 @@ test("top-level transitions use the registered scene-work saver", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;
-  const first = device("entry-a", "H6199");
-  const second = device("entry-b", "H6199");
+  const first = device("entry-a", "TEST-DEST");
+  const second = device("entry-b", "TEST-DEST");
   model.devices = [first, second];
   model.selectedDeviceId = first.config_entry_id;
   model.section = "scenes";
   model.sceneWorkDirty = true;
-  installH6199Catalogue(model);
+  installTestCatalogue(model);
   const saveSceneWork = vi.fn().mockResolvedValue(true);
   const { controller } = panelControllerHarness(
     model,
@@ -296,54 +181,11 @@ test("top-level transitions use the registered scene-work saver", async () => {
   expect(saveSceneWork).toHaveBeenCalledTimes(3);
 });
 
-test.each(["manual", "auto"] as const)("native scene %s saving persists manual layer speeds without applying", async (mode) => {
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  model.autoSaveEnabled = mode === "auto";
-  model.liveApplyEnabled = false;
-  model.section = "scenes";
-  model.customCatalogue = decodeCustomCatalogue(backendContracts.responses.custom_catalogue);
-  const selected = device("ceiling", "H60A6");
-  selected.custom_effects.single = "supported";
-  model.devices = [selected];
-  model.selectedDeviceId = selected.config_entry_id;
-  const template = model.modelCatalogue!.templates!.find(template => template.content.kind === "native_effect")!;
-  if (template.content.kind !== "native_effect") throw new Error("Expected native template");
-  const scene = {
-    ...structuredClone(template.content),
-    preset_id: null,
-    template: { sku: "H60A6" as const, scene_id: 1, effect_id: 2, catalogue_schema_version: 2 },
-  };
-  const edited = structuredClone(scene);
-  const layer = edited.layers[0];
-  if (layer.type === "opaque") throw new Error("Expected editable native layer");
-  layer.speed = layer.speed === 85 ? 58 : 85;
-  edited.speed_index = null;
-  const { controller, editorController } = panelControllerHarness(model);
-  editorController.openSceneEditor({ content: scene, config_entry_id: selected.config_entry_id, name: "Native scene" });
-  const setSceneDefault = vi.fn().mockResolvedValue({
-    content: edited, catalogue_content: scene, has_default: true,
-  });
-  const applySnapshot = vi.fn();
-  controller.api = { setSceneDefault, applySnapshot } as unknown as EffectStudioApi;
-  editorController.nativeContentChanged(edited, "committed");
-  if (mode === "manual") {
-    await expect(controller.save()).resolves.toBe(true);
-  } else {
-    controller.contentCommitted("committed");
-    await vi.waitFor(() => expect(setSceneDefault).toHaveBeenCalledOnce());
-  }
-  expect(setSceneDefault).toHaveBeenCalledWith(selected.config_entry_id, edited);
-  expect(applySnapshot).not.toHaveBeenCalled();
-  expect(model.builtInDefaultDirty).toBe(false);
-});
-
 test("external layered-scene transitions use the panel editor save", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;
-  const selected = device("entry-a", "H617A");
-  selected.custom_effects.advanced = "supported";
+  const selected = device("entry-a", "TEST-PAINT");
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
   model.section = "scenes";
@@ -355,14 +197,12 @@ test("external layered-scene transitions use the panel editor save", async () =>
   const scene = {
     kind: "scene_layered" as const,
     template: {
-      sku: "H617A" as const,
       scene_id: 1,
       effect_id: 2,
-      catalogue_schema_version: 1,
     },
-    effect: { layers: blankAdvancedContent().layers },
+    layers: blankAdvancedContent().layers,
     speed_index: null,
-    raw_param: "",
+    padding_len: 0,
   };
   editorController.openSceneEditor({
     content: scene,
@@ -377,7 +217,7 @@ test("external layered-scene transitions use the panel editor save", async () =>
   await controller.selectScene(execute);
   const savedContent = {
     ...scene,
-    effect: { layers: edited.layers },
+    layers: edited.layers,
   };
   const setSceneDefault = vi.fn().mockResolvedValue({
     scene: {
@@ -385,10 +225,8 @@ test("external layered-scene transitions use the panel editor save", async () =>
       effect_id: 2,
       category_id: 1,
       category: "Natural",
-      name: "Layered",
-      variant: "",
       display_name: "Layered",
-      scene_type: 2,
+      selector_only: false,
       parameter_kind: "layers",
       speed: null,
     },
@@ -408,12 +246,11 @@ test("external layered-scene transitions use the panel editor save", async () =>
   expect(execute).toHaveBeenCalledOnce();
 });
 
-test("catalogue drafts take precedence over stale scene-work ownership", async () => {
+test("starter drafts take precedence over stale scene-work ownership", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;
-  const selected = device("entry-a", "H617A");
-  selected.custom_effects.advanced = "supported";
+  const selected = device("entry-a", "TEST-PAINT");
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
   model.customEffectCategory = "advanced";
@@ -422,7 +259,7 @@ test("catalogue drafts take precedence over stale scene-work ownership", async (
     model,
     saveSceneWork,
   );
-  editorController.openEditableTemplate(
+  editorController.openEditableDraft(
     "Template",
     blankAdvancedContent(),
     "template:advanced",
@@ -434,18 +271,15 @@ test("catalogue drafts take precedence over stale scene-work ownership", async (
   model.sceneWorkDirty = true;
   const execute = vi.fn();
   await controller.requestTransition(execute);
-  const setTemplateDefault = vi.fn().mockResolvedValue({
-    template_id: "template:advanced",
-    content: edited,
-    catalogue_content: blankAdvancedContent(),
-    has_default: true,
-  });
-  controller.api = { setTemplateDefault } as unknown as EffectStudioApi;
+  const createItem = vi.fn().mockResolvedValue(item(edited));
+  const setTemplateDefault = vi.fn();
+  controller.api = { createItem, setTemplateDefault } as unknown as EffectStudioApi;
 
-  expect(model.pendingTransitionDialog?.primaryLabel).toBe("Save");
+  expect(model.pendingTransitionDialog?.canSave).toBe(true);
   await controller.savePendingTransition();
 
-  expect(setTemplateDefault).toHaveBeenCalled();
+  expect(createItem).toHaveBeenCalledOnce();
+  expect(setTemplateDefault).not.toHaveBeenCalled();
   expect(saveSceneWork).not.toHaveBeenCalled();
   expect(execute).toHaveBeenCalledOnce();
 });
@@ -454,13 +288,12 @@ test("busy pending-transition saves ignore cancellation until persistence finish
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;
-  model.devices = [device("entry-a", "H617A")];
-  model.devices[0].custom_effects.advanced = "supported";
+  model.devices = [device("entry-a", "TEST-PAINT")];
   model.selectedDeviceId = "entry-a";
-  installH6199Catalogue(model);
+  installTestCatalogue(model);
   const { controller, editorController, modal } =
     panelControllerHarness(model);
-  editorController.newEffect("advanced");
+  editorController.newEffect("layered");
   model.name = "Named Advanced effect";
   const execute = vi.fn();
   await controller.requestTransition(execute);
@@ -500,14 +333,13 @@ test("navigation after a committed save ignores an obsolete Live request rejecti
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;
-  const selected = device("entry-a", "H617A");
-  selected.custom_effects.advanced = "supported";
+  const selected = device("entry-a", "TEST-PAINT");
   selected.effect_compatibilities = {};
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
-  installH6199Catalogue(model);
+  installTestCatalogue(model);
   const { controller, editorController, preview } = panelControllerHarness(model);
-  editorController.newEffect("advanced");
+  editorController.newEffect("layered");
   model.name = "Named Advanced effect";
   const execute = vi.fn(() => {
     editorController.beginTransition();
@@ -525,8 +357,7 @@ test("navigation after a committed save ignores an obsolete Live request rejecti
     previewSnapshot: vi.fn().mockRejectedValue(new Error("offline")),
     subscribePreview: vi.fn().mockResolvedValue(vi.fn()),
     onConnectionReady: vi.fn().mockReturnValue(vi.fn()),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
+    releasePreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   controller.api = api;
   await preview.open(api, vi.fn());
@@ -536,124 +367,15 @@ test("navigation after a committed save ignores an obsolete Live request rejecti
   expect(execute).toHaveBeenCalledOnce();
   expect(model.currentItem?.id).toBe(created.id);
   expect(api.previewSnapshot).toHaveBeenCalledOnce();
-  expect(api.cancelPreview).toHaveBeenCalledOnce();
+  expect(api.releasePreview).toHaveBeenCalledOnce();
   expect(model.modalState).toBeUndefined();
   preview.dispose();
-});
-
-test("auto-save restores only an explicit true preference", () => {
-  expect(restoredAutoSave(true)).toBe(true);
-  expect(restoredAutoSave(false)).toBe(false);
-  expect(restoredAutoSave("true")).toBe(false);
-  expect(restoredAutoSave(undefined)).toBe(false);
-});
-
-test("auto-save coalesces committed edits onto the returned item version", async () => {
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  model.autoSaveEnabled = true;
-  model.liveApplyEnabled = false;
-  const preview = new PanelPreviewController(model);
-  const modal = panelModal(model);
-  let controller!: PanelController;
-  const editorController = new PanelEditorController(model, preview, modal, {
-    apiReady: () => true,
-    selectItem: () => undefined,
-    editorTransitionStarted: () => controller.cancelPendingAutoSave(),
-    contentCommitted: (interaction) =>
-      controller.contentCommitted(interaction),
-  });
-  controller = new PanelController(
-    model,
-    editorController,
-    preview,
-    modal,
-    {
-      connected: () => true,
-      pathname: () => "/ha-govee-led-ble",
-      replacePath: () => undefined,
-    },
-  );
-  const sourceContent = painted();
-  const source = item(sourceContent);
-  editorController.applyLibraryItem(source);
-  let resolveFirst!: (value: LibraryItem) => void;
-  const first = new Promise<LibraryItem>((resolve) => {
-    resolveFirst = resolve;
-  });
-  const updateItem = vi
-    .fn()
-    .mockReturnValueOnce(first)
-    .mockImplementation(
-      async (
-        current: LibraryItem,
-        name: string,
-        content: PaintedContent,
-      ) => ({
-        ...current,
-        version: current.version + 1,
-        updated_at: "2026-08-18T00:00:02Z",
-        name,
-        content,
-      }),
-    );
-  controller.api = { updateItem } as unknown as EffectStudioApi;
-
-  editorController.updatePaintedContent({ speed: 60 }, "committed");
-  editorController.updatePaintedContent({ speed: 70 }, "committed");
-  resolveFirst({
-    ...source,
-    version: 3,
-    updated_at: "2026-08-18T00:00:01Z",
-    content: { ...sourceContent, speed: 60 },
-  });
-
-  await vi.waitFor(() => expect(updateItem).toHaveBeenCalledTimes(2));
-
-  expect(updateItem.mock.calls[1][0]).toMatchObject({ version: 3 });
-  expect(updateItem.mock.calls[1][2]).toMatchObject({ speed: 70 });
-  expect(model.currentItem).toMatchObject({ version: 4 });
-  expect(model.resetDirty).toBe(true);
-  expect(model.notice).toBeUndefined();
-
-  editorController.resetContent();
-  await vi.waitFor(() => expect(updateItem).toHaveBeenCalledTimes(3));
-  expect(updateItem.mock.calls[2][2]).toMatchObject({ speed: 50 });
-  expect(model.resetDirty).toBe(false);
-});
-
-test("auto-save overwrite retains pending navigation ownership", async () => {
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  model.autoSaveEnabled = true;
-  model.liveApplyEnabled = false;
-  model.devices = [device("entry-a", "H617A")];
-  model.selectedDeviceId = "entry-a";
-  const { controller, editorController } = panelControllerHarness(model);
-  const source = item(painted());
-  editorController.applyLibraryItem(source);
-  editorController.updatePaintedContent({ speed: 61 }, "committed");
-  const target = {
-    ...source,
-    id: "target",
-    version: 5,
-    updated_at: "2026-08-27T00:00:00Z",
-    content: { ...source.content, speed: 61 },
-  };
-  controller.api = {
-    updateItem: vi.fn().mockResolvedValue(target),
-  } as unknown as EffectStudioApi;
-
-  await controller.selectSection("scenes");
-
-  expect(model.section).toBe("scenes");
-  expect(model.currentItem?.id).toBe("target");
 });
 
 test("saved item selection previews content only while Live is enabled", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
-  model.devices = [device("entry-a", "H617A")];
+  model.devices = [device("entry-a", "TEST-PAINT")];
   model.selectedDeviceId = "entry-a";
   installPaintCatalogue(model);
   const preview = new PanelPreviewController(model);
@@ -662,9 +384,6 @@ test("saved item selection previews content only while Live is enabled", async (
   const editorController = new PanelEditorController(model, preview, modal, {
     apiReady: () => true,
     selectItem: () => undefined,
-    editorTransitionStarted: () => controller.cancelPendingAutoSave(),
-    contentCommitted: (interaction) =>
-      controller.contentCommitted(interaction),
   });
 
   controller = new PanelController(
@@ -713,12 +432,12 @@ test("saved scene callbacks cannot enqueue older content after a newer Live edit
   model.section = "scenes";
   const content: BuiltinSceneContent = {
     kind: "scene_builtin",
-    template: { sku: "H617A", scene_id: 1, effect_id: 2, catalogue_schema_version: 1 },
+    template: { scene_id: 1, effect_id: 2,},
     speed_index: 0,
   };
   const saved: LibraryItem = { ...item(painted()), content };
   model.devices = [{
-    ...device("entry-a", "H617A"), effect_compatibilities: {
+    ...device("entry-a", "TEST-PAINT"), effect_compatibilities: {
       [saved.id]: {version: saved.version, state: "compatible", reasons: []},
     },
   }];
@@ -744,24 +463,32 @@ test("saved scene callbacks cannot enqueue older content after a newer Live edit
   expect(model.library.items).toEqual([expect.objectContaining({ id: saved.id, version: saved.version })]);
 });
 
-test("saved Live rechecks DIY destination consent after loading the item", async () => {
+test.each(["palette", "palette_combined"] as const)("saved %s Live rechecks DIY destination consent after loading the item", async (kind) => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = true;
-  const target = device("entry-a", "H6199");
+  const target = device("entry-a", "TEST-DEST");
   model.devices = [target];
   model.selectedDeviceId = target.config_entry_id;
-  installH6199Catalogue(model);
+  installTestCatalogue(model);
+  model.modelCatalogue!.destinations.palette = { min: 1, max: 240 };
+  model.modelCatalogue!.destinations.palette_combined = { min: 1, max: 240 };
   const saved: LibraryItem = {
     ...item(painted()),
-    content: {
-      kind: "palette_diy",
-      model: "H6199",
-      family: 1,
-      variant: 0,
-      speed: 50,
-      palette: [[255, 0, 0]],
-    },
+    content: kind === "palette"
+      ? {
+        kind,
+        family: 1,
+        variant: 0,
+        speed: 50,
+        palette: [[255, 0, 0]],
+      }
+      : {
+        kind,
+        effects: [{ family: 1, variant: 0 }],
+        speed: 50,
+        palette: [[255, 0, 0]],
+      },
   };
   target.effect_compatibilities = {
     [saved.id]: {version: saved.version, state: "compatible", reasons: []},
@@ -770,12 +497,9 @@ test("saved Live rechecks DIY destination consent after loading the item", async
   model.diyDestination = 24;
   model.diyDestinationApproval = {
     config_entry_id: target.config_entry_id,
-    model: "H6199",
     destination: 24,
     minimum: 1,
     maximum: 240,
-    route: model.modelCatalogue!.diy_destination_route!,
-    authority: target.diy_destination_authority!,
     overwrite_confirmed: true,
   };
   const { controller, preview } = panelControllerHarness(model);
@@ -800,47 +524,37 @@ test("saved Live rechecks DIY destination consent after loading the item", async
   expect(applySavedEffect).not.toHaveBeenCalled();
 });
 
-test("clearing a DIY destination leaves it unset", async () => {
-  const model = new PanelModel(() => undefined);
-  const { controller } = panelControllerHarness(model);
-  model.diyDestination = 24;
-
-  await controller.setDiyDestination("");
-
-  expect(model.diyDestination).toBeUndefined();
-  expect(model.diyDestinationApproval).toBeUndefined();
-});
-
-test.each(["H617A", "H6199"] as const)("clean saved %s Live uses the cancellable preview session", async (sku) => {
-  const selected = sku === "H6199" ? flowWorkspaceDevice("entry-a") : device("entry-a", sku);
+test.each(["TEST-PAINT", "TEST-DEST"] as const)("clean saved %s Live uses the cancellable preview session", async (sku) => {
+  const selected = device("entry-a", sku);
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
   installPaintCatalogue(model);
+  if (sku === "TEST-DEST") model.modelCatalogue!.destinations.palette = { min: 1, max: 240 };
   model.liveApplyEnabled = false;
   const { controller, editorController, preview } = panelControllerHarness(model);
   const saved: LibraryItem = {
     ...item(painted()),
-    content: sku === "H6199"
-      ? { kind: "palette_diy", model: sku, family: 1, variant: 0, speed: 50, palette: [[255, 0, 0], [0, 0, 255]] }
+    content: sku === "TEST-DEST"
+      ? { kind: "palette", family: 1, variant: 0, speed: 50, palette: [[255, 0, 0], [0, 0, 255]] }
       : painted(),
   };
   editorController.applyLibraryItem(saved);
   const applySavedEffect = vi.fn().mockResolvedValue(undefined);
   const previewSnapshot = vi.fn().mockResolvedValue(undefined);
-  const cancelPreview = vi.fn().mockResolvedValue(undefined);
+  const stopPreview = vi.fn().mockResolvedValue(undefined);
   const api = {
     applySavedEffect,
     previewSnapshot,
-    cancelPreview,
+    stopPreview,
+    releasePreview: vi.fn().mockResolvedValue(undefined),
     subscribePreview: vi.fn().mockResolvedValue(vi.fn()),
     onConnectionReady: vi.fn().mockReturnValue(vi.fn()),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
     device: vi.fn().mockResolvedValue(selected),
   } as unknown as EffectStudioApi;
   controller.api = api;
-  if (sku === "H6199") {
+  if (sku === "TEST-DEST") {
     model.diyDestination = 73;
     await controller.approveDiyDestination();
   }
@@ -856,22 +570,20 @@ test.each(["H617A", "H6199"] as const)("clean saved %s Live uses the cancellable
     selected.config_entry_id,
     saved.name,
     saved.content,
-    false,
     undefined,
-    ...(sku === "H6199" ? [undefined, model.diyDestinationConsent] : []),
+    ...(sku === "TEST-DEST" ? [undefined, model.diyDestinationConsent] : []),
   );
   expect(applySavedEffect).not.toHaveBeenCalled();
 
   await controller.toggleLive();
-  await preview.cancel();
 
   expect(model.liveApplyEnabled).toBe(false);
-  expect(cancelPreview).toHaveBeenCalledWith(previewSnapshot.mock.calls[0][0], selected.config_entry_id);
+  expect(stopPreview).toHaveBeenCalledWith(previewSnapshot.mock.calls[0][0], 1);
   preview.dispose();
 });
 
 test("enabling Live while browsing Scenes does not apply a retained hidden editor item", async () => {
-  const selected = device("entry-a", "H617A");
+  const selected = device("entry-a", "TEST-PAINT");
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.devices = [selected];
@@ -894,8 +606,7 @@ test("enabling Live while browsing Scenes does not apply a retained hidden edito
 });
 
 test("new saves preview saved content only while Live remains enabled", async () => {
-  const selected = device("entry-a", "H617A");
-  selected.custom_effects.advanced = "supported";
+  const selected = device("entry-a", "TEST-PAINT");
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.devices = [selected];
@@ -951,8 +662,7 @@ test("new saves preview saved content only while Live remains enabled", async ()
 });
 
 test("a rejected Live request does not turn a committed save into a persistence failure", async () => {
-  const selected = device("entry-a", "H617A");
-  selected.custom_effects.advanced = "supported";
+  const selected = device("entry-a", "TEST-PAINT");
   selected.effect_compatibilities = {};
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
@@ -978,7 +688,6 @@ test("a rejected Live request does not turn a committed save into a persistence 
     previewSnapshot: vi.fn().mockRejectedValue(new Error("offline")),
     subscribePreview: vi.fn().mockResolvedValue(vi.fn()),
     onConnectionReady: vi.fn().mockReturnValue(vi.fn()),
-    closePreviewSession: vi.fn().mockResolvedValue(undefined),
     cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   controller.api = api;
@@ -996,7 +705,7 @@ test("a rejected Live request does not turn a committed save into a persistence 
 });
 
 test("disabling Live while a new save is pending suppresses its preview", async () => {
-  const selected = device("entry-a", "H617A");
+  const selected = device("entry-a", "TEST-PAINT");
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.devices = [selected];
@@ -1037,7 +746,7 @@ test("disabling Live while a new save is pending suppresses its preview", async 
 });
 
 test("scene saves follow strict Live semantics", async () => {
-  const selected = device("entry-a", "H617A");
+  const selected = device("entry-a", "TEST-PAINT");
   const model = new PanelModel(() => undefined);
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
@@ -1164,7 +873,7 @@ test("Save As keeps video profile copies in the Video section", async () => {
     version: 2,
     updated_at: "2026-08-18T00:00:00Z",
     name: "Cinema",
-    content: videoProfile("H6199", "movie"),
+    content: videoProfile("TEST-DEST", "movie"),
     content_hash: "video-hash",
     origin: { kind: "authored", source_id: null },
     extensions: {},
@@ -1189,7 +898,7 @@ test("Save As keeps video profile copies in the Video section", async () => {
 });
 
 test("Live-off pending Save persists without applying before navigation", async () => {
-  const selected = device("entry-a", "H617A");
+  const selected = device("entry-a", "TEST-PAINT");
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.devices = [selected];
@@ -1229,8 +938,8 @@ test("Live-off pending Save persists without applying before navigation", async 
   expect(model.pendingTransitionDialog).toBeUndefined();
 });
 
-test("manual Apply writes the current built-in draft without saving it", async () => {
-  const selected = device("entry-a", "H617A");
+test("manual Apply writes the current Paint draft without saving a template default", async () => {
+  const selected = device("entry-a", "TEST-PAINT");
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;
@@ -1238,13 +947,18 @@ test("manual Apply writes the current built-in draft without saving it", async (
   model.selectedDeviceId = selected.config_entry_id;
   installPaintCatalogue(model);
   const { controller, editorController } = panelControllerHarness(model);
-  editorController.openEditableTemplate(
+  editorController.openEditableDraft(
     "Paint",
     painted(),
     "template:paint",
     { section: "custom", category: "single-layer" },
   );
   editorController.updatePaintedContent({ speed: 81 }, "committed");
+  model.contentCompatibility = {
+    deviceId: selected.config_entry_id,
+    content: model.content,
+    result: { state: "compatible", reasons: [], version: 1 },
+  };
   const applySnapshot = vi.fn().mockResolvedValue(undefined);
   const setTemplateDefault = vi.fn();
   controller.api = {
@@ -1259,24 +973,21 @@ test("manual Apply writes the current built-in draft without saving it", async (
     selected.config_entry_id,
     "Paint",
     expect.objectContaining({ speed: 81 }),
-    {
-      origin_kind: "catalogue_template",
-      origin_id: "template:paint",
-    },
+    undefined,
   );
   expect(setTemplateDefault).not.toHaveBeenCalled();
-  expect(model.builtInDefaultDirty).toBe(true);
+  expect(model.builtInDefaultDirty).toBe(false);
   applySnapshot.mockClear();
   editorController.updatePaintedContent({ effect: "twinkle" }, "committed");
-  expect(model.previewCapability).toBe("unsupported");
+  expect(model.previewCapability).toBeUndefined();
   expect(model.content).toMatchObject({ effect: "twinkle" });
   await expect(controller.applyCurrentDraft()).resolves.toBe(false);
   expect(applySnapshot).not.toHaveBeenCalled();
 });
 
-test("pending music geometry permits explicit Apply without starting Live", async () => {
+test("music compatibility is refreshed before explicit Apply", async () => {
   const selected = {
-    ...device("entry-a", "H612A"), effect_compatibilities: {}, compatibility_revision: "2:1:null",
+    ...device("entry-a", "TEST"), effect_compatibilities: {},
   };
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
@@ -1286,182 +997,88 @@ test("pending music geometry permits explicit Apply without starting Live", asyn
   const { controller, editorController, preview } = panelControllerHarness(model);
   editorController.openEditableTemplate(
     "Piano Keys",
-    { kind: "music_profile", model: "H612A", mode: "piano_keys", sensitivity: 42, colour: null, calm: null, parameters: { key_count: 12 } },
+    { kind: "music", mode: "piano_keys", sensitivity: 42, colour: null, calm: null, parameters: { key_count: 12 } },
     "template:music:piano_keys",
     { section: "custom", category: "music" },
   );
   const content = model.content;
+  if (content.kind !== "music") throw new Error("expected music content");
   const applySnapshot = vi.fn().mockResolvedValue(undefined);
   const contentCompatibility = vi.fn()
-    .mockResolvedValueOnce({ state: "geometry_pending", reasons: ["Waiting for installed layout"] })
-    .mockResolvedValueOnce({ state: "compatible", reasons: [] })
-    .mockResolvedValue({ state: "geometry_pending", reasons: ["Waiting for installed layout"] });
+    .mockResolvedValueOnce({ state: "incompatible", reasons: ["Waiting for installed layout"], version: 1 })
+    .mockResolvedValueOnce({ state: "compatible", reasons: [], version: 1 })
+    .mockResolvedValue({ state: "incompatible", reasons: ["Waiting for installed layout"], version: 1 });
   const submit = vi.spyOn(preview, "submit");
   controller.api = {
     applySnapshot, contentCompatibility, device: vi.fn(async () => model.selectedDevice),
   } as unknown as EffectStudioApi;
   controller.refreshContentCompatibility();
-  await vi.waitFor(() => expect(model.previewCapability).toBe("unknown"));
-  expect(model.editorAction("apply")?.enabled).toBe(true);
+  await vi.waitFor(() => expect(model.previewCapability).toBe("unsupported"));
+  expect(model.editorAction("apply")?.enabled).toBe(false);
 
-  model.devices = [{ ...selected, compatibility_revision: "2:1:20" }];
+  editorController.musicContentChanged({
+    ...content,
+    sensitivity: 43,
+  });
   controller.refreshContentCompatibility();
   await vi.waitFor(() => expect(model.previewCapability).toBe("supported"));
-  model.devices = [{ ...selected, compatibility_revision: "2:2:null" }];
+  editorController.musicContentChanged({
+    ...content,
+    sensitivity: 44,
+  });
   controller.refreshContentCompatibility();
-  await vi.waitFor(() => expect(model.previewCapability).toBe("unknown"));
-  expect(model.content).toBe(content);
+  await vi.waitFor(() => expect(model.previewCapability).toBe("unsupported"));
+  expect(model.content).not.toBe(content);
   expect(submit).not.toHaveBeenCalled();
-  await expect(controller.applyCurrentDraft()).resolves.toBe(true);
-  expect(applySnapshot).toHaveBeenCalledOnce();
-});
-
-test("Auto Save persists a built-in default without applying when Live is off", async () => {
-  const selected = device("entry-a", "H617A");
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  model.autoSaveEnabled = true;
-  model.liveApplyEnabled = false;
-  model.devices = [selected];
-  model.selectedDeviceId = selected.config_entry_id;
-  const { controller, editorController } = panelControllerHarness(model);
-  editorController.openEditableTemplate(
-    "Paint",
-    painted(),
-    "template:paint",
-    { section: "custom", category: "single-layer" },
-  );
-  const savedContent = { ...painted(), speed: 81 };
-  const setTemplateDefault = vi.fn().mockResolvedValue({
-    template_id: "template:paint",
-    content: savedContent,
-    catalogue_content: painted(),
-    has_default: true,
-  });
-  const applySnapshot = vi.fn();
-  controller.api = {
-    setTemplateDefault,
-    applySnapshot,
-  } as unknown as EffectStudioApi;
-
-  editorController.updatePaintedContent({ speed: 81 }, "committed");
-  controller.contentCommitted("committed");
-  await vi.waitFor(() => expect(setTemplateDefault).toHaveBeenCalledOnce());
-
+  await expect(controller.applyCurrentDraft()).resolves.toBe(false);
   expect(applySnapshot).not.toHaveBeenCalled();
-  expect(model.builtInDefaultDirty).toBe(false);
 });
 
-test("disabling Live flushes a queued built-in Auto Save through persistence only", async () => {
-  const selected = device("entry-a", "H617A");
+test("clearing DIY destination consent during pending cancellation drops deferred preview", async () => {
+  const target = device("entry-a", "TEST-DEST");
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
-  model.autoSaveEnabled = true;
   model.liveApplyEnabled = true;
-  model.devices = [selected];
-  model.selectedDeviceId = selected.config_entry_id;
-  const { controller, editorController } = panelControllerHarness(model);
-  editorController.openEditableTemplate(
-    "Paint",
-    painted(),
-    "template:paint",
-    { section: "custom", category: "single-layer" },
-  );
-  const savedContent = { ...painted(), speed: 81 };
-  editorController.updatePaintedContent({ speed: 81 }, "committed");
-  const setTemplateDefault = vi.fn().mockResolvedValue({
-    template_id: "template:paint",
-    content: savedContent,
-    catalogue_content: painted(),
-    has_default: true,
-  });
-  const applySnapshot = vi.fn();
-  controller.api = {
-    setTemplateDefault,
-    applySnapshot,
-  } as unknown as EffectStudioApi;
-
-  await controller.toggleLive();
-
-  expect(model.liveApplyEnabled).toBe(false);
-  expect(setTemplateDefault).toHaveBeenCalledWith(
-    selected.config_entry_id,
-    "template:paint",
-    savedContent,
-  );
-  expect(applySnapshot).not.toHaveBeenCalled();
-  expect(model.builtInDefaultDirty).toBe(false);
-});
-
-test("automatic save flushes before navigation and exposes failures to the transition dialog", async () => {
-  const selected = device("entry-a", "H617A");
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  model.devices = [selected];
-  model.selectedDeviceId = selected.config_entry_id;
-  model.autoSaveEnabled = true;
-  model.liveApplyEnabled = true;
-  installH6199Catalogue(model);
-  model.customCatalogue!.models.H617A.painted_effects = [
-    { id: "cycle", label: "Cycle" },
-  ];
-  model.customCatalogue!.models.H617A.apply.painted = "supported";
-  const { controller, editorController, modal, preview } = panelControllerHarness(model);
-  const submit = vi.spyOn(preview, "submit");
-  const saved = item(painted());
+  model.devices = [target];
+  model.selectedDeviceId = target.config_entry_id;
+  installTestCatalogue(model);
+  model.modelCatalogue!.destinations.palette = { min: 1, max: 240 };
+  const saved: LibraryItem = {
+    ...item(painted()),
+    content: { kind: "palette", family: 1, variant: 0, speed: 50, palette: [[255, 0, 0]] },
+  };
+  target.effect_compatibilities = {
+    [saved.id]: { version: saved.version, state: "compatible", reasons: [] },
+  };
+  model.content = saved.content;
+  model.diyDestination = 24;
+  model.diyDestinationApproval = {
+    config_entry_id: target.config_entry_id,
+    destination: 24,
+    minimum: 1,
+    maximum: 240,
+    overwrite_confirmed: true,
+  };
+  const { controller, editorController, preview } = panelControllerHarness(model);
   editorController.applyLibraryItem(saved);
-  let resolveSave!: (value: LibraryItem) => void;
-  const saving = new Promise<LibraryItem>((resolve) => {
-    resolveSave = resolve;
-  });
-  const updateItem = vi.fn().mockReturnValue(saving);
-  const applySavedEffect = vi.fn().mockResolvedValue(undefined);
-  const loadDevice = vi.fn().mockResolvedValue(selected);
-  controller.api = {
-    updateItem,
-    applySavedEffect,
-    device: loadDevice,
+  let resolveCancel!: (outcomes: string[]) => void;
+  const cancelPromise = new Promise<string[]>(resolve => { resolveCancel = resolve; });
+  const previewSnapshot = vi.fn().mockResolvedValue(undefined);
+  const api = {
+    previewSnapshot,
+    cancelPreview: vi.fn().mockReturnValue(cancelPromise),
+    subscribePreview: vi.fn().mockResolvedValue(vi.fn()),
+    onConnectionReady: vi.fn().mockReturnValue(vi.fn()),
   } as unknown as EffectStudioApi;
-  editorController.updatePaintedContent({ speed: 62 }, "committed");
+  controller.api = api;
+  await preview.open(api, vi.fn());
 
-  const navigation = controller.selectSection("scenes");
-  expect(model.section).toBe("custom");
-  expect(model.autoSaveInProgress).toBe(true);
-  resolveSave({
-    ...saved,
-    version: 3,
-    content: { ...painted(), speed: 62 },
-  });
-  await navigation;
+  const cancelling = preview.cancel();
+  preview.scheduleEdited();
+  const clearPromise = controller.setDiyDestination("25");
+  resolveCancel([]);
+  await Promise.all([cancelling, clearPromise]);
 
-  expect(model.section).toBe("scenes");
-  expect(model.autoSaveInProgress).toBe(false);
-  expect(model.pendingTransitionDialog).toBeUndefined();
-  expect(model.currentItem).toMatchObject({ id: saved.id, version: 3 });
-  expect(submit).toHaveBeenCalledWith(expect.objectContaining({
-    configEntryId: selected.config_entry_id,
-    name: saved.name,
-    content: { ...painted(), speed: 62 },
-  }));
-  expect(applySavedEffect).not.toHaveBeenCalled();
-  expect(loadDevice).not.toHaveBeenCalled();
-
-  await controller.selectSection("custom", "single-layer");
-  model.liveApplyEnabled = false;
-  updateItem.mockRejectedValueOnce(new Error("storage unavailable"));
-  editorController.updatePaintedContent({ speed: 63 }, "committed");
-  controller.contentCommitted("committed");
-  await vi.waitFor(() => expect(model.autoSaveFailed).toBe(true));
-  expect(model.modalState).toMatchObject({
-    kind: "error",
-    message: expect.stringContaining("storage unavailable"),
-  });
-  modal.closeError();
-  expect(model.section).toBe("custom");
-  expect(model.dirty).toBe(true);
-  expect(model.localWorkNeedsProtection).toBe(true);
-  await controller.selectSection("scenes");
-
-  expect(model.section).toBe("custom");
-  expect(model.pendingTransitionDialog?.primaryLabel).toBe("Save");
+  expect(previewSnapshot).not.toHaveBeenCalled();
+  preview.dispose();
 });

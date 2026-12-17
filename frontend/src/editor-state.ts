@@ -41,8 +41,6 @@ export interface EditorActionContext {
   resetAvailable: boolean;
   resetDirty: boolean;
   defaultDirty?: boolean;
-  autoSaveEnabled: boolean;
-  autoSaveFailed: boolean;
   liveApplyEnabled?: boolean;
   canApply?: boolean;
   canSave: boolean;
@@ -102,10 +100,7 @@ export function editorActionDescriptors(
     case "catalogue":
       visible.add("saveAs");
       if (context.resetDirty) visible.add("reset");
-      if (
-        context.defaultDirty &&
-        (!context.autoSaveEnabled || context.autoSaveFailed)
-      ) {
+      if (context.defaultDirty) {
         visible.add("save");
       }
       break;
@@ -117,20 +112,14 @@ export function editorActionDescriptors(
       visible.add("saveAs");
       if (context.resetDirty) visible.add("reset");
       visible.add("delete");
-      if (!context.autoSaveEnabled || context.autoSaveFailed) {
-        visible.add("save");
-      }
+      visible.add("save");
       break;
     case "scene":
       visible.add("saveAs");
       if (context.resetDirty) visible.add("reset");
       visible.add("cancel");
       if (source.itemId !== undefined) visible.add("delete");
-      if (
-        source.itemId !== undefined ||
-        (context.defaultDirty &&
-          (!context.autoSaveEnabled || context.autoSaveFailed))
-      ) {
+      if (source.itemId !== undefined || context.defaultDirty) {
         visible.add("save");
       }
       break;

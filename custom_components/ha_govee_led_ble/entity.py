@@ -1,45 +1,73 @@
-"""Shared base entity for the Govee BLE integration."""
+"""Shared base entity: availability, device info and command error translation."""
 
-import logging
-from collections.abc import Awaitable, Callable, Hashable
-
-from bleak.exc import BleakError
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .ble_connection import gatt_protocol_error_code
-from .coordinator import GoveeBLECoordinator
+from .command_errors import command_error_key
+from .const import DOMAIN, address_id
+from .coordinator import GoveeCoordinator
+from .runtime.commands import CompiledSubmission, DeviceCommandError
+from .runtime.intents import Intent
+from .runtime.status import FieldKey
 
-_LOGGER = logging.getLogger(__name__)
 
-
-class GoveeBLEEntity(CoordinatorEntity[GoveeBLECoordinator]):
-    """Base entity whose availability follows BLE presence and the coordinator refresh.
-
-    ``available`` combines the coordinator's presence signal (a live BLE link or a recent
-    advertisement) with the standard DataUpdateCoordinator success flag, so entities go
-    unavailable when the device drops off the air.
-    """
-
+class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
     _attr_has_entity_name = True
+
+    def __init__(self, coordinator: GoveeCoordinator) -> None:
+        super().__init__(coordinator)
+        model = coordinator.model
+        identity = coordinator.device.identity
+        # The Bluetooth connection links the device into HA's Bluetooth views, as HA's BLE integrations do.
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, coordinator.address)},
+            connections={(CONNECTION_BLUETOOTH, coordinator.address)},
+            name=f"Govee {model.sku}",
+            manufacturer="Govee",
+            model=f"{model.sku} (Experimental)" if coordinator.experimental else model.sku,
+            model_id=model.sku,
+            sw_version=identity.firmware,
+            hw_version=identity.hardware,
+        )
+
+    @property
+    def addr(self) -> str:
+        return address_id(self.coordinator.address)
 
     @property
     def available(self) -> bool:
         return self.coordinator.available and super().available
 
-    async def _async_latest(self, operation: Callable[[], Awaitable[None]], *key: Hashable) -> None:
-        """Send this request unless a newer request for the same control replaces it while queued."""
+    def _value(self, key: FieldKey) -> object:
+        return self.coordinator.device.state.value(key)
+
+    async def _submit_segments(self, *intents: Intent | None) -> None:
+        """Bind part numbering across reconnects, but let installed lengths resolve live."""
+        resolved = self.coordinator.resolved
+        submission = CompiledSubmission(resolved) if resolved.parts else None
+        await self._submit(*intents, invalid="invalid_segments", submission=submission)
+
+    async def _submit(
+        self,
+        *intents: Intent | None,
+        invalid: str = "invalid_control_request",
+        submission: CompiledSubmission | None = None,
+    ) -> None:
+        """Send intents in order, once every one of them is built, so a refused one sends nothing; refused input and
+        device failures become HA errors."""
+        sent = [intent for intent in intents if intent is not None]
         try:
-            await self.coordinator.latest_requests.run((self.unique_id, *key), operation)
-        except (BleakError, ValueError, TimeoutError, HomeAssistantError) as error:
-            cause = error.__cause__ if isinstance(error, HomeAssistantError) else error
-            if isinstance(cause, BleakError | ValueError | TimeoutError):
-                protocol_code = gatt_protocol_error_code(cause)
-                _LOGGER.warning(
-                    "Device command failed operation=%s model=%s failure=%s%s",
-                    type(self).__name__,
-                    self.coordinator.model,
-                    type(cause).__name__,
-                    f" code={protocol_code}" if protocol_code is not None else "",
-                )
-            raise
+            if len(sent) > 1:
+                for intent in sent:
+                    self.coordinator.device.check(intent)
+            for intent in sent:
+                await self.coordinator.submit(intent, submission=submission)
+        except ValueError as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key=invalid) from err
+        except DeviceCommandError as err:
+            raise command_error(err) from err
+
+
+def command_error(err: DeviceCommandError, fallback: str = "device_command_failed") -> HomeAssistantError:
+    return HomeAssistantError(translation_domain=DOMAIN, translation_key=command_error_key(err, fallback))

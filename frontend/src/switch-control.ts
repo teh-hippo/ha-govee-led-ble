@@ -17,7 +17,7 @@ export class GoveeSwitchControl extends LitElement {
   @property({ type: Boolean })
   public disabled = false;
 
-  protected render() {
+  protected override render() {
     return html`
       <button
         class=${this.checked ? "on" : ""}
@@ -43,7 +43,7 @@ export class GoveeSwitchControl extends LitElement {
     );
   }
 
-  static styles = [
+  static override styles = [
     studioBaseStyles,
     css`
       :host {

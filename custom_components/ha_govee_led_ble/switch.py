@@ -1,111 +1,132 @@
-"""Profile-qualified boolean device settings with fresh readback."""
+"""Registers shown as switches, such as the gradual register: colours blend between sections. And each part's
+enable flag, hidden: the part's light shows it."""
 
-from functools import partial
 from typing import Any
 
-from bleak.exc import BleakError
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import GoveeBLEConfigEntry
-from .const import DOMAIN, NATIVE_ZONE_CONTROLS
-from .entity import GoveeBLEEntity
-from .projector import ProjectorControl
-from .projector_runtime import control_value, set_control
-
-_PROJECTOR_SWITCHES = (ProjectorControl.STAR_FLICKER, ProjectorControl.STAR_MOVEMENT)
+from . import GoveeConfigEntry
+from .coordinator import GoveeCoordinator
+from .entity import GoveeEntity
+from .models.vocab import Control, Part, SwitchSpec, outcomes
+from .runtime.intents import PartPower, SetLowBlueLight, SetRegister
 
 PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
-    hass: HomeAssistant,
-    entry: GoveeBLEConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    added: set[str] = set()
+    coordinator = entry.runtime_data
+    models = outcomes(coordinator.model)
+    async_add_entities(
+        [
+            *(
+                GoveeSwitch(coordinator, control, spec)
+                for control in Control
+                if (
+                    spec := next(
+                        (
+                            candidate
+                            for model in models
+                            if control in model.controls
+                            and isinstance(candidate := model.control_spec(control), SwitchSpec)
+                        ),
+                        None,
+                    )
+                )
+                is not None
+            ),
+            *(
+                [GoveeLowBlueLightSwitch(coordinator)]
+                if any(Control.LOW_BLUE_LIGHT in model.controls for model in models)
+                else []
+            ),
+            *(GoveePartSwitch(coordinator, part) for part in coordinator.parts),
+        ]
+    )
 
-    def add_qualified() -> None:
-        profile = entry.runtime_data.native_presentation_profile
-        controls = (
-            profile.boolean_controls | ({"low_blue_light"} if profile.supports_low_blue_light else set())
-        ) - added
-        if profile.projector_grammar is not None:
-            controls |= set(_PROJECTOR_SWITCHES) - added
-        if profile.local_sound_options:
-            controls |= {"local_sound_playback"} - added
-        if controls:
-            added.update(controls)
-            async_add_entities([GoveeBLEControlSwitch(entry, control) for control in sorted(controls)])
 
-    add_qualified()
-    entry.async_on_unload(entry.runtime_data.async_add_listener(add_qualified))
+class GoveeSwitch(GoveeEntity, SwitchEntity):
+    _attr_entity_category = EntityCategory.CONFIG
 
-
-class GoveeBLEControlSwitch(GoveeBLEEntity, SwitchEntity):
-    _attr_entity_category: EntityCategory | None = EntityCategory.CONFIG
-
-    def __init__(self, entry: GoveeBLEConfigEntry, control: str) -> None:
-        super().__init__(entry.runtime_data)
+    def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: SwitchSpec) -> None:
+        super().__init__(coordinator)
         self._control = control
-        self._attr_translation_key = control
-        # Preserve the existing playback ID while separating the mode switch.
-        suffix = {"local_sound_enabled": "local_sound_mode", "local_sound_playback": "local_sound_enabled"}.get(
-            control, control
-        )
-        self._attr_unique_id = f"{self.coordinator.address.replace(':', '').lower()}_{suffix}"
-        self._attr_device_info = self.coordinator.device_info
-        if control in NATIVE_ZONE_CONTROLS:
-            self._attr_entity_category = None
-            self._attr_entity_registry_visible_default = False
-        if control in {"local_sound_enabled", "local_sound_playback"}:
-            self._attr_entity_category = None
+        self._register = spec.register
+        self._attr_translation_key = control.value
+        suffix = "power_off_memory" if control is Control.POWER_ON_BEHAVIOUR else control.value
+        self._attr_unique_id = f"{self.addr}_{suffix}"
 
     @property
     def available(self) -> bool:
-        if self._control in _PROJECTOR_SWITCHES:
-            return self.coordinator.profile.projector_grammar is not None and super().available
-        supported = (
-            self.coordinator.profile.supports_low_blue_light
-            if self._control == "low_blue_light"
-            else bool(self.coordinator.native_presentation_profile.local_sound_options)
-            if self._control == "local_sound_playback"
-            else self._control in self.coordinator.native_presentation_profile.boolean_controls
+        """Only an identity with this switch reads and writes its register."""
+        model = self.coordinator.resolved
+        return (
+            super().available
+            and self._control in model.controls
+            and isinstance(model.control_spec(self._control), SwitchSpec)
         )
-        return supported and super().available
 
     @property
     def is_on(self) -> bool | None:
-        if self._control in _PROJECTOR_SWITCHES:
-            value = control_value(self.coordinator, ProjectorControl(self._control))
-            return value if type(value) is bool else None
-        if self._control == "low_blue_light":
-            state = self.coordinator.low_blue_light
-            return state.enabled if state is not None else None
-        if self._control == "local_sound_playback":
-            return self.coordinator.local_sound_playback
-        return self.coordinator.boolean_control_state.get(self._control)
+        value = self._value(self._register.value)
+        return bool(value) if isinstance(value, int) else None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._set(True)
+        await self._submit(SetRegister(self._register, 1))
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._set(False)
+        await self._submit(SetRegister(self._register, 0))
 
-    async def _set(self, enabled: bool) -> None:
-        try:
-            if self._control in _PROJECTOR_SWITCHES:
-                await self._async_latest(
-                    partial(set_control, self.coordinator, ProjectorControl(self._control), enabled)
-                )
-            elif self._control == "low_blue_light":
-                await self._async_latest(partial(self.coordinator.async_set_low_blue_light, enabled=enabled))
-            elif self._control == "local_sound_playback":
-                await self._async_latest(partial(self.coordinator.async_set_local_playback, enabled))
-            else:
-                await self._async_latest(partial(self.coordinator.async_set_boolean_control, self._control, enabled))
-        except (BleakError, ValueError, TimeoutError) as error:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="device_command_failed") from error
+
+class GoveePartSwitch(GoveeEntity, SwitchEntity):
+    _attr_entity_registry_visible_default = False
+
+    def __init__(self, coordinator: GoveeCoordinator, part: Part) -> None:
+        super().__init__(coordinator)
+        self._part = part
+        self._attr_translation_key = f"{part.key}_enabled"
+        self._attr_unique_id = f"{self.addr}_{part.key}_enabled"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self._part in self.coordinator.resolved.parts
+
+    @property
+    def is_on(self) -> bool | None:
+        value = self._value(("part", self._part.enable))
+        return value if isinstance(value, bool) else None
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._submit(PartPower(self._part.key, True))
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._submit(PartPower(self._part.key, False))
+
+
+class GoveeLowBlueLightSwitch(GoveeEntity, SwitchEntity):
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "low_blue_light"
+
+    def __init__(self, coordinator: GoveeCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{self.addr}_low_blue_light"
+
+    @property
+    def available(self) -> bool:
+        return super().available and Control.LOW_BLUE_LIGHT in self.coordinator.resolved.controls
+
+    @property
+    def is_on(self) -> bool | None:
+        value = self._value("low_blue_light_enabled")
+        return value if isinstance(value, bool) else None
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._submit(SetLowBlueLight(True))
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._submit(SetLowBlueLight(False))

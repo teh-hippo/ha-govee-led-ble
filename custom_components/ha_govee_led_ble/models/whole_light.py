@@ -1,0 +1,103 @@
+"""Independent whole-light controller rules for original and companion protocols."""
+
+from .vocab import (
+    COMPANION_WHOLE_COLOUR,
+    EARLY_COMMANDS,
+    EARLY_EDITOR_ROUTE,
+    EDITOR_ROUTE,
+    FLAGGED_WHOLE_COLOUR,
+    RGB_MUSIC,
+    RGB_MUSIC_WITH_PALETTE,
+    SINGLE_WHOLE_MUSIC,
+    WHOLE_MUSIC,
+    BrightnessRegister,
+    Case,
+    Outcome,
+    ProtocolId,
+    Rule,
+    When,
+    WholeColourLayout,
+    Writers,
+    brightness_percent,
+)
+
+_PROTOCOL_IDS = frozenset({ProtocolId(10, 1), ProtocolId(10, 2)})
+_MATCH_PROTOCOL = When(protocol_ids=_PROTOCOL_IDS)
+_STANDARD_WRITERS = Writers()
+_BRIGHTNESS_REGISTER = BrightnessRegister(6, 254)
+
+
+brightness = Rule(
+    "brightness scale by protocol ID",
+    cases=(
+        Case(
+            (_MATCH_PROTOCOL,),
+            Outcome(
+                commands_brightness=brightness_percent,
+                commands_brightness_reply=brightness_percent,
+                commands_writers_brightness=_STANDARD_WRITERS.brightness,
+            ),
+        ),
+    ),
+    otherwise=Outcome(
+        commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
+        commands_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
+        commands_writers_brightness=EARLY_COMMANDS.brightness,
+    ),
+)
+
+colour_write = Rule(
+    "whole-light colour write by product type",
+    cases=(Case((_MATCH_PROTOCOL,), Outcome(commands_writers_static_colour=COMPANION_WHOLE_COLOUR)),),
+    otherwise=Outcome(commands_writers_static_colour=FLAGGED_WHOLE_COLOUR),
+)
+
+colour_reply = Rule(
+    "whole-light colour reply by product type",
+    cases=(Case((_MATCH_PROTOCOL,), Outcome(status_mode_colour_layout=WholeColourLayout.SIGNED_KELVIN)),),
+    otherwise=Outcome(status_mode_colour_layout=WholeColourLayout.FLAGGED),
+)
+
+palette_transfer = Rule(
+    "palette DIY transfer by protocol type",
+    cases=(
+        Case(
+            (_MATCH_PROTOCOL,),
+            Outcome(effects_palette=EDITOR_ROUTE, effects_palette_combined=EDITOR_ROUTE),
+        ),
+    ),
+    otherwise=Outcome(effects_palette=EARLY_EDITOR_ROUTE, effects_palette_combined=EARLY_EDITOR_ROUTE),
+)
+
+music_selector = Rule(
+    "music selector by product type and firmware",
+    cases=(
+        Case((_MATCH_PROTOCOL,), Outcome(commands_writers_music_selector=_STANDARD_WRITERS.music_selector)),
+        Case((When("1.03.00"),), Outcome(commands_writers_music_selector=WHOLE_MUSIC)),
+    ),
+    otherwise=Outcome(commands_writers_music_selector=SINGLE_WHOLE_MUSIC),
+)
+
+music_modes = Rule(
+    "music modes by product type and versions",
+    cases=(
+        Case(
+            (
+                When("2.04.00", "2.01.00", hardware_below="2.02.00", protocol_ids=_PROTOCOL_IDS),
+                When("2.04.00", "3.00.00", hardware_below="3.04.00", protocol_ids=_PROTOCOL_IDS),
+                When("2.04.00", "3.05.00", hardware_below="4.00.00", protocol_ids=_PROTOCOL_IDS),
+            ),
+            Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes),
+        ),
+        Case((_MATCH_PROTOCOL,), Outcome(music_modes=RGB_MUSIC.modes)),
+        Case((When("1.07.00"),), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
+        Case((When("1.03.00"),), Outcome(music_modes=RGB_MUSIC.modes)),
+    ),
+    otherwise=Outcome(music_modes=RGB_MUSIC.modes[:1]),
+)
+
+scene_uploads = Rule(
+    "scene uploads by product type and firmware",
+    cases=(Case((_MATCH_PROTOCOL, When("1.03.00")), Outcome(scenes_uploads=True, scenes_selector_codes=frozenset())),),
+    otherwise=Outcome(scenes_uploads=False, scenes_selector_codes=frozenset({4, 5, 7, 8, 9, 10, 16})),
+)

@@ -1,0 +1,96 @@
+"""Module DreamView commands, query replies and acknowledgements have distinct bodies."""
+
+import asyncio
+from dataclasses import replace
+from unittest.mock import Mock
+
+import pytest
+
+from custom_components.ha_govee_led_ble.models.vocab import DreamView, Read
+from custom_components.ha_govee_led_ble.runtime import intents
+from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
+from tests.fake_lamp import FakeClient, Lamp, frame, lamp_for
+from tests.lamps import HVIDEO
+
+MODEL = replace(HVIDEO, dreamview=DreamView(10, enabled=True, same_brightness=True, module_addressed=True))
+
+
+@pytest.mark.parametrize(
+    ("read", "intent", "selector", "write", "query", "result", "value"),
+    [
+        (Read.DREAMVIEW, intents.DreamviewSwitch(False), 1, [0, 1], [1], [1], True),
+        (
+            Read.DREAMVIEW_BRIGHTNESS,
+            intents.DreamviewMemberBrightness(4, 87),
+            3,
+            [87, 4],
+            [],
+            [30, 60],
+            (30, 60, *(0,) * 14),
+        ),
+        (Read.DREAMVIEW_SAME_BRIGHTNESS, intents.DreamviewSameBrightness(True), 4, [1], [], [0], False),
+        (Read.DREAMVIEW_MEMBERS, intents.DreamviewMemberConnection(4, True), 5, [4, 1], [], [0, 2], (0, 2, *(0,) * 8)),
+        (Read.DREAMVIEW_SATURATION, intents.DreamviewSaturation(55), 9, [55], [], [48], 48),
+        (Read.DREAMVIEW_SAMPLE, intents.DreamviewSample("part", "movie"), 10, [1, 1], [], [0, 1], ("all", "movie")),
+        (Read.DREAMVIEW_SOUND, intents.DreamviewSound(False, 81), 11, [0, 81], [], [1, 71], (True, 71)),
+    ],
+)
+def test_module_setting(read, intent, selector, write, query, result, value):
+    writes = intents.frames(MODEL, intent)
+    queries = intents.frames(MODEL, intents.Query(read))
+    assert writes == [frame(0x33, 0x60, selector, *write)]
+    assert queries == [frame(0xAA, 0x60, selector, *query)]
+    [write_key] = reply_keys(MODEL, writes)
+    assert write_key == ("ack", 0x33, 0x60, selector)
+    for status in (0, 1):
+        assert decode(MODEL, frame(0x33, 0x60, selector, status)) == Ack(write_key, status == 0)
+    [query_key] = reply_keys(MODEL, queries)
+    assert query_key == ("dreamview_module", selector)
+    assert decode(MODEL, frame(0xAA, 0x60, selector, *result)) == Reply(query_key, {read.value: value})
+
+
+@pytest.mark.parametrize(
+    ("group", "intent"),
+    [
+        (None, intents.DreamviewSwitch(True)),
+        (DreamView(4, enabled=True), intents.DreamviewMemberConnection(4, True)),
+        (DreamView(4, enabled=True), intents.DreamviewMemberBrightness(5, 50)),
+        (DreamView(None, enabled=True), intents.DreamviewMemberBrightness(1, 50)),
+        (DreamView(None, enabled=True), intents.DreamviewMemberConnection(0, True)),
+        (DreamView(4, enabled=True, same_brightness=False), intents.DreamviewSameBrightness(True)),
+        (MODEL.dreamview, intents.DreamviewSound(True, 101)),
+    ],
+)
+def test_unavailable_group_controls_are_refused_before_encoding(group, intent):
+    with pytest.raises(ValueError, match=r"DreamView|member|softness|position"):
+        intents.frames(replace(MODEL, dreamview=group), intent)
+
+
+def test_switch_report_is_not_query_or_ack():
+    assert decode(MODEL, frame(0xEE, 0x60, 1, 2)) == Reply(("report", 0x60), {"dreamview": False})
+    assert decode(MODEL, frame(0xEE, 0x60, 9, 1)) == Reply(("report", 0x60))
+
+
+async def test_module_switch_write_changes_switch_only():
+    lamp = Lamp(replace(lamp_for("HVIDEO"), model=MODEL))
+    client = Mock(spec=FakeClient)
+    received: asyncio.Queue[bytes] = asyncio.Queue()
+    client.notify.side_effect = received.put_nowait
+    for request, reply in (
+        (frame(0x33, 0x60, 1, 1, 1), frame(0x33, 0x60, 1, 0)),
+        (frame(0xAA, 0x60, 1, 1), frame(0xAA, 0x60, 1, 1)),
+        (frame(0xAA, 0x60, 4), frame(0xAA, 0x60, 4, 0)),
+    ):
+        lamp.handle(client, request)
+        assert await asyncio.wait_for(received.get(), 1) == reply
+
+
+def test_direct_model_keeps_module_brightness_ack_and_flag_semantics():
+    direct = replace(HVIDEO, dreamview=DreamView(7, enabled=True, same_brightness=True))
+    writes = intents.frames(direct, intents.DreamviewSameBrightness(True))
+    assert reply_keys(direct, writes) == [("ack", 0x33, 0x60)]
+    assert decode(direct, frame(0x33, 0x60, 4, 0)) == Ack(("ack", 0x33, 0x60), True)
+    for model, expected in ((MODEL, False), (direct, True)):
+        assert decode(model, frame(0xAA, 0x60, 4, 2)) == Reply(
+            ("dreamview_module", 4), {"dreamview_same_brightness": expected}
+        )
