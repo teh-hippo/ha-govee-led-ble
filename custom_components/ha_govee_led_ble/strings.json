@@ -122,6 +122,10 @@
     }
   },
   "issues": {
+    "studio_storage": {
+      "title": "Some saved Govee effects need attention",
+      "description": "The integration could not load or upgrade all saved effects. Lights can still work, but some modes may use factory defaults. Check the Home Assistant logs and the upgrade guide before restoring a backup. Do not edit storage files."
+    },
     "unlisted_protocol_id": {
       "title": "Unlisted protocol ID on {model}",
       "description": "This {model} reports protocol ID {protocol_id} (firmware {firmware}, hardware {hardware}), which the integration does not list for the model yet. It works as the model's newest listed protocol ID and is marked experimental. Please report it so the model can be checked and the ID added."

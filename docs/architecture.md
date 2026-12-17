@@ -31,7 +31,8 @@ Tests preserve independently established expectations; they do not establish dev
    A timer never confirms a write.
 5. Use the layer boundaries in §2 and the terms in §3.1 across code, tests, docs and agent instructions.
 6. Use [compatibility](compatibility.md) to assess upgrade impact, not to preserve incorrect behaviour
-   or introduce migrations in the rebuild.
+   or add legacy handling to normal readers.  Only the temporary `migration/` setup bridge may convert
+   pre-9 profiles.  Remove it and its setup call together once the upgrade window closes.
 
 ## 2. Layers
 

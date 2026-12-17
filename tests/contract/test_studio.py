@@ -12,6 +12,7 @@ from homeassistant.core import Context, CoreState
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.defaults import get_defaults
@@ -21,6 +22,7 @@ from custom_components.ha_govee_led_ble.effects.content import (
     MAX_SAFE_INTEGER,
     PAINTED_KIND,
     PALETTE_KIND,
+    canonical_hash,
 )
 from custom_components.ha_govee_led_ble.models.vocab import EffectKind, resolve
 from custom_components.ha_govee_led_ble.protocol.writers import native_bodies
@@ -75,6 +77,7 @@ async def test_current_store_loads_without_rewriting(
 
     studio, defaults = get_studio(hass), get_defaults(hass)
     assert studio is not None and defaults is not None
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "studio_storage") is None
     assert {**studio.docs, **defaults.docs}[key].data == STORES[case]
     assert hass_storage[key] == stored
     client = await hass_ws_client(hass)
@@ -93,6 +96,8 @@ async def test_unreadable_storage_leaves_lights_working(hass, hass_storage, setu
 
     assert hass_storage[key] == stored
     assert get_studio(hass) is None
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "studio_storage")
+    assert issue is not None and not issue.is_fixable
     assert get_defaults(hass) is not None  # the lamp's saved defaults are the integration's, not Studio's
     assert hass.states.get(ENTITY) is not None
     assert not hass.services.has_service(DOMAIN, "apply_custom_effect")
@@ -160,17 +165,81 @@ async def test_panel_recovers_after_missing_bundle(hass, setup_entry) -> None:
         hass.set_state(state)
 
 
-async def test_saved_music_default_runs_when_selected(hass, hass_storage, setup_entry, lamp) -> None:
+@pytest.mark.parametrize("damage", [None, "hash", "mode", "backup"])
+async def test_master_library_upgrade(hass, hass_storage, setup_entry, damage) -> None:
+    key = _seed(hass_storage, "effect_library@2.4")
+    backup = f"{key}.pre_rebuild_backup"
+    expected = copy.deepcopy(hass_storage[key])
+    for item in hass_storage[key]["data"]["items"].values():
+        content = item["content"]
+        if content["kind"] not in {"music", "video"}:
+            continue
+        content["model"] = MODEL.sku if content["kind"] == "music" else HVIDEO.sku
+        content["kind"] += "_profile"
+        if damage == "mode":
+            content["mode"] = "unknown"
+        if damage != "hash":
+            item["content_hash"] = canonical_hash(content)
+    if damage == "backup":
+        hass_storage[backup] = {"key": backup, "version": 1, "minor_version": 1, "data": {"existing": True}}
+    original = copy.deepcopy(hass_storage[key])
+    await setup_entry(MODEL.sku)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, "studio_storage")
+    if damage:
+        assert issue is not None
+        assert hass_storage[key] == original
+        if damage == "backup":
+            assert hass_storage[backup]["data"] == {"existing": True}
+    else:
+        assert issue is None
+        assert hass_storage[key] == expected
+        assert hass_storage[backup]["data"] == original["data"]
+
+
+@pytest.mark.parametrize("field", ["config_entry_id", "template_id", "mode", "kind"])
+async def test_mismatched_default_is_not_retargeted(hass, hass_storage, setup_entry, field) -> None:
+    key = _seed(hass_storage, "catalogue_template_defaults@1.1")
+    hass_storage[key]["minor_version"] = 0
+    record = hass_storage[key]["data"]["devices"]["entry-lamp"]["template:music:rhythm"]
+    record["model"] = MODEL.sku
+    record["content"].update(kind="music_profile", model=MODEL.sku)
+    if field == "mode":
+        record["template_id"] = "template:music:other"
+        records = hass_storage[key]["data"]["devices"]["entry-lamp"]
+        records[record["template_id"]] = records.pop("template:music:rhythm")
+    elif field == "kind":
+        record["content"]["kind"] = "unknown"
+    else:
+        record[field] = "other"
+    record["content_hash"] = canonical_hash(record["content"])
+    original = copy.deepcopy(hass_storage[key])
+    await setup_entry(MODEL.sku)
+    assert hass_storage[key] == original
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "studio_storage") is not None
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+async def test_saved_music_default_runs_when_selected(hass, hass_storage, setup_entry, lamp, legacy) -> None:
     lamp.power = True
     _seed(hass_storage, "catalogue_template_defaults@1.1")
     stored = hass_storage[f"{DOMAIN}.catalogue_template_defaults"]["data"]
     stored["devices"]["entry-lamp"]["template:music:rhythm"]["model"] = MODEL.sku
+    if legacy:
+        key = f"{DOMAIN}.catalogue_template_defaults"
+        hass_storage[key]["minor_version"] = 0
+        old = stored["devices"]["entry-lamp"]["template:music:rhythm"]
+        old["content"].update(kind="music_profile", model=MODEL.sku)
+        old["content_hash"] = canonical_hash(old["content"])
+        original = copy.deepcopy(stored)
     await setup_entry(govee_entry(MODEL.sku, entry_id="entry-lamp"))
 
     defaults = get_defaults(hass)
     assert defaults is not None
     record = defaults.template("entry-lamp", "template:music:rhythm")
     assert record is not None and record["content"]["kind"] == "music"
+    if legacy:
+        assert hass_storage[f"{key}.pre_rebuild_backup"]["data"] == original
+        assert hass_storage[key]["minor_version"] == 1
     await hass.services.async_call(
         "light", "turn_on", {"entity_id": ENTITY, "effect": "Rhythm [Reactive]"}, blocking=True
     )

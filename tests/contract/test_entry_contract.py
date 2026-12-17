@@ -68,6 +68,21 @@ async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry)
     assert (device.sw_version, device.hw_version) == ("1.06.10", "1.00.05")
 
 
+async def test_upgrade_preserves_user_registry_changes(hass, setup_entry) -> None:
+    entry = govee_entry(MODEL.sku)
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    row = registry.async_get_or_create("light", DOMAIN, "aabbccddeeff", config_entry=entry)
+    renamed = registry.async_update_entity(
+        row.entity_id, new_entity_id="light.reading", name="Reading", disabled_by=er.RegistryEntryDisabler.USER
+    )
+    await setup_entry(entry)
+    rows = er.async_entries_for_config_entry(registry, entry.entry_id)
+    assert [(r.id, r.entity_id, r.name, r.disabled_by) for r in rows] == [
+        (renamed.id, "light.reading", "Reading", er.RegistryEntryDisabler.USER)
+    ]
+
+
 async def test_conflicting_advertisement_does_not_rewrite_entry(setup_entry, lamp) -> None:
     with patch("custom_components.ha_govee_led_ble.model_from_ble_name", return_value="HVIDEO"):
         entry = await setup_entry(MODEL.sku)

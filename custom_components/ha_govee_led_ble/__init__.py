@@ -15,6 +15,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import CONF_MODEL, CONF_REGISTER_EFFECT_STUDIO, DOMAIN, ISSUES_URL
 from .coordinator import ENCRYPTION_LATCHES, GoveeCoordinator
 from .defaults import async_setup_defaults
+from .migration import async_upgrade_profiles
 from .models import catalogue
 from .models.registry import MODELS, model_from_ble_name, resolve_model
 from .models.vocab import Model
@@ -32,8 +33,21 @@ PLATFORMS = [Platform.BUTTON, Platform.LIGHT, Platform.NUMBER, Platform.SELECT, 
 
 async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     async_register_services(hass)
-    await async_setup_defaults(hass)
+    upgraded = await async_upgrade_profiles(hass)
+    defaults = await async_setup_defaults(hass)
     loaded = await async_setup_studio(hass)
+    if upgraded and defaults is not None and loaded is not None:
+        ir.async_delete_issue(hass, DOMAIN, "studio_storage")
+    else:
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            "studio_storage",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="studio_storage",
+            learn_more_url="https://github.com/teh-hippo/ha-govee-led-ble/blob/master/docs/compatibility.md#open-upgrade-gaps",
+        )
     if loaded is not None:
         async_register_studio_websocket(hass)
         async_register_studio_services(hass)
