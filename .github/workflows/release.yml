@@ -158,7 +158,18 @@ jobs:
           IS_PRERELEASE: ${{ steps.semantic_release.outputs.is_prerelease }}
         run: |
           mkdir -p release-metadata
-          printf '%s\n' "$RELEASE_NOTES" > release-metadata/release-notes.md
+          {
+            if [[ "$RELEASE_TAG" == v9.0.0-rc.* || "$RELEASE_TAG" == v9.0.0 ]]; then
+              echo '## Before upgrading: migration and breaking changes'
+              echo
+              echo 'Requires Home Assistant 2026.11 or newer. Take a full backup and record important effects first.'
+              echo 'Keep existing version-8 entries. Saved effects migrate on a best-effort basis; some may need recreating.'
+              echo 'Check automations for removed H6099, DreamView and H1AB2 actions.'
+              echo "Read the [upgrade guide](https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_TAG/docs/compatibility.md#open-upgrade-gaps)."
+              echo
+            fi
+            printf '%s\n' "$RELEASE_NOTES"
+          } > release-metadata/release-notes.md
           printf '%s\n' "$RELEASE_TAG" > release-metadata/tag
           printf '%s\n' "$RELEASE_SHA" > release-metadata/commit
           printf '%s\n' "$IS_PRERELEASE" > release-metadata/prerelease
