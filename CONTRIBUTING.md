@@ -231,4 +231,3 @@ Python Semantic Release owns versions, release commits, tags and notes from Conv
 `feat`, `fix`, `perf`, `build` and breaking changes drive releases; documentation and maintenance alone leave versions unchanged.
 Publication is operator-controlled; contributors and successful validation do not authorise a release.
 Use [release candidates](docs/release-candidates.md) to qualify a published candidate and [release publication](docs/release-publication.md) for maintainer-only publication and recovery procedures.
-

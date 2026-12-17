@@ -17,4 +17,3 @@ frontend/node_modules/
 /custom_components/ha_govee_led_ble/frontend/effect-studio-bootstrap.js
 .playwright-cli/
 .opencode/
-
