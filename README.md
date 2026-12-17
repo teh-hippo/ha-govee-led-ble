@@ -1,5 +1,11 @@
 # Govee LED BLE for Home Assistant
 
+> [!WARNING]
+> **Before upgrading to 9.0.0 or its release candidates:** you need Home Assistant 2026.11 or newer.
+> Take a full backup, record important custom effects and check your automations.
+> Some actions have been removed and some effects may need recreating.
+> Read the [migration and breaking changes guide](docs/compatibility.md#open-upgrade-gaps) first.
+
 [![HACS][hacs-badge]][hacs-url]
 [![GitHub Release][release-badge]][release-url]
 [![Validate][validate-badge]][validate-url]
@@ -117,10 +123,6 @@ Choosing a slot can replace its previous effect.  Saving to the Studio library a
 ![Effect Studio scene browser](docs/images/effect-studio-scenes.png)
 
 ## Installation
-
-**Upgrading from v7.41.0 or an earlier v8 candidate?** Back up Home Assistant first.
-The rebuild requires Home Assistant 2026.11 or later.
-Check the [upgrade guide](docs/compatibility.md#open-upgrade-gaps) for removed actions and saved effects before updating.
 
 Enable [Bluetooth](https://www.home-assistant.io/integrations/bluetooth/) in Home Assistant.
 Use a local adapter or a proxy that supports active connections.

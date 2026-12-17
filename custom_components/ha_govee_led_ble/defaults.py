@@ -29,7 +29,7 @@ SCENE_DEFAULTS = f"{DOMAIN}.native_scene_defaults"
 TEMPLATE_DEFAULTS = f"{DOMAIN}.catalogue_template_defaults"
 MAX_TEMPLATES_PER_LAMP = 64
 
-_STORES: dict[str, Spec] = {
+STORES: dict[str, Spec] = {
     SCENE_DEFAULTS: (1, 0, {"devices": {}}),
     TEMPLATE_DEFAULTS: (1, 1, {"devices": {}}),
 }
@@ -37,7 +37,7 @@ _STORES: dict[str, Spec] = {
 
 class Defaults:
     def __init__(self, hass: HomeAssistant) -> None:
-        self.docs = {key: Document(hass, key, spec) for key, spec in _STORES.items()}
+        self.docs = {key: Document(hass, key, spec) for key, spec in STORES.items()}
 
     async def load(self) -> None:
         for document in self.docs.values():

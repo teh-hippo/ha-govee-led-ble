@@ -8,11 +8,30 @@ and any required automation change.  Prefer a general, unambiguous matching rule
 
 ## Open upgrade gaps
 
-Back up Home Assistant before updating.  The minimum version rises from 2026.9 to 2026.11.
+### Before you upgrade to 9.0.0 or a release candidate
+
+The minimum Home Assistant version rises from 2026.9 to 2026.11.
+Take a full Home Assistant backup and keep it somewhere accessible before updating.
+Record the settings of important effects and unfinished drafts while you can still open them.
+Check the breaking changes below before relying on scheduled automations.
+
+### What carries over
+
 Both v7.41.0 and v8.0.0-rc.77 create version-8 config entries.  Keep those entries and their registry rows.
-Entries before version 8 require fresh setup.  The rebuild does not migrate saved effects or preferences.
+The entry version is not the integration release number.  Entries before version 8 require fresh setup.
+Compatible options, saved effects, preferences and scene defaults load automatically in place.
+On startup the integration tries to convert older music and video profiles in the library and saved mode defaults.
+It keeps a private backup before replacing each document.  If a profile cannot be safely converted,
+the affected document stays unchanged.  Named modes may then use catalogue settings instead of your custom settings.
+This is best effort, not a conversion of every older format.  Check your effects in Studio after restarting.
+Do not rely on old drafts, active workspaces, deployment history or DreamView claims being imported.
+Existing migration backups are not imported or deleted.  Cached device data is not proof of the current lamp state.
 An unsupported store version leaves the affected feature unavailable without rewriting the store.
-Recreate older effects in the current format rather than changing version numbers or renaming fields.
+If Studio cannot load, check **Settings > System > Repairs** and the logs.
+Recreate unsupported effects in Studio when available.  Do not edit storage files.
+To roll back, restore the full pre-upgrade backup rather than installing older code over newer data.
+
+### Breaking changes
 
 Search scripts and automations for these removed `ha_govee_led_ble` actions:
 
