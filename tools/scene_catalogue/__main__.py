@@ -9,7 +9,7 @@ from pathlib import Path
 
 from custom_components.ha_govee_led_ble.models.catalogue import MODELS_DIR
 
-from . import build_catalogue, fetch_raw, removed_identities, render, retain_overrides
+from . import build_catalogue, curate, fetch_raw, removed_identities, render, retain_overrides
 
 RAW_DIR = Path(__file__).parents[2] / ".build" / "scene_responses"
 
@@ -22,18 +22,21 @@ def run(
     allow_override_loss: bool = False,
     models_dir: Path = MODELS_DIR,
     raw_dir: Path = RAW_DIR,
-) -> Path:
+) -> Path | None:
     if not re.fullmatch(r"[A-Z0-9]{4,8}", sku):
         raise SystemExit(f"{sku!r} is not a SKU")
     raw_path = raw_dir / f"{sku}.json"
     out = models_dir / sku.lower() / "scenes.json"
+    previous = json.loads(out.read_text(encoding="utf-8")) if out.is_file() else None
+    if previous is not None and previous.get("refresh") is False:
+        return None
     try:
         raw = json.loads(raw_path.read_text(encoding="utf-8")) if replay else fetch_raw(sku)
         catalogue = build_catalogue(raw, sku)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise SystemExit(f"{sku}: nothing written: {error!r}") from error
-    if out.is_file():
-        previous = json.loads(out.read_text(encoding="utf-8"))
+    if previous is not None:
+        catalogue = curate(catalogue, previous)
         unsafe = retain_overrides(catalogue, previous)
         if unsafe and not allow_override_loss:
             raise SystemExit(
@@ -73,7 +76,7 @@ def main() -> None:
     out = run(
         args.sku, replay=args.replay, allow_removals=args.allow_removals, allow_override_loss=args.allow_override_loss
     )
-    print(f"wrote {out}")
+    print(f"{args.sku}: hand-maintained, not refreshed" if out is None else f"wrote {out}")
 
 
 if __name__ == "__main__":

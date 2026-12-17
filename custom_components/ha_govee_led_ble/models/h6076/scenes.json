@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "sku": "H6076",
+  "speed": false,
   "categories": [
     {"id":146,"name":"Life"},
     {"id":168,"name":"Funny"},

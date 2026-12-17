@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "sku": "H1A42",
+  "excluded": [[13256,41587],[13257,41584]],
   "categories": [
     {"id":1153,"name":"Natural"},
     {"id":1155,"name":"Sky"},
