@@ -5,6 +5,15 @@ Remove a defect or gap when it is fixed. Keep decisions and test limits until th
 
 For existing installations, see [upgrade gaps](compatibility.md#open-upgrade-gaps).
 
+## Bluetooth encryption limits
+
+The lamp determines the wire format.  Changing the cipher in Home Assistant alone would prevent communication.
+
+- **V1** uses AES-ECB for complete blocks and RC4 for the remainder.  Messages are not authenticated.
+  Do not rely on this protocol to protect sensitive data or verify who sent a command.
+- **V2** uses a single AES-ECB block for key derivation, not for payload encryption.
+  Payloads use AES-GCM.  The simulated lamp independently implements the same derivation for tests.
+
 ## Unbuilt features and known defects
 
 - **H6093 projector (#623).** The explicit [initialisation action](evidence.md#projector-first-use)
