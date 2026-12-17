@@ -12,11 +12,12 @@ from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.protocol.frame import parse
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import EffectBodies
 
+from .rules import RASTER_FAMILIES, annotations_for, normalise
+
 API_URL = "https://app2.govee.com/appsku/v1/light-effect-libraries"
 APP_VERSION = "9999999"
 TIMEOUT_SECONDS = 30
 OVERRIDE_FIELDS = frozenset({"shared_identity", "music_code"})
-CURATION_FIELDS = ("speed", "excluded")
 _PAGE_FIELDS = (("moveIn", "move_in"), ("moveAll", "move_all"), ("color", "colour_speed"))
 _RIPPLE_FIELDS = (("shuiBoWenLiudongSpeed", "ripple_move"), ("shuiBoWenColorSpeed", "ripple_colour"))
 
@@ -44,9 +45,7 @@ def _resolved_effect(effect: dict[str, Any], sku: str) -> dict[str, Any]:
     return resolved
 
 
-def _native_speed(config: dict[str, Any], label: str) -> dict[str, Any] | None:
-    if "speeds" not in config:
-        return None  # per-layer overlay speeds have no catalogue speed control
+def _native_speed(config: dict[str, Any], label: str) -> dict[str, Any]:
     rows = config["speeds"]
     default = int(config["defSpeedIndex"])
     if not isinstance(rows, list) or not rows or any(not isinstance(row, list) or not row for row in rows):
@@ -54,6 +53,8 @@ def _native_speed(config: dict[str, Any], label: str) -> dict[str, Any] | None:
     if not 0 <= default < len(rows):
         raise ValueError(f"{label}: default speed outside the option rows")
     if all(isinstance(layer, dict) for row in rows for layer in row):
+        if any(len(layer["auroraSpeeds"]) != 3 or len(layer["laserSpeeds"]) != 2 for row in rows for layer in row):
+            raise ValueError(f"{label}: invalid projector speed layer")
         return {
             "default_index": default,
             "projector_speeds": [
@@ -140,6 +141,10 @@ def _speed(effect: dict[str, Any], scene_type: int, label: str, *, inherited: bo
         return None
     config = json.loads(effect["speedInfo"].get("config") or "[]")
     if scene_type == SceneType.NATIVE and isinstance(config, dict):
+        if effect.get("diyEffectCode") in RASTER_FAMILIES:
+            return None
+        if effect.get("diyEffectCode") == [712] and "speeds" not in config and config.get("defSpeedIndex") == -1:
+            return None
         if effect.get("diyEffectCode") == [693]:
             return _matrix_speed(config, label)
         return _native_speed(config, label)
@@ -179,6 +184,7 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                     "code": int(effect["sceneCode"]),
                     "scene_type": scene_type,
                 }
+                entry.update(annotations_for(sku, scene_id, effect_id))
                 if command_version := int(effect.get("cmdVersion") or 0):
                     entry["command_version"] = command_version
                 if variant:
@@ -195,6 +201,7 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                 ):
                     entry["speed"] = speed
                 effects.append(entry)
+    normalise(sku, categories, effects)
     if not effects:
         raise ValueError(f"{sku}: the download holds no scenes")
     return {"schema_version": 1, "sku": sku, "categories": categories, "effects": effects}
@@ -204,43 +211,20 @@ def _identity(effect: dict[str, Any]) -> tuple[int, int]:
     return effect["scene_id"], effect["effect_id"]
 
 
-def curate(catalogue: dict[str, Any], previous: dict[str, Any]) -> dict[str, Any]:
-    """Apply the committed file's curation: excluded scene identities and, with `"speed": false`, no speed options."""
-    excluded = {(scene_id, effect_id) for scene_id, effect_id in previous.get("excluded", [])}
-    effects = [effect for effect in catalogue["effects"] if _identity(effect) not in excluded]
-    if previous.get("speed") is False:
-        effects = [{key: value for key, value in effect.items() if key != "speed"} for effect in effects]
-    curation = {key: previous[key] for key in CURATION_FIELDS if key in previous}
-    return {
-        "schema_version": catalogue["schema_version"],
-        "sku": catalogue["sku"],
-        **curation,
-        "categories": catalogue["categories"],
-        "effects": effects,
-    }
-
-
 def removed_identities(catalogue: dict[str, Any], previous: dict[str, Any]) -> list[tuple[int, int]]:
     kept = {_identity(effect) for effect in catalogue["effects"]}
     return sorted({_identity(effect) for effect in previous.get("effects", [])} - kept)
 
 
-def retain_overrides(catalogue: dict[str, Any], previous: dict[str, Any]) -> list[tuple[int, int]]:
-    """Carry hand-set fields onto unchanged entries; return the identities of held entries whose content changed."""
+def changed_overrides(catalogue: dict[str, Any], previous: dict[str, Any]) -> list[tuple[int, int]]:
     if previous.get("sku") != catalogue["sku"]:
         return []
     now = {_identity(effect): effect for effect in catalogue["effects"]}
-    unsafe = []
-    for old in previous.get("effects", []):
-        held = {key: old[key] for key in OVERRIDE_FIELDS if key in old}
-        if not held or (effect := now.get(_identity(old))) is None:
-            continue
-        if {key: value for key, value in old.items() if key not in OVERRIDE_FIELDS} == effect:
-            effect.clear()
-            effect.update(old)
-        else:
-            unsafe.append(_identity(old))
-    return sorted(unsafe)
+    return sorted(
+        _identity(old)
+        for old in previous.get("effects", [])
+        if OVERRIDE_FIELDS.intersection(old) and _identity(old) in now and old != now[_identity(old)]
+    )
 
 
 def render(catalogue: dict[str, Any]) -> str:

@@ -6,10 +6,11 @@ import argparse
 import json
 import re
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from custom_components.ha_govee_led_ble.models.catalogue import MODELS_DIR
 
-from . import build_catalogue, curate, fetch_raw, removed_identities, render, retain_overrides
+from . import build_catalogue, changed_overrides, fetch_raw, removed_identities, render
 
 RAW_DIR = Path(__file__).parents[2] / ".build" / "scene_responses"
 
@@ -22,22 +23,19 @@ def run(
     allow_override_loss: bool = False,
     models_dir: Path = MODELS_DIR,
     raw_dir: Path = RAW_DIR,
-) -> Path | None:
+) -> Path:
     if not re.fullmatch(r"[A-Z0-9]{4,8}", sku):
         raise SystemExit(f"{sku!r} is not a SKU")
     raw_path = raw_dir / f"{sku}.json"
     out = models_dir / sku.lower() / "scenes.json"
     previous = json.loads(out.read_text(encoding="utf-8")) if out.is_file() else None
-    if previous is not None and previous.get("refresh") is False:
-        return None
     try:
         raw = json.loads(raw_path.read_text(encoding="utf-8")) if replay else fetch_raw(sku)
         catalogue = build_catalogue(raw, sku)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise SystemExit(f"{sku}: nothing written: {error!r}") from error
     if previous is not None:
-        catalogue = curate(catalogue, previous)
-        unsafe = retain_overrides(catalogue, previous)
+        unsafe = changed_overrides(catalogue, previous)
         if unsafe and not allow_override_loss:
             raise SystemExit(
                 f"{sku}: nothing written: {len(unsafe)} hand-set entries changed upstream, first {unsafe[:5]}; "
@@ -58,9 +56,22 @@ def run(
     return out
 
 
+def verify_replay() -> None:
+    with TemporaryDirectory() as directory:
+        for snapshot in sorted(MODELS_DIR.glob("*/scenes.json")):
+            sku = snapshot.parent.name.upper()
+            clean = run(sku, replay=True, models_dir=Path(directory))
+            if clean.read_bytes() != snapshot.read_bytes():
+                raise SystemExit(f"{sku}: clean replay differs from the refreshed catalogue")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--sku", required=True, type=str.upper, help="exactly one SKU, for example H6076")
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--sku", type=str.upper, help="exactly one SKU, for example H6076")
+    target.add_argument(
+        "--verify-replay", action="store_true", help="compare all catalogues with a clean offline build"
+    )
     parser.add_argument(
         "--replay", action="store_true", help="rebuild from the saved response in .build/ without the network"
     )
@@ -73,10 +84,13 @@ def main() -> None:
         "--allow-removals", action="store_true", help="accept a download that drops scenes the file already has"
     )
     args = parser.parse_args()
+    if args.verify_replay:
+        verify_replay()
+        return
     out = run(
         args.sku, replay=args.replay, allow_removals=args.allow_removals, allow_override_loss=args.allow_override_loss
     )
-    print(f"{args.sku}: hand-maintained, not refreshed" if out is None else f"wrote {out}")
+    print(f"wrote {out}")
 
 
 if __name__ == "__main__":

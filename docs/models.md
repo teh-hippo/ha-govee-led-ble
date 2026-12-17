@@ -69,26 +69,24 @@ uv run --no-sync python -m tools.scene_catalogue --sku H6076
 
 This is the only network call the tool makes (the vendor's per-SKU catalogue download). It writes `models/<sku>/scenes.json` and
 keeps the raw response in `.build/scene_responses/<SKU>.json`, which git ignores. `--replay` rebuilds the file from that saved
-response without the network, so audits can rerun it. The tool refuses a non-200 response, duplicate scene identities, scene types
-the loader lacks and speed metadata that does not fit the scene body.  It omits a speed whose page addresses an absent layer,
-and native speeds the loader has no shape for.  A shorter layered SKU variant uses only
+response without the network.  The tool refuses a non-200 response, duplicate scene identities, unknown scene types
+and malformed speed options.  It omits a speed whose page addresses an absent layer and unsupported raster controls.
+A shorter layered SKU variant uses only
 the inherited speed pages matching its layers, provided at least one matches.
 Read-only downloads directly from Govee for model work are pre-approved for all SKUs, including first runs and refreshes.
 Review the diff. A catalogue proves scene identity only,
 not transport, activation or readback.
 
-A refresh over an existing file keeps its hand-set `shared_identity` and `music_code` while the entry's downloaded content is
-unchanged. Where a held entry's content changed upstream, or the download drops scenes the file has, the tool writes nothing and says
+The raw response and [generation rules](../tools/scene_catalogue/rules.py) determine the output.
+Do not edit generated JSON.  Previous files serve only as review guards.
+Where an entry with `shared_identity` or `music_code` changes, or the download drops scenes the file has, the tool writes nothing and says
 which entries, until a reviewer passes `--allow-override-loss` or `--allow-removals`. A missing, invalid, empty or unreachable
 response also writes nothing and leaves the saved response alone.
 
-A file's top-level curation survives every refresh.  `"excluded": [[scene_id, effect_id], …]` omits scenes the lamp refuses.
-`"speed": false` withholds every speed option where the download's defaults are not established for the model.
-`"refresh": false` marks a hand-maintained file that the tool never fetches; record why in [known problems](known-problems.md).
-
 The weekly
 [scene catalogue workflow](../.github/workflows/scene-catalogues.yml) runs `scripts/refresh-scene-catalogues.sh`: one request per
-committed `scenes.json`. It opens one pull request only when every SKU refreshed; if any failed, it proposes nothing and fails the run.
+committed `scenes.json`.  `uv run --no-sync python -m tools.scene_catalogue --verify-replay` then regenerates every file
+in an empty directory from the saved responses and compares bytes.  A failed download or replay blocks the entire proposal.
 
 There is no Studio file: its screens follow from the mapping ([architecture §5.1](architecture.md#51-what-studio-knows-about-a-lamp)).
 
