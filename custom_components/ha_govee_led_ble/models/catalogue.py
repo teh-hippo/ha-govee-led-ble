@@ -85,7 +85,7 @@ class Scene:
         return SceneOperation(self.scene_type)
 
 
-def _pages(speed: dict[str, Any]) -> tuple[SpeedPage, ...]:
+def speed_pages(speed: dict[str, Any]) -> tuple[SpeedPage, ...]:
     if set(speed) in ({"default_index", "layer_speeds"}, {"default_index", "projector_speeds"}):
         return ()
     if set(speed) != {"default_index", "pages"}:
@@ -152,7 +152,7 @@ def scenes(catalogue: str) -> dict[str, Scene]:
             native_family=effect["diy_effect_codes"][0] if len(effect.get("diy_effect_codes", ())) == 1 else None,
             template=(effect["scene_id"], effect["effect_id"]),
             speed_default=None if speed is None else speed["default" if ranged else "default_index"],
-            speed_pages=() if speed is None or ranged else _pages(speed),
+            speed_pages=() if speed is None or ranged else speed_pages(speed),
             speed_range=(speed["minimum"], speed["maximum"]) if ranged else None,
             native_speeds=() if speed is None else tuple(tuple(row) for row in speed.get("layer_speeds", ())),
             projector_speeds=tuple(

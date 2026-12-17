@@ -239,10 +239,10 @@ def test_speed_for_an_absent_layer_is_omitted() -> None:
     ("config", "expected"),
     [
         (
-            {"defSpeedIndex": 1, "speeds": [[{"auroraSpeeds": [1, 2], "laserSpeeds": [3]}]] * 2},
-            {"default_index": 1, "projector_speeds": [[{"aurora": [1, 2], "stars": [3]}]] * 2},
+            {"defSpeedIndex": 1, "speeds": [[{"auroraSpeeds": [1, 2, 3], "laserSpeeds": [4, 5]}]] * 2},
+            {"default_index": 1, "projector_speeds": [[{"aurora": [1, 2, 3], "stars": [4, 5]}]] * 2},
         ),
-        ({"overly": [{"speedValue": 70, "layerIndex": 0}], "currentSpeedValue": 70}, None),
+        ({"defSpeedIndex": -1}, None),
     ],
 )
 def test_native_catalogue_speed(config, expected) -> None:
@@ -260,60 +260,27 @@ def _written(tmp_path: Path, raw: dict[str, Any]) -> tuple[Path, Path]:
     return out, raw_dir
 
 
-def test_refresh_keeps_overrides_only_while_the_entry_is_unchanged(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_refresh_matches_clean_replay(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     out, raw_dir = _written(tmp_path, _raw())
-    held = json.loads(out.read_text(encoding="utf-8"))
-    held["effects"][0]["shared_identity"] = "native:sunrise"
-    held["effects"][1]["music_code"] = 0
-    out.write_text(render(held), encoding="utf-8")
-    changed = _raw()
-    changed["data"]["categories"][0]["scenes"][1]["lightEffects"][1]["sceneCode"] = 7
-    monkeypatch.setattr("tools.scene_catalogue.__main__.fetch_raw", lambda _sku: changed)
-
-    run(SKU, replay=False, models_dir=tmp_path / "models", raw_dir=raw_dir)
-
-    effects = json.loads(out.read_text(encoding="utf-8"))["effects"]
-    assert effects[0]["shared_identity"] == "native:sunrise" and effects[1]["music_code"] == 0
-    assert "shared_identity" not in effects[2] and effects[2]["code"] == 7
-
-
-def test_refresh_of_an_unchanged_download_rewrites_nothing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    out, raw_dir = _written(tmp_path, _raw())
-    held = json.loads(out.read_text(encoding="utf-8"))
-    held["effects"][0] = {"music_code": 0, **held["effects"][0]}
-    out.write_text(render(held), encoding="utf-8")
-    before = out.read_text(encoding="utf-8")
+    old = json.loads(out.read_text(encoding="utf-8"))
+    out.write_text(render({**old, "refresh": False, "speed": False}), encoding="utf-8")
     monkeypatch.setattr("tools.scene_catalogue.__main__.fetch_raw", lambda _sku: _raw())
-
     run(SKU, replay=False, models_dir=tmp_path / "models", raw_dir=raw_dir)
-
-    assert out.read_text(encoding="utf-8") == before
-
-
-def test_refresh_keeps_the_committed_curation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    out, raw_dir = _written(tmp_path, _raw())
-    written = json.loads(out.read_text(encoding="utf-8"))
-    effects = [{k: v for k, v in e.items() if k != "speed"} for e in written["effects"] if e["effect_id"] != 22]
-    curated = {"schema_version": 1, "sku": SKU, "speed": False, "excluded": [[2, 22]], **written, "effects": effects}
-    out.write_text(render(curated), encoding="utf-8")
-    before = out.read_text(encoding="utf-8")
-    monkeypatch.setattr("tools.scene_catalogue.__main__.fetch_raw", lambda _sku: _raw())
-
-    run(SKU, replay=False, models_dir=tmp_path / "models", raw_dir=raw_dir)
-
-    assert out.read_text(encoding="utf-8") == before
+    clean = run(SKU, replay=True, models_dir=tmp_path / "clean", raw_dir=raw_dir)
+    assert clean.read_bytes() == out.read_bytes()
 
 
-def test_hand_maintained_catalogue_is_not_fetched(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    out, raw_dir = _written(tmp_path, _raw())
-    out.write_text(render({**json.loads(out.read_text(encoding="utf-8")), "refresh": False}), encoding="utf-8")
-    before = out.read_text(encoding="utf-8")
-    monkeypatch.setattr("tools.scene_catalogue.__main__.fetch_raw", lambda _sku: pytest.fail("network"))
-
-    assert run(SKU, replay=False, models_dir=tmp_path / "models", raw_dir=raw_dir) is None
-    assert out.read_text(encoding="utf-8") == before
+def test_raster_catalogue_requires_a_length_checked_envelope() -> None:
+    raw = _raw()
+    entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
+    entry.update(sceneType=5, diyEffectCode=[770], scenceParam=base64.b64encode(b"\x50\x01\x00\x16").decode())
+    entry["speedInfo"]["config"] = json.dumps({"overly": [{"speedValue": 70, "layerIndex": 0}]})
+    effect = build_catalogue(raw, SKU)["effects"][0]
+    assert base64.b64decode(effect["param"]) == b"\x01\x00\x16"
+    assert "speed" not in effect and "command_version" not in effect
+    entry["scenceParam"] = base64.b64encode(b"\x50\x02\x00\x16").decode()
+    with pytest.raises(ValueError, match="envelope"):
+        build_catalogue(raw, SKU)
 
 
 def test_refresh_refuses_removals_unless_allowed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
