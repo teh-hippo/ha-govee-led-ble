@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "sku": "H6179",
+  "refresh": false,
   "categories": [{"id": 0, "name": "Scenes"}],
   "effects": [
     {"name": "Movie", "category_id": 0, "scene_id": 4, "effect_id": 0, "code": 4, "scene_type": 0},

@@ -16,6 +16,7 @@ API_URL = "https://app2.govee.com/appsku/v1/light-effect-libraries"
 APP_VERSION = "9999999"
 TIMEOUT_SECONDS = 30
 OVERRIDE_FIELDS = frozenset({"shared_identity", "music_code"})
+CURATION_FIELDS = ("speed", "excluded")
 _PAGE_FIELDS = (("moveIn", "move_in"), ("moveAll", "move_all"), ("color", "colour_speed"))
 _RIPPLE_FIELDS = (("shuiBoWenLiudongSpeed", "ripple_move"), ("shuiBoWenColorSpeed", "ripple_colour"))
 
@@ -43,13 +44,26 @@ def _resolved_effect(effect: dict[str, Any], sku: str) -> dict[str, Any]:
     return resolved
 
 
-def _native_speed(config: dict[str, Any], label: str) -> dict[str, Any]:
-    rows = config.get("speeds")
+def _native_speed(config: dict[str, Any], label: str) -> dict[str, Any] | None:
+    if "speeds" not in config:
+        return None  # per-layer overlay speeds have no catalogue speed control
+    rows = config["speeds"]
     default = int(config["defSpeedIndex"])
     if not isinstance(rows, list) or not rows or any(not isinstance(row, list) or not row for row in rows):
         raise ValueError(f"{label}: native speed needs non-empty option rows")
     if not 0 <= default < len(rows):
         raise ValueError(f"{label}: default speed outside the option rows")
+    if all(isinstance(layer, dict) for row in rows for layer in row):
+        return {
+            "default_index": default,
+            "projector_speeds": [
+                [
+                    {"aurora": [int(v) for v in layer["auroraSpeeds"]], "stars": [int(v) for v in layer["laserSpeeds"]]}
+                    for layer in row
+                ]
+                for row in rows
+            ],
+        }
     return {"default_index": default, "layer_speeds": [[int(value) for value in row] for row in rows]}
 
 
@@ -97,7 +111,7 @@ def _layered_speed(
     for entry in entries:
         page = int(entry["page"])
         if not 0 <= page < len(records):
-            raise ValueError(f"{label}: speed page {page} outside {len(records)} layers")
+            return None  # a page beyond the scene's layers cannot be applied; the scene keeps its built-in speed
         brightness: list[dict[str, Any]] = [
             {"block": int(item["brightPage"]), "values": [int(value) for value in item["brightValue"]]}
             for item in entry.get("bright", [])
@@ -190,6 +204,22 @@ def _identity(effect: dict[str, Any]) -> tuple[int, int]:
     return effect["scene_id"], effect["effect_id"]
 
 
+def curate(catalogue: dict[str, Any], previous: dict[str, Any]) -> dict[str, Any]:
+    """Apply the committed file's curation: excluded scene identities and, with `"speed": false`, no speed options."""
+    excluded = {(scene_id, effect_id) for scene_id, effect_id in previous.get("excluded", [])}
+    effects = [effect for effect in catalogue["effects"] if _identity(effect) not in excluded]
+    if previous.get("speed") is False:
+        effects = [{key: value for key, value in effect.items() if key != "speed"} for effect in effects]
+    curation = {key: previous[key] for key in CURATION_FIELDS if key in previous}
+    return {
+        "schema_version": catalogue["schema_version"],
+        "sku": catalogue["sku"],
+        **curation,
+        "categories": catalogue["categories"],
+        "effects": effects,
+    }
+
+
 def removed_identities(catalogue: dict[str, Any], previous: dict[str, Any]) -> list[tuple[int, int]]:
     kept = {_identity(effect) for effect in catalogue["effects"]}
     return sorted({_identity(effect) for effect in previous.get("effects", [])} - kept)
@@ -206,7 +236,8 @@ def retain_overrides(catalogue: dict[str, Any], previous: dict[str, Any]) -> lis
         if not held or (effect := now.get(_identity(old))) is None:
             continue
         if {key: value for key, value in old.items() if key not in OVERRIDE_FIELDS} == effect:
-            effect.update(held)
+            effect.clear()
+            effect.update(old)
         else:
             unsafe.append(_identity(old))
     return sorted(unsafe)

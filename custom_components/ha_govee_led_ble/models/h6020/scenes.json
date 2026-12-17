@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "sku": "H6020",
+  "refresh": false,
   "categories": [
     {
       "id": 768,

@@ -101,6 +101,11 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   prepared body unchanged; count-specific catalogue variants and scene sound options remain unverified.
   H7029's four-layer Spin ignores the fifth speed page inherited from the longer catalogue body.
   Mixed 8+15 bulb readback and Spin playback remain unverified on hardware.
+- **H6020's scene catalogue is maintained by hand.** The download's native bodies start with a `50` byte the
+  lamp's upload schema rejects, and Waterfall's format 1 is outside the formats H6020 accepts.  The committed
+  catalogue drops both, so the weekly refresh skips it until the model takes the downloaded form.
+- **H6076 and H61E5 offer no scene speed options.** The download supplies them, but some defaults do not
+  reproduce the stored scene (H61E5 Sports), so applying them would change playback without evidence.
 
 ## Deliberate deviations and scope decisions
 
@@ -113,7 +118,9 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 - **H6182 discovery.** Only an observed original name or a `GBK_` name with a protocol ID selects a controller.
   Unlisted pairs follow 2/1 experimentally.  Original controllers require hardware but not firmware.  Visible colour and restoration remain unverified on hardware.
 - **H1A42 scenes.** The catalogue offers Illumination and White Light (42 and 43), but the lamp refuses them
-  (issue #769).  Omit both on refresh.
+  (issue #769).  Its catalogue excludes both.
+- **H6179 scenes.** The lamp takes no scene uploads, so its hand-maintained catalogue lists only its seven
+  built-in selector scenes instead of the download's upload scenes.
 
 - **H6181 original colour.** Without a qualifying advertised ID, hardware 1.00.03 with firmware 1.03.00
   uses `33 05 02` instead of the ordinary `33 05 0D` for visible colour, following [owner evidence](https://github.com/teh-hippo/ha-govee-led-ble/issues/580#issuecomment-6828539836).
