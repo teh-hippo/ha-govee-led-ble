@@ -1,13 +1,44 @@
 import { expect, test, type Locator, type Page } from "./test";
 
-const CONTEXTS = [
-  "direct-context",
-  "custom-context",
-  "advanced-context",
-] as const;
-
 test.beforeEach(async ({ page }) => {
   await page.goto("/tests/browser/fixtures/palette-editor.html");
+});
+
+for (const width of [320, 1440]) {
+  test(`Advanced headings fit and layer focus follows keyboard movement at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const editor = page.locator("govee-advanced-effect-editor");
+    const headings = editor.getByRole("heading", { level: 3 });
+    await expect(headings).toHaveText([
+      "Layers", "Priority", "Colours", "Applied Area", "Brightness", "Distribution",
+      "Move Effect within Applied Area", "Move Entire Layer",
+    ]);
+    expect(await headings.evaluateAll(items => items.every(item => {
+      const bounds = item.getBoundingClientRect();
+      return bounds.left >= 0 && bounds.right <= window.innerWidth;
+    }))).toBe(true);
+
+    await editor.getByRole("button", { name: "Copy current layer" }).tap();
+    const copy = editor.getByRole("tab", { name: "Layer 2" });
+    await expect(copy).toHaveAttribute("aria-selected", "true");
+    await copy.press("ArrowLeft");
+    await expect(copy).toBeFocused();
+    await expect(editor.getByRole("tablist", { name: "Effect layers" }).getByRole("tab").first()).toHaveAccessibleName("Layer 2");
+  });
+}
+
+test("the combined palette editor stops removal at the strictest selected family's minimum", async ({ page }) => {
+  const context = page.getByTestId("multi-context");
+  await context.locator("govee-custom-effect-editor").evaluate(element => {
+    const editor = element as HTMLElementTagNameMap["govee-custom-effect-editor"];
+    const catalogue = structuredClone(editor.catalogue!);
+    catalogue.palette!.effects.find(effect => effect.family === 4)!.palette_min = 3;
+    editor.catalogue = catalogue;
+  });
+  const swatch = context.getByRole("button", { name: /Edit colour 1,/ });
+  await touchItem(swatch);
+  await expect(context.getByRole("dialog", { name: "Edit colour" })).toBeVisible();
+  await expect(context.getByRole("button", { name: "Remove colour 1" })).toHaveCount(0);
 });
 
 test("effect sequences retain their card layout without container-query support", async ({ page }) => {
@@ -28,25 +59,23 @@ test("effect sequences retain their card layout without container-query support"
   )).toBe(true);
 });
 
-for (const contextName of CONTEXTS) {
-  test(`${contextName} activates an existing colour from touch completion`, async ({
-    page,
-  }) => {
-    const context = page.getByTestId(contextName);
-    const swatch = context.getByRole("button", {
-      name: /Edit colour 1,/,
-    });
-
-    await touchItem(swatch);
-
-    await expect(
-      context.getByRole("dialog", { name: "Edit colour" }),
-    ).toBeVisible();
-    await expect(
-      context.getByRole("button", { name: "Remove colour 1" }),
-    ).toBeVisible();
+test("direct-context activates an existing colour from touch completion", async ({
+  page,
+}) => {
+  const context = page.getByTestId("direct-context");
+  const swatch = context.getByRole("button", {
+    name: /Edit colour 1,/,
   });
-}
+
+  await touchItem(swatch);
+
+  await expect(
+    context.getByRole("dialog", { name: "Edit colour" }),
+  ).toBeVisible();
+  await expect(
+    context.getByRole("button", { name: "Remove colour 1" }),
+  ).toBeVisible();
+});
 
 test("touch compatibility clicks do not double-activate colours", async ({
   page,

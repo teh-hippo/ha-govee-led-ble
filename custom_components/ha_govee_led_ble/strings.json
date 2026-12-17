@@ -1,82 +1,4 @@
 {
-  "entity": {
-    "button": {
-      "initialise_projector": {"name": "Initialise projector lighting"},
-      "refresh_installation": {"name": "Refresh installed lights"}
-    },
-    "light": {
-      "aurora": {"name": "Aurora"},
-      "coarse_aurora": {"name": "Coarse aurora"},
-      "fine_aurora": {"name": "Fine aurora"},
-      "stars": {"name": "Stars"},
-      "top": {"name": "Top"},
-      "middle": {"name": "Middle"},
-      "side": {"name": "Side"},
-      "bottom": {"name": "Bottom"},
-      "source_0": {"name": "Light source 1"},
-      "source_1": {"name": "Light source 2"},
-      "left_bar": {"name": "Left light bar"},
-      "right_bar": {"name": "Right light bar"},
-      "pole": {"name": "Pole"},
-      "base": {"name": "Base"},
-      "panel": {"name": "Panel"},
-      "ring": {"name": "Ring"}
-    },
-    "switch": {
-      "pairing_prompt": {"name": "Speaker pairing prompt"},
-      "quiet_start": {"name": "Quiet startup"},
-      "local_sound_enabled": {"name": "Local sound mode"},
-      "local_sound_playback": {"name": "Local sound playback"},
-      "dreamview_laser": {"name": "Stars in DreamView"},
-      "projector_star_flicker": {"name": "Star flicker"},
-      "projector_star_movement": {"name": "Star movement"},
-      "top_enabled": {"name": "Top enabled"},
-      "middle_enabled": {"name": "Middle enabled"},
-      "side_enabled": {"name": "Side enabled"},
-      "bottom_enabled": {"name": "Bottom enabled"},
-      "low_blue_light": {"name": "Low-blue-light"},
-      "gradual": {"name": "Gradual"},
-      "limit": {"name": "Limit"},
-      "power_off_memory": {"name": "Power-off memory"},
-      "panel_enabled": {"name": "Panel enabled"},
-      "ring_enabled": {"name": "Ring enabled"},
-      "left_bar_enabled": {"name": "Left light bar enabled"},
-      "right_bar_enabled": {"name": "Right light bar enabled"},
-      "pole_enabled": {"name": "Pole enabled"},
-      "base_enabled": {"name": "Base enabled"},
-      "source_0_enabled": {"name": "Light source 1 enabled"},
-      "source_1_enabled": {"name": "Light source 2 enabled"}
-    },
-    "number": {
-      "local_volume": {"name": "Speaker volume"},
-      "projector_aurora_movement": {"name": "Aurora movement"},
-      "projector_aurora_effect_speed": {"name": "Aurora effect speed"},
-      "projector_star_flicker_speed": {"name": "Star flicker speed"},
-      "projector_star_movement_speed": {"name": "Star movement speed"},
-      "ripple_speed": {"name": "Ripple speed"},
-      "low_blue_light_level": {"name": "Low-blue-light level"}
-    },
-    "select": {
-      "local_sound": {"name": "Local sound", "state": {
-        "deep_water": "Deep water", "night_sky": "Night sky", "lullaby": "Lullaby",
-        "woodland_birds": "Woodland birds", "summer_insects": "Summer insects", "light_rain": "Light rain",
-        "running_water": "Running water", "ocean_surf": "Ocean surf", "fire": "Fire",
-        "rain_drops": "Rain drops", "bird_calls": "Bird calls", "waterside_breeze": "Waterside breeze",
-        "wind": "Wind", "calm": "Calm", "upbeat": "Upbeat", "night_music": "Night music",
-        "clock": "Clock", "train": "Train"
-      }},
-      "projector_aurora_pattern": {"name": "Aurora pattern", "state": {"fade": "Fade", "breathe": "Breathe", "flash": "Flash", "steady": "Colour flow"}},
-      "strip_direction": {"name": "Strip direction", "state": {"clockwise": "Clockwise", "anticlockwise": "Anticlockwise"}},
-      "camera_position": {"name": "Camera position", "state": {"top": "Top", "bottom": "Bottom"}},
-      "gradient": {"name": "Gradient", "state": {"off": "Off", "on": "On"}},
-      "configured_strings": {"name": "Configured light strings", "state": {"1": "One string", "2": "Two strings", "3": "Three strings", "4": "Four strings", "5": "Five strings", "6": "Six strings", "7": "Seven strings", "8": "Eight strings", "9": "Nine strings"}},
-      "configured_bulbs": {"name": "Configured bulbs", "state": {"8": "8 bulbs", "16": "16 bulbs", "23": "23 bulbs", "24": "24 bulbs"}},
-      "power_on_behaviour": {"name": "Power-on behaviour", "state": {"previous": "Previous state", "on": "On", "off": "Off"}}
-    },
-    "sensor": {
-      "camera_status": {"name": "Camera status", "state": {"absent": "Absent", "healthy": "Connected", "incompatible": "Incompatible", "unknown": "Unknown"}}
-    }
-  },
   "config": {
     "step": {
       "effect_studio": {
@@ -92,9 +14,6 @@
       "experimental": {
         "title": "Experimental support",
         "description": "Support for this model has not yet been confirmed on actual hardware.  After trying the device, please share what works and what doesn't.  This will help other owners.\n\n[Feedback on GitHub]({feedback_url})"
-      },
-      "bluetooth": {
-        "description": "Govee {name} found via Bluetooth"
       },
       "bluetooth_confirm": {
         "title": "Govee {model}",
@@ -116,51 +35,45 @@
         "data": {
           "model": "Device Model"
         }
-      },
-      "configured_identity": {
-        "title": "Experimental H6102 protocol context",
-        "description": "Pact is normally read from Bluetooth advertisements. If it is missing, select a Pact only when identified with the maintainer using device evidence. Firmware alone cannot identify Pact. Unknown context permits power, brightness and identity reads. Observed Bluetooth context takes precedence.",
-        "data": {
-          "h6102_app_firmware": "App-reported software version",
-          "h6102_app_hardware": "App-reported hardware version",
-          "h6102_pact": "Owner-qualified Pact context"
-        },
-        "data_description": {
-          "h6102_app_firmware": "Use the exact value shown by Govee Home, for example 1.03.01. Leave blank to store no firmware context.",
-          "h6102_app_hardware": "Use the exact value shown by Govee Home, for example 1.00.03. Leave blank to store no hardware context."
-        }
       }
     },
     "error": {
       "invalid_address": "Enter a valid 12-digit BLE MAC address.",
-      "invalid_firmware": "Enter the exact dotted-decimal software version shown by Govee Home, for example 1.03.01.",
-      "invalid_hardware": "Enter the exact dotted-decimal hardware version shown by Govee Home, for example 1.00.03.",
-      "invalid_pact": "Select a known Pact or leave it automatic.",
-      "cannot_connect": "Unable to connect to the device.",
+      "cannot_connect": "Unable to validate the Bluetooth connection to the device.",
+      "device_not_found": "The device could not be found during Bluetooth connection setup.",
+      "no_connection_slots": "No Bluetooth connection slot was available.",
       "model_mismatch": "The device at this address advertises a different supported model.",
       "unknown": "Unexpected error while validating the device."
     },
     "abort": {
       "already_configured": "Device is already configured",
-      "no_options": "This model has no configurable Effect Studio options",
-      "not_supported": "This device is not a supported Govee model"
-    }
+      "not_supported": "This device is not a supported Govee model",
+      "already_in_progress": "This device is already being set up",
+      "reconfigure_successful": "The device was reconfigured"
+    },
+    "flow_title": "Govee {name}"
   },
   "exceptions": {
-    "last_source": {
-      "message": "Use the main light to turn the lamp off. At least one area must remain selected."
+    "not_seen": {
+      "message": "{model} was not seen by any connectable Bluetooth scanner."
     },
-    "source_limit": {
-      "message": "Only {maximum} areas can be selected at once. Turn another area off first."
+    "missing_identity": {
+      "message": "{model} has not reported its {missing}."
     },
-    "source_brightness_unsupported": {
-      "message": "{source} has no brightness control; change its colour instead."
+    "update_unanswered": {
+      "message": "{model} did not provide a required reply."
     },
-    "identity_not_ready": {
-      "message": "The device's Bluetooth identity is not confirmed. Wait for the connection to become ready and try again."
+    "update_timed_out": {
+      "message": "Bluetooth update for {model} timed out."
     },
-    "unsupported_model": {
-      "message": "{service} is not supported on {model}"
+    "update_communication_failed": {
+      "message": "Bluetooth communication with {model} failed."
+    },
+    "protocol_conflict": {
+      "message": "{model}: {reason}."
+    },
+    "model_mismatch": {
+      "message": "The light advertises as {advertised}, but this entry is configured for {configured}. Use Reconfigure to correct the model."
     },
     "unknown_effect": {
       "message": "Unknown effect \"{effect}\"."
@@ -171,29 +84,26 @@
     "kelvin_out_of_range": {
       "message": "Choose a colour temperature between {minimum} K and {maximum} K for this device."
     },
+    "calibration_uncertain": {
+      "message": "White balance calibration may have started, but completion was not reported. The command was not repeated."
+    },
     "device_command_failed": {
       "message": "The device command failed."
     },
+    "device_command_rejected": {
+      "message": "The light refused the requested operation."
+    },
+    "device_command_unanswered": {
+      "message": "The light did not provide the reply needed to complete the operation."
+    },
+    "device_command_timed_out": {
+      "message": "The Bluetooth operation timed out."
+    },
+    "device_communication_failed": {
+      "message": "Bluetooth communication with the light failed."
+    },
     "recovery_not_ready": {
       "message": "The previous static layout cannot be restored safely. Set a complete static colour and brightness before selecting an effect."
-    },
-    "projector_recovery_not_ready": {
-      "message": "The complete projector lighting settings are unavailable. Use Initialise projector lighting to establish a restorable layout. This replaces the current lighting settings."
-    },
-    "recovery_read_failed": {
-      "message": "The current static layout could not be read completely. Check the Bluetooth connection and try again before selecting an effect."
-    },
-    "live_recovery_not_observed": {
-      "message": "Live needs independently observed static source colours. Read the static layout first, or use Apply for a complete write-only layout."
-    },
-    "partial_command": {
-      "message": "The command was interrupted after a write was attempted. The light may have partially changed."
-    },
-    "camera_absent": {
-      "message": "Video mode is unavailable because the camera is absent. Connect the camera and try again."
-    },
-    "camera_incompatible": {
-      "message": "Video mode is unavailable because the connected camera is incompatible."
     },
     "invalid_control_request": {
       "message": "The requested control settings are invalid or unsupported."
@@ -204,18 +114,17 @@
     "effect_storage_unavailable": {
       "message": "Saved effect storage is unavailable."
     },
+    "effect_result_unsaved": {
+      "message": "The light operation ran, but its result could not be saved."
+    },
     "effect_apply_failed": {
       "message": "The saved effect could not be applied."
     }
   },
   "issues": {
-    "dreamview_sample_deprecated": {
-      "title": "Update DreamView actions and templates",
-      "description": "Replace ha_govee_led_ble.set_dreamview_sample with ha_govee_led_ble.set_dreamview_video_settings.  Replace sample_first with apply_area (0=all, 1=part) and sample_second with content_mode (0=game, 1=movie).  Update readback templates from observed.sample to observed.video_settings, whose known values are names rather than numbers.  Both settings are required.  The old action and response aliases are temporary; see the migration guide before they are removed."
-    },
-    "music_mode_replaced": {
-      "title": "Music mode select replaced",
-      "description": "The select {old} has been removed. Choose a music mode from the light's effect list instead, and update any automations or scripts that used the old select."
+    "unlisted_protocol_id": {
+      "title": "Unlisted protocol ID on {model}",
+      "description": "This {model} reports protocol ID {protocol_id} (firmware {firmware}, hardware {hardware}), which the integration does not list for the model yet. It works as the model's newest listed protocol ID and is marked experimental. Please report it so the model can be checked and the ID added."
     },
     "unsupported_model": {
       "title": "Unsupported Govee model",
@@ -223,41 +132,17 @@
     }
   },
   "services": {
-    "set_dreamview_video_settings": {
-      "name": "Set DreamView video settings",
-      "description": "Set DreamView All/Part and Game/Movie together.  This does not select the standalone Video effects, which can switch off a running DreamView group.",
-      "fields": {
-        "apply_area": {
-          "name": "Apply area",
-          "description": "All or Part.  This does not replace group membership."
-        },
-        "content_mode": {
-          "name": "Content mode",
-          "description": "Game or Movie within DreamView, not the standalone Video effect."
-        }
-      }
-    },
-    "set_dreamview_sample": {
-      "name": "Set DreamView sample bytes (deprecated)",
-      "description": "Migrate to set_dreamview_video_settings.  Both raw bytes remain required until this compatibility action is removed.",
-      "fields": {
-        "sample_first": {
-          "name": "Apply area byte",
-          "description": "0=All, 1=Part.  Migrate to apply_area: all or part."
-        },
-        "sample_second": {
-          "name": "Content mode byte",
-          "description": "0=Game, 1=Movie.  Migrate to content_mode: game or movie."
-        }
-      }
+    "swap_light_bars": {
+      "name": "Swap light bars",
+      "description": "Swap the light bars' relative positions and refresh their appearance."
     },
     "paint_segments": {
       "name": "Paint segments",
-      "description": "Paint one or more color groups onto supported addressable segments.",
+      "description": "Paint colour groups onto segments. RGB scale is a percentage of the supplied colours; zero paints black without switching the light off.",
       "fields": {
         "groups": {
           "name": "Groups",
-          "description": "List of {segments: [1-15], rgb_color: [R, G, B]} groups; each color is sent as one packet."
+          "description": "List of {segments: [numbers], rgb_color: [R, G, B]} groups; segment numbers run from 1 to the light's count."
         },
         "rgb_scale": {
           "name": "RGB scale",
@@ -267,11 +152,11 @@
     },
     "set_segment_color": {
       "name": "Set segment color",
-      "description": "Set a single color on the given segments (1-15).",
+      "description": "Set one colour on the given segments.",
       "fields": {
         "segments": {
           "name": "Segments",
-          "description": "Segment indices to color (1-15)."
+          "description": "Segment numbers, from 1 to the light's segment count."
         },
         "color": {
           "name": "Color",
@@ -279,13 +164,27 @@
         }
       }
     },
-    "set_segment_brightness": {
-      "name": "Set segment brightness",
-      "description": "Set brightness on the given segments (1-15).",
+    "set_segment_color_temp": {
+      "name": "Set segment colour temperature",
+      "description": "Set a colour temperature on the given segments, on lights that offer it.",
       "fields": {
         "segments": {
           "name": "Segments",
-          "description": "Segment indices to adjust (1-15)."
+          "description": "Segment numbers, from 1 to the light's segment count."
+        },
+        "color_temp_kelvin": {
+          "name": "Colour temperature",
+          "description": "Kelvin, within the light's range."
+        }
+      }
+    },
+    "set_segment_brightness": {
+      "name": "Set segment brightness",
+      "description": "Set brightness on the given segments.",
+      "fields": {
+        "segments": {
+          "name": "Segments",
+          "description": "Segment numbers, from 1 to the light's segment count."
         },
         "brightness": {
           "name": "Brightness",
@@ -307,15 +206,101 @@
         },
         "diy_code": {
           "name": "DIY selector",
-          "description": "Legacy selector used by routes that do not provide a separate destination action."
+          "description": "DIY slot to upload to and activate; the same as DIY destination. If both are given they must match."
         },
         "diy_destination": {
           "name": "DIY destination",
-          "description": "Device DIY destination to upload to and activate."
+          "description": "DIY slot to upload to and activate."
         },
         "overwrite_confirmed": {
           "name": "Confirm overwrite",
-          "description": "Explicitly approve replacing the existing content at the selected DIY destination."
+          "description": "Accepted so existing automations keep working; it has no effect."
+        }
+      }
+    },
+    "set_dreamview_switch": {
+      "name": "Set DreamView switch",
+      "description": "Switch the lamp's DreamView group on or off. The group is the one stored on the lamp. Remove its member lamps from Home Assistant: a lamp takes one connection, and a member Home Assistant holds is left out.",
+      "fields": {
+        "enabled": {
+          "name": "Enabled",
+          "description": "Whether DreamView runs."
+        }
+      }
+    },
+    "set_dreamview_saturation": {
+      "name": "Set DreamView saturation",
+      "description": "How saturated the members' colours are.",
+      "fields": {
+        "saturation": {
+          "name": "Saturation",
+          "description": "Percentage from 0 to 100."
+        }
+      }
+    },
+    "set_dreamview_video_settings": {
+      "name": "Set DreamView video settings",
+      "description": "Which part of the picture the members follow, and for what content.",
+      "fields": {
+        "apply_area": {
+          "name": "Apply area",
+          "description": "All of the picture or part of it."
+        },
+        "content_mode": {
+          "name": "Content mode",
+          "description": "Game or movie."
+        }
+      }
+    },
+    "set_dreamview_sound_effects": {
+      "name": "Set DreamView sound effects",
+      "description": "Whether the members react to sound, and how softly.",
+      "fields": {
+        "enabled": {
+          "name": "Enabled",
+          "description": "Whether sound effects run."
+        },
+        "softness": {
+          "name": "Softness",
+          "description": "Percentage from 0 to 100."
+        }
+      }
+    },
+    "set_dreamview_same_brightness": {
+      "name": "Set DreamView same brightness",
+      "description": "One brightness for the whole group, set at position 0.",
+      "fields": {
+        "enabled": {
+          "name": "Enabled",
+          "description": "Whether the group shares one brightness."
+        }
+      }
+    },
+    "set_dreamview_member_brightness": {
+      "name": "Set DreamView member brightness",
+      "description": "Brightness at one position in the group.",
+      "fields": {
+        "index": {
+          "name": "Position",
+          "description": "0 for the lamp itself (or the whole group with one brightness), then 1 for the first member."
+        },
+        "level": {
+          "name": "Level",
+          "description": "Percentage from 0 to 100."
+        }
+      }
+    },
+    "set_dreamview_member_connect": {
+      "name": "Set DreamView member connection",
+      "description": "Connect or disconnect one member while the group runs.",
+      "fields": {
+        "index": {
+          "name": "Member",
+          "description": "The member's number, from 0 in group order."
+        },
+        "connected": {
+          "name": "Connected",
+          "description": "Whether the lamp drives this member."
         }
       }
     }
@@ -339,10 +324,245 @@
           "show_experimental_feedback": "Show experimental feedback notice"
         },
         "data_description": {
-          "connection_mode": "Release disconnects after use so the Govee app can connect. Hold keeps the BLE connection open and may prevent the app from connecting.",
+          "connection_mode": "Release disconnects after use so the vendor app can connect. Hold keeps the BLE connection open and may prevent the app from connecting.",
           "register_effect_studio": "Registers one shared panel for all users while any enabled light has this option checked.  To hide it only for yourself, use your Home Assistant profile's sidebar settings.  Light controls and effects are unchanged.",
           "show_experimental_feedback": "Show the feedback notice in Effect Studio for this light.  Turning this off hides it for all users.  Hide in Studio dismisses it only for the current tab session."
         }
+      }
+    },
+    "abort": {
+      "not_supported": "This device is not a supported Govee model"
+    }
+  },
+  "entity": {
+    "light": {
+      "aurora": {
+        "name": "Aurora"
+      },
+      "coarse_aurora": {
+        "name": "Coarse aurora"
+      },
+      "fine_aurora": {
+        "name": "Fine aurora"
+      },
+      "stars": {
+        "name": "Stars"
+      },
+      "top": {
+        "name": "Top"
+      },
+      "middle": {
+        "name": "Middle"
+      },
+      "side": {
+        "name": "Side"
+      },
+      "bottom": {
+        "name": "Bottom"
+      },
+      "source_0": {
+        "name": "Main"
+      },
+      "source_1": {
+        "name": "Back"
+      },
+      "left_bar": {
+        "name": "Left light bar"
+      },
+      "right_bar": {
+        "name": "Right light bar"
+      },
+      "pole": {
+        "name": "Pole"
+      },
+      "base": {
+        "name": "Base"
+      },
+      "panel": {
+        "name": "Panel"
+      },
+      "ring": {
+        "name": "Ring"
+      }
+    },
+    "number": {
+      "low_blue_light": {
+        "name": "Low blue light level"
+      },
+      "light_count": {
+        "name": "Light count"
+      },
+      "local_volume": {
+        "name": "Speaker volume"
+      }
+    },
+    "select": {
+      "configured_strings": {
+        "name": "Configured strings",
+        "state": {
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4",
+          "5": "5",
+          "6": "6",
+          "7": "7",
+          "8": "8",
+          "9": "9"
+        }
+      },
+      "strip_direction": {
+        "name": "Strip direction",
+        "state": {
+          "clockwise": "Clockwise",
+          "anticlockwise": "Anticlockwise",
+          "diagram_1": "Installation diagram 1",
+          "diagram_2": "Installation diagram 2",
+          "diagram_3": "Installation diagram 3",
+          "diagram_4": "Installation diagram 4"
+        }
+      },
+      "camera_position": {
+        "name": "Camera position",
+        "state": {
+          "top": "Top",
+          "bottom": "Bottom"
+        }
+      },
+      "gradient": {
+        "name": "Gradient",
+        "state": {
+          "off": "Off",
+          "on": "On"
+        }
+      },
+      "power_on_behaviour": {
+        "name": "Power-on behaviour",
+        "state": {
+          "previous": "Previous state",
+          "on": "On",
+          "off": "Off"
+        }
+      },
+      "local_sound": {
+        "name": "Local sound",
+        "state": {
+          "deep_water": "Deep water",
+          "night_sky": "Night sky",
+          "lullaby": "Lullaby",
+          "woodland_birds": "Woodland birds",
+          "summer_insects": "Summer insects",
+          "light_rain": "Light rain",
+          "running_water": "Running water",
+          "ocean_surf": "Ocean surf",
+          "fire": "Fire",
+          "rain_drops": "Rain drops",
+          "bird_calls": "Bird calls",
+          "waterside_breeze": "Waterside breeze",
+          "wind": "Wind",
+          "calm": "Calm",
+          "upbeat": "Upbeat",
+          "night_music": "Night music",
+          "clock": "Clock",
+          "train": "Train"
+        }
+      }
+    },
+    "button": {
+      "initialise_projector": {
+        "name": "Initialise projector (replace appearance)"
+      },
+      "refresh_installation": {
+        "name": "Refresh installation"
+      },
+      "calibrate_white_balance": {
+        "name": "Calibrate white balance"
+      }
+    },
+    "sensor": {
+      "white_balance_calibrated": {
+        "name": "White balance calibration",
+        "state": {
+          "calibrated": "Calibrated",
+          "not_calibrated": "Not calibrated"
+        }
+      },
+      "camera_status": {
+        "name": "Camera status",
+        "state": {
+          "absent": "Absent",
+          "healthy": "Connected",
+          "incompatible": "Incompatible",
+          "unknown": "Unknown"
+        }
+      }
+    },
+    "switch": {
+      "low_blue_light": {
+        "name": "Low blue light"
+      },
+      "power_on_behaviour": {
+        "name": "Power-off memory"
+      },
+      "current_limit": {
+        "name": "Current limit"
+      },
+      "gradual": {
+        "name": "Gradual"
+      },
+      "touch_key": {
+        "name": "Touch key"
+      },
+      "top_enabled": {
+        "name": "Top enabled"
+      },
+      "middle_enabled": {
+        "name": "Middle enabled"
+      },
+      "side_enabled": {
+        "name": "Side enabled"
+      },
+      "bottom_enabled": {
+        "name": "Bottom enabled"
+      },
+      "panel_enabled": {
+        "name": "Panel enabled"
+      },
+      "ring_enabled": {
+        "name": "Ring enabled"
+      },
+      "left_bar_enabled": {
+        "name": "Left light bar enabled"
+      },
+      "right_bar_enabled": {
+        "name": "Right light bar enabled"
+      },
+      "pole_enabled": {
+        "name": "Pole enabled"
+      },
+      "base_enabled": {
+        "name": "Base enabled"
+      },
+      "source_0_enabled": {
+        "name": "Main enabled"
+      },
+      "source_1_enabled": {
+        "name": "Back enabled"
+      },
+      "local_sound_enabled": {
+        "name": "Local sound mode"
+      },
+      "local_sound_playback": {
+        "name": "Local sound playback"
+      },
+      "pairing_prompt": {
+        "name": "Speaker pairing prompt"
+      },
+      "quiet_start": {
+        "name": "Quiet startup"
+      },
+      "dreamview_laser": {
+        "name": "Stars in DreamView"
       }
     }
   }

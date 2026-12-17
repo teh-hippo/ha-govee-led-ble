@@ -22,6 +22,8 @@ Use [release publication](../../../docs/release-publication.md) for exceptional 
    Inspect commits, PRs, release notes, issue references and exact-SKU `confirmation_issue` links.
    Trace shared changes to affected models and operations; a missing text reference is not proof of no impact.
 3. Classify each impacted issue and draft comments for every open issue shipped in the candidate:
+   For model confirmation, ask whether everyday use works, not for a test checklist.
+   For a specific bug, ask about the affected operation.
    - `Needs qualification`: draft a short candidate comment with the exact tag, HACS installation and restart steps, the affected controls and the result to report;
    - `Ready for resolution`: draft a short candidate comment if the issue is still open, identify the contained fix or promotion and existing verification, and hand off closure or promotion to `govee-resolve`;
    - `Remaining gap`: draft a short candidate comment stating what shipped in the tag and what remains partial, conflicting or missing;

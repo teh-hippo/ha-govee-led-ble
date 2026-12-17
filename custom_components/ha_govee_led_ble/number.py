@@ -1,150 +1,108 @@
-"""Profile-qualified native configuration levels."""
+"""Installation numbers, such as the light count of a cuttable strip."""
 
-from collections.abc import Awaitable, Callable
-from functools import partial
-
-from bleak.exc import BleakError
-from homeassistant.components.number import NumberEntity
+from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import GoveeBLEConfigEntry
-from .const import DOMAIN
-from .entity import GoveeBLEEntity
-from .low_blue_light import Setting
-from .projector import ProjectorControl
-from .projector_runtime import control_value, set_control
-
-_PROJECTOR_LEVELS = (
-    ProjectorControl.AURORA_MOVEMENT,
-    ProjectorControl.AURORA_EFFECT_SPEED,
-    ProjectorControl.STAR_FLICKER_SPEED,
-    ProjectorControl.STAR_MOVEMENT_SPEED,
-)
+from . import GoveeConfigEntry
+from .coordinator import GoveeCoordinator
+from .entity import GoveeEntity
+from .models.vocab import CONTROL_SPECS, Control, LowBlueLightSpec, NumberSpec, any_identity, outcomes
+from .runtime.intents import SetLightCount, SetLowBlueLight, SetRegister
 
 PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: GoveeBLEConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    added: set[str] = set()
-
-    def add_qualified() -> None:
-        if "local_volume" not in added and entry.runtime_data.profile.local_volume_range is not None:
-            added.add("local_volume")
-            async_add_entities([GoveeBLELocalVolume(entry)])
-        if entry.runtime_data.profile.projector_grammar is not None:
-            for control in _PROJECTOR_LEVELS:
-                if control not in added:
-                    added.add(control)
-                    async_add_entities([GoveeBLEProjectorLevel(entry, control)])
-        if "low_blue_light" not in added and entry.runtime_data.profile.supports_low_blue_light:
-            added.add("low_blue_light")
-            async_add_entities([GoveeBLELowBlueLightLevel(entry)])
-        if "ripple_speed" not in added and entry.runtime_data.profile.supports_ripple_speed:
-            added.add("ripple_speed")
-            async_add_entities([GoveeBLERippleSpeed(entry)])
-
-    add_qualified()
-    entry.async_on_unload(entry.runtime_data.async_add_listener(add_qualified))
+    coordinator = entry.runtime_data
+    shown = any_identity(coordinator.model).controls
+    async_add_entities(
+        [
+            *(
+                GoveeNumber(coordinator, control, spec)
+                for control in Control
+                if control in shown and isinstance(spec := CONTROL_SPECS[control], NumberSpec)
+            ),
+            *([GoveeLowBlueLightLevel(coordinator)] if Control.LOW_BLUE_LIGHT in shown else []),
+        ]
+    )
 
 
-class _GoveeBLELevel(GoveeBLEEntity, NumberEntity):
-    _attr_native_step = 1
+class GoveeNumber(GoveeEntity, NumberEntity):
+    """A numeric installation control, on identities that show it."""
 
-    def __init__(self, entry: GoveeBLEConfigEntry) -> None:
-        super().__init__(entry.runtime_data)
-        self._attr_unique_id = f"{self.coordinator.address.replace(':', '').lower()}_{self.translation_key}"
-        self._attr_device_info = self.coordinator.device_info
-
-    async def _async_set_level(self, value: float, write: Callable[[int], Awaitable[None]]) -> None:
-        if not self.native_min_value <= value <= self.native_max_value or int(value) != value:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_control_request")
-        try:
-            await self._async_latest(partial(write, int(value)))
-        except (BleakError, ValueError, TimeoutError) as error:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="device_command_failed") from error
-
-
-class GoveeBLELowBlueLightLevel(_GoveeBLELevel):
     _attr_entity_category = EntityCategory.CONFIG
-    _attr_translation_key = "low_blue_light_level"
-    _attr_native_min_value = Setting.State().minimum_level
-    _attr_native_max_value = Setting.State().maximum_level
+    _attr_mode = NumberMode.BOX
+    _attr_native_min_value = 1.0
+    _attr_native_step = 1.0
+    _attr_native_unit_of_measurement = None
 
-    @property
-    def available(self) -> bool:
-        return self.coordinator.profile.supports_low_blue_light and super().available
-
-    @property
-    def native_value(self) -> float | None:
-        state = self.coordinator.low_blue_light
-        return state.level if state is not None else None
-
-    async def async_set_native_value(self, value: float) -> None:
-        await self._async_set_level(value, lambda level: self.coordinator.async_set_low_blue_light(level=level))
-
-
-class GoveeBLERippleSpeed(_GoveeBLELevel):
-    _attr_translation_key = "ripple_speed"
-    _attr_native_min_value = 0
-    _attr_native_max_value = 100
-
-    @property
-    def available(self) -> bool:
-        return self.coordinator.profile.supports_ripple_speed and super().available
-
-    @property
-    def native_value(self) -> float | None:
-        return self.coordinator.ripple_speed
-
-    async def async_set_native_value(self, value: float) -> None:
-        await self._async_set_level(value, partial(self.coordinator.async_set_source_value, "top", "ripple_speed"))
-
-
-class GoveeBLEProjectorLevel(_GoveeBLELevel):
-    _attr_native_min_value = 0
-    _attr_native_max_value = 100
-
-    def __init__(self, entry: GoveeBLEConfigEntry, control: ProjectorControl) -> None:
-        self._attr_translation_key = control
+    def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: NumberSpec) -> None:
+        super().__init__(coordinator)
         self._control = control
-        super().__init__(entry)
-
-    @property
-    def available(self) -> bool:
-        return self.coordinator.profile.projector_grammar is not None and super().available
-
-    @property
-    def native_value(self) -> float | None:
-        return control_value(self.coordinator, self._control)
-
-    async def async_set_native_value(self, value: float) -> None:
-        await self._async_set_level(value, partial(set_control, self.coordinator, self._control))
-
-
-class GoveeBLELocalVolume(_GoveeBLELevel):
-    _attr_translation_key = "local_volume"
-    _attr_native_unit_of_measurement = "%"
-
-    @property
-    def native_min_value(self) -> float:
-        return (self.coordinator.profile.local_volume_range or (0, 0))[0]
+        self._read = spec.read
+        self._register = spec.register
+        self._bounds = spec.bounds
+        if spec.bounds:
+            self._attr_native_min_value = float(spec.bounds[0])
+        self._attr_translation_key = control.value
+        self._attr_unique_id = f"{self.addr}_{control.value}"
+        self._attr_entity_registry_visible_default = spec.visible_default
+        self._attr_entity_registry_enabled_default = spec.enabled_default
 
     @property
     def native_max_value(self) -> float:
-        return (self.coordinator.profile.local_volume_range or (0, 0))[1]
+        if self._bounds:
+            return float(self._bounds[1])
+        capacity = self.coordinator.resolved.light_capacity
+        if capacity is None:
+            capacity = max(m.light_capacity for m in outcomes(self.coordinator.model) if m.light_capacity is not None)
+        return float(capacity)
 
     @property
     def available(self) -> bool:
-        return self.coordinator.profile.local_volume_range is not None and super().available
+        return super().available and self._control in self.coordinator.resolved.controls
 
     @property
     def native_value(self) -> float | None:
-        return self.coordinator.local_volume
+        value = self._value(self._register.value if self._register else self._read.value)
+        if isinstance(value, int) and not isinstance(value, bool):
+            return float(value)
+        if self._register:
+            return None
+        count = self.coordinator.device.identity.physical_ic_count
+        return float(count) if count is not None else None
 
     async def async_set_native_value(self, value: float) -> None:
-        await self._async_set_level(value, partial(self.coordinator.async_set_local_audio, "local_volume"))
+        await self._submit(SetRegister(self._register, round(value)) if self._register else SetLightCount(round(value)))
+
+
+class GoveeLowBlueLightLevel(GoveeEntity, NumberEntity):
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "low_blue_light"
+    _attr_mode = NumberMode.SLIDER
+    _attr_native_step = 1.0
+    _attr_native_unit_of_measurement = None
+
+    def __init__(self, coordinator: GoveeCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{self.addr}_low_blue_light"
+        spec = CONTROL_SPECS[Control.LOW_BLUE_LIGHT]
+        assert isinstance(spec, LowBlueLightSpec)
+        self._attr_native_min_value = float(spec.minimum)
+        self._attr_native_max_value = float(spec.maximum)
+
+    @property
+    def available(self) -> bool:
+        return super().available and Control.LOW_BLUE_LIGHT in self.coordinator.resolved.controls
+
+    @property
+    def native_value(self) -> float | None:
+        value = self._value("low_blue_light_level")
+        return float(value) if isinstance(value, int) and not isinstance(value, bool) else None
+
+    async def async_set_native_value(self, value: float) -> None:
+        await self._submit(SetLowBlueLight(True, round(value)))

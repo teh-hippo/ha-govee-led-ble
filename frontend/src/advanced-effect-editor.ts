@@ -6,9 +6,6 @@ import {
   KNOWN_BRIGHTNESS_ORDERS,
   layerBrightness,
   withLayerBrightness,
-  nativeDiyPalette,
-  updateNativeDiy,
-  type NativeDiyEdit,
 } from "./advanced-effect-model";
 import {
   AdvancedEffectEditorController,
@@ -95,7 +92,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   public segmentCount = DEFAULT_SEGMENT_COUNT;
 
   @property({ attribute: false })
-  public physicalIcCount?: number | null;
+  public defaultLayer?: EffectLayer;
 
   @state()
   private movementAnnouncement = "";
@@ -103,46 +100,52 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   private readonly controller = new AdvancedEffectEditorController();
   private previewInteraction: LivePreviewInteraction = "committed";
 
-  public connectedCallback(): void {
+  public override connectedCallback(): void {
     super.connectedCallback();
     this.addEventListener("value-changed", this.capturePreviewInteraction, true);
     this.addEventListener("palette-changed", this.capturePreviewInteraction, true);
   }
 
-  public disconnectedCallback(): void {
+  public override disconnectedCallback(): void {
     this.removeEventListener("value-changed", this.capturePreviewInteraction, true);
     this.removeEventListener("palette-changed", this.capturePreviewInteraction, true);
     super.disconnectedCallback();
   }
 
-  protected willUpdate(changed: Map<PropertyKey, unknown>): void {
+  protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("content") || changed.has("disabled")) {
       this.controller.sync(this.content, this.disabled);
     }
   }
 
-  protected render() {
+  protected override render() {
     if (!this.content) {
       return nothing;
     }
+    if (this.content.grouped && this.content.editor) {
+      const { grouped, editor } = this.content;
+      const change = (patch: Partial<typeof grouped>) => this.applyContentChange({ ...this.content!, grouped: { ...grouped, ...patch } });
+      return html`<section class="card">
+        ${editor.groups.map(([label, minimum], index) => html`<h3>${label}</h3>
+          <govee-palette-editor .palette=${grouped.palettes[index]} .minColours=${minimum} .maxColours=${8} .disabled=${this.disabled}
+            @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) => change({ palettes: grouped.palettes.map((p, i) => i === index ? event.detail.palette : p) })}>
+          </govee-palette-editor>`)}
+        ${renderNumberField(editor.control, grouped.value, value => change({ value }), this.disabled, { minimum: editor.minimum, maximum: 255 })}
+      </section>`;
+    }
     if (this.content.layers.length === 0) {
       return this.renderEmptyLayers();
-    }
-    if (this.content.native_diy !== undefined && this.content.native_diy >= 17 && this.content.native_diy <= 19) {
-      return this.renderNativeDiy();
     }
     const layer = this.activeLayer;
     const layerItems = advancedLayerItems(this.controller.layerLabels);
     const layerActions = advancedLayerActions(
       this.content.layers.length,
       this.disabled,
-    ).filter((action) => action.visible && (!this.content?.native_diy || action.kind === "renumber"));
+    ).filter((action) => action.visible);
     return html`
       <div class="visually-hidden" aria-live="polite">
         ${this.movementAnnouncement}
       </div>
-      ${this.renderNativeDiy()}
-
       <section class="card layer-card">
         <h3 class="section-title">Layers</h3>
         <govee-reorderable-strip
@@ -153,8 +156,8 @@ export class GoveeAdvancedEffectEditor extends LitElement {
           itemRole="tab"
           addLabel="Add layer"
           .addDisabled=${this.disabled}
-          .addHidden=${Boolean(this.content.native_diy) || this.content.layers.length >= AUTHORING_LAYER_LIMIT}
-          .reorderDisabled=${this.disabled || Boolean(this.content.native_diy)}
+          .addHidden=${this.content.layers.length >= AUTHORING_LAYER_LIMIT}
+          .reorderDisabled=${this.disabled}
           .separateActions=${layerActions.length > 0}
           @item-selected=${(event: CustomEvent<{ index: number }>) =>
             this.selectLayer(event.detail.index)}
@@ -257,7 +260,6 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   }
 
   private renderAppliedArea(layer: EffectLayer) {
-    const geometryUnknown = this.nativeGeometryUnknown;
     return html`
       <section class="card">
         <div class="section-heading">
@@ -266,7 +268,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
         </div>
         <govee-applied-area-control
           .layer=${layer}
-          .disabled=${this.disabled || (geometryUnknown && this.content?.native_diy === 506)}
+          .disabled=${this.disabled}
           .segmentCount=${this.segmentCount}
           @area-changed=${(event: CustomEvent<AppliedAreaChange>) =>
             this.applyContentChange(
@@ -276,29 +278,24 @@ export class GoveeAdvancedEffectEditor extends LitElement {
         ></govee-applied-area-control>
         ${renderFillPatternControls(
           layer,
-          this.disabled || geometryUnknown,
+          this.disabled,
           (update) =>
             this.applyContentChange(
               this.controller.updateNested("selection", update),
             ),
         )}
-        ${geometryUnknown ? html`<p>Physical IC count is unknown. This template's IC-dependent area/selection controls retain their preset values.</p>` : nothing}
       </section>
     `;
   }
 
   private renderPalette(layer: EffectLayer) {
-    const meteor = this.content?.native_diy === 503;
-    const maximum = meteor
-      ? this.physicalIcCount == null ? layer.palette.length : Math.min(8, Math.max(1, Math.floor(this.physicalIcCount / 5)))
-      : AUTHORING_PALETTE_LIMIT;
     return html`
       <section class="card">
         <h3 class="section-title">Colours</h3>
         <govee-palette-editor
           .palette=${layer.palette}
-          .minColours=${meteor && this.physicalIcCount == null ? layer.palette.length : 1}
-          .maxColours=${maximum}
+          .minColours=${1}
+          .maxColours=${AUTHORING_PALETTE_LIMIT}
           .disabled=${this.disabled}
           @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) =>
             this.applyContentChange(
@@ -542,7 +539,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
                     .value=${knownDirection
                       ? String(movement.direction)
                       : ""}
-                    ?disabled=${this.disabled || (this.nativeGeometryUnknown && this.content?.native_diy === 506)}
+                    ?disabled=${this.disabled}
                     @change=${(event: Event) => {
                       const direction = Number(
                         (event.target as HTMLSelectElement).value,
@@ -634,93 +631,6 @@ export class GoveeAdvancedEffectEditor extends LitElement {
     `;
   }
 
-  private get nativeGeometryUnknown(): boolean {
-    const code = this.content?.native_diy;
-    return this.physicalIcCount == null && (
-      code === 502 || code === 504 || (code === 506 && this.controller.activeLayerIndex >= 2)
-    );
-  }
-
-  private renderNativeDiy() {
-    const content = this.content!;
-    const code = content.native_diy;
-    if (code === undefined) return nothing;
-    if (code >= 17 && code <= 19) {
-      const palette = nativeDiyPalette(content);
-      const speed = code === 19
-        ? content.layers[0].colour_speed
-        : content.layers[0].selected_movement.speed;
-      return html`<section class="card">
-        <h3>${code === 17 ? "Spin 1" : code === 18 ? "Spin 2" : "Ribbon"} · Native DIY ${code}</h3>
-        <govee-palette-editor
-          .palette=${palette}
-          .minColours=${1}
-          .maxColours=${8}
-          .disabled=${this.disabled}
-          @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) =>
-            this.applyContentChange(updateNativeDiy(content, { palette: event.detail.palette }))}
-        ></govee-palette-editor>
-        ${renderNumberField(
-          "Template rate",
-          speed,
-          (nextSpeed) => this.applyContentChange(updateNativeDiy(content, { speed: nextSpeed })),
-          this.disabled,
-          { minimum: 150, maximum: code === 19 ? 253 : 250 },
-        )}
-      </section>`;
-    }
-    const layers = content.layers;
-    const names = ["Brilliant / Colorful", "Colorful Sky", "Meteor", "Meteor Shower", "Shine", "Bloom DIY", "Stack"];
-    const change = (edit: NativeDiyEdit) => this.applyContentChange(updateNativeDiy(content, edit, this.physicalIcCount));
-    const palette = (label: string, secondary = false) => {
-      const colours = nativeDiyPalette(content, secondary);
-      const min = code === 501 ? 4 : code === 502 || code === 506 ? 2 : code === 504 ? 3 : 1;
-      const unknownMeteor = code === 503 && this.physicalIcCount == null;
-      const max = code === 503 && this.physicalIcCount != null
-        ? Math.min(8, Math.max(1, Math.floor(this.physicalIcCount / 5))) : 8;
-      return html`<h4>${label}</h4><govee-palette-editor
-        .palette=${colours} .minColours=${unknownMeteor ? colours.length : min}
-        .maxColours=${unknownMeteor ? colours.length : max} .disabled=${this.disabled}
-        @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) => change({ [secondary ? "secondary" : "palette"]: event.detail.palette })}
-      ></govee-palette-editor>`;
-    };
-    const first = layers[code === 501 ? 1 : 0];
-    const pattern = first.brightness_patterns[0];
-    return html`<section class="card">
-      <h3>${names[code - 501]} · Native DIY ${code}</h3>
-      <p>Template preset. Playback and rendering await device qualification.</p>
-      ${palette(code === 506 ? "Bloom colours" : code === 507 ? "Moving colours" : "Effect colours")}
-      ${code === 506 || code === 507 ? palette(code === 506 ? "Moving colours" : "Stack colours", true) : nothing}
-      ${code === 501 || code === 505 ? html`<h4>Background</h4><govee-palette-editor
-        .palette=${layers[code === 501 ? 0 : 1].palette} .minColours=${1} .maxColours=${1} .disabled=${this.disabled}
-        @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) => change({ background: event.detail.palette[0] })}
-      ></govee-palette-editor>` : nothing}
-      ${code <= 505 ? renderNumberField("Template speed", code === 503 || code === 504 ? first.overall_movement.speed : first.colour_speed,
-        (speed) => change({ speed }), this.disabled, { minimum: code === 501 ? 0 : code === 502 ? 150 : 200, maximum: code === 505 ? 245 : 255 }) : nothing}
-      ${pattern && (code === 501 || code === 505) ? html`
-        ${renderNumberField("Minimum brightness", pattern.scope_low, (low) => change({ low }), this.disabled, { maximum: Math.max(0, pattern.scope_high - 76) })}
-        ${renderNumberField("Maximum brightness", pattern.scope_high, (high) => change({ high }), this.disabled, { minimum: Math.min(255, pattern.scope_low + 76) })}
-      ` : nothing}
-      ${pattern && (code === 502 || code === 506 || code === 507) ? renderNumberField("Template brightness", pattern.scope_high,
-        (brightness) => change({ brightness }), this.disabled, { minimum: code === 507 ? 25 : 50 }) : nothing}
-      ${code === 501 ? html`<label><input type="checkbox" .checked=${first.colour_retention === 50} ?disabled=${this.disabled}
-        @change=${(event: Event) => change({ gradient: (event.target as HTMLInputElement).checked })}>Colour gradient</label>` : nothing}
-      ${code === 502 ? html`
-        ${renderNumberField("Minimum star IC count", first.selection.param_2, (starMin) => change({ starMin }), this.disabled || this.physicalIcCount == null, { minimum: 1, maximum: first.selection.param_1 })}
-        ${renderNumberField("Maximum star IC count", first.selection.param_1, (starMax) => change({ starMax }), this.disabled || this.physicalIcCount == null, { minimum: first.selection.param_2, maximum: this.physicalIcCount == null ? first.selection.param_1 : Math.min(25, Math.floor(this.physicalIcCount * 4 / 5)) })}
-      ` : nothing}
-      ${code === 503 || code === 504 || code === 506 || code === 507 ? html`<label class="field"><span>Template direction</span>
-        <select aria-label="Template direction" ?disabled=${this.disabled || (code === 506 && this.physicalIcCount == null)}
-          @change=${(event: Event) => change({ direction: Number((event.target as HTMLSelectElement).value) })}>
-          <option value="" selected disabled>Choose direction</option>
-          <option value="0">Clockwise</option><option value="1">Counterclockwise</option>
-          ${code === 506 ? html`<option value="2">Two-way</option>` : nothing}
-        </select></label>` : nothing}
-      ${this.physicalIcCount == null && [502, 503, 504, 506].includes(code)
-        ? html`<p>Physical IC count is unknown; dependent controls retain the template seed. Logical segment count is not used as IC geometry.</p>` : nothing}
-    </section>`;
-  }
-
   private updateLayer(update: Partial<EffectLayer>, interaction?: LivePreviewInteraction): void {
     this.applyContentChange(this.controller.updateLayer(update), interaction);
   }
@@ -743,7 +653,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   }
 
   private addLayer(): void {
-    this.applyLayerChange(this.controller.addLayer());
+    this.applyLayerChange(this.controller.addLayer(this.defaultLayer));
   }
 
   private copyLayer(): void {
@@ -861,7 +771,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
     );
   }
 
-  static styles = advancedEffectEditorStyles;
+  static override styles = advancedEffectEditorStyles;
 }
 
 declare global {

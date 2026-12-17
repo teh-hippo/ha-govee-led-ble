@@ -1,0 +1,90 @@
+"""Write counted-palette music bodies and selectors."""
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from .. import load_generated_class
+from ..converters import Rgb
+from ..frame import SharedValues, child, rgb_node, serialize, serialize_frame
+from ..transport import fragment_byte_indexed
+from .effect_bodies import Subtype
+
+CountedPaletteMusic = load_generated_class("counted_palette_music", "CountedPaletteMusic")
+CountedPaletteMusicSelector = load_generated_class("counted_palette_music_selector", "CountedPaletteMusicSelector")
+BulbMusic = load_generated_class("bulb_music", "BulbMusic")
+
+_RGB_SIZE: int = SharedValues().rgb_size
+_BYTE_MAX = 0xFF
+
+
+def dual_body(code: int, parts: Mapping[str, tuple[int, Sequence[Rgb], Mapping[str, int | Rgb]]]) -> list[bytes]:
+    family: Any = type(code)
+    if parts.keys() != set(family.targets):
+        raise ValueError("invalid paired music targets")
+    root = family.pair()
+    root.mode, root.padding = code, []
+    size = 1
+    for target in family.targets:
+        mode, palette, settings = parts[target]
+        part = child(family.part, root)
+        part.mode = mode
+        part.body = child(family.body, part, mode, True)
+        part.len_body = _fill(part.body, mode, palette, settings)
+        setattr(root, target, part)
+        size += 2 + part.len_body
+    return fragment_byte_indexed(Subtype.music_body, serialize(root, size))
+
+
+def _tail(parent: Any, code: int, settings: Mapping[str, int | str | Rgb]) -> tuple[Any, int]:
+    schema = getattr(type(code), "body", None)
+    if schema is None or code not in schema.layouts:
+        raise ValueError(f"no music layout for {code!r}")
+    record, fields, size = schema.layouts[code]
+    if settings.keys() != fields.keys():
+        raise ValueError(f"{code!r} requires music parameters: {', '.join(sorted(fields)) or 'none'}")
+    tail = child(record, parent)
+    for name, kind in fields.items():
+        if kind is tuple:
+            colour = settings[name]
+            if (
+                not isinstance(colour, tuple)
+                or len(colour) != _RGB_SIZE
+                or any(not 0 <= c <= _BYTE_MAX for c in colour)
+            ):
+                raise ValueError(f"music parameter {name} must be an RGB colour")
+            setattr(tail, name, rgb_node(tail, colour))
+        else:
+            value = settings[name]
+            if not isinstance(value, int) or not 0 <= value <= _BYTE_MAX:
+                raise ValueError(f"music parameter {name} must be an integer fitting one byte")
+            setattr(tail, name, kind(value))
+    return tail, size
+
+
+def _fill(body: Any, code: int, palette: Sequence[Rgb], settings: Mapping[str, int | str | Rgb]) -> int:
+    body.num_palette = len(palette)
+    body.palette = [rgb_node(body, colour) for colour in palette]
+    body.tail, length = _tail(body, code, settings)
+    body.padding = []
+    return 1 + _RGB_SIZE * len(palette) + length
+
+
+def music_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | str | Rgb]) -> list[bytes]:
+    schema = getattr(type(code), "body", None)
+    if schema is None:
+        raise ValueError(f"no music layout for {code!r}")
+    single = getattr(type(code), "single", None)
+    root = (single or schema)()
+    root.mode = code
+    if single:
+        root.body = child(schema, root, code, False)
+    size = 1 + _fill(root.body if single else root, code, palette, settings)
+    return fragment_byte_indexed(Subtype.music_body, serialize(root, size))
+
+
+def selector(code: int, sensitivity: int) -> bytes:
+    """Write a counted-palette music selector with raw mode and sensitivity bytes."""
+    root = CountedPaletteMusicSelector()
+    root.mode = code
+    root.sensitivity = sensitivity
+    return serialize_frame(root)

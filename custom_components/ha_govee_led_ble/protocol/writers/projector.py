@@ -1,0 +1,150 @@
+"""Projection power and explicit first-use appearance."""
+
+from dataclasses import dataclass
+
+from ..converters import PERCENT_MAX, Rgb
+from ..frame import child, parse, parse_exact, rgb_node, schema_root, serialize, serialize_frame
+from ..transport import fragment_byte_indexed
+from . import standard_commands
+
+Wire = schema_root("projector")
+_MAX_COLOURS = 8
+
+
+@dataclass(frozen=True)
+class SourceEdit:
+    stars: bool
+    enabled: bool
+    brightness: int | None = None
+    colour: Rgb | None = None
+
+
+def observed(data: bytes) -> dict[str, object]:
+    body = parse(Wire.Appearance, data, False, root=Wire())
+    if not 1 <= body.coarse.num_colours <= _MAX_COLOURS or (body.stars and body.star_brightness > PERCENT_MAX):
+        raise ValueError("invalid projector appearance")
+    first = body.coarse.colours[0]
+    return {
+        "projector_appearance": data,
+        "stars": bool(body.stars and body.star_brightness),
+        "star_brightness": body.star_brightness if body.star_brightness <= PERCENT_MAX else None,
+        "aurora": bool(body.aurora and body.brightness),
+        "aurora_brightness": body.brightness,
+        "aurora_rgb": (first.red, first.green, first.blue) if body.coarse.num_colours == 1 else None,
+    }
+
+
+def edit(data: bytes, request: SourceEdit) -> bytes:
+    """Only the original protocol supplies a complete, freshly editable body."""
+    body = parse(Wire.Appearance, data, False, root=Wire())
+    if request.stars and request.colour is not None:
+        raise ValueError("stars have no colour palette")
+    level = (
+        request.brightness
+        if request.brightness is not None
+        else (body.star_brightness if request.stars else body.brightness)
+    )
+    if request.enabled and not 1 <= level <= PERCENT_MAX:
+        raise ValueError("set an explicit projector source brightness")
+    length = len(data)
+    if request.stars:
+        body.stars, body.star_brightness = int(request.enabled), level
+    else:
+        body.aurora, body.brightness = int(request.enabled), level
+        if request.colour is not None:
+            length -= (body.coarse.num_colours - 1) * 3
+            body.coarse.num_colours = 1
+            body.coarse.colours = [rgb_node(body.coarse, request.colour)]
+    return serialize(body, length)
+
+
+def power(on: bool) -> bytes:
+    return setting(1, int(on))
+
+
+def setting(selector: int, enabled: int) -> bytes:
+    command = Wire.Command()
+    command.opcode = Wire.CommandOp.projection
+    command.body = child(Wire.Setting, command)
+    command.body.selector = selector
+    command.body.enabled = enabled
+    command.body.padding = [0] * 15
+    return serialize_frame(command)
+
+
+def playback(track: int, playing: int = 1) -> bytes:
+    command = Wire.Command()
+    command.opcode = Wire.CommandOp.playback
+    command.body = child(Wire.Playback, command)
+    command.body.track, command.body.playing = track, playing
+    command.body.padding = [0] * 15
+    return serialize_frame(command)
+
+
+def volume(level: int) -> bytes:
+    command = Wire.Command()
+    command.opcode = Wire.CommandOp.volume
+    command.body = child(Wire.Volume, command)
+    command.body.level, command.body.padding = level, [0] * 16
+    return serialize_frame(command)
+
+
+def appearance_query() -> bytes:
+    query = Wire.AppearanceQuery()
+    query.body = child(Wire.AppearanceRequest, query)
+    query.body.padding = [0] * 15
+    return serialize_frame(query)
+
+
+def initialise(*, expanded: bool) -> list[bytes]:
+    root = Wire()
+    appearance = child(Wire.Appearance, root, expanded)
+    appearance.stars, appearance.star_brightness = 1, 50
+    appearance.flicker, appearance.flicker_speed = 0, 50
+    appearance.movement, appearance.movement_speed = 0, 50
+    appearance.aurora, appearance.aurora_speed, appearance.brightness = 1, 0, 100
+    appearance.pattern, appearance.effect_speed = 4, 0
+    appearance.opaque_tail = b""
+    if expanded:
+        appearance.split = 1
+    for name in ("coarse", "fine") if expanded else ("coarse",):
+        palette = child(Wire.Palette, appearance, expanded)
+        if expanded:
+            palette.enabled = 1
+        palette.num_colours = 1
+        palette.colours = [rgb_node(palette, (0, 0, 255))]
+        setattr(appearance, name, palette)
+    return [power(True), standard_commands.brightness(100), *activate(serialize(appearance, 22 if expanded else 15))]
+
+
+def activate(body: bytes) -> list[bytes]:
+    command = Wire.Command()
+    command.opcode = Wire.CommandOp.multi
+    command.body = child(Wire.Activation, command)
+    command.body.subtype = Wire.UploadKind.appearance
+    command.body.padding = [0] * 16
+    return [*fragment_byte_indexed(command.body.subtype, body), serialize_frame(command)]
+
+
+def speeds(param: bytes, settings: tuple[tuple[int, ...], ...]) -> bytes:
+    body = parse_exact(Wire.Scene, param, root=Wire())
+    for record, values in zip(body.layers, settings, strict=False):
+        layer = record.body
+        layer.movement, coarse, fine, flicker, movement = values
+        if layer.coarse.enabled:
+            layer.coarse.speed = coarse
+        if hasattr(layer, "fine") and layer.fine.enabled:
+            layer.fine.speed = fine
+        if layer.flicker:
+            layer.flicker_speed = flicker
+        if layer.moving:
+            # The reference writes the second star value to flicker too.
+            layer.flicker_speed = movement
+    return serialize(body, len(param))
+
+
+def scene(param: bytes) -> list[bytes]:
+    if not param.startswith(Wire.Scene.marker) or not param[1:]:
+        raise ValueError("missing projector scene body")
+    parse_exact(Wire.Scene, param, root=Wire())
+    return fragment_byte_indexed(Wire.UploadKind.scene, param[1:])

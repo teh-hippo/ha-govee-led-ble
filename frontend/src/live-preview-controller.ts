@@ -4,7 +4,6 @@ export type LivePreviewInteraction = "changing" | "committed";
 
 export interface LivePreviewRequest {
   fingerprint: string;
-  persistDefault?: boolean;
 }
 
 const SLOW_PREVIEW_DISPLAY_DELAY_MS = 500;

@@ -1,0 +1,360 @@
+"""A synthetic segmented lamp driven through Home Assistant services: frames out, replies in, entity state."""
+
+from dataclasses import replace
+from unittest.mock import patch
+
+import pytest
+from homeassistant.components.bluetooth import BluetoothServiceInfo
+from homeassistant.components.light import ColorMode
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import ATTR_ASSUMED_STATE, STATE_OFF, STATE_ON
+from homeassistant.core import Event, State, callback
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_track_state_change_event
+from pytest_homeassistant.common import mock_restore_cache_with_extra_data
+from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
+from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
+
+from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Capability, Case, Outcome, Rule, When
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
+from tests.conftest import call
+from tests.fake_lamp import ADDRESS, Domain, frame
+from tests.lamps import HRGBIC as MODEL
+
+LAMP_SKU = MODEL.sku
+ENTITY = f"light.govee_{MODEL.sku.lower()}"
+BRIGHTNESS_REPORT = 0x20  # lamp_reports.ksy
+
+
+def writes(lamp, since: int) -> list[str]:
+    """Command and upload frames sent since `since`, without queries."""
+    return [data.hex()[:10] for data in lamp.written[since:] if data[0] != QUERY_PREFIX]
+
+
+async def test_setup_reads_the_lamp(hass, setup_entry, lamp) -> None:
+    lamp.power, lamp.brightness = True, 40
+    await setup_entry(MODEL.sku)
+
+    state = hass.states.get(ENTITY)
+    assert state.state == STATE_ON
+    assert state.attributes["brightness"] == round(40 * 255 / 100)
+    assert state.attributes["color_mode"] == ColorMode.RGB
+    assert state.attributes["rgb_color"] == (255, 255, 255)
+    assert state.attributes["segment_state_source"] == "observed"
+    assert not state.attributes.get(ATTR_ASSUMED_STATE)
+    assert state.attributes["effect"] == "off"
+
+
+async def test_power_brightness_rgb_and_kelvin(hass, setup_entry, lamp) -> None:
+    await setup_entry(MODEL.sku)
+
+    mark = len(lamp.written)
+    state = await call(hass, ENTITY, brightness=128)
+    assert writes(lamp, mark) == ["3301010000", "3304320000"]  # 128/255 -> 50 %
+    assert (state.state, state.attributes["brightness"], lamp.brightness) == (STATE_ON, 128, 50)
+
+    mark = len(lamp.written)
+    state = await call(hass, ENTITY, rgb_color=(255, 0, 0))
+    assert writes(lamp, mark) == ["33051501ff"]
+    assert state.attributes["rgb_color"] == (255, 0, 0)
+    assert {rgb for _level, rgb in lamp.segments} == {(255, 0, 0)}
+
+    mark = len(lamp.written)
+    state = await call(hass, ENTITY, color_temp_kelvin=3000)
+    assert writes(lamp, mark) == ["33051501ff"]
+    assert lamp.written[mark][7:9] == (3000).to_bytes(2)
+    assert (state.attributes["color_mode"], state.attributes["color_temp_kelvin"]) == (ColorMode.COLOR_TEMP, 3000)
+    assert {rgb for _level, rgb in lamp.segments} == {MODEL.commands.kelvin(3000)[1]}
+    assert not state.attributes.get(ATTR_ASSUMED_STATE)
+
+    await hass.services.async_call("light", "turn_off", {"entity_id": ENTITY}, blocking=True)
+    assert hass.states.get(ENTITY).state == STATE_OFF
+    assert lamp.written[-2].hex()[:6] == "330100"
+
+
+async def test_scene_and_music_then_back_to_static(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await setup_entry(MODEL.sku)
+
+    mark = len(lamp.written)
+    state = await call(hass, ENTITY, effect="Forest")
+    sent = writes(lamp, mark)
+    assert sent[0].startswith("a300") and sent[-1] == "3305047308"  # layered body upload, then its selector
+    assert (state.attributes["effect"], state.attributes["color_mode"]) == ("Forest", ColorMode.BRIGHTNESS)
+    assert state.attributes["rgb_color"] is None and state.attributes["segment_colors"] is None
+
+    mark = len(lamp.written)
+    state = await call(hass, ENTITY, effect="Music: Energetic")  # an accepted alias
+    assert writes(lamp, mark) == ["3301010000", "3305130563"]
+    assert state.attributes["effect"] == "Energetic [Reactive]"  # a scene has the same name
+
+    mark = len(lamp.written)
+    state = await call(hass, ENTITY, effect="off")
+    assert writes(lamp, mark) == ["33051501ff", "3305150264"]  # the retained white palette, then its levels
+    assert (state.attributes["effect"], state.attributes["rgb_color"]) == ("off", (255, 255, 255))
+
+    await call(hass, ENTITY, effect="Forest")
+    mark = len(lamp.written)
+    state = await call(hass, ENTITY, effect="off", rgb_color=(255, 0, 0))
+    assert writes(lamp, mark) == ["33051501ff"]  # the colour alone leaves the effect
+    assert (state.attributes["effect"], state.attributes["rgb_color"]) == ("off", (255, 0, 0))
+
+
+async def test_effect_off_refuses_static_snapshot_across_model_change(hass, setup_entry, lamp) -> None:
+    layout = Rule(
+        "test: static output has more lights per segment at firmware 9.00.00",
+        cases=(Case((When(firmware_at_least="9.00.00"),), Outcome(geometry_lights=30)),),
+        otherwise=Outcome(geometry_lights=MODEL.geometry.lights),
+    )
+    with patch.dict(MODELS, {MODEL.sku: replace(MODEL, rules=(layout,))}):
+        lamp.power = True
+        await setup_entry(MODEL.sku)
+        assert (await call(hass, ENTITY, effect="Forest")).attributes["effect"] == "Forest"
+
+        lamp.versions[Domain.firmware] = b"9.00.00"
+        lamp.clients[-1].lost(lamp.clients[-1])
+        mark = len(lamp.written)
+        with pytest.raises(ServiceValidationError) as error:
+            await call(hass, ENTITY, effect="off", brightness=128)
+        assert error.value.translation_key == "invalid_control_request"
+        assert not writes(lamp, mark)
+
+        with pytest.raises(ServiceValidationError) as retry:
+            await call(hass, ENTITY, effect="off")
+        assert retry.value.translation_key == "invalid_control_request"
+        assert not writes(lamp, mark)
+
+
+async def test_requested_state_is_assumed_until_its_evidence_arrives(hass, setup_entry, lamp) -> None:
+    await setup_entry(MODEL.sku)
+    lamp.delay[Domain.brightness] = 0.2  # the brightness reply that confirms the write comes late
+    seen: list[State] = []
+
+    @callback
+    def record(event: Event) -> None:
+        seen.append(event.data["new_state"])
+
+    unsubscribe = async_track_state_change_event(hass, ENTITY, record)
+    await call(hass, ENTITY, brightness=255)
+    unsubscribe()
+
+    pending = next(state for state in seen if "brightness_pct" in state.attributes.get("unconfirmed_state_fields", ()))
+    assert pending.attributes["brightness"] == 255  # optimistic
+    assert pending.attributes[ATTR_ASSUMED_STATE] is True
+    final = hass.states.get(ENTITY)
+    assert final.attributes["brightness"] == 255
+    assert not final.attributes.get(ATTR_ASSUMED_STATE)
+    assert "unconfirmed_state_fields" not in final.attributes
+
+
+async def test_unconfirmed_write_stays_assumed(hass, setup_entry, lamp) -> None:
+    await setup_entry(MODEL.sku)
+    lamp.ignore_writes = True
+
+    state = await call(hass, ENTITY, brightness=26)
+
+    assert state.attributes["brightness"] == 26  # optimistic
+    assert state.attributes[ATTR_ASSUMED_STATE] is True
+    assert "brightness_pct" in state.attributes["unconfirmed_state_fields"]
+
+
+async def test_acknowledged_colour_the_lamp_ignored_is_corrected_by_the_next_full_read(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    entry = await setup_entry(MODEL.sku)
+    lamp.ignore_writes = True
+
+    state = await call(hass, ENTITY, rgb_color=(0, 0, 255))
+    assert state.attributes["rgb_color"] == (0, 0, 255)  # the ACK confirms it
+
+    lamp.clients[-1].lost(lamp.clients[-1])  # the lamp ends the link; the next poll reconnects and reads everything
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY).attributes["rgb_color"] == (255, 255, 255)
+
+
+async def test_a_brightness_the_lamp_reports_unasked_is_shown(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await setup_entry(MODEL.sku)
+
+    lamp.clients[-1].notify(frame(REPORT_PREFIX, BRIGHTNESS_REPORT, 40))  # the lamp's own button
+    await hass.async_block_till_done()
+
+    assert hass.states.get(ENTITY).attributes["brightness"] == round(40 * 255 / 100)
+
+
+async def test_kelvin_survives_a_restart(hass, setup_entry, lamp) -> None:
+    entry = await setup_entry(MODEL.sku)
+    await call(hass, ENTITY, color_temp_kelvin=4000)
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    state = hass.states.get(ENTITY)
+    assert (state.attributes["color_mode"], state.attributes["color_temp_kelvin"]) == (ColorMode.COLOR_TEMP, 4000)
+
+
+async def test_restore_from_a_stored_row(hass, setup_entry, lamp) -> None:
+    """A stored restore-cache row keeps Kelvin when the readback shows its rendering."""
+    lamp.power = True
+    lamp.segments = [(100, MODEL.commands.kelvin(2700)[1])] * MODEL.segments
+    attributes = {"color_mode": "color_temp", "color_temp_kelvin": 2700, "effect": "off", "brightness": 255}
+    extra = {"color_mode": "color_temp", "rgb_color": None, "color_temp_kelvin": 2700}
+    mock_restore_cache_with_extra_data(hass, [(State(ENTITY, STATE_ON, attributes), extra)])
+
+    await setup_entry(MODEL.sku)
+
+    state = hass.states.get(ENTITY)
+    assert (state.attributes["color_mode"], state.attributes["color_temp_kelvin"]) == (ColorMode.COLOR_TEMP, 2700)
+
+
+async def test_entity_id_change_happens_in_place(hass, setup_entry, lamp) -> None:
+    await setup_entry(MODEL.sku)
+    await call(hass, ENTITY, rgb_color=(0, 0, 255))
+    component = hass.data["entity_components"]["light"]
+    light = component.get_entity(ENTITY)
+
+    er.async_get(hass).async_update_entity(ENTITY, new_entity_id="light.desk")
+    await hass.async_block_till_done()
+
+    assert hass.states.get(ENTITY) is None
+    assert hass.states.get("light.desk").attributes["rgb_color"] == (0, 0, 255)
+    assert light.entity_id == "light.desk"
+    assert component.get_entity("light.desk") is light
+
+
+async def test_an_advertisement_reaches_identity(hass, hass_client, setup_entry, lamp) -> None:
+    entry = await setup_entry(MODEL.sku)
+
+    async def advertise(company: int) -> object:
+        data = {company: bytes.fromhex("ec000a01")}
+        inject_bluetooth_service_info(
+            hass, BluetoothServiceInfo(f"ihoment_{MODEL.sku}_EEFF", ADDRESS, -60, data, {}, [], "local")
+        )
+        await hass.async_block_till_done()
+        return (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]["protocol_ids"]
+
+    assert await advertise(0x8800) == []  # broadcast version 0 carries no protocol ID
+    assert await advertise(0x8803) == [[10, 1]]  # as Cupboard Skirt sends it: version 3, type 10 (u2be), code 1
+
+
+async def _advertise(hass, data: dict[int, bytes]) -> None:
+    inject_bluetooth_service_info(
+        hass, BluetoothServiceInfo(f"ihoment_{MODEL.sku}_EEFF", ADDRESS, -60, data, {}, [], "local")
+    )
+    await hass.async_block_till_done()
+
+
+async def test_two_protocol_ids_at_once_keep_setup_waiting(hass, setup_entry, lamp) -> None:
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
+    entry = await setup_entry(MODEL.sku)
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert "10/1 and 11/1 at once" in str(entry.reason)
+
+
+async def test_an_unlisted_protocol_id_works_and_is_labelled_experimental(hass, hass_client, setup_entry, lamp) -> None:
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000b01")})
+    entry = await setup_entry(MODEL.sku)
+
+    assert entry.state is ConfigEntryState.LOADED
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
+    assert device is not None and device.model == f"{MODEL.sku} (Experimental)"
+    coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
+    assert (coordinator["experimental"], coordinator["missing"]) == (True, [])
+    assert coordinator["rule_outcomes"].keys() == {"scenes.scene_formats"}
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
+    assert issue is not None and issue.translation_placeholders is not None
+    assert issue.translation_placeholders["protocol_id"] == "11/1"
+    assert issue.learn_more_url is not None and "unlisted+protocol+ID+11%2F1" in issue.learn_more_url
+
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000c01")})  # another unlisted ID: the same capabilities
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
+    assert issue is not None and issue.translation_placeholders is not None
+    assert issue.translation_placeholders["protocol_id"] == "12/1"
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
+
+
+async def test_a_conflict_after_setup_leaves_the_loaded_light_working(hass, setup_entry, hass_ws_client, lamp) -> None:
+    entry = await setup_entry(MODEL.sku)
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id({"type": f"{DOMAIN}/editor/scene/catalogue/list", "config_entry_id": entry.entry_id})
+
+    assert (await client.receive_json())["success"]  # the identity fixed at setup holds until the entry reloads
+    assert hass.states.get(ENTITY) is not None
+
+
+async def test_diagnostics_report_a_conflict_instead_of_failing(hass, setup_entry, hass_client, lamp) -> None:
+    entry = await setup_entry(MODEL.sku)
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
+
+    coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
+
+    assert "at once" in coordinator["rule_outcomes"]["unresolved"]
+    assert coordinator["baseline_known"] is None  # unknown while the lamp's identity is in conflict
+
+
+@pytest.mark.parametrize(
+    ("capabilities", "modes"),
+    [
+        pytest.param(
+            MODEL.capabilities
+            - {
+                Capability.RGB,
+                Capability.COLOUR_TEMP,
+                Capability.SEGMENT_RGB,
+                Capability.SEGMENT_BRIGHTNESS,
+                Capability.SEGMENT_COLOUR_TEMP,
+            },
+            [ColorMode.BRIGHTNESS],
+            id="dims-without-colour",
+        ),
+        pytest.param(
+            MODEL.capabilities
+            - {
+                Capability.COLOUR_TEMP,
+                Capability.SEGMENT_RGB,
+                Capability.SEGMENT_BRIGHTNESS,
+                Capability.SEGMENT_COLOUR_TEMP,
+            },
+            [ColorMode.RGB],
+            id="colour-without-kelvin",
+        ),
+        pytest.param(
+            MODEL.capabilities
+            - {
+                Capability.RGB,
+                Capability.COLOUR_TEMP,
+                Capability.BRIGHTNESS,
+                Capability.SEGMENT_RGB,
+                Capability.SEGMENT_BRIGHTNESS,
+                Capability.SEGMENT_COLOUR_TEMP,
+            },
+            [ColorMode.ONOFF],
+            id="on-off-only",
+        ),
+        pytest.param(
+            frozenset({Capability.POWER, Capability.SEGMENT_BRIGHTNESS}),
+            [ColorMode.ONOFF],
+            id="segment-dimming-only",
+        ),
+    ],
+)
+async def test_the_light_offers_each_colour_mode_the_lamp_takes(hass, setup_entry, lamp, capabilities, modes) -> None:
+    model = replace(MODEL, capabilities=capabilities)
+    with patch.dict(MODELS, {MODEL.sku: model}):
+        await setup_entry(MODEL.sku)
+
+    state = hass.states.get(ENTITY)
+    assert state.attributes["supported_color_modes"] == modes
+    assert state.attributes["color_mode"] in (*modes, None)

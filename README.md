@@ -5,26 +5,30 @@
 [![Validate][validate-badge]][validate-url]
 [![Home Assistant][ha-badge]][ha-url]
 
-**Govee LED BLE** provides fully local Home Assistant control of supported Govee BLE lights.
-Connect over Bluetooth or ESPHome Bluetooth proxies, and create custom effects with **Effect Studio**.
+**Govee LED BLE** gives Home Assistant local control of supported Govee lights over Bluetooth Low Energy (BLE).
+Connect directly or through an ESPHome Bluetooth proxy, and create custom effects with **Effect Studio**.
 
 ## Device support
 
+This table describes the code in this checkout.  For an installed version, check the README at its [release tag][release-url].
+Experimental means we're seeking hardware confirmation.  If you own one, tell us whether it works via its link below.
+
 | Model | Status |
 | --- | --- |
+| **H1771** | ✅ Supported |
 | **H1A42** | ✅ Supported |
 | **H1A43** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/835) |
-| **H1771** | ✅ Supported |
+| **H1AB2** | ✅ Supported |
 | **H600A** | ✅ Supported |
 | **H601C** | ✅ Supported |
 | **H6020** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/839) |
 | **H6022** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/622) |
 | **H6046** | ✅ Supported |
 | **H6053** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/662) |
-| **H605C** | ✅ Supported |
 | **H6072** | ✅ Supported |
-| **H607C** | ✅ Supported |
 | **H6076** | ✅ Supported |
+| **H607C** | ✅ Supported |
+| **H605C** | ✅ Supported |
 | **H6093** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/623) |
 | **H6097** | ✅ Supported |
 | **H6099** | ✅ Supported |
@@ -34,9 +38,9 @@ Connect over Bluetooth or ESPHome Bluetooth proxies, and create custom effects w
 | **H60B2** | ✅ Supported |
 | **H6102** | ✅ Supported |
 | **H6117** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/537) |
-| **H612A** | ✅ Supported |
 | **H6125** | ✅ Supported |
 | **H6127** | ✅ Supported |
+| **H612A** | ✅ Supported |
 | **H6138** | ✅ Supported |
 | **H6139** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/705) |
 | **H6159** | ✅ Supported |
@@ -45,56 +49,68 @@ Connect over Bluetooth or ESPHome Bluetooth proxies, and create custom effects w
 | **H617C** | ✅ Supported |
 | **H617E** | ✅ Supported |
 | **H617F** | ✅ Supported |
-| **H618A** | ✅ Supported |
 | **H6181** | ✅ Supported |
 | **H6182** | ✅ Supported |
-| **H619A** | ✅ Supported |
+| **H618A** | ✅ Supported |
 | **H6199** | ✅ Supported |
+| **H619A** | ✅ Supported |
 | **H61E5** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/731) |
 | **H61F5** | ✅ Supported |
-| **H1AB2** | ✅ Supported |
 | **H66A0** | ✅ Supported |
-| **H8604** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/688) |
+| **H70C2** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/795) |
 | **H7020** | ✅ Supported |
 | **H7025** | ✅ Supported |
 | **H7029** | ✅ Supported |
 | **H705A** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/596) |
-| **H70C2** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/795) |
+| **H8604** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/688) |
 
 To request another model or suggest a device-specific fix, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Effect Studio
 
 Effect Studio is a Home Assistant sidebar panel showing your device's available effect controls.
+On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block or Fade.
+Choose **Paint** instead to colour individual positions.  H60B0 offers fades for the whole light or top and the side, depending on its controller.
 Explore built-in scenes, create effects with colours and layers, tune music and camera/video settings, and preview changes live before saving.
 Studio follows Home Assistant permissions for each light.
 Read permission allows viewing; control permission also allows Apply and Live preview.
 Shared library and default changes remain administrator-only.
 
-Starting a new effect requires a recoverable static appearance.
-Effect off restores that appearance, including area and segment colours, even after switching effects.
-Some devices can recover retained static colours and levels while an effect is active, including after a restart.
-If recovery is unavailable, establish a complete static appearance through the integration first.
-Completed static writes can establish that appearance on write-only devices, but Live preview may require independent readback.
-Disabling Live or closing the editor restores the appearance owned by the preview; explicit Apply or newer lighting controls take precedence.
-Restoring a previously off light may briefly illuminate it before turning it off again.
+Live preview runs only while the light is on.
+Turning Live off stops previewing and leaves both the light and draft as they are.
+If Studio can recover the original appearance, Cancel restores it without changing power or discarding the draft.
+Leaving the editor does not restore the light.
+A successful Apply or newer light command takes precedence, and Studio reports a failed restore if the light does not confirm it.
+**Effect off** restores a known static appearance only when the light accepts a static colour command.
+After Studio applies an unsaved effect, the light shows **Custom** if its report matches the confirmed application and no listed native effect names it.
+An uploaded template's selector alone does not identify its contents.
+Saved effects that require permission to overwrite a DIY slot also show **Custom** while their confirmed application matches.
+Their names stay out of the light's effect list because selecting a name cannot grant overwrite permission.
+See [known limits](docs/known-problems.md) for what the light cannot report.
 
-On H6093, **Initialise projector lighting** replaces the current appearance to establish a recovery baseline.
-It turns the projector on at full brightness, sets both aurora patterns blue and sets the stars to 50% with flicker and movement off.
-Aurora movement controls physical motion separately from pattern speed.
-Local sound playback pauses or resumes the selected sound; Local sound mode controls device-wide sound enablement.
+On H6093, **Initialise projector** turns projection on at full brightness and replaces the appearance with blue aurora and stars.  It never runs automatically.
+On protocol 1/1, turn projection on in native appearance mode to edit the stars and aurora independently.
+Later protocols do not report a complete appearance.  Selecting a local sound starts it; playback and speaker volume are separate controls.
 
-On H60A6, the ring has no independent brightness control in the effective profile.
-On H6053 Pact 1/1 with firmware 1.00.11 and hardware 3.05.01, the left and right bar entities also reject independent brightness requests before any BLE write.
-Shared or master brightness remains available from the primary light on both models; the H60A6 panel uses that shared master level rather than a separate ring level.
-Home Assistant still shows a brightness slider on colour-only source lights because every colour light mode includes one.
-Unsupported source-brightness requests report an explicit error instead of pretending to dim that source.
-The H6053 statement describes current integration behaviour for the evidenced revision, not an established hardware limitation for other or unverified H6053 revisions.
+On H6097, setting a segment's brightness changes its whole group: 1–3, 4–7, 8–10 or 11–14.  Colour and colour temperature remain individually selectable.
 
-Choose **Canvas** to paint native logical segments and save complete colour compositions for recall.
-New canvases and **Clear all** set every segment Off (black), so you can paint only the segments you want lit and save the complete layout.
-Compositions store only RGB colours and their input scale.
-Apply them through ordinary static controls.
+On H60A6, the ring supports colour and colour temperature on its segments on supported firmware, hardware and Bluetooth protocol combinations; brightness applies to the whole lamp.
+Home Assistant still shows a brightness slider on colour-only part lights because every colour mode includes one; an unsupported part-brightness request raises an explicit error instead of pretending to dim that part.
+
+On segmented lights, choose **Canvas** to set a colour for each segment and save the full layout.
+New canvases and **Clear all** set every segment Off (black), so you can paint only the segments you want lit.
+Recall a saved canvas with Studio **Apply**, the light's **Effect** list, or the `ha_govee_led_ble.apply_custom_effect` service.
+It sets static segment colours rather than starting an animation.
+
+On H6020 and H6022, **Draw on grid** opens a matrix Canvas.  Select a colour and draw, erase or drag a
+gradient.  Check the movement setting before applying: a single drawing can move too.  Open **Advanced**
+for layers and timed frames.  Layers appear together; frames play in sequence.  H6020 also offers
+background and foreground layers around a sequence, and Spatial motions with adjustable patterns.
+
+On H6093, choose a projection preset under **Effects**, or open **Advanced** to control Stars and Aurora
+independently.  Saved projections are separate from the projector's first-use initialisation.
+Matrix drawings, Spatial motions and projections require a confirmed DIY slot (1–240) when applied.
+Choosing a slot can replace its previous effect.  Saving to the Studio library alone does not write to the light.
 
 ![Effect Studio custom effect editor](docs/images/effect-studio-effects.png)
 
@@ -102,7 +118,17 @@ Apply them through ordinary static controls.
 
 ## Installation
 
+**Upgrading from v7.41.0 or an earlier v8 candidate?** Back up Home Assistant first.
+The rebuild requires Home Assistant 2026.11 or later.
+Check the [upgrade guide](docs/compatibility.md#open-upgrade-gaps) for removed actions and saved effects before updating.
+
+Enable [Bluetooth](https://www.home-assistant.io/integrations/bluetooth/) in Home Assistant.
+Use a local adapter or a proxy that supports active connections.
+Power the light and disconnect other controllers if they are holding its Bluetooth connection.
+
 ### HACS (recommended)
+
+HACS is the [Home Assistant Community Store][hacs-url].
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=teh-hippo&repository=ha-govee-led-ble&category=integration)
 
@@ -113,6 +139,62 @@ Apply them through ordinary static controls.
 ### Manual
 
 Download `ha_govee_led_ble.zip` from the [latest GitHub release][release-url], extract it into `config/custom_components/ha_govee_led_ble/`, and restart Home Assistant.
+
+### Setup and options
+
+Confirm the discovered model or enter the light's Bluetooth address and exact model from the device label.
+Only models in [Device support](#device-support) are supported.  Experimental models show a confirmation notice.
+Where offered, **Register Effect Studio panel** adds one shared sidebar panel while any enabled light requests it.
+Hide it just for yourself in your Home Assistant profile.
+
+Open **Settings → Devices & services → Govee LED BLE → Configure** to change a light's options.
+
+- **Release** (default) disconnects after use and polls every 30 seconds.  **Hold** normally polls every two seconds
+  and can prevent another controller connecting.  Not every poll reads every setting.
+  A reconnect reads the light's state; some external changes are only visible after that read.
+- Choose the available effect categories for Studio and the light's picker.
+  **Prefix effects** adds the category to names.  Update automations that use those names.
+  **Always include my custom effects** keeps compatible saved items visible regardless of category, not effects that require overwrite permission.
+- **Show experimental feedback notice** controls the notice for everyone using this light.
+
+Use **Reconfigure** to correct the model.  Changing model removes model-specific effect options.
+To remove a light, open its entry's menu under **Devices & services**, choose **Delete** and confirm.
+Remove each entry before uninstalling the integration in HACS or removing its manual installation and restarting Home Assistant.
+
+### Automation actions
+
+Target the light entity.  For example, to mark the first two segments on a compatible strip:
+
+```yaml
+action: ha_govee_led_ble.set_segment_color
+target:
+  entity_id: light.desk_strip
+data:
+  segments: ["1", "2"]
+  color: [255, 160, 40]
+```
+
+In **Developer tools → Actions**, search for `ha_govee_led_ble` to see the [action fields](custom_components/ha_govee_led_ble/services.yaml).
+Available controls depend on the model and firmware.
+
+- `paint_segments` sets several colour groups together.  `set_segment_color_temp` sets kelvin and `set_segment_brightness` sets a percentage.
+- `swap_light_bars` exchanges the two bars on supported pairs.  Running it twice reverses the swap.
+- `apply_custom_effect` recalls a saved effect by `effect` or `effect_id`.  For a numbered slot, supply `diy_destination`
+  and `overwrite_confirmed: true` only if you intend to replace the existing contents.
+- For an existing DreamView group, `set_dreamview_switch`, `set_dreamview_saturation`, `set_dreamview_video_settings`
+  and `set_dreamview_sound_effects` control the group.  Use `set_dreamview_same_brightness` to link brightness,
+  `set_dreamview_member_brightness` to adjust one member and `set_dreamview_member_connect` to connect or disconnect it.
+
+## Troubleshooting a failed command
+
+Download the integration diagnostics before reloading the entry.  `coordinator.runtime_trace` keeps recent events in memory, not across reloads.
+Record the action, integration version, time and what the lamp actually did.  For scenes, distinguish a built-in scene from an uploaded scene if known.
+
+For a planned capture, [enable integration debug logging](https://www.home-assistant.io/docs/configuration/troubleshooting/#debug-logs-and-diagnostics) before the action.
+Download diagnostics while logging is enabled, then disable it and save the log.  Review both files for private information before sharing.
+Debug mode includes exact bytes only for selected non-sensitive replies.  A missing reply in the trace does not prove the lamp never sent one.
+Match events by operation and connection.  `write_return` means the Bluetooth call returned, not that the lamp accepted the command.
+Do not repeat an uncertain write just to capture a log.
 
 ## Development
 
@@ -126,7 +208,7 @@ MIT
 [hacs-url]: https://github.com/hacs/integration
 [release-badge]: https://img.shields.io/github/v/release/teh-hippo/ha-govee-led-ble
 [release-url]: https://github.com/teh-hippo/ha-govee-led-ble/releases
-[validate-badge]: https://img.shields.io/github/actions/workflow/status/teh-hippo/ha-govee-led-ble/validate.yml?branch=master&label=validate
+[validate-badge]: https://img.shields.io/github/actions/workflow/status/teh-hippo/ha-govee-led-ble/validate.yml?branch=master&label=master%20validation
 [validate-url]: https://github.com/teh-hippo/ha-govee-led-ble/actions/workflows/validate.yml
-[ha-badge]: https://img.shields.io/badge/HA-2026.9%2B-blue.svg
+[ha-badge]: https://img.shields.io/badge/HA-2026.11%2B-blue.svg
 [ha-url]: https://www.home-assistant.io

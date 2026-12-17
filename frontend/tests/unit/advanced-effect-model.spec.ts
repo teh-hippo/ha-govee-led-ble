@@ -17,6 +17,8 @@ import {
   installAdvancedLayerLabels,
   withAppliedAreaSegments,
 } from "../../src/advanced-effect-model";
+import type { AdvancedContent } from "../../src/types";
+import { editableLayerLabels, updateAdvancedEditorContent } from "../../src/effect-editor-model";
 
 test("blank advanced content contains an editable default layer", () => {
   const content = blankAdvancedContent();
@@ -40,29 +42,45 @@ test("advanced and layered scene clones do not share nested state", () => {
   const scene = {
     kind: "scene_layered" as const,
     template: {
-      sku: "H6199",
       scene_id: 1,
       effect_id: 2,
-      catalogue_schema_version: 1,
     },
-    effect: { layers: source.layers },
+    layers: source.layers ,
     speed_index: null,
-    raw_param: "",
+    padding_len: 0,
   };
   const sceneClone = cloneLayeredSceneContent(scene);
 
   advancedClone.layers[0].palette[0][0] = 0;
   sceneClone.template.scene_id = 9;
-  sceneClone.effect.layers[0].area.start_tenths = 4;
+  sceneClone.layers[0].area.start_tenths = 4;
 
   expect(source.layers[0].palette[0]).toEqual([255, 0, 0]);
   expect(scene.template.scene_id).toBe(1);
   expect(source.layers[0].area.start_tenths).toBe(0);
   expect(advancedLayerLabels(advancedClone)).toEqual([7]);
   expect(advancedLayerLabels({
-    kind: "advanced",
-    layers: sceneClone.effect.layers,
+    kind: "layered",
+    layers: sceneClone.layers,
   })).toEqual([7]);
+});
+
+test("editing a layered scene clears its inherited speed preset", () => {
+  const content = {
+    kind: "scene_layered" as const,
+    template: { scene_id: 1, effect_id: 2 },
+    layers: [blankLayer()],
+    speed_index: 2,
+    padding_len: 0,
+  };
+  const edited = blankAdvancedContent();
+  edited.layers[0].colour_speed = 87;
+
+  expect(updateAdvancedEditorContent(content, edited)).toMatchObject({
+    kind: "scene_layered",
+    speed_index: null,
+    layers: [{ colour_speed: 87 }],
+  });
 });
 
 test("invalid layer metadata falls back to positional labels", () => {
@@ -170,4 +188,17 @@ test("exact segment bounds survive clones while serialising nearest wire values"
     length: 3,
   });
   expect(JSON.parse(JSON.stringify(layer)).area).toEqual(layer.area);
+});
+
+test("grouped drafts keep independent palettes and do not send labels for unexpanded layers", () => {
+  const draft: AdvancedContent = {
+    kind: "layered", preset_id: 23, layers: [],
+    grouped: { recipe: "grouped_meteors", lights: 81, value: 255, palettes: [[[1, 2, 3]], [[4, 5, 6]]] },
+    editor: { groups: [["Bloom", 2], ["Moving", 2]], control: "Brightness", minimum: 50 },
+  };
+  const edited = cloneAdvancedContent(draft);
+  edited.grouped!.palettes[1][0][0] = 77;
+  expect(draft.grouped!.palettes[1][0]).toEqual([4, 5, 6]);
+  expect(editableLayerLabels(edited)).toBeUndefined();
+  expect(editableLayerLabels(blankAdvancedContent())).toEqual([1]);
 });

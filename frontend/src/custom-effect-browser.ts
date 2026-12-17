@@ -8,7 +8,7 @@ import {
   type CustomEffectListEntry,
 } from "./custom-effect-list";
 import type { CustomEffectCategory } from "./effect-editor-model";
-import { customEffectCategoryLabel } from "./custom-effect-workflow";
+import { customEffectCategoryLabel } from "./studio-navigation";
 import {
   studioBaseStyles,
   studioSelectorStyles,
@@ -47,7 +47,7 @@ export class GoveeCustomEffectBrowser extends LitElement {
 
   private lastSelectionIdentity?: string;
 
-  protected updated(changed: Map<PropertyKey, unknown>): void {
+  protected override updated(changed: Map<PropertyKey, unknown>): void {
     const selectionIdentity = this.selectionIdentity;
     if (!selectionIdentity) {
       this.lastSelectionIdentity = undefined;
@@ -65,7 +65,7 @@ export class GoveeCustomEffectBrowser extends LitElement {
     }
   }
 
-  protected render() {
+  protected override render() {
     const context = this.context;
     if (!context) {
       return nothing;
@@ -73,7 +73,9 @@ export class GoveeCustomEffectBrowser extends LitElement {
     const entries = buildCustomEffectEntries(context, this.category);
     const canCreate =
       (this.category === "music" &&
-        Boolean(context.catalogue?.music_modes.length)) ||
+        Boolean(context.catalogue?.music?.modes.length)) ||
+      (this.category === "single-layer" &&
+        Boolean(context.catalogue?.accumulation?.length || context.catalogue?.fades?.length)) ||
       newEffectKindForCategory(context, this.category) !== undefined;
     return html`
       <aside
@@ -175,7 +177,7 @@ export class GoveeCustomEffectBrowser extends LitElement {
     );
   }
 
-  static styles = [
+  static override styles = [
     studioBaseStyles,
     studioSelectorStyles,
     studioWorkspaceStyles,

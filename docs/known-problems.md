@@ -1,0 +1,201 @@
+# Known problems
+
+What is missing, where we deliberately differ from the reference, and what has not been tested on hardware.
+Remove a defect or gap when it is fixed. Keep decisions and test limits until the evidence changes.
+
+For existing installations, see [upgrade gaps](compatibility.md#open-upgrade-gaps).
+
+## Unbuilt features and known defects
+
+- **H6093 projector (#623).** The explicit [initialisation action](evidence.md#projector-first-use)
+  replaces the appearance; it does not restore a previous one.  Only protocol 1/1 supplies the live
+  appearance needed for direct star and aurora edits.  Studio Projection instead authors a complete
+  saved effect; it does not read or replace the initial appearance as a prerequisite.
+  The reference has no native Kelvin control.  Catalogue speed changes follow its second star speed
+  assignment to flicker, not movement.  Physical behaviour remains unverified.
+
+- **H8604 enclosure lighting.** HDMI input selection does not control the sync box's own light.
+  The separate `33 B6` command takes enabled, brightness (1–100), inverted automatic mode and a selection.
+  The corresponding state occupies payload bytes 3–6 of `AA 07 08`, with byte 5 zero for true.
+  Studio exposes this setting separately in video profiles.  Existing video templates do not reset the
+  input, sensitivity or calibration when switching mode.  The HDMI routes are untested on hardware.
+
+- **H1A42, H1A43 and H1AB2 read installed length but cannot recalibrate it.** Both `33 5A` operations take a count
+  of one followed by the selected nominal length in ICs (big-endian 16-bit).
+  H1A42 accepts 1–3 whole metres and H1A43 accepts 1–5, both at 4 ICs per metre.
+  H1AB2 accepts 1–5 whole metres at 10 ICs per metre.  Each defaults to its maximum length.
+  Restore (5) finishes directly.  Cut (6) needs start (0), locate (1, source zero and the
+  one-based final IC), then confirm (4) or cancel (3).  The single installed-count control cannot distinguish
+  restoring 3 m from locating the 3 m mark on a cut 5 m strip.  The original length and the user's visual confirmation
+  of the final IC cannot be inferred from the installed count read by `AA 40`.
+
+- **H7025 hardware identification and effect editing.** Firmware 1.03.13 reportedly did not answer the hardware
+  query in [#148](https://github.com/teh-hippo/ha-govee-led-ble/issues/148#issuecomment-7026577595).
+  A missing hardware reply still prevents setup.  The music and bulb palette editors use preset defaults
+  for some extra parameters, including spray spacing and streamer direction.  Saved native effects retain
+  these values during playback, but their original documents are not editable in Studio.
+  Segment readback and recovery after an interrupted upload remain unverified on hardware.
+
+- **H61F5 reads the installed strip length but cannot recalibrate it.** The reference first selects a length
+  of 2–10 whole metres (10 lights per metre).  `33 46` action 5 restores the selected length; action 6
+  selects the original length of a cut strip.  Both take channel zero and a big-endian 16-bit light count.
+  Only action 6 leads to start (0), location (1, channel zero, one-based last light up to the original
+  count), then confirm (4) or cancel (3).  A single installed count cannot identify the original length
+  or whether the strip was cut.  The reference proceeds from length selection without checking success;
+  whether cancellation restores the previous length is unknown.  Segment controls follow `AA 40`,
+  rounded up in groups of five, up to the 56 selections that fit in a static colour command.
+- **H61F5 lamp presets are not available in Home Assistant.** The reference's connected settings screen
+  manages up to six ordered presets on the lamp.  It reads `AC 04` multipart records for colours, scenes
+  and segment colours, adds and reorders via `A3` subtype `0B` operations 3 and 4, and deletes via `33 7C`
+  using a type-specific identifier.  These operations require an inventory reader and editor.  Neither
+  the 166 catalogue entries nor effects saved in Home Assistant describe the lamp's current presets.
+
+- **H1771 source mapping.** The header and colour preview agree on which source controls each position, but
+  the artwork reverses the labels.  The physical layout, mixed colour recovery and rendering of both DIY
+  sections need owner confirmation.
+- **H60B0 source intent and DIY.** Matching fresh colours restore the confirmed RGB or Kelvin choice per
+  position.  Without that saved choice, a shared Kelvin hint cannot tell RGB white from a temperature.
+  The combined connection read requests `41 A5 42 2C`.  Packed `42` reports switches, ripple speed and bottom white settings,
+  not the top segment brightness.  That brightness comes from the final `A5` page.  The `2C` record remains opaque.
+  Studio edits whole and side fades on protocol 1/1 and 1/2, and top and side fades on 1/3.
+  Choose a single-layer template, two to eight colours and speed 1–100.  Combined templates have no editor.
+  Fade playback requires an explicit DIY destination (1–240); combined templates use scene 510.
+  Family 8, advanced ripple and protocol 1/3 bottom colour-temperature layers remain unsupported.
+  Physical ripple speed and bottom illumination during combined scenes remain unverified.
+- **An effect name alone does not establish its settings.** Scene speed or music settings may be unknown.
+  H6139's single-mode music reply does report writable sensitivity and colour.
+  White balance cannot be restored from gains with no writable position.
+- **Ceiling multi-part authoring has no Studio screen.** H60A6 supports Spatial and single-layer Paint in Studio.
+  Position 1 is the centre; the five rings start at positions 2, 14, 38, 74 and 122, from inside to outside.
+  Multi-layer Paint and point-group DIY still require native content.
+- **Matrix drawing and projector effects have no hardware qualification.** H6020 draws on a 21×11 grid,
+  not its six control segments. H6022 uses a 12×11 grid and up to three layers. These drawings are not
+  interchangeable. File import and simulated playback are not provided.
+- **H6020 custom music is unavailable.** The reference offers codes `56`, `57` and `64..77` below
+  firmware `1.00.25`. From `1.00.25`, it replaces `56` with `78` and adds `79`. Applying a custom effect
+  needs a `0x41` upload before the `0x13` selector. The selector alone can adjust sensitivity but cannot
+  supply the custom effect.
+- **The white-balance reply's reset gains are unused.** The reply carries the reset gains and the gains in use.
+  Only the second is read, and no reset is offered.
+- **No protocol ID query is implemented.** Identity uses advertisements, with an existing entry's configured
+  protocol ID as a fallback on H6102. There is no check for a query reply
+  that disagrees with the advertisement.
+- **Additional identity inputs and rule conditions are not built:** identity from the encryption handshake or
+  format-2 protocol ID marker, Bluetooth-name rule conditions, configured values outside H6102, protocol type or code
+  ranges, same-family firmware and hardware, and tests for whether a value is known.
+  `Model.protocol_id_names` already filters which names may supply an advertised protocol ID.
+- **The encryption flag comes from advertisements and markers only.** The reference also sets it from the cloud
+  and a server SKU list, and keeps it across restarts. We keep it only in memory, so a lamp that advertises no
+  flag and declares no version 1 or 2 marker connects as plaintext until it advertises the flag again.
+- **H7020 and H7029 use the bundled stock-scene bodies unchanged at every string count.** The earlier integration fitted
+  some layered scenes to the installed geometry or refused them without a measured layout. The reference sends the
+  prepared body unchanged; count-specific catalogue variants and scene sound options remain unverified.
+  H7029's four-layer Spin ignores the fifth speed page inherited from the longer catalogue body.
+  Mixed 8+15 bulb readback and Spin playback remain unverified on hardware.
+
+## Deliberate deviations and scope decisions
+
+- **H60B2 hardware query.** Silence counts towards the normal unanswered-read limit so HA can retry setup.
+  An empty reply still completes the read without replacing a known hardware version.
+- **Encrypted V2 transport.** Small writes use the fragmented 12-byte-tag format. We do not send a fragmented
+  16-byte-tag request: the reference changes the fragment count after authenticating it. The fragmented path
+  has software vectors but no physical confirmation.
+
+- **H6182 discovery.** Only an observed original name or a `GBK_` name with a protocol ID selects a controller.
+  Unlisted pairs follow 2/1 experimentally.  Original controllers require hardware but not firmware.  Visible colour and restoration remain unverified on hardware.
+- **H1A42 scenes.** The catalogue offers Illumination and White Light (42 and 43), but the lamp refuses them
+  (issue #769).  Omit both on refresh.
+
+- **H6181 original colour.** Without a qualifying advertised ID, hardware 1.00.03 with firmware 1.03.00
+  uses `33 05 02` instead of the ordinary `33 05 0D` for visible colour, following [owner evidence](https://github.com/teh-hippo/ha-govee-led-ble/issues/580#issuecomment-6828539836).
+  A [flagged white report](https://github.com/teh-hippo/ha-govee-led-ble/issues/580#issuecomment-6902383311)
+  with a zero companion identifies white without a temperature.  It cannot confirm RGB or restore an exact colour.
+  The visible white tone and recovery after switching off and on remain unconfirmed.
+
+- **H60A1 without a protocol ID has one qualified colour identity, write-only panel brightness, and no segment
+  brightness.** Firmware 1.02.20 on hardware 1.04.03 gets fourteen sections, matching
+  owner sessions; other version pairs without an ID keep power, brightness, scenes and palette effects only.
+  Panel brightness is write-only (`ACK`), and per-segment brightness is withheld because owner sessions showed
+  acknowledgement without visible dimming.
+- **H60A6 without a protocol ID has one qualified colour identity.** Firmware 1.00.41 on hardware 1.04.03 gets
+  thirteen sections, matching the owner-qualified identity. Other version pairs without an
+  ID keep scenes, native effects, the panel/ring switches and power-on behaviour (the reference offers those to the
+  product type), but no colour. This exact-pair qualification is a deliberate deviation from the protocol-ID checks, not a version range.
+  With no colour to write back, effect off there is refused: it cannot leave a scene. What those lamps should really
+  take is `unchecked`.
+- **H618A format-1 scenes on protocol 3/1 hardware 3.x deviate from the reference's firmware threshold.** The reference
+  checks firmware at least 1.06.00 and hardware at least 1.00.02 across chip families; a real H618A on protocol 3/1
+  with hardware 3.08.01 and firmware 1.00.11 accepted and reported format-1 scenes (codes 2184 and 10005), so protocol
+  3/1 on hardware 3.00.00 or later gets format 1 regardless of firmware number.
+- **H6139 unlisted IDs use the newest listed controller.** Only a `GBK_` name supplies an advertised ID. For
+  parsed type-39 pairs the reference opens the ordinary editor only for 10/1 and 10/2. For 1/1 and 10/0 it
+  refuses to open it; the integration instead applies its experimental 10/2 fallback. This is not hardware evidence.
+  A null cached protocol bypasses the reference's pair comparison; this does not establish an editor dialect.
+  Rebuild resolves an absent ID separately from an unlisted pair, using its no-ID rules.
+- **DreamView uses existing groups.** Home Assistant can change settings, switch DreamView on or off, and connect
+  or disconnect existing members. It cannot build, clear or delete a group: adding a member needs a command version
+  only the cloud supplies. Remove member lamps from Home Assistant to avoid competing for their connections.
+  H66A0 reports ten raw connection slots but not a member roster or effective capacity. Its individual member
+  brightness and connection writes are unavailable, even after reading the slots; group brightness remains usable.
+- **Turning sound effects off is accepted on a lamp without that feature.** Off is already its behaviour.
+- **A version 1 handshake step is not retried within a connection.** The reference retries a step up to three
+  times, 300 ms apart; we fail the connection and rely on reconnecting.
+
+## Hardware evidence and limits
+
+- **H6125 protocol 10/3 before firmware 1.03.01.** The reference assigns the newer registration
+  when it recognises a 10/3 Bluetooth advertisement during discovery.  A saved device record can
+  carry the same protocol with the original registration.  Below this firmware threshold, opening
+  the original device entry does not switch it to the newer registration.
+  Home Assistant sees the advertised protocol, not the saved registration.  The integration uses
+  the newer brightness, music and blending controls for 10/3.  We have not confirmed this firmware
+  and protocol combination on hardware or established a difference in behaviour on a real light.
+  If an affected light behaves differently, include the advertised name format, protocol, firmware
+  and hardware versions in the report, without the address or device-specific suffix.
+
+- **A3 upload timing is provisional.** H6102, H6117 and H6127 retain 120 ms between A3 frames and before
+  activation, and H6159 retains 300 ms.  The minimum safe spacing by hardware and effect is unverified.
+- **Type-3 scene uploads have no hardware qualification.** Their body walk, framing and activation have structural
+  tests only; rendering, acknowledgement and device-specific catalogue availability remain unverified.
+- **H6046 noncanonical bar flags have no device evidence.** The reference reads any flags other than `00`, `01`,
+  `10` or `11` as both bars off; the integration does the same. Their physical meaning is unverified.
+- **H60A6 native uploads have no new hardware qualification.** The message definitions and byte records cover
+  their layer fields, A4 framing and acknowledgement. Rendering, timing and upload refusals have only fake-lamp
+  coverage.
+- **H618A segment reads have been tested on one layout.** A real 3/1 lamp on hardware 3.08.01 returned four
+  segments per page, although the reference reads three per page on every H618A. Three per page is unobserved.
+- **H6199 on protocol 1/1 has no device evidence.** Its brightness register, colour and music selectors, A1
+  uploads and acknowledgement, and colour-only pages match the byte baseline, but the underlying layouts were
+  never confirmed on hardware. The `0xfe` before each A1 palette DIY body is unexplained. Do not copy it to
+  another model.
+- **H6139 has no device evidence.** Its product type 0 register brightness, flagged `0x02` colour, single-mode
+  `0x03` music (read back as its only mode), A1 Basic/Mixed palette uploads with a `0xfe` prefix, and product type 39
+  companion colour and `0x13` music follow the reference but were never confirmed on hardware. New Basic/Mixed effects start with the authored code (1 through 240), not the A1 prefix.
+- **DreamView member connections were tested on one H6199** (firmware 1.10.04, hardware 3.02.01) with one H617A
+  member. The member reports 0 when disconnected by command, 1 when wanted but not connected, and 2 while driven.
+  A lamp takes one connection, so Home Assistant in Hold mode can keep DreamView from taking the member.
+  When Home Assistant released it, the H6199 took it within seconds. Disconnecting one member returned it to
+  Home Assistant while DreamView kept running.
+- **Camera controls are tested on one identity.** Every H6199 whose command language is known gets them, as the
+  reference offers them; only firmware 1.10.04 on hardware 3.02.01 has been tried. Absent and incompatible camera
+  states have never been seen. Not a template for any other model.
+- **Video settings read-back is tested on one lamp.** The mode reply's settings, white balance, blank screen and brightness zones
+  decode on an H6199 with firmware 1.10.04 and hardware 3.02.01, which reports a video mode brightness of 0; a mode
+  write there kept the lamp's own softness and brightness. A lamp reports them only while a video mode runs, so a
+  mode write uses what it last reported, kept across restarts, and otherwise the reference's values.
+  White balance gains outside the model's scale show as unknown.
+- **Inline four-zone video is untested on a lamp.** Partial writes require a complete current video reply; a complete
+  explicit request can enter video from a fresh non-video reply. Both require matching read-back.
+  A mode report alone does not establish a replayable Live snapshot.
+  Replies have no transaction ID. Another controller can change the lamp between the read and write; the integration's
+  lock cannot prevent that protocol race.
+- **Picture/capture video has no new hardware qualification or exact Live snapshot.**
+  Its six-byte selector and raw versus normalised capture policies have fake-lamp coverage only.
+  Unknown picture or out-of-range softness prevents a partial write; only a complete explicit selection can
+  replace unknown parameters.
+  The fixed byte's meaning, physical defaults and persistence remain unknown.
+  Like inline video, Live cannot promise an exact restoration snapshot while this mode is running.
+- **What a lamp reports unasked is untested.** The brightness report and the H6199's power report come from the
+  reference alone. Power is the lowest bit of the light-status detail, as the reference reads it, and other lamps'
+  captures show the same frame start (`ee 30 01`). An H6199 (firmware 1.10.04) sent neither when the integration
+  changed power and brightness; changes made at the lamp or by its remote are untried.

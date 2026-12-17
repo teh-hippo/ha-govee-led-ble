@@ -1,0 +1,173 @@
+import { html, nothing } from "lit";
+import type { RGB } from "./types";
+
+const patterns = ["fade", "breathe", "blink", "stream"] as const;
+const layers = ["unified", "coarse", "fine"] as const;
+const starEffects = ["flicker", "movement"] as const;
+const directions = ["up", "down"] as const;
+type Direction = typeof directions[number];
+type Pattern = typeof patterns[number];
+type Layer = { enabled: boolean; brightness: number; pattern: Pattern; speed: number; colours: RGB[] };
+type Stars = { enabled: boolean; brightness: number; flicker: boolean; flicker_speed: number; movement: boolean; movement_speed: number };
+type Aurora = { enabled: boolean; speed: number; direction: Direction; coarse: Layer; fine: Layer };
+type Simple = { kind: "projection"; mode: "simple"; speed: number; colours: RGB[] } & (
+  | { motion: Exclude<Pattern, "stream">; variant: typeof layers[number]; direction: Direction }
+  | { motion: "stream"; variant: typeof starEffects[number]; direction: Direction }
+  | { motion: "sky"; variant: typeof starEffects[number] }
+);
+export type ProjectionContent = Simple | { kind: "projection"; mode: "advanced"; stars: Stars; aurora: Aurora };
+
+function check(valid: boolean): asserts valid {
+  if (!valid) throw new Error("Malformed Effect Studio server payload: projection is invalid.");
+}
+
+function fields(value: unknown, keys: string[]): Record<string, unknown> {
+  check(typeof value === "object" && value !== null && !Array.isArray(value));
+  check(Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key)));
+  return value as Record<string, unknown>;
+}
+
+function integer(value: unknown, min = 0, max = 100) {
+  check(typeof value === "number" && Number.isInteger(value) && value >= min && value <= max);
+}
+
+function member(value: unknown, options: readonly string[]) {
+  check(typeof value === "string" && options.includes(value));
+}
+
+function palette(value: unknown) {
+  check(Array.isArray(value) && value.length >= 1 && value.length <= 8);
+  for (const colour of value) {
+    check(Array.isArray(colour) && colour.length === 3);
+    for (const channel of colour) integer(channel, 0, 255);
+  }
+}
+
+export function decodeProjection(value: unknown): ProjectionContent {
+  check(typeof value === "object" && value !== null && "kind" in value && value.kind === "projection" && "mode" in value);
+  if (value.mode === "simple") {
+    const keys = ["kind", "mode", "motion", "variant", "speed", "colours"];
+    const sky = "motion" in value && value.motion === "sky";
+    const simple = fields(value, sky ? keys : [...keys, "direction"]);
+    if (!sky) {
+      member(simple.motion, patterns);
+      member(simple.direction, directions);
+    }
+    member(simple.variant, sky || simple.motion === "stream" ? starEffects : layers);
+    integer(simple.speed);
+    palette(simple.colours);
+  } else {
+    check(value.mode === "advanced");
+    const advanced = fields(value, ["kind", "mode", "stars", "aurora"]);
+    const stars = fields(advanced.stars, ["enabled", "brightness", "flicker", "flicker_speed", "movement", "movement_speed"]);
+    check(typeof stars.enabled === "boolean");
+    integer(stars.brightness, 1);
+    for (const effect of starEffects) {
+      check(typeof stars[effect] === "boolean");
+      integer(stars[`${effect}_speed`], 1);
+    }
+    const aurora = fields(advanced.aurora, ["enabled", "speed", "direction", "coarse", "fine"]);
+    check(typeof aurora.enabled === "boolean");
+    integer(aurora.speed);
+    member(aurora.direction, directions);
+    for (const key of ["coarse", "fine"]) {
+      const layer = fields(aurora[key], ["enabled", "brightness", "pattern", "speed", "colours"]);
+      check(typeof layer.enabled === "boolean");
+      integer(layer.brightness, 1);
+      member(layer.pattern, patterns);
+      integer(layer.speed);
+      palette(layer.colours);
+    }
+  }
+  const result = structuredClone(value) as ProjectionContent;
+  if (result.mode === "advanced") {
+    check(result.stars.enabled || result.aurora.enabled);
+    check(!result.aurora.enabled || result.aurora.coarse.enabled || result.aurora.fine.enabled);
+  }
+  return result;
+}
+
+function title(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+export function projectionLabel(content: ProjectionContent): string {
+  return content.mode === "advanced" ? "Advanced" : `${title(content.motion)} · ${title(content.variant)}`;
+}
+
+export function renderProjection(content: ProjectionContent, disabled: boolean, change: (content: ProjectionContent) => void) {
+  function slider(label: string, value: number, update: (value: number) => void, minimum = 0) {
+    return html`<govee-slider-control .label=${label} .value=${value} .minimum=${minimum} .disabled=${disabled}
+      @value-changed=${({ detail }: CustomEvent<{ value: number }>) => update(detail.value)}
+    ></govee-slider-control>`;
+  }
+  function options<T extends string>(label: string, values: readonly T[], value: T, update: (value: T) => void, locked = false) {
+    return html`<govee-segmented-control .label=${label} .value=${value} .disabled=${disabled || locked}
+      .options=${values.map(item => ({ value: item, label: title(item) }))}
+      @value-changed=${({ detail }: CustomEvent<{ value: T }>) => update(detail.value)}
+    ></govee-segmented-control>`;
+  }
+  function colours(value: RGB[], update: (value: RGB[]) => void) {
+    return html`<govee-palette-editor .palette=${value} .minColours=${1} .maxColours=${8} .disabled=${disabled}
+      @palette-changed=${({ detail }: CustomEvent<{ palette: RGB[] }>) => update(detail.palette)}
+    ></govee-palette-editor>`;
+  }
+  function enabled(label: string, value: boolean, update: (value: boolean) => void, required = false) {
+    return options(label, ["off", "on"] as const, value ? "on" : "off", choice => update(choice === "on"), required && value);
+  }
+  if (content.mode === "simple") {
+    return html`<section class="editor">
+      ${content.motion === "sky" || content.motion === "stream"
+        ? options("Stars", starEffects, content.variant, variant => change({ ...content, variant }))
+        : options("Aurora", layers, content.variant, variant => change({ ...content, variant }))}
+      ${content.motion === "sky" ? nothing : options("Direction", directions, content.direction, direction => change({ ...content, direction }))}
+      ${slider("Speed", content.speed, speed => change({ ...content, speed }))}
+      ${colours(content.colours, colours => change({ ...content, colours }))}
+    </section>`;
+  }
+
+  const { stars, aurora } = content;
+  const setStars = (patch: Partial<Stars>) => change({ ...content, stars: { ...stars, ...patch } });
+  const setAurora = (patch: Partial<Aurora>) => change({ ...content, aurora: { ...aurora, ...patch } });
+  function layer(key: "coarse" | "fine") {
+    const part = aurora[key];
+    const update = (patch: Partial<Layer>) => setAurora({ [key]: { ...part, ...patch } });
+    return html`<section class="parameter-group">
+      ${enabled(title(key), part.enabled, enabled => update({ enabled }), !aurora[key === "fine" ? "coarse" : "fine"].enabled)}
+      ${part.enabled ? html`
+        ${slider("Brightness", part.brightness, brightness => update({ brightness }), 1)}
+        ${options("Pattern", patterns, part.pattern, pattern => update({ pattern }))}
+        ${slider("Speed", part.speed, speed => update({ speed }))}
+        ${colours(part.colours, colours => update({ colours }))}
+      ` : nothing}
+    </section>`;
+  }
+  return html`<section class="editor">
+    <details name="projection-component" open>
+      <summary class="parameter-label">Stars</summary>
+      <section class="parameter-group">
+        ${enabled("Stars", stars.enabled, enabled => setStars({ enabled }), !aurora.enabled)}
+        ${stars.enabled ? html`
+          ${slider("Brightness", stars.brightness, brightness => setStars({ brightness }), 1)}
+          ${starEffects.map(effect => html`
+            ${enabled(title(effect), stars[effect], value => setStars({ [effect]: value }))}
+            ${stars[effect] ? slider(`${title(effect)} speed`, stars[`${effect}_speed`], speed => setStars({ [`${effect}_speed`]: speed }), 1) : nothing}
+          `)}
+        ` : nothing}
+      </section>
+    </details>
+    <details name="projection-component">
+      <summary class="parameter-label">Aurora</summary>
+      <section class="parameter-group">
+        ${enabled("Aurora", aurora.enabled, enabled => setAurora(enabled && !aurora.coarse.enabled && !aurora.fine.enabled
+          ? { enabled, coarse: { ...aurora.coarse, enabled }, fine: { ...aurora.fine, enabled } } : { enabled }), !stars.enabled)}
+        ${aurora.enabled ? html`
+          ${slider("Movement speed", aurora.speed, speed => setAurora({ speed }))}
+          ${options("Direction", directions, aurora.direction, direction => setAurora({ direction }))}
+          ${layer("coarse")}
+          ${layer("fine")}
+        ` : nothing}
+      </section>
+    </details>
+  </section>`;
+}

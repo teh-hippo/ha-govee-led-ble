@@ -10,7 +10,6 @@ import "./scene-browser";
 import "./single-colour-field";
 import "./slider-control";
 import "./video-profile-editor";
-import { renderRippleEditor } from "./ripple-editor";
 
 import type {
   CustomEffectBrowserCategoryRequest,
@@ -20,9 +19,13 @@ import {
   advancedEditorContent,
   effectOriginDescription,
   isAdvancedEditableContent,
+  selectSizedPaletteVariant,
 } from "./effect-editor-model";
 import type { EditorActionDescriptor } from "./editor-state";
-import { customEffectCategories } from "./custom-effect-workflow";
+import { renderDualSections } from "./dual-section-editor";
+import { renderSpatial } from "./spatial-editor";
+import { renderProjection } from "./projection-editor";
+import { renderDrawing } from "./drawing-editor";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import type { GoveeMusicProfileEditor, MusicModeChange } from "./music-profile-editor";
 import { PanelController } from "./panel-controller";
@@ -46,15 +49,12 @@ import {
 } from "./studio-navigation";
 import type {
   AdvancedContent,
-  CustomEffectContent,
   HomeAssistant,
   LibraryItem,
   LibrarySummary,
   MusicProfileContent,
-  NativeEffectContent,
   OpaqueContent,
   PaintedContent,
-  PaletteDiyEffectContent,
   PanelConfig,
   RGB,
   VideoProfileContent,
@@ -69,16 +69,20 @@ import {
   scrollSelectedIntoView,
   showHomeAssistantHeader,
 } from "./ui-utils";
-import { MAX_EDITOR_DEVICES, MAX_IDENTIFIER_LENGTH } from "./validation-constants";
-import {
-  PAINTED_EFFECT_KIND,
-  customEffectEditorForKind,
-  isPaintedEffectContent,
-  isSingleEffectKind,
-  isSinglePaletteEffectContent,
-} from "./custom-effect-policies";
-
 const FEEDBACK_SESSION_STORAGE_KEY = "ha_govee_led_ble/effect_studio/hidden_feedback";
+const MAX_EDITOR_DEVICES = 100;
+const MAX_IDENTIFIER_LENGTH = 255;
+const PAINTED_EFFECT_KIND = "painted";
+const isPaintedEffectContent = (content: unknown): content is PaintedContent =>
+  typeof content === "object" && content !== null && "kind" in content && content.kind === "painted";
+const isSinglePaletteEffectContent = (content: unknown): content is import("./types").PaletteContent =>
+  typeof content === "object" && content !== null && "kind" in content && content.kind === "palette";
+const isSingleEffectKind = (kind: unknown): boolean => kind === "palette";
+function customEffectEditorForKind(kind: string): "painted" | "palette" | undefined {
+  if (kind === "painted" || kind === "static_rgb") return "painted";
+  if (kind === "palette" || kind === "palette_combined") return "palette";
+  return undefined;
+}
 
 export class GoveeLedEffectStudio extends LitElement {
   @property({ attribute: false })
@@ -93,12 +97,21 @@ export class GoveeLedEffectStudio extends LitElement {
   @state()
   private modelRevision = 0;
 
+  @state()
+  private turningOnLight = false;
+
+  private pendingPowerAction?: () => Promise<unknown>;
+  private readonly lightOnWaiters = new Map<string, Set<() => void>>();
+
   private readonly model = new PanelModel(() => {
     this.controller?.refreshContentCompatibility();
     this.syncUnloadProtection();
     this.modelRevision += 1;
   });
-  private readonly preview = new PanelPreviewController(this.model);
+  private readonly preview = new PanelPreviewController(
+    this.model,
+    () => !this.selectedLightOff,
+  );
   private readonly modal = new PanelModalController(this.model, {
     updateComplete: () => this.updateComplete,
     root: () => this.shadowRoot,
@@ -120,10 +133,6 @@ export class GoveeLedEffectStudio extends LitElement {
       {
         apiReady: () => this.controller?.api !== undefined,
         selectItem: (itemId) => void this.controller.selectItem(itemId),
-        editorTransitionStarted: () =>
-          this.controller?.cancelPendingAutoSave(),
-        contentCommitted: (interaction) =>
-          this.controller?.contentCommitted(interaction),
         selectCatalogueTemplate: (templateId, label, owner) =>
           void this.controller?.selectCatalogueTemplate(
             templateId,
@@ -160,13 +169,13 @@ export class GoveeLedEffectStudio extends LitElement {
   private get canControl() { return this.model.canControlSelectedDevice; }
   private get editorReadOnly() { return this.model.editorReadOnly; }
   private get editorDisabled() {
-    return this.editorReadOnly || (this.model.saving && !this.model.autoSaveInProgress);
+    return this.editorReadOnly || this.model.saving;
   }
   private get canMutate() {
     return this.isAdmin && !this.model.stateUpdatesUnavailable;
   }
 
-  public connectedCallback(): void {
+  public override connectedCallback(): void {
     super.connectedCallback();
     this.restoreFeedbackVisibility();
     this.addEventListener("keydown", this.keyDown);
@@ -178,7 +187,7 @@ export class GoveeLedEffectStudio extends LitElement {
     }
   }
 
-  public disconnectedCallback(): void {
+  public override disconnectedCallback(): void {
     this.removeEventListener("keydown", this.keyDown);
     window.removeEventListener("click", this.navigationClick, true);
     this.setUnloadListener(false);
@@ -189,7 +198,7 @@ export class GoveeLedEffectStudio extends LitElement {
     this.controller.disconnect();
   }
 
-  protected willUpdate(): void {
+  protected override willUpdate(): void {
     const deviceId = this.model.selectedDeviceId;
     if (
       !this.isConnected ||
@@ -211,7 +220,7 @@ export class GoveeLedEffectStudio extends LitElement {
     }
   }
 
-  protected shouldUpdate(changed: Map<PropertyKey, unknown>): boolean {
+  protected override shouldUpdate(changed: Map<PropertyKey, unknown>): boolean {
     if (changed.size !== 1 || !changed.has("hass")) {
       return true;
     }
@@ -222,9 +231,31 @@ export class GoveeLedEffectStudio extends LitElement {
     );
   }
 
-  protected updated(changed: Map<PropertyKey, unknown>): void {
+  protected override updated(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("hass")) {
       this.model.syncAdmin(this.hass);
+      for (const [entityId, waiters] of this.lightOnWaiters) {
+        if (classifyLightEntityState(this.hass?.states, entityId) === "on") {
+          for (const notify of [...waiters]) {
+            notify();
+          }
+        }
+      }
+      const device = this.model.selectedDevice;
+      const entityId = lightControlEntityId(device);
+      const previousHass = changed.get("hass") as HomeAssistant | undefined;
+      if (
+        device &&
+        entityId &&
+        this.model.liveApplyEnabled &&
+        classifyLightEntityState(previousHass?.states, entityId) === "off" &&
+        classifyLightEntityState(this.hass?.states, entityId) === "on"
+      ) {
+        this.preview.scheduleEdited(
+          "committed",
+          this.currentScenePreviewRequest(),
+        );
+      }
     }
     if (changed.has("hass") && this.hass && !this.controller.api) {
       void this.controller.load(this.hass, this.isAdmin);
@@ -236,7 +267,7 @@ export class GoveeLedEffectStudio extends LitElement {
     }
   }
 
-  protected render() {
+  protected override render() {
     if (this.model.loading) {
       return html`
         ${this.renderHomeAssistantHeader()}
@@ -287,6 +318,9 @@ export class GoveeLedEffectStudio extends LitElement {
             : this.renderNoEffectCategories()
           : this.renderMissingDevice()}
       </div>
+      ${this.model.modalState?.kind === "power-on"
+        ? this.renderPowerOnDialog()
+        : nothing}
       ${this.model.saveNameDialogOpen ? this.renderSaveNameDialog() : nothing}
       ${this.model.deleteCandidate ? this.renderDeleteConfirmation() : nothing}
       ${this.model.pendingTransitionDialog
@@ -341,20 +375,21 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderStudio() {
+    const showOffWorkspace =
+      this.selectedLightOff &&
+      this.canControl &&
+      this.model.liveApplyEnabled;
     return html`
+      ${showOffWorkspace ? this.renderOffWorkspace() : nothing}
       <main
         class="studio ${this.section}-mode"
+        ?hidden=${showOffWorkspace}
       >
         <nav class="primary-nav" aria-label="Create">
           ${studioNavigationItems(
             this.model.scenesAvailable,
             this.model.videoAvailable,
-            this.model.customEffectsAvailable
-              ? customEffectCategories(this.model.customEffectListContext).filter(
-                  ({ category }) =>
-                    this.model.customEffectCategoryAvailable(category),
-                )
-              : [],
+            this.model.availableCustomCategories,
           ).map((item) => this.navButton(item))}
         </nav>
 
@@ -369,14 +404,9 @@ export class GoveeLedEffectStudio extends LitElement {
                 .api=${this.controller.api}
                 .device=${this.model.selectedDevice}
                 .library=${this.model.library}
-                .previewStatus=${this.model.previewStatus}
-                .previewDefaultStatus=${this.model.previewDefaultStatus}
-                .previewSnapshotRevision=${this.model.previewSnapshotRevision}
                 .stateUpdatesAvailable=${!this.model.stateUpdatesUnavailable}
                 .isAdmin=${this.canMutate}
                 .canControl=${this.canControl}
-                .autoSaveEnabled=${this.model.autoSaveEnabled}
-                .autoSaveFailed=${this.model.autoSaveFailed}
                 .liveApplyEnabled=${this.model.liveApplyEnabled}
                 .savedSceneSelection=${this.model.savedSceneSelection}
                 .initialSelection=${this.model.sceneInitialSelection}
@@ -390,6 +420,10 @@ export class GoveeLedEffectStudio extends LitElement {
                     returnFocus,
                     save,
                   )}
+                .requestApply=${(
+                  action: () => Promise<unknown>,
+                  returnFocus: HTMLElement,
+                ) => this.runWithLightPower(action, returnFocus)}
                 @library-item-saved=${this.sceneLibraryItemSaved}
                 @library-item-delete-requested=${this.sceneLibraryItemDeleteRequested}
                 @scene-edit-selected=${this.sceneTemplateSelected}
@@ -428,6 +462,196 @@ export class GoveeLedEffectStudio extends LitElement {
         ${this.section === "video" ? this.renderVideo() : nothing}
         ${this.section === "custom" ? this.renderCustomEffects() : nothing}
       </main>
+    `;
+  }
+
+  private get selectedLightOff(): boolean {
+    const entityId = lightControlEntityId(this.model.selectedDevice);
+    return (
+      entityId !== undefined &&
+      classifyLightEntityState(this.hass?.states, entityId) === "off"
+    );
+  }
+
+  private waitForEntityOn(entityId: string, timeoutMs = 5000): Promise<boolean> {
+    if (classifyLightEntityState(this.hass?.states, entityId) === "on") {
+      return Promise.resolve(true);
+    }
+    return new Promise<boolean>((resolve) => {
+      const finish = (ok: boolean) => {
+        clearTimeout(timer);
+        const set = this.lightOnWaiters.get(entityId);
+        set?.delete(onReady);
+        if (set?.size === 0) {
+          this.lightOnWaiters.delete(entityId);
+        }
+        resolve(ok);
+      };
+      const onReady = () => finish(true);
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      const set = this.lightOnWaiters.get(entityId) ?? new Set<() => void>();
+      set.add(onReady);
+      this.lightOnWaiters.set(entityId, set);
+    });
+  }
+
+  private runWithLightPower(
+    action: () => Promise<unknown>,
+    returnFocus?: HTMLElement,
+  ): void {
+    const device = this.model.selectedDevice;
+    if (this.selectedLightOff && device) {
+      const targetEntryId = device.config_entry_id;
+      const epoch = this.model.editorTransitionEpoch;
+      if (this.modal.requestPowerOn(device.display_name, returnFocus)) {
+        this.pendingPowerAction = async () => {
+          if (
+            this.model.selectedDeviceId !== targetEntryId ||
+            this.model.editorTransitionEpoch !== epoch ||
+            this.selectedLightOff
+          ) {
+            return;
+          }
+          await action();
+        };
+      }
+      return;
+    }
+    void action();
+  }
+
+  private async turnOnSelectedLight(timeoutMs = 5000): Promise<boolean> {
+    const device = this.model.selectedDevice;
+    const entityId = lightControlEntityId(device);
+    if (!device || !entityId || !this.hass || this.turningOnLight) {
+      return false;
+    }
+    this.turningOnLight = true;
+    const waitOn = this.waitForEntityOn(entityId, timeoutMs);
+    try {
+      await this.hass.callService("light", "turn_on", { entity_id: entityId });
+      const reportedOn = await waitOn;
+      if (!reportedOn) {
+        this.modal.showError("The light did not report turning on.", {
+          title: "Could not turn light on",
+          resumeWorkflow: false,
+        });
+        return false;
+      }
+      return true;
+    } catch (error) {
+      void waitOn;
+      this.modal.showError(String(error), {
+        title: "Could not turn light on",
+        resumeWorkflow: false,
+      });
+      return false;
+    } finally {
+      this.turningOnLight = false;
+    }
+  }
+
+  private async confirmPowerPrompt(): Promise<void> {
+    const action = this.pendingPowerAction;
+    await this.modal.confirmPowerOn(
+      () => this.turnOnSelectedLight(),
+      async () => {
+        if (this.pendingPowerAction === action) {
+          this.pendingPowerAction = undefined;
+        }
+        await action?.();
+      },
+    );
+  }
+
+  private renderOffWorkspace() {
+    const device = this.model.selectedDevice;
+    if (!device) {
+      return nothing;
+    }
+    return html`
+      <section class="off-workspace" aria-label="Light is off">
+        <div class="off-workspace-card">
+          <div class="off-workspace-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path
+                fill-rule="evenodd"
+                d="M20 15.31 23.31 12 20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69ZM12 6a6 6 0 1 0 0 12 6 6 0 1 0 0-12Z"
+              ></path>
+            </svg>
+          </div>
+          <h2>${device.display_name} is off</h2>
+          <p>Live preview requires the light to be turned on.</p>
+          <div class="off-workspace-actions">
+            <button
+              class="primary"
+              type="button"
+              ?disabled=${this.turningOnLight}
+              @click=${() => void this.turnOnSelectedLight()}
+            >
+              ${this.turningOnLight ? "Turning on..." : "Turn on"}
+            </button>
+            <button
+              class="secondary"
+              type="button"
+              ?disabled=${this.turningOnLight}
+              @click=${() =>
+                void this.controller.toggleLive(
+                  this.currentScenePreviewRequest(),
+                )}
+            >
+              Disable Live
+            </button>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  private renderPowerOnDialog() {
+    const dialog = this.model.modalState;
+    if (dialog?.kind !== "power-on") {
+      return nothing;
+    }
+    return html`
+      <div
+        class="dialog-backdrop"
+        @click=${() => this.modal.cancelPowerOn()}
+      >
+        <section
+          class="dialog-card power-on-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="power-on-dialog-title"
+          tabindex="-1"
+          @click=${(event: Event) => event.stopPropagation()}
+          @keydown=${(event: KeyboardEvent) =>
+            this.modal.dialogKeyDown(event, () =>
+              this.modal.cancelPowerOn(),
+            )}
+        >
+          <h2 id="power-on-dialog-title">${dialog.deviceName} is off</h2>
+          <p>Turn the light on to apply this effect?</p>
+          <div class="dialog-actions">
+            <button
+              class="secondary"
+              type="button"
+              ?disabled=${dialog.busy}
+              @click=${() => this.modal.cancelPowerOn()}
+            >
+              Cancel
+            </button>
+            <button
+              class="primary"
+              type="button"
+              ?disabled=${dialog.busy}
+              @click=${() => void this.confirmPowerPrompt()}
+            >
+              ${dialog.busy ? "Turning on..." : "Turn on"}
+            </button>
+          </div>
+        </section>
+      </div>
     `;
   }
 
@@ -494,7 +718,6 @@ export class GoveeLedEffectStudio extends LitElement {
             ? html`<span class="toolbar-read-only" title="Your Home Assistant account can view but not control this light.">Read only</span>`
             : nothing}
           ${showControlControls ? this.renderLiveApplyControl() : nothing}
-          ${showAdminControls ? this.renderAutoSaveControl() : nothing}
           ${showLightControl && device && lightEntityId
             ? this.renderLightControl(device.display_name, lightEntityId)
             : nothing}
@@ -652,7 +875,7 @@ export class GoveeLedEffectStudio extends LitElement {
           type="button"
           aria-pressed=${this.model.liveApplyEnabled}
           ?disabled=${this.model.stateUpdatesUnavailable ||
-          (!this.model.liveApplyEnabled && missingDiyDestination)}
+          (!this.model.liveApplyEnabled && (missingDiyDestination || this.selectedLightOff))}
           title=${missingDiyDestination
             ? this.model.diyDestinationApprovalMessage
             : "Apply committed changes automatically"}
@@ -661,43 +884,21 @@ export class GoveeLedEffectStudio extends LitElement {
         >
           Live
         </button>
+        ${this.model.previewStatus?.can_cancel && !this.selectedLightOff
+          ? html`<button
+              class="toolbar-control"
+              type="button"
+              ?disabled=${this.model.applying || this.model.stateUpdatesUnavailable}
+              title="Restore the appearance before Live without discarding edits"
+              @click=${() => void this.preview.cancel()}
+            >Cancel</button>`
+          : nothing}
         ${status
           ? html`<span class="visually-hidden" role="status"
               >${status}</span
             >`
           : nothing}
       </div>
-    `;
-  }
-
-  private renderAutoSaveControl() {
-    return html`
-      <button
-        class="toolbar-control toolbar-mode-button ${this.model.autoSaveInProgress
-          ? "pending"
-          : ""}"
-        type="button"
-        aria-pressed=${this.model.autoSaveEnabled}
-        aria-busy=${this.model.autoSaveInProgress}
-        ?disabled=${this.model.stateUpdatesUnavailable}
-        aria-label="Auto Save"
-        title=${this.model.autoSaveInProgress
-          ? "Saving committed changes automatically"
-          : "Save committed changes automatically"}
-        @click=${() =>
-          this.controller.toggleAutoSave(this.currentScenePreviewRequest())}
-      >
-        <ha-icon
-          class="toolbar-mode-icon"
-          icon="mdi:content-save"
-          aria-hidden="true"
-        ></ha-icon>
-      </button>
-      ${this.model.autoSaveInProgress
-        ? html`<span class="visually-hidden" role="status"
-            >Saving changes automatically</span
-          >`
-        : nothing}
     `;
   }
 
@@ -775,23 +976,112 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderCurrentCustomEditor() {
-    if (this.content.kind === "native_effect") return this.renderNativeEditor();
+    if (this.content.kind === "drawing") {
+      const surface = this.model.modelCatalogue?.drawing;
+      if (!surface) return nothing;
+      const advanced = this.model.customEffectCategory !== "static" || this.content.layers.length > 1 || this.content.mode !== "overlay";
+      return html`${this.renderEditorHeading()}<section class="card">
+        ${renderDrawing(this.content, surface, this.editorDisabled, content => this.editor.customContentChanged(content), advanced)}
+      </section>`;
+    }
+    if (this.content.kind === "projection") {
+      return html`${this.renderEditorHeading()}<section class="card">
+        ${renderProjection(this.content, this.editorDisabled, content => this.editor.customContentChanged(content))}
+      </section>`;
+    }
+    if (this.content.kind === "spatial") {
+      return html`${this.renderEditorHeading()}<section class="card">
+        ${renderSpatial(this.content, this.model.modelCatalogue?.spatial ?? [], this.editorDisabled,
+          (content, interaction) => this.editor.customContentChanged(content, interaction),
+          this.model.modelCatalogue?.spatial_controls?.[this.content.motion])}
+      </section>`;
+    }
+    if (this.content.kind === "dual_section") {
+      return html`${this.renderEditorHeading()}<section class="card">
+        ${renderDualSections(this.content, this.model.modelCatalogue?.dual_sections ?? [], this.editorDisabled,
+          (content, interaction) => this.editor.customContentChanged(content, interaction))}
+      </section>`;
+    }
     const editor = customEffectEditorForKind(this.content.kind);
     if (editor === "painted") return this.renderPaintedEditor();
     if (editor === "palette") return this.renderPaletteEffectEditor();
-    if (this.content.kind === "music_profile") {
+    if (this.content.kind === "accumulation" || this.content.kind === "sized_palette" ||
+        this.content.kind === "source_fade" || this.content.kind === "section_fade") return this.renderNativePaletteEditor();
+    if (this.content.kind === "music") {
       return this.renderMusicProfileEditor();
     }
     if (isAdvancedEditableContent(this.content)) {
       return this.renderAdvancedEditor();
     }
-    if (this.content.kind === "workshop_rgb" || this.content.kind === "shared_scene_rgb") {
-      return html`${this.renderEditorHeading()}
-        <p class="read-only-copy">Original RGB parameters are preserved. This format has no editable layer controls.</p>`;
-    }
     return this.content.kind === "opaque"
       ? this.renderOpaqueEditor(this.content)
       : nothing;
+  }
+
+  private renderNativePaletteEditor() {
+    const content = this.content;
+    const fade = content.kind === "source_fade" || content.kind === "section_fade";
+    if (content.kind !== "accumulation" && content.kind !== "sized_palette" && !fade) return nothing;
+    const catalogue = this.model.modelCatalogue?.sized_palette;
+    const variants = catalogue?.variants ?? [];
+    const selected = variants.find(variant =>
+      content.kind === "sized_palette" && variant.family === content.family && variant.variant === content.variant);
+    if (content.kind === "sized_palette" && (!catalogue || !selected)) return nothing;
+    const directions = content.kind === "accumulation" ? [1, 2] : selected?.directions ?? [];
+    const sized = content.kind === "sized_palette";
+    return html`
+        ${this.renderEditorHeading()}
+        <section class="card">
+          <div class="parameter-stack">
+            ${fade ? html`<span class="parameter-label">Fade: ${content.target}</span>` : nothing}
+            ${content.kind === "sized_palette" && catalogue ? html`
+              <label class="field">
+                <span>Effect</span>
+                <select .value=${String(selected ? variants.indexOf(selected) : -1)} ?disabled=${this.editorDisabled}
+                  @change=${(event: Event) => {
+                    const option = variants[(event.target as HTMLSelectElement).selectedIndex];
+                    if (option) this.editor.customContentChanged(selectSizedPaletteVariant(content, option, catalogue.palette_max));
+                  }}>
+                  ${variants.map((variant, index) => html`<option value=${index}>${variant.label}</option>`)}
+                </select>
+              </label>
+            ` : nothing}
+            <div class="parameter-group">
+              <span class="parameter-label">Colours</span>
+              <govee-palette-editor
+                .palette=${content.palette}
+                .minColours=${fade ? 2 : selected?.palette_min ?? 1}
+                .maxColours=${sized ? catalogue?.palette_max : 8}
+                .disabled=${this.editorDisabled}
+                @palette-changed=${(event: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
+                  this.editor.customContentChanged({ ...content, palette: event.detail.palette }, event.detail.interaction)}
+              ></govee-palette-editor>
+            </div>
+            <govee-slider-control
+              label="Speed" .value=${content.speed} .minimum=${sized ? catalogue?.speed_min : 1} .maximum=${sized ? catalogue?.speed_max : 100}
+              .disabled=${this.editorDisabled}
+              @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
+                this.editor.customContentChanged({ ...content, speed: event.detail.value }, event.detail.interaction)}
+            ></govee-slider-control>
+            ${!fade && directions.length ? html`<label class="field">
+              <span>Direction</span>
+              <select .value=${String(content.direction)} ?disabled=${this.editorDisabled}
+                @change=${(event: Event) => {
+                  const index = (event.target as HTMLSelectElement).selectedIndex;
+                  if (content.kind === "accumulation") {
+                    this.editor.customContentChanged({ ...content, direction: Number(directions[index]) });
+                  } else {
+                    const direction = selected?.directions[index];
+                    if (direction) this.editor.customContentChanged({ ...content, direction });
+                  }
+                }}>
+                ${directions.map(direction => html`<option value=${direction}>${sized
+                  ? direction === "up" ? "Up" : "Down" : `Direction ${direction}`}</option>`)}
+              </select>
+            </label>` : nothing}
+          </div>
+        </section>
+    `;
   }
 
   private renderVideo() {
@@ -802,7 +1092,7 @@ export class GoveeLedEffectStudio extends LitElement {
     const saved = this.model.library.items
       .filter(
         (item) =>
-          item.kind === "video_profile" && this.libraryItemAvailable(item),
+          item.kind === "video" && this.libraryItemAvailable(item),
       )
       .sort((left, right) => compareLabels(left.name, right.name));
     return html`
@@ -830,7 +1120,7 @@ export class GoveeLedEffectStudio extends LitElement {
         )}
       </aside>
       ${this.model.editorOwnedByActiveView &&
-      this.content.kind === "video_profile"
+      this.content.kind === "video"
         ? html`
             <section class="editor-surface editor">
               ${this.renderVideoProfileEditor()}
@@ -885,16 +1175,14 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderVideoProfileEditor() {
-    if (this.content.kind !== "video_profile") {
+    if (this.content.kind !== "video") {
       return nothing;
     }
     return html`
       ${this.renderProfileHeading()}
       <govee-video-profile-editor
         .content=${this.content}
-        .settings=${this.model.modelCatalogue?.video_settings ?? []}
-        .controls=${this.model.modelCatalogue?.video_controls}
-        .applicability=${this.model.selectedDevice?.video_control_states}
+        .settings=${this.model.modelCatalogue?.video?.settings ?? []}
         .disabled=${this.editorDisabled}
         @content-changed=${(
           event: CustomEvent<{
@@ -912,7 +1200,7 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderMusicProfileEditor() {
-    if (this.content.kind !== "music_profile") {
+    if (this.content.kind !== "music") {
       return nothing;
     }
     return html`
@@ -930,8 +1218,13 @@ export class GoveeLedEffectStudio extends LitElement {
           if (!device || !this.controller.api || !this.canControl) return;
           try {
             this.model.patch({ applying: true });
-            device.retained_music_edit = await this.controller.api.editRetainedMusic(
-              device.config_entry_id, event.detail.edit, event.detail.parameters, event.detail.calm);
+            const entryId = device.config_entry_id;
+            const retained = await this.controller.api.editRetainedMusic(
+              entryId, event.detail.edit, event.detail.parameters, event.detail.calm);
+            this.model.patch({
+              devices: this.model.devices.map(item =>
+                item.config_entry_id === entryId ? { ...item, retained_music_edit: retained } : item),
+            });
             if (editor.configEntryId === device.config_entry_id &&
                 editor.retainedEdit?.mode === event.detail.edit.mode &&
                 editor.retainedEdit?.revision === event.detail.edit.revision) {
@@ -968,10 +1261,6 @@ export class GoveeLedEffectStudio extends LitElement {
 
   private libraryItemAvailable(item: LibrarySummary): boolean {
     return this.model.libraryItemAvailable(item);
-  }
-
-  private customEffectKindAvailable(kind: string): boolean {
-    return this.model.customEffectKindAvailable(kind);
   }
 
   private renderDeleteConfirmation() {
@@ -1149,7 +1438,7 @@ export class GoveeLedEffectStudio extends LitElement {
                   ?disabled=${dialog.busy}
                   @click=${() => void this.controller.savePendingTransition()}
                 >
-                  ${dialog.primaryLabel}
+                  Save
                 </button>`
               : nothing}
           </div>
@@ -1332,7 +1621,6 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderAdvancedEditor() {
-    if (this.content.kind === "native_effect") return this.renderNativeEditor();
     if (!isAdvancedEditableContent(this.content)) {
       return nothing;
     }
@@ -1342,7 +1630,7 @@ export class GoveeLedEffectStudio extends LitElement {
       <govee-advanced-effect-editor
         .content=${advancedEditorContent(this.content)}
         .disabled=${this.editorDisabled}
-        .physicalIcCount=${this.model.selectedDevice?.physical_ic_count}
+        .defaultLayer=${this.model.modelCatalogue?.layered?.default_layer}
         .segmentCount=${this.model.selectedDevice?.segment_count ?? 15}
         @content-changed=${(
           event: CustomEvent<{
@@ -1357,22 +1645,6 @@ export class GoveeLedEffectStudio extends LitElement {
           );
         }}
       ></govee-advanced-effect-editor>
-      ${this.content.kind === "scene_layered" && this.content.ripple_layers
-        ? renderRippleEditor(this.content.ripple_layers, this.editorDisabled, (layers, interaction) =>
-          this.editor.rippleContentChanged(layers, interaction, this.currentScenePreviewRequest()))
-        : nothing}
-    `;
-  }
-
-  private renderNativeEditor() {
-    if (this.content.kind !== "native_effect") return nothing;
-    return html`
-      ${this.renderEditorHeading()}
-      <govee-custom-effect-editor .nativeContent=${this.content} .catalogue=${this.model.editorCatalogue}
-        .disabled=${this.editorDisabled}
-        @native-content-changed=${(event: CustomEvent<{ content: NativeEffectContent; interaction?: LivePreviewInteraction }>) =>
-          this.editor.nativeContentChanged(event.detail.content, event.detail.interaction, this.currentScenePreviewRequest())}
-      ></govee-custom-effect-editor>
     `;
   }
 
@@ -1407,15 +1679,11 @@ export class GoveeLedEffectStudio extends LitElement {
     }
     const content = this.content;
     const isStatic = content.kind === "static_rgb";
-    const physical = isPaintedEffectContent(content) && content.addressing === "physical_ic";
+    const physical = isPaintedEffectContent(content) && content.addressing === "lights";
     return html`
       ${this.renderEditorHeading()}
 
       ${isStatic ? nothing : this.renderSingleEffectSelector()}
-
-      ${physical && !this.model.selectedDevice?.physical_ic_count ? html`
-        <p role="status">Graffiti requires the device's physical IC count. Refresh the device before painting or applying.</p>
-      ` : nothing}
 
       <govee-painted-segment-editor
         .segments=${this.content.segments}
@@ -1500,7 +1768,7 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderPaletteEffectEditor() {
-    if (customEffectEditorForKind(this.content.kind) !== "palette" || this.content.kind === "native_effect") {
+    if (customEffectEditorForKind(this.content.kind) !== "palette") {
       return nothing;
     }
     const content = this.content;
@@ -1516,8 +1784,8 @@ export class GoveeLedEffectStudio extends LitElement {
         @content-changed=${(
           event: CustomEvent<{
             content:
-              | CustomEffectContent
-              | PaletteDiyEffectContent;
+              | import("./types").PaletteContent
+              | import("./types").PaletteCombinedContent;
             interaction?: LivePreviewInteraction;
           }>,
         ) => {
@@ -1532,7 +1800,6 @@ export class GoveeLedEffectStudio extends LitElement {
 
   private renderSingleEffectSelector() {
     if (
-      !this.model.customCatalogue ||
       !this.model.showSingleEffectSelector ||
       (!isPaintedEffectContent(this.content) &&
         !isSinglePaletteEffectContent(this.content))
@@ -1543,7 +1810,7 @@ export class GoveeLedEffectStudio extends LitElement {
     const effectFamilies =
       isPaintedEffectContent(this.currentItem?.content)
         ? []
-        : this.model.editorCatalogue?.effects.filter(
+        : this.model.editorCatalogue?.palette?.effects.filter(
             (effect) => effect.category === "single_layer",
           ) ?? [];
     const familyAvailable = effectFamilies.some(
@@ -1556,7 +1823,7 @@ export class GoveeLedEffectStudio extends LitElement {
           ? family.id
           : `unknown:${this.content.family}`;
     const includePaint =
-      this.customEffectKindAvailable(PAINTED_EFFECT_KIND) &&
+      this.model.customEffectKindAvailable(PAINTED_EFFECT_KIND) &&
       !isSingleEffectKind(this.currentItem?.content.kind);
     return html`
       <section class="card single-effect-settings">
@@ -1611,8 +1878,8 @@ export class GoveeLedEffectStudio extends LitElement {
     const observed = this.model.observedDiyDestination;
     const destination = this.model.diyDestination;
     const approved = this.model.diyDestinationConsent !== undefined;
-    const minimum = this.model.modelCatalogue?.diy_destination_min ?? 0;
-    const maximum = this.model.modelCatalogue?.diy_destination_max ?? 0xffff;
+    const minimum = this.model.diyDestinationRange?.min ?? 0;
+    const maximum = this.model.diyDestinationRange?.max ?? 0xffff;
     return html`
       <section class="card diy-destination-consent" role="note">
         <h3 class="section-title">Choose a DIY destination</h3>
@@ -1679,11 +1946,11 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderPaintedVariationField() {
-    if (!this.model.customCatalogue || !isPaintedEffectContent(this.content)) {
+    if (!isPaintedEffectContent(this.content)) {
       return nothing;
     }
     const content = this.content;
-    const variations = this.model.editorCatalogue?.painted_effects ?? [];
+    const variations = this.model.editorCatalogue?.painted?.effects ?? [];
     const knownVariation = variations.some(
       (variation) => variation.id === content.effect,
     );
@@ -1763,11 +2030,9 @@ export class GoveeLedEffectStudio extends LitElement {
             .value=${this.model.name}
             ?disabled=${this.editorDisabled}
             @input=${(event: Event) =>
-              this.model.patch({
-                name: (event.target as HTMLInputElement).value,
-              })}
-            @change=${() =>
-              this.controller.contentCommitted("committed")}
+              this.editor.renameDraft((event.target as HTMLInputElement).value, "changing")}
+            @change=${(event: Event) =>
+              this.editor.renameDraft((event.target as HTMLInputElement).value, "committed")}
           />
           ${marker}
         </div>
@@ -1785,6 +2050,10 @@ export class GoveeLedEffectStudio extends LitElement {
           ${options.title ?? this.renderEffectName()}
         </div>
         <div class="actions">
+          ${this.model.content.kind !== "drawing"
+            ? html`<button class="secondary" type="button" ?disabled=${this.editorDisabled || !this.editor.canUndo}
+                @click=${() => this.editor.undo()}>Undo</button>`
+            : nothing}
           ${this.model.editorActions
             .filter(
               (action) =>
@@ -1804,10 +2073,14 @@ export class GoveeLedEffectStudio extends LitElement {
       case "apply":
         return html`
           <button
-            class="${this.editorActionClass(action)} apply-action"
+            class=${this.editorActionClass(action)}
             type="button"
             ?disabled=${!action.enabled}
-            @click=${() => void this.controller.applyCurrentDraft()}
+            @click=${(event: Event) =>
+              this.runWithLightPower(
+                () => this.controller.applyCurrentDraft(),
+                event.currentTarget as HTMLElement,
+              )}
           >
             ${this.model.applying ? "Applying..." : action.label}
           </button>
@@ -1913,7 +2186,6 @@ export class GoveeLedEffectStudio extends LitElement {
           return;
         }
         event.preventDefault();
-        this.controller.cancelPendingAutoSave();
         this.modal.requestSave(() => void this.controller.save());
         return;
       }
@@ -1932,7 +2204,6 @@ export class GoveeLedEffectStudio extends LitElement {
       return;
     }
     event.preventDefault();
-    this.controller.cancelPendingAutoSave();
     this.modal.requestSave(() => void this.controller.save());
   };
 
@@ -1976,8 +2247,8 @@ export class GoveeLedEffectStudio extends LitElement {
       <govee-slider-control
         .label=${label}
         .value=${value}
-        .minimum=${this.model.editorCatalogue?.limits[`${key}_min`] ?? 0}
-        .maximum=${this.model.editorCatalogue?.limits[`${key}_max`] ?? 100}
+        .minimum=${this.model.editorCatalogue?.painted?.[`${key}_min`] ?? 0}
+        .maximum=${this.model.editorCatalogue?.painted?.[`${key}_max`] ?? 100}
         .disabled=${this.editorDisabled}
         @value-changed=${(event: CustomEvent<SliderControlChange>) =>
           this.editor.updatePaintedContent(
@@ -2167,7 +2438,7 @@ export class GoveeLedEffectStudio extends LitElement {
       ?.currentPreviewRequest?.();
   }
 
-  static styles = effectStudioPanelStyles;
+  static override styles = effectStudioPanelStyles;
 }
 
 declare global {

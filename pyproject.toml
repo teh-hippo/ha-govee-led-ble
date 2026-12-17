@@ -12,8 +12,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "aiotools>=2.0",
-    "bleak-esphome==4.1.0",
+    "bleak==3.0.2",
     "mypy>=1.15",
     # Home Assistant pins Pillow below its security fixes. Do not override that pin: tests
     # must match what HA ships. Pillow is test-only here and never bundled with the integration.
@@ -22,23 +21,29 @@ dev = [
     "pytest-xdist>=3.8",
     "ruff>=0.9",
     "vulture>=2.16",
+    "pyyaml>=6.0",
 ]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "-p no:respx"
+addopts = "-p no:respx --continue-on-collection-errors"
 pythonpath = ["."]
 testpaths = ["tests"]
 
 [tool.coverage.run]
 branch = true
-omit = ["custom_components/ha_govee_led_ble/generated_protocol/*"]
+omit = ["custom_components/ha_govee_led_ble/protocol/generated/*"]
+
+[tool.vulture]
+exclude = ["*/protocol/generated/*"]
 
 [tool.mypy]
 python_version = "3.15"
 strict = true
 warn_unreachable = true
+disallow_any_unimported = true
+enable_error_code = ["ignore-without-code"]
 
 [[tool.mypy.overrides]]
 module = [
@@ -57,9 +62,14 @@ disable_error_code = ["attr-defined"]
 module = ["tests.*"]
 disallow_untyped_defs = false
 disallow_incomplete_defs = false
-check_untyped_defs = false
+check_untyped_defs = true
 warn_return_any = false
 disable_error_code = ["arg-type", "attr-defined", "no-untyped-call", "typeddict-item"]
+
+[[tool.mypy.overrides]]
+# The HA pytest helpers used by the fixture and fake client have no type metadata.
+module = ["tests.conftest", "tests.fake_lamp"]
+disallow_any_unimported = false
 
 [tool.uv]
 required-version = ">=0.13.4"

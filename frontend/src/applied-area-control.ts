@@ -46,13 +46,13 @@ export class GoveeAppliedAreaControl extends LitElement {
 
   private drag?: AppliedAreaDrag;
 
-  public disconnectedCallback(): void {
+  public override disconnectedCallback(): void {
     this.drag = undefined;
     this.activeControl = undefined;
     super.disconnectedCallback();
   }
 
-  protected render() {
+  protected override render() {
     const layer = this.layer;
     if (!layer) {
       return nothing;
@@ -381,7 +381,7 @@ export class GoveeAppliedAreaControl extends LitElement {
       : DEFAULT_SEGMENT_COUNT;
   }
 
-  static styles = [
+  static override styles = [
     studioBaseStyles,
     studioActionStyles,
     css`

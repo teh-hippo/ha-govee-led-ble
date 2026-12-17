@@ -38,7 +38,7 @@ export class GoveeSliderControl extends LitElement {
   @property({ type: Boolean })
   public hideValueText = false;
 
-  protected render() {
+  protected override render() {
     const value = clamp(this.value, this.minimum, this.maximum);
     return html`
       <label class="slider-field">
@@ -86,7 +86,7 @@ export class GoveeSliderControl extends LitElement {
     );
   }
 
-  static styles = [
+  static override styles = [
     studioBaseStyles,
     studioFormStyles,
     css`

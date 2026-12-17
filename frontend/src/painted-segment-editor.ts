@@ -37,18 +37,18 @@ export class GoveePaintedSegmentEditor extends LitElement {
     }
   };
 
-  public connectedCallback(): void {
+  public override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("resize", this.layoutChanged);
     void this.updateComplete.then(this.layoutChanged);
   }
 
-  public disconnectedCallback(): void {
+  public override disconnectedCallback(): void {
     window.removeEventListener("resize", this.layoutChanged);
     super.disconnectedCallback();
   }
 
-  protected render() {
+  protected override render() {
     return html`
       <section class="card" aria-labelledby="painted-segments-heading">
         <h3 class="section-title" id="painted-segments-heading">
@@ -176,7 +176,7 @@ export class GoveePaintedSegmentEditor extends LitElement {
     );
   }
 
-  static styles = [studioBaseStyles, studioCardStyles, css`
+  static override styles = [studioBaseStyles, studioCardStyles, css`
     :host {
       display: block;
     }

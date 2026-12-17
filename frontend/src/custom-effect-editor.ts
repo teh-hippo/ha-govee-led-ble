@@ -1,64 +1,13 @@
 import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
-import { paintNativeLayerPoint } from "./effect-editor-model";
-import { renderNativeEffectEditor } from "./native-effect-editors";
-import { renderNativeLayerControls } from "./native-layer-controls";
-
+import { blankCustomEffect, fitPalette, paletteBounds } from "./effect-editor-model";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import "./palette-editor";
-import "./painted-segment-editor";
-import "./single-colour-field";
 import type { SliderControlChange } from "./slider-control";
 import "./slider-control";
-import {
-  studioActionStyles,
-  studioBaseStyles,
-  studioCardStyles,
-  studioFormStyles,
-} from "./studio-styles";
-import type {
-  DiyEffectFamily,
-  EffectPair,
-  TypedMixedDiyContent,
-  TypedSingleDiyContent,
-  ModelEffectCatalogue,
-  MultiContent,
-  NativeEffectContent,
-  NativeDiyLayer,
-  NativePaintLayer,
-  PaletteDiyEffectContent,
-  RGB,
-  SingleContent,
-} from "./types";
+import { studioActionStyles, studioBaseStyles, studioCardStyles, studioFormStyles } from "./studio-styles";
+import type { DiyEffectFamily, EffectPair, ModelEffectCatalogue, PaletteCombinedContent, PaletteContent, RGB } from "./types";
 import { clonePalette } from "./ui-utils";
-import {
-  isMixedPaletteEffectContent,
-  isMultiEffectKind,
-  isSinglePaletteEffectContent,
-  isTypedMixedDiyContent,
-  type MixedPaletteEffectContent,
-} from "./custom-effect-policies";
-
-type PaletteContent =
-  | SingleContent
-  | MultiContent
-  | TypedSingleDiyContent
-  | TypedMixedDiyContent
-  | PaletteDiyEffectContent;
-function mixedPairs(content: MixedPaletteEffectContent): EffectPair[] {
-  return isTypedMixedDiyContent(content)
-    ? content.components
-    : content.effects;
-}
-
-function withMixedPairs(
-  content: MixedPaletteEffectContent,
-  pairs: EffectPair[],
-): MixedPaletteEffectContent {
-  return isTypedMixedDiyContent(content)
-    ? { ...content, components: pairs }
-    : { ...content, effects: pairs };
-}
 
 const sequenceCardStyles = css`
   .sequence {
@@ -94,31 +43,14 @@ const sequenceCardStyles = css`
   }
 `;
 
+const mixedPairs = (content: PaletteCombinedContent): EffectPair[] => content.effects;
+const withMixedPairs = (content: PaletteCombinedContent, effects: EffectPair[]): PaletteCombinedContent => ({ ...content, effects });
+
 export class GoveeCustomEffectEditor extends LitElement {
-  @property({ attribute: false })
-  public content?: PaletteContent;
-
-  @property({ attribute: false })
-  public nativeContent?: NativeEffectContent;
-
-  @property({ attribute: false })
-  public catalogue?: ModelEffectCatalogue;
-
-  @property({ type: Boolean })
-  public disabled = false;
-
-  @state()
-  private openRowMenuIndex?: number;
-
-  @state()
-  private nativeLayerIndex = 0;
-
-  @state()
-  private nativePaintColour: RGB = [255, 0, 0];
-
-  @state()
-  private nativeErase = false;
-
+  @property({ attribute: false }) public content?: PaletteContent | PaletteCombinedContent;
+  @property({ attribute: false }) public catalogue?: ModelEffectCatalogue;
+  @property({ type: Boolean }) public disabled = false;
+  @state() private openRowMenuIndex?: number;
   private draggedEffectIndex?: number;
   private pointerDragId?: number;
   private pointerDragIndex?: number;
@@ -132,248 +64,83 @@ export class GoveeCustomEffectEditor extends LitElement {
     if (this.openRowMenuIndex === undefined) {
       return;
     }
-    const menu = this.shadowRoot?.querySelector(
-      `details[data-row-menu-index="${this.openRowMenuIndex}"]`,
+    const menu = this.shadowRoot?.querySelector<HTMLDetailsElement>(
+      `[data-row-menu-index="${this.openRowMenuIndex}"]`,
     );
-    if (menu && !event.composedPath().includes(menu)) {
-      this.openRowMenuIndex = undefined;
+    if (!menu || event.composedPath().includes(menu)) {
+      return;
     }
+    this.openRowMenuIndex = undefined;
   };
 
-  public connectedCallback(): void {
+  public override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("pointerdown", this.windowPointerDown);
   }
 
-  public disconnectedCallback(): void {
+  public override disconnectedCallback(): void {
     window.removeEventListener("pointerdown", this.windowPointerDown);
     super.disconnectedCallback();
   }
 
-  protected willUpdate(changed: Map<PropertyKey, unknown>): void {
-    if (
-      changed.has("content") &&
-      this.openRowMenuIndex !== undefined &&
-      (!isMixedPaletteEffectContent(this.content) ||
-        this.openRowMenuIndex >= mixedPairs(this.content).length)
-    ) {
+  protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("content") && this.openRowMenuIndex !== undefined &&
+        (this.content?.kind !== "palette_combined" || this.openRowMenuIndex >= this.content.effects.length)) {
       this.openRowMenuIndex = undefined;
     }
   }
 
-  protected updated(): void {
-    if (this.nativeContent) {
-      const index = Math.min(this.nativeLayerIndex, this.nativeContent.layers.length - 1);
-      const layer = this.nativeContent.layers[index];
-      const selector = this.shadowRoot?.querySelector<HTMLSelectElement>("select[data-native-layer]");
-      const action = this.shadowRoot?.querySelector<HTMLSelectElement>("select[data-native-action]");
-      if (selector) selector.value = String(index);
-      if (action && layer.type === "paint") action.value = String(layer.action);
+  protected override updated(): void {
+    if (!this.content) return;
+    if (this.content.kind === "palette") {
+      const variation = this.shadowRoot?.querySelector<HTMLSelectElement>("select[data-single-variation]");
+      if (variation) variation.value = String(this.content.variant);
       return;
     }
-    if (!this.content) {
-      return;
-    }
-    if (isSinglePaletteEffectContent(this.content)) {
-      const variation = this.shadowRoot?.querySelector<HTMLSelectElement>(
-        "select[data-single-variation]",
-      );
-      if (variation) {
-        variation.value = String(this.content.variant);
-      }
-      return;
-    }
-    mixedPairs(this.content).forEach((pair, index) => {
+    this.content.effects.forEach((pair, index) => {
       const family = this.effectFamily(pair, true);
-      const effect = this.shadowRoot?.querySelector<HTMLSelectElement>(
-        `select[data-effect-index="${index}"]`,
-      );
-      const variation = this.shadowRoot?.querySelector<HTMLSelectElement>(
-        `select[data-variation-index="${index}"]`,
-      );
-      if (effect) {
-        effect.value = family?.id ?? `unknown:${pair.family}`;
-      }
-      if (variation) {
-        variation.value = String(pair.variant);
-      }
+      const effect = this.shadowRoot?.querySelector<HTMLSelectElement>(`select[data-effect-index="${index}"]`);
+      const variation = this.shadowRoot?.querySelector<HTMLSelectElement>(`select[data-variation-index="${index}"]`);
+      if (effect) effect.value = family?.id ?? `unknown:${pair.family}`;
+      if (variation) variation.value = String(pair.variant);
     });
   }
 
-  protected render() {
-    if (this.nativeContent && this.catalogue) {
-      const editor = renderNativeEffectEditor(
-        this.nativeContent,
-        this.catalogue,
-        this.disabled,
-        (content, interaction) => this.nativeChanged(content, interaction),
-        (index, update, family, kind, interaction) => {
-          const current = this.nativeContent;
-          const layer = current?.layers[index];
-          if (!current || current.family !== family || !layer || layer.type === "paint" || layer.kind !== kind) return;
-          const layers = structuredClone(current.layers);
-          layers[index] = (layer.type === "opaque" && update.type === "diy"
-            ? structuredClone(update) : { ...layers[index], ...update }) as NativeDiyLayer;
-          this.nativeChanged({ ...current, layers, speed_index: null }, interaction);
-        },
-      );
-      if (editor !== undefined) return editor;
-      return this.renderNative();
-    }
-    if (!this.content || !this.catalogue) {
-      return nothing;
-    }
-    return this.renderPaletteContent();
+  protected override render() {
+    return this.content && this.catalogue?.palette ? this.renderPaletteContent() : nothing;
   }
-
-  private nativeChanged(content: NativeEffectContent, interaction: LivePreviewInteraction = "committed"): void {
-      if (this.disabled) return;
-      this.dispatchEvent(new CustomEvent("native-content-changed", {
-        detail: { content, interaction }, bubbles: true, composed: true,
-      }));
-    }
-
-    private nativeLayerChanged(update: Partial<NativeEffectContent["layers"][number]>, interaction?: LivePreviewInteraction): void {
-      if (!this.nativeContent) return;
-      const layers = structuredClone(this.nativeContent.layers);
-      const index = Math.min(this.nativeLayerIndex, layers.length - 1);
-      layers[index] = { ...layers[index], ...update } as NativeEffectContent["layers"][number];
-      this.nativeChanged({ ...this.nativeContent, layers, speed_index: null }, interaction);
-    }
-
-    private nativeNumber(label: string, value: number, maximum: number, change: (value: number) => void) {
-      return html`<label>${label}<input type="number" min="0" max=${maximum} .value=${String(value)}
-        ?disabled=${this.disabled} @change=${(event: Event) => {
-          const input = event.target as HTMLInputElement;
-          if (input.validity.valid && Number.isInteger(input.valueAsNumber)) change(input.valueAsNumber);
-        }}></label>`;
-    }
-
-    private nativeSlider(label: string, value: number, change: (value: number, interaction: LivePreviewInteraction) => void) {
-      return html`<govee-slider-control .label=${label} .value=${value} .minimum=${0} .maximum=${Math.max(100, value)}
-        .disabled=${this.disabled}
-        @value-changed=${(event: CustomEvent<SliderControlChange>) => change(event.detail.value, event.detail.interaction)}
-      ></govee-slider-control>`;
-    }
-
-    private paintNativePoint(index: number, interaction: LivePreviewInteraction): void {
-      if (!this.nativeContent) return;
-      const layer = this.nativeContent.layers[Math.min(this.nativeLayerIndex, this.nativeContent.layers.length - 1)];
-      if (layer.type !== "paint" || index < 0 || index >= 133) return;
-      this.nativeLayerChanged(paintNativeLayerPoint(layer, index, this.nativeErase ? null : this.nativePaintColour), interaction);
-    }
-
-    private renderNativePaint(layer: NativePaintLayer) {
-      const segments: (RGB | null)[] = Array.from({ length: 133 }, () => null);
-      for (const group of layer.groups) for (const point of group.indices) segments[point] = group.colour;
-      const actions = this.catalogue?.native_actions ?? [];
-      return html`
-        <govee-painted-segment-editor .segments=${segments} .physical=${true}
-          .background=${this.nativeContent!.background} .disabled=${this.disabled}
-          @segment-selected=${(event: CustomEvent<{ index: number; interaction: LivePreviewInteraction }>) =>
-            this.paintNativePoint(event.detail.index, event.detail.interaction)}
-        ></govee-painted-segment-editor>
-        <govee-single-colour-field label="Paint colour" .colour=${this.nativePaintColour} .disabled=${this.disabled}
-          @colour-changed=${(event: CustomEvent<{ colour: RGB }>) => {
-            this.nativePaintColour = event.detail.colour; this.nativeErase = false;
-          }}
-        ></govee-single-colour-field>
-        <button type="button" ?disabled=${this.disabled} aria-pressed=${this.nativeErase}
-          @click=${() => { this.nativeErase = !this.nativeErase; }}>Background brush</button>
-        <label>Action<select data-native-action ?disabled=${this.disabled} @change=${(event: Event) =>
-          this.nativeLayerChanged({ action: Number((event.target as HTMLSelectElement).value) })}>
-          ${!actions.some(action => Number(action.id) === layer.action) ? html`
-            <option selected value=${layer.action}>Unknown action ${layer.action}</option>` : nothing}
-          ${actions.map(action => html`<option value=${action.id} ?selected=${Number(action.id) === layer.action}>${action.label}</option>`)}
-        </select></label>
-        ${this.nativeSlider("Layer brightness", layer.brightness, (brightness, interaction) => this.nativeLayerChanged({ brightness }, interaction))}
-        ${this.nativeNumber("Priority", layer.priority, 255, priority => this.nativeLayerChanged({ priority }))}
-        ${this.nativeNumber("Duration (wire units)", layer.duration, 65535, duration => this.nativeLayerChanged({ duration }))}
-      `;
-    }
-
-    private renderNative() {
-      const content = this.nativeContent!;
-      const index = Math.min(this.nativeLayerIndex, content.layers.length - 1);
-      const layer = content.layers[index];
-      return html`
-        <section class="card">
-          <label>Layer<select data-native-layer ?disabled=${this.disabled} @change=${(event: Event) => {
-            this.nativeLayerIndex = Number((event.target as HTMLSelectElement).value);
-          }}>
-            ${content.layers.map((item, layerIndex) => html`
-              <option value=${layerIndex} ?selected=${layerIndex === index}>Layer ${layerIndex + 1} (${item.type})</option>`)}
-          </select></label>
-          ${renderNativeLayerControls(content.layers, index, this.disabled, (layers, selected) => {
-            this.nativeLayerIndex = selected;
-            this.nativeChanged({ ...content, layers, speed_index: null });
-          })}
-          ${layer.type === "opaque" ? html`<p>Unknown layer ${layer.kind} is retained unchanged.</p>` : html`
-            ${this.nativeSlider("Speed", layer.speed, (speed, interaction) => this.nativeLayerChanged({ speed }, interaction))}
-            ${layer.type === "diy" ? html`
-              <govee-palette-editor .palette=${layer.palette} .minColours=${1} .maxColours=${Math.max(8, layer.palette.length)}
-                .disabled=${this.disabled} @palette-changed=${(event: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
-                  this.nativeLayerChanged({ palette: clonePalette(event.detail.palette) }, event.detail.interaction)}
-              ></govee-palette-editor>
-              ${layer.kind === 4 ? html`
-                ${this.nativeNumber("Direction (code)", layer.direction, 255, direction => this.nativeLayerChanged({ direction }))}
-                ${this.nativeNumber("Angle", layer.angle, 65535, angle => this.nativeLayerChanged({ angle }))}
-              ` : nothing}
-            ` : this.renderNativePaint(layer)}
-          `}
-        </section>
-        <section class="card">
-          ${content.family === 797 ? html`
-            <h3>Background palette</h3>
-            ${this.nativeNumber("Background flag (code)", content.background_flag, 255, background_flag =>
-              this.nativeChanged({ ...content, background_flag }))}
-            <govee-palette-editor .palette=${content.backgrounds} .minColours=${0} .maxColours=${Math.max(8, content.backgrounds.length)}
-              .disabled=${this.disabled} @palette-changed=${(event: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
-                this.nativeChanged({ ...content, backgrounds: clonePalette(event.detail.palette) }, event.detail.interaction)}
-            ></govee-palette-editor>
-          ` : html`
-            <govee-single-colour-field label="Background colour" .colour=${content.background} .disabled=${this.disabled}
-              @colour-changed=${(event: CustomEvent<{ colour: RGB }>) =>
-                this.nativeChanged({ ...content, background: event.detail.colour })}
-            ></govee-single-colour-field>
-            ${this.nativeSlider("Background brightness", content.background_brightness, (background_brightness, interaction) =>
-              this.nativeChanged({ ...content, background_brightness }, interaction))}
-            ${this.nativeNumber("Show type (code)", content.show_type, 255, show_type => this.nativeChanged({ ...content, show_type }))}
-          `}
-        </section>
-      `;
-    }
   private renderPaletteContent() {
     if (!this.content || !this.catalogue) return nothing;
+    if (this.content.kind === "palette_combined" && this.catalogue.palette?.section_effects) {
+      return this.renderSections(this.content, this.catalogue.palette.section_effects);
+    }
     const rateLabel =
-      isSinglePaletteEffectContent(this.content) &&
+      this.content?.kind === "palette" &&
       this.effectFamily(this.content)?.rate === "sensitivity"
         ? "Sensitivity"
         : "Speed";
-    const pairs = isMixedPaletteEffectContent(this.content)
+    const pairs = this.content?.kind === "palette_combined"
       ? mixedPairs(this.content)
-      : isSinglePaletteEffectContent(this.content)
+      : this.content?.kind === "palette"
         ? [this.content]
         : [];
     const minimum = Math.max(
-      isMultiEffectKind(this.content.kind) ? this.catalogue.limits.speed_min : 0,
-      ...pairs.map((pair) => isMultiEffectKind(this.content?.kind)
+      this.content.kind === "palette_combined" ? this.catalogue.palette!.speed_min : 0,
+      ...pairs.map((pair) => this.content?.kind === "palette_combined"
         ? this.effectFamily(pair)?.multi_rate_min ?? this.effectFamily(pair)?.rate_min ?? 0
         : this.effectFamily(pair)?.rate_min ?? 0),
     );
     const maximum = Math.min(
-      isMultiEffectKind(this.content.kind) ? this.catalogue.limits.speed_max : 100,
+      this.content.kind === "palette_combined" ? this.catalogue.palette!.speed_max : 100,
       ...pairs.map((pair) => this.effectFamily(pair)?.rate_max ?? 100),
     );
 
     return html`
-      ${isMixedPaletteEffectContent(this.content)
+      ${this.content?.kind === "palette_combined"
         ? html`
             <section class="card effect-card">
               <h3 class="section-title">
-                ${isTypedMixedDiyContent(this.content)
-                  ? "Effect Components"
-                  : "Effect Layers"}
+                Effect Layers
               </h3>
               ${this.renderSequence(this.content)}
             </section>
@@ -386,6 +153,7 @@ export class GoveeCustomEffectEditor extends LitElement {
           <div class="parameter-group">
             <span class="parameter-label">Colours</span>
             ${this.renderPalette()}
+            ${this.content.kind === "palette" ? this.renderSecondary(this.content) : nothing}
           </div>
           ${minimum === maximum ? nothing : html`<govee-slider-control
             .label=${rateLabel}
@@ -404,10 +172,55 @@ export class GoveeCustomEffectEditor extends LitElement {
     `;
   }
 
+  private renderSections(content: PaletteCombinedContent, effects: DiyEffectFamily[]) {
+    const catalogue = { ...this.catalogue!, palette: { ...this.catalogue!.palette!, effects } };
+    return content.effects.map((pair, index) => {
+      const label = index === 0 ? "Pole" : "Base";
+      const change = (next: EffectPair, interaction: LivePreviewInteraction = "committed") => {
+        const updated = content.effects.map((current, n) => n === index ? next : current);
+        this.emitContent({ ...content, effects: updated }, interaction);
+      };
+      const section: PaletteContent = {
+        kind: "palette", ...pair, speed: pair.speed ?? content.speed, palette: pair.palette ?? content.palette,
+      };
+      return html`
+        <section class="card effect-card">
+          <label class="field">
+            <span class="field-label">${label}</span>
+            <select aria-label=${`${label} effect`} ?disabled=${this.disabled} @change=${(event: Event) => {
+              const code = Number((event.target as HTMLSelectElement).value);
+              const selected = blankCustomEffect("palette", catalogue, code);
+              if (selected.kind === "palette") change(selected);
+            }}>
+              ${effects.map(effect => html`<option value=${effect.family} .selected=${effect.family === pair.family}>${effect.label}</option>`)}
+            </select>
+          </label>
+          <govee-custom-effect-editor .catalogue=${catalogue} .content=${section} .disabled=${this.disabled}
+            @content-changed=${(event: CustomEvent<{content: PaletteContent; interaction: LivePreviewInteraction}>) => {
+              event.stopPropagation();
+              change(event.detail.content, event.detail.interaction);
+            }}></govee-custom-effect-editor>
+        </section>
+      `;
+    });
+  }
+
+  private renderSecondary(content: PaletteContent) {
+    const bounds = this.effectFamily(content)?.secondary;
+    if (!bounds || !content.secondary) return nothing;
+    return html`
+      <span class="parameter-label">${bounds[1] === 1 ? "Background" : "Secondary colours"}</span>
+      <govee-palette-editor .palette=${content.secondary} .minColours=${bounds[0]} .maxColours=${bounds[1]}
+        .disabled=${this.disabled}
+        @palette-changed=${(event: CustomEvent<{palette: RGB[]; interaction: LivePreviewInteraction}>) =>
+          this.emitContent({ ...content, secondary: clonePalette(event.detail.palette) }, event.detail.interaction)}
+      ></govee-palette-editor>
+    `;
+  }
+
   private renderSingleVariation() {
     if (
-      !this.content ||
-      !isSinglePaletteEffectContent(this.content)
+      !this.content || this.content.kind !== "palette"
     ) {
       return nothing;
     }
@@ -458,9 +271,9 @@ export class GoveeCustomEffectEditor extends LitElement {
     `;
   }
 
-  private renderSequence(content: MixedPaletteEffectContent) {
+  private renderSequence(content: PaletteCombinedContent) {
     const atCapacity =
-      mixedPairs(content).length >= this.catalogue!.limits.multi_max;
+      mixedPairs(content).length >= this.catalogue!.palette!.multi_max;
     return html`
       <div class="sequence-table">
         <div class="sequence-header" aria-hidden="true">
@@ -550,7 +363,7 @@ export class GoveeCustomEffectEditor extends LitElement {
                     Unknown effect ${pair.family}
                   </option>
                 `}
-            ${this.multiFamilies.map(
+            ${this.compatibleFamilies(index).map(
               (effect) => html`
                 <option
                   value=${effect.id}
@@ -595,7 +408,7 @@ export class GoveeCustomEffectEditor extends LitElement {
             )}
           </select>
         </label>
-        ${isMixedPaletteEffectContent(this.content) &&
+        ${this.content?.kind === "palette_combined" &&
         mixedPairs(this.content).length > 1
           ? this.disabled
             ? html`
@@ -641,16 +454,25 @@ export class GoveeCustomEffectEditor extends LitElement {
   }
 
   private get multiFamilies(): DiyEffectFamily[] {
-    return this.catalogue?.effects.filter((effect) => effect.supports_multi) ?? [];
+    return this.catalogue?.palette?.effects.filter((effect) => effect.supports_multi) ?? [];
+  }
+
+  private compatibleFamilies(replacing?: number): DiyEffectFamily[] {
+    if (this.content?.kind !== "palette_combined") return [];
+    const others = this.content.effects.filter((_pair, index) => index !== replacing);
+    const bounds = paletteBounds(this.catalogue!.palette!, others);
+    return this.multiFamilies.filter(family =>
+      (family.palette_min ?? bounds.min) <= bounds.max && (family.palette_max ?? bounds.max) >= bounds.min);
   }
 
   private renderPalette() {
+    const content = this.content!;
+    const bounds = paletteBounds(this.catalogue!.palette!, content.kind === "palette" ? [content] : content.effects);
     return html`
       <govee-palette-editor
         .palette=${this.content!.palette}
-        .minColours=${this.catalogue!.limits.palette_min}
-        .maxColours=${isMultiEffectKind(this.content!.kind) ? this.catalogue!.limits.palette_max :
-          this.effectFamily(this.content! as EffectPair)?.palette_max ?? this.catalogue!.limits.palette_max}
+        .minColours=${bounds.min}
+        .maxColours=${bounds.max}
         .disabled=${this.disabled}
         @palette-changed=${(
           event: CustomEvent<{
@@ -680,7 +502,7 @@ export class GoveeCustomEffectEditor extends LitElement {
   }
 
   private effectVariationChanged(index: number, variant: number): void {
-    if (!isMixedPaletteEffectContent(this.content)) {
+    if (this.content?.kind !== "palette_combined") {
       return;
     }
     const current = mixedPairs(this.content)[index];
@@ -691,7 +513,7 @@ export class GoveeCustomEffectEditor extends LitElement {
   }
 
   private replaceEffect(index: number, pair: EffectPair): void {
-    if (!isMixedPaletteEffectContent(this.content)) {
+    if (this.content?.kind !== "palette_combined") {
       return;
     }
     const effects = mixedPairs(this.content).map((effect, effectIndex) =>
@@ -703,14 +525,13 @@ export class GoveeCustomEffectEditor extends LitElement {
   private addEffect(): void {
     if (
       this.disabled ||
-      !isMixedPaletteEffectContent(this.content) ||
-      mixedPairs(this.content).length >= this.catalogue!.limits.multi_max
+      this.content?.kind !== "palette_combined" ||
+      mixedPairs(this.content).length >= this.catalogue!.palette!.multi_max
     ) {
       return;
     }
-    const next =
-      this.multiFamilies[mixedPairs(this.content).length] ??
-      this.multiFamilies[0];
+    const compatible = this.compatibleFamilies();
+    const next = compatible[mixedPairs(this.content).length] ?? compatible[0];
     const variation = next?.variations[0];
     if (!next || !variation) {
       return;
@@ -723,7 +544,7 @@ export class GoveeCustomEffectEditor extends LitElement {
   }
 
   private removeEffect(index: number): void {
-    if (!isMixedPaletteEffectContent(this.content)) {
+    if (this.content?.kind !== "palette_combined") {
       return;
     }
     const effects = mixedPairs(this.content).filter(
@@ -745,7 +566,7 @@ export class GoveeCustomEffectEditor extends LitElement {
   private reorderEffect(from: number, to: number): void {
     if (
       this.disabled ||
-      !isMixedPaletteEffectContent(this.content) ||
+      this.content?.kind !== "palette_combined" ||
       from === to
     ) {
       return;
@@ -899,7 +720,7 @@ export class GoveeCustomEffectEditor extends LitElement {
     const target = index + (event.key === "ArrowUp" ? -1 : 1);
     if (
       !this.content ||
-      !isMixedPaletteEffectContent(this.content) ||
+      this.content?.kind !== "palette_combined" ||
       target < 0 ||
       target >= mixedPairs(this.content).length
     ) {
@@ -945,18 +766,24 @@ export class GoveeCustomEffectEditor extends LitElement {
     pair: EffectPair,
     multiOnly = false,
   ): DiyEffectFamily | undefined {
-    return (multiOnly ? this.multiFamilies : this.catalogue?.effects)?.find(
+    return (multiOnly ? this.multiFamilies : this.catalogue?.palette?.effects)?.find(
       (effect) => effect.family === pair.family,
     );
   }
 
   private emitContent(
-    content: PaletteContent,
+    content: PaletteContent | PaletteCombinedContent,
     interaction: LivePreviewInteraction = "committed",
   ): void {
+    const catalogue = this.catalogue!.palette!;
+    const bounds = content.kind === "palette_combined" && catalogue.section_effects
+      ? { min: catalogue.palette_min, max: catalogue.palette_max }
+      : paletteBounds(catalogue, content.kind === "palette" ? [content] : content.effects);
+    if (bounds.min > bounds.max) return;
+    content = { ...content, palette: fitPalette(content.palette, bounds, catalogue.default_palette) };
     this.dispatchEvent(
       new CustomEvent<{
-        content: PaletteContent;
+        content: PaletteContent | PaletteCombinedContent;
         interaction: LivePreviewInteraction;
       }>("content-changed", {
         detail: { content, interaction },
@@ -966,7 +793,8 @@ export class GoveeCustomEffectEditor extends LitElement {
     );
   }
 
-  static styles = [
+
+  static override styles = [
     studioBaseStyles,
     studioCardStyles,
     studioActionStyles,

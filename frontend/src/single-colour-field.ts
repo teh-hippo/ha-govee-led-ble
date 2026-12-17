@@ -24,7 +24,7 @@ export class GoveeSingleColourField extends LitElement {
   @property({ type: Boolean })
   public rememberOnCommit = true;
 
-  protected render() {
+  protected override render() {
     return html`
       <div class="parameter-group" role="group" aria-label=${this.label}>
         ${this.visibleLabel
@@ -40,7 +40,7 @@ export class GoveeSingleColourField extends LitElement {
     `;
   }
 
-  static styles = [
+  static override styles = [
     studioBaseStyles,
     studioFormStyles,
     css`

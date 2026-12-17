@@ -2,20 +2,16 @@ import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { parseAst } from "rolldown/parseAst";
 import { Visitor } from "rolldown/utils";
+import integrationManifest from "../../../custom_components/ha_govee_led_ble/manifest.json" with { type: "json" };
 import type { GoveeLedEffectStudio } from "../../src/panel";
 import type { HomeAssistant } from "../../src/types";
 import { expect, test } from "./test";
 
 const assets = resolve(import.meta.dirname, "../../../custom_components/ha_govee_led_ble/frontend");
-const manifest = JSON.parse(await readFile(resolve(assets, "manifest.json"), "utf8")) as {
-  bootstrap: string;
-  chunks: string[];
-  asset_version: number;
-};
+const bootstrap = "effect-studio-bootstrap.js";
 
 test("packaged bootstrap is a single Safari 15-compatible bundle", async () => {
-  expect(manifest.chunks).toEqual([]);
-  const source = await readFile(resolve(assets, manifest.bootstrap), "utf8");
+  const source = await readFile(resolve(assets, bootstrap), "utf8");
   const blocks: number[] = [];
   const imports: number[] = [];
   const moduleReferences: number[] = [];
@@ -28,9 +24,9 @@ test("packaged bootstrap is a single Safari 15-compatible bundle", async () => {
       if (node.source) moduleReferences.push(node.start);
     },
   }).visit(parseAst(source));
-  expect(blocks, manifest.bootstrap).toEqual([]);
-  expect(imports, manifest.bootstrap).toEqual([]);
-  expect(moduleReferences, manifest.bootstrap).toEqual([]);
+  expect(blocks, bootstrap).toEqual([]);
+  expect(imports, bootstrap).toEqual([]);
+  expect(moduleReferences, bootstrap).toEqual([]);
 });
 
 for (const legacyCss of [false, true]) {
@@ -71,11 +67,10 @@ for (const legacyCss of [false, true]) {
       });
     });
     await page.goto("/packaged-studio/index.html");
-    const contracts = JSON.parse(await readFile(resolve(import.meta.dirname, "../fixtures/backend-contracts.json"), "utf8"));
-    await page.evaluate(async ({ assetVersion, contracts }) => {
+    await page.evaluate(async (integrationVersion) => {
       localStorage.setItem("ha_govee_led_ble/effect_studio/live_apply", "false");
-      const modulePath = `/packaged-studio/editor-loader.js?asset_version=${assetVersion}`;
-      await import(modulePath);
+      const modulePath = "/packaged-studio/effect-studio-bootstrap.js";
+      await import(/* @vite-ignore */ modulePath);
       for (const name of [
         "govee-advanced-effect-editor",
         "govee-custom-effect-browser",
@@ -92,7 +87,33 @@ for (const legacyCss of [false, true]) {
           throw new Error(`Effect Studio control ${name} was not registered by the bootstrap`);
         }
       }
-      const firstDevice = contracts.responses.devices.find((item: { model: string }) => item.model === "H617A");
+      const catalogue = {
+        custom_kinds: ["static_rgb", "painted"], destinations: { painted: { min: 1, max: 240 } },
+        painted: {
+          count: 15, addressing: "segments", background: [0, 0, 0],
+          effects: [{ id: "cycle", label: "Cycle" }],
+          defaults: { effect: "cycle", speed: 50, brightness: 100 },
+          speed_min: 0, speed_max: 100, brightness_min: 0, brightness_max: 100,
+        },
+        palette: null, layered: null, music: null, video: null,
+      };
+      const saved = {
+        id: "saved-paint", name: "Red edge", kind: "painted", version: 1,
+        schema_version: 1, updated_at: "2026-08-18T00:00:00Z", origin: { kind: "authored" },
+        content_hash: "c92f932795f82a82e7b0f7045f5c153175dd5d37b8ad02d6e61d95ce1b852115",
+      };
+      const firstDevice = {
+        config_entry_id: "entry-a", display_name: "Test Strip", model: "TEST", segment_count: 15,
+        light_entity_id: "light.test_strip",
+        confirmation_issue: null, support_quality: "supported", effect_categories: ["scenes", "effects"],
+        show_experimental_feedback: false, hw_version: null, fw_version: null,
+        wifi_fw_version: null, wifi_hw_version: null, can_control: true,
+        live_restore: true, active_state: null,
+        retained_music_edit: null, effect_compatibilities: {
+          [saved.id]: { state: "compatible", version: 1, reasons: [] },
+        },
+        catalogue,
+      };
       const secondDevice = {
         ...firstDevice,
         config_entry_id: `${firstDevice.config_entry_id}-second`,
@@ -102,32 +123,47 @@ for (const legacyCss of [false, true]) {
       const devices = [firstDevice, secondDevice];
       const userState = {
         owner_id: "test-owner", recent_colours: [], selected_config_entry_id: firstDevice.config_entry_id,
-        navigation: { section: "custom", custom_category: "single-layer", auto_save: false },
+        navigation: { section: "custom", custom_category: "single-layer" },
       };
       const responses: Record<string, unknown> = {
-        info: contracts.responses.editor_info,
-        devices: { devices },
-        "library/list": { generation: 0, items: [] },
-        "custom/catalogue": { catalogue: contracts.responses.custom_catalogue },
+        devices: { integration_version: integrationVersion, devices },
+        "library/list": { generation: 1, items: [saved] },
+        "library/get": { item: { ...saved, content: {
+          kind: saved.kind, effect: "cycle", speed: 50, brightness: 100, segments: [[255, 0, 0], ...Array(14).fill(null)],
+        } } },
         "user_state/get": { user_state: userState },
-        "preview/cancel": { cancelled: true, devices: [] },
+        "preview/release": { released: true },
+        "preview/stop": { stopped: true },
       };
       const panel = document.createElement("ha-govee-led-ble-editor") as GoveeLedEffectStudio;
       const sceneRequests: string[] = [];
       panel.hass = {
         user: { is_admin: true },
+        states: { "light.test_strip": { state: "on", attributes: {} } },
         async callWS<T>(message: Record<string, unknown>): Promise<T> {
           const type = String(message.type).replace("ha_govee_led_ble/editor/", "");
+          if (type === "apply") {
+            panel.dataset.applied = JSON.stringify(message);
+            return { deployment: { phase: "confirmed" } } as T;
+          }
           if (type === "device") {
             const selected = devices.find(device => device.config_entry_id === message.config_entry_id);
             if (!selected) throw new Error(`Unknown test device ${String(message.config_entry_id)}`);
             return { device: selected } as T;
           }
+          if (type === "validate") {
+            return { compatibility: { state: "compatible", reasons: [], version: 1 } } as T;
+          }
           if (type === "scene/catalogue/list") {
             const configEntryId = String(message.config_entry_id);
             sceneRequests.push(configEntryId);
             panel.dataset.sceneRequests = JSON.stringify(sceneRequests);
-            return { catalogue: contracts.responses.scene_catalogues.H617A } as T;
+            return { catalogue: {
+              enabled: true, categories: [{ id: 1, name: "Test" }],
+              scenes: [{ scene_id: 1, effect_id: 2, category_id: 1, category: "Test",
+                display_name: "Sunrise",
+                selector_only: false, parameter_kind: "none", speed: null }],
+            } } as T;
           }
           if (type === "user_state/update") {
             return {
@@ -144,7 +180,7 @@ for (const legacyCss of [false, true]) {
         connection: { async subscribeMessage() { return () => undefined; } },
       } as HomeAssistant;
       document.body.append(panel);
-    }, { assetVersion: manifest.asset_version, contracts });
+    }, integrationManifest.version);
     const panel = page.locator("ha-govee-led-ble-editor");
     await expect(panel.getByRole("heading", { name: "Effect Studio", exact: true })).toBeAttached();
     expect(await panel.evaluate(element => {
@@ -153,6 +189,24 @@ for (const legacyCss of [false, true]) {
         .every(token => CSS.supports("color", style.getPropertyValue(token).trim()));
     })).toBe(true);
     await expect.poll(async () => panel.getAttribute("data-scene-requests")).toBeNull();
+    await panel.getByRole("button", { name: "Effects", exact: true }).tap();
+    await panel.getByRole("button", { name: /Red edge/ }).tap();
+    await expect(panel.locator("govee-painted-segment-editor button")).toHaveCount(15);
+    const destination = panel.getByRole("spinbutton", { name: "Destination" });
+    await destination.fill("37");
+    await destination.blur();
+    const apply = panel.getByRole("button", { name: "Apply", exact: true });
+    await expect(apply).toHaveCount(0);
+    expect(await panel.getAttribute("data-applied")).toBeNull();
+    await panel.getByRole("button", { name: "Approve overwrite of 37" }).tap();
+    await apply.tap();
+    await expect(panel).toHaveAttribute("data-applied", /saved-paint/);
+    const applied = JSON.parse((await panel.getAttribute("data-applied"))!);
+    expect(applied).toMatchObject({
+      item_id: "saved-paint", expected_version: 1, config_entry_id: "entry-a",
+      diy_destination_consent: { config_entry_id: "entry-a", destination: 37, minimum: 1, maximum: 240, overwrite_confirmed: true },
+    });
+    expect(applied).not.toHaveProperty("content");
     await panel.getByRole("button", { name: "Scenes", exact: true }).tap();
     await expect(panel.getByRole("button", { name: "Sunrise", exact: true })).toBeVisible();
     await expect.poll(async () =>
@@ -161,8 +215,7 @@ for (const legacyCss of [false, true]) {
     await panel.getByRole("button", { name: "Canvas", exact: true }).tap();
     const sceneRequests = JSON.parse((await panel.getAttribute("data-scene-requests")) ?? "[]") as string[];
     const secondDevice = await panel.getByRole("combobox", { name: "Light" })
-      .locator("option")
-      .nth(1)
+      .locator("option", { hasText: "Second test light" })
       .getAttribute("value");
     if (!secondDevice) throw new Error("Second packaged Studio device was not available");
     await panel.getByRole("combobox", { name: "Light" }).selectOption(secondDevice);
@@ -184,9 +237,202 @@ for (const legacyCss of [false, true]) {
     await expect(panel.getByRole("button", { name: /^Segment \d+, #000000$/ })).toHaveCount(15);
     await expect(panel.locator("govee-painted-segment-editor button").first()).toHaveCSS("border-top-style", "solid");
     expect(await panel.locator(".editor-surface").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    expect(scriptRequests.sort()).toEqual(
-      ["/packaged-studio/editor-loader.js", `/packaged-studio/${manifest.bootstrap}`].sort(),
-    );
+    expect(scriptRequests).toEqual(["/packaged-studio/effect-studio-bootstrap.js"]);
     expect(errors).toEqual([]);
   });
 }
+
+test("off light shows dark Live card, allows Disable Live, and confirms Apply", async ({ page }) => {
+  await page.route("**/packaged-studio/**", async route => {
+    const filename = basename(new URL(route.request().url()).pathname);
+    if (filename === "index.html") {
+      await route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+          <style>
+            body { margin: 0; --primary-text-color: #212121; --primary-background-color: #fff; }
+          </style>`,
+      });
+      return;
+    }
+    const body = await readFile(resolve(assets, filename), "utf8");
+    await route.fulfill({
+      contentType: filename.endsWith(".json") ? "application/json" : "text/javascript",
+      body,
+    });
+  });
+  await page.goto("/packaged-studio/index.html");
+  await page.evaluate(async (integrationVersion) => {
+    localStorage.setItem("ha_govee_led_ble/effect_studio/live_apply", "true");
+    const modulePath = "/packaged-studio/effect-studio-bootstrap.js";
+    await import(/* @vite-ignore */ modulePath);
+    const device = {
+      config_entry_id: "entry-off",
+      display_name: "Bedroom Strip",
+      model: "TEST",
+      segment_count: 15,
+      light_entity_id: "light.bedroom_strip",
+      confirmation_issue: null,
+      support_quality: "supported",
+      effect_categories: ["scenes", "effects"],
+      show_experimental_feedback: false,
+      hw_version: null,
+      fw_version: null,
+      wifi_fw_version: null,
+      wifi_hw_version: null,
+      can_control: true,
+      live_restore: true,
+      active_state: null,
+      retained_music_edit: null,
+      effect_compatibilities: {},
+      catalogue: {
+        custom_kinds: ["static_rgb", "painted"],
+        destinations: {},
+        painted: {
+          count: 15,
+          addressing: "segments",
+          background: [0, 0, 0],
+          effects: [{ id: "cycle", label: "Cycle" }],
+          defaults: { effect: "cycle", speed: 50, brightness: 100 },
+          speed_min: 0,
+          speed_max: 100,
+          brightness_min: 0,
+          brightness_max: 100,
+        },
+        palette: null,
+        layered: null,
+        music: null,
+        video: null,
+      },
+    };
+    const userState = {
+      owner_id: "test-owner",
+      recent_colours: [],
+      selected_config_entry_id: device.config_entry_id,
+      navigation: { section: "scenes" },
+    };
+    const calls: string[] = [];
+    const panel = document.createElement("ha-govee-led-ble-editor") as GoveeLedEffectStudio;
+    const states: HomeAssistant["states"] = {
+      "light.bedroom_strip": { state: "off" },
+    };
+    panel.hass = {
+      user: { is_admin: true },
+      states,
+      async callWS<T>(message: Record<string, unknown>): Promise<T> {
+        const type = String(message.type).replace("ha_govee_led_ble/editor/", "");
+        if (type === "devices") return { integration_version: integrationVersion, devices: [device] } as T;
+        if (type === "device") return { device } as T;
+        if (type === "library/list") return { generation: 0, items: [] } as T;
+        if (type === "user_state/get" || type === "user_state/update") return { user_state: userState } as T;
+        if (type === "preview/release") return { released: true } as T;
+        if (type === "preview/stop") return { stopped: true } as T;
+        if (type === "validate") return { compatibility: { state: "compatible", reasons: [], version: 1 } } as T;
+        if (type === "scene/catalogue/list") {
+          return {
+            catalogue: {
+              enabled: true,
+              categories: [{ id: 1, name: "Test" }],
+              scenes: [{
+                scene_id: 1,
+                effect_id: 2,
+                category_id: 1,
+                category: "Test",
+                display_name: "Sunrise",
+                selector_only: false,
+                parameter_kind: "none",
+                speed: null,
+              }],
+            },
+          } as T;
+        }
+        if (type === "scene/catalogue/get") {
+          return {
+            scene: {
+              scene_id: 1,
+              effect_id: 2,
+              category_id: 1,
+              category: "Test",
+              display_name: "Sunrise",
+              selector_only: false,
+              parameter_kind: "none",
+              speed: null,
+            },
+            content: { kind: "scene_builtin", template: { scene_id: 1, effect_id: 2 }, speed_index: null },
+            catalogue_content: { kind: "scene_builtin", template: { scene_id: 1, effect_id: 2 }, speed_index: null },
+            has_default: false,
+          } as T;
+        }
+        if (type === "apply") {
+          calls.push("apply");
+          panel.dataset.calls = JSON.stringify(calls);
+          return {
+            deployment: {
+              operation_id: "op-1",
+              config_entry_id: device.config_entry_id,
+              diy_code: null,
+              content_kind: "scene_builtin",
+              target_mode: "scene",
+              target_effect: null,
+              phase: "confirmed",
+              updated_at: "2026-12-10T00:00:00Z",
+              item_id: null,
+              item_version: null,
+              source_kind: "snapshot",
+              selector_label: null,
+              source_origin_kind: null,
+              source_origin_id: null,
+              source_content_hash: "abc",
+              error_code: null,
+              progress_current: 1,
+              progress_total: 1,
+              verification_confidence: "activation_match",
+              evidence_codes: [],
+            },
+          } as T;
+        }
+        throw new Error(`Unexpected WebSocket call: ${type}`);
+      },
+      async callService(domain: string, service: string) {
+        calls.push(`${domain}.${service}`);
+        panel.dataset.calls = JSON.stringify(calls);
+        panel.hass = {
+          ...panel.hass!,
+          states: { "light.bedroom_strip": { state: "on" } },
+        };
+      },
+      connection: { async subscribeMessage() { return () => undefined; } },
+    } as HomeAssistant;
+    document.body.append(panel);
+  }, integrationManifest.version);
+
+  const panel = page.locator("ha-govee-led-ble-editor");
+  const offCard = panel.locator(".off-workspace");
+  await expect(offCard.getByRole("heading", { name: "Bedroom Strip is off" })).toBeVisible();
+  await expect(offCard.getByText("Live preview requires the light to be turned on.")).toBeVisible();
+  expect(
+    await offCard.locator(".off-workspace-card").evaluate(el => getComputedStyle(el).backgroundColor),
+  ).not.toBe("rgba(0, 0, 0, 0)");
+
+  await offCard.getByRole("button", { name: "Disable Live", exact: true }).click();
+  await expect(offCard).toBeHidden();
+  await expect(panel.getByRole("button", { name: "Sunrise", exact: true })).toBeVisible();
+
+  await panel.getByRole("button", { name: "Sunrise", exact: true }).click();
+  await panel.getByRole("button", { name: "Apply", exact: true }).click();
+  const dialog = panel.locator(".power-on-dialog");
+  await expect(dialog.getByText("Turn the light on to apply this effect?")).toBeVisible();
+  await expect(panel.locator('[aria-modal="true"]')).toHaveCount(1);
+
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(await panel.getAttribute("data-calls")).toBeNull();
+
+  await panel.getByRole("button", { name: "Apply", exact: true }).click();
+  await dialog.getByRole("button", { name: "Turn on", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => JSON.parse((await panel.getAttribute("data-calls")) ?? "[]")).toEqual([
+    "light.turn_on",
+    "apply",
+  ]);
+});

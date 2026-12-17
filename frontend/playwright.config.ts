@@ -4,6 +4,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/browser",
+  fullyParallel: true,
+  workers: 4,
   outputDir: resolve(import.meta.dirname, "../.build/playwright"),
   reporter: "line",
   use: {

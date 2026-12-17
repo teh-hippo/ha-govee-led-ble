@@ -1,74 +1,75 @@
-"""Profile-qualified installation maintenance controls."""
+"""One-shot configuration actions."""
 
-from bleak.exc import BleakError
 from homeassistant.components.button import ButtonEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import GoveeBLEConfigEntry
-from .const import DOMAIN
-from .entity import GoveeBLEEntity
-from .projector_runtime import initialise
+from . import GoveeConfigEntry
+from .coordinator import GoveeCoordinator
+from .entity import GoveeEntity
+from .models.vocab import any_identity
+from .runtime.intents import CalibrateWhiteBalance, InitialiseProjector, RefreshInstallation
 
 PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: GoveeBLEConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    added = False
-    projector_added = False
-
-    def add_qualified() -> None:
-        nonlocal added, projector_added
-        if not projector_added and coordinator.profile.projector_grammar is not None:
-            projector_added = True
-            async_add_entities([GoveeBLEInitialiseProjectorButton(entry)])
-        if not added and coordinator.profile.supports_ic_refresh:
-            added = True
-            async_add_entities([GoveeBLERefreshInstallationButton(entry)])
-
-    add_qualified()
-    entry.async_on_unload(coordinator.async_add_listener(add_qualified))
+    model = any_identity(coordinator.model)
+    if model.calibrate_white_balance:
+        async_add_entities([GoveeWhiteBalanceCalibration(coordinator)])
+    if model.refresh_installation:
+        async_add_entities([GoveeRefreshInstallation(coordinator)])
+    if model.projector_split is not None:
+        async_add_entities([GoveeInitialiseProjector(coordinator)])
 
 
-class GoveeBLERefreshInstallationButton(GoveeBLEEntity, ButtonEntity):
+class GoveeInitialiseProjector(GoveeEntity, ButtonEntity):
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "initialise_projector"
+
+    def __init__(self, coordinator: GoveeCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{self.addr}_initialise_projector"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.resolved.projector_split is not None
+
+    async def async_press(self) -> None:
+        await self._submit(InitialiseProjector())
+
+
+class GoveeRefreshInstallation(GoveeEntity, ButtonEntity):
     _attr_entity_category = EntityCategory.CONFIG
     _attr_translation_key = "refresh_installation"
 
-    def __init__(self, entry: GoveeBLEConfigEntry) -> None:
-        super().__init__(entry.runtime_data)
-        self._attr_unique_id = f"{self.coordinator.address.replace(':', '').lower()}_refresh_installation"
-        self._attr_device_info = self.coordinator.device_info
+    def __init__(self, coordinator: GoveeCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{self.addr}_refresh_installation"
 
     @property
     def available(self) -> bool:
-        return self.coordinator.profile.supports_ic_refresh and super().available
+        return super().available and self.coordinator.resolved.refresh_installation
 
     async def async_press(self) -> None:
-        try:
-            await self._async_latest(self.coordinator.async_refresh_ic)
-        except (BleakError, ValueError, TimeoutError) as error:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="device_command_failed") from error
+        await self._submit(RefreshInstallation())
 
 
-class GoveeBLEInitialiseProjectorButton(GoveeBLEEntity, ButtonEntity):
-    _attr_translation_key = "initialise_projector"
+class GoveeWhiteBalanceCalibration(GoveeEntity, ButtonEntity):
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "calibrate_white_balance"
 
-    def __init__(self, entry: GoveeBLEConfigEntry) -> None:
-        super().__init__(entry.runtime_data)
-        self._attr_unique_id = f"{self.coordinator.address.replace(':', '').lower()}_initialise_projector"
+    def __init__(self, coordinator: GoveeCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{self.addr}_calibrate_white_balance"
 
     @property
     def available(self) -> bool:
-        return self.coordinator.profile.projector_grammar is not None and super().available
+        return super().available and self.coordinator.resolved.calibrate_white_balance
 
     async def async_press(self) -> None:
-        try:
-            await self._async_latest(lambda: initialise(self.coordinator))
-        except (BleakError, ValueError, TimeoutError) as error:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="device_command_failed") from error
+        await self._submit(CalibrateWhiteBalance())

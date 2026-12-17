@@ -1,0 +1,95 @@
+{
+  "kind": "layered",
+  "layers": [
+    {
+      "area": {
+        "start_tenths": 0,
+        "width_tenths": 2
+      },
+      "brightness_algorithm": 0,
+      "brightness_gradient": true,
+      "brightness_patterns": [
+        {
+          "brightest_retention": 0,
+          "change_speed": 0,
+          "darkest_retention": 0,
+          "order": 2,
+          "scope_high": 255,
+          "scope_low": 10
+        }
+      ],
+      "colour_retention": 0,
+      "colour_speed": 0,
+      "distribution": {
+        "backwards": false,
+        "method": 2,
+        "unknown_extensions": 0
+      },
+      "excess": "",
+      "overall_movement": {
+        "direction": 0,
+        "distance": 1,
+        "enabled": true,
+        "enter_exit": false,
+        "speed": 253,
+        "unknown_high": 0,
+        "unknown_middle": 0
+      },
+      "palette": [
+        [
+          255,
+          0,
+          0
+        ],
+        [
+          255,
+          127,
+          0
+        ],
+        [
+          255,
+          255,
+          0
+        ],
+        [
+          0,
+          255,
+          0
+        ],
+        [
+          0,
+          0,
+          255
+        ],
+        [
+          0,
+          255,
+          255
+        ],
+        [
+          139,
+          0,
+          255
+        ]
+      ],
+      "priority": 0,
+      "selected_movement": {
+        "direction": 0,
+        "distance": 0,
+        "enabled": false,
+        "enter_exit": false,
+        "speed": 250,
+        "unknown_high": 0,
+        "unknown_middle": 0
+      },
+      "selection": {
+        "param_1": 0,
+        "param_2": 10,
+        "type": 1
+      },
+      "unknown_type_high": 0,
+      "unknown_type_low": 0
+    }
+  ],
+  "preset_id": 23
+}

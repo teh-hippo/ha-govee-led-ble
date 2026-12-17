@@ -1,0 +1,679 @@
+"""Decode notifications with the model's own schema into normalised fields, and key replies to writes."""
+
+from collections.abc import Callable, Mapping
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+from kaitaistruct import KaitaiStructError
+
+from ..models.vocab import (
+    ACK,
+    HDR_POSITIONS,
+    INLINE_VIDEO_ZONES,
+    SINGLE_WHOLE_MUSIC,
+    WHOLE_MUSIC,
+    BlankScreenPolicy,
+    Geometry,
+    InlineVideoState,
+    Model,
+    MusicCode,
+    PartDialect,
+    PictureStyle,
+    Read,
+    Register,
+    SectionLayout,
+    Start,
+    VideoLayout,
+    VideoSettings,
+    VideoSubmode,
+    WhiteBalanceScale,
+    part_mask_bits,
+)
+from ..protocol.converters import PAIR_SIZE, PERCENT_MAX
+from ..protocol.frame import parse, schema_root
+from ..protocol.transport import (
+    BULK_PREFIX,
+    BYTE_INDEX_UPLOAD_PREFIX,
+    EARLY_UPLOAD_COMMAND,
+    EARLY_UPLOAD_PREFIX,
+    FRAME_SIZE,
+    QUERY_PREFIX,
+    REPORT_PREFIX,
+    WORD_INDEX_UPLOAD_PREFIX,
+    BulkAssembly,
+    early_uploads,
+    uploads,
+    word_indexed_uploads,
+    xor_checksum,
+)
+from ..protocol.writers import projector, whole_music
+from ..protocol.writers.standard_commands import CaptureRegion, Cmd
+from ..protocol.writers.standard_commands import music_selector as standard_music_selector
+
+# A named observation, optionally indexed by segment, part, zone or member.
+type FieldKey = str | tuple[str, int]
+type AckKey = tuple[str, int, int] | tuple[str, int, int, int]
+type ReplyKey = tuple[str, int | str] | AckKey
+WHITE_WITHOUT_TEMPERATURE = object()
+REPORT = "report"  # the first part of a ReplyKey for what the lamp sends unasked
+CALIBRATION_COMPLETE = (REPORT, "white_balance_complete")
+_VERSION_TRIM = "".join(map(chr, range(0x21)))
+_STYLED_WRITERS = {whole_music.WholeMusic.Selector.styled: WHOLE_MUSIC, Cmd.MultiSub.music: standard_music_selector}
+
+
+def needs_inline_music(model: Model, code: object) -> bool:
+    """Whole-light music whose observed settings, not a saved template, must seed Cancel."""
+    writer = model.commands.writers.music_selector
+    music = model.music
+    return writer is SINGLE_WHOLE_MUSIC or (
+        model.status.inline_music_snapshot
+        and writer in _STYLED_WRITERS.values()
+        and music is not None
+        and any(
+            mode.code == code
+            and mode.slug in {"dynamic", "soft", "bloom", "shiny"}
+            and music.format_for(mode.slug) == "standard"
+            for mode in music.modes
+        )
+    )
+
+
+@dataclass(frozen=True)
+class Ack:
+    key: AckKey
+    ok: bool
+    template_ok: bool | None = None
+
+
+@dataclass(frozen=True)
+class InlineMusicObservation:
+    sensitivity: int
+    colour: tuple[int, int, int] | None
+
+
+@dataclass(frozen=True)
+class Reply:
+    key: ReplyKey
+    fields: Mapping[FieldKey, object] = field(default_factory=dict)
+    identity: Mapping[str, str] = field(default_factory=dict)  # keyed by the identity read
+    inline_music: InlineMusicObservation | None = None  # snapshot detail, never a confirmation field
+
+
+def decode(
+    model: Model,
+    frame: bytes,
+    bulk: BulkAssembly | None = None,
+    *,
+    factory_geometry: Callable[[], Geometry] | None = None,
+) -> Ack | Reply | None:
+    """None for anything the model's notify type does not accept."""
+    if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1]:
+        if bulk is not None and frame and frame[0] == BULK_PREFIX:
+            bulk.reset()
+        return None
+    try:
+        notify = parse(schema_root(model.schema).Notify, frame, model.segments, model.status.segment_group_size)
+    except KaitaiStructError, EOFError, TypeError, UnicodeDecodeError, ValueError:
+        if bulk is not None and frame[0] == BULK_PREFIX:
+            bulk.reset()
+        return None
+    if notify.header == BULK_PREFIX:
+        return _decode_bulk(model, notify.body, bulk)
+    body = notify.body
+    if notify.header == REPORT_PREFIX:
+        key = (REPORT, int(body.report))
+        if getattr(body.report, "name", None) == "physical_ic_count":
+            if not model.status.reports_light_count:
+                return None
+            geometry = factory_geometry() if factory_geometry is not None else model.geometry
+            return _installed_lights(geometry, body.body.count, key)
+        if (
+            model.calibrate_white_balance
+            and getattr(body.report, "name", None) == "detail"
+            and getattr(body.body.kind, "name", None) == "white_balance_complete"
+        ):
+            return Reply(CALIBRATION_COMPLETE)
+        return Reply(key, _report(model, body))
+    if notify.header != QUERY_PREFIX:
+        return Ack(
+            _ack_key(model, notify.header, body.opcode, getattr(body, "module_setting", None)),
+            bool(body.is_success),
+            getattr(body, "template_success", None),
+        )
+    return _decode_query(model, body, factory_geometry)
+
+
+def _decode_bulk(model: Model, body: Any, bulk: BulkAssembly | None) -> Reply | None:
+    try:
+        first = body.body if body.index == 0 else None
+        data = (bulk if bulk is not None else BulkAssembly()).accept(
+            body.index,
+            first.payload if first is not None else body.body,
+            first.frame_count if first is not None else 0,
+            first.final_size if first is not None else 0,
+        )
+        if data is None:
+            return None
+        if Read.PROJECTOR_APPEARANCE in model.reads:
+            return Reply((Read.BULK_STATUS.value, 0), dict(projector.observed(data).items()))
+        if not (model.status.bulk or model.status.bulk_connect):
+            return None
+        return _bulk_reply(
+            model,
+            parse(schema_root(model.schema).BulkPayload, data, model.segments, model.status.segment_group_size),
+        )
+    except KaitaiStructError, EOFError, TypeError, UnicodeDecodeError, ValueError:
+        return None
+
+
+def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | None:
+    sections = geometry.sections
+    most = (
+        sections.max_lights or geometry.lights or sections.max_sections * sections.per_section
+        if isinstance(sections, SectionLayout)
+        else geometry.lights
+    )
+    if count < 1 or (most is not None and count > most):
+        return None
+    domain = Read.PHYSICAL_IC_COUNT.value
+    counts: dict[FieldKey, object] = {domain: count}
+    if (strings := geometry.configured_strings) is not None:
+        complete = count // strings.per_string
+        counts[Read.CONFIGURED_STRINGS.value] = complete if complete in strings.counts else None
+    return Reply(key, counts, identity={domain: str(count)})
+
+
+def _projector_status(model: Model, data: Any) -> dict[FieldKey, object]:
+    fields: dict[FieldKey, object] = {"power": bool(data.is_on), "bluetooth_speaker": data.bluetooth_speaker}
+    for register in model.registers:
+        if register is Register.LOCAL_SOUND:
+            fields[register.value] = data.track if data.track in model.register_values(register) else None
+        elif register is Register.LOCAL_VOLUME:
+            fields[register.value] = data.volume if data.volume in model.register_values(register) else None
+        else:
+            fields[register.value] = int(getattr(data, register.value))
+    return fields
+
+
+def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geometry] | None) -> Reply | None:
+    domain, data = body.domain.name, body.body
+    match domain:
+        case Read.POWER if isinstance(data, projector.Wire.Status):
+            return Reply((domain, 0), _projector_status(model, data))
+        case Read.POWER:
+            return Reply((domain, 0), {"power": bool(data.is_on)})
+        case Read.BRIGHTNESS:
+            return Reply((domain, 0), {"brightness": model.commands.brightness_reply(data.percent)})
+        case Read.COLOUR_MODE:
+            return _colour_mode_reply(model, data)
+        case Read.HARDWARE if model.status.part_dialect is PartDialect.DEVICE_INFO and hasattr(data, "status"):
+            return Reply((Read.PARTS.value, 0), _packed_switches(model, data.status))
+        case Read.HARDWARE if model.video and model.video.hdmi and hasattr(data, "box_light"):
+            box = data.box_light
+            box_value = (bool(box.enabled), box.brightness, not box.manual, box.selection)
+            return Reply((Read.HDMI_BOX_LIGHT.value, 0), {Read.HDMI_BOX_LIGHT.value: box_value})
+        case Read.FIRMWARE | Read.HARDWARE | Read.WIFI_FIRMWARE | Read.WIFI_HARDWARE:
+            if (payload := getattr(data, "version_bytes", None)) is not None:
+                text = payload.partition(b"\0")[0].decode("utf-8", errors="replace").strip(_VERSION_TRIM)
+                return Reply((domain, 0), identity={domain: text} if text else {})
+            if (text := getattr(data, "text", None)) is not None:
+                return Reply((domain, 0), identity={domain: text})
+            return Reply((domain, int(data.selector)))
+        case Read.PHYSICAL_IC_COUNT:
+            geometry = factory_geometry() if factory_geometry is not None else model.geometry
+            return _installed_lights(geometry, data.count, (domain, 0))
+        case Read.CONFIGURED_STRINGS if (layout := model.geometry.configured_strings) is not None:
+            if data.count not in layout.counts:
+                return None
+            return Reply((domain, 0), {domain: data.count}, identity={domain: str(data.count)})
+        case Read.SEGMENTS if Read.SEGMENTS in model.reads:
+            return Reply((domain, data.group), _segment_fields(model, data))
+        case Read.PARTS if model.commands.writers.part_mask is not None:
+            return _parts_reply(model, data.mask)
+        case "source_parts" if model.status.part_dialect is PartDialect.SOURCE:
+            return Reply((Read.PARTS.value, 0), _source_details(model, data))
+        case "indexed_parts" if model.status.part_dialect in {PartDialect.INDEXED, PartDialect.INDEXED_PALETTE}:
+            return Reply(
+                (Read.PARTS.value, 0),
+                {("part", part.enable): bool(data.parts[part.enable].enabled) for part in model.parts},
+            )
+        case "colour_segments" if Read.SEGMENTS in model.reads:
+            colours = enumerate(data.colours, _first(model, data.group))
+            return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
+        case Read.STRIP_DIRECTION | Read.CAMERA_POSITION | Read.GRADUAL if hasattr(
+            data, "value"
+        ):  # a camera lamp's register
+            return Reply((domain, 0), {domain: data.value})
+        case "gradual_early":
+            return Reply((domain, 0), {Read.GRADUAL.value: data.value})
+        case Read.CURRENT_LIMIT if Read.CURRENT_LIMIT in model.reads:
+            return Reply((domain, 0), {domain: int(data.value == 1)})
+        case Read.LOW_BLUE_LIGHT if Read.LOW_BLUE_LIGHT in model.reads:
+            return Reply((domain, 0), {"low_blue_light_enabled": data.enabled == 1, "low_blue_light_level": data.blue})
+        case Read.POWER_ON_BEHAVIOUR if Read.POWER_ON_BEHAVIOUR in model.reads:
+            value = int(data.enabled != 0) if model.commands.boolean_power_on else int(data.state)
+            return Reply((domain, 0), {domain: value})
+        case Read.CAMERA_STATUS:
+            return Reply((domain, 0), {domain: getattr(data.status, "name", CAMERA_UNKNOWN)})
+        case "display_setting":
+            return Reply((domain, int(data.setting)), _display_setting(model, data))
+        case "dreamview_module":
+            setting = _name(data.setting)
+            key = (domain, int(data.setting))
+            module = model.dreamview is not None and model.dreamview.module_addressed
+            if setting == "same_brightness" or module:
+                field = "dreamview" if setting == "switch" else f"dreamview_{setting}"
+                fields = _dreamview_fields(field, data.body, module=module)
+                if setting == "brightness" and model.dreamview is not None and model.dreamview.max_members is None:
+                    fields[field, 0] = data.body.level[0]
+                return Reply(key, fields)
+            return Reply(key)
+        case _ if domain.startswith(Read.DREAMVIEW):
+            return Reply((domain, 0), _dreamview_fields(domain, data))
+        case Read.RELATIVE_BRIGHTNESS if model.video is not None:
+            edge_fields: dict[FieldKey, object] = {domain: tuple(data.edges[: len(model.video.brightness_zones)])}
+            if model.video.preserve_edge_pair:
+                edge_fields["retained_edge_pair"] = data.retained_edge_pair
+            return Reply((domain, 0), edge_fields)
+    return Reply((domain, 0))
+
+
+def _segment_fields(model: Model, data: Any) -> dict[FieldKey, object]:
+    fields: dict[FieldKey, object] = {}
+    for n, record in enumerate(data.segments, _first(model, data.group)):
+        fields["level", n], fields["colour", n] = record.brightness, _rgb(record.colour)
+    return fields
+
+
+def _parts_reply(model: Model, mask: int) -> Reply:
+    try:
+        allowed = part_mask_bits(model.parts)
+    except ValueError:
+        return Reply(("parts", 0))
+    fields: dict[FieldKey, object] = (
+        {("part", part.enable): bool(mask & (1 << part.enable)) for part in model.parts} if not mask & ~allowed else {}
+    )
+    return Reply(("parts", 0), fields)
+
+
+def _packed_switches(model: Model, status: Any) -> dict[FieldKey, object]:
+    return {
+        "power": bool(status.is_on),
+        **{("part", part.enable): bool(getattr(status, f"part_{part.enable}")) for part in model.parts},
+    }
+
+
+def _source_details(model: Model, data: Any) -> dict[FieldKey, object]:
+    bounds = model.commands.kelvin
+    return {
+        **_packed_switches(model, data.switches),
+        ("ripple_speed", 1): data.ripple_speed if data.ripple_speed <= PERCENT_MAX else None,
+        ("white_kelvin", 3): data.bottom_kelvin if bounds.low <= data.bottom_kelvin <= bounds.high else None,
+        ("white_level", 3): data.bottom_level if 1 <= data.bottom_level <= PERCENT_MAX else None,
+    }
+
+
+def _report(model: Model, body: Any) -> dict[FieldKey, object]:
+    report = getattr(body.report, "name", None)
+    if report == "detail" and hasattr(body.body, "projection_on"):
+        return {"power": bool(body.body.projection_on)}
+    if report == "detail" and model.status.part_dialect is PartDialect.SOURCE:
+        return _packed_switches(model, body.body.switches)
+    if report == "detail" and model.status.part_dialect is not None:
+        return _packed_switches(model, body.body)
+    if report == Read.BRIGHTNESS:
+        return {"brightness": model.commands.brightness_reply(body.body.value)}
+    if report == "detail" and getattr(body.body.kind, "name", None) == "light_status":
+        status = body.body.body
+        reported = len(status.parts)
+        fields: dict[FieldKey, object] = {"power": bool(status.is_on)}
+        fields.update(
+            (("part", p.enable), bool(status.parts[p.enable].enabled)) for p in model.parts if p.enable < reported
+        )
+        return fields
+    if report == "members" and model.dreamview is not None and model.dreamview.enabled:
+        return {"dreamview_members": tuple(body.body.connected)}
+    if (
+        report == Read.DREAMVIEW
+        and model.dreamview is not None
+        and model.dreamview.enabled
+        and getattr(body.body.kind, "name", None) == "switch"
+    ):
+        return {"dreamview": body.body.is_on == 1 if model.dreamview.module_addressed else bool(body.body.is_on)}
+    return {}
+
+
+def _dreamview_fields(domain: str, data: Any, *, module: bool = False) -> dict[FieldKey, object]:
+    """Map direct queries and module settings to the same DreamView reads."""
+    match domain:
+        case Read.DREAMVIEW | Read.DREAMVIEW_SAME_BRIGHTNESS:
+            return {domain: data.value == 1 if module else bool(data.value)}
+        case Read.DREAMVIEW_SATURATION:
+            return {domain: data.value}
+        case Read.DREAMVIEW_SAMPLE:
+            return {domain: (_name(data.area), _name(data.content))}
+        case Read.DREAMVIEW_SOUND:
+            return {domain: (data.is_on == 1 if module else bool(data.is_on), data.softness)}
+        case Read.DREAMVIEW_MEMBERS:
+            return {domain: tuple(data.connected)}
+        case Read.DREAMVIEW_BRIGHTNESS:
+            return {domain: tuple(data.level)}
+    return {}
+
+
+def _name(value: Any) -> object:
+    """An enum member's name; a value the schema does not name stays a number."""
+    return getattr(value, "name", int(value))
+
+
+def _first(model: Model, group: int) -> int:
+    """The 1-based segment a page starts with."""
+    return (group - 1) * model.status.page_size + 1
+
+
+CAMERA_UNKNOWN = "unknown"
+_HDMI_WHOLE_SCREEN = 9
+_MODE_NAMES = {"early_static": "static", "whole_static": "static", "early_music": "music", "rhythm_flag_music": "music"}
+
+
+def _rgb(colour: Any) -> tuple[int, int, int]:
+    return colour.red, colour.green, colour.blue
+
+
+def _mode(model: Model, mode: Any, body: Any) -> tuple[str, int | None]:
+    name = getattr(mode, "name", str(mode))
+    fields = {
+        "static": "kelvin",
+        Start.SCENE: "legacy_scene_id" if model.status.legacy_scene_id else "scene_id",
+        Start.DIY: "code",
+        "music": "mode_id",
+        "video": "source",
+    }
+    # Early static replies identify the mode but carry no colour temperature.
+    normalised = _MODE_NAMES.get(name, name)
+    value = None if name == "early_static" else fields.get(normalised)
+    raw = getattr(body, value, None) if value else None  # a record may stop before it
+    return normalised, None if raw is None else int(getattr(raw, "value", raw))
+
+
+def _colour_mode_reply(model: Model, data: Any) -> Reply | None:
+    mode, body = data.mode, data.mode_body
+    if (layout := model.status.mode_colour_layout) is not None and getattr(mode, "name", None) == "whole_static":
+        try:
+            body = getattr(body, layout.value)
+        except KaitaiStructError, EOFError:
+            return None
+    fields: dict[FieldKey, object] = {"mode": _mode(model, mode, body), **_video_settings(model, data)}
+    if hasattr(body, "unknown_retained"):
+        fields["music_retained"] = body.unknown_retained
+        if getattr(body, "rgb", None) is not None:
+            fields["music_colour"] = _rgb(body.rgb)
+    if model.status.mode_colour:
+        fields.update(_whole_colour(model, mode, body))
+    if model.status.mode_pair_colour:
+        fields.update(_pair_colour(model, data))
+    if model.status.kelvin_bars:
+        fields.update(_bar_kelvin(model, data))
+    if (
+        model.commands.writers.music_selector is SINGLE_WHOLE_MUSIC
+        and getattr(data, "selector", None) == whole_music.WholeMusic.Selector.single
+    ):
+        detail = InlineMusicObservation(body.sensitivity, _rgb(body.rgb) if body.colour_flag else None)
+        return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
+    if (
+        isinstance(selector := getattr(data, "selector", None), int)
+        and _STYLED_WRITERS.get(selector) is model.commands.writers.music_selector
+        and fields["mode"] in (("music", MusicCode.dynamic), ("music", MusicCode.soft))
+        and needs_inline_music(model, body.mode_id)
+        and getattr(body, "has_fixed_colour", None) is not None
+        and not getattr(body, "style", 0)
+        and model.music is not None
+        and body.sensitivity <= model.music.sensitivity_max
+    ):
+        detail = InlineMusicObservation(body.sensitivity, _rgb(body.rgb) if body.has_fixed_colour else None)
+        return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
+    return Reply((Read.COLOUR_MODE.value, 0), fields)
+
+
+def _whole_colour(model: Model, mode: Any, body: Any) -> dict[FieldKey, object]:
+    """A one-segment lamp's static colour from its mode reply: Kelvin as its number, or as the companion colour a
+    Kelvin flag marks; a companion off the model's table is no colour."""
+    if getattr(mode, "name", None) != "whole_static" or model.segments != 1:
+        return {}
+    if kelvin := getattr(body, "kelvin", 0):
+        return {("colour", 1): int(kelvin)}
+    if getattr(body, "white_without_temperature", False):
+        return {("colour", 1): WHITE_WITHOUT_TEMPERATURE}
+    if getattr(body, "is_kelvin", 0):
+        found = model.commands.kelvin.kelvin_of(_rgb(body.companion))
+        return {} if found is None else {("colour", 1): found}
+    return {} if (rgb := getattr(body, "rgb", None)) is None else {("colour", 1): _rgb(rgb)}
+
+
+def _pair_colour(model: Model, data: Any) -> dict[FieldKey, object]:
+    if getattr(data.mode, "name", None) != "whole_static" or model.segments != PAIR_SIZE:
+        return {}
+    sources = data.mode_body.legacy.sources
+    return {
+        ("colour", n): int(source.kelvin) if source.kelvin else _rgb(source.rgb)
+        for n, source in enumerate(sources, 1)
+        if source.kelvin >= 0
+    }
+
+
+def _bar_kelvin(model: Model, data: Any) -> dict[FieldKey, object]:
+    mode = getattr(data.mode, "name", None)
+    if mode not in ("static", "whole_static"):
+        return {}
+    body = data.mode_body.modern if mode == "whole_static" else data.mode_body
+    values = (body.left_kelvin, body.right_kelvin)
+    fields: dict[FieldKey, object] = {("bar_kelvin", n): value for n, value in enumerate(values, 1)}
+    for segments, value in zip(model.status.kelvin_bars, values, strict=True):
+        if value > 0:
+            fields.update((("colour", segment), value) for segment in segments)
+    return fields
+
+
+def _video_settings(model: Model, data: Any) -> dict[FieldKey, object]:
+    if getattr(data.mode, "name", None) != "video":
+        return {}
+    body = data.mode_body
+    if model.video is not None and model.video.hdmi:
+        hdmi: dict[FieldKey, object] = {
+            "video_whole_screen": body.effect == _HDMI_WHOLE_SCREEN,
+            "video_sound_effects": body.sound_effects == 1,
+            "video_softness": body.softness,
+        }
+        if not model.video.hdmi_hdr:
+            hdmi["video_saturation"] = body.saturation
+        return hdmi
+    if model.video is not None and model.video.layout is not VideoLayout.STANDARD:
+        normalised = model.video.layout is VideoLayout.PICTURE_CAPTURE_NORMALISED
+        fields: dict[FieldKey, object] = {
+            "video_saturation": min(PERCENT_MAX, max(1, int(body.saturation))),
+            "video_sound_effects": body.sound_effects == 1,
+            "video_softness": int(body.softness),
+        }
+        if model.video.layout is VideoLayout.FOUR_STYLE:
+            fields["video_picture_style"] = PictureStyle(body.picture_style)
+            fields["video_capture_raw"] = int(body.raw_picture_style)
+            return fields
+        raw = int(body.capture_region)
+        fields["video_capture_raw"] = raw
+        if normalised or raw in (CaptureRegion.part, CaptureRegion.all):
+            fields["video_whole_screen"] = raw == CaptureRegion.all
+        return fields
+    if model.video is not None and model.video.inline_zones:
+        if not hasattr(body, "zones"):
+            return {}
+        zones = tuple(body.zones)
+        if len(zones) != len(INLINE_VIDEO_ZONES):
+            return {}
+        return {
+            "video_inline": InlineVideoState(
+                VideoSubmode(body.submode),
+                int(body.source),
+                body.saturation,
+                bool(body.sound_effects),
+                body.softness,
+                (zones[0], zones[1], zones[2], zones[3]),
+            )
+        }
+    return {f"video_{name}": type(default)(getattr(body, name)) for name, default in asdict(VideoSettings()).items()}
+
+
+def _display_setting(model: Model, data: Any) -> dict[FieldKey, object]:
+    payload, name = data.payload, getattr(data.setting, "name", None)
+    scale = model.video.white_balance if model.video is not None else ()
+    if model.video and model.video.hdmi:
+        if name == "hdmi_blank_screen":
+            return {Read.BLANK_SCREEN.value: (bool(payload.is_on), BlankScreenPolicy(1, payload.seconds, 0))}
+        if name == Read.HDMI_INPUT:
+            return {name: payload.port, "hdmi_connected": payload.connected}
+        if name == Read.COLOUR_CALIBRATION:
+            count = 4 if model.video.hdmi_hdr else 3
+            return {name: tuple(payload.levels[:count])} if len(payload.levels) in {count, 4} else {}
+    if name in model.reads:
+        match name:
+            case Read.WHITE_BALANCE_CALIBRATED:
+                return {name: bool(payload.calibrated)}
+            case Read.HDR_CONTRAST:
+                return {name: payload.position if payload.enabled and payload.position in HDR_POSITIONS else None}
+            case Read.BLACK_BORDER:
+                return {name: bool(payload.is_on)}
+            case Read.WHOLE_RELATIVE_BRIGHTNESS:
+                return {name: payload.level} if data.len == 1 else {}
+            case Read.VIDEO_SENSITIVITY | Read.VIDEO_SATURATION if model.video and model.video.hdmi:
+                return {name: payload.level} if data.len == 1 else {}
+    if (
+        name == "white_balance_position"
+        and scale is WhiteBalanceScale.DIRECT_POSITION
+        and Read.WHITE_BALANCE in model.reads
+    ):
+        assert model.video is not None
+        return {
+            Read.WHITE_BALANCE.value: payload.position
+            if payload.position in model.video.white_balance_positions
+            else None
+        }
+    if name == Read.BLANK_SCREEN:
+        policy = BlankScreenPolicy(int(payload.detection), payload.low_brightness_seconds, payload.same_tone_seconds)
+        return {name: (bool(payload.is_on), policy)}
+    if name == Read.WHITE_BALANCE and model.video is not None and isinstance(scale, tuple):
+        # Gains the lamp chose itself, or off the model's scale, have no position.
+        current = payload.current
+        gains = (current.red, current.blue)
+        return {name: scale.index(gains) + 1 if current.manual and gains in scale else None}
+    return {}
+
+
+def _ack_key(model: Model, header: int, opcode: int, selector: int | None) -> AckKey:
+    key = (ACK, header, opcode)
+    if selector is not None and model.dreamview is not None and model.dreamview.module_addressed:
+        return (*key, int(selector))
+    return key
+
+
+def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
+    """The reply each frame should draw, matching `decode`; upload data frames draw none."""
+    root = schema_root(model.schema)
+    ends = {end: parse(root.UploadBody, envelope).subtype for end, envelope in uploads(frames)}
+    word_indexed_ends = {
+        end: parse(root.WordIndexedUploadBody, envelope).subtype for end, envelope in word_indexed_uploads(frames)
+    }
+    early_upload_ends = {end for end, _body in early_uploads(frames)}
+    keys: list[ReplyKey | None] = []
+    for position, frame in enumerate(frames):
+        write = parse(root.Write, frame)
+        key: ReplyKey | None = None
+        if write.header == BYTE_INDEX_UPLOAD_PREFIX:
+            key = (ACK, BYTE_INDEX_UPLOAD_PREFIX, ends[position]) if position in ends else None
+        elif write.header == WORD_INDEX_UPLOAD_PREFIX:
+            key = (
+                (ACK, WORD_INDEX_UPLOAD_PREFIX, word_indexed_ends[position]) if position in word_indexed_ends else None
+            )
+        elif write.header == EARLY_UPLOAD_PREFIX:
+            key = (ACK, EARLY_UPLOAD_PREFIX, EARLY_UPLOAD_COMMAND) if position in early_upload_ends else None
+        elif write.header == BULK_PREFIX:
+            key = (Read.BULK_STATUS.value, 0)
+        elif write.header == QUERY_PREFIX:
+            query = write.body
+            domain = query.domain.name
+            if domain == "source_parts" and model.status.part_dialect is PartDialect.SOURCE:
+                domain = Read.PARTS.value
+            if domain == "indexed_parts" and model.status.part_dialect is PartDialect.INDEXED:
+                domain = Read.PARTS.value
+            if domain == Read.HARDWARE and getattr(query.body, "light_status", False):
+                if model.status.part_dialect is PartDialect.DEVICE_INFO:
+                    domain = Read.PARTS.value
+                elif model.video and model.video.hdmi:
+                    domain = Read.HDMI_BOX_LIGHT.value
+            key = (domain, int(getattr(query.body, "group", getattr(query.body, "setting", 0))))
+        else:
+            opcode = write.body.opcode
+            selector = write.body.body.setting if opcode.name == "dreamview_module" else None
+            key = _ack_key(model, write.header, int(opcode), selector)
+        keys.append(key)
+    return keys
+
+
+def _bulk_fields(model: Model, name: str | None, body: Any) -> dict[FieldKey, object] | None:
+    """None leaves an opaque record out of duplicate detection."""
+    match name:
+        case Read.POWER:
+            return {"power": bool(body.is_on)}
+        case "indexed_parts":
+            return _packed_switches(model, body) if model.status.part_dialect is PartDialect.INDEXED_PALETTE else {}
+        case "source_parts" if model.status.bulk_connect:
+            if model.status.part_dialect is PartDialect.SOURCE:
+                return _source_details(model, body)
+            return {"power": bool(body.switches.is_on)}
+        case Read.BRIGHTNESS:
+            return {"brightness": model.commands.brightness_reply(body.percent)}
+        case Read.COLOUR_MODE:
+            return {"mode": _mode(model, body.mode, body.mode_body), **_whole_colour(model, body.mode, body.mode_body)}
+        case Read.SEGMENTS:
+            return _segment_fields(model, body) if Read.SEGMENTS in model.reads else {}
+        case Read.PARTS:
+            if model.status.part_dialect is PartDialect.INDEXED_PALETTE:
+                return {}
+            return {
+                ("part", p.enable): bool(body.parts[p.enable].enabled)
+                for p in model.parts
+                if p.enable < len(body.parts)
+            }
+        case Read.POWER_ON_BEHAVIOUR | Read.GRADUAL | Read.TOUCH_KEY:
+            if name not in model.reads:
+                return {}
+            if name == Read.GRADUAL:
+                return {name: body.value}
+            return {name: int(body.state if name == Read.POWER_ON_BEHAVIOUR else body.enabled)}
+    return None
+
+
+def _bulk_reply(model: Model, payload: Any) -> Reply:
+    fields: dict[FieldKey, object] = {}
+    identity: dict[str, str] = {}
+    seen: set[tuple[int, int]] = set()
+    for record in payload.records:
+        name, body = getattr(record.domain, "name", None), record.body
+        if name == "device_info" and model.status.bulk_connect:
+            if (controller := getattr(body.selector, "name", None)) in {"ble", "wifi"}:
+                prefix = "wifi_" if controller == "wifi" else ""
+                for kind in ("firmware", "hardware"):
+                    version = getattr(body.detail, kind)
+                    major, minor, patch = version.major, version.minor, version.patch
+                    if (major or minor or patch) and min(major, minor, patch) >= 0:
+                        identity[prefix + kind] = f"{major}.{minor:02d}.{patch:02d}"
+        elif (detail := _bulk_fields(model, name, body)) is not None:
+            if "power" in fields and "power" in detail and fields["power"] != detail["power"]:
+                raise ValueError("conflicting master power")
+            fields.update(detail)
+        else:
+            continue
+        position = body.group if name == Read.SEGMENTS else body.selector if name == "device_info" else 0
+        key = (int(record.domain), position)
+        if key in seen:
+            raise ValueError("duplicate bulk record")
+        seen.add(key)
+    return Reply((Read.BULK_STATUS.value, 0), fields, identity=identity)

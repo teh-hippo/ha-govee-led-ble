@@ -33,9 +33,14 @@ else
     -f "ref=refs/tags/$tag" -f "sha=$target_sha"
 fi
 
-latest=true
-if [[ "$prerelease" == true ]]; then
-  latest=false
+# Only the newest stable release is Latest, so a recovered older release never takes it over.
+latest=false
+if [[ "$prerelease" != true ]]; then
+  current="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
+  newest="$(printf '%s\n%s\n' "${current#v}" "${tag#v}" | sort -V | tail -n 1)"
+  if [[ -z "$current" || "$newest" == "${tag#v}" ]]; then
+    latest=true
+  fi
 fi
 gh release create "$tag" "$@" \
   --repo "$GITHUB_REPOSITORY" \

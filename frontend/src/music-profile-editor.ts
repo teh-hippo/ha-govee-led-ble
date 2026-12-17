@@ -7,7 +7,7 @@ import "./checkbox-control";
 import "./info-control";
 import "./palette-editor";
 import type { LivePreviewInteraction } from "./live-preview-controller";
-import { reactiveParameterValueText } from "./effect-editor-model";
+import { fitPalette, reactiveParameterValueText } from "./effect-editor-model";
 import { recentColour } from "./recent-colours";
 import "./single-colour-field";
 import type { SliderControlChange } from "./slider-control";
@@ -24,10 +24,9 @@ import {
   studioFormStyles,
 } from "./studio-styles";
 import type {
-  JsonObject,
   ModelEffectCatalogue,
+  MusicParameterValue,
   MusicProfileContent,
-  MusicZone,
   RetainedMusicEdit,
   RGB,
 } from "./types";
@@ -59,7 +58,7 @@ export class GoveeMusicProfileEditor extends LitElement {
   @property({ attribute: false })
   public configEntryId?: string;
 
-  @state() private retainedParameters: JsonObject = {};
+  @state() private retainedParameters: MusicProfileContent["parameters"] = {};
   @state() private retainedCalm?: boolean;
 
   private lastFixedColour?: RGB;
@@ -69,7 +68,7 @@ export class GoveeMusicProfileEditor extends LitElement {
     this.retainedCalm = undefined;
   }
 
-  protected willUpdate(changed: Map<PropertyKey, unknown>): void {
+  protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     const previous = changed.get("retainedEdit") as RetainedMusicEdit | null | undefined;
     if (changed.has("configEntryId") ||
         (changed.has("content") && (changed.get("content") as MusicProfileContent | undefined)?.mode !== this.content?.mode) ||
@@ -82,13 +81,14 @@ export class GoveeMusicProfileEditor extends LitElement {
     }
   }
 
-  protected render() {
+  protected override render() {
     if (!this.content) {
       return nothing;
     }
+    const retainedSettings = this.retainedEdit ? this.catalogue?.music?.settings[this.retainedEdit.mode] : undefined;
 
-    const sensitivityMinimum = this.catalogue?.limits.music_sensitivity_min ?? 0;
-    const sensitivityMaximum = this.catalogue?.limits.music_sensitivity_max ?? 100;
+    const sensitivityMinimum = this.catalogue?.music?.sensitivity_min ?? 0;
+    const sensitivityMaximum = this.catalogue?.music?.sensitivity_max ?? 100;
     const sensitivity = clampInteger(
       this.content.sensitivity,
       sensitivityMinimum,
@@ -96,13 +96,13 @@ export class GoveeMusicProfileEditor extends LitElement {
     );
     const colourMode = this.content.colour === null && !this.settings?.colour_default ? "automatic" : "fixed";
     const fixedColour = this.content.colour ?? this.settings?.colour_default ?? this.lastFixedColour ?? recentColour(0);
-    const wholeColour = this.settings?.colour && !("left_colour" in (this.settings.parameters ?? {}));
+    const wholeColour = this.settings?.colour;
 
     return html`
       <section class="card">
         <div class="parameter-stack">
           ${this.renderModeSelector()}
-          ${this.showSensitivity ? this.renderRangeField(
+          ${this.showSensitivity && sensitivityMaximum > sensitivityMinimum ? this.renderRangeField(
             "Sensitivity",
             sensitivity,
             sensitivityMinimum,
@@ -139,6 +139,23 @@ export class GoveeMusicProfileEditor extends LitElement {
 
           ${wholeColour && colourMode === "fixed"
             ? html`
+                ${this.settings?.colour_targets?.length ? html`
+                  <label class="field">
+                    <span>Apply colour to</span>
+                    <select aria-label="Apply colour to" ?disabled=${this.disabled}
+                      .value=${this.content.colour_target ?? ""}
+                      @change=${(event: Event) => this.updateContent(content => {
+                        content.colour_target = (event.target as HTMLSelectElement).value || null;
+                        if (content.colour_target !== null && content.colour === null) content.colour = cloneRgb(fixedColour);
+                        return content;
+                      })}>
+                      <option value="">Whole light</option>
+                      ${this.settings.colour_targets.map(target => html`
+                        <option value=${target.id}>${target.label}</option>
+                      `)}
+                    </select>
+                  </label>
+                ` : nothing}
                 <govee-single-colour-field
                   label="Fixed colour"
                   .visibleLabel=${false}
@@ -194,40 +211,19 @@ export class GoveeMusicProfileEditor extends LitElement {
             : nothing}
 
           ${this.renderModeParameters(this.content)}
-          ${this.settings?.palette ? html`
-            <div class="field">
-              <span>Music colours</span>
-              <govee-palette-editor
-                .palette=${this.content.palette ?? this.settings.palette.default}
-                .minColours=${this.settings.palette.min}
-                .maxColours=${this.settings.palette.max}
-                .disabled=${this.disabled}
-                .ariaLabel=${"Music colours"}
-                @palette-changed=${(event: CustomEvent<{palette: RGB[]; interaction: LivePreviewInteraction}>) => {
-                  this.updateContent(content => ({...content, palette: clonePalette(event.detail.palette)}), event.detail.interaction);
-                }}
-              ></govee-palette-editor>
-              ${this.content.palette === undefined ? nothing : html`
-                <button type="button" ?disabled=${this.disabled} @click=${() => this.updateContent(content => {
-                  delete content.palette;
-                  return content;
-                })}>Use default colours</button>
-              `}
-            </div>
-          ` : nothing}
+          ${this.settings?.palette_targets?.map(target => this.renderPalette(target)) ?? this.renderPalette()}
         </div>
       </section>
-      ${this.renderZones()}
       ${this.retainedEdit?.mode === this.content.mode ? html`
         <section class="card">
           <h3>Edit retained device music</h3>
           <p>Preserves the last complete body, including its palette and geometry. This is retained data, not readback.</p>
           ${this.renderModeParameters(
             { ...this.content, parameters: { ...this.retainedEdit.parameters, ...this.retainedParameters } },
-            this.retainedEdit.settings,
+            retainedSettings,
             (key, value) => { this.retainedParameters = { ...this.retainedParameters, [key]: value }; },
           )}
-          ${this.retainedEdit.settings.style ? html`
+          ${retainedSettings?.style ? html`
             <label class="field">Style
               <select aria-label="Retained music style" ?disabled=${this.disabled}
                 @change=${(event: Event) => {
@@ -247,57 +243,6 @@ export class GoveeMusicProfileEditor extends LitElement {
             }))}>Apply retained-body edits</button>
         </section>` : nothing}
     `;
-  }
-
-  private renderZones() {
-    const content = this.content;
-    const catalogue = this.catalogue;
-    if (!content?.zones || !catalogue?.native_zones) return nothing;
-    return html`${content.zones.map((zone, index) => {
-      const childCatalogue = {
-        ...catalogue,
-        music_modes: catalogue.music_zone_modes?.[zone.id]?.map(id =>
-          catalogue.music_modes.find(mode => mode.id === id) ?? { id, label: id === "disabled" ? "Off" : id })
-          ?? catalogue.music_modes.filter(mode => mode.id !== content.mode),
-      };
-      return html`
-      <section class="card">
-        <h3>${catalogue.native_zones![index]?.label ?? zone.id}</h3>
-        <govee-music-profile-editor .content=${{
-          kind: "music_profile", model: content.model, mode: zone.mode, sensitivity: content.sensitivity,
-          colour: null, calm: zone.calm ?? null, parameters: zone.parameters,
-          ...(zone.palette === undefined ? {} : { palette: zone.palette }),
-        } satisfies MusicProfileContent}
-          .catalogue=${childCatalogue} .disabled=${this.disabled} .modeSelectionEnabled=${true} .showSensitivity=${false}
-          @mode-changed=${(event: CustomEvent<MusicModeChange>) => {
-            event.stopPropagation();
-            if (!childCatalogue.music_modes.some(mode => mode.id === event.detail.mode)) return;
-            this.updateZone(index, zone.mode, { id: zone.id, mode: event.detail.mode, parameters: {} });
-          }}
-          @content-changed=${(event: CustomEvent<{ content: MusicProfileContent; interaction: LivePreviewInteraction }>) => {
-            event.stopPropagation();
-            const changed = event.detail.content;
-            this.updateZone(index, zone.mode, {
-              ...zone, parameters: changed.parameters, calm: changed.calm,
-              ...(changed.palette === undefined ? {} : { palette: changed.palette }),
-            }, event.detail.interaction, changed.palette === undefined);
-          }}
-        ></govee-music-profile-editor>
-      </section>
-    `; })}`;
-  }
-
-  private updateZone(index: number, mode: string, zone: MusicZone,
-    interaction: LivePreviewInteraction = "committed", removePalette = false): void {
-    if (this.content?.zones?.[index]?.mode !== mode) return;
-    this.updateContent(content => {
-      const current = content.zones![index];
-      if (zone.mode === mode) zone = { ...current, ...zone, parameters: { ...current.parameters, ...zone.parameters },
-        ...(zone.palette === undefined ? {} : { palette: zone.palette }) };
-      if (removePalette) delete zone.palette;
-      content.zones![index] = zone;
-      return content;
-    }, interaction);
   }
 
   private renderRangeField(
@@ -334,7 +279,7 @@ export class GoveeMusicProfileEditor extends LitElement {
     if (!this.modeSelectionEnabled || !this.content || !this.catalogue) {
       return nothing;
     }
-    const knownMode = this.catalogue.music_modes.some(
+    const knownMode = this.catalogue.music?.modes.some(
       (mode) => mode.id === this.content!.mode,
     );
     return html`
@@ -358,7 +303,7 @@ export class GoveeMusicProfileEditor extends LitElement {
           ${knownMode
             ? nothing
             : html`<option value=${this.content.mode}>${this.content.mode}</option>`}
-          ${this.catalogue.music_modes.map(
+          ${this.catalogue.music?.modes.map(
             (mode) => html`<option value=${mode.id}>${mode.label}</option>`,
           )}
         </select>
@@ -366,30 +311,66 @@ export class GoveeMusicProfileEditor extends LitElement {
     `;
   }
 
+  private renderPalette(target?: string) {
+    if (!this.content || !this.settings?.palette) return nothing;
+    const selected = target ? this.content.parameters[target] ?? this.settings.parameters[target]?.default : undefined;
+    const bounds = typeof selected === "string" ? this.catalogue?.music?.settings[selected]?.palette : this.settings.palette;
+    if (!bounds) return nothing;
+    const label = target ? `${parameterLabel(target)} colours` : "Music colours";
+    const current = (target && this.content.part_palettes?.[target]) || this.content.palette;
+    const change = (palette?: RGB[], interaction: LivePreviewInteraction = "committed") => {
+      this.updateContent(content => {
+        if (target) {
+          content.part_palettes = { ...content.part_palettes, [target]: clonePalette(palette ?? bounds.default) };
+        } else if (palette) content.palette = clonePalette(palette);
+        else delete content.palette;
+        return content;
+      }, interaction);
+    };
+    return html`
+      <div class="field">
+        <span>${label}</span>
+        <govee-palette-editor
+          .palette=${current ?? bounds.default}
+          .minColours=${bounds.min}
+          .maxColours=${bounds.max}
+          .disabled=${this.disabled}
+          .ariaLabel=${label}
+          @palette-changed=${(event: CustomEvent<{palette: RGB[]; interaction: LivePreviewInteraction}>) =>
+            change(event.detail.palette, event.detail.interaction)}
+        ></govee-palette-editor>
+        ${current === undefined ? nothing : html`
+          <button type="button" ?disabled=${this.disabled} @click=${() => change()}>
+            ${target ? `Reset ${label}` : "Use default colours"}
+          </button>
+        `}
+      </div>
+    `;
+  }
+
   private renderModeParameters(content: MusicProfileContent, settings = this.settings,
-    update = (key: string, value: boolean | number | string) => this.updateParameter(key, value)) {
+    update = (key: string, value: boolean | number | string | RGB | null) => this.updateParameter(key, value)) {
     return Object.entries(settings?.parameters ?? {}).map(([key, spec]) => {
       const label = parameterLabel(key);
-      if ((key === "background" || key === "left_colour" || key === "right_colour") && spec.kind === "number") {
-        const value = numberParameter(content.parameters, key, spec.default as number, spec.min, spec.max);
-        const colour: RGB = [value >> 16, (value >> 8) & 255, value & 255];
+      if (spec.kind === "colour") {
+        const raw = content.parameters[key];
+        const colour = raw === null || Array.isArray(raw) ? raw as RGB | null : spec.default;
         const change = (event: CustomEvent<{ colour: RGB }>, interaction: LivePreviewInteraction) => {
-          const [red, green, blue] = event.detail.colour;
           this.interaction = interaction;
-          try { update(key, (red << 16) | (green << 8) | blue); }
+          try { update(key, event.detail.colour); }
           finally { this.interaction = "committed"; }
         };
         return html`
           <div class="field">
             <govee-single-colour-field
               label=${key === "background" ? "Background colour" : label}
-              .colour=${colour}
+              .colour=${colour ?? [0, 0, 0]}
               .disabled=${this.disabled}
               @colour-changing=${(event: CustomEvent<{ colour: RGB }>) => change(event, "changing")}
               @colour-changed=${(event: CustomEvent<{ colour: RGB }>) => change(event, "committed")}
             ></govee-single-colour-field>
-            ${key === "background" ? html`
-              <button type="button" ?disabled=${this.disabled} @click=${() => update(key, 0x010101)}>
+            ${spec.allow_none ? html`
+              <button type="button" ?disabled=${this.disabled} @click=${() => update(key, null)}>
                 No colour
               </button>` : nothing}
           </div>
@@ -428,7 +409,7 @@ export class GoveeMusicProfileEditor extends LitElement {
   }
 
   private get settings() {
-    return this.content ? this.catalogue?.music_settings[this.content.mode] : undefined;
+    return this.content ? this.catalogue?.music?.settings[this.content.mode] : undefined;
   }
 
   private renderCheckboxField(
@@ -452,6 +433,7 @@ export class GoveeMusicProfileEditor extends LitElement {
       if (!fixed) {
         this.lastFixedColour = content.colour === null ? this.lastFixedColour : cloneRgb(content.colour);
         content.colour = null;
+        if (content.colour_target !== undefined) content.colour_target = null;
         return content;
       }
 
@@ -485,21 +467,19 @@ export class GoveeMusicProfileEditor extends LitElement {
 
   private updateParameter(
     key: string,
-    value: boolean | number | string,
+    value: boolean | number | string | RGB | null,
   ): void {
     this.updateContent((content) => {
       const parameters = structuredClone(content.parameters);
       parameters[key] = value;
-      if (key === "fixed_colour" && value === true) {
-        for (const colourKey of ["left_colour", "right_colour"]) {
-          const spec = this.settings?.parameters?.[colourKey];
-          if (spec?.kind === "number") {
-            parameters[colourKey] = numberParameter(parameters, colourKey, spec.default as number, spec.min, spec.max);
-          }
+      content.parameters = parameters;
+      if (typeof value === "string" && this.settings?.palette_targets?.includes(key)) {
+        const bounds = this.catalogue?.music?.settings[value]?.palette;
+        const colours = content.part_palettes?.[key] ?? content.palette;
+        if (bounds && colours && (colours.length < bounds.min || colours.length > bounds.max)) {
+          content.part_palettes = { ...content.part_palettes, [key]: fitPalette(colours, bounds, bounds.default) };
         }
       }
-      if (key === "left_colour" || key === "right_colour") parameters.fixed_colour = true;
-      content.parameters = parameters;
       return content;
     });
   }
@@ -529,7 +509,7 @@ export class GoveeMusicProfileEditor extends LitElement {
     );
   }
 
-  static styles = [
+  static override styles = [
     studioBaseStyles,
     studioCardStyles,
     studioFormStyles,
@@ -550,7 +530,7 @@ export class GoveeMusicProfileEditor extends LitElement {
 }
 
 function numberParameter(
-  parameters: JsonObject,
+  parameters: Record<string, MusicParameterValue>,
   key: string,
   fallback: number,
   minimum: number,
@@ -564,7 +544,7 @@ function numberParameter(
 }
 
 function booleanParameter(
-  parameters: JsonObject,
+  parameters: Record<string, MusicParameterValue>,
   key: string,
   fallback: boolean,
 ): boolean {

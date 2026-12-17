@@ -1,0 +1,151 @@
+"""Author projection effects using motion presets or independent light sources."""
+
+from collections.abc import Mapping
+from dataclasses import replace
+from typing import Any
+
+from ..protocol.converters import Rgb
+from ..protocol.writers import optics
+from ..protocol.writers.optics import Aurora, Stars
+from .content import EffectError, integer, rgb
+
+_CHANNELS = ("unified", "coarse", "fine")
+_STARS = ("flicker", "movement")
+_MAX_COLOURS = 8
+_RAINBOW = ((255, 0, 0), (255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255), (0, 255, 255), (139, 0, 255))
+
+
+def defaults() -> list[dict[str, Any]]:
+    documents: list[dict[str, Any]] = []
+    for motion in (*optics.PATTERNS, "sky"):
+        for variant in _STARS if motion in ("stream", "sky") else _CHANNELS:
+            document: dict[str, Any] = {
+                "kind": "projection",
+                "mode": "simple",
+                "motion": motion,
+                "variant": variant,
+                "speed": 10,
+                "colours": [[0, 0, 255]] if motion == "sky" else [list(c) for c in _RAINBOW],
+            }
+            if motion != "sky":
+                document["direction"] = "up"
+            documents.append(document)
+    channel = {"enabled": True, "brightness": 50, "pattern": "fade", "speed": 50}
+    documents.append(
+        {
+            "kind": "projection",
+            "mode": "advanced",
+            "stars": {
+                "enabled": True,
+                "brightness": 50,
+                "flicker": True,
+                "flicker_speed": 50,
+                "movement": True,
+                "movement_speed": 50,
+            },
+            "aurora": {
+                "enabled": True,
+                "speed": 50,
+                "direction": "up",
+                "coarse": {**channel, "colours": [[0, 255, 0], [0, 0, 255]]},
+                "fine": {**channel, "colours": [[255, 255, 255]]},
+            },
+        }
+    )
+    return documents
+
+
+def _fields(value: object, *keys: str) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping) or set(value) != set(keys):
+        raise EffectError(f"expected projection fields: {', '.join(keys)}")
+    return value
+
+
+def _switch(value: Mapping[str, Any], key: str) -> bool:
+    flag = value[key]
+    if not isinstance(flag, bool):
+        raise EffectError(f"{key} must be a boolean")
+    return flag
+
+
+def _choice(value: Mapping[str, Any], key: str, choices: tuple[str, ...]) -> str:
+    option = value.get(key)
+    if not isinstance(option, str) or option not in choices:
+        raise EffectError(f"invalid projection {key}")
+    return option
+
+
+def _colours(value: object) -> tuple[Rgb, ...]:
+    if not isinstance(value, list) or not 1 <= len(value) <= _MAX_COLOURS:
+        raise EffectError("projection requires 1 to 8 colours")
+    return tuple(rgb(c, "colours") for c in value)
+
+
+def _simple(content: Mapping[str, Any]) -> bytes:
+    motion = _choice(content, "motion", (*optics.PATTERNS, "sky"))
+    fields = ("kind", "mode", "motion", "variant", "speed", "colours")
+    _fields(content, *(fields if motion == "sky" else (*fields, "direction")))
+    direction = "up" if motion == "sky" else _choice(content, "direction", optics.DIRECTIONS)
+    speed = integer(content, "speed", 0, 100)
+    colours = _colours(content["colours"])
+    if motion in ("stream", "sky"):
+        flicker = _choice(content, "variant", _STARS) == "flicker"
+        stars = Stars(True, 100, flicker, speed if flicker else 10, not flicker, 1 if flicker else speed)
+        if motion == "stream":
+            return optics.encode(speed, direction, stars, Aurora(True, 100, motion, 99 if speed else 0, colours), None)
+        patterns = ("fade", "breathe") if flicker else ("breathe", "fade")
+        coarse, fine = (Aurora(True, 100, pattern, speed, colours) for pattern in patterns)
+        return optics.encode(speed, direction, stars, coarse, fine)
+
+    variant = _choice(content, "variant", _CHANNELS)
+    active = Aurora(True, 100, motion, speed, colours)
+    stars = Stars(False, 1, True, 1, True, 1)
+    if variant == "fine":
+        coarse = Aurora(False, 100, "fade", 10, ((0, 199, 203), (254, 241, 255)))
+        return optics.encode(speed, direction, stars, coarse, active)
+    inactive = Aurora(False, 1, "fade", 1, ()) if variant == "coarse" else None
+    return optics.encode(speed, direction, stars, active, inactive)
+
+
+def _channel(value: object) -> Aurora:
+    channel = _fields(value, "enabled", "brightness", "pattern", "speed", "colours")
+    return Aurora(
+        _switch(channel, "enabled"),
+        integer(channel, "brightness", 1, 100),
+        _choice(channel, "pattern", optics.PATTERNS),
+        integer(channel, "speed", 0, 100),
+        _colours(channel["colours"]),
+    )
+
+
+def encode(content: Mapping[str, Any]) -> bytes:
+    if not isinstance(content, Mapping) or content.get("kind") != "projection":
+        raise EffectError("expected projection content")
+    if _choice(content, "mode", ("simple", "advanced")) == "simple":
+        return _simple(content)
+    _fields(content, "kind", "mode", "stars", "aurora")
+    source = _fields(
+        content["stars"], "enabled", "brightness", "flicker", "flicker_speed", "movement", "movement_speed"
+    )
+    stars = Stars(
+        _switch(source, "enabled"),
+        integer(source, "brightness", 1, 100),
+        _switch(source, "flicker"),
+        integer(source, "flicker_speed", 1, 100),
+        _switch(source, "movement"),
+        integer(source, "movement_speed", 1, 100),
+    )
+    aurora = _fields(content["aurora"], "enabled", "speed", "direction", "coarse", "fine")
+    coarse, fine = _channel(aurora["coarse"]), _channel(aurora["fine"])
+    enabled = _switch(aurora, "enabled")
+    if enabled and not (coarse.enabled or fine.enabled):
+        raise EffectError("select an aurora channel")
+    if not enabled and not stars.enabled:
+        raise EffectError("select a projection source")
+    return optics.encode(
+        integer(aurora, "speed", 0, 100),
+        _choice(aurora, "direction", optics.DIRECTIONS),
+        stars,
+        coarse if enabled else replace(coarse, enabled=False),
+        fine if enabled else None,
+    )

@@ -1,0 +1,91 @@
+import pytest
+
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.drawing import defaults
+from custom_components.ha_govee_led_ble.models.h6022 import MODEL
+from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
+from custom_components.ha_govee_led_ble.protocol.transport import uploads, xor_checksum
+from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
+from custom_components.ha_govee_led_ble.runtime.intents import Colour, ColourTemp, Scene, frames
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from tests.fake_lamp import frame
+
+
+@pytest.mark.parametrize("lamp", ["H6022"], indirect=True)
+@pytest.mark.parametrize("authored", [False, True])
+@pytest.mark.parametrize("status", [0, 1])
+async def test_matrix_upload_uses_operation_status(lamp, setup_entry, monkeypatch, authored, status) -> None:
+    entry = await setup_entry(MODEL.sku)
+    runtime = entry.runtime_data
+    intent = (
+        compile_content(runtime.resolved, defaults("coordinates")["content"], diy_code=37).intent
+        if authored
+        else Scene("sunrise")
+    )
+    handle = lamp.handle
+    lamp.uploads = "unanswered"
+    result_bytes = (1 - status, status) if authored else (status, 1 - status)
+
+    def reply(client, packet):
+        handle(client, packet)
+        if packet.startswith(b"\xa3\xff"):
+            client.notify(frame(0xA3, 0x58, *result_bytes))
+
+    monkeypatch.setattr(lamp, "handle", reply)
+    lamp.written.clear()
+    if status:
+        with pytest.raises(RejectedError):
+            await runtime.submit(intent)
+    else:
+        await runtime.submit(intent)
+    ((_, envelope),) = uploads(lamp.written)
+    assert envelope[2] == 0x58
+    start = b"\x33\x05\x0a\x25" if authored else b"\x33\x05\x04\x1e\x21"
+    assert any(packet.startswith(start) for packet in lamp.written) is (status == 0)
+
+
+@pytest.mark.parametrize("destination", [1, 37, 240])
+def test_gradual_editor_starts_allocated_diy_destination(destination: int) -> None:
+    data = bytes((0x33, 0x05, 0x0A, destination)).ljust(19, b"\0")
+    write = parse(schema_root(MODEL.schema).Write, data + bytes([xor_checksum(data)]))
+    assert write.body.body.sub_body.code == destination
+
+
+@pytest.mark.parametrize(
+    ("name", "code", "prefix"),
+    [("sunrise", 8478, b"\x58\x5a"), ("halloween", 8514, b"\x58\x5a"), ("breathe", 8505, b"\x04")],
+)
+def test_native_scene_uses_selected_record(name: str, code: int, prefix: bytes) -> None:
+    assert MODEL.scenes is not None
+    scene = MODEL.scenes.by_name[name]
+    sent = frames(MODEL, Scene(name))
+    ((_, envelope),) = uploads(sent)
+    body = prefix + scene.param[1:]
+    assert envelope[2 : 2 + len(body)] == body
+    start = (b"\x33\x05\x04" + code.to_bytes(2, "little")).ljust(19, b"\0")
+    assert sent[-1] == start + bytes([xor_checksum(start)])
+
+
+@pytest.mark.parametrize(
+    ("intent", "prefix"),
+    [
+        (Colour((18, 52, 86)), "33050d123456"),
+        (Colour((255, 169, 87)), "33050dffa9570a8cffae54"),
+        (Colour((255, 169, 88)), "33050dffa958"),
+        (ColourTemp(2700), "33050d0000000a8cffae54"),
+    ],
+)
+def test_whole_colour_write(intent: Colour | ColourTemp, prefix: str) -> None:
+    data = bytes.fromhex(prefix).ljust(19, b"\0")
+    assert frames(MODEL, intent) == [data + bytes([xor_checksum(data)])]
+
+
+@pytest.mark.parametrize(
+    ("raw", "colour"),
+    [(0, (18, 52, 86)), (-1, (18, 52, 86)), (1, 2200), (2400, 2400), (7000, 6500)],
+)
+def test_whole_colour_reply(raw: int, colour: int | tuple[int, int, int]) -> None:
+    data = (bytes.fromhex("aa 05 0d 12 34 56") + raw.to_bytes(2, "big", signed=True)).ljust(19, b"\0")
+    reply = decode(MODEL, data + bytes([xor_checksum(data)]))
+    assert isinstance(reply, Reply)
+    assert reply.fields["colour", 1] == colour

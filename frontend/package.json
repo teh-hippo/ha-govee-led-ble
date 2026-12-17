@@ -6,6 +6,7 @@
         "build": "vite build",
         "check": "npm run typecheck && npm run build",
         "dev": "vite --config vite.dev.config.ts",
+        "lint:typed": "npm exec --yes --package=oxlint@1.98.0 --package=oxlint-tsgolint@7.0.2009 -- oxlint --type-aware src tests *.ts",
         "test:browser": "playwright test --config playwright.config.ts",
         "test:unit": "vitest run --config vitest.config.ts",
         "typecheck": "tsc --noEmit"

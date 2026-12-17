@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "sku": "H6179",
+  "categories": [{"id": 0, "name": "Scenes"}],
+  "effects": [
+    {"name": "Movie", "category_id": 0, "scene_id": 4, "effect_id": 0, "code": 4, "scene_type": 0},
+    {"name": "Dating", "category_id": 0, "scene_id": 5, "effect_id": 0, "code": 5, "scene_type": 0},
+    {"name": "Romantic", "category_id": 0, "scene_id": 7, "effect_id": 0, "code": 7, "scene_type": 0},
+    {"name": "Blinking", "category_id": 0, "scene_id": 8, "effect_id": 0, "code": 8, "scene_type": 0},
+    {"name": "Candlelight", "category_id": 0, "scene_id": 9, "effect_id": 0, "code": 9, "scene_type": 0},
+    {"name": "Breathe", "category_id": 0, "scene_id": 10, "effect_id": 0, "code": 10, "scene_type": 0},
+    {"name": "Energetic", "category_id": 0, "scene_id": 16, "effect_id": 0, "code": 16, "scene_type": 0}
+  ]
+}

@@ -26,12 +26,12 @@ export class GoveeInfoControl extends LitElement {
   private scrollTargets: EventTarget[] = [];
   private positionFrame?: number;
 
-  public disconnectedCallback(): void {
+  public override disconnectedCallback(): void {
     this.stopTracking();
     super.disconnectedCallback();
   }
 
-  protected render() {
+  protected override render() {
     const nativePopover = this.supportsNativePopover();
     return html`
       <button
@@ -250,7 +250,7 @@ export class GoveeInfoControl extends LitElement {
     return this.shadowRoot?.querySelector(".info-popover") ?? null;
   }
 
-  static styles = [
+  static override styles = [
     studioBaseStyles,
     css`
       :host {

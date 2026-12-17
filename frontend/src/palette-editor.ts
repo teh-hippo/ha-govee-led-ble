@@ -38,7 +38,7 @@ export class GoveePaletteEditor extends LitElement {
   public selectedIndex?: number;
 
   @property()
-  public ariaLabel = "Colours";
+  public override ariaLabel = "Colours";
 
   @property()
   public itemName = "colour";
@@ -59,17 +59,17 @@ export class GoveePaletteEditor extends LitElement {
     }
   };
 
-  public connectedCallback(): void {
+  public override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("pointerdown", this.windowPointerDown);
   }
 
-  public disconnectedCallback(): void {
+  public override disconnectedCallback(): void {
     window.removeEventListener("pointerdown", this.windowPointerDown);
     super.disconnectedCallback();
   }
 
-  protected willUpdate(changed: Map<PropertyKey, unknown>): void {
+  protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (
       changed.has("palette") &&
       this.editingIndex !== undefined &&
@@ -79,7 +79,7 @@ export class GoveePaletteEditor extends LitElement {
     }
   }
 
-  protected render() {
+  protected override render() {
     const activeIndex = this.persistentPicker
       ? this.selectedIndex
       : this.editingIndex;
@@ -360,7 +360,7 @@ export class GoveePaletteEditor extends LitElement {
     );
   }
 
-  static styles = [studioBaseStyles, css`
+  static override styles = [studioBaseStyles, css`
     :host {
       display: block;
     }

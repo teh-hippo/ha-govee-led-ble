@@ -25,7 +25,7 @@ export class GoveeReorderableStrip extends LitElement {
   public activeIndex?: number;
 
   @property()
-  public ariaLabel = "Items";
+  public override ariaLabel = "Items";
 
   @property()
   public itemRole: ReorderableStripItemRole = "button";
@@ -60,7 +60,7 @@ export class GoveeReorderableStrip extends LitElement {
   private popoverTracking = false;
   private positionFrame?: number;
 
-  public connectedCallback(): void {
+  public override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("resize", this.viewportResized, {
       passive: true,
@@ -77,7 +77,7 @@ export class GoveeReorderableStrip extends LitElement {
     );
   }
 
-  public disconnectedCallback(): void {
+  public override disconnectedCallback(): void {
     this.stopPopoverTracking();
     window.removeEventListener("resize", this.viewportResized);
     window.visualViewport?.removeEventListener(
@@ -91,7 +91,7 @@ export class GoveeReorderableStrip extends LitElement {
     super.disconnectedCallback();
   }
 
-  protected updated(): void {
+  protected override updated(): void {
     if (this.popoverElement) {
       this.startPopoverTracking();
       this.schedulePopoverPosition();
@@ -100,7 +100,7 @@ export class GoveeReorderableStrip extends LitElement {
     }
   }
 
-  protected render() {
+  protected override render() {
     const model = reorderableStripModel(
       this.itemRole,
       this.addLabel,
@@ -530,7 +530,7 @@ export class GoveeReorderableStrip extends LitElement {
     }
   }
 
-  static styles = [studioBaseStyles, css`
+  static override styles = [studioBaseStyles, css`
     :host {
       --strip-label-min-width: 76px;
       --strip-popover-default-width: 280px;

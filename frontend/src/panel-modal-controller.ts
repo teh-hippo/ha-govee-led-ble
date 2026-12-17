@@ -16,6 +16,7 @@ export class PanelModalController {
   private overwriteReturnFocus?: HTMLElement;
   private errorReturnFocus?: HTMLElement;
   private feedbackReturnFocus?: HTMLElement;
+  private powerOnReturnFocus?: HTMLElement;
   private scrollLock?: { bodyOverflow: string; documentOverflow: string };
   private transitionDialogTeardown?: () => void;
   private overwriteResolution?: (confirmed: boolean) => void;
@@ -50,6 +51,7 @@ export class PanelModalController {
     }
     this.saveNameReturnFocus = undefined;
     this.feedbackReturnFocus = undefined;
+    this.powerOnReturnFocus = undefined;
     if (!preserveStandaloneError) {
       this.errorReturnFocus = undefined;
     }
@@ -90,7 +92,6 @@ export class PanelModalController {
   }
 
   public requestTransition(
-    primaryLabel: "Save" | "Save As",
     saveName: string,
     requiresName: boolean,
     returnFocus?: HTMLElement,
@@ -103,7 +104,6 @@ export class PanelModalController {
     this.model.patch({
       modalState: {
         kind: "pending-transition",
-        primaryLabel,
         saveName,
         requiresName,
         canSave,
@@ -111,10 +111,7 @@ export class PanelModalController {
       },
     });
     void this.host.updateComplete().then(() => {
-      const selector =
-        primaryLabel === "Save As"
-          ? ".transition-dialog input"
-          : ".transition-dialog .secondary";
+      const selector = requiresName ? ".transition-dialog input" : ".transition-dialog .secondary";
       this.host.root()?.querySelector<HTMLElement>(selector)?.focus();
     });
   }
@@ -311,6 +308,7 @@ export class PanelModalController {
       this.overwriteResolution = undefined;
       this.saveNameReturnFocus = undefined;
       this.overwriteReturnFocus = undefined;
+      this.powerOnReturnFocus = undefined;
     }
     const resume =
       options.resumeWorkflow === false
@@ -363,6 +361,7 @@ export class PanelModalController {
     if (
       current?.kind === "delete" ||
       current?.kind === "feedback" ||
+      current?.kind === "power-on" ||
       current?.kind === "error" ||
       current?.kind === "overwrite"
     ) {
@@ -417,6 +416,60 @@ export class PanelModalController {
     this.overwriteResolution?.(true);
     this.overwriteResolution = undefined;
     this.model.patch({ modalState: resume });
+  }
+
+  public requestPowerOn(deviceName: string, returnFocus?: HTMLElement): boolean {
+    if (this.open) {
+      return false;
+    }
+    this.powerOnReturnFocus = returnFocus;
+    this.model.patch({
+      modalState: { kind: "power-on", deviceName, busy: false },
+    });
+    void this.host.updateComplete().then(() => {
+      this.host.root()
+        ?.querySelector<HTMLButtonElement>(".power-on-dialog .primary")
+        ?.focus();
+    });
+    return true;
+  }
+
+  public cancelPowerOn(): void {
+    const current = this.model.modalState;
+    if (current?.kind !== "power-on" || current.busy) {
+      return;
+    }
+    const returnFocus = this.powerOnReturnFocus;
+    this.powerOnReturnFocus = undefined;
+    this.model.patch({ modalState: undefined });
+    this.restoreFocus(returnFocus);
+  }
+
+  public async confirmPowerOn(
+    turnOn: () => Promise<boolean>,
+    proceed: () => Promise<unknown>,
+  ): Promise<void> {
+    const current = this.model.modalState;
+    if (current?.kind !== "power-on" || current.busy) {
+      return;
+    }
+    this.model.patch({ modalState: { ...current, busy: true } });
+    const turnedOn = await turnOn();
+    if (!turnedOn) {
+      if (this.model.modalState?.kind === "power-on") {
+        this.model.patch({
+          modalState: { ...this.model.modalState, busy: false },
+        });
+      }
+      return;
+    }
+    const returnFocus = this.powerOnReturnFocus;
+    this.powerOnReturnFocus = undefined;
+    if (this.model.modalState?.kind === "power-on") {
+      this.model.patch({ modalState: undefined });
+    }
+    this.restoreFocus(returnFocus);
+    await proceed();
   }
 
   public dialogKeyDown(event: KeyboardEvent, cancel: () => void): void {
@@ -474,7 +527,9 @@ export class PanelModalController {
               ? ".overwrite-dialog .secondary"
               : modal.kind === "feedback"
                 ? ".feedback-dialog"
-                : ".error-dialog .secondary";
+                : modal.kind === "power-on"
+                  ? ".power-on-dialog .primary"
+                  : ".error-dialog .secondary";
     this.host.root()?.querySelector<HTMLElement>(selector)?.focus();
   }
 
