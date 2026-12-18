@@ -34,6 +34,12 @@ export interface DrawingCatalogue {
   content: DrawingContent;
 }
 
+export function blankDrawing(catalogue: DrawingCatalogue): DrawingContent {
+  const content = structuredClone(catalogue.content);
+  for (const layer of content.layers) layer.pixels.fill(null);
+  return content;
+}
+
 export function banks(mode: DrawingContent["mode"], raster: boolean): Role[] {
   if (mode === "overlay") return ["overlay"];
   if (mode === "animation") return ["frame"];

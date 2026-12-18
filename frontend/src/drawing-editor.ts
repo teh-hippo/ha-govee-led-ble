@@ -2,7 +2,7 @@ import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { property, state } from "lit/decorators.js";
 import { advancedEffectEditorStyles } from "./advanced-effect-editor-styles";
 import {
-  actions, banks, capacity, composition, editable, paintLine, reorder, retarget,
+  actions, banks, blankDrawing, capacity, composition, editable, paintLine, reorder, retarget,
   type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
 } from "./drawing-model";
 import "./reorderable-strip";
@@ -41,6 +41,8 @@ class DrawingEditor extends LitElement {
   @property({ attribute: false }) change!: Change;
   @property({ type: Boolean }) disabled = false;
   @state() private selected = 0;
+  @state() private previewFrame?: number;
+  private timer?: number;
   @state() private targetWarning = "";
   @state() private tool: Tool = "paint";
   @state() private ink: RGB = [255, 0, 0];
@@ -72,9 +74,26 @@ class DrawingEditor extends LitElement {
   }
 
   private select(index: number) {
+    this.stopPreview();
     this.selected = index;
     this.targetWarning = "";
     this.stroke = undefined;
+  }
+
+  override disconnectedCallback() {
+    this.stopPreview();
+    super.disconnectedCallback();
+  }
+
+  private stopPreview() {
+    window.clearTimeout(this.timer);
+    this.previewFrame = undefined;
+  }
+
+  private play(index = 0) {
+    this.previewFrame = index;
+    const { layers } = this.content;
+    this.timer = window.setTimeout(() => this.play((index + 1) % layers.length), layers[index].duration);
   }
 
   private apply({ content, selected }: Snapshot) {
@@ -121,7 +140,7 @@ class DrawingEditor extends LitElement {
   }
 
   private begin(event: PointerEvent) {
-    if (this.disabled || this.stroke || event.button !== 0) return;
+    if (this.disabled || this.previewFrame !== undefined || this.stroke || event.button !== 0) return;
     const start = this.point(event);
     if (!editable(this.layer.target, start, this.catalogue.width)) return;
     const canvas = event.currentTarget as HTMLCanvasElement;
@@ -153,15 +172,23 @@ class DrawingEditor extends LitElement {
     if (!context || !canvas) return;
     const { width } = this.catalogue;
     const size = canvas.width / width;
-    const pixels = this.stroke?.pixels ?? this.layer.pixels;
+    const { layers, mode, background, brightness } = this.content;
+    const playing = this.previewFrame !== undefined;
+    const displayed = layers[this.previewFrame ?? this.selected];
+    const pixels = this.stroke?.pixels ?? displayed.pixels;
+    const others = mode === "overlay" ? layers.filter((_, i) => i !== this.selected).reverse() : [];
+    const backdrop = background.map(value => Math.round(value * brightness / 100)) as RGB;
     context.clearRect(0, 0, canvas.width, canvas.height);
     pixels.forEach((pixel, index) => {
-      if (!editable(this.layer.target, index, width)) return;
+      if (!editable(displayed.target, index, width)) return;
       const x = index % width * size;
       const y = Math.floor(index / width) * size;
-      context.fillStyle = rgbToHex(pixel ?? this.content.background);
+      const behind = pixel ? null : others.find(layer => layer.pixels[index])?.pixels[index];
+      context.fillStyle = rgbToHex(pixel ?? behind ?? backdrop);
+      context.globalAlpha = behind ? 0.45 : 1;
       context.fillRect(x + 1, y + 1, size - 2, size - 2);
-      if (!pixel) {
+      context.globalAlpha = 1;
+      if (!pixel && !playing) {
         context.fillStyle = "#8888";
         context.fillRect(x + size / 2 - 2, y + size / 2 - 2, 4, 4);
       }
@@ -175,7 +202,7 @@ class DrawingEditor extends LitElement {
 
   private choices<T extends string>(label: string, value: T, values: T[], update: (value: T) => void, disabled = false) {
     const options = values.map(value => ({
-      value, label: value === "overlay" ? (label === "Composition" ? "Layers" : "Layer") : value[0].toUpperCase() + value.slice(1),
+      value, label: value === "overlay" ? (label === "Mode" ? "Canvas" : "Layer") : value[0].toUpperCase() + value.slice(1),
     }));
     return html`<govee-segmented-control .label=${label} .value=${value} .options=${options} .disabled=${this.disabled || disabled}
       @value-changed=${({ detail }: CustomEvent<{ value: T }>) => update(detail.value)}></govee-segmented-control>`;
@@ -198,14 +225,27 @@ class DrawingEditor extends LitElement {
       ariaDescription: `${index === this.selected ? "Selected. " : ""}${actionNames[layers[index].action]}${role === "frame" ? `, ${layers[index].duration} ms` : ""}`,
     }));
     return html`<div>
-      ${this.content.mode === "mixed" ? html`<span class="parameter-label">${name[0].toUpperCase() + name.slice(1)}</span>` : nothing}
-      <govee-reorderable-strip class="layer-strip" .items=${items} .activeIndex=${indices.indexOf(this.selected)}
+      <h3 class="section-title">${name[0].toUpperCase() + name.slice(1)}s</h3>
+      <govee-reorderable-strip class="layer-strip" itemRole="tab" .items=${items} .activeIndex=${indices.indexOf(this.selected)}
+        .separateActions=${role === this.layer.role}
         .ariaLabel=${role === "overlay" ? "Layers" : `${role} layers`} .addLabel=${`Add ${name}`} .addDisabled=${this.disabled}
         .addHidden=${capacity(role, layers, this.catalogue) <= 0} .reorderDisabled=${this.disabled}
         @item-selected=${({ detail }: CustomEvent<{ index: number }>) => this.select(indices[detail.index])}
-        @item-added=${() => this.commit({ layers: [...layers, { ...this.catalogue.content.layers[0], role }] }, layers.length)}
+        @item-added=${() => this.commit({ layers: [...layers, { ...blankDrawing(this.catalogue).layers[0], role }] }, layers.length)}
         @items-reordered=${({ detail }: CustomEvent<{ from: number; to: number }>) =>
           this.commit({ layers: reorder(layers, indices[detail.from], detail.to) }, indices[detail.to])}>
+        ${role === this.layer.role ? html`
+          <button slot="actions" class="compact-action" title="Duplicate ${name}" aria-label="Duplicate ${name}"
+            ?disabled=${this.disabled || capacity(role, layers, this.catalogue) <= 0}
+            @click=${() => {
+              const next = layers.slice();
+              next.splice(this.selected + 1, 0, structuredClone(this.layer));
+              this.commit({ layers: next }, this.selected + 1);
+            }}>⧉</button>
+          <button slot="actions" class="compact-action danger-action" title="Remove ${name}" aria-label="Remove ${name}"
+            ?disabled=${this.disabled || layers.length === 1}
+            @click=${() => this.commit({ layers: layers.filter((_, i) => i !== this.selected) }, Math.min(this.selected, layers.length - 2))}>×</button>
+        ` : nothing}
       </govee-reorderable-strip>
     </div>`;
   }
@@ -218,21 +258,10 @@ class DrawingEditor extends LitElement {
     const roles = banks(mode, this.raster);
     const full = layers.length > this.catalogue.max_layers;
     return html`<section class="card stack">
-      ${this.choices("Composition", mode, this.catalogue.format === "curtain" ? ["overlay", "animation"] : ["overlay", "animation", "mixed"],
+      ${this.choices("Mode", mode, this.catalogue.format === "curtain" ? ["overlay", "animation"] : ["overlay", "animation", "mixed"],
         mode => this.commit(composition(this.content, mode, this.catalogue)), full)}
       ${full ? html`<span class="muted">Reduce to ${this.catalogue.max_layers} layers to change composition.</span>` : nothing}
       ${roles.map(role => this.bank(role))}
-      <div class="tools">
-        <button class="secondary" ?disabled=${this.disabled || capacity(this.layer.role, layers, this.catalogue) <= 0}
-          @click=${() => {
-            const next = layers.slice();
-            next.splice(this.selected + 1, 0, { ...this.layer });
-            this.commit({ layers: next }, this.selected + 1);
-          }}>Duplicate</button>
-        <button class="danger" ?disabled=${this.disabled || layers.length === 1}
-          @click=${() => this.commit({ layers: layers.filter((_, index) => index !== this.selected) }, Math.min(this.selected, layers.length - 2))}>
-          Remove ${layerName(this.layer.role)}</button>
-      </div>
     </section>`;
   }
 
@@ -267,45 +296,47 @@ class DrawingEditor extends LitElement {
 
   protected override render() {
     const { width, height } = this.catalogue;
-    const ordinal = this.content.layers.slice(0, this.selected + 1).filter(layer => layer.role === this.layer.role).length;
+    const playing = this.previewFrame !== undefined;
     return html`
+      <details class="card">
+        <summary>Background · all layers and frames</summary>
+        ${this.slider("Background brightness", this.content.brightness, brightness => this.commit({ brightness }))}
+        ${this.colour("Background colour", this.content.background, background => this.commit({ background }))}
+      </details>
       ${this.composition()}
       <section class="card stack">
-        <h3 class="section-title">Drawing · ${layerName(this.layer.role)} ${ordinal}</h3>
         ${this.detail()}
+        ${this.content.mode === "animation" ? html`
+          <button class="secondary" ?disabled=${this.content.layers.length < 2}
+            @click=${() => playing ? this.stopPreview() : this.play()}>${playing ? "Stop preview" : "Preview frames"}</button>
+        ` : nothing}
         <div class="parameter-options" role="group" aria-label="Drawing tools">
           ${tools.map(([tool, label, path]) => html`
-            <button type="button" aria-pressed=${this.tool === tool} ?disabled=${this.disabled} @click=${() => this.tool = tool}>
+            <button type="button" aria-pressed=${this.tool === tool} ?disabled=${this.disabled || playing} @click=${() => this.tool = tool}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${path}></path></svg>${label}
             </button>`)}
+          <button ?disabled=${this.disabled || !this.past.length} @click=${() => this.history(false)}>${undoIcon}Undo</button>
+          <button class="redo" ?disabled=${this.disabled || !this.future.length} @click=${() => this.history(true)}>${undoIcon}Redo</button>
+          <button ?disabled=${this.disabled || playing || !this.layer.pixels.some(Boolean)}
+            title="Clear this ${layerName(this.layer.role)}" @click=${() => this.patch({ pixels: this.layer.pixels.map(() => null) })}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"></path></svg>Clear ${layerName(this.layer.role)}</button>
         </div>
-        <div class="tools history">
-          <button class="paint-off" ?disabled=${this.disabled || !this.past.length} @click=${() => this.history(false)}>${undoIcon}Undo</button>
-          <button class="paint-off redo" ?disabled=${this.disabled || !this.future.length} @click=${() => this.history(true)}>${undoIcon}Redo</button>
-          <button class="paint-off" ?disabled=${this.disabled || !this.layer.pixels.some(Boolean)}
-            @click=${() => this.patch({ pixels: this.layer.pixels.map(() => null) })}>Clear</button>
-        </div>
-        <canvas width=${width * 36} height=${height * 36} aria-label="Drawing grid" aria-disabled=${this.disabled}
+        <canvas width=${width * 36} height=${height * 36} aria-label="Drawing grid" aria-disabled=${this.disabled || playing}
           @pointerdown=${this.begin} @pointermove=${this.move} @pointerup=${this.finish}
           @pointercancel=${this.finish} @lostpointercapture=${this.finish}></canvas>
-        ${this.content.layers.some(layer => !layer.pixels.some(Boolean))
-          ? html`<span role="alert">Paint at least one cell in each layer before saving.</span>` : nothing}
         ${this.tool === "erase" ? nothing : this.colour(this.tool === "gradient" ? "Start colour" : "Brush colour", this.ink, ink => this.ink = ink)}
         ${this.tool === "gradient" ? this.colour("End colour", this.stop, stop => this.stop = stop) : nothing}
-      </section>
-      <section class="card stack">
-        ${this.slider("Brightness", this.content.brightness, brightness => this.commit({ brightness }))}
-        ${this.colour("Background", this.content.background, background => this.commit({ background }))}
       </section>`;
   }
 
   static override styles = [advancedEffectEditorStyles, css`
     :host, .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--studio-section-gap); }
-    .tools { display: flex; align-items: center; gap: var(--studio-compact-gap); flex-wrap: wrap; }
-    .parameter-options button { display: grid; justify-items: center; gap: var(--studio-tight-gap); }
+    :host { container-type: inline-size; }
+    .parameter-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @container (min-width: 560px) { .parameter-options { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+    .parameter-options button { display: grid; justify-items: center; gap: var(--studio-tight-gap); padding: var(--studio-tight-gap); }
     svg { width: var(--studio-icon-size); height: var(--studio-icon-size); fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; }
     .redo svg { transform: scaleX(-1); }
-    .history button:last-child { margin-inline-start: auto; }
     canvas { width: 100%; height: auto; background: var(--studio-muted); touch-action: none; cursor: crosshair; }
     canvas[aria-disabled="true"] { cursor: default; touch-action: auto; }
     [role="alert"] { color: var(--studio-danger); }

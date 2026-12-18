@@ -1,5 +1,6 @@
 import { css, html, LitElement } from "lit";
 import { decodeDrawingCatalogue, renderDrawing } from "../../../src/drawing-editor";
+import { blankDrawing } from "../../../src/drawing-model";
 import { studioBaseStyles, studioCardStyles, studioTokenStyles } from "../../../src/studio-styles";
 
 const catalogue = decodeDrawingCatalogue({
@@ -25,7 +26,7 @@ class DrawingFixture extends LitElement {
     }
   `];
 
-  private content = catalogue.content;
+  private content = blankDrawing(catalogue);
 
   protected override render() {
     return html`
