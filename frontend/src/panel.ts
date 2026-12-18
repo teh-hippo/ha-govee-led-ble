@@ -25,7 +25,7 @@ import type { EditorActionDescriptor } from "./editor-state";
 import { renderDualSections } from "./dual-section-editor";
 import { renderSpatial } from "./spatial-editor";
 import { renderProjection } from "./projection-editor";
-import { renderDrawing } from "./drawing-editor";
+import { renderDrawing, undoIcon } from "./drawing-editor";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import type { GoveeMusicProfileEditor, MusicModeChange } from "./music-profile-editor";
 import { PanelController } from "./panel-controller";
@@ -979,9 +979,8 @@ export class GoveeLedEffectStudio extends LitElement {
     if (this.content.kind === "drawing") {
       const surface = this.model.modelCatalogue?.drawing;
       if (!surface) return nothing;
-      const advanced = this.model.customEffectCategory !== "static" || this.content.layers.length > 1 || this.content.mode !== "overlay";
       return html`${this.renderEditorHeading()}<section class="card">
-        ${renderDrawing(this.content, surface, this.editorDisabled, content => this.editor.customContentChanged(content), advanced)}
+        ${renderDrawing(this.content, surface, this.editorDisabled, content => this.editor.customContentChanged(content))}
       </section>`;
     }
     if (this.content.kind === "projection") {
@@ -2052,7 +2051,7 @@ export class GoveeLedEffectStudio extends LitElement {
         <div class="actions">
           ${this.model.content.kind !== "drawing"
             ? html`<button class="secondary" type="button" ?disabled=${this.editorDisabled || !this.editor.canUndo}
-                @click=${() => this.editor.undo()}>Undo</button>`
+                @click=${() => this.editor.undo()}>${undoIcon}Undo</button>`
             : nothing}
           ${this.model.editorActions
             .filter(

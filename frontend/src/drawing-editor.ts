@@ -6,11 +6,9 @@ import {
   type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
 } from "./drawing-model";
 import "./reorderable-strip";
-import "./info-control";
 import "./single-colour-field";
 import "./segmented-control";
 import "./slider-control";
-import "./switch-control";
 import type { RGB } from "./types";
 import { clamp, rgbToHex } from "./ui-utils";
 
@@ -19,14 +17,22 @@ export { decodeDrawing, decodeDrawingCatalogue, type DrawingContent, type Drawin
 type Change = (content: DrawingContent) => void;
 type Snapshot = { content: DrawingContent; selected: number };
 type Tool = "paint" | "erase" | "gradient";
+export const undoIcon = html`<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+  <path d="M9 4 3 10l6 6M4 10h10a7 7 0 0 1 7 7v3"></path>
+</svg>`;
+const tools = [
+  ["paint", "Paint", "M9 14 19 3a2 2 0 0 1 3 3L11 16M9 14c-5-2-4 5-7 6 5 2 10 0 9-4Z"],
+  ["gradient", "Gradient", "M3 4h18v16H3ZM6 5v14M8 5v14M11 5v14M15 5v14"],
+  ["erase", "Erase", "M3 14 14 3l7 7-10 11H9Zm5-5 7 7M10 21h11"],
+] as const;
 const layerName = (role: Role) => role === "overlay" ? "layer" : role;
 const actionNames: Record<number, string> = {
   0: "Flash", 1: "Up", 2: "Down", 3: "Left", 4: "Right", 5: "Upper left", 6: "Upper right", 7: "Lower left", 8: "Lower right", 9: "Clockwise", 10: "Anticlockwise", 11: "None",
 };
 
-export function renderDrawing(content: DrawingContent, catalogue: DrawingCatalogue, disabled: boolean, change: Change, advanced: boolean) {
+export function renderDrawing(content: DrawingContent, catalogue: DrawingCatalogue, disabled: boolean, change: Change) {
   return html`<govee-drawing-editor .content=${content} .catalogue=${catalogue} .disabled=${disabled}
-    .change=${change} .advanced=${advanced}></govee-drawing-editor>`;
+    .change=${change}></govee-drawing-editor>`;
 }
 
 class DrawingEditor extends LitElement {
@@ -34,15 +40,11 @@ class DrawingEditor extends LitElement {
   @property({ attribute: false }) catalogue!: DrawingCatalogue;
   @property({ attribute: false }) change!: Change;
   @property({ type: Boolean }) disabled = false;
-  @property({ type: Boolean }) advanced = false;
   @state() private selected = 0;
-  @state() private showAdvanced = false;
   @state() private targetWarning = "";
   @state() private tool: Tool = "paint";
   @state() private ink: RGB = [255, 0, 0];
   @state() private stop: RGB = [0, 0, 255];
-  @state() private cursor = 0;
-  @state() private anchor?: number;
   @state() private stroke?: { pointer: number; start: number; last: number; pixels: DrawingLayer["pixels"] };
   private past: Snapshot[] = [];
   private future: Snapshot[] = [];
@@ -57,18 +59,15 @@ class DrawingEditor extends LitElement {
       if (!this.emitted || JSON.stringify(this.content) !== JSON.stringify(this.emitted)) {
         this.past = [];
         this.future = [];
-        this.cursor = 0;
         this.select(0);
         this.tool = "paint";
         this.ink = [255, 0, 0];
         this.stop = [0, 0, 255];
-        this.showAdvanced = this.advanced;
       }
       this.emitted = undefined;
     }
     if (changed.has("content") || changed.has("disabled")) {
       this.stroke = undefined;
-      this.anchor = undefined;
     }
   }
 
@@ -76,9 +75,6 @@ class DrawingEditor extends LitElement {
     this.selected = index;
     this.targetWarning = "";
     this.stroke = undefined;
-    this.anchor = undefined;
-    if (!editable(this.layer.target, this.cursor, this.catalogue.width)) this.cursor = this.layer.pixels.findIndex(Boolean);
-    if (this.cursor < 0) this.cursor = this.layer.target === "base" ? this.layer.pixels.length - this.catalogue.width : 0;
   }
 
   private apply({ content, selected }: Snapshot) {
@@ -130,9 +126,6 @@ class DrawingEditor extends LitElement {
     if (!editable(this.layer.target, start, this.catalogue.width)) return;
     const canvas = event.currentTarget as HTMLCanvasElement;
     canvas.setPointerCapture(event.pointerId);
-    canvas.focus({ preventScroll: true });
-    this.anchor = undefined;
-    this.cursor = start;
     this.stroke = { pointer: event.pointerId, start, last: start, pixels: this.draw(start, start) };
   }
 
@@ -141,7 +134,6 @@ class DrawingEditor extends LitElement {
     if (!stroke || stroke.pointer !== event.pointerId) return;
     const last = this.point(event);
     if (last === stroke.last || !editable(this.layer.target, last, this.catalogue.width)) return;
-    this.cursor = last;
     const pixels = this.tool === "gradient" ? this.draw(stroke.start, last) : this.draw(stroke.last, last, stroke.pixels);
     this.stroke = { ...stroke, last, pixels };
   }
@@ -153,41 +145,6 @@ class DrawingEditor extends LitElement {
       this.patch({ pixels: this.stroke.pixels });
     }
     this.stroke = undefined;
-  }
-
-  private key(event: KeyboardEvent) {
-    if (this.disabled || this.stroke) return;
-    const { width, height } = this.catalogue;
-    let x = this.cursor % width;
-    let y = Math.floor(this.cursor / width);
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
-      this.history(event.shiftKey);
-    } else {
-      switch (event.key) {
-        case "ArrowLeft": x--; break;
-        case "ArrowRight": x++; break;
-        case "ArrowUp": y--; break;
-        case "ArrowDown": y++; break;
-        case "Escape": this.anchor = undefined; break;
-        case "Delete":
-        case "Backspace":
-          this.patch({ pixels: paintLine(this.layer, width, this.cursor, this.cursor, null) });
-          break;
-        case "Enter":
-        case " ":
-          if (this.tool === "gradient" && this.anchor === undefined) this.anchor = this.cursor;
-          else {
-            this.patch({ pixels: this.draw(this.anchor ?? this.cursor, this.cursor) });
-            this.anchor = undefined;
-          }
-          break;
-        default: return;
-      }
-      const index = clamp(y, 0, height - 1) * width + clamp(x, 0, width - 1);
-      if (editable(this.layer.target, index, width)) this.cursor = index;
-    }
-    event.preventDefault();
-    event.stopPropagation();
   }
 
   protected override updated() {
@@ -208,13 +165,6 @@ class DrawingEditor extends LitElement {
         context.fillStyle = "#8888";
         context.fillRect(x + size / 2 - 2, y + size / 2 - 2, 4, 4);
       }
-      if (index === this.anchor || (index === this.cursor && canvas.matches(":focus-visible"))) {
-        context.lineWidth = 2;
-        context.strokeStyle = "black";
-        context.strokeRect(x + 3, y + 3, size - 6, size - 6);
-        context.strokeStyle = "white";
-        context.strokeRect(x + 5, y + 5, size - 10, size - 10);
-      }
     });
   }
 
@@ -227,7 +177,7 @@ class DrawingEditor extends LitElement {
     const options = values.map(value => ({
       value, label: value === "overlay" ? (label === "Composition" ? "Layers" : "Layer") : value[0].toUpperCase() + value.slice(1),
     }));
-    return html`<govee-segmented-control .label=${label} .hideLabel=${label === "Tool"} .value=${value} .options=${options} .disabled=${this.disabled || disabled}
+    return html`<govee-segmented-control .label=${label} .value=${value} .options=${options} .disabled=${this.disabled || disabled}
       @value-changed=${({ detail }: CustomEvent<{ value: T }>) => update(detail.value)}></govee-segmented-control>`;
   }
 
@@ -292,8 +242,8 @@ class DrawingEditor extends LitElement {
     const coordinates = this.catalogue.format === "coordinates";
     const roles = banks(mode, this.raster).filter(bank => bank === role || capacity(bank, layers, this.catalogue) > 0 || !this.raster);
     return html`<div class="selected-record-panel stack">
-      ${this.showAdvanced && mode === "mixed" ? this.choices("Bank", role, roles, role => this.patch({ role, priority: 1 })) : nothing}
-      ${this.showAdvanced && this.raster ? this.choices("Target", target, ["all", "lamp", "base"], target => {
+      ${mode === "mixed" ? this.choices("Bank", role, roles, role => this.patch({ role, priority: 1 })) : nothing}
+      ${this.raster ? this.choices("Target", target, ["all", "lamp", "base"], target => {
         const next = retarget(this.layer, target);
         if (!next) {
           this.targetWarning = `Erase the painted cells on the ${target === "base" ? "lamp" : "base"} before changing the target to ${target}.`;
@@ -302,7 +252,7 @@ class DrawingEditor extends LitElement {
         this.targetWarning = "";
         this.patch(next);
       }) : nothing}
-      ${this.showAdvanced && this.targetWarning ? html`<span role="alert">${this.targetWarning}</span>` : nothing}
+      ${this.targetWarning ? html`<span role="alert">${this.targetWarning}</span>` : nothing}
       <label class="field"><span>Action</span>
         <select ?disabled=${this.disabled} @change=${(event: Event) => this.patch({ action: Number((event.target as HTMLSelectElement).value) })}>
           ${actions(target, this.raster, coordinates && mode === "overlay" && layers.length === 1).map(id => html`<option value=${id} .selected=${action === id}>${actionNames[id]}</option>`)}
@@ -310,50 +260,34 @@ class DrawingEditor extends LitElement {
       </label>
       ${this.slider("Speed", speed, speed => this.patch({ speed }), coordinates ? 1 : 0)}
       ${role === "frame" ? this.slider("Duration (ms)", duration, duration => this.patch({ duration }), 100, this.catalogue.duration_max, 10) : nothing}
-      ${this.showAdvanced && !this.raster && mode === "mixed" && role === "overlay"
+      ${!this.raster && mode === "mixed" && role === "overlay"
         ? this.slider("Priority", priority, priority => this.patch({ priority }), 1, 3) : nothing}
     </div>`;
   }
 
   protected override render() {
     const { width, height } = this.catalogue;
-    const pixel = this.layer.pixels[this.cursor];
-    const help = this.tool === "gradient"
-      ? "Drag between two points. With arrow keys, press Space at each end. Escape cancels."
-      : `Drag to ${this.tool}, or use the arrow keys and press Space to ${this.tool}.`;
-    const instructions = `${help} Delete erases. Dots mark empty cells.`;
     const ordinal = this.content.layers.slice(0, this.selected + 1).filter(layer => layer.role === this.layer.role).length;
     return html`
-      <div class="tools">
-        <span>Advanced controls</span>
-        <govee-switch-control label="Advanced controls" .checked=${this.showAdvanced} .disabled=${this.disabled}
-          @checked-changed=${({ detail }: CustomEvent<{ checked: boolean }>) => this.showAdvanced = detail.checked}></govee-switch-control>
-      </div>
-      ${this.showAdvanced ? this.composition() : nothing}
+      ${this.composition()}
       <section class="card stack">
-        <div class="tools">
-          <h3 class="section-title">Drawing · ${layerName(this.layer.role)} ${ordinal}</h3>
-          <govee-info-control label="Drawing help" .text=${instructions}></govee-info-control>
-        </div>
+        <h3 class="section-title">Drawing · ${layerName(this.layer.role)} ${ordinal}</h3>
         ${this.detail()}
-        ${this.choices("Tool", this.tool, ["paint", "erase", "gradient"], tool => {
-          this.tool = tool;
-          this.anchor = undefined;
-        })}
-        <div class="tools history">
-          <button class="secondary" ?disabled=${this.disabled || !this.past.length} @click=${() => this.history(false)}><span aria-hidden="true">↶</span> Undo</button>
-          <button class="secondary" ?disabled=${this.disabled || !this.future.length} @click=${() => this.history(true)}><span aria-hidden="true">↷</span> Redo</button>
-          <button class="secondary" ?disabled=${this.disabled || !this.layer.pixels.some(Boolean)}
-            @click=${() => this.patch({ pixels: this.layer.pixels.map(() => null) })}><span aria-hidden="true">×</span> Clear</button>
+        <div class="parameter-options" role="group" aria-label="Drawing tools">
+          ${tools.map(([tool, label, path]) => html`
+            <button type="button" aria-pressed=${this.tool === tool} ?disabled=${this.disabled} @click=${() => this.tool = tool}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${path}></path></svg>${label}
+            </button>`)}
         </div>
-        <canvas width=${width * 36} height=${height * 36} tabindex=${this.disabled ? -1 : 0}
-          role="application" aria-label=${`Drawing grid, ${width} columns by ${height} rows`} aria-disabled=${this.disabled}
-          aria-describedby="instructions position" @pointerdown=${this.begin} @pointermove=${this.move} @pointerup=${this.finish}
-          @pointercancel=${this.finish} @lostpointercapture=${this.finish} @keydown=${this.key}
-          @focus=${() => this.requestUpdate()} @blur=${() => this.requestUpdate()}></canvas>
-        <span id="position" role="status">Column ${this.cursor % width + 1}, row ${Math.floor(this.cursor / width) + 1} ·
-          ${pixel ? rgbToHex(pixel) : "Empty"}${this.anchor === undefined ? nothing : " · Choose end point"}</span>
-        <span id="instructions" hidden>${instructions}</span>
+        <div class="tools history">
+          <button class="paint-off" ?disabled=${this.disabled || !this.past.length} @click=${() => this.history(false)}>${undoIcon}Undo</button>
+          <button class="paint-off redo" ?disabled=${this.disabled || !this.future.length} @click=${() => this.history(true)}>${undoIcon}Redo</button>
+          <button class="paint-off" ?disabled=${this.disabled || !this.layer.pixels.some(Boolean)}
+            @click=${() => this.patch({ pixels: this.layer.pixels.map(() => null) })}>Clear</button>
+        </div>
+        <canvas width=${width * 36} height=${height * 36} aria-label="Drawing grid" aria-disabled=${this.disabled}
+          @pointerdown=${this.begin} @pointermove=${this.move} @pointerup=${this.finish}
+          @pointercancel=${this.finish} @lostpointercapture=${this.finish}></canvas>
         ${this.content.layers.some(layer => !layer.pixels.some(Boolean))
           ? html`<span role="alert">Paint at least one cell in each layer before saving.</span>` : nothing}
         ${this.tool === "erase" ? nothing : this.colour(this.tool === "gradient" ? "Start colour" : "Brush colour", this.ink, ink => this.ink = ink)}
@@ -368,11 +302,11 @@ class DrawingEditor extends LitElement {
   static override styles = [advancedEffectEditorStyles, css`
     :host, .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--studio-section-gap); }
     .tools { display: flex; align-items: center; gap: var(--studio-compact-gap); flex-wrap: wrap; }
-    .history button { padding-inline: var(--studio-compact-gap); }
+    .parameter-options button { display: grid; justify-items: center; gap: var(--studio-tight-gap); }
+    svg { width: var(--studio-icon-size); height: var(--studio-icon-size); fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linejoin: round; }
+    .redo svg { transform: scaleX(-1); }
     .history button:last-child { margin-inline-start: auto; }
-    .history span { font-size: 1.25em; }
     canvas { width: 100%; height: auto; background: var(--studio-muted); touch-action: none; cursor: crosshair; }
-    canvas:focus-visible { outline: 3px solid var(--studio-blue); outline-offset: 2px; }
     canvas[aria-disabled="true"] { cursor: default; touch-action: auto; }
     [role="alert"] { color: var(--studio-danger); }
   `];

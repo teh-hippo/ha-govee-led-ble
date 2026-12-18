@@ -176,6 +176,19 @@ export const studioCardStyles = css`
 `;
 
 export const studioActionStyles = css`
+  .paint-off {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--studio-compact-gap);
+    min-height: var(--studio-compact-control-height);
+    padding: var(--studio-tight-gap) var(--studio-control-gap);
+    border: var(--studio-border-width) solid var(--studio-border);
+    border-radius: var(--studio-button-radius);
+    color: var(--primary-text-color);
+    background: var(--studio-card);
+    cursor: pointer;
+  }
+
   .primary,
   .secondary,
   .danger {
