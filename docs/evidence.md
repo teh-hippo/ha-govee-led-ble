@@ -204,8 +204,10 @@ same editor. Avoid “shared” on its own.
   reference, the text includes "Deviation:" with the evidence, and `known-problems.md` lists it.
 - **Capabilities:** granted only by evidence, listed explicitly. One that some lamps lack is withheld by the rule of
   the check that decides it.
-- **Connect reads:** `StandardStatus.connect` lists what a new connection reads once. Use the reference's add and
-  control-page reads that supply identity or state, in [our standard order](architecture.md#31-identity-and-rules):
+- **Connect reads:** `StandardStatus.connect` lists what a new connection reads once. Trace the result of each
+  reference read to its consumer before adding it. A read used only for network setup or update checks does not
+  belong in the BLE control path, even if the reference sends it when opening the control page.
+  Use the add and control-page reads that supply in-scope identity or state, in [our standard order](architecture.md#31-identity-and-rules):
   `VERSION_READS`, any extra identity reads (such as `WIFI_VERSION_READS` or `Read.PHYSICAL_IC_COUNT`), then
   `status.connection_reads` and `SEGMENT_READS`. Use `optional=True` only where the reference goes on without a reply, as for
   Wi-Fi versions. A required identity read whose opcode must answer but whose value can be empty declares a finite,

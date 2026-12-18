@@ -177,7 +177,10 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   and hardware versions in the report, without the address or device-specific suffix.
 
 - **A3 upload timing is provisional.** H6102, H6117 and H6127 retain 120 ms between A3 frames and before
-  activation, and H6159 retains 300 ms.  The minimum safe spacing by hardware and effect is unverified.
+  activation, H6006 retains 130 ms and H6159 retains 300 ms.  The minimum safe spacing by hardware and effect is unverified.
+- **H6006 palette DIY and alternate protocol IDs are not hardware-qualified.** Built-in scenes were exercised
+  on firmware 1.00.59, hardware 1.02.00.  Basic lighting was also reported on hardware 1.02.01.
+  Neither report identifies the advertised protocol ID.  Custom Single and Multi palettes follow the reference.
 - **Type-3 scene uploads have no hardware qualification.** Their body walk, framing and activation have structural
   tests only; rendering, acknowledgement and device-specific catalogue availability remain unverified.
 - **H6046 noncanonical bar flags have no device evidence.** The reference reads any flags other than `00`, `01`,

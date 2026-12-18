@@ -6,7 +6,9 @@ from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.studio_client import ws
 
 
-@pytest.mark.parametrize(("lamp", "name"), [("H66A0", "Fire"), ("H6099", "Separation")], indirect=["lamp"])
+@pytest.mark.parametrize(
+    ("lamp", "name"), [("H66A0", "Fire"), ("H6006", "Forest"), ("H6099", "Separation")], indirect=["lamp"]
+)
 async def test_named_and_studio_effect_writes_match(hass, setup_entry, lamp, hass_ws_client, name) -> None:
     lamp.power = True
     sku = lamp.speaks.model.sku
@@ -15,8 +17,8 @@ async def test_named_and_studio_effect_writes_match(hass, setup_entry, lamp, has
     entry = await setup_entry(sku)
     client = await hass_ws_client(hass)
     target = {"config_entry_id": entry.entry_id}
-    if name == "Fire":
-        scene = entry.runtime_data.resolved.scenes.by_name["fire"]
+    if sku != "H6099":
+        scene = entry.runtime_data.resolved.scenes.by_name[name.casefold()]
         scene_id, effect_id = scene.template
         detail = await ws(client, "scene/catalogue/get", **target, scene_id=scene_id, effect_id=effect_id)
         content = detail["result"]["content"]

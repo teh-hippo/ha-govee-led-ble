@@ -28,6 +28,7 @@ New models start as Experimental.  Share everyday-use confirmations on the linke
 | **H1A42** | ✅ Supported |
 | **H1A43** | ✅ Supported |
 | **H1AB2** | ✅ Supported |
+| **H6006** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/869) |
 | **H600A** | ✅ Supported |
 | **H601C** | ✅ Supported |
 | **H6020** | ✅ Supported |
@@ -82,6 +83,8 @@ To request another model or suggest a device-specific fix, see [CONTRIBUTING.md]
 ## Effect Studio
 
 Effect Studio is a Home Assistant sidebar panel showing your device's available effect controls.
+The H6006 is a single E27 Smart LED Bulb with dimming, RGB colour, 2700–6500 K white, built-in scenes and custom whole-bulb palette effects.
+On H6006 and H600A, choose **Single** to animate the whole bulb with Fade, Jumping, Blinking or Breathe, or **Multi** to mix styles.
 On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block or Fade.
 Choose **Paint** instead to colour individual positions.  H60B0 offers fades for the whole light or top and the side, depending on its controller.
 Explore built-in scenes, create effects with colours and layers, tune music and camera/video settings, and preview changes live before saving.
