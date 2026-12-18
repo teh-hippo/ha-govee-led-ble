@@ -29,6 +29,7 @@ from ..models.vocab import (
     WhiteBalanceScale,
     part_mask_bits,
 )
+from ..protocol import load_generated_class
 from ..protocol.converters import PAIR_SIZE, PERCENT_MAX
 from ..protocol.frame import parse, schema_root
 from ..protocol.transport import (
@@ -118,7 +119,7 @@ def decode(
             bulk.reset()
         return None
     if notify.header == BULK_PREFIX:
-        return _decode_bulk(model, notify.body, bulk)
+        return _decode_bulk(model, notify.body, bulk, factory_geometry)
     body = notify.body
     if notify.header == REPORT_PREFIX:
         key = (REPORT, int(body.report))
@@ -143,7 +144,9 @@ def decode(
     return _decode_query(model, body, factory_geometry)
 
 
-def _decode_bulk(model: Model, body: Any, bulk: BulkAssembly | None) -> Reply | None:
+def _decode_bulk(
+    model: Model, body: Any, bulk: BulkAssembly | None, factory_geometry: Callable[[], Geometry] | None
+) -> Reply | None:
     try:
         first = body.body if body.index == 0 else None
         data = (bulk if bulk is not None else BulkAssembly()).accept(
@@ -161,6 +164,7 @@ def _decode_bulk(model: Model, body: Any, bulk: BulkAssembly | None) -> Reply | 
         return _bulk_reply(
             model,
             parse(schema_root(model.schema).BulkPayload, data, model.segments, model.status.segment_group_size),
+            factory_geometry,
         )
     except KaitaiStructError, EOFError, TypeError, UnicodeDecodeError, ValueError:
         return None
@@ -651,13 +655,19 @@ def _bulk_fields(model: Model, name: str | None, body: Any) -> dict[FieldKey, ob
     return None
 
 
-def _bulk_reply(model: Model, payload: Any) -> Reply:
+def _bulk_reply(model: Model, payload: Any, factory_geometry: Callable[[], Geometry] | None) -> Reply:
     fields: dict[FieldKey, object] = {}
     identity: dict[str, str] = {}
     seen: set[tuple[int, int]] = set()
     for record in payload.records:
         name, body = getattr(record.domain, "name", None), record.body
-        if name == "device_info" and model.status.bulk_connect:
+        if name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
+            geometry = factory_geometry() if factory_geometry is not None else model.geometry
+            count = parse(load_generated_class("standard_status", "StandardStatus").PhysicalIcCountBody, body)
+            if installed := _installed_lights(geometry, count.count, (name, 0)):
+                fields.update(installed.fields)
+                identity.update(installed.identity)
+        elif name == "device_info" and model.status.bulk_connect:
             if (controller := getattr(body.selector, "name", None)) in {"ble", "wifi"}:
                 prefix = "wifi_" if controller == "wifi" else ""
                 for kind in ("firmware", "hardware"):

@@ -194,6 +194,20 @@ def test_h6102_scene_report_uses_resolved_layout(firmware: str, code: int) -> No
     assert reply.fields["mode"] == ("scene", code)
 
 
+def test_combined_installed_count_uses_factory_limit_after_reconnect() -> None:
+    base = registry.MODELS["H60A6"]
+    model = replace(
+        base,
+        geometry=Geometry(10, lights=550),
+        status=replace(base.status, bulk_connect=(Read.PHYSICAL_IC_COUNT,)),
+    )
+    (packet,) = bulk_frames(bytes.fromhex("4003044c14010101"))
+    reply = status.decode(model, packet, BulkAssembly(), factory_geometry=lambda: Geometry(20, lights=1100))
+    assert isinstance(reply, status.Reply)
+    assert reply.fields == {"physical_ic_count": 1100, "power": True}
+    assert reply.identity == {"physical_ic_count": "1100"}
+
+
 @pytest.mark.parametrize(("payload", "sensitivity"), [("05021304", None), ("0503130442", 66)])
 def test_bulk_music_sensitivity_stays_inside_its_record(payload: str, sensitivity: int | None) -> None:
     records = parse(schema_root("h60a6").BulkPayload, bytes.fromhex(payload + "010101"), 1, 1).records
