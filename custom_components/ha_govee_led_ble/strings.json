@@ -128,7 +128,7 @@
     },
     "unlisted_protocol_id": {
       "title": "Unlisted protocol ID on {model}",
-      "description": "This {model} reports protocol ID {protocol_id} (firmware {firmware}, hardware {hardware}), which the integration does not list for the model yet. It works as the model's newest listed protocol ID and is marked experimental. Please report it so the model can be checked and the ID added."
+      "description": "This {model} reports protocol {protocol_id} (firmware {firmware}, hardware {hardware}). The integration is using protocol {using_protocol_id} for this device experimentally. Some controls may not work as expected. Please use the link below to report the device and describe what works and what doesn't."
     },
     "unsupported_model": {
       "title": "Unsupported Govee model",

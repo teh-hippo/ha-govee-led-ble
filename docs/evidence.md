@@ -15,6 +15,11 @@ Start with the failing user action, exact identity and observed outcome.  Use th
 Follow the evidence across boundaries.  For example, if Studio offers an invalid value, check both the
 editor contract and what the compiler accepts before deciding where to fix it.
 
+Before comparing commands, trace whether the reference lets that identity reach the control at all.
+Compare with the [shared identity policy](architecture.md#31-identity-and-rules) and the resolved model, not just its declaration.
+Distinguish what the lamp reported, which rules ran and whether the result is a deliberate deviation.
+Keep observed actions and replies separate from the reporter's explanation of them.
+
 ### Mode transitions
 
 For each distinct layout, trace entry from another mode, switching, a partial edit, explicit recall and recovery.

@@ -129,7 +129,8 @@ def _flag_unlisted_protocol_id(hass: HomeAssistant, entry: ConfigEntry, coordina
         return
     facts = {
         "model": model.sku,
-        "protocol_id": "/".join(map(str, identity.protocol_id)),
+        "protocol_id": str(identity.protocol_id),
+        "using_protocol_id": str(model.newest_protocol_id),
         "firmware": str(identity.firmware),
         "hardware": str(identity.hardware),
     }
@@ -139,6 +140,8 @@ def _flag_unlisted_protocol_id(hass: HomeAssistant, entry: ConfigEntry, coordina
         hass,
         DOMAIN,
         issue_id,
+        config_entry_id=entry.entry_id,
+        is_persistent=True,
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
         translation_key="unlisted_protocol_id",

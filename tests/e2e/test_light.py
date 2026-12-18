@@ -266,10 +266,13 @@ async def test_an_unlisted_protocol_id_works_and_is_labelled_experimental(hass, 
     assert device is not None and device.model == f"{MODEL.sku} (Experimental)"
     coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
     assert (coordinator["experimental"], coordinator["missing"]) == (True, [])
+    assert coordinator["protocol_ids"] == [[11, 1]]
     assert coordinator["rule_outcomes"].keys() == {"scenes.scene_formats"}
     issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
     assert issue is not None and issue.translation_placeholders is not None
     assert issue.translation_placeholders["protocol_id"] == "11/1"
+    assert issue.is_persistent
+    assert issue.translation_placeholders["using_protocol_id"] == "10/1"
     assert issue.learn_more_url is not None and "unlisted+protocol+ID+11%2F1" in issue.learn_more_url
 
     await _advertise(hass, {0x8803: bytes.fromhex("ec000c01")})  # another unlisted ID: the same capabilities
@@ -279,6 +282,17 @@ async def test_an_unlisted_protocol_id_works_and_is_labelled_experimental(hass, 
     assert issue is not None and issue.translation_placeholders is not None
     assert issue.translation_placeholders["protocol_id"] == "12/1"
 
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000a01")})
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    assert not entry.runtime_data.experimental
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
+
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000b01")})
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is not None
     await hass.config_entries.async_remove(entry.entry_id)
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
 
