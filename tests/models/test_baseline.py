@@ -889,6 +889,18 @@ class NewModelEvidence:
 
 
 NEW_MODELS: dict[str, NewModelEvidence] = {
+    "H7046": NewModelEvidence(
+        release_history="No H7046 registration in v9.0.0-rc.4.",
+        branch_history="No H7046 registration on master at b4e257ad.",
+        reference="Each bulb occupies one selection bit, not 55.  The 1100-light string ends at bulb 20.",
+        firmware="1.01.26",
+        hardware="3.07.01",
+        protocol_id=ProtocolId(1, 3),
+        accepted=SegmentColour((((20,), (17, 34, 51)),)),
+        expected_frames=(bytes.fromhex("33 05 15 01 11 22 33 00 00 00 00 00 00 00 08 00 00 00 00 2a"),),
+        refused=SegmentColour((((21,), (17, 34, 51)),)),
+        refusal_reason="segment 21 out of range 1..20",
+    ),
     "H70B1": NewModelEvidence(
         release_history="No H70B1 registration in v9.0.0-rc.4.",
         branch_history="No H70B1 registration on master at 7def26b4.",

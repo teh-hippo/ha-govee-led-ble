@@ -60,7 +60,7 @@ types:
             'bulk_status::domain::colour_mode': colour_mode
             'bulk_status::domain::device_info': bulk_status::device_info_body
             'bulk_status::domain::power_on_behaviour': power_on::reply_body
-            'bulk_status::domain::segments': segment_page(segment_count, group_size, false)
+            'bulk_status::domain::segments': bulk_status::segments_body(segment_count, group_size)
   write:
     seq:
       - id: header

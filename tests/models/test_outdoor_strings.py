@@ -221,6 +221,14 @@ def test_chromatic_group_admission_and_child_bounds() -> None:
     intent = compile_content(model, content, diy_code=23).intent
     assert isinstance(intent, AuthoredUpload)
     assert intent.payload.endswith(bytes.fromhex("0c000102010203040506"))
+    for groups, reason in (
+        ([], "at least one"),
+        ([{"child": child}], "bulb selection"),
+        ([{"bulbs": [2], "child": content}], "palette or drawing"),
+        ([{"bulbs": [21], "child": child}], "out of range"),
+    ):
+        with pytest.raises(EffectError, match=reason):
+            compile_content(model, {"kind": "grouped", "groups": groups}, diy_code=23)
     with pytest.raises(EffectError):
         compile_content(MODELS["H7025"], child, diy_code=23)
     child["family"] = 115
