@@ -1394,5 +1394,5 @@
     "requirements": [
         "kaitaistruct==0.11"
     ],
-    "version": "9.0.0-rc.4"
+    "version": "9.0.0-rc.5"
 }
