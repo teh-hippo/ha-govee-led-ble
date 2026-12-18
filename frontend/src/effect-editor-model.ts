@@ -1,3 +1,4 @@
+import { blankDrawing } from "./drawing-model";
 import {
   advancedLayerLabels,
   cloneLayer,
@@ -79,7 +80,7 @@ export function blankCustomEffect(
   if (kind === "projection") throw new Error("Choose a projection template.");
   if (kind === "drawing") {
     if (!catalogue.drawing) throw new Error("This light has no drawing surface.");
-    return structuredClone(catalogue.drawing.content);
+    return blankDrawing(catalogue.drawing);
   }
   if (kind === "spatial") {
     const preset = catalogue.spatial?.[0];

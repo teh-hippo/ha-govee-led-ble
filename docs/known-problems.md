@@ -83,7 +83,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   Control of already joined panels and physical playback have not been verified.
 - **Matrix drawing and projector effects have no hardware qualification.** H6020 draws on a 21×11 grid,
   not its six control segments. H6022 uses a 12×11 grid and up to three layers. These drawings are not
-  interchangeable. File import and simulated playback are not provided.
+  interchangeable. Studio previews frame order and timing, not device motion effects. File import is not provided.
 - **H6020 custom music is unavailable.** The reference offers codes `56`, `57` and `64..77` below
   firmware `1.00.25`. From `1.00.25`, it replaces `56` with `78` and adds `79`. Applying a custom effect
   needs a `0x41` upload before the `0x13` selector. The selector alone can adjust sensitivity but cannot

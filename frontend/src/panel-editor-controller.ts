@@ -101,7 +101,7 @@ export class PanelEditorController {
     if (!catalogue) return;
     if (entry.kind === "drawing") {
       if (catalogue.drawing && this.model.customEffectKindAvailable("drawing")) {
-        this.openEditableDraft(entry.label, structuredClone(catalogue.drawing.content), entry.key, { section: "custom", category: entry.category });
+        this.openEditableDraft(entry.label, blankCustomEffect("drawing", catalogue), entry.key, { section: "custom", category: entry.category });
       }
       return;
     }
