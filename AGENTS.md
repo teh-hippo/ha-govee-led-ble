@@ -15,7 +15,8 @@ For model work, follow [govee-model](.github/skills/govee-model/SKILL.md) on any
 
 Models, investigations and commits are steps, not stopping points.  Record findings privately and report milestones
 without pausing.  Investigate gaps.  If a decision is needed, hold only the affected change and continue independent work.
-Stop when the requested stage is complete, the operator pauses work or nothing approved can proceed.
+Stop when the [requested stage](CONTRIBUTING.md#from-a-local-change-to-a-release-candidate) is complete,
+the operator pauses work or nothing approved can proceed.
 A passing check does not approve the next stage.  When the next stage needs approval, such as pushing and opening
 a PR after local review, ask for it with a recommendation instead of ending on a report.
 

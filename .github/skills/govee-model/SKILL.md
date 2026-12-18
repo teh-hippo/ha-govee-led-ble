@@ -6,7 +6,7 @@ license: MIT
 
 # govee-model
 
-Follow [AGENTS.md](../../../AGENTS.md) throughout the requested scope.
+Follow [AGENTS.md](../../../AGENTS.md) through the [requested stage](../../../CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).
 Use firmware, hardware and protocol IDs when known.  Compare the checkout; verify release claims separately against the published tag.
 
 For a bare SKU absent from the checkout, proceed with `add`.  Introduce the new model in plain language:
@@ -44,7 +44,7 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
    For changes, update the user instructions for changed controls and entry points, including other models
    sharing the editor.  Record any requested owner observation with the issue number in the commit or approved PR
    so it survives a bundled release.  Run [integrated checks](../../../CONTRIBUTING.md#development), commit locally
-   using conventional commits and continue through the authorised [deployment stage](../../../CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).
+   using conventional commits and continue through the requested stage.
 
 ## Report at handoff
 

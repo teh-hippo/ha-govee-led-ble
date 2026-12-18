@@ -207,23 +207,29 @@ it; do not add a line to this list.
 
 ## From a local change to a release candidate
 
+For change requests, default to **Local review** unless the operator sets a different limit.
+Respect read-only requests and trials.  A request to merge includes **Validated master**, not publication.
 Each stage has its own gate; passing one does not authorise the next.
 Agents also follow the [approval rules](AGENTS.md#continue-through-the-approved-scope).
 
 1. **Local review.** State the user-visible change, affected callers and upgrade impact.
-   Complete [review](#review-and-change-design) and the applicable [checks](#development) on the integrated change.
+   Finish the in-scope investigation and implementation.  For models, resolve gaps in the required
+   [reference evidence](docs/evidence.md) independently of [owner confirmation](#support-status).
+   Local review is complete when the integrated change has passed [review](#review-and-change-design)
+   and applicable [checks](#development) and is committed locally.
    Report the commit, results and remaining risks together.  Separate software evidence from hardware results.
    For each open issue, say what it blocks and why.  Do not treat an unexplained failure as a pass.
-2. **Pull request.** Open a PR that names affected models and links their issues.  Resolve blocking findings and require the
-   PR checks before merging.  Use only **Rebase and merge**.  The branch need not contain current `master`;
+2. **Pull request.** Open a PR that names affected models and links their issues.  Finish with an open PR whose current
+   head passes the required checks and has no blocking findings.  Merge only when requested, using
+   **Rebase and merge**.  The branch need not contain current `master`;
    resolve conflicts by rebasing, never with a merge commit.
-3. **Validated master.** Check the post-merge `Validate` result for the exact current `master` SHA.
+3. **Validated master.** After merging, verify that `Validate` passed for the exact current `master` SHA.
    On a same-repository merge, `Validate` can reuse a successful PR run when its tested merge tree exactly
    matches `master`.  Missing evidence or a different tree runs full checks.  Dispatch manually to force them.
    The release gate still requires the exact `master` run.  Stop here unless the operator
    explicitly requests publication.
-4. **Master RC.** Follow [govee-rc](.github/skills/govee-rc/SKILL.md) for dispatch approval and package
-   verification.  [Qualify the published tag](docs/release-candidates.md) separately on authorised devices.
+4. **Master RC.** Follow [govee-rc](.github/skills/govee-rc/SKILL.md) for dispatch approval.
+   Finish by verifying the published package.  [Qualify the published tag](docs/release-candidates.md) separately on authorised devices.
    A local hardware run does not establish which package was installed.
 
 ## Dependency caches
