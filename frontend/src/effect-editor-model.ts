@@ -142,7 +142,7 @@ export function blankCustomEffect(
   if (!chosenVariant) throw new Error("The device catalogue has no matching variation.");
   const pair = { family: selected.family, variant: chosenVariant.variant };
   const minRate = kind === "palette_combined" ? selected.multi_rate_min : selected.rate_min;
-  const speed = Math.max(minRate, Math.min(50, selected.rate_max));
+  const speed = Math.max(minRate, Math.min(selected.rate_default ?? 50, selected.rate_max));
   const bounds = paletteBounds(palette, [pair]);
   const colours = fitPalette(defaultPalette(catalogue), bounds, palette.default_palette);
   return kind === "palette_combined"

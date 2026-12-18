@@ -76,6 +76,9 @@ Its `fixed_code` overrides the shared palette destination.  These families canno
 H7025 checks the fourth byte of A3/58 and A3/41 acknowledgements for success, skipping the prefix before it.
 `PaletteSubstyle.palette_min` can increase the family minimum for a specific variation.
 `PaletteFamily.secondary_default` supplies a single initial background colour for new palettes.
+`ChromaticFamily` separates a saved editor ID from the wire effect and style.
+The same effect can have different palette limits, fixed settings and group eligibility in different presets.
+Use the resolved family's settings for both standalone and grouped uploads, not another string's matching numeric effect.
 
 H6022 checks absolute byte 2 of A3/58 for catalogue scenes and byte 3 for authored drawings.
 Its authored route selects `upload_reply="prefix_status"`, as H6093 does for authored projection.

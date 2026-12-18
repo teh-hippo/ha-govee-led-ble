@@ -85,6 +85,8 @@ Choose **Paint** instead to colour individual positions.  H60B0 offers fades for
 Explore built-in scenes, create effects with colours and layers, tune music and camera/video settings, and preview changes live before saving.
 Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
 For **Bulb groups**, select bulbs by number and choose an effect for each group.  Selecting a bulb in another group moves it there.
+On H7046, numbered palettes offer preset variations.  Choose **Twinkle** to set a background colour and synchronise the bulbs.
+The group picker lists only effects available on selected bulbs.
 On H7046 controllers with protocol 1/2 or 1/3, **Drawing** lets you paint the 55 lights inside a bulb and combine up to three layers or animation frames.
 Studio follows Home Assistant permissions for each light.
 Read permission allows viewing; control permission also allows Apply and Live preview.

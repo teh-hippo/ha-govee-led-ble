@@ -69,6 +69,21 @@ class PaletteFamily:
         object.__setattr__(self, "_multi_gated", self.supports_multi is None)
 
 
+@dataclass(frozen=True, kw_only=True)
+class ChromaticFamily(PaletteFamily):
+    """The editor distinguishes presets which share a wire effect but have different controls."""
+
+    effect: int
+    style: int = 0
+    speed_min: int = 0
+    speed_default: int = 50
+    grouped: bool = False
+    switch: str | None = None
+    enabled: bool = False
+    width: int = 2
+    adjustable_width: bool = False
+
+
 class _GatedPaletteFamily(PaletteFamily):
     # dataclasses.replace preserves this type and its original gated policy.
     def __post_init__(self) -> None:

@@ -36,7 +36,7 @@ export function renderBulbGroups(
             const next = value === "drawing" ? blankCustomEffect("drawing", catalogue) : blankCustomEffect("palette", catalogue, Number(value));
             if (next.kind === "palette" || next.kind === "drawing") update({ child: next });
           }}>
-            ${catalogue.palette?.effects.map(effect => html`<option value=${effect.family}
+            ${catalogue.palette?.effects.filter(effect => effect.grouped !== false).map(effect => html`<option value=${effect.family}
               .selected=${child.kind === "palette" && child.family === effect.family}>${effect.label}</option>`)}
             ${catalogue.drawing ? html`<option value="drawing" .selected=${child.kind === "drawing"}>Drawing</option>` : nothing}
           </select>

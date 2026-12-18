@@ -10,8 +10,9 @@ UNKNOWN = native.OpaqueLayer(0xFE, b"\x03\x07\x00")
 
 
 def test_grouped_effect_reassigns_bulbs_and_merges_identical_bodies() -> None:
-    up = effect_bodies.bulb_body(10, 3, 50, PALETTE, effect_bodies.BulbSettings())
-    down = effect_bodies.bulb_body(10, 4, 50, PALETTE, effect_bodies.BulbSettings())
+    settings = effect_bodies.ChromaticSettings(effect_bodies.ChromaticPalette.Effect.dyeing)
+    up = effect_bodies.bulb_body(10, 3, 50, PALETTE, settings)
+    down = effect_bodies.bulb_body(10, 4, 50, PALETTE, settings)
     assert effect_bodies.grouped_body(20, [([1, 9], up), ([20], up), ([9], down)]) == bytes.fromhex(
         "000203 010008 0a0000 0b00 0a32030202010203040506 000100 0a0000 0b00 0a32040202010203040506"
     )

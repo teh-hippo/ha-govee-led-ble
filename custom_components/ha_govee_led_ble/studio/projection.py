@@ -13,6 +13,7 @@ from ..models.vocab import (
     HDR_POSITIONS,
     NATIVE_BODIES,
     Capability,
+    ChromaticFamily,
     EffectKind,
     Model,
     VideoLayout,
@@ -20,7 +21,6 @@ from ..models.vocab import (
     WhiteBalanceScale,
 )
 from ..protocol.writers import single_palette_diy as single
-from ..protocol.writers.effect_bodies import BulbPalette
 
 _DEFAULT_PERCENT = 100
 _BLANK_DURATION_MAX = 0xFFFF
@@ -218,9 +218,21 @@ def _effects(model: Model, *, sections: bool = False) -> list[dict[str, Any]]:
             "family": family.code,
             "category": "single_layer",
             "rate": "sensitivity" if family.key == "music" else "speed",
-            "rate_min": 0 if family.layout == "bulb" else family.fixed_speed or model.palette.basic_speed_min,
+            "rate_min": family.speed_min
+            if isinstance(family, ChromaticFamily)
+            else (0 if family.layout == "bulb" else family.fixed_speed or model.palette.basic_speed_min),
+            **(
+                {"grouped": family.grouped, "rate_default": family.speed_default}
+                if isinstance(family, ChromaticFamily)
+                else {}
+            ),
+            **(
+                {"switch_label": family.switch, "switch_default": family.enabled}
+                if isinstance(family, ChromaticFamily) and family.switch
+                else {}
+            ),
             "rate_max": family.fixed_speed or speed_max,
-            **({"line_width": True} if family.layout == "bulb" and family.code == BulbPalette.Effect.dyeing else {}),
+            **({"line_width": True} if isinstance(family, ChromaticFamily) and family.adjustable_width else {}),
             **({"secondary": list(family.secondary_bounds)} if family.secondary_bounds else {}),
             **({"secondary_default": list(family.secondary_default)} if family.secondary_default else {}),
             "multi_rate_min": model.palette.combined_speed_min,

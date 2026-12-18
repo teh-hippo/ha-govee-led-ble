@@ -2,6 +2,7 @@
 
 from ...models.catalogue import CHROMATIC_SPEED_FAMILIES, SceneType
 from ...models.vocab import (
+    ChromaticFamily,
     EffectKind,
     EffectRoute,
     Model,
@@ -85,6 +86,8 @@ def _uploaded(m: Model, intent: PaintDiy | PaletteDiy | LayeredEffect) -> list[b
                 family = bulbs.get(pairs[0][0])
                 if combined or len(pairs) != 1 or family is None or layout != family.layout:
                     raise ValueError("bulb palette requires its own single-effect selector")
+                if isinstance(family, ChromaticFamily) != isinstance(intent.bulb, effect_bodies.ChromaticSettings):
+                    raise ValueError("bulb palette settings do not match this controller")
                 return [*effect_bodies.bulb_palette(*pairs[0], speed, palette, intent.bulb), _start(route, intent)]
             if route.upload_destination:
                 body = effect_bodies.early_palette_diy(

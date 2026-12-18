@@ -7,11 +7,13 @@ from typing import Any
 from ..models.catalogue import Scene
 from ..models.music import MusicMode, check_music_palette, check_music_parameters
 from ..models.vocab import (
+    BLUE,
     HDR_POSITIONS,
     INLINE_VIDEO_ZONES,
     BlankScreenPolicy,
     BlankScreenTimerChoices,
     Capability,
+    ChromaticFamily,
     EffectKind,
     EffectRoute,
     Model,
@@ -27,7 +29,7 @@ from ..models.vocab import (
 )
 from ..protocol.converters import PERCENT_MAX, Rgb
 from ..protocol.writers import dual_section, effect_bodies
-from ..protocol.writers.effect_bodies import BulbPalette, BulbSettings, QuantitySelection
+from ..protocol.writers.effect_bodies import BulbPalette, BulbSettings, ChromaticSettings, QuantitySelection
 from ..protocol.writers.section_palette import Section
 from ..runtime import intents
 from . import drawing, grouped, matrix_motion, native, optics, scenes, spatial
@@ -189,14 +191,11 @@ def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None, *, 
             if model.palette is not None
             else 0
         )
-        if (
-            uploaded is EffectKind.PALETTE
-            and model.palette
-            and any(
-                family.code == content.get("family") and family.layout == "bulb" for family in model.palette.families
-            )
-        ):
-            low = 0
+        if uploaded is EffectKind.PALETTE and model.palette:
+            for option in model.palette.families:
+                if option.code == content.get("family") and option.layout == "bulb":
+                    low = option.speed_min if isinstance(option, ChromaticFamily) else 0
+                    break
         speed = integer(content, "speed", low, route.speed_max)
         if uploaded is EffectKind.PAINTED:
             return _paint(content, model, speed, code)
@@ -302,7 +301,24 @@ def _section(data: Mapping[str, Any], families: tuple[PaletteFamily, ...], defau
     )
 
 
-def _bulb_settings(content: Mapping[str, Any], family: PaletteFamily) -> BulbSettings:
+def _chromatic_settings(content: Mapping[str, Any], family: ChromaticFamily) -> ChromaticSettings:
+    if "enabled" in content and family.switch is None:
+        raise EffectError("this bulb effect has no switch")
+    enabled = content.get("enabled", family.enabled)
+    if not isinstance(enabled, bool):
+        raise EffectError("the bulb effect switch must be true or false")
+    if "secondary" in content and family.secondary_bounds is None:
+        raise EffectError("this bulb effect has no secondary palette")
+    background = content.get("secondary", [family.secondary_default or BLUE])
+    if not isinstance(background, list) or len(background) != 1:
+        raise EffectError("this bulb effect requires one background colour")
+    width = integer(content, "line_width", 1, 3) if "line_width" in content else family.width
+    return ChromaticSettings(family.effect, family.style, enabled, width, rgb(background[0], "secondary"))
+
+
+def _bulb_settings(content: Mapping[str, Any], family: PaletteFamily) -> BulbSettings | ChromaticSettings:
+    if isinstance(family, ChromaticFamily):
+        return _chromatic_settings(content, family)
     effect = BulbPalette.Effect(family.code)
     settings = BulbSettings()
     if effect == BulbPalette.Effect.star_flash:
@@ -312,10 +328,6 @@ def _bulb_settings(content: Mapping[str, Any], family: PaletteFamily) -> BulbSet
         return replace(settings, background=rgb(secondary[0], "secondary"))
     if "secondary" in content:
         raise EffectError("this bulb effect has no secondary palette")
-    if effect == BulbPalette.Effect.dyeing:
-        return (
-            replace(settings, line_width=integer(content, "line_width", 1, 3)) if "line_width" in content else settings
-        )
     if effect == BulbPalette.Effect.retrace:
         return replace(settings, quantity=integer(content, "quantity", 1, 10)) if "quantity" in content else settings
     if effect == BulbPalette.Effect.spray:
@@ -377,8 +389,10 @@ def _palette(content: Mapping[str, Any], model: Model, speed: int, code: int) ->
         raise EffectError(f"palette must contain {palette_min} to {palette_max} colours")
     colours = tuple(rgb(colour, "palette colour") for colour in colours_raw)
     selected_family = families[pairs[0][0]]
+    if "enabled" in content and not isinstance(selected_family, ChromaticFamily):
+        raise EffectError("this palette effect has no switch")
     if "line_width" in content and not (
-        selected_family.layout == "bulb" and selected_family.code == BulbPalette.Effect.dyeing
+        isinstance(selected_family, ChromaticFamily) and selected_family.adjustable_width
     ):
         raise EffectError("this palette effect has no line width")
     if combined and any(families[family_code].layout != "standard" for family_code, _variant in pairs):
@@ -405,6 +419,10 @@ def _bulb_groups(model: Model, content: Mapping[str, Any], code: int) -> intents
             raise EffectError("expected a palette or drawing for the selected bulbs")
         intent = _compile(model, child, code, draft=False)
         if isinstance(intent, intents.PaletteDiy) and intent.layout == "bulb":
+            assert model.palette is not None
+            family = next(item for item in model.palette.families if item.code == intent.pairs[0][0])
+            if isinstance(family, ChromaticFamily) and not family.grouped:
+                raise EffectError(f"{family.label} cannot be used in bulb groups")
             body = effect_bodies.bulb_body(*intent.pairs[0], intent.speed, intent.palette, intent.bulb)
         elif isinstance(intent, intents.AuthoredUpload) and intent.kind is EffectKind.DRAWING:
             body = intent.payload
