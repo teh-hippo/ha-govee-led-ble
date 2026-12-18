@@ -39,7 +39,11 @@ from ..vocab import (
 
 _TELINK = frozenset({ProtocolId(1, 1), ProtocolId(1, 2)})
 _BK = frozenset({ProtocolId(2, 1)})
-_NORMAL_DIY = (When("1.04.00"), When(protocol_ids=frozenset({ProtocolId(1, 2), ProtocolId(2, 1)})))
+_SCENE_GATE = (When("1.04.00"), When(protocol_ids=frozenset({ProtocolId(1, 2)})))
+_NORMAL_DIY = (
+    *_SCENE_GATE,
+    When("0.00.01", "2.00.00", protocol_ids=_BK),
+)
 _BRIGHTNESS = BrightnessRegister(20, 254)
 _COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000))
 
@@ -156,12 +160,12 @@ MODEL = Model(
         ),
         Rule(
             "catalogue scene upload admission",
-            cases=(Case(_NORMAL_DIY, Outcome(scenes_uploads=True)),),
+            cases=(Case(_SCENE_GATE, Outcome(scenes_uploads=True)),),
             otherwise=Outcome(scenes_uploads=False),
         ),
         Rule(
             "local scene roster",
-            cases=(Case(_NORMAL_DIY, Outcome(scenes_selector_codes=frozenset())),),
+            cases=(Case(_SCENE_GATE, Outcome(scenes_selector_codes=frozenset())),),
             otherwise=Outcome(scenes_selector_codes=scenes.RGBIC_LOCAL_SCENES),
         ),
     ),

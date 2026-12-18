@@ -915,11 +915,19 @@ def test_h6144_colour_brightness_and_music_gates() -> None:
     assert current.scenes is not None and current.scenes.uploads and current.scenes.scene_formats == {0, 1}
     code_two = resolve(model, "1.03.99", "1.00.00", ProtocolId(1, 2))
     telink_music = resolve(model, "1.07.00", "1.00.00", ProtocolId(1, 1))
+    bk_early = resolve(model, "1.03.99", "2.01.00", ProtocolId(2, 1))
+    bk_no_firmware = resolve(model, None, "2.01.00", ProtocolId(2, 1))
     assert code_two.scenes is not None and code_two.scenes.uploads
     assert code_two.scenes.selector_codes == frozenset()
     assert code_two.layered_recipe is Recipe.NORMAL
     assert original.layered_recipe is None
     assert original.scenes is not None and original.scenes.selector_codes == RGBIC_LOCAL_SCENES
+    assert bk_early.scenes is not None and not bk_early.scenes.uploads
+    assert bk_early.scenes.selector_codes == RGBIC_LOCAL_SCENES
+    assert bk_early.layered_recipe is Recipe.NORMAL
+    assert bk_no_firmware.scenes is not None and not bk_no_firmware.scenes.uploads
+    assert bk_no_firmware.scenes.selector_codes == RGBIC_LOCAL_SCENES
+    assert bk_no_firmware.layered_recipe is None
     assert telink_music.music is not None and telink_music.music.recipe is Recipe.RGBIC
     assert current.music is not None and current.music.recipe is not None
     assert bk.music is not None and bk.music.recipe is not None
