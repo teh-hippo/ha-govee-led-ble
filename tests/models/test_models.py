@@ -296,7 +296,7 @@ def test_h6179_local_scene_has_only_one_code_byte() -> None:
 @pytest.mark.parametrize(
     "sku",
     (
-        "H1771 H1A42 H1A43 H1AB2 H6006 H600A H601C H6020 H6022 H6046 H6053 H605C H6072 H6076 H607C H6093 H6097 "
+        "H1771 H1A42 H1A43 H1AB2 H6006 H600A H600B H601C H6020 H6022 H6046 H6053 H605C H6072 H6076 H607C H6093 H6097 "
         "H6099 H60A1 H60A6 H60B0 H60B2 H6102 H6117 H6125 H6127 H612A H6138 H6139 H613B H6159 H617A H617C H617E H617F "
         "H6181 H6182 H618A H6199 H619A H61E5 H61F5 H66A0 H7020 H7025 H7029 H705A H70C2 H8604"
     ).split(),
@@ -329,6 +329,16 @@ def test_segmented_scene_operations(sku: str, firmware: str) -> None:
         firmware == "1.06.00"
     )
     assert not scenes.accepts(CatalogueScene("Graffiti", 403, SceneType.GRAFFITI, b""))
+
+
+@pytest.mark.parametrize("protocol", [ProtocolId(1, 1), ProtocolId(2, 1)])
+def test_h600b_scene_operations(protocol: ProtocolId) -> None:
+    model = resolve(registry.MODELS["H600B"], "1.00.11", "4.01.01", protocol)
+    assert model.scenes is not None
+    for kind in (SceneType.PLAIN, SceneType.PALETTE):
+        assert model.scenes.accepts(CatalogueScene("Supported", 401, kind, b""))
+    for kind in (SceneType.LAYERED, SceneType.GRAFFITI, SceneType.NATIVE):
+        assert not model.scenes.accepts(CatalogueScene("Unsupported", 401, kind, b""))
 
 
 def test_h6046_held_poll_keeps_state_and_segments_fresh() -> None:

@@ -30,6 +30,7 @@ New models start as Experimental.  Share everyday-use confirmations on the linke
 | **H1AB2** | ✅ Supported |
 | **H6006** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/869) |
 | **H600A** | ✅ Supported |
+| **H600B** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/881) |
 | **H601C** | ✅ Supported |
 | **H6020** | ✅ Supported |
 | **H6022** | ✅ Supported |

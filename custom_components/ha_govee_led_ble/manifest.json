@@ -750,6 +750,30 @@
             "local_name": "H600A_*"
         },
         {
+            "local_name": "ihoment_H600B*"
+        },
+        {
+            "local_name": "Govee_H600B*"
+        },
+        {
+            "local_name": "Minger_H600B*"
+        },
+        {
+            "local_name": "GBK_H600B*"
+        },
+        {
+            "local_name": "GVH_H600B*"
+        },
+        {
+            "local_name": "GVH600B*"
+        },
+        {
+            "local_name": "GV600B*"
+        },
+        {
+            "local_name": "H600B_*"
+        },
+        {
             "local_name": "ihoment_H6093*"
         },
         {
