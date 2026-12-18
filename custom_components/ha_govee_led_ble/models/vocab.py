@@ -1076,7 +1076,12 @@ class Model:
     @property
     def optional_setting_reads(self) -> frozenset[Read]:
         """Inline video state does not depend on a supplementary independent zone reading."""
-        if self.video is not None and self.video.inline_zones and self.video.independent_zone_register:
+        if (
+            self.video is not None
+            and self.video.inline_zones
+            and self.video.independent_zone_register
+            and Read.RELATIVE_BRIGHTNESS in self.setting_reads
+        ):
             return frozenset({Read.RELATIVE_BRIGHTNESS})
         return frozenset()
 
