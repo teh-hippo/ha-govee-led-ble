@@ -29,12 +29,9 @@ const testCatalogue = {
 const makeDevice = (model: string) => ({
   config_entry_id: `entry-${model.toLowerCase()}`, display_name: `${model} Strip`, model,
   segment_count: 15,
-  light_entity_id: `light.${model.toLowerCase()}`,   confirmation_issue: 596,
-  support_quality: ["TEST-FEEDBACK", "TEST-DEST", "TEST-OTHER"].includes(model)
-    ? "experimental"
-    : "supported",
+  light_entity_id: `light.${model.toLowerCase()}`,
   effect_categories: ["scenes", "video", "effects", "multi_layered", "reactive", "advanced"],
-  show_experimental_feedback: true, hw_version: "1.00.00", fw_version: "1.00.00",
+  hw_version: "1.00.00", fw_version: "1.00.00",
   wifi_fw_version: null, wifi_hw_version: null, can_control: true,
   live_restore: true, active_state: null, retained_music_edit: null,
   effect_compatibilities: {}, catalogue: testCatalogue,
@@ -51,11 +48,7 @@ const testContracts = {
     devices: [
       "TEST",
       "TEST-SCENE",
-      "TEST-FEEDBACK",
       "TEST-PAINT",
-      "TEST-DEST",
-      "TEST-OTHER",
-      "TEST-ALT",
     ].map(makeDevice),
     custom_catalogue: { catalogue: testCatalogue },
     library_item: {
@@ -341,53 +334,6 @@ test("Studio can create either palette format when a device advertises both", as
   });
 });
 
-async function mountFeedbackPanel(page: Page, model = "TEST-FEEDBACK", showFeedback = true): Promise<void> {
-  await page.evaluate(async ({ model, showFeedback }) => {
-    const modulePath = "/src/panel.ts";
-    const { GoveeLedEffectStudio } = await import(modulePath);
-    const contracts = (window as unknown as { studioContracts: any }).studioContracts;
-    const device = {
-      ...contracts.responses.devices.find((item: { model: string }) => item.model === model),
-      hw_version: "3.01.10",
-      fw_version: null,
-      show_experimental_feedback: showFeedback,
-      display_name: "Private device name",
-      effect_categories: [],
-    };
-    const responses: Record<string, unknown> = {
-      devices: { integration_version: contracts.integration_version, devices: [device] },
-      "library/list": { generation: 0, items: [] },
-      "preview/release": { released: true },
-      "preview/stop": { stopped: true },
-      "user_state/get": {
-        user_state: { owner_id: "private-owner", recent_colours: [], selected_config_entry_id: device.config_entry_id, navigation: {} },
-      },
-    };
-    const calls: string[] = [];
-    const panel = new GoveeLedEffectStudio() as GoveeLedEffectStudio;
-    const hass: HomeAssistant = {
-      user: { is_admin: false },
-      async callWS<T>(message: Record<string, unknown>): Promise<T> {
-        const type = String(message.type).replace("ha_govee_led_ble/editor/", "");
-        calls.push(type);
-        panel.dataset.calls = JSON.stringify(calls);
-        if (!(type in responses)) throw new Error(`Unexpected WebSocket call: ${type}`);
-        return structuredClone(responses[type]) as T;
-      },
-      async callService() { throw new Error("Feedback must not call services"); },
-      connection: { async subscribeMessage() { return () => undefined; } },
-    };
-    panel.hass = hass;
-    document.body.replaceChildren(panel);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: window.innerWidth < 1000
-        ? { writeText: () => Promise.reject(new DOMException("Denied", "NotAllowedError")) }
-        : undefined,
-    });
-  }, { model, showFeedback });
-}
-
 test("video-only startup never mounts a hidden scene browser", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -635,88 +581,6 @@ for (const width of [320, 1280]) {
     expect(await panel.locator(".editor-surface").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   });
 }
-
-for (const viewport of [{ width: 320, height: 844 }, { width: 1280, height: 900 }]) {
-  test(`compact feedback remains copyable and links to one issue at ${viewport.width}px`, async ({ page }) => {
-    const firstDevice = testContracts.responses.devices.find(device => device.model === "TEST-FEEDBACK")!;
-    await page.setViewportSize(viewport);
-    await mountFeedbackPanel(page);
-    const share = page.getByRole("button", { name: "Feedback", exact: true });
-    await expect(share).toBeVisible();
-    const notice = page.locator(".support-notice");
-    expect(await notice.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    expect(await notice.locator(":scope > span").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    const centres = await notice.locator(":scope > span, button").evaluateAll(elements =>
-      elements.map(element => { const rect = element.getBoundingClientRect(); return rect.y + rect.height / 2; }));
-    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThan(1);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    const callsBefore = await page.locator("ha-govee-led-ble-editor").getAttribute("data-calls");
-    await share.click();
-    const dialog = page.getByRole("dialog", { name: "Device feedback" });
-    await expect(dialog).toBeVisible();
-    const report = dialog.getByRole("textbox", { name: "Details", exact: true });
-    await expect(report).toHaveValue(/Hardware version: 3\.01\.10/);
-    await expect(report).toHaveValue(/Firmware version: not yet observed/);
-    await expect(report).not.toHaveValue(/Private device name|private-owner/);
-    expect(await report.inputValue()).not.toContain(firstDevice.config_entry_id);
-    await dialog.getByRole("button", { name: "Copy details", exact: true }).click();
-    await expect(dialog.getByRole("status")).toContainText(viewport.width < 1000 ? "Copying failed" : "Copying is unavailable");
-    expect(await report.evaluate((element: HTMLTextAreaElement) => {
-      element.focus();
-      element.select();
-      return element.selectionEnd === element.value.length;
-    })).toBe(true);
-    expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-    await page.evaluate(() => {
-      Object.defineProperty(navigator, "clipboard", {
-        configurable: true,
-        value: { async writeText(text: string) { document.body.dataset.copiedReport = text; } },
-      });
-    });
-    await dialog.getByRole("button", { name: "Copy details", exact: true }).click();
-    await expect(dialog.getByRole("status")).toContainText("Copied.");
-    expect(await page.locator("body").getAttribute("data-copied-report")).toBe(await report.inputValue());
-    const openGitHub = dialog.getByRole("button", { name: "Open GitHub (new tab)", exact: true });
-    const reportBox = await report.boundingBox();
-    const copyBox = await dialog.getByRole("button", { name: "Copy details", exact: true }).boundingBox();
-    const openBox = await openGitHub.boundingBox();
-    if (!reportBox || !copyBox || !openBox) throw new Error("Feedback actions must be visible");
-    expect(copyBox.y).toBeGreaterThanOrEqual(reportBox.y + reportBox.height);
-    expect(copyBox.y + copyBox.height).toBeLessThan(openBox.y);
-    await page.context().route("https://github.com/teh-hippo/ha-govee-led-ble/issues/596", route =>
-      route.fulfill({ contentType: "text/html", body: "<h1>Model confirmation issue</h1>" }));
-    const opened = page.waitForEvent("popup");
-    await openGitHub.click();
-    const issuePage = await opened;
-    await expect(issuePage).toHaveURL("https://github.com/teh-hippo/ha-govee-led-ble/issues/596");
-    await issuePage.close();
-    expect(await page.locator("ha-govee-led-ble-editor").getAttribute("data-calls")).toBe(callsBefore);
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-    await expect(share).toBeFocused();
-  });
-}
-
-test("feedback dismissal survives reloads, stays per light and does not leak to another tab", async ({ page }) => {
-  await mountFeedbackPanel(page);
-  await page.getByRole("button", { name: "Hide feedback for this session" }).click();
-  await expect(page.locator(".support-notice")).toHaveCount(0);
-  await page.reload();
-  await mountFeedbackPanel(page);
-  await expect(page.locator(".support-notice")).toHaveCount(0);
-  await mountFeedbackPanel(page, "TEST-DEST");
-  await expect(page.getByRole("button", { name: "Feedback", exact: true })).toBeVisible();
-  await mountFeedbackPanel(page, "TEST-OTHER", false);
-  await expect(page.locator(".support-notice")).toHaveCount(0);
-  await mountFeedbackPanel(page, "TEST-ALT");
-  await expect(page.locator(".support-notice")).toHaveCount(0);
-
-  const otherTab = await page.context().newPage();
-  await otherTab.goto("/tests/browser/fixtures/palette-editor.html");
-  await mountFeedbackPanel(otherTab);
-  await expect(otherTab.getByRole("button", { name: "Feedback", exact: true })).toBeVisible();
-  await otherTab.close();
-});
 
 test("painted segment taps finish with a committed interaction", async ({
   page,

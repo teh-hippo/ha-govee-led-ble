@@ -119,7 +119,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   has software vectors but no physical confirmation.
 
 - **H6182 discovery.** Only an observed original name or a `GBK_` name with a protocol ID selects a controller.
-  Unlisted pairs follow 2/1 experimentally.  Original controllers require hardware but not firmware.  Visible colour and restoration remain unverified on hardware.
+  Unlisted pairs follow 2/1 as an unlisted-ID fallback.  Original controllers require hardware but not firmware.  Visible colour and restoration remain unverified on hardware.
 - **H1A42 scenes.** The catalogue offers Illumination and White Light (42 and 43), but the lamp refuses them
   (issue #769).  Its catalogue excludes both.
 - **H6179 scenes.** The generator selects the seven built-in codes from the download, retaining local template
@@ -148,7 +148,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   3/1 on hardware 3.00.00 or later gets format 1 regardless of firmware number.
 - **H6139 unlisted IDs use the newest listed controller.** Only a `GBK_` name supplies an advertised ID. For
   parsed type-39 pairs the reference opens the ordinary editor only for 10/1 and 10/2. For 1/1 and 10/0 it
-  refuses to open it; the integration instead applies its experimental 10/2 fallback. This is not hardware evidence.
+  refuses to open it; the integration instead applies its unlisted-ID 10/2 fallback. This is not hardware evidence.
   A null cached protocol bypasses the reference's pair comparison; this does not establish an editor dialect.
   Rebuild resolves an absent ID separately from an unlisted pair, using its no-ID rules.
 - **DreamView uses existing groups.** Home Assistant can change settings, switch DreamView on or off, and connect

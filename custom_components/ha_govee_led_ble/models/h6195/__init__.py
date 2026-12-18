@@ -151,6 +151,4 @@ MODEL = Model(
             otherwise=Outcome(music_modes=RGB_MUSIC.modes),
         ),
     ),
-    experimental=True,
-    confirmation_issue=855,
 )

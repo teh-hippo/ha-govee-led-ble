@@ -49,7 +49,6 @@ def test_only_a_gbk_name_supplies_the_protocol_id() -> None:
         "bloom",
         "shiny",
     ]
-    assert not model.experimental
 
 
 @pytest.mark.parametrize(
@@ -60,9 +59,8 @@ def test_a_name_the_reference_would_not_admit_leaves_the_lamp_waiting(name: str,
     assert _identity(name, protocol).missing
 
 
-def test_an_unlisted_gbk_id_is_handled_as_2_1_and_marked_experimental() -> None:
+def test_an_unlisted_gbk_id_is_handled_as_2_1() -> None:
     model = _lamp("GBK_H6182_1234", ProtocolId(1, 1))
-    assert model.experimental
     assert model.music is not None and [mode.slug for mode in model.music.modes][:2] == ["dynamic", "soft"]
 
 

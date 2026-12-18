@@ -262,54 +262,6 @@ export const effectStudioPanelStyles = [
       white-space: nowrap;
     }
 
-    .support-notice {
-      display: flex;
-      flex-wrap: nowrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--studio-tight-gap);
-      margin: 0;
-      padding: var(--studio-tight-gap) var(--studio-section-gap);
-      border-bottom: var(--studio-border-width) solid var(--studio-border);
-      color: var(--primary-text-color);
-      background: color-mix(
-        in srgb,
-        var(--warning-color, #ff9800) 14%,
-        var(--primary-background-color)
-      );
-      font-size: var(--studio-parameter-label-size);
-      line-height: var(--studio-muted-line-height);
-      white-space: nowrap;
-    }
-
-    .support-notice > span {
-      flex: 1 1 auto;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .support-notice button {
-      flex: 0 0 auto;
-      min-width: var(--studio-touch-target-size);
-      padding-inline: var(--studio-tight-gap);
-    }
-
-    .feedback-dialog textarea {
-      width: 100%;
-      resize: vertical;
-      font: inherit;
-    }
-
-    .feedback-dialog .feedback-copy {
-      margin-top: var(--studio-tight-gap);
-    }
-
-    .feedback-dialog .dialog-actions {
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
     .light-control-button {
       display: inline-grid;
       width: var(--studio-touch-target-size);
@@ -947,10 +899,6 @@ export const effectStudioPanelStyles = [
       .toolbar-control:hover,
       .toolbar-mode-button[aria-pressed="true"] {
         background: var(--studio-blue-soft);
-      }
-
-      .support-notice {
-        background: var(--primary-background-color);
       }
 
       .native-light-control.light-state-on,

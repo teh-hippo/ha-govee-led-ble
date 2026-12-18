@@ -145,7 +145,6 @@ def test_brightness_and_picker_kelvin_follow_the_effective_identity(
     for reply_selector in (0x02, 0x0D):
         reply = _reply(model, bytes([0xAA, 5, reply_selector]) + companion + b"\x0f\xa0" + companion)
         assert reply.fields[("colour", 1)] == 4000
-    assert model.experimental is (protocol == (1, 1))
 
 
 @pytest.mark.parametrize(

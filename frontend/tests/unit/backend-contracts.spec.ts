@@ -42,7 +42,7 @@ beforeAll(() => {
 from types import SimpleNamespace
 import json
 from pathlib import Path
-from custom_components.ha_govee_led_ble.const import CONF_SHOW_EXPERIMENTAL_FEEDBACK, DOMAIN
+from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.defaults import DATA_KEY as DEFAULTS_KEY
 from custom_components.ha_govee_led_ble.effect_names import supported_categories
 from custom_components.ha_govee_led_ble.effects.content import Item
@@ -82,7 +82,6 @@ for model in MODELS.values():
         device_state = SimpleNamespace(value=lambda _key: None)
         coordinator = SimpleNamespace(
             resolved=resolved,
-            experimental=model.experimental,
             effect_categories=supported_categories(resolved),
             device=SimpleNamespace(
                 identity=identity,
@@ -93,7 +92,7 @@ for model in MODELS.values():
         entry = SimpleNamespace(
             entry_id=f"live-{model.sku}-{resolved_index}",
             title=model.sku,
-            options={CONF_SHOW_EXPERIMENTAL_FEEDBACK: False},
+            options={},
             runtime_data=coordinator,
         )
         devices.append(view.device_payload(entry, f"light.{model.sku.lower()}", True))

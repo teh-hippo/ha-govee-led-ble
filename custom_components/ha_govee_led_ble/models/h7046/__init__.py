@@ -110,8 +110,6 @@ def _switched(slug: str, setting: str) -> MusicMode:
 
 MODEL = Model(
     sku="H7046",
-    experimental=True,
-    confirmation_issue=851,
     protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)}),
     require_listed_protocol_id=True,
     capabilities=capabilities.segmented_rgbic,

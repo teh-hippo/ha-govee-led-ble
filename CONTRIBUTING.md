@@ -2,42 +2,33 @@
 
 ## Requesting support or suggesting fixes
 
-Keep one support request per exact SKU for initial support and owner verification, not one issue for its lifetime.
+Keep one support request per exact SKU for initial support, not one issue for its lifetime.
 Work on a model starts from its SKU and the reference, not from an issue thread.
 Open separate issues for multiple models even when symptoms appear related; omit a SKU only for model-independent integration bugs.
 Use a [model support request](.github/ISSUE_TEMPLATE/model-support.yml) for unregistered SKUs and a [bug report](.github/ISSUE_TEMPLATE/bug-report.yml) for any implemented model or shared fault.
-Keep Experimental confirmations on the linked request.  Maintainers split distinct bugs out of confirmations and cross-link them rather than asking owners to file twice.
-Include the SKU in the title and description; point `confirmation_issue` and the README Experimental link to the model's support request.
+Include the SKU in the title and description.
 Name affected models in issue and PR descriptions.
 
 When consolidating existing threads, retain active owner discussion; otherwise prefer the original request.
 Preserve closed-thread history, link it from the survivor and update feedback links.
-New Supported-model bugs and features use fresh issues, retaining historical feedback links.
+New bugs and features for listed models use fresh issues, retaining historical feedback links.
 
 Describe problems through observed behaviour and sanitised diagnostics.
 Correct message layouts in the model's `.ksy` or the shared block that defines them.
 Keep Bluetooth addresses, serial numbers, account details and other unique identifiers private.
 
-## Support status
+## Adding a model
 
-Retain the existing model's status and any active confirmation issue when changing its implementation.
-Check for owner-confirmed promotions on `master` since the stable release before carrying an older status forward.
-Both labels require the same engineering work.  Missing in-scope behaviour is a defect, not a consequence of the label.
-Owner confirmation does not prove every feature or firmware was tested.  Document [known limits](docs/known-problems.md).
-The 9.0 baseline grandfathered existing models as Supported without claiming hardware verification.
-New models start as `Experimental` and ship through operator-published master candidates.
+Every listed model has the same standing; there is no support tier or promotion step.
+Listing does not prove every feature or firmware was tested on hardware.  Document [known limits](docs/known-problems.md).
+New models ship through operator-published master candidates.
 Check the [historical baseline gate](docs/compatibility.md#the-byte-baseline) before admission.
-Link the model's issue from the PR; it stays open until an owner confirms the model.
-Owner confirmation is required for promotion from `Experimental` to `Supported`, not for implementation.
-A credible report that the exact model works in ordinary use is enough, even without a feature checklist.
-Discovery or connection alone is not confirmation.
-Track specific defects separately if ordinary use is confirmed.  If the report is ambiguous, ask what worked.
-After confirmation, clear `experimental` in `models/<sku>/__init__.py` and update the README.
-An unfamiliar protocol ID on a known model is a separate revision report, not a change to the whole model's status.
+Close the model's request from the PR that adds it.  Owners report later problems as bugs.
+An unfamiliar protocol ID on a known model is a separate revision report.
 
 ## Repository non-goals
 
-Runtime support excludes these features for every model, including Experimental ones:
+Runtime support excludes these features for every model:
 
 - AI filters;
 - Wi-Fi provisioning, cloud control, or account and network setup;
@@ -214,7 +205,7 @@ Agents also follow the [approval rules](AGENTS.md#continue-through-the-approved-
 
 1. **Local review.** State the user-visible change, affected callers and upgrade impact.
    Finish the in-scope investigation and implementation.  For models, resolve gaps in the required
-   [reference evidence](docs/evidence.md) independently of [owner confirmation](#support-status).
+   [reference evidence](docs/evidence.md) before admission.
    Local review is complete when the integrated change has passed [review](#review-and-change-design)
    and applicable [checks](#development) and is committed locally.
    Report the commit, results and remaining risks together.  Separate software evidence from hardware results.

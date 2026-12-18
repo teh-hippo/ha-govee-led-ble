@@ -58,7 +58,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
                 "wifi_firmware": device.identity.wifi_firmware,
                 "wifi_hardware": device.identity.wifi_hardware,
                 "missing": device.identity.missing,
-                "experimental": coordinator.experimental,
+                "unlisted_protocol_id": coordinator.unlisted_protocol_id,
                 "rule_outcomes": rules,
                 "connected": device.link.connected,
                 "hold": device.link.hold,

@@ -18,68 +18,67 @@ Connect directly or through an ESPHome Bluetooth proxy, and create custom effect
 
 This table describes the code in this checkout.  For an installed version, check the README at its [release tag][release-url].
 The 9.0 rebuild brought existing models into support without requiring new hardware confirmations.  Not every revision has been tested.
-New models start as Experimental.  Share everyday-use confirmations on the linked request.
 [Report a bug](https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=bug-report.yml) for any listed model or shared problem.
 [Request a model](https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=model-support.yml) if yours is missing.
 
-| Model | Status |
-| --- | --- |
-| **H1771** | ✅ Supported |
-| **H1A42** | ✅ Supported |
-| **H1A43** | ✅ Supported |
-| **H1AB2** | ✅ Supported |
-| **H6006** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/869) |
-| **H600A** | ✅ Supported |
-| **H600B** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/881) |
-| **H601C** | ✅ Supported |
-| **H6020** | ✅ Supported |
-| **H6022** | ✅ Supported |
-| **H6042** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/866) |
-| **H6046** | ✅ Supported |
-| **H6053** | ✅ Supported |
-| **H6072** | ✅ Supported |
-| **H6076** | ✅ Supported |
-| **H607C** | ✅ Supported |
-| **H605C** | ✅ Supported |
-| **H6093** | ✅ Supported |
-| **H6097** | ✅ Supported |
-| **H6099** | ✅ Supported |
-| **H60A1** | ✅ Supported |
-| **H60A6** | ✅ Supported |
-| **H60B0** | ✅ Supported |
-| **H60B2** | ✅ Supported |
-| **H6102** | ✅ Supported |
-| **H6117** | ✅ Supported |
-| **H6125** | ✅ Supported |
-| **H6127** | ✅ Supported |
-| **H612A** | ✅ Supported |
-| **H6138** | ✅ Supported |
-| **H6139** | ✅ Supported |
-| **H613B** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/858) |
-| **H6144** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/870) |
-| **H6159** | ✅ Supported |
-| **H6179** | ✅ Supported |
-| **H617A** | ✅ Supported |
-| **H617C** | ✅ Supported |
-| **H617E** | ✅ Supported |
-| **H617F** | ✅ Supported |
-| **H6181** | ✅ Supported |
-| **H6182** | ✅ Supported |
-| **H618A** | ✅ Supported |
-| **H6195** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/855) |
-| **H6199** | ✅ Supported |
-| **H619A** | ✅ Supported |
-| **H61E5** | ✅ Supported |
-| **H61F5** | ✅ Supported |
-| **H66A0** | ✅ Supported |
-| **H70C2** | ✅ Supported |
-| **H7020** | ✅ Supported |
-| **H7025** | ✅ Supported |
-| **H7029** | ✅ Supported |
-| **H7046** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/851) |
-| **H705A** | ✅ Supported |
-| **H70B1** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/846) |
-| **H8604** | ✅ Supported |
+| Model |
+| --- |
+| **H1771** |
+| **H1A42** |
+| **H1A43** |
+| **H1AB2** |
+| **H6006** |
+| **H600A** |
+| **H600B** |
+| **H601C** |
+| **H6020** |
+| **H6022** |
+| **H6042** |
+| **H6046** |
+| **H6053** |
+| **H6072** |
+| **H6076** |
+| **H607C** |
+| **H605C** |
+| **H6093** |
+| **H6097** |
+| **H6099** |
+| **H60A1** |
+| **H60A6** |
+| **H60B0** |
+| **H60B2** |
+| **H6102** |
+| **H6117** |
+| **H6125** |
+| **H6127** |
+| **H612A** |
+| **H6138** |
+| **H6139** |
+| **H613B** |
+| **H6144** |
+| **H6159** |
+| **H6179** |
+| **H617A** |
+| **H617C** |
+| **H617E** |
+| **H617F** |
+| **H6181** |
+| **H6182** |
+| **H618A** |
+| **H6195** |
+| **H6199** |
+| **H619A** |
+| **H61E5** |
+| **H61F5** |
+| **H66A0** |
+| **H70C2** |
+| **H7020** |
+| **H7025** |
+| **H7029** |
+| **H7046** |
+| **H705A** |
+| **H70B1** |
+| **H8604** |
 
 To request another model or suggest a device-specific fix, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -180,7 +179,7 @@ Download `ha_govee_led_ble.zip` from the [latest GitHub release][release-url], e
 ### Setup and options
 
 Confirm the discovered model or enter the light's Bluetooth address and exact model from the device label.
-Only models in [Device support](#device-support) are supported.  Experimental models show a confirmation notice.
+Only models in [Device support](#device-support) are supported.
 Where offered, **Register Effect Studio panel** adds one shared sidebar panel while any enabled light requests it.
 Hide it just for yourself in your Home Assistant profile.
 
@@ -192,7 +191,6 @@ Open **Settings → Devices & services → Govee LED BLE → Configure** to chan
 - Choose the available effect categories for Studio and the light's picker.
   **Prefix effects** adds the category to names.  Update automations that use those names.
   **Always include my custom effects** keeps compatible saved items visible regardless of category, not effects that require overwrite permission.
-- **Show experimental feedback notice** controls the notice for everyone using this light.
 
 Use **Reconfigure** to correct the model.  Changing model removes model-specific effect options.
 To remove a light, open its entry's menu under **Devices & services**, choose **Delete** and confirm.

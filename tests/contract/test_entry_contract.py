@@ -2,7 +2,6 @@
 
 import json
 import logging
-from dataclasses import replace
 from typing import Any
 from unittest.mock import patch
 
@@ -19,7 +18,6 @@ from pytest_homeassistant.components.diagnostics import get_diagnostics_for_conf
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
-from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import govee_entry
 from tests.fake_lamp import ADDRESS, WHITE, Domain
@@ -377,23 +375,19 @@ async def test_manual_model_mismatch_prevents_connection(hass) -> None:
 
 
 @pytest.mark.parametrize("lamp", ["HPART"], indirect=True)
-async def test_experimental_lamp_without_effects_skips_studio(hass, lamp, monkeypatch) -> None:
-    monkeypatch.setitem(MODELS, "HPART", replace(MODELS["HPART"], experimental=True, confirmation_issue=123))
+async def test_lamp_without_effects_skips_studio(hass, lamp) -> None:
     flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     with patch("custom_components.ha_govee_led_ble.config_flow.async_validate_ble_connection"):
-        form = await hass.config_entries.flow.async_configure(flow["flow_id"], {"address": ADDRESS, "model": "HPART"})
-    assert form["step_id"] == "experimental"
-    assert form["description_placeholders"]["feedback_url"].endswith("/issues/123")
-    result = await hass.config_entries.flow.async_configure(form["flow_id"], {})
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], {"address": ADDRESS, "model": "HPART"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     entry = result["result"]
     assert entry.options == {}
     form = await hass.config_entries.options.async_init(entry.entry_id)
     defaults = {str(key): key.default() for key in form["data_schema"].schema}
-    assert defaults == {"connection_mode": "release", "show_experimental_feedback": True}
-    await hass.config_entries.options.async_configure(form["flow_id"], {"show_experimental_feedback": False})
+    assert defaults == {"connection_mode": "release"}
+    await hass.config_entries.options.async_configure(form["flow_id"], {"connection_mode": "hold"})
     await hass.async_block_till_done()
-    assert entry.options == {"connection_mode": "release", "show_experimental_feedback": False}
+    assert entry.options == {"connection_mode": "hold"}
     await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -445,5 +439,4 @@ async def test_options_offer_release_by_default_and_keep_their_keys(hass, setup_
         "prefix_effect_names": False,
         "always_include_custom_effects": False,
     }
-    assert "show_experimental_feedback" not in defaults  # Studio shows that notice only for Experimental models
     assert result["type"] is FlowResultType.CREATE_ENTRY

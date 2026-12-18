@@ -23,27 +23,27 @@ Snapshot taken 2026-12-03 from `master` at the 8.0.0-rc line.
   - **H**: HA dev instance on owned hardware. Only H617A, H618A and H6199 are owned.
   - **N**: needs an owner of that SKU. Keep the evidence fixtures that stand in for it.
   - **n/a**: pure process or docs.
-- Model rows reflect the snapshot.  Check discovery and feedback links against [current support policy](../CONTRIBUTING.md#support-status).
+- Model rows reflect the snapshot.  Check discovery against [current model policy](../CONTRIBUTING.md#adding-a-model).
 
 ## Acceptance cases
 
 | # | SKU(s) | Area | Type | State | Resolution | Acceptance (observable behaviour) | Check |
 |---|---|---|---|---|---|---|---|
-| #839 | H6020 | Scenes | model | open | #841 (Experimental) | Discovered from its `Govee_H6020_` name; power, brightness and RGB work; scenes use the evidenced upload route; Sunrise and Fireworks are not offered until BLE-confirmed; status Experimental and linked to #839. | I + N |
+| #839 | H6020 | Scenes | model | open | #841 | Discovered from its `Govee_H6020_` name; power, brightness and RGB work; scenes use the evidenced upload route; Sunrise and Fireworks are not offered until BLE-confirmed. | I + N |
 | #836 | H1A43 | Docs/process | process | closed (dup) | #837 | n/a: confirmation thread folded into #835. | n/a |
-| #835 | H1A43 | Identity | model | open | #837 (Experimental) | Discovered; protocol ID 1/3 with required encryption opens an encrypted session before any control write and is never treated as H1A42 (protocol ID 1/2). | I + N |
+| #835 | H1A43 | Identity | model | open | #837 | Discovered; protocol ID 1/3 with required encryption opens an encrypted session before any control write and is never treated as H1A42 (protocol ID 1/2). | I + N |
 | #812 | all (Studio) | Studio | bug | closed | #813 | Live work stays bound to its session, device, sequence and preparation authority: a reconnect never replays a completed write, a foreground control supersedes Live and a stale completion never overwrites a newer owner's status. | U + I + H |
 | #802 | H6102 | Identity | model | open | unresolved | Protocol ID 1/1 with firmware 1.08.08 offers RGB and scenes.  Hardware 1.00.03 selects section brightness and the extended colour selector; 1.00.02 retains masked colour.  Owner confirmation is pending. | I + N |
-| #795 | H70C2 | Discovery | model | open | #807 (Experimental) | Discovered and set up as H70C2 with its own string-light profile; power, brightness and RGB work; Experimental and linked to #795. | I + N |
+| #795 | H70C2 | Discovery | model | open | #807 | Discovered and set up as H70C2 with its own string-light profile; power, brightness and RGB work. | I + N |
 | #790 | H607C, H60B0, H6020, H60B2 | Scenes | research | open | #791, #822, #832, #840, #841 | Scene uploads use the subtype evidenced for each model (H607C `0a` bodies sent with subtype `0a`, not the generic prefix); hypotheses stay in `speculative/`; H60B2 music status is recognised during effect recovery. | U + N |
 | #788 | H6097, H8604, H66A0 | Music | bug | closed | #789 | Editing an active H6097 music effect makes the new parameters live without reselecting the mode; H8604 apply, verify and recovery never leave partial state or hide contradicting readback. | I + N |
 | #778 | H617C | Controls | bug | closed | #785 | While the device reports a DIY or unnamed effect, the light publishes no `rgb_color`; a startup default is never shown as observed colour. | I + H (H617A profile) |
-| #777 | H7029 | Identity | model | open (Supported) | #792, #811, #820, #831 | Unencrypted controls are allowed when the advertised protocol ID says so; per-bulb segments work; Supported. | I + N |
+| #777 | H7029 | Identity | model | open | #792, #811, #820, #831 | Unencrypted controls are allowed when the advertised protocol ID says so; per-bulb segments work. | I + N |
 | #776 | H6076 | Connection | bug (regression) | closed | #779 | After a complete static colour and brightness, selecting a native effect succeeds; completed RGB recovery intent is kept, not discarded. | I + N |
 | #769 | H1A42 | Scenes | bug | closed | #771 | Scene codes 42 and 43 (White Light, Illumination) are not offered on H1A42. | U |
 | #767 | H6159, H6139, H6182, H61E5, H1AB2 | Scenes | bug | closed | #768 | An edited saved palette scene is activated through its authored upload route, not the native selector; H61E5 BLE geometry stays at 12 positions until more evidence. | U + I |
 | #765 | all | Connection | bug | closed | #766 | Stale-GATT recovery uses a client that can clear the service cache; connection failures carry HA's Bluetooth reachability explanation in logs and diagnostics. | U + I |
-| #752 | H6138 | Discovery | model | closed | #772, #781 | Own H6138 profile, set up from the printed SKU; Supported. | I + N |
+| #752 | H6138 | Discovery | model | closed | #772, #781 | Own H6138 profile, set up from the printed SKU. | I + N |
 | #747 | all (Studio) | Frontend | feature | closed | #748 | Studio starts and stays usable on Safari 15.6 (no class static blocks; CSS fallbacks for colour functions and container queries). | U (bundle smoke) |
 | #745 | H617A, H618A | Connection | bug | closed | #744 | After a reload while a native effect runs, choosing another effect or Off succeeds using the retained static colours and brightness that can be read independently. | I + H |
 | #740 | H6199 | Studio | bug | closed | #741 | Turning Live off after a preview restores the static appearance from before the preview. | I + H |
@@ -53,35 +53,35 @@ Snapshot taken 2026-12-03 from `master` at the 8.0.0-rc line.
 | #709 | H6199 (Studio) | Storage | bug (perf) | closed | #714 | Updating one Apply record does not copy or recheck unrelated records; storage limits are kept. | U |
 | #708 | H617A | Studio | bug | closed | #719 | A Live preview superseded during preparation is restored when Live is cancelled; the device never stays on an unselected preview. | I + H |
 | #705 | H6139 | Connection | model | open | #711, #717 | Own profile; switching effects keeps retained recovery state. | I + N |
-| #690 | H618A | Discovery | model | closed | #693, #724, #729 | Own H618A profile; effects restore on protocol ID 3 hardware; Supported. | I + H |
-| #688 | H8604 | Video | model | open | #694, #696, #773, #786, #824 | Video controls, HDMI blank-screen policy, valid softness and readback; declared effect workflows admitted; Experimental. | I + N |
-| #687 | H612A | Segments | model | closed | #692, #695, #774, #784, #816 | Geometry qualified before mask writes; scene geometry correct; Supported. | I + N |
+| #690 | H618A | Discovery | model | closed | #693, #724, #729 | Own H618A profile; effects restore on protocol ID 3 hardware. | I + H |
+| #688 | H8604 | Video | model | open | #694, #696, #773, #786, #824 | Video controls, HDMI blank-screen policy, valid softness and readback; declared effect workflows admitted. | I + N |
+| #687 | H612A | Segments | model | closed | #692, #695, #774, #784, #816 | Geometry qualified before mask writes; scene geometry correct. | I + N |
 | #684 | H6199 | Studio | bug | closed | #701 | A palette upload is not reported `applied` unless activation is confirmed; after a BLE timeout the original static appearance can be recovered. | I + H |
 | #664 | H1AB2 | Docs/process | process | closed (not planned) | n/a | n/a: folded into #621. | n/a |
 | #663 | H6093 | Docs/process | process | closed (not planned) | n/a | n/a: folded into #623. | n/a |
 | #662 | H6053 | Connection | model | open | #676, #699, #723, #794, #808, #829, #834 | Paired bars are separate sources; controls qualify without protocol ID reads; effects activate after silent uploads, with paced uploads, stale-GATT recovery and the static bank restored; independent bar brightness is refused before any write on the evidenced revision. | I + N |
 | #654 | H6182 | Docs/process | process | closed | see #651 | n/a: confirmation thread. | n/a |
 | #652 | all (Studio) | Frontend | bug | closed | #653 | Diagnostics longer than 128 characters do not stop Studio updates. | U (frontend unit) |
-| #651 | H6182 | Identity | model | closed | #655, #657, #660, #661, #679 | Legacy H6182 controls stay available without firmware readback; OTA data is never read as an encryption marker; static colours are restored; Supported. | U + I + N |
+| #651 | H6182 | Identity | model | closed | #655, #657, #660, #661, #679 | Legacy H6182 controls stay available without firmware readback; OTA data is never read as an encryption marker; static colours are restored. | U + I + N |
 | #640 | H6159 | Docs/process | process | closed (not planned) | n/a | n/a: folded into #636. | n/a |
 | #637 | all (Studio) | Other | bug | closed | #638 | Every Studio rejection, including validation before BLE, is logged at debug with SKU and reason. | U |
 | #636 | H6159 | Identity | model | closed | #643, #644, #713 | Own profile (not H6127/H6125); colour controls survive missing identity; no lockout after turning off. | I + N |
 | #634 | H6127 | Identity | process | closed | #635, #638, #722, #734 | Setup finishes when identity replies arrive split across notifications. | I |
-| #630 | H6127 | Discovery | model | closed | #635 | Own H6127 profile from the `ihoment_H6127` name; Supported. | I + N |
+| #630 | H6127 | Discovery | model | closed | #635 | Own H6127 profile from the `ihoment_H6127` name. | I + N |
 | #628 | H60B0 | Studio | feature | closed | no linked PR (see #656) | Studio can capture the current static layout as a preset and create new presets from scratch. | I |
 | #624 | all | Controls | bug | closed | #625 | Every Kelvin-capable SKU declares its own range per revision; requests are clamped to that range; valid native readback outside it is kept. | U (profile invariant) |
 | #623 | H6093 | Projector | model | open | #666, #667, #675, #689, #815 | Native projector profile: power, aurora/stars, colours, patterns and scenes through the projector route; sounds and controls survive interruptions and BLE releases. | I + N |
 | #622 | H6022 | Scenes | model | open | #707, #819 | Own profile; scenes restore after colour temperature. | I + N |
-| #621 | H1AB2 | Controls | model | closed | #665, #674, #678 | Native profile with 1000–10000 K; effects restore after segment edits; Supported. | I + N |
+| #621 | H1AB2 | Controls | model | closed | #665, #674, #678 | Native profile with 1000–10000 K; effects restore after segment edits. | I + N |
 | #607 | H705A | Docs/process | process | closed (not planned) | n/a | n/a: folded into #596. | n/a |
 | #603 | H60B2 | Docs/process | process | closed | see #600 | n/a: confirmation thread. | n/a |
-| #600 | H60B2 | Segments | model | closed | #605, #608, #609 | Whole-lamp and per-head RGB with correct head names; missing hardware reply tolerated; Supported. | I + N |
-| #596 | H705A | Discovery | model | open | #612 | Own H705A profile (not H7025); Experimental. | I + N |
+| #600 | H60B2 | Segments | model | closed | #605, #608, #609 | Whole-lamp and per-head RGB with correct head names; missing hardware reply tolerated. | I + N |
+| #596 | H705A | Discovery | model | open | #612 | Own H705A profile (not H7025). | I + N |
 | #590 | H617A | Connection | bug (env) | closed | no change (adapter fault) | An unreachable device makes setup retry with a logged reason; HA bootstrap is not blocked indefinitely. | I |
 | #588 | all | Other | bug (perf) | closed | #589 | An idle poll with unchanged state does not rebuild the effect list. | U |
 | #587 | H1A42, H61F5, H66A0 | Connection | bug | closed | #592 | A failed encrypted handshake on a background poll is handled like any BLE failure: the light stays available, with no traceback. | I |
 | #580 | H6181 | Docs/process | process | closed | see #579 | n/a: confirmation thread. | n/a |
-| #579 | H6181 | Identity | model | closed | #581, #593, #594, #595, #641 | Setup succeeds; legacy Kelvin readback recognised; colour controls after connect; music sensitivity and palette modes read; Supported. | I + N |
+| #579 | H6181 | Identity | model | closed | #581, #593, #594, #595, #641 | Setup succeeds; legacy Kelvin readback recognised; colour controls after connect; music sensitivity and palette modes read. | I + N |
 | #577 | none | Docs/process | process | closed | maintainer policy | n/a: release cadence. | n/a |
 | #571 | H605C | Docs/process | process | closed | see #563 | n/a: confirmation thread. | n/a |
 | #570 | H6117 | Studio | feature | closed | #656 | Studio saves and recalls a native static RGB segment composition. | I + H |
@@ -89,37 +89,37 @@ Snapshot taken 2026-12-03 from `master` at the 8.0.0-rc line.
 | #568 | all (Studio) | Studio | feature | closed | #669 | A saved design can be applied to several compatible lights in one Studio action. | I |
 | #567 | H619A | Docs/process | process | closed | see #564 | n/a: confirmation thread. | n/a |
 | #566 | H60B0 | Docs/process | process | closed | see #565 | n/a: confirmation thread. | n/a |
-| #565 | H60B0 | Connection | model | closed | #574, #610, #614, #629, #632 | Combined controls; source colour temperature restored after reload; full layout preserved when stopping effects; Supported. | I + N |
-| #564 | H619A | Segments | model | closed | #572, #737, #830 | Segment readback recovers across revisions; Supported. | I + N |
-| #563 | H605C | Video | model | closed | #575, #648 | Own H605C profile with video controls; Supported. | I + N |
+| #565 | H60B0 | Connection | model | closed | #574, #610, #614, #629, #632 | Combined controls; source colour temperature restored after reload; full layout preserved when stopping effects. | I + N |
+| #564 | H619A | Segments | model | closed | #572, #737, #830 | Segment readback recovers across revisions. | I + N |
+| #563 | H605C | Video | model | closed | #575, #648 | Own H605C profile with video controls. | I + N |
 | #560 | H1A42, H61F5 | Segments | feature | closed | #561 | Segment controls follow the installed IC count (`aa 40`), including cut H1A42 and cut or extended H61F5. | U + I |
 | #558 | H1771 | Docs/process | process | closed | see #551 | n/a: confirmation thread. | n/a |
-| #551 | H1771 | Controls | model | closed | #559, #615, #650, #659 | Front light and wall wash are separate, independently powered entities; effects restore from the current layout; Supported. | I + N |
+| #551 | H1771 | Controls | model | closed | #559, #615, #650, #659 | Front light and wall wash are separate, independently powered entities; effects restore from the current layout. | I + N |
 | #549 | H617C (all) | Connection | bug | open (pending upstream) | #556 (merged) | Every dropped or abandoned BLE client is disconnected and released; repeated failures do not leak D-Bus connections. | I (disconnect accounting) + N |
 | #548 | H61F5 | Segments | bug | closed | #557 | An advertisement never resets a cut strip's segment count; whole-strip Kelvin confirms on the observed segments. | I |
 | #537 | H6117 | Docs/process | process | open | #538, #544, #573, #806 | n/a: confirmation thread (fixes listed under #536 and #569). | n/a |
-| #536 | H6117 | Connection | model | closed | #538, #544, #806 | Own profile; fast and delayed replies kept; static levels preserved across effects; Experimental. | I + N |
+| #536 | H6117 | Connection | model | closed | #538, #544, #806 | Own profile; fast and delayed replies kept; static levels preserved across effects. | I + N |
 | #532 | H6199 | Video | bug | closed | #534 | Video-effect settings and DreamView stored settings are tracked and named separately; blank effect fields do not inherit the last state. | I + H |
 | #518 | H607C | Identity | bug | closed | #519, #616 | A valid identity from the connection marker or current-subscription advert unlocks RGB, Kelvin and Gradual on a healthy connection. | I |
 | #514 | H6199 | Video | bug | closed | #515 | Camera status stays healthy between reports and does not flip to unknown. | I + H |
 | #511 | H607C | Docs/process | process | closed | see #507, #518 | n/a: confirmation thread. | n/a |
-| #507 | H607C | Discovery | model | closed | #513 | Own H607C profile; Supported. | I + N |
+| #507 | H607C | Discovery | model | closed | #513 | Own H607C profile. | I + N |
 | #494 | H600A | Docs/process | process | closed | #499 | n/a: confirmation thread. | n/a |
-| #492 | H600A | Discovery | model | closed | #495 | Bulb discovered from `ihoment_H600A_`; Supported. | I + N |
+| #492 | H600A | Discovery | model | closed | #495 | Bulb discovered from `ihoment_H600A_`. | I + N |
 | #490 | all (Studio) | Frontend | feature | closed | v7.29.0 option | A per-entry "Register Effect Studio panel" option; the panel is removed once every enabled entry opts out. | I |
-| #486 | H6072 | Controls | model | closed | #487, #547 | Revision-aware H6072 floor-lamp profile; Supported. | I + N |
+| #486 | H6072 | Controls | model | closed | #487, #547 | Revision-aware H6072 floor-lamp profile. | I + N |
 | #481 | H6046 | Docs/process | process | closed | #489 | n/a: confirmation thread. | n/a |
-| #479 | H6046 | Discovery | model | closed | #482 | Light bar discovered from `Govee_H6046_`; Supported. | I + N |
+| #479 | H6046 | Discovery | model | closed | #482 | Light bar discovered from `Govee_H6046_`. | I + N |
 | #476 | H6076 | Controls | bug | closed | #475 | On FW 1.04.05, a Kelvin change is confirmed from segment readback and no longer fails as "device command failed". | I + N |
 | #466 | H6097 | Video | bug | closed | #462 | After a native Movie or Game is applied, the effect selector shows the native name; a saved copy shows only when it was chosen. | I |
 | #464 | none | Docs/process | process | closed | #467 | n/a: catalogue size (the content must still load identically). | n/a |
 | #463 | none | Docs/process | process | closed | #468, #477 | n/a: coordinator split. | n/a |
 | #461 | H6097 | Video | bug | closed | #462 | Same as #466; owner report. | I |
 | #457 | none | Other | bug (env) | closed | no change (HACS) | n/a: install problem outside the integration (see #209 for packaging). | n/a |
-| #451 | H7025 | Connection | model | closed | #697, #715, #716, #728 | Static state restored before effects; whole-strip RGB proof kept across a clean planned release; native DIY; Supported. | I + N |
+| #451 | H7025 | Connection | model | closed | #697, #715, #716, #728 | Static state restored before effects; whole-strip RGB proof kept across a clean planned release; native DIY. | I + N |
 | #450 | H66A0 | Docs/process | process | closed | #459, #789 | n/a: confirmation thread. | n/a |
 | #449 | H61F5 | Docs/process | process | closed | #459 | n/a: confirmation thread. | n/a |
-| #448 | H6179 | Controls | model | open | #483, #485 | Setup and RGB state restored; Kelvin and revision-specific controls correct; Experimental. | I + N |
+| #448 | H6179 | Controls | model | open | #483, #485 | Setup and RGB state restored; Kelvin and revision-specific controls correct. | I + N |
 | #447 | H6125 | Docs/process | process | closed | #459 | n/a: confirmation thread. | n/a |
 | #446 | H6099 | Docs/process | process | closed | #459 | n/a: confirmation thread. | n/a |
 | #445 | H6097 | Docs/process | process | closed | #462 | n/a: confirmation thread. | n/a |
@@ -128,7 +128,7 @@ Snapshot taken 2026-12-03 from `master` at the 8.0.0-rc line.
 | #442 | multiple | Docs/process | process | closed | #456, #459 | n/a: retired tracker. | n/a |
 | #441 | all (Studio) | Storage | bug | closed | #454 | The full device catalogue reaches Studio within the WebSocket byte limit (262,144 bytes). | U |
 | #438 | H6199 | Video | bug | closed | #452 | DreamView group controls are exposed and their service calls succeed. | I + H |
-| #431 | H6097 | Video | model | closed | #437 | TV backlight discovered; video and Kelvin work; Supported. | I + N |
+| #431 | H6097 | Video | model | closed | #437 | TV backlight discovered; video and Kelvin work. | I + N |
 | #430 | H6199, H66A0 | Video | process | closed | #436 | DreamView sample fields are named All/Part and Game/Movie, with migration from the old service. | U |
 | #429 | H66A0, H1A42 | Segments | bug | closed | #465 | Segment Kelvin is confirmed from segment pages read after the light settles, not from an `aa 05` echo. | I + N |
 | #427 | H6099 (Studio) | Storage | bug | closed | fixed in v7.21.0 | The Studio catalogue stays within the JSON value cap; Studio loads. | U |
@@ -137,11 +137,11 @@ Snapshot taken 2026-12-03 from `master` at the 8.0.0-rc line.
 | #416 | H617A | Connection | bug | closed | env fix (#459 ref) | A peer-terminated connection during setup leads to a retry, not a stuck `setup_in_progress`. | I + H |
 | #415 | all (Studio) | Frontend | bug | closed | #419 | The colour picker stays open in the iOS Companion app. | U (WebKit) |
 | #413 | H617C | Connection | bug | closed | #423 | H617C connects and has Studio, 30-IC music, gradual and readback. | I + N |
-| #411 | all (Studio) | Frontend | feature | closed | #456 | The Experimental notice links to the model's feedback issue with diagnostics guidance. | U |
+| #411 | all (Studio) | Frontend | feature | closed | #456 | Superseded: Studio no longer shows a model support notice. | n/a |
 | #409 | none | Docs/process | process | closed | #410 | n/a | n/a |
 | #408 | H66A0 | Video | feature | closed | b926af7 | H66A0 DreamView uses the shared DreamView grammar with no `!= H6099` gates. | U + N |
 | #406 | none | Docs/process | process | closed | #407 | n/a | n/a |
-| #404 | all | Docs/process | process | closed | #405 | n/a: each SKU has one status (Supported/Experimental). | n/a |
+| #404 | all | Docs/process | process | closed | #405 | Superseded: listed models have no support status. | n/a |
 | #403 | H601C | Scenes | bug | closed | #412 | The exact-SKU catalogue (66 scenes) is selectable from the light and from Studio. | U + I |
 | #402 | H60A1, H60A6 | Scenes | feature | closed | #421 | Native scenes and DIY; the H60A6 ring has no separate brightness and the primary light uses the shared master level. | I + N |
 | #401 | H6076 | Segments | feature | closed | #414 | Segment colour controls with readback, native scenes and DIY. | I + N |
@@ -149,9 +149,9 @@ Snapshot taken 2026-12-03 from `master` at the 8.0.0-rc line.
 | #398 | none | Docs/process | process | closed | #399 | n/a | n/a |
 | #395 | none | Docs/process | process | closed | #396 | n/a | n/a |
 | #393 | none | Docs/process | process | closed | #394 | n/a | n/a |
-| #392 | H61F5 | Identity | model | closed | 12ad1a6 | v1-encrypted session; controls work; Supported. | U (crypto vectors) + I + N |
-| #391 | H1A42 | Identity | model | closed | b8e02bc, #771 | v2 (AES-GCM) encryption, protocol ID 1/2, 5 segments; Supported. | U + I + N |
-| #390 | H66A0 | Video | model | closed | c85a0cb | TV Backlight 3 Pro: video and 16 music modes; Supported. | I + N |
+| #392 | H61F5 | Identity | model | closed | 12ad1a6 | v1-encrypted session; controls work. | U (crypto vectors) + I + N |
+| #391 | H1A42 | Identity | model | closed | b8e02bc, #771 | v2 (AES-GCM) encryption, protocol ID 1/2, 5 segments. | U + I + N |
+| #390 | H66A0 | Video | model | closed | c85a0cb | TV Backlight 3 Pro: video and 16 music modes. | I + N |
 | #389 | multiple | Segments | research | closed | no PR | Product IC count from the app table stays separate from the installed `aa 40` count; video features gated on subordinate versions where evidenced. | U |
 | #382 | H6125 | Discovery | bug (regression) | closed | #380, #386 | An entry set up under the wrong model migrates to the detected SKU; H6125 controller revisions work. | I |
 | #381 | none | Docs/process | process (security) | closed | 49ffcf7 | n/a | n/a |
@@ -159,8 +159,8 @@ Snapshot taken 2026-12-03 from `master` at the 8.0.0-rc line.
 | #373 | H6199 | Video | bug | closed | #374 | Capabilities and camera status do not change during idle polls or across reconnects. | I + H |
 | #347 | H617E | Connection | bug | closed | later releases | H617E sets up and controls work (no "unreachable at setup"). | I + N |
 | #343 | H6076 | Music | model | closed | #367 | H6076 music modes encoded per decrypted capture. | U + N |
-| #340 | H60A1 | Discovery | model | closed | #341 | Ceiling light set up from a `GVH60A1` name; Supported. | I + N |
-| #339 | H60A6 | Controls | model | closed | #341, #356 | Ceiling light with Kelvin; Supported. | I + N |
+| #340 | H60A1 | Discovery | model | closed | #341 | Ceiling light set up from a `GVH60A1` name. | I + N |
+| #339 | H60A6 | Controls | model | closed | #341, #356 | Ceiling light with Kelvin. | I + N |
 | #329 | H601C | Discovery | model | closed | #341 | Pre-Matter downlight supported over BLE. | I + N |
 | #310 | H6102 | Identity | bug | closed | #365 | A legacy H6102 with no encryption sets up (no `encryption_selection_failed`) and the brightness register is right. | I + N |
 | #306 | multiple | Video | bug (arch) | closed | 2944e45 | DreamView operations depend only on DreamView capability, not unrelated grammars or capacity. | U |
@@ -227,7 +227,7 @@ Snapshot taken 2026-12-03 from `master` at the 8.0.0-rc line.
 | #127 | multiple | Segments | research | closed | evidence | `aa 40` IC count is parsed as evidenced (16-bit). | U |
 | #126 | multiple | Other | research | closed | evidence | The clock frame offset byte matches the evidence. | U |
 | #125 | H617A | Scenes | research | closed | evidence | Layout-1 type-1 bodies are not offered for H617A. | U |
-| #117 | H6125 | Discovery | model | closed | #380 | H6125 has its own profile with controller revisions; Supported. | I + N |
+| #117 | H6125 | Discovery | model | closed | #380 | H6125 has its own profile with controller revisions. | I + N |
 | #115 | H6102 | Discovery | model | closed | #137, #260 | H6102 is identified as H6102, not H617A, and has revision-aware scenes. | U + I |
 
 ## Projector appearance after scene activation

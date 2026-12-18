@@ -879,14 +879,7 @@ def _matchers(sku: str) -> list[str]:
 def test_readme_support_matches_registered_models() -> None:
     readme = (Path(__file__).parents[2] / "README.md").read_text(encoding="utf-8")
     listed = [line for line in readme.splitlines() if line.startswith("| **H")]
-    issues = "https://github.com/teh-hippo/ha-govee-led-ble/issues"
-    expected = [
-        f"| **{model.sku}** | [🚧 Experimental]({issues}/{model.confirmation_issue}) |"
-        if model.experimental
-        else f"| **{model.sku}** | ✅ Supported |"
-        for model in MODELS
-    ]
-    assert sorted(listed) == sorted(expected)
+    assert sorted(listed) == sorted(f"| **{model.sku}** |" for model in MODELS)
 
 
 def test_h6144_colour_brightness_and_music_gates() -> None:
@@ -1419,11 +1412,6 @@ def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
     sent = frames(model, MusicIntent(custom.slug, palette=tuple(reversed(MUSIC_PALETTE))))
 
     assert b"\x00\x09\x23\x01\x0a" in b"".join(sent)
-
-
-def test_experimental_model_requires_a_confirmation_issue() -> None:
-    assert "confirmation issue" in " ".join(check(replace(HRGBIC, experimental=True, confirmation_issue=None)))
-    assert "only an experimental model" in " ".join(check(replace(HRGBIC, experimental=False, confirmation_issue=443)))
 
 
 def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identity() -> None:

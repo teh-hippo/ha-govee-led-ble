@@ -58,8 +58,6 @@ MODEL = Model(
     music=Music(),
     scenes=Scenes("h6144"),
     palette=STANDARD_PALETTE,
-    experimental=True,
-    confirmation_issue=870,
     rules=(
         Rule(
             "colour controller and part brightness",

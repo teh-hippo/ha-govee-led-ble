@@ -1,11 +1,11 @@
 name: Bug report
-description: Report one problem with a listed model (including Experimental) or the integration itself.
+description: Report one problem with a listed model or the integration itself.
 body:
   - type: markdown
     attributes:
       value: |
         Check [device support](https://github.com/teh-hippo/ha-govee-led-ble#device-support) and search existing issues first.
-        For an unlisted model, use **Request a model**.  For an owner confirmation, comment on the linked request.
+        For an unlisted model, use **Request a model**.
         Include the model in the title.  Never share addresses, serial numbers or account details.
   - type: input
     id: model

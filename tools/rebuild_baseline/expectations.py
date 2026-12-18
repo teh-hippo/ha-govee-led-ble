@@ -677,7 +677,7 @@ H6127_REFERENCE_DIFFERENCES = (
         ("pact10.4-",),
         ("boolean.gradual.",),
         "extra",
-        "experimental fallback uses 10/3 blending for unregistered 10/4; not a verified 10/4 command",
+        "unlisted-ID fallback uses 10/3 blending for unregistered 10/4; not a verified 10/4 command",
     ),
     (
         (*H6127_OUTSIDE_MUSIC_BANDS, "pact1.1-fw2.04.00"),
@@ -817,7 +817,7 @@ H6125_REFERENCE_DIFFERENCES = (
         (*H6127_OUTSIDE_MUSIC_BANDS, "pact10.4-"),
         ("brightness.0",),
         "extra",
-        "the percentage controller permits zero, including the experimental 10/3 fallback for 10/4",
+        "the percentage controller permits zero, including the unlisted-ID 10/3 fallback for 10/4",
     ),
     (
         H6127_UNLISTED,
@@ -831,7 +831,7 @@ H6125_REFERENCE_DIFFERENCES = (
             "music.shiny",
         ),
         "extra",
-        "1/1 passes the firmware gate and unlisted 10/4 uses the experimental 10/3 fallback on a qualifying board",
+        "1/1 passes the firmware gate and unlisted 10/4 uses the unlisted-ID 10/3 fallback on a qualifying board",
     ),
 )
 
@@ -1024,7 +1024,7 @@ H6117_REFERENCE_DIFFERENCES = (
 )
 H6139_UNLISTED_CONTROLLER = (
     "Master used the original controller for 1/1 and 10/0. The reference rejects both parsed pairs at the editor "
-    "gate; rebuild applies its experimental newest-listed (10/2) fallback, not an ordinary-editor wire rule."
+    "gate; rebuild applies its unlisted-ID newest-listed (10/2) fallback, not an ordinary-editor wire rule."
 )
 H6139_ORIGINAL_CONTROLLER = (
     "Rebuild uses its no-ID controller when there is no qualified protocol ID; master "
@@ -1062,7 +1062,7 @@ H6181_NO_ID = (
 )
 H6181_UNLISTED = (
     "Master treated 1/1 and 10/3 as register controllers without music. Neither is listed for this editor; "
-    "rebuild uses its experimental 10/2 fallback, including percentage brightness, ordinary colour and music."
+    "rebuild uses its unlisted-ID 10/2 fallback, including percentage brightness, ordinary colour and music."
 )
 HDMI_GATE = "Master transposed Wi-Fi firmware and hardware; only hardware 2.01.11 with firmware >=2.02.11 adds HDR."
 KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (

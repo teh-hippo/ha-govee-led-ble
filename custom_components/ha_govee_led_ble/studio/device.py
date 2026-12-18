@@ -5,7 +5,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 
-from ..const import CONF_SHOW_EXPERIMENTAL_FEEDBACK, EFFECT_CATEGORIES, EFFECT_CUSTOM
+from ..const import EFFECT_CATEGORIES, EFFECT_CUSTOM
 from ..effects.compiler import content_route, reported_signatures
 from ..effects.content import Item
 from ..models.vocab import Start
@@ -101,10 +101,7 @@ class DeviceView:
             "display_name": entry.title,
             "model": model.sku,
             "light_entity_id": light,
-            "confirmation_issue": model.confirmation_issue,
-            "support_quality": "experimental" if coordinator.experimental else "supported",
             "effect_categories": [c for c in EFFECT_CATEGORIES if c in coordinator.effect_categories],
-            "show_experimental_feedback": entry.options.get(CONF_SHOW_EXPERIMENTAL_FEEDBACK, True),
             "hw_version": identity.hardware,
             "fw_version": identity.firmware,
             "wifi_fw_version": identity.wifi_firmware,

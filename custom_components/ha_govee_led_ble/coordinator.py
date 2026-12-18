@@ -191,9 +191,13 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         return categories_from_options(self.resolved, self._options)
 
     @property
-    def experimental(self) -> bool:
-        """The model is experimental, or this device reports a protocol ID the model does not list."""
-        return (self._resolved or self.model).experimental
+    def unlisted_protocol_id(self) -> bool:
+        """This device reports a protocol ID the model does not list, so it runs on the newest listed rules."""
+        try:
+            protocol_id = self.device.identity.protocol_id
+        except ProtocolConflictError:
+            return False
+        return protocol_id is not None and protocol_id not in self.model.protocol_ids
 
     async def recovery_snapshot(self, *, verified_custom: Intent | None = None) -> Snapshot | None:
         """Capture replayable state; Studio supplies compiled content only after verifying its deployment."""

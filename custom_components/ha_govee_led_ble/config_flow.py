@@ -21,12 +21,10 @@ from .const import (
     CONF_MODEL,
     CONF_PREFIX_EFFECT_NAMES,
     CONF_REGISTER_EFFECT_STUDIO,
-    CONF_SHOW_EXPERIMENTAL_FEEDBACK,
     CONFIG_ENTRY_VERSION,
     CONNECTION_MODE_HOLD,
     CONNECTION_MODE_RELEASE,
     DOMAIN,
-    ISSUES_URL,
 )
 from .effect_names import every_category
 from .models.registry import MODELS, model_from_ble_name, resolve_model
@@ -72,7 +70,7 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_bluetooth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is None:
             return self.async_show_form(step_id="bluetooth_confirm", description_placeholders={"model": self._model})
-        return await self._finish_new_device()
+        return await self.async_step_effect_studio()
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is None:
@@ -99,22 +97,7 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
             return self._user_form({"base": "unknown"})
         self._abort_if_unique_id_configured()
         self._model = model
-        return await self._finish_new_device()
-
-    async def _finish_new_device(self) -> ConfigFlowResult:
-        if MODELS[self._model].experimental:
-            return await self.async_step_experimental()
         return await self.async_step_effect_studio()
-
-    async def async_step_experimental(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is not None:
-            self._abort_if_unique_id_configured()
-            return await self.async_step_effect_studio()
-        issue = MODELS[self._model].confirmation_issue
-        return self.async_show_form(
-            step_id="experimental",
-            description_placeholders={"feedback_url": f"{ISSUES_URL}/{issue}"},
-        )
 
     async def async_step_effect_studio(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         options = {}
@@ -168,7 +151,6 @@ class GoveeOptionsFlow(OptionsFlowWithReload):
             return self.async_abort(reason="not_supported")
         model = MODELS[sku]
         supported = every_category(model)
-        feedback = model.experimental and model.confirmation_issue is not None  # Studio shows it for these only
         current = self.config_entry.options
         if user_input is not None:
             options = dict(current)
@@ -178,8 +160,6 @@ class GoveeOptionsFlow(OptionsFlowWithReload):
                 options[CONF_EFFECT_CATEGORIES] = [category for category in supported if user_input[category]]
                 options[CONF_PREFIX_EFFECT_NAMES] = user_input[CONF_PREFIX_EFFECT_NAMES]
                 options[CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS] = user_input[CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS]
-            if feedback:
-                options[CONF_SHOW_EXPERIMENTAL_FEEDBACK] = user_input[CONF_SHOW_EXPERIMENTAL_FEEDBACK]
             return self.async_create_entry(data=options)
         selected = current.get(CONF_EFFECT_CATEGORIES, list(supported))
         modes = {CONNECTION_MODE_RELEASE: "Release", CONNECTION_MODE_HOLD: "Hold"}
@@ -197,12 +177,6 @@ class GoveeOptionsFlow(OptionsFlowWithReload):
             schema[
                 vol.Required(
                     CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS, default=current.get(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS, False)
-                )
-            ] = bool
-        if feedback:
-            schema[
-                vol.Required(
-                    CONF_SHOW_EXPERIMENTAL_FEEDBACK, default=current.get(CONF_SHOW_EXPERIMENTAL_FEEDBACK, True)
                 )
             ] = bool
         return self.async_show_form(step_id="init", data_schema=vol.Schema(schema))
