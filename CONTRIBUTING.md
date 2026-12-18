@@ -218,7 +218,9 @@ Stop at the requested stage.  Passing a check is not approval for the next actio
    PR checks before merging.  Use only **Rebase and merge**.  The branch need not contain current `master`;
    resolve conflicts by rebasing, never with a merge commit.
 3. **Validated master.** Check the post-merge `Validate` result for the exact current `master` SHA.
-   A green PR or an earlier `master` run does not qualify a different commit.  Stop here unless the operator
+   On a same-repository merge, `Validate` can reuse a successful PR run when its tested merge tree exactly
+   matches `master`.  Missing evidence or a different tree runs full checks.  Dispatch manually to force them.
+   The release gate still requires the exact `master` run.  Stop here unless the operator
    explicitly requests publication.
 4. **Master RC.** Follow [govee-rc](.github/skills/govee-rc/SKILL.md) for dispatch approval and package
    verification.  [Qualify the published tag](docs/release-candidates.md) separately on authorised devices.
