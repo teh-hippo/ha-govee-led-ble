@@ -113,12 +113,12 @@ Evidence lives on the model (`experimental`, `confirmation_issue`), not in a fol
 | Device | One user's light in Home Assistant: one config entry, one HA device. Users think only in models ("my H617A"); anything about one device is shown on that device, never as a separate edition of the model. |
 | Product type | The vendor's catalogue number for a product (H617A 73, H618A 74, H6199 24). Several SKUs can share one. Docs only: nothing reads it from the lamp. |
 | Protocol ID | Two numbers the lamp reports, written `10/1`: the **protocol type** and the **protocol code**. Their separate meanings are not established, so a list of supported IDs is matched whole. |
-| Supported protocol IDs | The exact list a model accepts. Older lamps, which broadcast no protocol ID, are always supported. The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. |
+| Supported protocol IDs | The exact list a model accepts. Whether a lamp can operate without a reported ID is model-specific. The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. |
 | Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. The third number's meaning is unproven. |
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
 | Wi-Fi hardware / firmware version | The Wi-Fi chip's own versions, reported by models with one (H6199, queries `0x20` and `0x21`). Part of identity where a model reads them: the H6199's video settings depend on them, as in the reference. |
 | Identity | Everything known about the lamp: protocol ID, firmware, hardware and any extra versions. |
-| Identity source | Where a model gets each identity value: the advertisement (protocol ID) or a query (versions and, where needed, the physical light count). Declared per model, never assumed. |
+| Identity source | Where a model gets each identity value: the advertisement or a query. A query can supply versions, the protocol ID or the physical light count. Declared per model, never assumed. |
 | Rule | A model setting that depends on identity, written as data. |
 | Facet | One thing a rule can set: a whole setting, a field (`scenes.scene_formats`), a mapping entry, or a set member (`capabilities.segment_brightness`). |
 
@@ -129,7 +129,8 @@ the group names `modern`, `hw102`, `legacy` and `pending`.
 reference lists for it and every feature its lamps have. A feature is on for all of the model's lamps unless a rule
 backed by evidence says otherwise, and a rule limits only on factors that actually matter: if firmware does not
 matter, nothing waits or blocks on firmware. Models with `require_listed_protocol_id` need one listed
-advertised pair before connection or rule resolution. Missing and unlisted IDs are refused.
+pair before rule resolution. If they get it from an advertisement, they check it before connecting.
+Missing and unlisted IDs are refused.
 
 **Unlisted protocol IDs.** For other models, when a lamp explicitly reports one unlisted ID, apply the rules
 for the highest listed type, then highest code, and mark the device experimental.  This deliberately favours
@@ -140,8 +141,8 @@ Never list an ID solely because this policy allowed a command.
 
 **One path for every model:**
 
-1. Learn the identity from the sources the model declares. The protocol ID comes from advertisements; a
-   [query fallback is not implemented](known-problems.md#unbuilt-features-and-known-defects).
+1. Learn the identity from the sources the model declares. Most protocol IDs come from advertisements.
+   Models that declare `Read.PROTOCOL_ID` take the pair from its reply on the current connection instead.
    The integration registers every lamp for HA's active scanning, which lets capable scanners request a scan
    response. The user's proxy settings still apply. Read firmware, hardware and any extra identity values
    on connection, after any encryption handshake.
@@ -169,8 +170,9 @@ as the H6199's Wi-Fi versions) and keeps them with the account. Opening its cont
 reads the state in that device's own order (an H6199 reads brightness and gradual before power), using the stored
 versions until the lamp reports them again; the page is ready after the mode reply. At add time a missing firmware or
 hardware reply fails the connection; only the Wi-Fi versions (and the Wi-Fi MAC) may go unanswered.
-We wait for firmware, hardware and any other required identity read. If a rule tests the protocol ID, we also
-wait for an advertisement, whether or not it contains an ID. An unreported optional version satisfies no condition;
+We wait for firmware, hardware and any other required identity read. If a rule tests the protocol ID and
+the model does not query it, we also wait for an advertisement, whether or not it contains an ID.
+An unreported optional version satisfies no condition;
 if a later reply changes the rule outcomes, the entry reloads. Rules may change status reads but not identity reads
 or the retained palette read.
 
@@ -200,7 +202,7 @@ version 0, or no magic) normally preserves one already seen.  A complete origina
 explicitly selects the original profile and clears any earlier ID, even if the advertisement carries a pair.
 An incomplete or unrecognised name cannot change this selection.  A complete `GBK_H6182_` name with a suffix
 and protocol ID selects the advertised controller again.  A lamp without an ID matches only cases that do not test it.
-The first protocol ID a lamp advertises is recorded; the entry reloads only if the settings it resolves, or a protocol ID seen before, change. Only `x.yy.zz` versions parse; anything else leaves that value unknown.
+The first protocol ID a lamp reports is recorded; the entry reloads only if the settings it resolves, or a protocol ID seen before, change. Only `x.yy.zz` versions parse; anything else leaves that value unknown.
 
 **Rules are data, not code.** Any model setting may vary with identity: how the lamp speaks (a status layout, a write
 format) as well as which features it has. A rule is an ordered list of cases, each a condition and an outcome, ending

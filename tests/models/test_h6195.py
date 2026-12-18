@@ -1,0 +1,141 @@
+"""H6195 whole-strip reports and controller selection."""
+
+import pytest
+from homeassistant.config_entries import ConfigEntryState
+
+from custom_components.ha_govee_led_ble.models.h6195 import MODEL
+from custom_components.ha_govee_led_ble.models.vocab import Capability, Read, Register, resolve
+from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
+from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
+from custom_components.ha_govee_led_ble.runtime import status
+from custom_components.ha_govee_led_ble.runtime.identity import Identity
+from custom_components.ha_govee_led_ble.runtime.intents import (
+    Brightness,
+    Colour,
+    ColourTemp,
+    PaletteDiy,
+    Power,
+    Query,
+    Scene,
+    SetRegister,
+    frames,
+)
+from tests.conftest import call
+
+
+def _packet(prefix: str) -> bytes:
+    body = bytes.fromhex(prefix).ljust(19, b"\x00")
+    return body + bytes([xor_checksum(body)])
+
+
+@pytest.mark.parametrize(("pair", "minimum", "maximum"), [((1, 1), 6, 254), ((1, 2), 6, 254), ((2, 1), 1, 100)])
+def test_basic_wire_formats(pair: tuple[int, int], minimum: int, maximum: int) -> None:
+    model = resolve(MODEL, "1.07.01", "1.00.01", pair)
+    assert frames(model, Power(False)) == [_packet("33 01 00")]
+    assert frames(model, Power(True)) == [_packet("33 01 01")]
+    assert frames(model, Brightness(1)) == [_packet(f"33 04 {minimum:02x}")]
+    assert frames(model, Brightness(100)) == [_packet(f"33 04 {maximum:02x}")]
+    assert frames(model, ColourTemp(9000)) == [_packet("33 05 0d ff ff ff 23 28 d9 e1 ff")]
+    assert [frames(model, Query(read.read))[0] for read in model.status.connect] == [
+        _packet(prefix) for prefix in ("aa 06", "aa 07 03", "aa ef", "aa 01", "aa 04", "aa 05 01")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("pair", "maximum", "transfer"), [((1, 1), 254, 0xA1), ((1, 2), 254, 0xA1), ((2, 1), 100, 0xA3)]
+)
+def test_pairless_discovery_uses_live_identity(pair: tuple[int, int], maximum: int, transfer: int) -> None:
+    identity = Identity(MODEL)
+    identity.observe_advertisement(frozenset(), "ihoment_H6195_EEFF")
+    identity.update({"firmware": "1.07.01", "hardware": "1.00.01"})
+    assert identity.missing and identity.current is MODEL
+    reply = status.decode(MODEL, _packet(f"aa ef 00 {pair[0]:02x} {pair[1]:02x}"))
+    assert isinstance(reply, status.Reply)
+    identity.update(reply.identity)
+    assert not identity.missing
+    assert identity.protocol_id == pair
+    assert frames(identity.current, Brightness(100)) == [_packet(f"33 04 {maximum:02x}")]
+    fade = PaletteDiy(((0, 0),), 40, ((255, 0, 0), (0, 0, 255)), False, 7)
+    first, *rest = frames(identity.current, fade)
+    assert first[0] == transfer
+    if transfer == 0xA1:
+        assert rest[0][:4] == bytes.fromhex("a1 02 01 07")
+    assert rest[-1] == _packet("33 05 0a 07 00")
+
+
+def test_observed_status() -> None:
+    model = resolve(MODEL, "1.07.01", "1.00.01", (1, 1))
+    for prefix, fields in (
+        ("aa 01 01", {"power": True}),
+        ("aa 04 ff", {"brightness": 100}),
+        ("aa 05 0d ff 00 00 00 00 00 00 00", {("colour", 1): (255, 0, 0)}),
+        ("aa 05 0d ff ff ff 23 28 d2 df ff", {("colour", 1): 9000}),
+    ):
+        reply = status.decode(model, _packet(prefix))
+        assert isinstance(reply, status.Reply)
+        assert all(reply.fields[key] == value for key, value in fields.items())
+    assert frames(model, Colour((255, 0, 0))) == [_packet("33 05 0d ff 00 00")]
+    assert model.confirm[Capability.RGB] is model.confirm[Capability.COLOUR_TEMP] is Read.COLOUR_MODE
+
+
+def test_scene_activation_changes_at_the_controller_boundary() -> None:
+    early = resolve(MODEL, "1.02.99", "1.00.01", (1, 1))
+    assert frames(early, Scene("movie")) == [_packet("33 05 04 04 00")]
+    with pytest.raises(ValueError, match="needs a scene format"):
+        frames(early, Scene("dusk"))
+    for firmware, pair in (("1.03.00", (1, 1)), ("1.02.99", (1, 2)), ("1.02.99", (2, 1))):
+        model = resolve(MODEL, firmware, "1.00.01", pair)
+        upload, *rest = frames(model, Scene("dusk"))
+        assert upload[:5] == bytes.fromhex("a3 00 01 02 01")
+        assert rest[-1] == _packet("33 05 04 7b 00")
+
+
+def test_power_on_behaviour_is_write_only() -> None:
+    model = resolve(MODEL, "1.07.01", "1.00.01", (1, 1))
+    for value in range(3):
+        assert frames(model, SetRegister(Register.POWER_ON_BEHAVIOUR, value)) == [_packet(f"33 41 02 {value:02x}")]
+    assert Read.POWER_ON_BEHAVIOUR not in model.reads
+    with pytest.raises(RefusedFrameError):
+        guard(model.schema, [_packet("33 41 02 03")])
+
+
+@pytest.mark.parametrize("lamp", ["H6195"], indirect=True)
+async def test_no_controller_reply_keeps_setup_waiting(setup_entry, lamp, quick_reads) -> None:
+    lamp.versions.pop(0xEF)
+
+    entry = await setup_entry(MODEL.sku)
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert "protocol ID" in str(entry.reason)
+    assert _packet("aa ef") in lamp.written
+    assert all(frame[0] == 0xAA for frame in lamp.written)
+
+
+@pytest.mark.parametrize("lamp", ["H6195"], indirect=True)
+async def test_reconnect_queries_controller_before_write(hass, setup_entry, lamp) -> None:
+    lamp.versions[0xEF] = bytes.fromhex("00 01 01")
+    entry = await setup_entry(MODEL.sku)
+    entity = "light.govee_h6195"
+    await call(hass, entity, brightness=255)
+    assert _packet("33 04 fe") in lamp.written
+
+    await entry.runtime_data.device.link.release()
+    lamp.written.clear()
+    lamp.versions[0xEF] = bytes.fromhex("00 02 01")
+    await call(hass, entity, brightness=255)
+
+    assert lamp.written.index(_packet("aa ef")) < lamp.written.index(_packet("33 04 64"))
+    assert _packet("33 04 fe") not in lamp.written
+
+
+@pytest.mark.parametrize("lamp", ["H6195"], indirect=True)
+async def test_power_on_select_uses_ack_without_readback(hass, setup_entry, lamp) -> None:
+    await setup_entry(MODEL.sku)
+    entity = "select.govee_h6195_power_on_behaviour"
+    assert hass.states.get(entity).state == "unknown"
+
+    state = await call(hass, entity, "select_option", domain="select", option="off")
+
+    assert state.state == "off"
+    assert _packet("33 41 02 02") in lamp.written
+    assert not any(frame[:2] == bytes.fromhex("aa 41") for frame in lamp.written)

@@ -31,6 +31,7 @@ class Identity:
         self.physical_ic_count: int | None = None
         self.configured_strings: int | None = None
         self.protocol_ids: frozenset[ProtocolId] = frozenset()
+        self.queried_protocol_id: ProtocolId | None = None
         self.advertised = False  # an advertisement has been seen, so `protocol_ids` is known
         self._resolved: tuple[tuple[object, ...], Model] | None = None
 
@@ -59,6 +60,9 @@ class Identity:
 
     def update(self, values: Mapping[str, str]) -> None:
         self.firmware = values.get(Read.FIRMWARE, self.firmware)
+        if (pair := values.get(Read.PROTOCOL_ID)) is not None:
+            protocol_type, protocol_code = pair.split("/")
+            self.queried_protocol_id = ProtocolId(int(protocol_type), int(protocol_code))
         if Read.HARDWARE in values:
             self.hardware = values[Read.HARDWARE]
         self.wifi_firmware = values.get(Read.WIFI_FIRMWARE, self.wifi_firmware)
@@ -92,6 +96,10 @@ class Identity:
 
     @property
     def protocol_id(self) -> ProtocolId | None:
+        if Read.PROTOCOL_ID in self.model.reads:
+            if self.queried_protocol_id is not None:
+                self.model.check_protocol(self.queried_protocol_id)
+            return self.queried_protocol_id
         if len(self.protocol_ids) > 1:
             raise ProtocolConflictError(f"the lamp reports protocol IDs {_written(self.protocol_ids)} at once")
         pair = next(iter(self.protocol_ids), None)
@@ -105,6 +113,8 @@ class Identity:
 
     def _known(self, value: IdentityValue) -> bool:
         if value is IdentityValue.PROTOCOL_ID:
+            if Read.PROTOCOL_ID in self.model.reads:
+                return self.queried_protocol_id is not None
             return self.advertised
         if value is IdentityValue.PHYSICAL_IC_COUNT:
             return self.physical_ic_count is not None
@@ -116,7 +126,9 @@ class Identity:
     def missing(self) -> list[str]:
         """The required values still unknown; the device is not ready, and nothing is sent, until this is empty."""
         return [
-            f"{value.described} (from its advertisement)" if value is IdentityValue.PROTOCOL_ID else value.described
+            f"{value.described} (from its advertisement)"
+            if value is IdentityValue.PROTOCOL_ID and Read.PROTOCOL_ID not in self.model.reads
+            else value.described
             for value in IdentityValue
             if value in required(self.model)
             and not self._known(value)
@@ -129,7 +141,7 @@ class Identity:
             self.firmware,
             self.hardware,
             self.protocol_id,
-            advertised=self.advertised,
+            advertised=self.advertised or self.queried_protocol_id is not None,
             wifi_firmware=self.wifi_firmware,
             wifi_hardware=self.wifi_hardware,
         ).geometry
@@ -151,6 +163,7 @@ class Identity:
             self.configured_strings,
             self.protocol_ids,
             self.advertised,
+            self.queried_protocol_id,
         )
         if self._resolved is None or self._resolved[0] != key:
             model = resolve(
@@ -158,7 +171,7 @@ class Identity:
                 self.firmware,
                 self.hardware,
                 self.protocol_id,
-                advertised=self.advertised,
+                advertised=self.advertised or self.queried_protocol_id is not None,
                 wifi_firmware=self.wifi_firmware,
                 wifi_hardware=self.wifi_hardware,
                 lights=self.physical_ic_count,

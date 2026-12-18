@@ -443,7 +443,7 @@ class Commands:
         self, m: Model, intent: Intent, deferred: bool, submission: CompiledSubmission | None
     ) -> tuple[Model, bool]:
         if (
-            self.model.require_named_protocol_id
+            (self.model.require_named_protocol_id or Read.PROTOCOL_ID in self.model.reads)
             and not isinstance(intent, Query)
             and (missing := self.identity.missing)
         ):
@@ -527,7 +527,7 @@ class Commands:
         """The routine poll. A new connection reads everything, identity first, as the reference does: a firmware
         update reboots the lamp, which ends the link. A held one reads what is due, and everything once power changed
         outside the integration."""
-        if self.model.require_listed_protocol_id:
+        if self.model.require_listed_protocol_id and Read.PROTOCOL_ID not in self.model.reads:
             _ = self.identity.protocol_id
         async with self._lock, self.link.session() as new:
             if new:
@@ -586,6 +586,7 @@ class Commands:
         """The connect reads that say who the lamp is, in their order."""
         self.link.trace.stage("identity")
         self.identity.wifi_firmware = self.identity.wifi_hardware = None
+        self.identity.queried_protocol_id = None
         try:
             if self.identity.model.status.bulk_connect:
                 await self.read([Query(Read.BULK_STATUS)], identity=True)

@@ -90,9 +90,9 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   supply the custom effect.
 - **The white-balance reply's reset gains are unused.** The reply carries the reset gains and the gains in use.
   Only the second is read, and no reset is offered.
-- **No protocol ID query is implemented.** Identity uses advertisements, with an existing entry's configured
-  protocol ID as a fallback on H6102. There is no check for a query reply
-  that disagrees with the advertisement.
+- **No general protocol ID query fallback.** Identity normally uses advertisements, with an existing entry's
+  configured protocol ID as a fallback on H6102. H6195 requires a query reply and does not compare it against
+  the advertisement.
 - **Additional identity inputs and rule conditions are not built:** identity from the encryption handshake or
   format-2 protocol ID marker, Bluetooth-name rule conditions, configured values outside H6102, protocol type or code
   ranges, same-family firmware and hardware, and tests for whether a value is known.
@@ -161,6 +161,12 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   times, 300 ms apart; we fail the connection and rely on reconnecting.
 
 ## Hardware evidence and limits
+
+- **H6195 hardware evidence covers one controller.** The [owner's strip](https://github.com/teh-hippo/ha-govee-led-ble/issues/855)
+  (protocol 1/1, firmware 1.07.01, hardware 1.00.01) confirmed basic Bluetooth controls and reported `FF` at
+  full brightness, which reads as 100% even though the reference slider writes at most `FE`.
+  The strip allows one Bluetooth connection at a time.  Close the other connection if Home Assistant cannot connect.
+  The warm endpoint, effects, power-on behaviour, reconnects in Home Assistant and other protocol IDs have no owner confirmation.
 
 - **H6125 protocol 10/3 before firmware 1.03.01.** The integration uses the newer brightness,
   music and blending controls, matching how the reference discovers and pairs 10/3 devices.

@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 
 class IdentityValue(StrEnum):
-    """What the lamp is: its reported versions, advertised protocol ID and installed light count."""
+    """What the lamp is: its reported versions, protocol ID and installed light count."""
 
     FIRMWARE = "firmware"
     HARDWARE = "hardware"

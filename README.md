@@ -61,6 +61,7 @@ New models start as Experimental.  Share everyday-use confirmations on the linke
 | **H6181** | ✅ Supported |
 | **H6182** | ✅ Supported |
 | **H618A** | ✅ Supported |
+| **H6195** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/855) |
 | **H6199** | ✅ Supported |
 | **H619A** | ✅ Supported |
 | **H61E5** | ✅ Supported |
@@ -88,6 +89,11 @@ For **Bulb groups**, select bulbs by number and choose an effect for each group.
 On H7046, numbered palettes offer preset variations.  Choose **Twinkle** to set a background colour and synchronise the bulbs.
 The group picker lists only effects available on selected bulbs.
 On H7046 controllers with protocol 1/2 or 1/3, **Drawing** lets you paint the 55 lights inside a bulb and combine up to three layers or animation frames.
+The H6195 Smart Multicolour Strip Light controls both 10 m RGB strips together, including white tones from 2000 to 9000 K.
+Its whole-light palette editor, also used on H6159, offers Fade, Jumping and Blinking, separately or combined.
+Use the light's effect list for scenes and onboard music available on your controller.
+H6195 also offers a hidden **Power-on behaviour** entity to choose the previous state, on or off after power returns.
+The lamp acknowledges changes to this setting but the integration cannot read it back.
 Studio follows Home Assistant permissions for each light.
 Read permission allows viewing; control permission also allows Apply and Live preview.
 Shared library and default changes remain administrator-only.
