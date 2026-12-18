@@ -40,7 +40,7 @@ def emit(source: Path, output: Path) -> None:
             output, root, f"{root}.MusicBody", "selectors.Selectors.MusicMode", tail["type"]["cases"], schema["types"]
         )
         return
-    if source.stem not in {"bulb_music", "compact_music", "counted_palette_music"}:
+    if source.stem not in {"bulb_music", "chromatic_music", "compact_music", "counted_palette_music"}:
         return
     bodies = {"": schema} if "seq" in schema else schema["types"]
     for name, body in bodies.items():

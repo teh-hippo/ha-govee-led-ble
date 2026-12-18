@@ -12,6 +12,7 @@ from .effect_bodies import Subtype
 CountedPaletteMusic = load_generated_class("counted_palette_music", "CountedPaletteMusic")
 CountedPaletteMusicSelector = load_generated_class("counted_palette_music_selector", "CountedPaletteMusicSelector")
 BulbMusic = load_generated_class("bulb_music", "BulbMusic")
+ChromaticMusic = load_generated_class("chromatic_music", "ChromaticMusic")
 
 _RGB_SIZE: int = SharedValues().rgb_size
 _BYTE_MAX = 0xFF
@@ -93,7 +94,13 @@ def music_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | s
     root.mode = code
     if single:
         root.body = child(schema, root, code, False)
-    size = 1 + _fill(root.body if single else root, code, palette, settings)
+    size = 1
+    if code is ChromaticMusic.ModeCode.rhythm:
+        options = dict(settings)
+        root.soft = options.pop("soft")
+        settings = options
+        size += 1
+    size += _fill(root.body if single else root, code, palette, settings)
     return fragment_byte_indexed(Subtype.music_body, serialize(root, size))
 
 
