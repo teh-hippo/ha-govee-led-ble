@@ -37,10 +37,11 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
    Treat [checker failures](../../../docs/models.md#done) as evidence alarms.
 4. Require [independent protocol review](../../../docs/evidence.md#independent-review).
    One reader may also cover [change review](../../../CONTRIBUTING.md#review-and-change-design).
-   For changes, run [integrated checks](../../../CONTRIBUTING.md#development) and commit locally using conventional commits.
-   Before handoff, update the user instructions for changed controls and entry points, including other models
+5. [Review what the work taught us](../../../AGENTS.md#improve-the-process-as-you-go) before final checks.
+   For changes, update the user instructions for changed controls and entry points, including other models
    sharing the editor.  Record any requested owner observation with the issue number in the commit or approved PR
-   so it survives a bundled release.  Continue through the authorised [deployment stage](../../../CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).
+   so it survives a bundled release.  Run [integrated checks](../../../CONTRIBUTING.md#development), commit locally
+   using conventional commits and continue through the authorised [deployment stage](../../../CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).
 
 ## Report at handoff
 
