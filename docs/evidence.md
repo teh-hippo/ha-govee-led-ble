@@ -195,6 +195,8 @@ same editor. Avoid “shared” on its own.
   leave that step out of BLE support and explain why.  Assess already-configured devices independently,
   including role restrictions.  If the dependency is unclear, name the missing evidence rather than ruling it out.
 - **Protocol IDs:** every one the reference lists for the model's product type.
+  Check how the lamp reports the pair. If it reports it only over BLE (as H6195 does), use `Read.PROTOCOL_ID`
+  on connect and test that an absent reply does not select a controller-specific write format.
 - **Rules:** one per reachable check that changes what the lamp takes. A rule sets only the **facets** that check
   decides: a whole setting, a field (`setting.field`), a mapping entry, or a set member such as
   `capabilities.segment_brightness`. Derive values that follow from another setting. `mirrors`
@@ -210,7 +212,8 @@ same editor. Avoid “shared” on its own.
   positive `reply_interval` in seconds. It repeats on the same connection at that interval; an empty payload version
   preserves the last known identity. Use `standard_status::payload_version_body` only for versions read from the entire reply payload.
   A model on `STANDARD_READS` needs no declaration. Controls in `Model.setting_reads` are read
-  automatically after `connect`; do not list them there. Trace the reachable add and control-page paths, and label
+  automatically after `connect`; do not list them there. Use `write_only_registers` when a setting has an
+  acknowledged write but no evidenced read. Trace the reachable add and control-page paths, and label
   each read BLE or Wi-Fi; do not infer Wi-Fi reads from a generic provisioning flow. Do not query unused values,
   such as a Wi-Fi MAC, serial numbers, schedules, timers or Wi-Fi versions no rule checks.
 - **Combined reads:** a lamp whose reference asks for several values in one request names what that reply carries

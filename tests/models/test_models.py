@@ -1157,7 +1157,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Mod
         with pytest.raises(RefusedFrameError):
             guard(model.schema, [query_fn(max_pages + 1)])
 
-    # Non-Read query domains (`protocol_id`, `gradual_early`, `colour_segments`) must also be refused when unused.
+    # Alternate query domains (`gradual_early`, `colour_segments`) must also be refused when unused.
     used_query_domains = set(_used_query_domains(resolved_all))
     for domain in standard_queries.Query.Domain:
         if domain.name not in used_query_domains:

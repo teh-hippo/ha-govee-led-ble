@@ -44,6 +44,7 @@ enums:
     0xa9: display_setting
     0xae: relative_brightness
     0xba: low_blue_light
+    0xef: protocol_id
   colour_mode:
     0x00: video
     0x0b: early_static

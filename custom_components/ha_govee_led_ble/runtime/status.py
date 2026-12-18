@@ -210,6 +210,8 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
             return Reply((domain, 0), {"brightness": model.commands.brightness_reply(data.percent)})
         case Read.COLOUR_MODE:
             return _colour_mode_reply(model, data)
+        case Read.PROTOCOL_ID:
+            return Reply((domain, 0), identity={domain: f"{data.protocol_type}/{data.protocol_code}"})
         case Read.HARDWARE if model.status.part_dialect is PartDialect.DEVICE_INFO and hasattr(data, "status"):
             return Reply((Read.PARTS.value, 0), _packed_switches(model, data.status))
         case Read.HARDWARE if model.video and model.video.hdmi and hasattr(data, "box_light"):

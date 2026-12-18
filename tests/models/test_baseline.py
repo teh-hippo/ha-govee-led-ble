@@ -889,6 +889,18 @@ class NewModelEvidence:
 
 
 NEW_MODELS: dict[str, NewModelEvidence] = {
+    "H6195": NewModelEvidence(
+        release_history="No H6195 registration in v7.41.0 or v9.0.0-rc.4.",
+        branch_history="No H6195 registration on master at a94657c7 or in the local branch history.",
+        reference="Mode 0D has zero Kelvin and companion for RGB. Both strips share one colour without a mask.",
+        firmware="1.07.01",
+        hardware="1.00.01",
+        protocol_id=ProtocolId(1, 1),
+        accepted=Colour((17, 34, 51)),
+        expected_frames=(bytes.fromhex("33 05 0d 11 22 33 00 00 00 00 00 00 00 00 00 00 00 00 00 3b"),),
+        refused=SegmentColour((((1,), (17, 34, 51)),)),
+        refusal_reason="H6195 does not support segment_rgb",
+    ),
     "H7046": NewModelEvidence(
         release_history="No H7046 registration in v9.0.0-rc.4.",
         branch_history="No H7046 registration on master at b4e257ad.",

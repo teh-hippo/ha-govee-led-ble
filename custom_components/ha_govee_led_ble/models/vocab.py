@@ -932,6 +932,7 @@ class Model:
     refresh_installation: bool = False
     projector_split: bool | None = None
     controls: frozenset[Control] = frozenset()
+    write_only_registers: frozenset[Register] = frozenset()
     installation_diagrams: bool = False  # strip direction is an installation diagram rather than a rotation
     dreamview: DreamView | None = None  # DreamView sync-group leadership
     # Effect families (scenes, music, video) an entry lists when its options name none; None: every supported one.
@@ -1028,7 +1029,9 @@ class Model:
         controls = tuple(
             read
             for control in Control
-            if control in self.controls and (read := CONTROL_SPECS[control].read) not in (*IDENTITY_READS, Read.POWER)
+            if control in self.controls
+            and (read := CONTROL_SPECS[control].read) not in (*IDENTITY_READS, Read.POWER)
+            and not any(register.read is read for register in self.write_only_registers)
         )
         video = (
             tuple(

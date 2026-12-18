@@ -154,6 +154,17 @@ class Speaks:
     lights: int | None = None  # the lights it counts installed, on a lamp that reports them
     section_count: int | None = None
     marker: bytes | None = None  # characteristic 2b12 payload when the lamp exposes it
+    protocol_id_reply: tuple[int, int] | None = None
+
+    def identity_replies(self) -> dict[int, bytes]:
+        values = {int(Domain.firmware): self.firmware, int(Domain.hardware): HARDWARE_PREFIX + self.hardware}
+        if self.protocol_id_reply is not None:
+            values[Domain.protocol_id] = bytes([0, *self.protocol_id_reply])
+        if self.wifi is not None:
+            values.update({Domain.wifi_firmware: self.wifi[0], Domain.wifi_hardware: self.wifi[1]})
+        if self.lights is not None:
+            values[Domain.physical_ic_count] = self.lights.to_bytes(2)
+        return values
 
 
 def lamp_for(sku: str) -> Speaks:
@@ -164,7 +175,8 @@ def lamp_for(sku: str) -> Speaks:
         if IdentityValue.PROTOCOL_ID in required(model) and model.protocol_ids
         else None
     )
-    advertised = {0x8803: bytes([0xEC, 0, protocol_id[0], protocol_id[1]])} if protocol_id is not None else {}
+    queried = Read.PROTOCOL_ID in model.reads
+    advertised = {0x8803: bytes([0xEC, 0, *protocol_id])} if protocol_id is not None and not queried else {}
     wifi = (b"1.00.30", b"1.03.00") if video else None
     firmware = b"1.10.04" if video else b"1.06.10"
     hardware = b"3.02.01" if video else b"3.08.01" if protocol_id == (3, 1) else b"1.00.05"
@@ -191,6 +203,7 @@ def lamp_for(sku: str) -> Speaks:
         "colour_segments" if resolved.status.queries.segments is COLOUR_SEGMENTS else "segments",
         resolved.status.segment_group_size or 3,
         advertised,
+        protocol_id_reply=protocol_id if queried else None,
         part_count=len(resolved.parts) or None,
         native=bool(
             resolved.native_families
@@ -236,11 +249,7 @@ class Lamp:
         self.configured_strings = (
             count // layout.per_string if (layout := speaks.model.geometry.configured_strings) else None
         )
-        self.versions = {Domain.firmware: speaks.firmware, Domain.hardware: HARDWARE_PREFIX + speaks.hardware}
-        if speaks.wifi is not None:
-            self.versions |= {Domain.wifi_firmware: speaks.wifi[0], Domain.wifi_hardware: speaks.wifi[1]}
-        if speaks.lights is not None:
-            self.versions[Domain.physical_ic_count] = speaks.lights.to_bytes(2)
+        self.versions = speaks.identity_replies()
         self.delay: dict[int, float] = {}  # query domain -> reply delay
         self.drop: dict[int, int] = {}  # query domain -> replies to drop
         self.ignore_writes = False  # acknowledge, update only the colour-mode echo

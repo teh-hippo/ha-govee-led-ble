@@ -262,5 +262,6 @@ class Exchange:
 def answered(event: Ack | Reply | None) -> bool:
     """An unreadable version cannot establish device identity."""
     return event is not None and not (
-        isinstance(event, Reply) and any(parse(v) is None for k, v in event.identity.items() if k not in COUNT_READS)
+        isinstance(event, Reply)
+        and any(parse(v) is None for k, v in event.identity.items() if k not in (*COUNT_READS, Read.PROTOCOL_ID))
     )

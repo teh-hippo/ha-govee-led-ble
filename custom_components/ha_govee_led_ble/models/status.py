@@ -16,6 +16,7 @@ class Read(StrEnum):
     COLOUR_MODE = "colour_mode"
     FIRMWARE = "firmware"
     HARDWARE = "hardware"
+    PROTOCOL_ID = "protocol_id"
     WIFI_FIRMWARE = "wifi_firmware"  # the Wi-Fi chip's own versions
     WIFI_HARDWARE = "wifi_hardware"
     PHYSICAL_IC_COUNT = "physical_ic_count"  # the lights the lamp counts installed
@@ -57,7 +58,7 @@ class Read(StrEnum):
 type BulkReads = tuple[Read | Literal["source_parts", "source_mode"], ...]
 
 COUNT_READS = (Read.PHYSICAL_IC_COUNT, Read.CONFIGURED_STRINGS)
-IDENTITY_READS = (Read.FIRMWARE, Read.HARDWARE, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE, *COUNT_READS)
+IDENTITY_READS = (Read.FIRMWARE, Read.HARDWARE, Read.PROTOCOL_ID, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE, *COUNT_READS)
 
 
 @dataclass(frozen=True)

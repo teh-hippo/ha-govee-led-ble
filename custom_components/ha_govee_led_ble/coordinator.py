@@ -138,7 +138,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             identity.firmware,
             identity.hardware,
             protocol_id,
-            advertised=identity.advertised,
+            advertised=identity.advertised or protocol_id is not None,
             wifi_firmware=identity.wifi_firmware,
             wifi_hardware=identity.wifi_hardware,
         )

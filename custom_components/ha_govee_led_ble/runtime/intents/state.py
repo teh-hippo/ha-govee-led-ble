@@ -324,6 +324,8 @@ def evidence(m: Model, intent: Intent) -> Evidence | None:
     if isinstance(intent, RefreshInstallation):
         return Read.PHYSICAL_IC_COUNT
     if isinstance(intent, SetRegister):
+        if intent.register in m.write_only_registers:
+            return ACK
         if intent.register is Register.CONFIGURED_STRINGS and Read.PHYSICAL_IC_COUNT in m.reads:
             return ACK
         return intent.register.read
