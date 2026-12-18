@@ -193,7 +193,6 @@ The suite tests the foundations, never one model. The rules:
 - Independently review every change against these standards and the [architecture](docs/architecture.md) before push.
   Review related changes together; revisit only affected conclusions.  Fix findings or record why not.
   Report lines added and removed per commit.
-- Public text (issues, pull requests, comments) is approved before it is posted.
 
 A review also asks, by area. Each question points at the standard that answers it:
 
@@ -208,13 +207,14 @@ it; do not add a line to this list.
 
 ## From a local change to a release candidate
 
-Stop at the requested stage.  Passing a check is not approval for the next action.
+Each stage has its own gate; passing one does not authorise the next.
+Agents also follow the [approval rules](AGENTS.md#continue-through-the-approved-scope).
 
 1. **Local review.** State the user-visible change, affected callers and upgrade impact.
    Complete [review](#review-and-change-design) and the applicable [checks](#development) on the integrated change.
    Report the commit, results and remaining risks together.  Separate software evidence from hardware results.
    For each open issue, say what it blocks and why.  Do not treat an unexplained failure as a pass.
-2. **Pull request.** Obtain approval before pushing or posting.  Resolve blocking findings and require the
+2. **Pull request.** Open a PR that names affected models and links their issues.  Resolve blocking findings and require the
    PR checks before merging.  Use only **Rebase and merge**.  The branch need not contain current `master`;
    resolve conflicts by rebasing, never with a merge commit.
 3. **Validated master.** Check the post-merge `Validate` result for the exact current `master` SHA.
