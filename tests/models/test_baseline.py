@@ -957,6 +957,18 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refused=SegmentColour((((1,), (17, 34, 51)),)),
         refusal_reason="H600B does not support segment_rgb",
     ),
+    "H6144": NewModelEvidence(
+        release_history="No H6144 registration in v9.0.0-rc.4.",
+        branch_history="No H6144 registration on master at a94657c7.",
+        reference="Fifteen colour sections use a two-byte mask; Telink selects colour dialect 15 at firmware 1.08.06.",
+        firmware="1.08.06",
+        hardware="1.00.01",
+        protocol_id=ProtocolId(1, 1),
+        accepted=SegmentColour((((1,), (17, 34, 51)),)),
+        expected_frames=(bytes.fromhex("33 05 15 01 11 22 33 00 00 00 00 00 01 00 00 00 00 00 00 23"),),
+        refused=SegmentColour((((16,), (17, 34, 51)),)),
+        refusal_reason="segment 16 out of range 1..15",
+    ),
     "H7046": NewModelEvidence(
         release_history="No H7046 registration in v9.0.0-rc.4.",
         branch_history="No H7046 registration on master at b4e257ad.",

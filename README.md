@@ -56,6 +56,7 @@ New models start as Experimental.  Share everyday-use confirmations on the linke
 | **H6138** | ✅ Supported |
 | **H6139** | ✅ Supported |
 | **H613B** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/858) |
+| **H6144** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/870) |
 | **H6159** | ✅ Supported |
 | **H6179** | ✅ Supported |
 | **H617A** | ✅ Supported |
@@ -123,6 +124,10 @@ On protocol 1/1, turn projection on in native appearance mode to edit the stars 
 Later protocols do not report a complete appearance.  Selecting a local sound starts it; playback and speaker volume are separate controls.
 
 On H6097, setting a segment's brightness changes its whole group: 1–3, 4–7, 8–10 or 11–14.  Colour and colour temperature remain individually selectable.
+
+H6144 is a two-strip RGBIC light with two 5 m strips, 50 lights and 15 colour sections.
+It offers power, brightness, RGB colour, colour temperature, scenes, music and section colour controls.
+Section brightness and Paint become available at firmware 1.06.00 with hardware 1.00.01 or later on Telink controllers; protocol 2/1 also offers them.
 
 On H60A6, the ring supports colour and colour temperature on its segments on supported firmware, hardware and Bluetooth protocol combinations; brightness applies to the whole lamp.
 Home Assistant still shows a brightness slider on colour-only part lights because every colour mode includes one; an unsupported part-brightness request raises an explicit error instead of pretending to dim that part.
