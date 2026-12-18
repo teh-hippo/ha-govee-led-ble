@@ -149,7 +149,8 @@ def _speed(effect: dict[str, Any], scene_type: int, label: str, *, inherited: bo
             return _matrix_speed(config, label)
         if effect.get("diyEffectCode") == [892] and config == {"speeds": [{"speeds": [], "defIndex": 0}]}:
             return None
-        if effect.get("diyEffectCode") in ([family] for family in CHROMATIC_SPEED_FAMILIES):
+        codes = effect.get("diyEffectCode") or []
+        if len(codes) == 1 and codes[0] in CHROMATIC_SPEED_FAMILIES:
             values = config["speeds"]
             if not isinstance(values, list) or not all(type(value) is int and 0 <= value <= 0xFF for value in values):
                 raise ValueError(f"{label}: invalid chromatic speeds")

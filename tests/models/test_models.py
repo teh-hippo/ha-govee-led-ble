@@ -204,7 +204,9 @@ def test_h6102_scene_report_uses_resolved_layout(firmware: str, code: int) -> No
         ("hopping", 4, (("background", (13, 14, 15)),), "48040102030405060708090a0b0c0d0e0f030000"),
     ],
 )
-def test_h7046_music_companions_and_sensitivity(slug: str, count: int, parameters: tuple, body: str) -> None:
+def test_h7046_music_companions_and_sensitivity(
+    slug: str, count: int, parameters: tuple[tuple[str, object], ...], body: str
+) -> None:
     model = registry.MODELS["H7046"]
     data = bytes.fromhex(body)
     palette = ((1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12))

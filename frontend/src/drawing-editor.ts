@@ -3,7 +3,7 @@ import { property, state } from "lit/decorators.js";
 import { advancedEffectEditorStyles } from "./advanced-effect-editor-styles";
 import {
   actions, adjacentDuration, banks, blankDrawing, capacity, composition, durationAt, durationPosition, editable, paintLine, reorder, retarget,
-  type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
+  rowOffset, type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
 } from "./drawing-model";
 import "./reorderable-strip";
 import "./single-colour-field";
@@ -139,7 +139,7 @@ class DrawingEditor extends LitElement {
     const bounds = (event.currentTarget as HTMLCanvasElement).getBoundingClientRect();
     const { width, height } = this.catalogue;
     const y = clamp(Math.floor((event.clientY - bounds.top) * height / bounds.height), 0, height - 1);
-    const offset = this.catalogue.format === "bulb" && y === height - 1 ? 2.5 : 0;
+    const offset = rowOffset(width, y);
     const x = Math.floor((event.clientX - bounds.left) * width / bounds.width - offset);
     if (offset && (x < 0 || x >= 5)) return -1;
     return y * width + clamp(x, 0, width - 1);
@@ -186,7 +186,7 @@ class DrawingEditor extends LitElement {
     context.clearRect(0, 0, canvas.width, canvas.height);
     pixels.forEach((pixel, index) => {
       if (!editable(displayed.target, index, width)) return;
-      const x = (index % width + (this.catalogue.format === "bulb" && index >= 50 ? 2.5 : 0)) * size;
+      const x = (index % width + rowOffset(width, Math.floor(index / width))) * size;
       const y = Math.floor(index / width) * size;
       const behind = pixel ? null : others.find(layer => layer.pixels[index])?.pixels[index];
       context.fillStyle = rgbToHex(pixel ?? behind ?? background);

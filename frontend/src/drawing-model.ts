@@ -96,6 +96,10 @@ export function actions(target: DrawingLayer["target"], raster: boolean, singleO
   return raster ? [11, ...directions] : singleOverlay ? [...directions, 9, 10] : directions;
 }
 
+export function rowOffset(width: number, row: number) {
+  return width === formats.bulb.width && row === formats.bulb.height - 1 ? 2.5 : 0;
+}
+
 export function editable(target: DrawingLayer["target"], index: number, width: number) {
   if (width === formats.bulb.width) return index >= 0 && index < 55;
   return target === "all" || (target === "base") === (index >= width * (formats.raster.height - 1));
@@ -108,14 +112,17 @@ export function retarget(layer: DrawingLayer, target: DrawingLayer["target"]) {
 
 export function paintLine(layer: DrawingLayer, width: number, start: number, end: number, colour: RGB | null, stop?: RGB) {
   const pixels = layer.pixels.slice();
-  const x = start % width;
   const y = Math.floor(start / width);
-  const dx = end % width - x;
+  const x = start % width + rowOffset(width, y);
+  const dx = end % width + rowOffset(width, Math.floor(end / width)) - x;
   const dy = Math.floor(end / width) - y;
-  const steps = Math.max(Math.abs(dx), Math.abs(dy));
+  const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)));
   for (let i = 0; i <= steps; i++) {
     const t = steps ? i / steps : 0;
-    const index = Math.round(y + dy * t) * width + Math.round(x + dx * t);
+    const row = Math.round(y + dy * t);
+    const column = Math.round(x + dx * t - rowOffset(width, row));
+    if (column < 0 || column >= width) continue;
+    const index = row * width + column;
     if (!editable(layer.target, index, width)) continue;
     pixels[index] = colour && stop
       ? colour.map((channel, k) => Math.round(channel + t * (stop[k] - channel))) as RGB

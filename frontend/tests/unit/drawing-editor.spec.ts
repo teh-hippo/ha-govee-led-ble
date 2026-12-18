@@ -24,6 +24,13 @@ function drawing(width: number, height = 11): DrawingContent {
   };
 }
 
+it("keeps a stroke aligned with the five centred cells at the bottom of a bulb", () => {
+  const layer = drawing(10, 6).layers[0];
+  const pixels = paintLine(layer, 10, 43, 50, [0, 0, 255], [255, 0, 0]);
+  expect(pixels.slice(40).filter(Boolean)).toEqual([[0, 0, 255], [255, 0, 0]]);
+  expect(pixels[50]).toEqual([255, 0, 0]);
+});
+
 it("edits the full curtain grid without offering mixed banks or a sixth layer", () => {
   const content = drawing(20, 26);
   content.layers[0].speed = 0;

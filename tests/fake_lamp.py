@@ -170,7 +170,7 @@ def lamp_for(sku: str) -> Speaks:
     hardware = b"3.02.01" if video else b"3.08.01" if protocol_id == (3, 1) else b"1.00.05"
     sections = model.geometry.sections
     lights = None
-    if Read.PHYSICAL_IC_COUNT in model.reads:
+    if Read.PHYSICAL_IC_COUNT in model.reads or Read.PHYSICAL_IC_COUNT in model.status.bulk_connect:
         lights = model.lights
         if lights is None and isinstance(sections, SectionLayout) and model.geometry.configured_strings is None:
             lights = sections.max_sections * sections.per_section
@@ -430,6 +430,8 @@ class Lamp:
             firmware = bytes(map(int, self.versions[Domain.firmware].split(b".")))
             hardware = bytes(map(int, self.versions[Domain.hardware].removeprefix(HARDWARE_PREFIX).split(b".")))
             records[7] = b"\x10" + bytes(8) + firmware + hardware + bytes(2)
+            if Domain.physical_ic_count in self.versions:
+                extras[int(Domain.physical_ic_count)] = self.versions[Domain.physical_ic_count]
             extras[0x42] = self._source_details()
         records |= {int(domain): extras[int(domain)] for domain in domains if int(domain) in extras}
         pages = []
