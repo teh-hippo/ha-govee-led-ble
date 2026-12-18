@@ -5,6 +5,7 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_COMBINED_KIND, PALETTE_KIND
 from custom_components.ha_govee_led_ble.models import whole_light
+from custom_components.ha_govee_led_ble.models.h613b import MODEL as H613B
 from custom_components.ha_govee_led_ble.models.h6138 import MODEL as H6138
 from custom_components.ha_govee_led_ble.models.h6139 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import EffectKind, ProtocolId, Transfer, resolve
@@ -48,7 +49,7 @@ def test_only_a_gbk_name_reads_the_advertised_protocol_id(name: str, expected: f
         ("1.07.00", TYPE_39, "33 04 32", "33 05 0d 12 34 56 00 00 00 00 00", "33 05 0d ff ee de 15 7c ff ee de"),
     ],
 )
-@pytest.mark.parametrize("declared", [H6138, MODEL], ids=lambda model: model.sku)
+@pytest.mark.parametrize("declared", [H6138, MODEL, H613B], ids=lambda model: model.sku)
 def test_product_type_chooses_brightness_scale_and_colour_writer(
     declared, firmware: str, protocol_id: ProtocolId | None, brightness: str, rgb: str, kelvin: str
 ) -> None:
@@ -159,7 +160,7 @@ def test_single_music_snapshot_restores_observed_settings_not_saved_defaults(lis
 @pytest.mark.parametrize("pair", [None, TYPE_39, ProtocolId(10, 2)])
 @pytest.mark.parametrize("destination", [1, 37, 240])
 @pytest.mark.parametrize("combined", [False, True])
-@pytest.mark.parametrize("declared", [H6138, MODEL], ids=lambda model: model.sku)
+@pytest.mark.parametrize("declared", [H6138, MODEL, H613B], ids=lambda model: model.sku)
 def test_new_palette_effect_upload_precedes_its_authored_start(declared, pair, destination, combined) -> None:
     model = resolve(declared, "1.07.02", "1.00.01", pair)
     family = {"family": 0, "variant": 0}
