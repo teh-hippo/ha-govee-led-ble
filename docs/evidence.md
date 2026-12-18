@@ -185,6 +185,13 @@ same editor. Avoid “shared” on its own.
 
 ## Evidence for each part
 
+- **Model-specific features:** trace setup, normal use and removal separately, including use after reconnect.
+  For each step, record who sends what to whom (integration-to-lamp BLE, lamp-to-lamp BLE, LAN or cloud),
+  which action changes the state and how success is confirmed.  Check alternate local routes and fallbacks.
+  A BLE identification colour does not prove BLE grouping.  A network call for telemetry does not prove a
+  network dependency.  If a required step relies on a network service with no evidenced BLE alternative,
+  leave that step out of BLE support and explain why.  Assess already-configured devices independently,
+  including role restrictions.  If the dependency is unclear, name the missing evidence rather than ruling it out.
 - **Protocol IDs:** every one the reference lists for the model's product type.
 - **Rules:** one per reachable check that changes what the lamp takes. A rule sets only the **facets** that check
   decides: a whole setting, a field (`setting.field`), a mapping entry, or a set member such as

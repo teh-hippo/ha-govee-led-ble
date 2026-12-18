@@ -28,7 +28,7 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
    through the reference to its selection conditions, commands and replies.  Do not wait for the owner to identify a route.
    Follow [the evidence guide](../../../docs/evidence.md#evidence-for-each-part) for each applicable capability.
    Tabulate reachable Settings & Diagnostics against `vocab.Control`: writes, read domains/selectors, BLE or Wi-Fi and allowed values.
-   Before proposing a new control, distinguish temporary setup feedback from the operation that saves or removes the change.
+   Apply the model-specific feature check in that guide before proposing a new control or excluding a feature.
 2. Compare the declaration, schema and callers.  Match each reference check to one rule.
    Check [mode transitions](../../../docs/evidence.md#mode-transitions) before and after changes.
    Trace [effect capabilities](../../../docs/evidence.md#effect-capabilities) and [preset ownership](../../../docs/evidence.md#tracing-preset-ownership).
