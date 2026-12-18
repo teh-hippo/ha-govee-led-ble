@@ -130,12 +130,13 @@ reference lists for it and every feature its lamps have. A feature is on for all
 backed by evidence says otherwise, and a rule limits only on factors that actually matter: if firmware does not
 matter, nothing waits or blocks on firmware. Models with `require_listed_protocol_id` need one listed
 advertised pair before connection or rule resolution. Missing and unlisted IDs are refused.
-For other models, a protocol ID we
-do not list is a miss on our side, not an expected case. If one appears anyway, the device is treated like the
-model's newest listed protocol ID (highest protocol type, then code), keeps working, and is marked experimental.
-This is a deliberate deviation: the reference hides the controls and asks the user to update,
-quoting the model, product type and protocol ID. Instead, an HA repair asks the user to report it, with a new issue
-pre-filled with the model, protocol ID, firmware and hardware (no YAML override).
+
+**Unlisted protocol IDs.** For other models, when a lamp explicitly reports one unlisted ID, apply the rules
+for the highest listed type, then highest code, and mark the device experimental.  This deliberately favours
+continuity where the reference would ask the user to update.  It does not establish compatibility.
+Keep the reported ID in diagnostics.  After setup, a persistent HA repair names both IDs and links to a report
+with the model, both IDs, firmware and hardware.  Clear it when setup recognises the ID or the entry is removed.
+Never list an ID solely because this policy allowed a command.
 
 **One path for every model:**
 
@@ -145,7 +146,8 @@ pre-filled with the model, protocol ID, firmware and hardware (no YAML override)
    response. The user's proxy settings still apply. Read firmware, hardware and any extra identity values
    on connection, after any encryption handshake.
 2. Check it. Two different protocol IDs at once are a conflict: refuse and log it.
-   An unlisted ID is handled as above. If the lamp advertises no ID, only conditions that do not test it can match.
+   Wait for required identity information.  An incomplete advertisement does not erase a known ID.
+   If the model permits operation without an ID, only conditions that do not test it can match.
 3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh makes the model's
    connect reads, and if a required one goes unanswered it raises "not ready", so HA retries setup and shows why.
    More than ten consecutive unanswered queries end the link. A required [opcode reply](evidence.md#evidence-for-each-part)
@@ -238,8 +240,7 @@ families. One shared helper (`models/versions.py`) parses versions; no model doe
 `Pacing` sets model defaults for timeouts, polling and connection release before identity is known.
 Keep waits specific to the operation, such as identity reads or [A3 uploads](known-problems.md#hardware-evidence-and-limits).
 
-**No catch-alls.** A rule's "otherwise" is a written outcome for one setting, never a fallback for unknown lamps:
-unless strict admission rejects it, an unlisted protocol ID resolves as the newest listed one, never through an "otherwise".
+**No catch-alls.** A rule's "otherwise" is a written outcome for one setting.  Resolve identity before applying rules.
 
 **Deliberate deviations are labelled.** Where a real lamp contradicts the reference behaviour, the rule says so and
 points to the evidence. Example: an H618A on protocol 3/1 with hardware 3.08.01 and firmware 1.00.11 gives complete

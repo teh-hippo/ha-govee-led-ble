@@ -928,6 +928,10 @@ class Model:
     experimental: bool = False
     confirmation_issue: int | None = None  # the model's support request, linked from setup and Studio
 
+    @property
+    def newest_protocol_id(self) -> ProtocolId:
+        return max(self.protocol_ids)
+
     def check_protocol(self, pair: ProtocolId | None) -> None:
         if self.require_listed_protocol_id and pair not in self.protocol_ids:
             raise ProtocolConflictError(f"expected a listed protocol ID, got {pair}")
@@ -1139,7 +1143,7 @@ def resolve_rules(
     normalised = None if protocol_id is None else ProtocolId(*protocol_id)
     model.check_protocol(normalised)
     unlisted = normalised is not None and normalised not in model.protocol_ids
-    protocol = max(model.protocol_ids) if unlisted else normalised
+    protocol = model.newest_protocol_id if unlisted else normalised
     seen = Seen(parse(firmware), parse(hardware), protocol, advertised, parse(wifi_firmware), parse(wifi_hardware))
     resolved = _given(model, [rule.outcome(seen) for rule in model.rules])
     if unlisted:
