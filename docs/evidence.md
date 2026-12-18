@@ -283,7 +283,8 @@ same editor. Avoid “shared” on its own.
   A named switch must not recall a different source's saved profile.
 - **Inline video:** on H605C check firmware 1.00.11 and 1.00.12 with Wi-Fi firmware 1.00.08.
   The four zone bytes can be zero even though manual levels start at 1.  Preserve observed bytes when switching.
-  Check the separate zone query independently of how the mode command writes zones.
+  Check the separate zone query independently of how the mode command writes zones.  In recovery, test distinct values
+  in both replies, then withhold the separate reply: inline values must remain usable and the independent value unknown.
 - **Paired static colour:** `mode_pair_colour` names a two-section identity whose mode reply carries one RGB and
   Kelvin record per section. Use `paired_colour::ambiguous_reply` when the same selector has a different layout on
   another identity. It preserves both interpretations; the resolved identity chooses one. Its segment writes use

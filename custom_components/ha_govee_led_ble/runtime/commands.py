@@ -566,27 +566,29 @@ class Commands:
         self._next_segment_poll = now + m.pacing.segment_poll
         # Settings change only by command: read them on a new link, and after power changed outside the integration.
         combined = any(intents.combined_query(m, read) for read in done)
-        await self.read(
-            [
-                Query(read)
-                for read in m.setting_reads
-                if not (
-                    (m.status.bulk_connect and read.value in m.status.bulk_connect)
-                    or (
-                        combined
-                        and (m.status.bulk_partial or m.status.part_dialect is PartDialect.INDEXED_PALETTE)
-                        and read in m.bulk_domains
-                    )
-                    or (read is Read.GRADUAL and read in m.status.bulk and read.value in fresh)
-                    or (
-                        read is Read.CAMERA_STATUS
-                        and m.video is not None
-                        and m.video.camera_status_in_video_only
-                        and "video_inline" not in fresh
-                    )
+        optional_reads = m.optional_setting_reads
+        for read in m.setting_reads:
+            if (
+                (m.status.bulk_connect and read.value in m.status.bulk_connect)
+                or (
+                    combined
+                    and (m.status.bulk_partial or m.status.part_dialect is PartDialect.INDEXED_PALETTE)
+                    and read in m.bulk_domains
                 )
-            ]
-        )
+                or (read is Read.GRADUAL and read in m.status.bulk and read.value in fresh)
+                or (
+                    read is Read.CAMERA_STATUS
+                    and m.video is not None
+                    and m.video.camera_status_in_video_only
+                    and "video_inline" not in fresh
+                )
+            ):
+                continue
+            optional = read in optional_reads
+            observed = await self.read([Query(read)], once=optional)
+            if optional and read.value not in observed:
+                item = self.state.field(read.value)
+                item.observed, item.stale = None, True
 
     async def _read_identity(self) -> None:
         """The connect reads that say who the lamp is, in their order."""

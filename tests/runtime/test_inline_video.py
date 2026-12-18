@@ -96,6 +96,35 @@ async def test_partial_zone_write_keeps_other_fields_and_zones(device, lamp) -> 
     assert device.state.field("video_inline").confirmed
 
 
+async def test_silent_independent_zones_leave_inline_video_usable(hass, lamp) -> None:
+    assert MODEL.video is not None
+    model = replace(MODEL, video=replace(MODEL.video, independent_zone_register=True))
+    lamp.mode = INITIAL
+    lamp.edges = bytes([1, 4, 60, 70, 80, 90])
+    device = Device(hass, ADDRESS, model)
+    domain = Domain.relative_brightness
+    key = Read.RELATIVE_BRIGHTNESS.value
+    query = frame(QUERY_PREFIX, domain, 1)
+    try:
+        await device.refresh()
+        assert device.state.reported(key) == (60, 70, 80, 90)
+        assert lamp.written.count(query) == 1
+        await device.release()
+
+        lamp.drop[domain] = 100
+        await device.refresh()
+        assert device.state.reported(key) is None
+        assert device.state.reported("video_inline") == InlineVideoState(
+            VideoSubmode.TWO, 0, 35, True, 25, (10, 20, 30, 40)
+        )
+        assert lamp.written.count(query) == 2
+        assert await device.submit(VideoIntent("game"))
+        assert lamp.mode == bytes([0, 2, 1, *INITIAL[3:]])
+        assert not any(item[:2] == bytes([COMMAND_PREFIX, domain]) for item in lamp.written)
+    finally:
+        await device.release()
+
+
 async def test_profile_compiles_into_one_inline_zone_write(device, lamp) -> None:
     content = {
         **video_template(MODEL, "game"),

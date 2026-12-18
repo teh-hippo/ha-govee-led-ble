@@ -162,6 +162,11 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 
 ## Hardware evidence and limits
 
+- **H605C independent zone read.** [One H605C controller](https://github.com/teh-hippo/ha-govee-led-ble/issues/897)
+  (protocol 1/1, BLE firmware 1.01.00 and hardware 3.02.01, Wi-Fi firmware 1.00.18 and hardware 1.03.30)
+  did not answer `AA AE 01` but reported all four zones in `AA 05`.
+  The owner verified setup and Movie/Game switches on a patched RC.  Hardware Live/Cancel was not tested.
+
 - **H6195 hardware evidence covers one controller.** The [owner's strip](https://github.com/teh-hippo/ha-govee-led-ble/issues/855)
   (protocol 1/1, firmware 1.07.01, hardware 1.00.01) confirmed basic Bluetooth controls and reported `FF` at
   full brightness, which reads as 100% even though the reference slider writes at most `FE`.
