@@ -12,13 +12,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError, Item
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import (
-    EDITOR_ROUTE,
-    EffectKind,
-    PaletteFamily,
-    PaletteSubstyle,
-    Register,
-)
+from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -174,17 +168,7 @@ def test_bulb_palette_variant_bounds(family: int, variant: int, minimum: int) ->
 
 
 def test_dyeing_width_is_independent_of_direction() -> None:
-    base = MODELS["H7025"]
-    dyeing = PaletteFamily(
-        10,
-        "dyeing",
-        "Dyeing",
-        (PaletteSubstyle(3, "up", "Up"), PaletteSubstyle(4, "down", "Down")),
-        layout="bulb",
-        supports_multi=False,
-        palette_min=2,
-    )
-    model = replace(base, palette=replace(base.palette, families=(dyeing,)))
+    model = MODELS["H7046"]
     content = {"kind": "palette", "family": 10, "variant": 4, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
     for options, width in (({}, 2), ({"line_width": 1}, 1), ({"line_width": 3}, 3)):
         intent = compile_content(model, {**content, **options}, diy_code=23).intent
@@ -195,12 +179,15 @@ def test_dyeing_width_is_independent_of_direction() -> None:
 
 def test_grouped_palette_reuses_child_settings() -> None:
     base = MODELS["H7025"]
-    model = replace(base, effects={**base.effects, EffectKind.GROUPED: EDITOR_ROUTE})
-    child = {"kind": "palette", "family": 13, "variant": 2, "speed": 50, "palette": [[1, 2, 3]]}
+    model = MODELS["H7046"]
+    child = {"kind": "palette", "family": 10, "variant": 3, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
     content = {"kind": "grouped", "groups": [{"bulbs": [1, 9], "child": child}]}
     compiled = compile_content(model, content, diy_code=23)
     assert isinstance(compiled.intent, AuthoredUpload)
-    assert compiled.intent.payload == bytes.fromhex("00010201010a000009000d3202030301010203")
+    assert compiled.intent.payload == bytes.fromhex("0001030101000a00000b000a32030202010203040506")
+    packets = frames(model, compiled.intent)
+    assert packets[0][4] == 0x62
+    assert packets[-1][:5] == bytes.fromhex("33050a1700")
     with pytest.raises(EffectError):
         compile_content(base, content, diy_code=23)
 
