@@ -40,6 +40,7 @@ from ..protocol.writers.effect_bodies import curtain_scene as CURTAIN_SCENE  # n
 from ..protocol.writers.effect_bodies import matrix_scene as MATRIX_SCENE  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.masked_colour import static_colour as MASKED_COLOUR  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.masked_music import music_selector as MASKED_MUSIC  # noqa: N812 - model data names the selected callable.
+from ..protocol.writers.masked_music import short_energetic_selector as SHORT_ENERGETIC_MUSIC  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.plain_music import music_selector as PLAIN_MUSIC  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.plain_music import retained_selector as RETAINED_MUSIC  # noqa: N812 - selected callable.
 from ..protocol.writers.single_palette_diy import Sized
@@ -1247,6 +1248,7 @@ __all__ = [
     "RGB_SCENE_OPERATIONS",
     "RHYTHM_FLAG_MUSIC_SELECTOR",
     "SEGMENT_READS",
+    "SHORT_ENERGETIC_MUSIC",
     "SINGLE_WHOLE_MUSIC",
     "SPRAWL_MUSIC_MODE",
     "STANDARD_CONFIRM",

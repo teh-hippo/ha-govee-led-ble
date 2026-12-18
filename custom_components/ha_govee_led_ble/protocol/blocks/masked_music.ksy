@@ -12,6 +12,30 @@ seq:
   - id: checksum
     type: u1
 types:
+  short_energetic_selector:
+    seq:
+      - id: mode_id
+        type: u1
+        enum: music_mode
+      - id: sensitivity
+        type: u1
+        valid:
+          max: 99
+      - id: style
+        type: u1
+        valid:
+          max: 1
+        if: mode_id == music_mode::rhythm
+      - id: has_fixed_colour
+        type: u1
+        valid:
+          max: 1
+        if: mode_id != music_mode::energetic
+      - id: rgb
+        type: shared_values::rgb
+        if: mode_id != music_mode::energetic and has_fixed_colour == 1
+      - id: unknown_tail
+        size-eos: true
   music_selector:
     seq:
       - id: mode_id
