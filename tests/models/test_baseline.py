@@ -889,6 +889,26 @@ class NewModelEvidence:
 
 
 NEW_MODELS: dict[str, NewModelEvidence] = {
+    "H6006": NewModelEvidence(
+        release_history="No H6006 registration in v7.41.0 or v9.0.0-rc.4.",
+        branch_history="No H6006 registration on master at 73a02ccf.",
+        reference="The bulb uploads Forest over A3 subtype 01, then selects scene 0x0064. It has no segment selector.",
+        firmware="1.00.59",
+        hardware="1.02.00",
+        protocol_id=None,
+        accepted=Scene("forest"),
+        expected_frames=tuple(
+            bytes.fromhex(packet)
+            for packet in (
+                "a3000103018306ffe3320500ffe4ba0800ffd58d",
+                "a301290600ffe7e70a00fff3ff0500ffedff086b",
+                "a3ff000300ff00aeff00ffff00000000000000f1",
+                "3305046400000000000000000000000000000056",
+            )
+        ),
+        refused=SegmentColour((((1,), (17, 34, 51)),)),
+        refusal_reason="H6006 does not support segment_rgb",
+    ),
     "H6195": NewModelEvidence(
         release_history="No H6195 registration in v7.41.0 or v9.0.0-rc.4.",
         branch_history="No H6195 registration on master at a94657c7 or in the local branch history.",
