@@ -5,12 +5,13 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from .. import load_generated_class
-from ..converters import Rgb
+from ..converters import Rgb, segment_mask_lsb
 from ..frame import SharedValues, child, parse, parse_child, parse_exact, rgb_node, serialize
 from ..transport import fragment_byte_indexed, fragment_early
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
 BulbPalette = load_generated_class("bulb_palette", "BulbPalette")
+GroupedEffect = load_generated_class("grouped_effect", "GroupedEffect")
 Selectors = load_generated_class("selectors", "Selectors")
 Subtype = EffectBodies.UploadSubtype
 MatrixMarker = load_generated_class("matrix_layers", "MatrixLayers").Marker
@@ -304,7 +305,31 @@ class BulbSettings:
     background: Rgb = (0, 0, 255)
 
 
-def bulb_palette(family: int, variant: int, speed: int, palette: Sequence[Rgb], settings: BulbSettings) -> list[bytes]:
+def grouped_body(count: int, assignments: Sequence[tuple[Sequence[int], bytes]]) -> bytes:
+    """Later edits replace earlier selections; equal effects share one mask."""
+    bulbs: dict[int, bytes] = {}
+    for selection, effect in assignments:
+        segment_mask_lsb(selection, count)
+        bulbs.update(dict.fromkeys(selection, effect))
+    groups: dict[bytes, list[int]] = {}
+    for bulb in sorted(bulbs):
+        groups.setdefault(bulbs[bulb], []).append(bulb)
+    root = GroupedEffect()
+    root.num_groups = len(groups)
+    root.mask_size = (count + 7) // 8
+    root.groups = []
+    size = 3  # reserved, group count and mask size
+    for effect, selection in groups.items():
+        group = child(GroupedEffect.Group, root)
+        group.mask = segment_mask_lsb(selection, count).to_bytes(root.mask_size, "little")
+        group.len_effect = len(effect)
+        group.effect = effect
+        root.groups.append(group)
+        size += root.mask_size + 5 + len(effect)  # mode and effect length
+    return serialize(root, size)
+
+
+def bulb_body(family: int, variant: int, speed: int, palette: Sequence[Rgb], settings: BulbSettings) -> bytes:
     root = BulbPalette()
     root.family = BulbPalette.Effect(family)
     root.speed = speed
@@ -329,7 +354,11 @@ def bulb_palette(family: int, variant: int, speed: int, palette: Sequence[Rgb], 
     elif root.family == BulbPalette.Effect.star_flash:
         root.background = rgb_node(root, settings.background)
         size += _RGB
-    return fragment_byte_indexed(Subtype.native_layers, serialize(root, size))
+    return serialize(root, size)
+
+
+def bulb_palette(family: int, variant: int, speed: int, palette: Sequence[Rgb], settings: BulbSettings) -> list[bytes]:
+    return fragment_byte_indexed(Subtype.native_layers, bulb_body(family, variant, speed, palette, settings))
 
 
 def palette_diy(
