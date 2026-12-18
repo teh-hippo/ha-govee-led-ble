@@ -1,6 +1,6 @@
 import { css, html, LitElement } from "lit";
 import { decodeDrawingCatalogue, renderDrawing } from "../../../src/drawing-editor";
-import { studioTokenStyles } from "../../../src/studio-styles";
+import { studioBaseStyles, studioCardStyles, studioTokenStyles } from "../../../src/studio-styles";
 
 const catalogue = decodeDrawingCatalogue({
   format: "curtain", width: 20, height: 26, max_layers: 5, duration_max: 30000,
@@ -14,20 +14,25 @@ const catalogue = decodeDrawingCatalogue({
 });
 
 class DrawingFixture extends LitElement {
-  static override styles = [studioTokenStyles, css`
-    :host { display: block; max-width: 480px; margin: auto; font: 16px system-ui; }
+  static override styles = [studioTokenStyles, studioBaseStyles, studioCardStyles, css`
+    :host {
+      display: block;
+      max-width: 480px;
+      margin: auto;
+      padding: var(--studio-editor-padding);
+      color: var(--primary-text-color);
+      font-family: var(--paper-font-body1_-_font-family, sans-serif);
+    }
   `];
 
   private content = catalogue.content;
 
   protected override render() {
     return html`
-      <h2>H70B1 · Curtain Lights</h2>
-      <p>Studio drawing preview. No device connected. Refresh to reset.</p>
-      ${renderDrawing(this.content, catalogue, false, content => {
+      <section class="card">${renderDrawing(this.content, catalogue, false, content => {
         this.content = content;
         this.requestUpdate();
-      }, true)}
+      })}</section>
     `;
   }
 }
