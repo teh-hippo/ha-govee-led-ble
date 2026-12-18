@@ -1,6 +1,31 @@
 import { expect, test } from "./test";
 import type { DrawingCatalogue, DrawingContent } from "../../src/drawing-model";
 
+test("stacked settings and frame controls sit above the tools and drawing grid", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.goto("/tests/browser/fixtures/drawing-editor.html");
+  const mode = page.getByRole("group", { name: "Mode" });
+  await mode.getByRole("button", { name: "Animation" }).tap();
+  const background = page.getByRole("group", { name: "Background", exact: true });
+  const frames = page.locator("govee-reorderable-strip");
+  const tools = page.getByRole("group", { name: "Drawing tools" });
+  const canvas = page.locator("canvas[aria-label='Drawing grid']");
+  const left = (await tools.boundingBox())!;
+  const right = (await canvas.boundingBox())!;
+  expect(right.x).toBeGreaterThan(left.x + left.width);
+  const settings = (await mode.boundingBox())!;
+  expect((await frames.boundingBox())!.y).toBeGreaterThan((await background.boundingBox())!.y);
+  expect((await background.boundingBox())!.y).toBeGreaterThan(settings.y + settings.height);
+  expect(settings.width).toBeGreaterThan(left.width + right.width);
+  expect((await frames.boundingBox())!.width).toBeGreaterThan(left.width + right.width);
+  await page.locator("govee-drawing-editor").evaluate(editor => editor.style.width = "360px");
+  const effect = (await page.getByRole("combobox", { name: "Effect" }).boundingBox())!;
+  expect((await background.boundingBox())!.y).toBeGreaterThan((await mode.boundingBox())!.y);
+  const brush = (await page.getByRole("group", { name: "Brush colour" }).boundingBox())!;
+  expect(effect.y).toBeGreaterThan(brush.y + brush.height);
+  expect((await canvas.boundingBox())!.y).toBeGreaterThan((await tools.boundingBox())!.y);
+});
+
 test("frame preview follows each frame's drawing target", async ({ page }) => {
   await page.goto("/tests/browser/fixtures/drawing-editor.html");
   const editor = page.locator("govee-drawing-editor");
@@ -15,7 +40,7 @@ test("frame preview follows each frame's drawing target", async ({ page }) => {
     element.catalogue = { format: "raster", width: 21, height: 11, max_layers: 10, duration_max: 25000, content };
     element.content = content;
   });
-  await page.getByRole("button", { name: "Preview frames" }).tap();
+  await page.getByRole("button", { name: "Play", exact: true }).tap();
   await expect.poll(() => editor.locator("canvas").evaluate((canvas: HTMLCanvasElement) =>
     Array.from(canvas.getContext("2d")!.getImageData(18, 378, 1, 1).data)), { intervals: [100] }).toEqual([255, 0, 0, 255]);
 });
@@ -43,15 +68,49 @@ test("new layers start empty, keep strokes separate and preview frames without e
   const strokes = [[42, 43, 44, 45], [82, 83, 84, 85]];
   expect(await painted()).toEqual(strokes);
   await page.getByRole("button", { name: "Animation" }).tap();
-  await page.getByRole("button", { name: "Preview frames" }).tap();
+  await page.getByRole("button", { name: "Play", exact: true }).tap();
   const colour = () => grid.evaluate((canvas: HTMLCanvasElement) =>
     Array.from(canvas.getContext("2d")!.getImageData(90, 90, 1, 1).data));
   await expect.poll(colour, { intervals: [100] }).toEqual([255, 0, 0, 255]);
   await expect.poll(colour, { intervals: [100] }).toEqual([255, 255, 255, 255]);
-  await page.getByRole("button", { name: "Stop preview" }).tap();
+  await page.getByRole("button", { name: "Stop", exact: true }).tap();
   expect(await painted()).toEqual(strokes);
   await page.getByRole("button", { name: "Clear frame" }).tap();
   expect(await painted()).toEqual([strokes[0], []]);
+});
+
+test("frame time is independent of movement and can be copied without changing other settings", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/drawing-editor.html");
+  await page.getByRole("button", { name: "Animation" }).tap();
+  const time = page.getByRole("slider", { name: "Frame duration (secs)", exact: true });
+  const defaultTime = page.getByRole("slider", { name: "Default frame duration (secs)" });
+  const movement = page.getByRole("combobox", { name: "Effect" });
+  await expect(time).toHaveAttribute("aria-valuetext", "0.5 s");
+  await time.press("ArrowRight");
+  await expect(time).toHaveAttribute("aria-valuetext", "0.51 s");
+  await expect(movement).toHaveValue("still");
+  await movement.selectOption("1");
+  const speed = page.getByRole("slider", { name: "Effect Speed", exact: true });
+  await expect(speed).toHaveValue("50");
+  await speed.focus();
+  await speed.press("Home");
+  await expect(movement).toHaveValue("1");
+  await expect(speed).toHaveValue("1");
+  await time.fill("52");
+  await defaultTime.fill("50");
+  await expect(time).toHaveAttribute("aria-valuetext", "5.5 s");
+  await expect(page.getByText("5.5 s", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add frame" }).tap();
+  await expect(time).toHaveAttribute("aria-valuetext", "5 s");
+  await expect(movement).toHaveValue("still");
+  await defaultTime.fill("0");
+  await page.getByRole("button", { name: "Apply to all frames" }).tap();
+  await page.getByRole("tab", { name: "frame 1" }).tap();
+  await expect(time).toHaveAttribute("aria-valuetext", "0.1 s");
+  await expect(movement).toHaveValue("1");
+  await page.getByRole("button", { name: "Undo" }).tap();
+  await page.getByRole("tab", { name: "frame 1" }).tap();
+  await expect(time).toHaveAttribute("aria-valuetext", "5.5 s");
 });
 
 test("paint and undo on the last row of a curtain", async ({ page }) => {

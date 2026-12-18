@@ -1,5 +1,18 @@
 import { expect, it } from "vitest";
-import { composition, decodeDrawing, decodeDrawingCatalogue, paintLine, reorder, retarget, type DrawingContent } from "../../src/drawing-model";
+import { composition, decodeDrawing, decodeDrawingCatalogue, durationAt, durationPosition, paintLine, reorder, retarget, type DrawingContent } from "../../src/drawing-model";
+
+it("gives short frames more slider travel and snaps long frames to whole seconds", () => {
+  expect(Math.abs(durationPosition(1000, 30000) - 25)).toBeLessThan(2);
+  expect(Math.abs(durationPosition(5000, 30000) - 50)).toBeLessThan(2);
+  for (const maximum of [25000, 30000]) {
+    expect(durationAt(durationPosition(16810, maximum), maximum)).toBe(17000);
+    expect(durationAt(durationPosition(9810, maximum), maximum)).toBe(10000);
+    expect(durationAt(durationPosition(1720, maximum), maximum)).toBe(1500);
+    for (const duration of [100, 110, 500, 990, 1000, 1500, 5000, 10000, maximum]) {
+      expect(durationAt(durationPosition(duration, maximum), maximum)).toBe(duration);
+    }
+  }
+});
 
 function drawing(width: number, height = 11): DrawingContent {
   return {

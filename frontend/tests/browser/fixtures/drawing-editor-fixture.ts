@@ -18,7 +18,7 @@ class DrawingFixture extends LitElement {
   static override styles = [studioTokenStyles, studioBaseStyles, studioCardStyles, css`
     :host {
       display: block;
-      max-width: 480px;
+      max-width: 1100px;
       margin: auto;
       padding: var(--studio-editor-padding);
       color: var(--primary-text-color);

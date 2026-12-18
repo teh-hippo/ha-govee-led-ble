@@ -40,6 +40,29 @@ export function blankDrawing(catalogue: DrawingCatalogue): DrawingContent {
   return content;
 }
 
+// Keep roughly half the travel for durations below five seconds.
+const durationCurve = 2.6;
+
+function durationStep(milliseconds: number) {
+  return milliseconds >= 10000 ? 1000 : milliseconds >= 1000 ? 500 : 10;
+}
+
+export function adjacentDuration(duration: number, increase: boolean, maximum: number) {
+  const step = durationStep(increase ? duration : duration - 1);
+  const next = increase ? Math.floor(duration / step) + 1 : Math.ceil(duration / step) - 1;
+  return Math.min(maximum, Math.max(100, next * step));
+}
+
+export function durationAt(percent: number, maximum: number) {
+  const milliseconds = 100 + (maximum - 100) * (percent / 100) ** durationCurve;
+  const step = durationStep(milliseconds);
+  return step * Math.round(milliseconds / step);
+}
+
+export function durationPosition(duration: number, maximum: number) {
+  return 100 * ((duration - 100) / (maximum - 100)) ** (1 / durationCurve);
+}
+
 export function banks(mode: DrawingContent["mode"], raster: boolean): Role[] {
   if (mode === "overlay") return ["overlay"];
   if (mode === "animation") return ["frame"];
