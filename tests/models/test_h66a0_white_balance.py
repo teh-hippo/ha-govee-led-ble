@@ -4,6 +4,7 @@ import asyncio
 from dataclasses import replace
 
 import pytest
+from homeassistant.config_entries import ConfigEntryState
 
 from custom_components.ha_govee_led_ble.models.h66a0 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Read, resolve
@@ -11,9 +12,39 @@ from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, U
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import CalibrateWhiteBalance, Query, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
-from tests.fake_lamp import ADDRESS, frame, lamp_for
+from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
 
 DIAGNOSTIC = Read.WHITE_BALANCE_CALIBRATED
+
+
+@pytest.mark.parametrize("lamp", [replace(lamp_for("H66A0"), wifi=(b"1.01.16", b"6.01.01"), lights=14)], indirect=True)
+async def test_calibration_diagnostic_silence_preserves_last_report(
+    lamp, setup_entry, quick_reads, monkeypatch
+) -> None:
+    original = lamp.query_reply
+    reply = None
+
+    def diagnostic(domain, group):
+        return reply if (domain, group) == (0xA9, 0x13) else original(domain, group)
+
+    monkeypatch.setattr(lamp, "query_reply", diagnostic)
+    entry = await setup_entry("H66A0")
+    assert entry.state is ConfigEntryState.LOADED
+    device = entry.runtime_data.device
+    assert device.state.reported(DIAGNOSTIC.value) is None
+    query = frame(0xAA, 0xA9, 0x13)
+    assert lamp.written.count(query) == 1
+    for value, expected in ((0, False), (None, False), (1, True), (None, True)):
+        reply = None if value is None else frame(0xAA, 0xA9, 0x13, 0, value)
+        await device.release()
+        lamp.written.clear()
+        await device.refresh()
+        assert lamp.written.count(query) == 1
+        assert device.state.reported(DIAGNOSTIC.value) is expected
+    await device.release()
+    lamp.drop[Domain.power] = 100
+    with pytest.raises(UnansweredError, match="power"):
+        await device.refresh()
 
 
 @pytest.mark.parametrize("ble", ["1.00.01", "9.99.99"])

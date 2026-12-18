@@ -566,8 +566,9 @@ class Commands:
         self._next_segment_poll = now + m.pacing.segment_poll
         # Settings change only by command: read them on a new link, and after power changed outside the integration.
         combined = any(intents.combined_query(m, read) for read in done)
-        optional_reads = m.optional_setting_reads
-        for read in m.setting_reads:
+        mode = fresh.get("mode")
+        for step in m.recovery_settings:
+            read = step.read
             if (
                 (m.status.bulk_connect and read.value in m.status.bulk_connect)
                 or (
@@ -576,17 +577,11 @@ class Commands:
                     and read in m.bulk_domains
                 )
                 or (read is Read.GRADUAL and read in m.status.bulk and read.value in fresh)
-                or (
-                    read is Read.CAMERA_STATUS
-                    and m.video is not None
-                    and m.video.camera_status_in_video_only
-                    and "video_inline" not in fresh
-                )
+                or (read is Read.CAMERA_STATUS and not (isinstance(mode, tuple) and mode[0] == "video"))
             ):
                 continue
-            optional = read in optional_reads
-            observed = await self.read([Query(read)], once=optional)
-            if optional and read.value not in observed:
+            observed = await self.read([Query(read)], once=step.optional)
+            if read is Read.RELATIVE_BRIGHTNESS and step.optional and read.value not in observed:
                 item = self.state.field(read.value)
                 item.observed, item.stale = None, True
 

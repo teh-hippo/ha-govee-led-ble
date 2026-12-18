@@ -142,6 +142,11 @@ async def test_video_modes_are_the_default_effects_and_run(hass, setup_entry, la
     assert lamp.mode is not None and lamp.mode[0] == 0  # the video selector
     assert state.attributes["effect"] == "Game"
     assert "unconfirmed_state_fields" not in state.attributes
+    assert not any(packet[:2] == bytes([QUERY_PREFIX, Domain.camera_status]) for packet in lamp.written)
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    await entry.runtime_data.device.release()
+    await entry.runtime_data.async_refresh()
+    assert any(packet[:2] == bytes([QUERY_PREFIX, Domain.camera_status]) for packet in lamp.written)
 
 
 @pytest.mark.parametrize(

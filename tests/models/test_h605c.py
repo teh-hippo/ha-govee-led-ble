@@ -10,7 +10,9 @@ from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read, VideoSetting, resolve
 from custom_components.ha_govee_led_ble.runtime.intents import VideoIntent, WholeRelativeBrightness, frames
+from tests.conftest import call
 from tests.fake_lamp import lamp_for
+from tests.studio_client import cancel, live
 
 
 @pytest.mark.parametrize(
@@ -44,6 +46,33 @@ async def test_camera_read_requires_video_mode(lamp, setup_entry, quick_reads, v
     assert any(frame.startswith(bytes.fromhex("aa32")) for frame in lamp.written) is video
 
 
+@pytest.mark.parametrize("lamp", ["H605C"], indirect=True)
+async def test_static_cancel_does_not_replay_unobserved_zones(
+    hass, lamp, setup_entry, quick_reads, hass_ws_client
+) -> None:
+    lamp.power = True
+    lamp.edges = bytes([1, 4, 62, 71, 83, 94])
+    entry = await setup_entry("H605C")
+    device = entry.runtime_data.device
+    await call(hass, "light.govee_h605c", rgb_color=(120, 45, 80), brightness_pct=70)
+    before = list(lamp.segments)
+    assert device.state.reported("relative_brightness") == (62, 71, 83, 94)
+    client = await hass_ws_client(hass)
+    draft = {"kind": "static_rgb", "segments": [[255, 0, 0]] * 14, "rgb_scale": 100}
+    assert (await live(client, entry, 1, draft))["success"]
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert lamp.segments != before
+
+    lamp.drop[0xAE] = 100
+    await device.release()
+    await device.refresh()
+    assert device.state.reported("relative_brightness") is None
+    lamp.written.clear()
+    assert (await cancel(client))[0]["outcome"] == "restored"
+    assert lamp.segments == before
+    assert not any(packet.startswith(b"\x33\xae") for packet in lamp.written)
+
+
 @pytest.mark.parametrize(
     ("firmware", "wifi", "zones", "third"),
     [
@@ -59,7 +88,7 @@ def test_independent_video_limits(firmware: str, wifi: str, zones: bool, third: 
     model = resolve(MODELS["H605C"], firmware, "3.02.01", (1, 1), wifi_firmware=wifi)
     assert model.video is not None
     assert (VideoSetting.RELATIVE_BRIGHTNESS in model.video.registers) is zones
-    assert (Read.RELATIVE_BRIGHTNESS in model.optional_setting_reads) is zones
+    assert any(step.read is Read.RELATIVE_BRIGHTNESS and step.optional for step in model.recovery_settings) is zones
     assert model.video.three_submodes is third
 
 
