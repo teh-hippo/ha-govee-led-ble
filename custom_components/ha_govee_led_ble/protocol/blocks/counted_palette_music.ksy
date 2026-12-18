@@ -101,6 +101,15 @@ enums:
     0x51: luminous
     0x33: hopping
     0x82: combined
+  bar_mode:
+    101: energetic
+    75: rhythm
+    102: jumping_ball
+    81: luminous
+    103: beat
+    80: torch
+    104: rainbow_ring
+    49: glitter
   heads_mode:
     0x83: stippling
     0x4b: rhythm
@@ -405,6 +414,50 @@ types:
         valid:
           expr: not paired and _ == 0
         repeat: eos
+  bar:
+    seq:
+      - id: mode
+        type: u1
+        enum: bar_mode
+        valid:
+          in-enum: true
+      - id: num_palette
+        type: u1
+      - id: palette
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_palette
+      - id: tail
+        type:
+          switch-on: mode
+          cases:
+            'bar_mode::energetic': bass
+            'bar_mode::rhythm': rhythm_bass
+            'bar_mode::jumping_ball': bass
+            'bar_mode::luminous': bass
+            'bar_mode::beat': bass
+            'bar_mode::torch': bass
+            'bar_mode::rainbow_ring': bass
+            'bar_mode::glitter': bass
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  bass:
+    seq:
+      - id: heavy_bass
+        type: u1
+        valid:
+          max: 1
+  rhythm_bass:
+    seq:
+      - id: style
+        type: u1
+        enum: music_style
+      - id: heavy_bass
+        type: u1
+        valid:
+          max: 1
   heads:
     seq:
       - id: mode

@@ -933,6 +933,18 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refused=SegmentColour((((1,), (17, 34, 51)),)),
         refusal_reason="H613B does not support segment_rgb",
     ),
+    "H6042": NewModelEvidence(
+        release_history="No H6042 registration in v7.41.0 or v9.0.0-rc.4.",
+        branch_history="No H6042 registration on master at a94657c7.",
+        reference="Both protocols expose five colour sections, not the 14 physical lights.  The fifth uses bit four.",
+        firmware="1.00.06",
+        hardware="3.05.01",
+        protocol_id=ProtocolId(1, 1),
+        accepted=SegmentColour((((5,), (17, 34, 51)),)),
+        expected_frames=(bytes.fromhex("33 05 15 01 11 22 33 00 00 00 00 00 10 00 00 00 00 00 00 32"),),
+        refused=SegmentColour((((6,), (17, 34, 51)),)),
+        refusal_reason="segment 6 out of range 1..5",
+    ),
     "H7046": NewModelEvidence(
         release_history="No H7046 registration in v9.0.0-rc.4.",
         branch_history="No H7046 registration on master at b4e257ad.",

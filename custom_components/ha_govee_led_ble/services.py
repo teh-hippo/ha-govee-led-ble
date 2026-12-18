@@ -41,6 +41,10 @@ _RGB = vol.All(vol.ExactSequence((cv.byte, cv.byte, cv.byte)), vol.Coerce(tuple)
 
 _SERVICES: dict[str, dict[Any, Any]] = {
     "swap_light_bars": {},
+    "set_logo": {
+        vol.Inclusive("color", "custom"): vol.All(vol.ExactSequence((_whole(0, 255),) * 3), vol.Coerce(tuple)),
+        vol.Inclusive("brightness", "custom"): _whole(1, PERCENT_MAX),
+    },
     "paint_segments": {
         vol.Optional("rgb_scale", default=PERCENT_MAX): _whole(0, PERCENT_MAX),
         vol.Required("groups"): vol.All(

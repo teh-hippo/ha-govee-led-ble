@@ -7,6 +7,7 @@ from ..vocab import (
     EDITOR_ROUTE,
     GREEN,
     MUSIC_PALETTE,
+    PAIRED_BAR_PALETTE,
     PAIRED_MUSIC,
     RED,
     SEGMENT_READS,
@@ -23,9 +24,6 @@ from ..vocab import (
     MusicCode,
     MusicMode,
     MusicPreset,
-    PaletteFamily,
-    PaletteSpec,
-    PaletteSubstyle,
     Part,
     ProtocolId,
     Read,
@@ -39,7 +37,6 @@ _LEFT = (1, 2, 3, 4, 5)
 _RIGHT = (6, 7, 8, 9, 10)
 _PART_CAPABILITIES = frozenset({Capability.RGB, Capability.COLOUR_TEMP, Capability.SEGMENT_BRIGHTNESS})
 _TARGETS = {target.name: target for target in (BarMask.left_bar, BarMask.right_bar)}
-_DEFAULT = (PaletteSubstyle(0, "default", "Default"),)
 
 MODEL = Model(
     sku="H6046",
@@ -74,18 +71,5 @@ MODEL = Model(
         EffectKind.PALETTE: EDITOR_ROUTE,
         EffectKind.PALETTE_COMBINED: EDITOR_ROUTE,
     },
-    palette=PaletteSpec(
-        families=(
-            PaletteFamily(0, "fade", "Fade", _DEFAULT),
-            PaletteFamily(1, "jumping", "Jumping", _DEFAULT),
-            PaletteFamily(5, "breathe", "Breathe", _DEFAULT),
-            PaletteFamily(2, "blinking", "Blinking", _DEFAULT),
-            PaletteFamily(13, "aurora", "Aurora", _DEFAULT),
-            PaletteFamily(11, "snow", "Snow", _DEFAULT),
-            PaletteFamily(8, "stream", "Stream", _DEFAULT),
-            PaletteFamily(10, "chase", "Chase", _DEFAULT),
-            PaletteFamily(9, "flow", "Flow", _DEFAULT),
-        ),
-        combined_speed_min=1,
-    ),
+    palette=PAIRED_BAR_PALETTE,
 )

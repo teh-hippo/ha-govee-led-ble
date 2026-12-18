@@ -92,6 +92,8 @@ track.  Disabling sends only the setting.
 
 Use counterexamples that distinguish plausible implementations:
 
+- Follow both branches of a feature check.  A false result can select a different editor rather than
+  disable the feature.  A setting that skips its own read may use a reply fetched at connection time.
 - Test confirmation through a complete apply, not just a decoded reply.  On H8604, effect `07` and
   voice `02` are invalid, not evidence for part-screen capture and sound off.  A successful write
   acknowledgement cannot repair that mismatch.  Conversely a valid four-channel calibration report

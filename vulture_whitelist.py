@@ -37,6 +37,7 @@ _.async_turn_off  # light.py
 _.async_set_segment_color  # light.py, entity service registered by name in services.py
 _.async_set_segment_color_temp  # light.py, entity service
 _.async_set_segment_brightness  # light.py, entity service
+_.async_set_logo  # light.py, entity service
 _.async_swap_light_bars  # light.py, entity service
 _.async_set_dreamview_switch  # light.py, entity service
 _.async_set_dreamview_saturation  # light.py, entity service
@@ -99,6 +100,7 @@ _.colour_flag  # protocol/writers/whole_music.py; generated music serializer
 _.unknown_tail
 _.unknown_fixed  # picture/capture selector fixed byte, read by its generated serializer
 _.style
+_.heavy_bass
 _.dynamic
 _.has_fixed_colour
 _.selector  # protocol/writers/standard_queries.py

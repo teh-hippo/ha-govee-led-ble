@@ -219,6 +219,7 @@ def lamp_for(sku: str) -> Speaks:
 class Lamp:
     """Scriptable faults: delayed or dropped replies, ignored writes and failing GATT calls."""
 
+    logo = bytes(5)
     ripple_speed = 50
     upload_ack_prefix = 0
     layered_reply_prefix: int | None = None
@@ -538,9 +539,6 @@ class Lamp:
 
     def apply_command(self, command: Any, data: bytes) -> None:
         if command.opcode == Cmd.CommandOp.multi:
-            if _named(command.body.sub) == "source":
-                self._apply_source(command.body.sub_body)
-                return
             self._apply_multi(command.body, data)
             return
         if self.ignore_writes:
@@ -559,6 +557,8 @@ class Lamp:
             self._apply_register(command, data)
         elif command.opcode == Cmd.CommandOp.current_limit:
             self.current_limit = command.body.value
+        elif command.opcode == Cmd.CommandOp.logo:
+            self.logo = data[2:7]
         elif command.opcode == Cmd.CommandOp.low_blue_light:
             self.low_blue_light = bool(command.body.enabled), command.body.blue
         elif _named(command.opcode) == "hdmi_box_light":
@@ -598,6 +598,9 @@ class Lamp:
             self.brightness = body.register if hasattr(body, "register") else body.percent
 
     def _apply_multi(self, multi: Any, data: bytes) -> None:
+        if _named(multi.sub) == "source":
+            self._apply_source(multi.sub_body)
+            return
         static = multi.sub_body if multi.sub == Cmd.MultiSub.static else None
         if static is not None and static.static_sub == Cmd.StaticSub.colour:
             self.kelvin = static.static_body.kelvin
@@ -697,6 +700,8 @@ class Lamp:
             return frame(QUERY_PREFIX, domain, self.camera[domain])
         if domain == Domain.current_limit:
             return frame(QUERY_PREFIX, domain, self.current_limit)
+        if domain == Domain.logo:
+            return frame(QUERY_PREFIX, domain, self.logo)
         if domain == Domain.low_blue_light:
             enabled, level = self.low_blue_light
             return frame(QUERY_PREFIX, domain, 1, enabled, 100, 100, level)

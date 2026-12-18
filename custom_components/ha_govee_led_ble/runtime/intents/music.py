@@ -58,7 +58,11 @@ def _music_frames(m: Model, intent: MusicIntent) -> list[bytes]:
         raise ValueError("this music selector cannot target a fixed colour")
     if sensitivity_selector:
         codec = compact_music if body_format == "compact" else counted_palette_music
-        selector = codec.selector(mode, value)
+        if isinstance(mode, counted_palette_music.CountedPaletteMusic.BarMode):
+            assert preset is not None
+            selector = counted_palette_music.bar_selector(mode, value, preset.settings)
+        else:
+            selector = codec.selector(mode, value)
         if intent.sensitivity_only:
             return [selector]
         writer = codec.music_body

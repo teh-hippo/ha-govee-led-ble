@@ -136,6 +136,14 @@
     }
   },
   "services": {
+    "set_logo": {
+      "name": "Set logo",
+      "description": "Set both colour and brightness for a custom logo, or omit both for automatic mode.",
+      "fields": {
+        "color": {"name": "Colour", "description": "RGB colour for the logo."},
+        "brightness": {"name": "Brightness", "description": "Logo brightness as a percentage."}
+      }
+    },
     "swap_light_bars": {
       "name": "Swap light bars",
       "description": "Swap the light bars' relative positions and refresh their appearance."
@@ -491,6 +499,10 @@
       }
     },
     "sensor": {
+      "logo": {
+        "name": "Logo",
+        "state": {"auto": "Automatic", "custom": "Custom"}
+      },
       "white_balance_calibrated": {
         "name": "White balance calibration",
         "state": {

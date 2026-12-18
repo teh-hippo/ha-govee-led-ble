@@ -438,6 +438,9 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     async def async_set_segment_brightness(self, segments: list[int], brightness: int) -> None:
         await self._submit_segments(intents.SegmentBrightness(tuple(segments), brightness))
 
+    async def async_set_logo(self, color: Rgb | None = None, brightness: int | None = None) -> None:
+        await self._submit(intents.SetLogo(color, brightness))
+
     async def async_swap_light_bars(self) -> None:
         self._kelvin_hint = None
         await self._submit(intents.SwapParts())

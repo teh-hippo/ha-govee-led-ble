@@ -62,6 +62,7 @@ from .requests import (
     SegmentColour,
     SegmentColourTemp,
     SetLightCount,
+    SetLogo,
     SetLowBlueLight,
     SetRegister,
     Snapshot,
@@ -355,7 +356,9 @@ def evidence(m: Model, intent: Intent) -> Evidence | None:
         return ACK
     if isinstance(intent, PartPower) and Read.PARTS in m.reads:
         return Read.PARTS  # the lamp's fresh part flags, not a bare acknowledgement
-    if isinstance(intent, (PartPower, SwapParts, WhiteBalance, BlankScreen, SetLowBlueLight, *DREAMVIEW_INTENTS)):
+    if isinstance(
+        intent, (PartPower, SwapParts, WhiteBalance, BlankScreen, SetLogo, SetLowBlueLight, *DREAMVIEW_INTENTS)
+    ):
         return ACK
     if isinstance(intent, PutBack):  # the mode reply shows the effect left
         return Read.COLOUR_MODE if Read.COLOUR_MODE in m.reads else None

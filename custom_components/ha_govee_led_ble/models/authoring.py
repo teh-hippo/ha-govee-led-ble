@@ -165,6 +165,24 @@ class PaletteSpec:
         return minimum, min(by_code[code].palette_max for code, _ in pairs)
 
 
+_BAR_DEFAULT = (PaletteSubstyle(0, "default", "Default"),)
+_BAR_FADE = PaletteFamily(0, "fade", "Fade", _BAR_DEFAULT)
+_BAR_JUMPING = PaletteFamily(1, "jumping", "Jumping", _BAR_DEFAULT)
+_BAR_BREATHE = PaletteFamily(5, "breathe", "Breathe", _BAR_DEFAULT)
+_BAR_REST = (
+    PaletteFamily(2, "blinking", "Blinking", _BAR_DEFAULT),
+    PaletteFamily(13, "aurora", "Aurora", _BAR_DEFAULT),
+    PaletteFamily(11, "snow", "Snow", _BAR_DEFAULT),
+    PaletteFamily(8, "stream", "Stream", _BAR_DEFAULT),
+    PaletteFamily(10, "chase", "Chase", _BAR_DEFAULT),
+    PaletteFamily(9, "flow", "Flow", _BAR_DEFAULT),
+)
+BAR_PALETTE = PaletteSpec(
+    families=(_BAR_FADE, _BAR_BREATHE, _BAR_JUMPING, *_BAR_REST),
+    combined_speed_min=1,
+)
+PAIRED_BAR_PALETTE = replace(BAR_PALETTE, families=(_BAR_FADE, _BAR_JUMPING, _BAR_BREATHE, *_BAR_REST))
+
 STANDARD_PALETTE = PaletteSpec(
     families=(
         PALETTE_FADE,
