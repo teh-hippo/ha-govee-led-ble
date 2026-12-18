@@ -152,6 +152,4 @@ MODEL = Model(
             ),
         ),
     ),
-    experimental=True,
-    confirmation_issue=596,
 )

@@ -279,6 +279,4 @@ MODEL = Model(
         ),
     ),
     pacing=Pacing(byte_index_upload_interval=0.12, identity_interval=0.12),
-    experimental=True,
-    confirmation_issue=537,
 )

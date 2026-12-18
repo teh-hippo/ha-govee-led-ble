@@ -69,6 +69,4 @@ MODEL = Model(
             otherwise=Outcome(controls=_CONTROLS, status=_STATUS),
         ),
     ),
-    experimental=True,
-    confirmation_issue=839,
 )

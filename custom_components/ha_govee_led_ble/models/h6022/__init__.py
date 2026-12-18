@@ -115,6 +115,4 @@ MODEL = Model(
         mode_colour=True,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
-    experimental=True,
-    confirmation_issue=622,
 )

@@ -1,0 +1,51 @@
+name: Bug report
+description: Report one problem with a listed model (including Experimental) or the integration itself.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [device support](https://github.com/teh-hippo/ha-govee-led-ble#device-support) and search existing issues first.
+        For an unlisted model, use **Request a model**.  For an owner confirmation, comment on the linked request.
+        Include the model in the title.  Never share addresses, serial numbers or account details.
+  - type: input
+    id: model
+    attributes:
+      label: Exact model or "shared" for an integration-wide problem
+      placeholder: H617A
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Integration version (including RC number) and Home Assistant version
+      description: Enter unknown if unavailable.
+    validations:
+      required: true
+  - type: dropdown
+    id: route
+    attributes:
+      label: Where did it happen?
+      options:
+        - Setup, discovery or upgrade
+        - Effect Studio Live
+        - Effect Studio Apply
+        - Home Assistant light controls or action
+        - Automation or script
+        - Other or unknown
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include starting state, steps, expected result, what the lamp actually did and what Home Assistant showed.  Include any error and last working version.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Device details and sanitised diagnostics (optional)
+      description: |
+        Include hardware, firmware, protocol ID, local adapter or proxy and failure time if known.
+        Download diagnostics from Settings > Devices & services before reloading or restarting.  Review files for private information before attaching.
+        Do not repeat an uncertain command just to capture a log.

@@ -103,6 +103,10 @@ Use counterexamples that distinguish plausible implementations:
   acknowledges a recount, `AA 40` can still return the previous count.  A later `EE 21 00 48 06`
   supplies 72 physical lights, hence 18 colour sections, not six.  It must not satisfy a pending
   query.  Replay the same report on 1/2, where the listener is absent.
+- Before changing a section count, trace the exact model's settings and colour controls.  Check whether
+  installation can change the count.  Compare independent writes with readback pages: an accepted mask
+  bit does not prove a separately readable section.  H70C2 selects ten sections (4 + 4 + 2), not the
+  fifteen available on other strings.  Record conflicting hardware observations separately.
 - Separate the installation action, reported light count and logical sections.  On H705A, a report of
   35 lights gives two complete strings of 12 but eight complete sections of four.  Reconstructing the
   light count from either loses information.  Test 36 as well: three strings and nine sections would

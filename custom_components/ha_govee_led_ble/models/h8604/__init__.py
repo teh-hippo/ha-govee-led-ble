@@ -37,8 +37,6 @@ from ..vocab import (
 
 MODEL = Model(
     sku="H8604",
-    experimental=True,
-    confirmation_issue=688,
     protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1), ProtocolId(3, 1)}),
     capabilities=frozenset(
         {

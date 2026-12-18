@@ -5,7 +5,8 @@
 Keep one support request per exact SKU for initial support and owner verification, not one issue for its lifetime.
 Work on a model starts from its SKU and the reference, not from an issue thread.
 Open separate issues for multiple models even when symptoms appear related; omit a SKU only for model-independent integration bugs.
-Use a [model support request](.github/ISSUE_TEMPLATE/model-support.md) for unregistered SKUs, keep Experimental qualification results and failures on that model's linked support request (cross-linking any separate bug report from it), and use a [bug report](.github/ISSUE_TEMPLATE/bug-report.md) for Supported models or model-independent bugs.
+Use a [model support request](.github/ISSUE_TEMPLATE/model-support.yml) for unregistered SKUs and a [bug report](.github/ISSUE_TEMPLATE/bug-report.yml) for any implemented model or shared fault.
+Keep Experimental confirmations on the linked request.  Maintainers split distinct bugs out of confirmations and cross-link them rather than asking owners to file twice.
 Include the SKU in the title and description; point `confirmation_issue` and the README Experimental link to the model's support request.
 Name affected models in issue and PR descriptions.
 
@@ -23,6 +24,7 @@ Retain the existing model's status and any active confirmation issue when changi
 Check for owner-confirmed promotions on `master` since the stable release before carrying an older status forward.
 Both labels require the same engineering work.  Missing in-scope behaviour is a defect, not a consequence of the label.
 Owner confirmation does not prove every feature or firmware was tested.  Document [known limits](docs/known-problems.md).
+The 9.0 baseline grandfathered existing models as Supported without claiming hardware verification.
 New models start as `Experimental` and ship through operator-published master candidates.
 Check the [historical baseline gate](docs/compatibility.md#the-byte-baseline) before admission.
 Link the model's issue from the PR; it stays open until an owner confirms the model.
