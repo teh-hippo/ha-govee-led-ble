@@ -25,3 +25,23 @@ This guide covers installation and hardware qualification, not publication.
    Keep diagnostics private.
 
 For publication and recovery procedures, follow [release publication](release-publication.md).
+
+## Checking Effect Studio
+
+Use the same procedure on mounted development source and on an installed candidate.
+Record which build you tested.  Detach development source before checking an installed package.
+
+1. On an isolated instance, match the device and its Bluetooth route.  Keep one instance in control at a time.
+   For a setup test, remove only a disposable development entry.  Add it again, wait for the first refresh,
+   restart and check that one entry loads and Studio opens.
+2. With Live off, inventory the offered editors.  Exercise their controls one at a time and check the draft,
+   browser errors and Home Assistant logs.  Record disabled controls separately.
+3. Establish a restorable static appearance.  Customise two different kinds of effect, save uniquely named
+   copies and reopen each after a page reload.  Check the edited values before applying.
+   Use only explicitly disposable destinations for device uploads.
+4. For each copy, check **Apply** against device readback, then restore and verify the static appearance.
+   Preview with **Live** and check the device again.  Use **Cancel** to restore the appearance, not the Live
+   toggle.  Verify restoration before another write.  If a result is uncertain, check diagnostics before
+   reloading or retrying.
+5. Delete only the test copies.  Reload and compare the library with its original contents.
+   Restore the recorded settings and ownership, then check connectivity on the original instance.
