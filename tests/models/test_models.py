@@ -194,6 +194,37 @@ def test_h6102_scene_report_uses_resolved_layout(firmware: str, code: int) -> No
     assert reply.fields["mode"] == ("scene", code)
 
 
+@pytest.mark.parametrize(
+    ("slug", "count", "parameters", "body"),
+    [
+        ("rhythm", 1, (("soft", True),), "030101010203"),
+        ("flowing_light", 2, (("direction", "up"),), "89020102030405060200"),
+        ("flow", 1, (("groups", 3), ("direction", "reverse")), "5901010203010305"),
+        ("light_waves", 1, (("sync", True),), "630101020301"),
+        ("hopping", 4, (("background", (13, 14, 15)),), "48040102030405060708090a0b0c0d0e0f030000"),
+    ],
+)
+def test_h7046_music_companions_and_sensitivity(slug: str, count: int, parameters: tuple, body: str) -> None:
+    model = registry.MODELS["H7046"]
+    data = bytes.fromhex(body)
+    palette = ((1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12))
+    intent = MusicIntent(slug, 90, palette=palette[:count], parameters=parameters, power_on=False)
+    selector = frame(0x33, 0x05, 0x13, data[0], 90)
+    assert frames(model, intent) == [*fragment_byte_indexed(0x41, data), selector]
+    assert frames(model, MusicIntent(slug, 90, sensitivity_only=True)) == [selector]
+
+
+def test_h7046_music_reports_do_not_interpret_palette_bytes_as_inline_style() -> None:
+    model = registry.MODELS["H7046"]
+    reply = status.decode(model, frame(0xAA, 0x05, 0x13, 0x51, 0x63, 8, 1, 255, 0, 0))
+    assert isinstance(reply, status.Reply)
+    assert reply.fields == {"mode": ("music", 0x51)}
+    (packet,) = bulk_frames(bytes.fromhex("05021348010101"))
+    reply = status.decode(model, packet, BulkAssembly())
+    assert isinstance(reply, status.Reply)
+    assert reply.fields == {"mode": ("music", 0x48), "power": True}
+
+
 def test_h7046_grouped_ack_has_no_native_scene_prefix() -> None:
     model = registry.MODELS["H7046"]
     assert status.decode(model, frame(0xA3, 0x62, 0, 1)) == status.Ack(("ack", 0xA3, 0x62), True)

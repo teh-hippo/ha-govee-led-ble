@@ -14,6 +14,8 @@ meta:
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/power_on
     - ../../protocol/blocks/bulk_status
+    - ../../protocol/blocks/chromatic_music
+    - ../../protocol/blocks/selectors
     - ../../protocol/blocks/chromatic_scene
     - ../../protocol/blocks/bulb_palette
     - ../../protocol/blocks/grouped_effect
@@ -121,8 +123,39 @@ types:
           cases:
             'command_op::power': standard_commands::power_cmd
             'command_op::brightness': standard_commands::brightness_cmd
-            'command_op::multi': standard_commands::segmented_multi
+            'command_op::multi': multi
             'command_op::power_on_behaviour': power_on::setting
+  multi:
+    seq:
+      - id: sub
+        type: u1
+        enum: standard_commands::multi_sub
+        valid:
+          any-of:
+            - standard_commands::multi_sub::scene
+            - standard_commands::multi_sub::diy
+            - standard_commands::multi_sub::music
+            - standard_commands::multi_sub::static
+      - id: sub_body
+        size: 16
+        type:
+          switch-on: sub
+          cases:
+            'standard_commands::multi_sub::scene': selectors::scene_with_music
+            'standard_commands::multi_sub::diy': selectors::diy_selector
+            'standard_commands::multi_sub::music': music_selector
+            'standard_commands::multi_sub::static': standard_commands::static_cmd
+  music_selector:
+    seq:
+      - id: mode_id
+        type: u1
+        enum: chromatic_music::mode_code
+        valid:
+          in-enum: true
+      - id: sensitivity
+        type: u1
+      - id: padding
+        type: standard_queries::zero_body
   status_query:
     seq:
       - id: domain
@@ -169,7 +202,7 @@ types:
           cases:
             'standard_status::domain::power': standard_status::power_body
             'standard_status::domain::brightness': standard_status::brightness_body
-            'standard_status::domain::colour_mode': standard_status::colour_mode_body
+            'standard_status::domain::colour_mode': colour_mode
             'standard_status::domain::power_on_behaviour': power_on::reply_body
             'standard_status::domain::segments': segment_page(segment_count, segment_group_size, false)
   colour_mode:
@@ -182,8 +215,25 @@ types:
         type:
           switch-on: mode
           cases:
+            'standard_status::colour_mode::static': static_reply
+            'standard_status::colour_mode::music': music_reply
             'standard_status::colour_mode::scene': standard_status::scene_mode
             'standard_status::colour_mode::diy': standard_status::diy_mode
+  static_reply:
+    seq:
+      - id: sub
+        type: u1
+        if: not _io.eof
+      - id: kelvin
+        type: u2be
+        if: _io.size >= 3
+  music_reply:
+    seq:
+      - id: mode_id
+        type: u1
+      - id: sensitivity
+        type: u1
+        if: not _io.eof
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:
@@ -196,6 +246,7 @@ types:
           any-of:
             - effect_bodies::upload_subtype::layered_effect
             - effect_bodies::upload_subtype::native_layers
+            - effect_bodies::upload_subtype::music_body
             - effect_bodies::upload_subtype::grouped_effect
       - id: body
         size-eos: true
@@ -204,6 +255,7 @@ types:
           cases:
             'effect_bodies::upload_subtype::layered_effect': effect_bodies::layered_effect
             'effect_bodies::upload_subtype::native_layers': native_body
+            'effect_bodies::upload_subtype::music_body': chromatic_music
             'effect_bodies::upload_subtype::grouped_effect': grouped_effect
   native_body:
     instances:
