@@ -18,7 +18,7 @@ from ..protocol.converters import (
     segment_mask_lsb,
     segment_mask_pair,
 )
-from ..protocol.transport import Transfer
+from ..protocol.transport import Transfer, fragment_byte_indexed
 from ..protocol.writers import (
     early_commands,
     native_bodies,
@@ -174,6 +174,7 @@ COMBINED_PARTS = parts.combined
 SWAP_PARTS = parts.swap
 WHOLE_COLOUR = whole_colour.static_colour
 PROJECTOR_POWER = projector.power
+CHROMATIC_SCENE = partial(fragment_byte_indexed, native_bodies.SUBTYPE)
 PROJECTOR_SCENE = projector.scene
 PICKER_WHOLE_COLOUR = whole_colour.picker_static_colour
 EARLY_COMMANDS = early_commands
@@ -1166,6 +1167,7 @@ __all__ = [
     "BIG_ENDIAN_DIRECT_COLOUR",
     "BLUE",
     "BULB_RIBBON",
+    "CHROMATIC_SCENE",
     "COLOUR_SEGMENTS",
     "COMBINED_PARTS",
     "COMPANION_WHOLE_COLOUR",

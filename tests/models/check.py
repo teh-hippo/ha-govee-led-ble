@@ -737,6 +737,8 @@ def _identity(model: Model) -> list[str]:
     readable = {IdentityValue(step.read.value) for step in model.status.connect if step.read in IDENTITY_READS}
     if model.status.bulk_connect:
         readable.update((IdentityValue.FIRMWARE, IdentityValue.HARDWARE))
+        if Read.PHYSICAL_IC_COUNT in model.status.bulk_connect:
+            readable.add(IdentityValue.PHYSICAL_IC_COUNT)
     readable.add(IdentityValue.PROTOCOL_ID)
     used = frozenset().union(*(rule.uses() for rule in model.rules))
     errors += [

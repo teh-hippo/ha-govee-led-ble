@@ -183,6 +183,7 @@ def required(model: Model) -> frozenset[IdentityValue]:
         for step in model.status.connect
         if not step.optional and step.reply_interval is None and step.read.value in identity_reads
     }
+    reads.update(identity_reads[domain] for domain in model.status.bulk_connect if domain in identity_reads)
     needs_pair = model.require_listed_protocol_id or IdentityValue.PROTOCOL_ID in _uses(model)
     advertised = {IdentityValue.PROTOCOL_ID} if needs_pair else set()
     return frozenset(reads | advertised)
