@@ -24,9 +24,17 @@ blockers and the next action.  Resume there; revisit settled findings only when 
 
 Use the [four responsibilities](docs/architecture.md#1-principles) and
 [investigation guide](docs/evidence.md#start-here) to locate the first discrepancy.
-Correct misleading guidance as you go.  Remove obsolete or duplicate instructions; keep each rule in one place.
 For the [handoff to master and RC](CONTRIBUTING.md#from-a-local-change-to-a-release-candidate),
 state the last verified stage and the next blocker or approval.  Do not start publication from a merge.
+
+## Improve the process as you go
+
+Correct misleading guidance when you find it.  At the end of each investigation or model addition, before
+handoff, ask what caused rework, needed an operator correction or escaped the usual checks.  What would have
+caught it earlier?  If the lesson applies beyond this case, make the smallest useful improvement in the same
+change: fix the owning guide, simplify a step or strengthen an existing check.  Remove superseded guidance.
+Verify the improvement against the case that revealed it.  Do not turn a single model's behaviour into a
+general rule or add paperwork when nothing needs changing.  For read-only work, report the improvement instead.
 
 ## Never write
 
