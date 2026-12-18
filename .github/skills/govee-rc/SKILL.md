@@ -23,6 +23,8 @@ Use [release publication](../../../docs/release-publication.md) for exceptional 
    Trace shared changes to affected models and operations; a missing text reference is not proof of no impact.
 3. Classify each impacted issue and draft comments for every open issue shipped in the candidate:
    For model confirmation, ask whether everyday use works, not for a test checklist.
+   Carry forward a specific owner observation requested in the commit or PR as one short example.
+   Distinguish what the owner should see on the device from what a local preview can show.
    For a specific bug, ask about the affected operation.
    - `Needs qualification`: draft a short candidate comment with the exact tag, HACS installation and restart steps, the affected controls and the result to report;
    - `Ready for resolution`: draft a short candidate comment if the issue is still open, identify the contained fix or promotion and existing verification, and hand off closure or promotion to `govee-resolve`;

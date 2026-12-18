@@ -114,10 +114,16 @@ New canvases and **Clear all** set every segment Off (black), so you can paint o
 Recall a saved canvas with Studio **Apply**, the light's **Effect** list, or the `ha_govee_led_ble.apply_custom_effect` service.
 It sets static segment colours rather than starting an animation.
 
-On H6020 and H6022, **Draw on grid** opens a matrix Canvas.  Select a colour and draw, erase or drag a
-gradient.  Check the movement setting before applying: a single drawing can move too.  Open **Advanced**
-for layers and timed frames.  Layers appear together; frames play in sequence.  H6020 also offers
-background and foreground layers around a sequence, and Spatial motions with adjustable patterns.
+On H6020, H6022 and H70B1, **Draw on grid** and **Canvas layers and frames** open the same drawing editor.
+Choose **Canvas** to show layers together or **Animation** to play frames in sequence.
+New layers start blank.  **Clear layer** removes only that layer's paint, leaving the shared background and other layers intact.
+H6020 also offers background and foreground layers around a sequence, and Spatial motions with adjustable patterns.
+
+On a single H70B1 curtain, draw on a 20 × 26 grid with up to five layers or frames.
+**Default frame duration** sets the time for new frames.  Use **Apply to all frames** to change existing timings too.
+Each frame starts at 0.5 seconds unless you change the default.  **Effect Speed** controls movement or flashing
+within a frame, not the time before the next frame.  Choose **Still** for no movement.
+**Play** previews frame order and timing locally, without simulating movement or brightness or writing to the light.
 
 On H6093, choose a projection preset under **Effects**, or open **Advanced** to control Stars and Aurora
 independently.  Saved projections are separate from the projector's first-use initialisation.
