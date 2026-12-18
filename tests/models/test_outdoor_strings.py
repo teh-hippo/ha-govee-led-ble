@@ -12,7 +12,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError, Item
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Register
+from custom_components.ha_govee_led_ble.models.vocab import PaletteFamily, PaletteSubstyle, Register
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -164,6 +164,26 @@ def test_bulb_palette_variant_bounds(family: int, variant: int, minimum: int) ->
     for size in (minimum - 1, 9):
         with pytest.raises(EffectError, match="palette must contain"):
             compile_content(model, {**content, "palette": [[1, 2, 3]] * size}, diy_code=23)
+
+
+def test_dyeing_width_is_independent_of_direction() -> None:
+    base = MODELS["H7025"]
+    dyeing = PaletteFamily(
+        10,
+        "dyeing",
+        "Dyeing",
+        (PaletteSubstyle(3, "up", "Up"), PaletteSubstyle(4, "down", "Down")),
+        layout="bulb",
+        supports_multi=False,
+        palette_min=2,
+    )
+    model = replace(base, palette=replace(base.palette, families=(dyeing,)))
+    content = {"kind": "palette", "family": 10, "variant": 4, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
+    for options, width in (({}, 2), ({"line_width": 1}, 1), ({"line_width": 3}, 3)):
+        intent = compile_content(model, {**content, **options}, diy_code=23).intent
+        assert frames(model, intent)[0][4:].startswith(bytes.fromhex(f"580a3204{width:02x}02010203040506"))
+    with pytest.raises(EffectError):
+        compile_content(model, {**content, "line_width": 4}, diy_code=23)
 
 
 def _saved_bulb(family: int, variant: int, **parameters) -> Item:

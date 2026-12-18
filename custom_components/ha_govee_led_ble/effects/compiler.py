@@ -308,6 +308,10 @@ def _bulb_settings(content: Mapping[str, Any], family: PaletteFamily) -> BulbSet
         return replace(settings, background=rgb(secondary[0], "secondary"))
     if "secondary" in content:
         raise EffectError("this bulb effect has no secondary palette")
+    if effect == BulbPalette.Effect.dyeing:
+        return (
+            replace(settings, line_width=integer(content, "line_width", 1, 3)) if "line_width" in content else settings
+        )
     if effect == BulbPalette.Effect.retrace:
         return replace(settings, quantity=integer(content, "quantity", 1, 10)) if "quantity" in content else settings
     if effect == BulbPalette.Effect.spray:
@@ -369,6 +373,10 @@ def _palette(content: Mapping[str, Any], model: Model, speed: int, code: int) ->
         raise EffectError(f"palette must contain {palette_min} to {palette_max} colours")
     colours = tuple(rgb(colour, "palette colour") for colour in colours_raw)
     selected_family = families[pairs[0][0]]
+    if "line_width" in content and not (
+        selected_family.layout == "bulb" and selected_family.code == BulbPalette.Effect.dyeing
+    ):
+        raise EffectError("this palette effect has no line width")
     if combined and any(families[family_code].layout != "standard" for family_code, _variant in pairs):
         raise EffectError("this palette family cannot be combined")
     if selected_family.layout == "bulb":
