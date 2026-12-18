@@ -52,6 +52,7 @@ New models start as Experimental.  Share everyday-use confirmations on the linke
 | **H612A** | ✅ Supported |
 | **H6138** | ✅ Supported |
 | **H6139** | ✅ Supported |
+| **H613B** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/858) |
 | **H6159** | ✅ Supported |
 | **H6179** | ✅ Supported |
 | **H617A** | ✅ Supported |

@@ -901,6 +901,18 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refused=SegmentColour((((1,), (17, 34, 51)),)),
         refusal_reason="H6195 does not support segment_rgb",
     ),
+    "H613B": NewModelEvidence(
+        release_history="No H613B registration in v9.0.0-rc.4.",
+        branch_history="No H613B registration on master at a94657c7.",
+        reference="Protocol 10/2 selects whole-strip RGB with zero Kelvin and companion, not a section mask.",
+        firmware="2.04.00",
+        hardware="2.01.01",
+        protocol_id=ProtocolId(10, 2),
+        accepted=Colour((17, 34, 51)),
+        expected_frames=(bytes.fromhex("33 05 0d 11 22 33 00 00 00 00 00 00 00 00 00 00 00 00 00 3b"),),
+        refused=SegmentColour((((1,), (17, 34, 51)),)),
+        refusal_reason="H613B does not support segment_rgb",
+    ),
     "H7046": NewModelEvidence(
         release_history="No H7046 registration in v9.0.0-rc.4.",
         branch_history="No H7046 registration on master at b4e257ad.",
