@@ -70,7 +70,7 @@ function decodeDevice(value: unknown, name = "device"): DeviceCapabilities {
 
 export function decodeModelEffectCatalogue(value: unknown, name = "model catalogue"): DeviceCatalogue {
   const catalogue = record(value, name);
-  const kindChoices = ["static_rgb", "painted", "palette", "palette_combined", "layered", "native_diy", "native_paint", "accumulation", "sized_palette",
+  const kindChoices = ["static_rgb", "painted", "palette", "palette_combined", "grouped", "layered", "native_diy", "native_paint", "accumulation", "sized_palette",
     "dual_section", "source_fade", "section_fade", "spatial", "projection", "drawing"] as const;
   const destinations = record(catalogue.destinations, `${name}.destinations`);
   for (const [kind, destination] of Object.entries(destinations)) {
@@ -778,7 +778,7 @@ export function decodeEffectContent(value: unknown): EffectContent {
     };
   }
   if (kind === "video") return decodeVideoProfileContent(content);
-  if (["static_rgb", "painted", "palette", "palette_combined", "layered", "native_diy", "native_paint", "accumulation",
+  if (["static_rgb", "painted", "palette", "palette_combined", "grouped", "layered", "native_diy", "native_paint", "accumulation",
     "scene_builtin", "scene_palette", "scene_layered"].includes(kind)) {
     return content as unknown as EffectContent;
   }

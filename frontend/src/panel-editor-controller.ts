@@ -258,7 +258,7 @@ export class PanelEditorController {
       editorSource: { kind: "new", owner: {
         section: "custom",
         category: kind === "static_rgb" ? "static" :
-          kind === "music" ? "music" : kind === "palette_combined" ? "multi-layer" :
+          kind === "music" ? "music" : kind === "palette_combined" || kind === "grouped" ? "multi-layer" :
             kind === "layered" ? "advanced" : "single-layer",
       } },
       name,

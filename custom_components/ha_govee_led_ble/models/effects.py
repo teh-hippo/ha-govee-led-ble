@@ -32,6 +32,7 @@ class EffectKind(StrEnum):
     SPATIAL = "spatial"
     PROJECTION = "projection"
     DRAWING = "drawing"
+    GROUPED = "grouped"
     SECTION_FADE = "section_fade"
     RIPPLE_COMPOSE = "ripple_compose"
     PAINTED = "painted"  # a colour for each segment

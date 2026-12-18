@@ -117,7 +117,7 @@ export function customEffectCategoryAvailable(context: CustomEffectListContext, 
     return Boolean(context.catalogue?.painted?.effects.length || context.catalogue?.palette?.effects.length ||
       context.catalogue?.accumulation?.length || context.catalogue?.sized_palette?.variants.length || context.catalogue?.dual_sections?.length || context.catalogue?.fades?.length);
   }
-  if (category === "multi-layer") return context.catalogue?.custom_kinds.includes("palette_combined") === true;
+  if (category === "multi-layer") return customEffectKindAvailable(context, "grouped") || customEffectKindAvailable(context, "palette_combined");
   if (category === "advanced") return context.catalogue?.custom_kinds.includes("layered") === true;
   return false;
 }
@@ -145,6 +145,7 @@ export function newEffectKindForCategory(
     if (customEffectKindAvailable(context, "spatial")) return "spatial";
     return customEffectKindAvailable(context, "painted") ? "painted" : undefined;
   }
+  if (category === "multi-layer" && customEffectKindAvailable(context, "grouped")) return "grouped";
   if (category === "multi-layer") return customEffectKindAvailable(context, "palette_combined") ? "palette_combined" : undefined;
   if (category === "advanced") return customEffectKindAvailable(context, "layered") ? "layered" : undefined;
   return undefined;

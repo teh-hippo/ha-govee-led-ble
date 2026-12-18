@@ -26,7 +26,7 @@ from ..models.vocab import (
     outcomes,
 )
 from ..protocol.converters import PERCENT_MAX, Rgb
-from ..protocol.writers import dual_section
+from ..protocol.writers import dual_section, effect_bodies
 from ..protocol.writers.effect_bodies import BulbPalette, BulbSettings, QuantitySelection
 from ..protocol.writers.section_palette import Section
 from ..runtime import intents
@@ -125,6 +125,7 @@ def content_route(model: Model, content: Mapping[str, Any]) -> EffectRoute | Non
     if kind in _SOURCE_KINDS or kind in (EffectKind.SPATIAL, EffectKind.PROJECTION, EffectKind.DRAWING):
         return model.effects.get(EffectKind(kind))
     uploaded = {
+        "grouped": EffectKind.GROUPED,
         PAINTED_KIND: EffectKind.PAINTED,
         PALETTE_KIND: EffectKind.PALETTE,
         PALETTE_COMBINED_KIND: EffectKind.PALETTE_COMBINED,
@@ -152,6 +153,9 @@ def compile_content(
 
 def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None, *, draft: bool) -> intents.Intent:
     kind = content["kind"]
+    if kind == EffectKind.GROUPED:
+        code = _diy_code(model, content_route(model, content), diy_code)
+        return _bulb_groups(model, content, code)
     if kind in (EffectKind.SPATIAL, EffectKind.PROJECTION, EffectKind.DRAWING):
         route = content_route(model, content)
         code = _diy_code(model, route, diy_code)
@@ -386,6 +390,32 @@ def _palette(content: Mapping[str, Any], model: Model, speed: int, code: int) ->
     return intents.PaletteDiy(
         tuple(pairs), speed, colours, combined, code, selected_family.layout, selected_family.tail
     )
+
+
+def _bulb_groups(model: Model, content: Mapping[str, Any], code: int) -> intents.AuthoredUpload:
+    groups = content.get("groups")
+    if not isinstance(groups, list) or not groups:
+        raise EffectError("select at least one bulb group")
+    assignments = []
+    for group in groups:
+        if not isinstance(group, Mapping) or not isinstance(group.get("bulbs"), list):
+            raise EffectError("expected a bulb selection")
+        child = group.get("child")
+        if not isinstance(child, Mapping) or child.get("kind") not in (PALETTE_KIND, EffectKind.DRAWING):
+            raise EffectError("expected a palette or drawing for the selected bulbs")
+        intent = _compile(model, child, code, draft=False)
+        if isinstance(intent, intents.PaletteDiy) and intent.layout == "bulb":
+            body = effect_bodies.bulb_body(*intent.pairs[0], intent.speed, intent.palette, intent.bulb)
+        elif isinstance(intent, intents.AuthoredUpload) and intent.kind is EffectKind.DRAWING:
+            body = intent.payload
+        else:
+            raise EffectError("unsupported bulb effect")
+        assignments.append((group["bulbs"], body))
+    try:
+        payload = effect_bodies.grouped_body(model.segments, assignments)
+    except ValueError as err:
+        raise EffectError(str(err)) from err
+    return intents.AuthoredUpload(EffectKind.GROUPED, code, payload)
 
 
 def _music(content: Mapping[str, Any], model: Model) -> intents.MusicIntent:
