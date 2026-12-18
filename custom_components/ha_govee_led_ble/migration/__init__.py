@@ -9,15 +9,28 @@ from homeassistant.exceptions import HomeAssistantError
 from ..defaults import STORES as DEFAULTS
 from ..defaults import TEMPLATE_DEFAULTS
 from ..effects.compiler import compile_content
-from ..effects.content import PAINTED_KIND, PALETTE_COMBINED_KIND, PALETTE_KIND, EffectError, canonical_hash
+from ..effects.content import (
+    LAYERED_KIND,
+    PAINTED_KIND,
+    PALETTE_COMBINED_KIND,
+    PALETTE_KIND,
+    EffectError,
+    canonical_hash,
+)
 from ..models.registry import MODELS
 from ..models.rules import outcomes
 from ..storage import Doc, Document, StorageError
 from ..studio.store import LIBRARY, STORES, Library
 
 _LOGGER = logging.getLogger(__name__)
+_RGB_MAX = 0xFFFFFF
 _KINDS = {"music_profile": "music", "video_profile": "video"}
-_DIY = {"h617a_single": PALETTE_KIND, "h617a_multi": PALETTE_COMBINED_KIND, "h617a_painted": PAINTED_KIND}
+_DIY = {
+    "h617a_single": PALETTE_KIND,
+    "h617a_multi": PALETTE_COMBINED_KIND,
+    "h617a_painted": PAINTED_KIND,
+    "advanced": LAYERED_KIND,
+}
 
 
 def _convert(record: Doc) -> bool:
@@ -29,6 +42,12 @@ def _convert(record: Doc) -> bool:
         raise StorageError("Inconsistent saved profile")
     converted = {key: value for key, value in content.items() if key != "model"}
     converted["kind"] = _KINDS[content["kind"]]
+    if converted["kind"] == "music" and isinstance(parameters := converted.get("parameters"), dict):
+        background = parameters.get("background")
+        if type(background) is int:
+            if not 0 <= background <= _RGB_MAX:
+                raise StorageError("Invalid packed background colour")
+            converted["parameters"] = {**parameters, "background": list(background.to_bytes(3, "big"))}
     for resolved in outcomes(MODELS[model]):
         try:
             compile_content(resolved, converted)

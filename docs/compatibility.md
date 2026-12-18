@@ -21,7 +21,7 @@ Both v7.41.0 and v8.0.0-rc.77 create version-8 config entries.  Keep those entri
 The entry version is not the integration release number.  Entries before version 8 require fresh setup.
 Compatible options, saved effects, preferences and scene defaults load automatically in place.
 On startup the integration tries to convert older music and video profiles, saved mode defaults,
-and generic Paint, single and combined palette effects.  Check segment counts and select a destination
+and generic Paint, single, combined palette and Advanced effects.  Check segment counts and select a destination
 before applying DIY effects.  Upgrading never uploads an effect to a light.
 It keeps a private backup before replacing each document.  If a profile cannot be safely converted,
 the affected document stays unchanged.  Named modes may then use catalogue settings instead of your custom settings.
