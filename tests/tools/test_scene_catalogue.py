@@ -20,6 +20,7 @@ from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import (
     layered_effect_body,
     layered_scene,
 )
+from custom_components.ha_govee_led_ble.protocol.writers.native_bodies import chromatic_speed
 from tools.scene_catalogue import build_catalogue, render
 from tools.scene_catalogue.__main__ import run
 
@@ -250,6 +251,17 @@ def test_native_catalogue_speed(config, expected) -> None:
     entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
     entry.update(sceneType=5, diyEffectCode=[712], speedInfo={"supSpeed": True, "config": json.dumps(config)})
     assert build_catalogue(raw, SKU)["effects"][0].get("speed") == expected
+
+
+def test_chromatic_speed_options() -> None:
+    raw = _raw()
+    entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
+    config = {"defSpeedIndex": 2, "speeds": [30, 55, 80]}
+    entry.update(sceneType=5, diyEffectCode=[891], speedInfo={"supSpeed": True, "config": json.dumps(config)})
+    assert build_catalogue(raw, SKU)["effects"][0]["speed"] == {"default_index": 2, "layer_speeds": [[30], [55], [80]]}
+    assert chromatic_speed(bytes.fromhex("500b4e0007"), 55) == bytes.fromhex("500b370007")
+    entry.update(diyEffectCode=[892], speedInfo={"supSpeed": True, "config": '{"speeds":[{"speeds":[],"defIndex":0}]}'})
+    assert "speed" not in build_catalogue(raw, SKU)["effects"][0]
 
 
 def _written(tmp_path: Path, raw: dict[str, Any]) -> tuple[Path, Path]:
