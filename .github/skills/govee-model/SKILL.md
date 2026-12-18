@@ -14,8 +14,10 @@ give its product name, physical layout and what users can do with it before disc
 Use the same verified description in the model's Kaitai documentation.
 Respect explicit read-only requests.  Ask about scope only when the request and checkout leave it ambiguous.
 
-- `add <SKU>`: cover the whole model.  Check the [byte baseline](../../../docs/compatibility.md#the-byte-baseline)
-  before editing and follow [support policy](../../../CONTRIBUTING.md#support-status).
+- `add <SKU>`: implement the [whole in-scope model](../../../docs/models.md#approval-boundaries) from
+  [reference evidence](../../../docs/evidence.md#reference-code-that-counts) without waiting for owner testing.  Check the
+  [byte baseline](../../../docs/compatibility.md#the-byte-baseline) before editing and follow
+  [support policy](../../../CONTRIBUTING.md#support-status).
 - `repair <SKU>`: trace the reported operation, prerequisites and affected callers to the first discrepancy.
 - `affirm <SKU>`: assess the whole model read-only, including review.  Report rather than fix.
 - `assess <scope>`: compare existing models by distinct behaviour across the requested identities.
@@ -32,7 +34,8 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
 2. Compare the declaration, schema and callers.  Match each reference check to one rule.
    Check [mode transitions](../../../docs/evidence.md#mode-transitions) before and after changes.
    Trace [effect capabilities](../../../docs/evidence.md#effect-capabilities) and [preset ownership](../../../docs/evidence.md#tracing-preset-ownership).
-3. For fixes, stay within [model approval boundaries](../../../docs/models.md#a-models-files) and reproduce defects with a failing test.
+3. Use the [approval table](../../../docs/models.md#approval-boundaries) before asking about a change.
+   For fixes, reproduce defects with a failing test.
    Prefer model data and schema; remove unrouted domains alongside rule fixes.
    Treat [checker failures](../../../docs/models.md#done) as evidence alarms.
 4. Require [independent protocol review](../../../docs/evidence.md#independent-review).
