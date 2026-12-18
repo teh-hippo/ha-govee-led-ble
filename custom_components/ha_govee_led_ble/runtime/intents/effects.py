@@ -44,13 +44,15 @@ def _source_effect(m: Model, intent: SourceEffect) -> list[bytes]:
 def _authored(m: Model, intent: AuthoredUpload) -> list[bytes]:
     route = m.effects[intent.kind]
     if (
-        route.encoding is None
+        (route.encoding is None and intent.kind is not EffectKind.GROUPED)
         or route.destination_range is None
         or route.transfer not in (Transfer.BYTE_INDEX, Transfer.WORD_INDEX)
     ):
         raise ValueError("unsupported authored upload")
     fragment = fragment_word_indexed if route.transfer is Transfer.WORD_INDEX else fragment_byte_indexed
     subtype = effect_bodies.Subtype.curtain_picture if route.encoding == "curtain" else native_bodies.SUBTYPE
+    if intent.kind is EffectKind.GROUPED:
+        subtype = effect_bodies.Subtype.grouped_effect
     return [
         *fragment(subtype, intent.payload),
         _start(route, intent),

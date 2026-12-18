@@ -12,11 +12,18 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError, Item
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import PaletteFamily, PaletteSubstyle, Register
+from custom_components.ha_govee_led_ble.models.vocab import (
+    EDITOR_ROUTE,
+    EffectKind,
+    PaletteFamily,
+    PaletteSubstyle,
+    Register,
+)
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
+    AuthoredUpload,
     Colour,
     MusicIntent,
     PaletteDiy,
@@ -184,6 +191,18 @@ def test_dyeing_width_is_independent_of_direction() -> None:
         assert frames(model, intent)[0][4:].startswith(bytes.fromhex(f"580a3204{width:02x}02010203040506"))
     with pytest.raises(EffectError):
         compile_content(model, {**content, "line_width": 4}, diy_code=23)
+
+
+def test_grouped_palette_reuses_child_settings() -> None:
+    base = MODELS["H7025"]
+    model = replace(base, effects={**base.effects, EffectKind.GROUPED: EDITOR_ROUTE})
+    child = {"kind": "palette", "family": 13, "variant": 2, "speed": 50, "palette": [[1, 2, 3]]}
+    content = {"kind": "grouped", "groups": [{"bulbs": [1, 9], "child": child}]}
+    compiled = compile_content(model, content, diy_code=23)
+    assert isinstance(compiled.intent, AuthoredUpload)
+    assert compiled.intent.payload == bytes.fromhex("00010201010a000009000d3202030301010203")
+    with pytest.raises(EffectError):
+        compile_content(base, content, diy_code=23)
 
 
 def _saved_bulb(family: int, variant: int, **parameters) -> Item:

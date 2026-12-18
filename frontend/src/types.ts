@@ -73,7 +73,7 @@ export interface DeviceCatalogue {
 
 export type ModelEffectCatalogue = DeviceCatalogue;
 export type CustomEffectKind =
-  "static_rgb" | "painted" | "palette" | "palette_combined" | "layered" | "native_diy" | "native_paint" | "accumulation" | "sized_palette" | "dual_section" | "spatial" | "projection" | "drawing" | FadeContent["kind"];
+  "static_rgb" | "painted" | "palette" | "palette_combined" | "grouped" | "layered" | "native_diy" | "native_paint" | "accumulation" | "sized_palette" | "dual_section" | "spatial" | "projection" | "drawing" | FadeContent["kind"];
 
 export const PALETTE_DIRECTIONS = ["up", "down"] as const;
 type PaletteDirection = typeof PALETTE_DIRECTIONS[number];
@@ -236,7 +236,11 @@ export type FadeContent = { speed: number; palette: RGB[] } & (
   { kind: "source_fade"; target: "whole" | "side" } | { kind: "section_fade"; target: "top" | "side" }
 );
 
-export type CustomEffectContent = PaintedContent | PaletteContent | PaletteCombinedContent | LayeredContent |
+export interface GroupedContent {
+  kind: "grouped";
+  groups: { bulbs: number[]; child: PaletteContent | DrawingContent }[];
+}
+export type CustomEffectContent = PaintedContent | PaletteContent | PaletteCombinedContent | GroupedContent | LayeredContent |
   AccumulationContent | SizedPaletteContent | DualSectionContent | FadeContent | SpatialContent | ProjectionContent | DrawingContent;
 
 export interface Area { start_tenths: number; width_tenths: number }

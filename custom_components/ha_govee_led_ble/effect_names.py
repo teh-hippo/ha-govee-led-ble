@@ -46,6 +46,7 @@ _EFFECT_CATEGORIES = {
     EffectKind.SPATIAL: "effects",
     EffectKind.PROJECTION: "effects",
     EffectKind.DRAWING: "effects",
+    EffectKind.GROUPED: "multi_layered",
 }
 # Saved content kinds by category; kinds missing here (typed DIY) have no category and are never listed.
 _KIND_CATEGORIES = {
@@ -57,6 +58,7 @@ _KIND_CATEGORIES = {
     PAINTED_KIND: "effects",
     PALETTE_KIND: "effects",
     PALETTE_COMBINED_KIND: "multi_layered",
+    "grouped": "multi_layered",
     MUSIC_KIND: "reactive",
     LAYERED_KIND: "advanced",
     NATIVE_DIY_KIND: "advanced",

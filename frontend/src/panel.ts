@@ -26,6 +26,7 @@ import { renderDualSections } from "./dual-section-editor";
 import { renderSpatial } from "./spatial-editor";
 import { renderProjection } from "./projection-editor";
 import { renderDrawing, undoIcon } from "./drawing-editor";
+import { renderBulbGroups } from "./grouped-effect-editor";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import type { GoveeMusicProfileEditor, MusicModeChange } from "./music-profile-editor";
 import { PanelController } from "./panel-controller";
@@ -976,6 +977,12 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderCurrentCustomEditor() {
+    if (this.content.kind === "grouped" && this.model.editorCatalogue) {
+      return html`${this.renderEditorHeading()}${renderBulbGroups(
+        this.content, this.model.editorCatalogue, this.model.selectedDevice?.segment_count ?? 0, this.editorDisabled,
+        (content, interaction) => this.editor.customContentChanged(content, interaction),
+      )}`;
+    }
     if (this.content.kind === "drawing") {
       const surface = this.model.modelCatalogue?.drawing;
       if (!surface) return nothing;

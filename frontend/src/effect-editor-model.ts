@@ -122,6 +122,11 @@ export function blankCustomEffect(
   }
   const palette = catalogue.palette;
   if (!palette) throw new Error("The device catalogue has no palette effect capability.");
+  if (kind === "grouped") {
+    const child = blankCustomEffect("palette", catalogue);
+    if (child.kind !== "palette") throw new Error("Expected a bulb palette.");
+    return { kind, groups: [{ bulbs: [1], child }] };
+  }
   if (kind === "palette_combined" && palette.section_effects?.length) {
     const first = palette.section_effects[0];
     const effects = Array.from({ length: palette.multi_max }, () => ({
@@ -219,7 +224,7 @@ export function cloneCustomEffect(content: CustomEffectContent): CustomEffectCon
       segments: content.segments.map(colour => colour ? cloneRgb(colour) : null),
     };
   }
-  if (content.kind === "palette" || content.kind === "palette_combined" || content.kind === "dual_section" ||
+  if (content.kind === "grouped" || content.kind === "palette" || content.kind === "palette_combined" || content.kind === "dual_section" ||
       content.kind === "spatial" || content.kind === "projection" || content.kind === "drawing") return structuredClone(content);
   if (content.kind === "accumulation" || content.kind === "sized_palette" || content.kind === "source_fade" || content.kind === "section_fade") {
     return { ...content, palette: clonePalette(content.palette) };
@@ -251,7 +256,7 @@ export function updateAdvancedEditorContent(
 }
 
 const singleLayerKinds = ["painted", "palette", "accumulation", "sized_palette", "dual_section", "source_fade", "section_fade", "spatial"];
-const customKinds = [...singleLayerKinds, "palette_combined", "layered", "projection", "drawing"];
+const customKinds = [...singleLayerKinds, "palette_combined", "grouped", "layered", "projection", "drawing"];
 
 export function isCustomEffectContent(content: unknown): content is CustomEffectContent {
   return typeof content === "object" && content !== null && "kind" in content &&
@@ -292,6 +297,7 @@ export function customKindLabel(kind: unknown): string {
     painted: "Paint",
     palette: "Single",
     palette_combined: "Multi",
+    grouped: "Bulb groups",
     layered: "Advanced",
     accumulation: "Accumulation",
     sized_palette: "Palette",
@@ -310,7 +316,7 @@ export function customKindLabel(kind: unknown): string {
 export function customEffectCategoryForKind(kind: unknown): CustomEffectCategory {
   if (kind === "static_rgb" || kind === "drawing") return "static";
   if (singleLayerKinds.includes(String(kind))) return "single-layer";
-  if (kind === "palette_combined") return "multi-layer";
+  if (kind === "palette_combined" || kind === "grouped") return "multi-layer";
   if (kind === "music") return "music";
   if (kind === "layered" || kind === "scene_layered" || kind === "projection") return "advanced";
   return "my-effects";
