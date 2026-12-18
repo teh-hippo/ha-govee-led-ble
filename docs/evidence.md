@@ -306,7 +306,12 @@ same editor. Avoid “shared” on its own.
   even when saved palettes on the same light require a destination. For controller remaps, compare
   product-type registration with the original SKU fallback before choosing an upload transport.
   A matrix's editable rows and columns need not match either its emitter or segment count. Check row order,
-  per-layer lengths, empty cells and frame timing independently. For projector uploads, the catalogue and
+  per-layer lengths, empty cells and frame timing independently. Distinguish an encoded field from a user control:
+  H70B1 has a brightness byte per layer, but its editor adjusts the shared background. Trace both ends of each
+  slider through the selected caller. On H70B1, speed zero encodes Still, while moving effects accept 1–100.
+  Compare the displayed duration, stored milliseconds and uploaded bytes after rounding. Check frame duration
+  separately from motion speed and distinguish a local preview from a lamp activation.
+  For projector uploads, the catalogue and
   saved editor can share the same subtype while checking different acknowledgement bytes. Test opposing
   values at both offsets before allowing activation.
   Before reporting a missing write, follow the opcode through the model's command dispatch into the imported

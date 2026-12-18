@@ -76,6 +76,12 @@ Semantic-release commits use the lightweight path only after exact version-only 
 - Test small changed behaviours and affected existing behaviour while editing, using the narrowest checks: a focused
   pytest run (`uv run --no-sync pytest tests -k <expression> -q`), frontend `typecheck` or `test:unit`, or the affected build target.
   The Vite fixture loop runs with `npm --prefix frontend run dev`; it does not require a Home Assistant restart or a release candidate.
+  For a device-free drawing review, open `/tests/browser/fixtures/drawing-editor.html` on the printed local URL.
+  Stop the dev server before `make check` so WebKit can start its own.  Use the real editor and shared Studio controls.
+  Try both a narrow editor and a wide one, including a wide viewport with limited editor space.
+  Start a blank draft, add a second layer, draw distinct strokes, switch layers, clear and undo.
+  Check the actual pixels: a valid catalogue example can contain sample paint that must not enter a new draft.
+  A browser preview verifies editing, not lamp playback.
 - Keep the single packaged Studio JavaScript bundle compatible with Safari 15.6.
   Supply usable CSS fallbacks for newer features; current Playwright WebKit does not reproduce an older iOS engine.
 - Focus tests while iterating, use `make check-fast` for broader changes and run `make check` on the final integrated

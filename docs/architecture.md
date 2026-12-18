@@ -422,7 +422,8 @@ bodies on every lamp. A route needing another framing is added with the first mo
 **The device lists its Studio items.** The `device` command sends the resolved `catalogue` and `effect_categories`.
 The panel offers Video, Scenes, Effects, Canvas, Multi-Layered, Reactive and Advanced only where available.
 Segment RGB control gives Canvas (`static_rgb`), which sets static colours. A painted upload route gives Paint
-under Effects; it is not Canvas.
+under Effects; it is not Canvas. The matrix editor also uses the label Canvas for simultaneous layers,
+but both its Canvas and Animation modes compile `drawing` uploads, not segment writes.
 
 The shared editors use the supplied limits, defaults and choices, including the segment count for Canvas and the
 brightness zones for Video. A new editor or control is shared and added with the first model that needs it.
