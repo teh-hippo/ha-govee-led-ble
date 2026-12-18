@@ -99,7 +99,12 @@ converters (`protocol/converters.py`), `models/` presets, translations (`strings
 `services.yaml` entries for existing entity kinds and services, `tests/fake_lamp.py` support, and a
 [known problem](known-problems.md) for each deviation.
 
-**Approval depends on scope, not file location.** Within approved functionality, refactor, remove proven duplication
+**Approval applies to changes, not investigation.** Trace reachable features and compare existing declarations,
+writers and Studio editors before asking.  A missing declaration does not establish a need for new vocabulary.
+For each decision, show the specific behaviour existing mechanisms cannot express, the smallest proposed change
+and its impact on other callers.  Hold only that change, not the investigation or independent work.
+
+Within approved functionality, refactor, remove proven duplication
 and correct evidenced defects, including selectors and acknowledgement handling, without further approval.
 Ask before introducing a new responsibility or vocabulary (model field, control, register, intent, effect kind,
 geometry source or identity input), expanding scope, deliberately departing from the reference or breaking
