@@ -1,5 +1,6 @@
 import pytest
 
+from custom_components.ha_govee_led_ble.models.h613b import MODEL as H613B
 from custom_components.ha_govee_led_ble.models.h6138 import MODEL as H6138
 from custom_components.ha_govee_led_ble.models.h6139 import MODEL as H6139
 from custom_components.ha_govee_led_ble.models.vocab import Capability, Read, resolve
@@ -9,6 +10,20 @@ from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, Speaks, frame
 
 RED = (255, 0, 0)
+
+
+def test_h613b_first_protocol_limits_scenes_before_firmware_upgrade() -> None:
+    early = resolve(H613B, "1.02.99", "1.00.01", (10, 1))
+    assert frames(early, Scene("candlelight")) == [frame(0x33, 5, 4, b"\x09\x00")]
+    with pytest.raises(ValueError, match=r"(?i)scene"):
+        frames(early, Scene("karst cave"))
+    for firmware, pair in (("1.03.00", (10, 1)), ("1.02.99", (10, 2))):
+        model = resolve(H613B, firmware, "1.00.01", pair)
+        packets = frames(model, Scene("karst cave"))
+        assert packets[0][0] == 0xA3
+        assert packets[-1] == frame(0x33, 5, 4, b"\xfb\x03")
+        reply = decode(model, frame(0xAA, 5, 4, b"\xfb\x03"))
+        assert isinstance(reply, Reply) and reply.fields["mode"] == ("scene", 1019)
 
 
 @pytest.mark.parametrize(
