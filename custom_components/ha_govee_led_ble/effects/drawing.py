@@ -23,6 +23,7 @@ class _Canvas:
 _RASTER = _Canvas(21, 11, drawing.MIDDLE_CAPACITY, 3000, 25000, 0)
 _COORDINATES = _Canvas(12, 11, 3, 10000, 30000, 1)
 _CURTAIN = _Canvas(20, 26, 5, 500, 30000, 0)
+_BULB = _Canvas(10, 6, 3, 2000, 30000, 0)
 _UPLOAD_HEADER = 3  # marker, frame count and subtype
 _CURTAIN_BYTES = 97 * BODY_SIZE - _UPLOAD_HEADER
 _COORDINATE_BYTES = 24 * BODY_SIZE - _UPLOAD_HEADER
@@ -35,6 +36,8 @@ _MODES = {mode.name: mode for mode in drawing.DrawingMode}
 
 
 def _canvas(format: str) -> _Canvas:
+    if format == "bulb":
+        return _BULB
     if format == "raster":
         return _RASTER
     if format == "coordinates":
@@ -106,7 +109,7 @@ def _layer(value: object, canvas: _Canvas, mode: str) -> drawing.Layer:
     if target != "all" and (canvas is not _RASTER or target not in ("lamp", "base")):
         raise EffectError("invalid drawing target")
     action = integer(raw, "action", 0, _STILL)
-    actions = _ACTIONS
+    actions = frozenset(range(7)) if canvas is _BULB else _ACTIONS
     if canvas is _RASTER:
         actions = _BASE_ACTIONS if target == "base" else _ACTIONS | {_STILL}
     elif canvas is _COORDINATES:
@@ -144,6 +147,10 @@ def encode(format: str, content: Mapping[str, Any], schema: str) -> bytes:
     layers = tuple(_layer(item, canvas, mode) for item in items)
     background = _colour(raw["background"])
     brightness = integer(raw, "brightness", 1, 100)
+    if canvas is _BULB:
+        if mode == "mixed" or any(any(layer.pixels[55:]) for layer in layers):
+            raise EffectError("bulb drawings require overlay or animation on 55 cells")
+        return drawing.bulb(background, brightness, _MODES[mode], layers)
     if canvas is _CURTAIN:
         payload = drawing.curtain(background, brightness, _MODES[mode], layers, canvas.width)
         if len(payload) > _CURTAIN_BYTES:

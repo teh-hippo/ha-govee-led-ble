@@ -11,6 +11,7 @@ from ..vocab import (
     NO_COLOUR,
     RED,
     BulbMusic,
+    Case,
     ChromaticMusic,
     Control,
     EffectKind,
@@ -21,16 +22,20 @@ from ..vocab import (
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
+    Outcome,
     PaletteFamily,
     PaletteSpec,
     PaletteSubstyle,
     ProtocolId,
     Queries,
     Read,
+    Rule,
     Scenes,
     SectionLayout,
     StandardCommands,
     StandardStatus,
+    When,
+    replace,
 )
 
 _PRIMARY = (RED, GREEN, BLUE)
@@ -113,6 +118,18 @@ MODEL = Model(
         ),
     ),
     effects={EffectKind.PALETTE: EDITOR_ROUTE, EffectKind.GROUPED: EDITOR_ROUTE},
+    rules=(
+        Rule(
+            "bulb drawing",
+            cases=(
+                Case(
+                    (When(protocol_ids=frozenset({ProtocolId(1, 2), ProtocolId(1, 3)})),),
+                    Outcome(effects_drawing=replace(EDITOR_ROUTE, encoding="bulb")),
+                ),
+            ),
+            otherwise=Outcome(effects_drawing=None),
+        ),
+    ),
     palette=PaletteSpec(
         families=(
             PaletteFamily(

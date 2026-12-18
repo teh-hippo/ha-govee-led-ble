@@ -138,9 +138,11 @@ class DrawingEditor extends LitElement {
   private point(event: PointerEvent) {
     const bounds = (event.currentTarget as HTMLCanvasElement).getBoundingClientRect();
     const { width, height } = this.catalogue;
-    const x = clamp(Math.floor((event.clientX - bounds.left) * width / bounds.width), 0, width - 1);
     const y = clamp(Math.floor((event.clientY - bounds.top) * height / bounds.height), 0, height - 1);
-    return y * width + x;
+    const offset = this.catalogue.format === "bulb" && y === height - 1 ? 2.5 : 0;
+    const x = Math.floor((event.clientX - bounds.left) * width / bounds.width - offset);
+    if (offset && (x < 0 || x >= 5)) return -1;
+    return y * width + clamp(x, 0, width - 1);
   }
 
   private begin(event: PointerEvent) {
@@ -184,7 +186,7 @@ class DrawingEditor extends LitElement {
     context.clearRect(0, 0, canvas.width, canvas.height);
     pixels.forEach((pixel, index) => {
       if (!editable(displayed.target, index, width)) return;
-      const x = index % width * size;
+      const x = (index % width + (this.catalogue.format === "bulb" && index >= 50 ? 2.5 : 0)) * size;
       const y = Math.floor(index / width) * size;
       const behind = pixel ? null : others.find(layer => layer.pixels[index])?.pixels[index];
       context.fillStyle = rgbToHex(pixel ?? behind ?? background);
@@ -269,7 +271,7 @@ class DrawingEditor extends LitElement {
     const locked = layers.length > this.catalogue.max_layers || [9, 10].includes(this.layer.action);
     return html`
       <section class="card stack">
-        ${this.choices("Mode", mode, this.catalogue.format === "curtain" ? ["overlay", "animation"] : ["overlay", "animation", "mixed"],
+        ${this.choices("Mode", mode, ["curtain", "bulb"].includes(this.catalogue.format) ? ["overlay", "animation"] : ["overlay", "animation", "mixed"],
           mode => this.commit(composition(this.content, mode, this.catalogue)), locked)}
         ${this.colour("Background", this.content.background, background => this.commit({ background }))}
         ${this.slider("Brightness", this.content.brightness, brightness => this.commit({ brightness }))}
@@ -355,7 +357,9 @@ class DrawingEditor extends LitElement {
           this.patch(value === "still" ? { speed: 0 } : { action: Number(value), speed: still ? 50 : speed });
         }}>
           ${curtain ? html`<option value="still" .selected=${still}>Still</option>` : nothing}
-          ${actions(target, this.raster, coordinates && mode === "overlay" && layers.length === 1).map(id => html`<option value=${id} .selected=${!still && action === id}>${actionNames[id]}</option>`)}
+          ${actions(target, this.raster, coordinates && mode === "overlay" && layers.length === 1)
+            .filter(id => this.catalogue.format !== "bulb" || id <= 6)
+            .map(id => html`<option value=${id} .selected=${!still && action === id}>${actionNames[id]}</option>`)}
         </select>
       </label>
       ${still ? nothing : this.slider("Effect Speed", speed, speed => this.patch({ speed }), this.raster ? 0 : 1)}

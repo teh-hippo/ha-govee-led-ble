@@ -60,7 +60,7 @@ class EffectRoute:
     destination_range: tuple[int, int] | None = field(default=None, kw_only=True)
     upload_destination: bool = field(default=False, kw_only=True)
     upload_reply: LayeredReply = field(default="status", kw_only=True)
-    encoding: Literal["matrix_motion", "raster", "coordinates", "curtain", "projection"] | None = field(
+    encoding: Literal["matrix_motion", "raster", "coordinates", "curtain", "projection", "bulb"] | None = field(
         default=None, kw_only=True
     )
 

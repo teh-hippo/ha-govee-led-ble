@@ -12,7 +12,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError, Item
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Register
+from custom_components.ha_govee_led_ble.models.vocab import Register, resolve
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -165,6 +165,24 @@ def test_bulb_palette_variant_bounds(family: int, variant: int, minimum: int) ->
     for size in (minimum - 1, 9):
         with pytest.raises(EffectError, match="palette must contain"):
             compile_content(model, {**content, "palette": [[1, 2, 3]] * size}, diy_code=23)
+
+
+def test_h7046_drawing_gate_applies_to_group_children() -> None:
+    base = MODELS["H7046"]
+    early = resolve(base, "1.01.26", "3.07.01", (1, 1))
+    assert "drawing" not in catalogue(early)
+    for protocol in ((1, 2), (1, 3)):
+        model = resolve(base, "1.01.26", "3.07.01", protocol)
+        drawing = catalogue(model)["drawing"]["content"]
+        drawing["layers"][0]["pixels"][54] = [255, 0, 0]
+        intent = compile_content(model, drawing, diy_code=23).intent
+        assert isinstance(intent, AuthoredUpload)
+        assert intent.payload == bytes.fromhex("5affffff64000114000307000102ff0000003632640001d00700000000")
+        assert frames(model, intent)[0][4:6] == b"\x58\x5a"
+        grouped = {"kind": "grouped", "groups": [{"bulbs": [20], "child": drawing}]}
+        assert frames(model, compile_content(model, grouped, diy_code=23).intent)[0][4] == 0x62
+        with pytest.raises(EffectError):
+            compile_content(early, grouped, diy_code=23)
 
 
 def test_dyeing_width_is_independent_of_direction() -> None:

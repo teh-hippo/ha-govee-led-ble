@@ -164,7 +164,7 @@ def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None, *, 
             return intents.AuthoredUpload(EffectKind.PROJECTION, code, optics.encode(content))
         if route.encoding == "matrix_motion":
             return intents.AuthoredUpload(EffectKind.SPATIAL, code, matrix_motion.encode(content))
-        if route.encoding in ("coordinates", "raster", "curtain"):
+        if route.encoding in ("coordinates", "raster", "curtain", "bulb"):
             return intents.AuthoredUpload(
                 EffectKind.DRAWING, code, drawing.encode(route.encoding, content, model.schema)
             )
