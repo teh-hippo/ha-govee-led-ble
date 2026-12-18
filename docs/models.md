@@ -5,6 +5,30 @@ Paths are relative to `custom_components/ha_govee_led_ble/`. The [architecture](
 design; this page owns the files. Examples: `models/h617a/` (one rule), `models/h618a/` (a labelled
 deviation), `models/h6199/` (protocol-ID rules, video and its own writers on protocol 1/1).
 
+## Approval boundaries
+
+For `add`, cover every reachable capability within the [repository's runtime scope](../CONTRIBUTING.md#repository-non-goals)
+across the model's registered identities.  Do not substitute a partial implementation without operator approval.
+
+**Investigate before asking.**  Trace the [reachable reference behaviour](evidence.md#reference-code-that-counts)
+and compare existing declarations, writers and Studio editors.  New vocabulary means a concept the integration
+cannot yet represent, not a new name or byte layout.  For example, sending an existing drawing in another format
+is a new encoding; offering a distinct authoring operation the drawing model cannot express is a new concept.
+
+| Proposed change | Action |
+|---|---|
+| New opcode, encoding or writer for an existing operation | Proceed |
+| New decoder for an existing observation, including the same count in a combined reply | Proceed |
+| New preset or protocol variant using existing concepts | Proceed |
+| Refactoring or an evidenced fix within scope | Proceed |
+| New model field, control, register, intent or effect kind | Ask first |
+| New geometry source, identity input or architectural responsibility | Ask first |
+| Change of scope, deliberate departure from the reference or compatibility break | Ask first |
+
+If any part needs approval, hold only that part and continue independent work.  Explain what the closest
+existing implementation cannot do, the smallest proposed change and its impact on other callers.
+The [byte baseline](compatibility.md#the-byte-baseline) still governs `UNGRADED` changes.
+
 ## A model's files
 
 For each effect, identify the editor choices separately from the codes that start playback.
@@ -13,8 +37,8 @@ Reuse a preset list only when the variants, order, defaults and geometry agree.
 Where a preset overrides the route, declare its editor and saved scene codes and reply layout.
 Do not infer a reply layout from the upload number or a scene code from the preset ID.
 
-A model adds data only. Its files and discovery entries are listed below. The registry finds `models/<sku>/`
-and `make protocol` finds its `.ksy`; no test or build list is edited.
+A model's own files are declarative.  The registry finds `models/<sku>/` and `make protocol` finds its
+`.ksy` automatically.  For new SKUs, add the [required baseline evidence](compatibility.md#the-byte-baseline).
 
 | File | What it holds |
 |---|---|
@@ -91,37 +115,18 @@ in an empty directory from the saved responses and compares bytes.  A failed dow
 There is no Studio file: its screens follow from the mapping ([architecture §5.1](architecture.md#51-what-studio-knows-about-a-lamp)).
 
 A change outside the listed model files and entries is a **shared change**. This describes where it belongs,
-not how many models use it or whether it needs approval. The [layer guide](architecture.md#2-layers) identifies the layer.
-Make it generic and name it for what it does, never for a model. No SKU appears in `protocol/`, `runtime/`,
-`effects/`, `studio/`, the HA layer or the panel. Shared changes a model commonly needs land as their own small
-commits, each with its test, without approval: Kaitai blocks (`protocol/blocks/`), writers (`protocol/writers/`),
-converters (`protocol/converters.py`), `models/` presets, translations (`strings.json`, `translations/en.json`) and
-`services.yaml` entries for existing entity kinds and services, `tests/fake_lamp.py` support, and a
-[known problem](known-problems.md) for each deviation.
-
-**Approval applies to changes, not investigation.** Trace reachable features and compare existing declarations,
-writers and Studio editors before asking.  A missing declaration does not establish a need for new vocabulary.
-For each decision, show the specific behaviour existing mechanisms cannot express, the smallest proposed change
-and its impact on other callers.  Hold only that change, not the investigation or independent work.
-
-Within approved functionality, refactor, remove proven duplication
-and correct evidenced defects, including selectors and acknowledgement handling, without further approval.
-Ask before introducing a new responsibility or vocabulary (model field, control, register, intent, effect kind,
-geometry source or identity input), expanding scope, deliberately departing from the reference or breaking
-compatibility.  The [baseline rules](compatibility.md#the-byte-baseline) still govern `UNGRADED` changes.
+not whether it needs approval. The [layer guide](architecture.md#2-layers) identifies the layer. Make shared code
+generic and name it for what it does, never for a model. No SKU appears in `protocol/`, `runtime/`, `effects/`,
+`studio/`, the HA layer or the panel.  Give each shared change its own small commit with a focused test.
 
 **Start with a declaration.** [H617A](../custom_components/ha_govee_led_ble/models/h617a) illustrates the normal
 shape: a model schema, a typed declaration selecting building blocks, and its scene catalogue. It is an example of
 composition, not evidence that another model behaves like it. A different value, gate or combination expressible
 in the declaration is model data, not a reason to change a building block.
 
-**Map by meaning.** Different names, opcodes, selectors or encodings alone do not make a new setting.
-Use an evidenced variant of an existing setting or geometry source.  Never invent options to make it fit.
-
-For a proposed gap, explain the mismatch in the existing findings: what the reference requires, what the closest
-block expresses, and where the two differ. If the block already fits, use it; if it was hard to find, improve
-the pointer rather than duplicating it. If ordinary variation needs another conditional, first consider whether
-composing simpler blocks removes that branch. A shared implementation does not replace evidence for each model.
+Reuse an existing setting or geometry source only when the evidence supports it.  Never invent options to make it fit.
+If a block was hard to find, improve its pointer instead of duplicating it.  Prefer composing simpler blocks over
+adding conditionals for ordinary variation.
 
 ## Layout of `__init__.py`
 

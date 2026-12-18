@@ -140,8 +140,7 @@ against the integrated tree, not the branch that started the migration.
 
 ## Independent review
 
-Reachable reference behaviour can establish software expectations without access to a lamp or an owner report.
-Derive expected successes and refusals from that evidence, not from the implementation under test.
+Derive expected successes and refusals from [reference evidence](#reference-code-that-counts), not from the implementation under test.
 Check the user-visible result as well as the messages.  Historical replay protects upgrades, not protocol accuracy.
 
 In every mode, review each distinct behaviour once across its callers, including each model's selection.
@@ -161,6 +160,9 @@ When evidence disagrees, prefer observed behaviour on a real lamp, then reachabl
 code and tests. A passing test proves what we send or read, not what a lamp does. Compare the bytes before calling
 anything a match; without evidence, report `unchecked`. State how and why any deliberate change from the reference
 helps users.
+
+Reachable reference behaviour is sufficient to implement and test a capability without a lamp or owner report.
+Report hardware observations separately from software results.
 
 Only code the reference reaches for the lamp is evidence. A check in a family helper does not show that the
 reference calls it for this model. For every check a model cites:
@@ -337,8 +339,8 @@ same editor. Avoid “shared” on its own.
   for a camera lamp's four controls. A control's read follows `status.bulk` or
   `Queries` like any other value, and `tests/models/check.py` enforces what each control requires of the model.
   Every member of `Model.controls` requires direct evidence from a reachable screen or device-settings page for
-  that product type in the reference. Match a reference setting to a `Control` as
-  [map to existing vocabulary first](models.md#a-models-files) says.
+  that product type in the reference.  Compare the setting with existing controls before
+  [proposing a new one](models.md#approval-boundaries).
 - **Parts:** only lamps built from physically separate lights the reference switches one by one. Each `Part` key is
   the entity's existing translation key; its segments are the lamp's numbers.
   A combined part writer uses `Part.enable` as a bit position and requires a standalone `Read.PARTS`: each write reads

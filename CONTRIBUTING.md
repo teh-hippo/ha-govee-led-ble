@@ -28,8 +28,9 @@ The 9.0 baseline grandfathered existing models as Supported without claiming har
 New models start as `Experimental` and ship through operator-published master candidates.
 Check the [historical baseline gate](docs/compatibility.md#the-byte-baseline) before admission.
 Link the model's issue from the PR; it stays open until an owner confirms the model.
-`Experimental` means awaiting owner confirmation.  A credible report that the exact model works in ordinary use
-is enough, even without a feature checklist.  Discovery or connection alone is not confirmation.
+Owner confirmation is required for promotion from `Experimental` to `Supported`, not for implementation.
+A credible report that the exact model works in ordinary use is enough, even without a feature checklist.
+Discovery or connection alone is not confirmation.
 Track specific defects separately if ordinary use is confirmed.  If the report is ambiguous, ask what worked.
 After confirmation, clear `experimental` in `models/<sku>/__init__.py` and update the README.
 An unfamiliar protocol ID on a known model is a separate revision report, not a change to the whole model's status.
@@ -187,8 +188,8 @@ The suite tests the foundations, never one model. The rules:
 - Trace every caller and fix the cause once.  Prefer platform facilities, shared code and model data.
   Remove obsolete paths and redundant tests without losing distinct guarantees.  Report unrelated findings separately.
 - Characterise surprising device behaviour against evidence before changing it, and record what was measured.
-- A new model [covers the model completely](docs/architecture.md#31-identity-and-rules), with the evidence
-  the [evidence guide](docs/evidence.md) asks for.
+- Review a new model against the [implementation scope](docs/models.md#approval-boundaries) and
+  [evidence requirements](docs/evidence.md).
 - Independently review every change against these standards and the [architecture](docs/architecture.md) before push.
   Review related changes together; revisit only affected conclusions.  Fix findings or record why not.
   Report lines added and removed per commit.
