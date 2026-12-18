@@ -20,6 +20,7 @@ export interface DrawingContent {
 }
 
 const formats = {
+  curtain: { width: 20, height: 26, max_layers: 5, duration_max: 30000 },
   raster: { width: 21, height: 11, max_layers: 10, duration_max: 25000 },
   coordinates: { width: 12, height: 11, max_layers: 3, duration_max: 30000 },
 };
@@ -119,16 +120,19 @@ export function decodeDrawing(value: unknown): DrawingContent {
   const layers: unknown[] = value.layers;
   const first = layers[0];
   check(typeof first === "object" && first !== null && "pixels" in first && Array.isArray(first.pixels));
-  const raster = first.pixels.length === formats.raster.width * formats.raster.height;
-  const format = raster ? "raster" : "coordinates";
+  const count = first.pixels.length;
+  const format = (Object.keys(formats) as DrawingCatalogue["format"][]).find(key => formats[key].width * formats[key].height === count);
+  check(format !== undefined);
+  check(format !== "curtain" || value.mode !== "mixed");
+  const raster = format === "raster";
   const limits = formats[format];
   const roles = banks(value.mode, raster);
   for (const layer of layers) {
     fields(layer, ["role", "target", "action", "speed", "duration", "priority", "pixels"]);
     check(roles.some(role => role === layer.role));
     check(layer.target === "all" || (raster && (layer.target === "lamp" || layer.target === "base")));
-    check(actions(layer.target, raster, value.mode === "overlay" && value.layers.length === 1).some(action => action === layer.action));
-    integer(layer.speed, raster ? 0 : 1, 100);
+    check(actions(layer.target, raster, format === "coordinates" && value.mode === "overlay" && value.layers.length === 1).some(action => action === layer.action));
+    integer(layer.speed, format === "coordinates" ? 1 : 0, 100);
     integer(layer.duration, 100, limits.duration_max);
     check(Number(layer.duration) % 10 === 0);
     integer(layer.priority, 1, !raster && value.mode === "mixed" && layer.role === "overlay" ? 3 : 1);
@@ -146,7 +150,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   fields(value, ["format", "width", "height", "max_layers", "duration_max", "content"]);
-  check(value.format === "raster" || value.format === "coordinates");
+  check(value.format === "raster" || value.format === "coordinates" || value.format === "curtain");
   const limits = formats[value.format];
   for (const [key, expected] of Object.entries(limits)) check(value[key] === expected);
   const content = decodeDrawing(value.content);

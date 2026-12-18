@@ -27,6 +27,7 @@ enums:
     0x32: camera_status
     0x33: parts
     0x36: indexed_parts
+    0x39: curtain_direction
     0x40: physical_ic_count
     0x41: power_on_behaviour  # power_on::reply_body
     0x42: source_parts

@@ -1,16 +1,29 @@
 import { expect, it } from "vitest";
-import { decodeDrawing, decodeDrawingCatalogue, type DrawingContent } from "../../src/drawing-editor";
-import { composition, paintLine, reorder, retarget } from "../../src/drawing-model";
+import { composition, decodeDrawing, decodeDrawingCatalogue, paintLine, reorder, retarget, type DrawingContent } from "../../src/drawing-model";
 
-function drawing(width: number): DrawingContent {
+function drawing(width: number, height = 11): DrawingContent {
   return {
     kind: "drawing", mode: "overlay", background: [255, 255, 255], brightness: 1,
     layers: [{
       role: "overlay", target: "all", action: 0, speed: 1, duration: 3000, priority: 1,
-      pixels: [[255, 0, 0], ...Array(width * 11 - 1).fill(null)],
+      pixels: [[255, 0, 0], ...Array(width * height - 1).fill(null)],
     }],
   };
 }
+
+it("edits the full curtain grid without offering mixed banks or a sixth layer", () => {
+  const content = drawing(20, 26);
+  content.layers[0].speed = 0;
+  const catalogue = decodeDrawingCatalogue({ format: "curtain", width: 20, height: 26, max_layers: 5, duration_max: 30000, content });
+  const layer = content.layers[0];
+  layer.pixels = paintLine(layer, 20, 500, 519, [1, 2, 3]);
+  const frames = composition(content, "animation", catalogue);
+  expect(decodeDrawing(frames).layers[0].pixels.slice(500)).toEqual(Array(20).fill([1, 2, 3]));
+  expect(() => decodeDrawing({ ...frames, mode: "mixed" })).toThrow();
+  expect(() => decodeDrawing({ ...content, layers: Array(6).fill(layer) })).toThrow();
+  layer.action = 9;
+  expect(() => decodeDrawing(content)).toThrow();
+});
 
 it("fills skipped cells in a drag and interpolates both endpoints without mutating history", () => {
   const layer = drawing(12).layers[0];

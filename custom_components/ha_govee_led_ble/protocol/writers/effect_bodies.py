@@ -84,6 +84,15 @@ def read_selection(data: bytes) -> LayerSelection:
     raise ValueError("unknown layer selection")
 
 
+def curtain_scene(param: bytes) -> list[bytes]:
+    """Replace the catalogue marker with the single-panel upload subtype."""
+    if not param[1:]:
+        raise ValueError("empty curtain scene")
+    marker = EffectBodies.CurtainMarker(param[0])
+    subtype = Subtype.curtain_picture if marker is EffectBodies.CurtainMarker.picture else Subtype.curtain_animation
+    return fragment_byte_indexed(subtype, param[1:])
+
+
 def matrix_scene(param: bytes) -> list[bytes]:
     """Translate the catalogue discriminator before splitting the upload into frames."""
     if not param:

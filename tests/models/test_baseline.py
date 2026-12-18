@@ -888,7 +888,20 @@ class NewModelEvidence:
     refusal_reason: str
 
 
-NEW_MODELS: dict[str, NewModelEvidence] = {}
+NEW_MODELS: dict[str, NewModelEvidence] = {
+    "H70B1": NewModelEvidence(
+        release_history="No H70B1 registration in v9.0.0-rc.4.",
+        branch_history="No H70B1 registration on master at 7def26b4.",
+        reference="Both protocols select whole-curtain RGB with zero Kelvin and companion, not a strand mask.",
+        firmware="1.00.28",
+        hardware="3.04.01",
+        protocol_id=ProtocolId(1, 1),
+        accepted=Colour((17, 34, 51)),
+        expected_frames=(bytes.fromhex("33 05 0d 11 22 33 00 00 00 00 00 00 00 00 00 00 00 00 00 3b"),),
+        refused=SegmentColour((((1,), (17, 34, 51)),)),
+        refusal_reason="H70B1 does not support segment_rgb",
+    ),
+}
 
 
 def test_every_model_has_reviewed_evidence() -> None:

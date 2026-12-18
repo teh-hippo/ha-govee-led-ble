@@ -415,6 +415,13 @@
           "9": "9"
         }
       },
+      "curtain_direction": {
+        "name": "Curtain direction",
+        "state": {
+          "right": "Right",
+          "left": "Left"
+        }
+      },
       "strip_direction": {
         "name": "Strip direction",
         "state": {

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..protocol.converters import Rgb
+from ..protocol.transport import BODY_SIZE
 from ..protocol.writers import drawing
 from .content import EffectError, integer, rgb
 
@@ -12,16 +13,19 @@ from .content import EffectError, integer, rgb
 @dataclass(frozen=True)
 class _Canvas:
     width: int
+    height: int
     max_layers: int
     duration: int
     duration_max: int
     speed_min: int
 
 
-_HEIGHT = 11
-_RASTER = _Canvas(21, drawing.MIDDLE_CAPACITY, 3000, 25000, 0)
-_COORDINATES = _Canvas(12, 3, 10000, 30000, 1)
-_COORDINATE_BYTES = 405  # 24 A3 frames of 17 bytes less marker, count and subtype
+_RASTER = _Canvas(21, 11, drawing.MIDDLE_CAPACITY, 3000, 25000, 0)
+_COORDINATES = _Canvas(12, 11, 3, 10000, 30000, 1)
+_CURTAIN = _Canvas(20, 26, 5, 500, 30000, 0)
+_UPLOAD_HEADER = 3  # marker, frame count and subtype
+_CURTAIN_BYTES = 97 * BODY_SIZE - _UPLOAD_HEADER
+_COORDINATE_BYTES = 24 * BODY_SIZE - _UPLOAD_HEADER
 _DURATION_STEP = 10
 _ACTIONS = frozenset(range(9))
 _ROTATION = frozenset({9, 10})
@@ -35,6 +39,8 @@ def _canvas(format: str) -> _Canvas:
         return _RASTER
     if format == "coordinates":
         return _COORDINATES
+    if format == "curtain":
+        return _CURTAIN
     raise EffectError("unknown drawing format")
 
 
@@ -43,7 +49,7 @@ def defaults(format: str) -> dict[str, Any]:
     return {
         "format": format,
         "width": canvas.width,
-        "height": _HEIGHT,
+        "height": canvas.height,
         "max_layers": canvas.max_layers,
         "duration_max": canvas.duration_max,
         "content": {
@@ -56,10 +62,10 @@ def defaults(format: str) -> dict[str, Any]:
                     "role": "overlay",
                     "target": "all",
                     "action": 0,
-                    "speed": 50,
+                    "speed": 0 if canvas is _CURTAIN else 50,
                     "duration": canvas.duration,
                     "priority": 1,
-                    "pixels": [[255, 0, 0], *([None] * (canvas.width * _HEIGHT - 1))],
+                    "pixels": [[255, 0, 0], *([None] * (canvas.width * canvas.height - 1))],
                 }
             ],
         },
@@ -79,7 +85,7 @@ def _colour(value: object) -> Rgb:
 
 
 def _pixels(value: object, canvas: _Canvas, target: str) -> tuple[Rgb | None, ...]:
-    if not isinstance(value, list) or len(value) != canvas.width * _HEIGHT:
+    if not isinstance(value, list) or len(value) != canvas.width * canvas.height:
         raise EffectError("drawing pixel count does not match the canvas")
     pixels = tuple(None if item is None else _colour(item) for item in value)
     if not any(pixels):
@@ -100,7 +106,11 @@ def _layer(value: object, canvas: _Canvas, mode: str) -> drawing.Layer:
     if target != "all" and (canvas is not _RASTER or target not in ("lamp", "base")):
         raise EffectError("invalid drawing target")
     action = integer(raw, "action", 0, _STILL)
-    actions = _BASE_ACTIONS if target == "base" else _ACTIONS | {_STILL} if canvas is _RASTER else _ACTIONS | _ROTATION
+    actions = _ACTIONS
+    if canvas is _RASTER:
+        actions = _BASE_ACTIONS if target == "base" else _ACTIONS | {_STILL}
+    elif canvas is _COORDINATES:
+        actions |= _ROTATION
     if action not in actions:
         raise EffectError("invalid drawing action")
     duration = integer(raw, "duration", 100, canvas.duration_max)
@@ -124,6 +134,8 @@ def encode(format: str, content: Mapping[str, Any], schema: str) -> bytes:
     mode = raw["mode"]
     if raw["kind"] != "drawing" or not isinstance(mode, str) or mode not in _MODES:
         raise EffectError("invalid drawing kind or mode")
+    if canvas is _CURTAIN and mode == "mixed":
+        raise EffectError("curtain drawings require overlay or animation")
     mixed = canvas is _RASTER and mode == "mixed"
     items = raw["layers"]
     limit = canvas.max_layers + 2 * drawing.OUTER_CAPACITY if mixed else canvas.max_layers
@@ -132,6 +144,11 @@ def encode(format: str, content: Mapping[str, Any], schema: str) -> bytes:
     layers = tuple(_layer(item, canvas, mode) for item in items)
     background = _colour(raw["background"])
     brightness = integer(raw, "brightness", 1, 100)
+    if canvas is _CURTAIN:
+        payload = drawing.curtain(background, brightness, _MODES[mode], layers, canvas.width)
+        if len(payload) > _CURTAIN_BYTES:
+            raise EffectError("drawing exceeds 97 upload frames; use fewer colours or layers")
+        return payload
     if canvas is _COORDINATES:
         if (mode != "overlay" or len(layers) != 1) and any(layer.action in _ROTATION for layer in layers):
             raise EffectError("rotation requires one overlay")

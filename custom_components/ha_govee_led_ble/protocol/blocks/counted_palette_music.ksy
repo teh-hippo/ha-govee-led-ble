@@ -5,6 +5,44 @@ meta:
   imports:
     - shared_values
 enums:
+  curtain_mode:
+    84: spectrum
+    86: floating_mist
+    87: cross_star
+    101: meteor_shower
+    102: dream_colour
+    103: falling_sand
+    126: christmas_night
+    127: colour_flip
+  mist_position:
+    0: top_left
+    1: middle_left
+    2: bottom_left
+    3: top_centre
+    4: centre
+    5: bottom_centre
+    6: top_right
+    7: middle_right
+    8: bottom_right
+    9: random
+  mist_column:
+    0: left
+    10: centre
+    19: right
+    255: random
+  mist_row:
+    0: bottom
+    13: middle
+    25: top
+    255: random
+  vertical_direction:
+    0: up
+    1: down
+  outline:
+    0: circle
+    1: rectangle
+    2: diamond
+    255: mixed
   backlight_style:
     0: soft
     1: dynamic
@@ -85,6 +123,73 @@ enums:
     0x78: windmill
     0x53: flowing_light
 types:
+  curtain:
+    seq:
+      - id: mode
+        type: u1
+        enum: curtain_mode
+        valid:
+          in-enum: true
+      - id: num_palette
+        type: u1
+      - id: palette
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_palette
+      - id: tail
+        type:
+          switch-on: mode
+          cases:
+            'curtain_mode::meteor_shower': camera_direction
+            'curtain_mode::cross_star': empty
+            'curtain_mode::dream_colour': outline_choice
+            'curtain_mode::floating_mist': mist_origin
+            'curtain_mode::spectrum': vertical_spectrum
+            'curtain_mode::falling_sand': empty
+            'curtain_mode::colour_flip': empty
+            'curtain_mode::christmas_night': base_light
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  outline_choice:
+    seq:
+      - id: shape
+        type: u1
+        enum: outline
+        valid:
+          in-enum: true
+      - id: reserved
+        contents: [0, 0, 0, 0]
+  mist_origin:
+    seq:
+      - id: column
+        type: u1
+        enum: mist_column
+        valid:
+          in-enum: true
+      - id: row
+        type: u1
+        enum: mist_row
+        valid:
+          in-enum: true
+  vertical_spectrum:
+    seq:
+      - id: ball_colour
+        type: shared_values::rgb
+      - id: direction
+        type: u1
+        enum: vertical_direction
+        valid:
+          in-enum: true
+      - id: colourful_effect
+        type: u1
+        valid:
+          max: 1
+  base_light:
+    seq:
+      - id: base_colour
+        type: shared_values::rgb
   pole_pair:
     seq:
       - id: mode

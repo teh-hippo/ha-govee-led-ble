@@ -71,6 +71,7 @@ New models start as Experimental.  Share everyday-use confirmations on the linke
 | **H7025** | ✅ Supported |
 | **H7029** | ✅ Supported |
 | **H705A** | ✅ Supported |
+| **H70B1** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/846) |
 | **H8604** | ✅ Supported |
 
 To request another model or suggest a device-specific fix, see [CONTRIBUTING.md](CONTRIBUTING.md).

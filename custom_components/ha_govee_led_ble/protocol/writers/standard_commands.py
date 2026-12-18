@@ -72,6 +72,10 @@ def gradual_early(value: int) -> bytes:
     return _flag(value, Cmd.CommandOp.gradual_early)
 
 
+def curtain_direction(value: int) -> bytes:
+    return _flag(value, Cmd.CommandOp.curtain_direction)
+
+
 def current_limit(value: int) -> bytes:
     return _flag(value, Cmd.CommandOp.current_limit)
 

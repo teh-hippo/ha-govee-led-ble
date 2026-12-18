@@ -27,6 +27,7 @@ class Read(StrEnum):
     PARTS = "parts"
     POWER_ON_BEHAVIOUR = "power_on_behaviour"
     STRIP_DIRECTION = "strip_direction"
+    CURTAIN_DIRECTION = "curtain_direction"
     CAMERA_POSITION = "camera_position"
     WHITE_BALANCE_CALIBRATED = "white_balance_calibrated"
     CAMERA_STATUS = "camera_status"

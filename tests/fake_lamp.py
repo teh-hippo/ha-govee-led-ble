@@ -103,7 +103,13 @@ WHITE_BALANCE, WHITE_BALANCE_POSITION, BLANK_SCREEN, BLACK_BORDER = 0x00, 0x06, 
 HDR_CONTRAST = 0x11
 WHOLE_RELATIVE_BRIGHTNESS = 0x02
 AUTO_GAINS = bytes(3)  # video_settings.ksy white_balance: not manual
-_CAMERA_REGISTERS = (Domain.strip_direction, Domain.camera_position, Domain.gradual, Domain.gradual_early)
+_VALUE_REGISTERS = (
+    Domain.strip_direction,
+    Domain.camera_position,
+    Domain.gradual,
+    Domain.gradual_early,
+    Domain.curtain_direction,
+)
 HEALTHY = 1  # camera_controls.ksy camera_status
 SAME_BRIGHTNESS = 0x04  # dreamview.ksy module_setting
 _MODULE_QUERY_DOMAINS = {
@@ -250,7 +256,7 @@ class Lamp:
         self.disconnect_gate: asyncio.Event | None = None
         self.write_started: asyncio.Event | None = None
         self.write_gate: asyncio.Event | None = None
-        self.camera: dict[int, int] = dict.fromkeys(_CAMERA_REGISTERS, 0) | {Domain.camera_status: HEALTHY}
+        self.camera: dict[int, int] = dict.fromkeys(_VALUE_REGISTERS, 0) | {Domain.camera_status: HEALTHY}
         self.current_limit = 0
         self.low_blue_light, self.refuse_low_blue_light = (False, 100), False
         self.low_blue_light_ack: Literal["accepted", "unanswered", "unsolicited"] = "accepted"
@@ -538,7 +544,7 @@ class Lamp:
             self.parts = [bool(command.body.mask & (1 << part.enable)) for part in self.speaks.model.parts]
         elif _named(command.opcode) == "swap":
             self.segments.reverse()
-        elif int(command.opcode) in _CAMERA_REGISTERS:
+        elif int(command.opcode) in _VALUE_REGISTERS:
             self._apply_register(command, data)
         elif command.opcode == Cmd.CommandOp.current_limit:
             self.current_limit = command.body.value
