@@ -1,6 +1,6 @@
 """Build effect uploads and playback commands."""
 
-from ...models.catalogue import SceneType
+from ...models.catalogue import CHROMATIC_SPEED_FAMILIES, SceneType
 from ...models.vocab import (
     EffectKind,
     EffectRoute,
@@ -162,7 +162,12 @@ def _scene(m: Model, key: str, speed_option: int | None = None, body: bytes | No
         if scene.speed_range is not None and speed_option is not None:
             param = native_bodies.matrix_speed(param, speed_option)
         elif scene.native_speeds and speed is not None:
-            param = native_bodies.layer_speeds(param, scene.native_speeds[speed])
+            speeds = scene.native_speeds[speed]
+            if scene.native_family in CHROMATIC_SPEED_FAMILIES:
+                (value,) = speeds
+                param = native_bodies.chromatic_speed(param, value)
+            else:
+                param = native_bodies.layer_speeds(param, speeds)
         elif scene.projector_speeds and speed is not None:
             param = projector.speeds(param, scene.projector_speeds[speed])
         if m.scenes.native_upload is not None:

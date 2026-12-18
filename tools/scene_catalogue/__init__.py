@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 from typing import Any, cast
 
-from custom_components.ha_govee_led_ble.models.catalogue import SceneType
+from custom_components.ha_govee_led_ble.models.catalogue import CHROMATIC_SPEED_FAMILIES, SceneType
 from custom_components.ha_govee_led_ble.protocol.frame import parse
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import EffectBodies
 
@@ -147,6 +147,13 @@ def _speed(effect: dict[str, Any], scene_type: int, label: str, *, inherited: bo
             return None
         if effect.get("diyEffectCode") == [693]:
             return _matrix_speed(config, label)
+        if effect.get("diyEffectCode") == [892] and config == {"speeds": [{"speeds": [], "defIndex": 0}]}:
+            return None
+        if effect.get("diyEffectCode") in ([family] for family in CHROMATIC_SPEED_FAMILIES):
+            values = config["speeds"]
+            if not isinstance(values, list) or not all(type(value) is int and 0 <= value <= 0xFF for value in values):
+                raise ValueError(f"{label}: invalid chromatic speeds")
+            config = {**config, "speeds": [[value] for value in values]}
         return _native_speed(config, label)
     if scene_type in {SceneType.LAYERED, SceneType.COMPOSE} and isinstance(config, list):
         return _layered_speed(

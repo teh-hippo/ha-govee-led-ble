@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from .vocab import Model
 
 MODELS_DIR = Path(__file__).parent
+CHROMATIC_SPEED_FAMILIES = frozenset({891, 894, 895})
 _BYTE_MAX = 0xFF
 
 
