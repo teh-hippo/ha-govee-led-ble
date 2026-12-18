@@ -4,6 +4,8 @@ import asyncio
 from dataclasses import replace
 
 import pytest
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.models.h6099 import MODEL as PICTURE
 from custom_components.ha_govee_led_ble.models.vocab import (
@@ -39,6 +41,50 @@ CALIBRATION = replace(
     ),
 )
 START = frame(0x33, 0xA9, 0x12)
+
+
+@pytest.mark.parametrize(
+    ("lamp", "video"),
+    [
+        ("H6097", bytes([0, 0, 8, 45, 1, 2, 28])),
+        ("H6099", bytes([0, 0, 8, 45, 1, 2, 28])),
+        ("H6199", bytes([0, 0, 1, 30, 0, 40, 70])),
+        ("H605C", bytes.fromhex("0001003200320064646464")),
+    ],
+    indirect=["lamp"],
+)
+async def test_camera_status_follows_fresh_mode_and_survives_reconnect(
+    hass, lamp, setup_entry, quick_reads, video
+) -> None:
+    lamp.white_balance_position = bytes([50])
+    lamp.mode = None
+    lamp.drop[Domain.camera_status] = 100
+    entry = await setup_entry(lamp.speaks.model.sku)
+    assert entry.state is ConfigEntryState.LOADED
+    sensor = next(
+        row.entity_id
+        for row in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if row.translation_key == "camera_status"
+    )
+    assert hass.states.get(sensor).state == "unknown"
+    query = frame(0xAA, Domain.camera_status)
+    assert query not in lamp.written
+
+    device = entry.runtime_data.device
+    lamp.drop[Domain.camera_status] = 0
+    lamp.mode = video
+    await device.release()
+    await entry.runtime_data.async_refresh()
+    assert lamp.written.count(query) == 1
+    assert hass.states.get(sensor).state == "healthy"
+
+    lamp.mode = None
+    lamp.drop[Domain.camera_status] = 100
+    await device.release()
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.last_update_success
+    assert lamp.written.count(query) == 1
+    assert hass.states.get(sensor).state == "healthy"
 
 
 @pytest.mark.parametrize("lamp", [lamp_for("H6097"), lamp_for("H6099")], indirect=True)

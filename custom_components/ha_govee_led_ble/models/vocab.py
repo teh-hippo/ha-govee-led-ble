@@ -670,7 +670,6 @@ class Video:
     independent_zone_register: bool = False
     hdmi: bool = False
     hdmi_hdr: bool = False
-    camera_status_in_video_only: bool = False
     three_submodes: bool = False  # the resolved inline layout offers value 2 as well as 0 and 1
     layout: VideoLayout = VideoLayout.STANDARD
     blank_screen_timer_choices: BlankScreenTimerChoices | None = None
@@ -1074,16 +1073,25 @@ class Model:
         return tuple(dict.fromkeys((*controls, *video, *dreamview, *parts)))
 
     @property
-    def optional_setting_reads(self) -> frozenset[Read]:
-        """Inline video state does not depend on a supplementary independent zone reading."""
-        if (
+    def supplementary_zones(self) -> bool:
+        """Inline video does not depend on the separate zone observation."""
+        return (
             self.video is not None
             and self.video.inline_zones
             and self.video.independent_zone_register
-            and Read.RELATIVE_BRIGHTNESS in self.setting_reads
-        ):
-            return frozenset({Read.RELATIVE_BRIGHTNESS})
-        return frozenset()
+            and VideoSetting.RELATIVE_BRIGHTNESS in self.video.registers
+        )
+
+    @property
+    def recovery_settings(self) -> tuple[ConnectRead, ...]:
+        return tuple(
+            ConnectRead(
+                read,
+                optional=read is Read.WHITE_BALANCE_CALIBRATED
+                or (read is Read.RELATIVE_BRIGHTNESS and self.supplementary_zones),
+            )
+            for read in self.setting_reads
+        )
 
     @property
     def reads(self) -> frozenset[Read]:

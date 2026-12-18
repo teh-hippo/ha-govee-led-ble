@@ -217,7 +217,10 @@ def put_back(m: Model, snapshot: Snapshot, reported: Callable[[FieldKey], object
     writes: list[Intent] = []
     for key, value in snapshot.settings.items():
         current = reported(key)
-        if key == Read.GRADUAL and m.status.part_dialect is PartDialect.INDEXED_PALETTE and current is None:
+        if current is None and (
+            (key == Read.GRADUAL and m.status.part_dialect is PartDialect.INDEXED_PALETTE)
+            or (key == Read.RELATIVE_BRIGHTNESS and m.supplementary_zones)
+        ):
             continue
         if current != value and (write := _written(m, key, value)) is not None:
             writes.append(write)

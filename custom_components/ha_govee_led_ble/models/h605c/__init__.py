@@ -110,7 +110,6 @@ MODEL = Model(
         sound_effects=True,
         inline_zones=True,
         independent_zone_register=True,
-        camera_status_in_video_only=True,
         registers=frozenset({VideoSetting.WHITE_BALANCE}),
     ),
     controls=frozenset(

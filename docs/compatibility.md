@@ -85,6 +85,12 @@ Studio offers four first-section and sixteen second-section presets.  Basic deri
 the second's temperature or colours.  Advanced permits independent sections, including switching one off.
 Authored effects start at DIY code 254 only after upload acknowledgement.
 
+On H605C, H6097, H6099 and H6199, recovery checks **Camera status** only in video mode.
+After a cold start in another mode the sensor can show `unknown` until the first report.
+Switching to video on a held connection does not itself trigger recovery.  Reconnecting in video mode does.
+Skipped reads do not erase a known status.  On H66A0, an unanswered white balance calibration
+diagnostic no longer blocks setup.  The sensor keeps its last report or shows `unknown` if none has arrived.
+
 H605C requires an advertised 1/1 pair.  Existing entries keep their data and options but cannot connect
 on 1/2, an unknown pair or a missing ID.  The 1/2 registration covers setup and calibration, not light control.
 H605C no longer exposes or queries power-on behaviour because the reference does not register that setting.
@@ -93,6 +99,7 @@ whole-strip brightness requires firmware 1.00.09, Wi-Fi firmware 1.00.04 and Wi-
 The lamp must report the requested percentage before it is confirmed.  Palette and Paint require a destination from 1 through 240.
 Setup and reconnect do not require a reply to the supplementary independent zone query.  If it goes unanswered,
 the independent reading is unknown and Movie/Game still uses the zones reported with the video mode.
+Live Cancel does not write an old zone reading back when the current independent value is unknown.
 H607C catalogue playback includes compose scenes and their speed options.  Pole and base switches require
 the matching device-information read after acknowledgement.  Nine standalone music modes and a paired mode
 are available.  Paired music allows independent pole and base colours.  Existing shared palettes apply to both

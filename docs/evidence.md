@@ -251,7 +251,8 @@ same editor. Avoid “shared” on its own.
   A write acknowledgement is not completion; only the separate completion report finishes the request.
   With no completion after 30 seconds, the result remains unknown and the action is not replayed.
   Gate `Control.WHITE_BALANCE_CALIBRATED` separately for lamps that can report their calibration status.
-  An unanswered first diagnostic read is unknown, not a negative result.
+  An unanswered first diagnostic read is unknown, not a negative result.  Withhold only that selector again
+  after both positive and negative reports and verify that the sensor keeps the last observation.
 - **HDR contrast:** `VideoSetting.HDR_CONTRAST` admits four active positions (1–4) on `a9/11`.
   Profiles leave it unchanged unless selected. Disabled or out-of-range reports cannot confirm a write or supply a restorable position.
 - **Black-border removal:** declare `VideoSetting.BLACK_BORDER` in `Video.registers` only where the reference
@@ -285,6 +286,7 @@ same editor. Avoid “shared” on its own.
   The four zone bytes can be zero even though manual levels start at 1.  Preserve observed bytes when switching.
   Check the separate zone query independently of how the mode command writes zones.  In recovery, test distinct values
   in both replies, then withhold the separate reply: inline values must remain usable and the independent value unknown.
+  Repeat during a static Live preview.  Cancel must not mistake loss of the observation for a change to restore.
 - **Paired static colour:** `mode_pair_colour` names a two-section identity whose mode reply carries one RGB and
   Kelvin record per section. Use `paired_colour::ambiguous_reply` when the same selector has a different layout on
   another identity. It preserves both interpretations; the resolved identity chooses one. Its segment writes use
