@@ -194,15 +194,18 @@ def test_h6102_scene_report_uses_resolved_layout(firmware: str, code: int) -> No
     assert reply.fields["mode"] == ("scene", code)
 
 
+def test_h7046_grouped_ack_has_no_native_scene_prefix() -> None:
+    model = registry.MODELS["H7046"]
+    assert status.decode(model, frame(0xA3, 0x62, 0, 1)) == status.Ack(("ack", 0xA3, 0x62), True)
+    assert status.decode(model, frame(0xA3, 0x62, 1, 0)) == status.Ack(("ack", 0xA3, 0x62), False)
+
+
 def test_combined_installed_count_uses_factory_limit_after_reconnect() -> None:
-    base = registry.MODELS["H60A6"]
-    model = replace(
-        base,
-        geometry=Geometry(10, lights=550),
-        status=replace(base.status, bulk_connect=(Read.PHYSICAL_IC_COUNT,)),
-    )
+    base = registry.MODELS["H7046"]
+    model = resolve(base, "1.01.26", "3.07.01", (1, 3), lights=554)
+    assert model.segments == 10
     (packet,) = bulk_frames(bytes.fromhex("4003044c14010101"))
-    reply = status.decode(model, packet, BulkAssembly(), factory_geometry=lambda: Geometry(20, lights=1100))
+    reply = status.decode(model, packet, BulkAssembly(), factory_geometry=lambda: base.geometry)
     assert isinstance(reply, status.Reply)
     assert reply.fields == {"physical_ic_count": 1100, "power": True}
     assert reply.identity == {"physical_ic_count": "1100"}
