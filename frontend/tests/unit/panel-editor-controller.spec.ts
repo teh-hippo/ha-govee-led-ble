@@ -4,11 +4,66 @@ import { PanelEditorController } from "../../src/panel-editor-controller";
 import { PanelModel } from "../../src/panel-model";
 import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { blankAdvancedContent } from "../../src/advanced-effect-model";
-import { buildCustomEffectEntries } from "../../src/custom-effect-list";
+import { buildCustomEffectEntries, newEffectKindForCategory } from "../../src/custom-effect-list";
 import { blankCustomEffect, cloneEditableEffect, isEditableEffectContent, paletteBounds, selectSizedPaletteVariant } from "../../src/effect-editor-model";
-import { decodeEffectContent, decodeModelEffectCatalogue } from "../../src/validation";
-import type { LibraryItem, MusicProfileContent } from "../../src/types";
+import { decodeEffectContent, decodeModelEffectCatalogue, effectContentToWire } from "../../src/validation";
+import type { LibraryItem, MusicProfileContent, SceneGroupsContent } from "../../src/types";
 import { device, painted, testCatalogue, installTestCatalogue, item, panelModal, panelControllerHarness } from "./panel-test-support";
+
+test("scene compositions are authored, saved and reopened in group order without a destination", async () => {
+  const model = new PanelModel(() => undefined);
+  const selected = device("entry-a");
+  const first = { scene_id: 10, effect_id: 2 };
+  const second = { scene_id: 10, effect_id: 3 };
+  const catalogue = {
+    ...selected.catalogue,
+    custom_kinds: ["scene_groups", "palette_combined"],
+    scene_groups: {
+      groups: [{ lights: 8, reversed: false }, { lights: 5, reversed: true }],
+      scenes: [{ ...first, name: "Sunrise" }, { ...second, name: "Sunset" }],
+      layout: { max_groups: 5, min_group_lights: 5 },
+    },
+  };
+  selected.catalogue = decodeModelEffectCatalogue(catalogue);
+  model.devices = [selected];
+  model.selectedDeviceId = selected.config_entry_id;
+  model.customEffectCategory = "multi-layer";
+  model.isAdmin = true;
+  model.liveApplyEnabled = false;
+  const { controller, editorController } = panelControllerHarness(model);
+  const content: SceneGroupsContent = { kind: "scene_groups", assignments: [second, first] };
+  const saved = item(decodeEffectContent(effectContentToWire(content)));
+  const createItem = vi.fn().mockResolvedValue(saved);
+  controller.api = { createItem } as unknown as EffectStudioApi;
+
+  expect(newEffectKindForCategory(model.customEffectListContext, "multi-layer")).toBe("palette_combined");
+  const entry = buildCustomEffectEntries(model.customEffectListContext, "multi-layer").find(entry => entry.kind === "scene_groups");
+  expect(entry).toBeDefined();
+  await controller.selectCustomEffectEntry(entry!);
+  expect(model.editorOwnedByActiveView).toBe(true);
+  expect(model.templateSelection).toBe(entry?.key);
+  expect(model.content).toEqual({ kind: "scene_groups", assignments: [null, null] });
+  editorController.customContentChanged({ kind: "scene_groups", assignments: [second, null] });
+  expect(await controller.save()).toBe(false);
+  expect(await controller.saveAs("Incomplete")).toBe(false);
+  expect(createItem).not.toHaveBeenCalled();
+
+  editorController.customContentChanged(content);
+  editorController.undo();
+  expect(model.canSaveCurrentDraft).toBe(false);
+  editorController.customContentChanged(content);
+  expect(model.diyDestinationRequired).toBe(false);
+  expect(await controller.save()).toBe(true);
+  expect(createItem).toHaveBeenCalledWith(expect.any(String), content, expect.any(Function));
+  expect(model.content).toEqual(content);
+  expect(model.content).not.toBe(saved.content);
+
+  selected.effect_compatibilities[saved.id] = { state: "compatible", version: saved.version, reasons: [] };
+  expect(buildCustomEffectEntries(model.customEffectListContext, "multi-layer").map(entry => entry.kind)).toEqual(["scene_groups", "saved"]);
+  selected.catalogue = decodeModelEffectCatalogue({ ...catalogue, scene_groups: undefined, custom_kinds: [] });
+  expect(buildCustomEffectEntries(model.customEffectListContext, "multi-layer")).toEqual([]);
+  expect(model.canSaveCurrentDraft).toBe(false);
+});
 
 test("paired palette controls start with independent colours and accept a fixed-speed secondary palette", () => {
   const source = testCatalogue();

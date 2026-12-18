@@ -640,6 +640,54 @@ export const effectStudioPanelStyles = [
       color: var(--studio-muted);
     }
 
+    .scene-group-layout {
+      margin-top: var(--studio-section-gap);
+    }
+
+    .scene-group-layout > p {
+      line-height: var(--studio-muted-line-height);
+    }
+
+    .scene-group-summary {
+      margin: 0 0 var(--studio-field-margin);
+    }
+
+    .scene-group-layout .parameter-stack {
+      margin-bottom: var(--studio-field-margin);
+    }
+
+    .scene-group-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+      align-items: end;
+      gap: var(--studio-control-gap);
+    }
+
+    .scene-group-row .field {
+      margin-top: 0;
+    }
+
+    .scene-group-row-actions {
+      display: flex;
+      gap: var(--studio-tight-gap);
+    }
+
+    .scene-group-row-actions button {
+      font-size: var(--studio-parameter-label-size);
+    }
+
+    .scene-group-layout .actions {
+      justify-content: flex-end;
+    }
+
+    .scene-group-layout .actions > button {
+      white-space: nowrap;
+    }
+
+    .scene-group-error {
+      color: var(--studio-danger);
+    }
+
     .diy-destination-consent {
       margin-bottom: var(--studio-section-gap);
       border-color: var(--warning-color, #ff9800);
@@ -781,6 +829,10 @@ export const effectStudioPanelStyles = [
 
     /* Moves primary navigation into a horizontal row on phone and small tablet widths. */
     @media (max-width: 760px) {
+      .scene-group-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
       .studio {
         display: block;
       }

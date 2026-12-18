@@ -77,6 +77,7 @@ The 9.0 rebuild brought existing models into support without requiring new hardw
 | **H7029** |
 | **H7046** |
 | **H705A** |
+| **H705F** |
 | **H70B1** |
 | **H8604** |
 
@@ -123,6 +124,14 @@ On protocol 1/1, turn projection on in native appearance mode to edit the stars 
 Later protocols do not report a complete appearance.  Selecting a local sound starts it; playback and speaker volume are separate controls.
 
 On H6097, setting a segment's brightness changes its whole group: 1–3, 4–7, 8–10 or 11–14.  Colour and colour temperature remain individually selectable.
+
+The H705F Govee Permanent Outdoor Lights 2 (150 ft) is a string of RGB and white lights for mounting along eaves.
+Nine strings of 12 lights form up to 27 colour sections.  Use **Paint** for individual lights, or **Canvas** for static section colours.
+The **Brightness mode** configuration select chooses Fixed or Smart brightness, independently of the light's brightness level.
+Where the light reports a compatible controller and layout, choose **Multi-Layered → Scene groups** in Effect Studio to run a built-in scene on each group at the same time.
+Choose a scene for every reported group.  The list uses the lamp's scene groups, not its 27 colour sections, and saved assignments stay in Home Assistant.
+Below the assignments, **Edit scene-group layout** splits, merges, resizes or reverses the groups, then saves the layout to the light only when you choose **Save layout to light**.
+Each group keeps at least five lights, and Apply and Live never change the layout.
 
 H6144 is a two-strip RGBIC light with two 5 m strips, 50 lights and 15 colour sections.
 It offers power, brightness, RGB colour, colour temperature, scenes, music and section colour controls.

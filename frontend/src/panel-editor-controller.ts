@@ -239,6 +239,7 @@ export class PanelEditorController {
     if (epoch !== undefined && epoch !== this.model.editorTransitionEpoch) return;
     if (epoch === undefined) this.beginTransition();
     if (!this.options.apiReady() || !this.model.canControlSelectedDevice) return;
+    if (kind === "scene_groups" && !this.model.customEffectKindAvailable(kind)) return;
     const catalogue = this.model.modelCatalogue;
     const content = initial?.content ?? (
       kind === "static_rgb" ? {
@@ -258,7 +259,7 @@ export class PanelEditorController {
       editorSource: { kind: "new", owner: {
         section: "custom",
         category: kind === "static_rgb" ? "static" :
-          kind === "music" ? "music" : kind === "palette_combined" || kind === "grouped" ? "multi-layer" :
+          kind === "music" ? "music" : kind === "palette_combined" || kind === "grouped" || kind === "scene_groups" ? "multi-layer" :
             kind === "layered" ? "advanced" : "single-layer",
       } },
       name,

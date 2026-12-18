@@ -1,11 +1,14 @@
 """Writer for the standard "33" command frame and the selectors it carries."""
 
+from collections.abc import Sequence
 from typing import Any
 
 from .. import load_generated_class
 from ..converters import Rgb
 from ..frame import child, rgb_node, serialize_frame
 from . import low_blue_light as _low_blue_light
+from .scene_groups import MAX_GROUPS
+from .scene_groups import Wire as SceneGroups
 
 Cmd = load_generated_class("standard_commands", "StandardCommands")
 Selectors = load_generated_class("selectors", "Selectors")
@@ -52,6 +55,12 @@ def power(on: bool) -> bytes:
 
 def _flag(value: int, opcode: Any) -> bytes:
     root, body = _frame(opcode, Cmd.FlagCmd)
+    body.value, body.padding = value, [0] * _FLAG_PADDING
+    return serialize_frame(root)
+
+
+def brightness_mode(value: int) -> bytes:
+    root, body = _frame(Cmd.CommandOp.brightness_mode, Cmd.BrightnessModeCmd)
     body.value, body.padding = value, [0] * _FLAG_PADDING
     return serialize_frame(root)
 
@@ -137,6 +146,31 @@ def scene_selector(code: int) -> bytes:
     root, body = _multi(Cmd.MultiSub.scene, Selectors.SceneActivate)
     body.code = code
     body.scene_type = 0
+    return serialize_frame(root)
+
+
+def scene_group_selector(count: int) -> bytes:
+    root, body = _multi(Cmd.MultiSub.scene_groups, SceneGroups.Selector)
+    body.composite_id = 0
+    body.enabled = [int(index < count) for index in range(MAX_GROUPS)]
+    body.padding = [0] * body.padding_size
+    return serialize_frame(root)
+
+
+def scene_group_editor(open_: bool) -> bytes:
+    root, body = _frame(Cmd.CommandOp.scene_group_editor, SceneGroups.Editor)
+    body.action = SceneGroups.EditorAction.open if open_ else SceneGroups.EditorAction.close
+    body.padding = [0] * _FLAG_PADDING
+    return serialize_frame(root)
+
+
+def scene_group_layout(groups: Sequence[tuple[int, bool]]) -> bytes:
+    root, body = _frame(Cmd.CommandOp.scene_group_layout, SceneGroups.Layout)
+    body.save, body.highlighted = SceneGroups.Layout.save, SceneGroups.Layout.highlighted
+    body.num_lengths = len(groups)
+    body.lengths = [length for length, _reversed in groups]
+    body.reversed = [index < len(groups) and groups[index][1] for index in range(8)]
+    body.padding = [0] * body.padding_size
     return serialize_frame(root)
 
 

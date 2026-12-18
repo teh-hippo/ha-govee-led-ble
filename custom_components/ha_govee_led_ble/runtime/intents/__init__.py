@@ -50,6 +50,7 @@ from .requests import RefreshInstallation as RefreshInstallation
 from .requests import RippleSpeed as RippleSpeed
 from .requests import Saved as Saved
 from .requests import Scene as Scene
+from .requests import SceneGroups as SceneGroups
 from .requests import SegmentBrightness as SegmentBrightness
 from .requests import SegmentColour as SegmentColour
 from .requests import SegmentColourTemp as SegmentColourTemp
@@ -57,6 +58,7 @@ from .requests import SetLightCount as SetLightCount
 from .requests import SetLogo as SetLogo
 from .requests import SetLowBlueLight as SetLowBlueLight
 from .requests import SetRegister as SetRegister
+from .requests import SetSceneGroupLayout as SetSceneGroupLayout
 from .requests import Snapshot as Snapshot
 from .requests import SourceEffect as SourceEffect
 from .requests import SwapParts as SwapParts
@@ -66,6 +68,8 @@ from .requests import VideoSettingIntent as VideoSettingIntent
 from .requests import WhiteBalance as WhiteBalance
 from .requests import WhiteSource as WhiteSource
 from .requests import WholeRelativeBrightness as WholeRelativeBrightness
+from .scene_groups import group_codes as group_codes
+from .scene_groups import scene_group_frames, scene_group_layout_frames
 from .state import CAPABILITIES as CAPABILITIES
 from .state import also_changed as also_changed
 from .state import capability as capability
@@ -113,6 +117,10 @@ def _build(m: Model, intent: Intent) -> list[bytes]:
     match intent:
         case Scene(key, speed, body):
             return _scene(m, key, speed, body)
+        case SceneGroups():
+            return scene_group_frames(m, intent)
+        case SetSceneGroupLayout():
+            return scene_group_layout_frames(m, intent)
         case MusicIntent():
             return _music_frames(m, intent)
         case VideoIntent():

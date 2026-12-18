@@ -3,7 +3,7 @@
 from typing import Any
 
 from ..effects import drawing, matrix_motion, optics, spatial
-from ..effects.content import STATIC_RGB_KIND
+from ..effects.content import SCENE_GROUPS_KIND, STATIC_RGB_KIND
 from ..effects.layers import preset_layer_content
 from ..effects.native import content as native_content
 from ..effects.templates import layered_template, native_template_id, section_templates, source_templates
@@ -21,6 +21,8 @@ from ..models.vocab import (
     WhiteBalanceScale,
 )
 from ..protocol.writers import single_palette_diy as single
+from ..protocol.writers.scene_groups import MAX_GROUPS
+from ..runtime.intents.scene_groups import MIN_GROUP_LIGHTS
 
 _DEFAULT_PERCENT = 100
 _BLANK_DURATION_MAX = 0xFFFF
@@ -43,6 +45,7 @@ _VIDEO_SETTINGS = (
 
 def catalogue(model: Model) -> dict[str, Any]:
     sized_palette = _sized_palette(model)
+    groups = scene_groups(model)
     canvas = model.effects.get(EffectKind.DRAWING)
     motion = model.effects.get(EffectKind.SPATIAL)
     custom_kinds = [
@@ -59,6 +62,8 @@ def catalogue(model: Model) -> dict[str, Any]:
     ]
     if Capability.SEGMENT_RGB in model.capabilities and model.segments > 0:
         custom_kinds.append(STATIC_RGB_KIND)
+    if groups is not None:
+        custom_kinds.append(SCENE_GROUPS_KIND)
     fades = [
         {"id": template_id, "label": f"{content['target'].title()} fade"}
         for template_id, content in source_templates(model).items()
@@ -108,8 +113,26 @@ def catalogue(model: Model) -> dict[str, Any]:
         **({"projection": optics.defaults()} if EffectKind.PROJECTION in model.effects else {}),
         **({"dual_sections": dual_sections} if dual_sections else {}),
         **({"sized_palette": sized_palette} if sized_palette is not None else {}),
+        **({SCENE_GROUPS_KIND: groups} if groups is not None else {}),
         "music": _music(model),
         "video": _video(model),
+    }
+
+
+def scene_groups(model: Model) -> dict[str, Any] | None:
+    if not model.scene_groups_enabled or not model.scene_groups or model.scenes is None:
+        return None
+    scenes = [
+        {"scene_id": scene.template[0], "effect_id": scene.template[1], "name": scene.label}
+        for scene in model.scenes.by_name.values()
+        if scene.template is not None and model.scenes.accepts_group(scene)
+    ]
+    if not scenes:
+        return None
+    return {
+        "groups": [{"lights": lights, "reversed": reverse} for lights, reverse in model.scene_groups],
+        "scenes": scenes,
+        "layout": {"max_groups": MAX_GROUPS, "min_group_lights": MIN_GROUP_LIGHTS},
     }
 
 

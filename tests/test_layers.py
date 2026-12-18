@@ -152,7 +152,10 @@ def test_imports_into_integration_root_are_upward() -> None:
 
 
 def test_models_import_only_data_and_protocol_dependencies() -> None:
-    vocabulary = {("models", name) for name in ("vocab", "capabilities", "effects", "scenes", "status", "whole_light")}
+    vocabulary = {
+        ("models", name)
+        for name in ("vocab", "capabilities", "effects", "outdoor_lights", "scenes", "status", "whole_light")
+    }
     model_files = [path for path in SOURCES if path.relative_to(PACKAGE).parts[0] == "models"]
     invalid: list[tuple[str, object]] = []
     for path in model_files:

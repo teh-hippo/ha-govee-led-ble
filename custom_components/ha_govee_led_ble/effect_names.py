@@ -21,6 +21,7 @@ from .effects.content import (
     PAINTED_KIND,
     PALETTE_COMBINED_KIND,
     PALETTE_KIND,
+    SCENE_GROUPS_KIND,
     SIZED_PALETTE_KIND,
     VIDEO_KIND,
 )
@@ -59,6 +60,7 @@ _KIND_CATEGORIES = {
     PALETTE_KIND: "effects",
     PALETTE_COMBINED_KIND: "multi_layered",
     "grouped": "multi_layered",
+    SCENE_GROUPS_KIND: "multi_layered",
     MUSIC_KIND: "reactive",
     LAYERED_KIND: "advanced",
     NATIVE_DIY_KIND: "advanced",
@@ -77,6 +79,8 @@ def supported_categories(model: Model) -> tuple[str, ...]:
     native |= {"reactive"} if Capability.MUSIC in model.capabilities else set()
     native |= {"video"} if Capability.VIDEO in model.capabilities else set()
     uploaded = {category for kind, category in _EFFECT_CATEGORIES.items() if kind in model.effects}
+    if model.scene_groups_enabled:
+        uploaded.add("multi_layered")
     if model.effects.keys() & {EffectKind.DRAWING, EffectKind.PROJECTION}:
         uploaded.add("advanced")
     return tuple(category for category in EFFECT_CATEGORIES if category in native | uploaded)

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from ..models.vocab import Capability, Model, PartDialect, Read, WhiteBalanceScale
 from ..protocol.converters import KelvinRange, PaletteTemperature
-from .status import WHITE_WITHOUT_TEMPERATURE, FieldKey, InlineMusicObservation
+from .status import SCENE_ASSIGNMENTS, WHITE_WITHOUT_TEMPERATURE, FieldKey, InlineMusicObservation
 
 _APPEARANCE_FIELDS = frozenset({"colour", "level", "white_kelvin", "white_level", "ripple_speed"})
 
@@ -212,7 +212,7 @@ class DeviceState:
             self._inline_music = inline_music
         changed = {key for key, value in values.items() if key in self.fields and self.fields[key].observed != value}
         self.revise_appearance(changed)
-        if changed & {"music_colour", "music_retained"}:
+        if changed & {"music_colour", "music_retained", SCENE_ASSIGNMENTS}:
             self.appearance_revision += 1
         for key, value in values.items():
             item = self.field(key)

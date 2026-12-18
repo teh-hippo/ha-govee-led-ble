@@ -117,10 +117,12 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetLightCount,
     SetLogo,
     SetRegister,
+    SetSceneGroupLayout,
     Snapshot,
     SwapParts,
     VideoIntent,
     cancel_light_count,
+    evidence,
     frames,
     inline_video,
     picture_capture_video,
@@ -1321,6 +1323,10 @@ def _used_command_ops(resolved_all: tuple[Model, ...]) -> set[int]:
             ops.add(frames(m, SetLogo())[0][1])
         if m.refresh_installation:
             ops.add(frames(m, RefreshInstallation())[0][1])
+        if m.scene_groups_enabled:
+            layout = ((10, False), (10, True))
+            grouped = replace(m, scene_groups=layout)
+            ops.update(frame[1] for frame in frames(grouped, SetSceneGroupLayout(layout, layout)))
         if VideoSetting.WHITE_BALANCE in m.video_settings or VideoSetting.BLANK_SCREEN in m.video_settings:
             ops.add(0xA9)
         if VideoSetting.RELATIVE_BRIGHTNESS in m.video_settings:
@@ -1562,6 +1568,34 @@ def test_standalone_power_on_queries_and_replies_decode_valid_and_unknown_values
         SetRegister(Register.POWER_ON_BEHAVIOUR, 2),
         Scene("sunrise"),
     ]
+
+
+def test_brightness_mode_round_trips_as_its_own_register() -> None:
+    model = replace(PARTS, controls=PARTS.controls | {Control.BRIGHTNESS_MODE})
+    assert Read.BRIGHTNESS_MODE in model.setting_reads
+    query = frames(model, Query(Read.BRIGHTNESS_MODE))
+    assert query == [frame(0xAA, 0x45)]
+    assert status.reply_keys(model, query) == [("brightness_mode", 0)]
+
+    for value in (1, 2):
+        select = SetRegister(Register.BRIGHTNESS_MODE, value)
+        assert frames(model, select) == [frame(0x33, 0x45, value)]
+        assert evidence(model, select) == ACK
+        assert status.decode(model, frame(0xAA, 0x45, value)) == status.Reply(
+            ("brightness_mode", 0), {"brightness_mode": value}
+        )
+
+    assert status.decode(model, frame(0x33, 0x45, 0)) == status.Ack((ACK, 0x33, 0x45), True)
+    assert status.decode(model, frame(0x33, 0x45, 1)) == status.Ack((ACK, 0x33, 0x45), False)
+    assert status.decode(PARTS, frame(0xAA, 0x45, 1)) == status.Reply(("brightness_mode", 0))
+    with pytest.raises(ValueError, match="has no brightness mode"):
+        frames(PARTS, SetRegister(Register.BRIGHTNESS_MODE, 1))
+    with pytest.raises(ValueError, match="does not accept 0"):
+        frames(model, SetRegister(Register.BRIGHTNESS_MODE, 0))
+
+    unknown = status.decode(model, frame(0xAA, 0x45, 0xFF))
+    assert unknown == status.Reply(("brightness_mode", 0), {"brightness_mode": 0xFF})
+    assert "brightness_mode" not in settings(model, unknown.fields.get)
 
 
 def test_memory_dialect_writes_the_flag_directly_and_cannot_replay_three_state_off() -> None:

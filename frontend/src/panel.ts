@@ -27,6 +27,7 @@ import { renderSpatial } from "./spatial-editor";
 import { renderProjection } from "./projection-editor";
 import { renderDrawing, undoIcon } from "./drawing-editor";
 import { renderBulbGroups } from "./grouped-effect-editor";
+import { fitSceneGroups, renderSceneGroupLayout, renderSceneGroups, sceneGroupsCatalogue } from "./scene-groups-editor";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import type { GoveeMusicProfileEditor, MusicModeChange } from "./music-profile-editor";
 import { PanelController } from "./panel-controller";
@@ -97,6 +98,11 @@ export class GoveeLedEffectStudio extends LitElement {
 
   @state()
   private turningOnLight = false;
+
+  @state()
+  private sceneGroupLayoutDraft?: {
+    configEntryId: string; base: import("./types").SceneGroup[]; groups: import("./types").SceneGroup[];
+  };
 
   private pendingPowerAction?: () => Promise<unknown>;
   private readonly lightOnWaiters = new Map<string, Set<() => void>>();
@@ -949,6 +955,13 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderCurrentCustomEditor() {
+    if (this.content.kind === "scene_groups") {
+      const spec = sceneGroupsCatalogue(this.model.editorCatalogue);
+      const content = spec ? fitSceneGroups(this.content, spec) : this.content;
+      return html`${this.renderEditorHeading()}${spec
+        ? renderSceneGroups(content, spec, this.editorDisabled, next => this.editor.customContentChanged(next)) : nothing}
+        ${spec ? this.renderSceneGroupLayout(spec) : nothing}`;
+    }
     if (this.content.kind === "grouped" && this.model.editorCatalogue) {
       return html`${this.renderEditorHeading()}${renderBulbGroups(
         this.content, this.model.editorCatalogue, this.model.selectedDevice?.segment_count ?? 0, this.editorDisabled,
@@ -1175,6 +1188,37 @@ export class GoveeLedEffectStudio extends LitElement {
         }}
       ></govee-video-profile-editor>
     `;
+  }
+
+  private renderSceneGroupLayout(spec: import("./types").SceneGroupsCatalogue) {
+    const configEntryId = this.model.selectedDeviceId;
+    const current = this.sceneGroupLayoutDraft?.configEntryId === configEntryId ? this.sceneGroupLayoutDraft : undefined;
+    return renderSceneGroupLayout(spec, {
+      base: current?.base,
+      draft: current?.groups,
+      disabled: !this.canControl || this.model.applying,
+      change: groups => {
+        const base = current?.base ?? spec.groups;
+        this.sceneGroupLayoutDraft = groups && configEntryId ? { configEntryId, base, groups } : undefined;
+      },
+      save: (expected, groups) => void this.saveSceneGroupLayout(expected, groups),
+    });
+  }
+
+  private async saveSceneGroupLayout(expected: import("./types").SceneGroup[], groups: import("./types").SceneGroup[]) {
+    const device = this.model.selectedDevice;
+    if (!device || !this.controller.api || !this.canControl) return;
+    const entryId = device.config_entry_id;
+    try {
+      this.model.patch({ applying: true });
+      const sceneGroups = await this.controller.api.setSceneGroupLayout(entryId, expected, groups);
+      this.controller.sceneGroupsChanged(entryId, sceneGroups);
+      this.sceneGroupLayoutDraft = undefined;
+    } catch (error) {
+      this.model.reportError(String(error));
+    } finally {
+      this.model.patch({ applying: false });
+    }
   }
 
   private renderMusicProfileEditor() {

@@ -312,6 +312,8 @@ export class PanelPreviewController {
   }
 
   public submit(request: PanelPreviewRequest): void {
+    if (request.kind === "snapshot" && request.content.kind === "scene_groups" &&
+        (request.content !== this.model.content || !this.model.canApplyCurrentContent)) return;
     if (request.kind === "snapshot" && this.model.destinationRangeFor(request.content) !== undefined) {
       const current = this.model.destinationConsentFor(request.content);
       if (

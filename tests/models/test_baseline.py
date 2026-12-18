@@ -889,6 +889,18 @@ class NewModelEvidence:
 
 
 NEW_MODELS: dict[str, NewModelEvidence] = {
+    "H705F": NewModelEvidence(
+        release_history="No H705F registration in v7.41.0 or v9.0.0-rc.4.",
+        branch_history="No H705F registration on master at 3543eb96 or in the local branch history.",
+        reference="The reference groups four physical lights per colour section, with up to 27 sections.",
+        firmware="1.02.04",
+        hardware="3.06.01",
+        protocol_id=ProtocolId(1, 1),
+        accepted=SegmentColour((((27,), (17, 34, 51)),)),
+        expected_frames=(bytes.fromhex("33 05 15 01 11 22 33 00 00 00 00 00 00 00 00 04 00 00 00 26"),),
+        refused=SegmentColour((((28,), (17, 34, 51)),)),
+        refusal_reason="segment 28 out of range 1..27",
+    ),
     "H6006": NewModelEvidence(
         release_history="No H6006 registration in v7.41.0 or v9.0.0-rc.4.",
         branch_history="No H6006 registration on master at 73a02ccf.",

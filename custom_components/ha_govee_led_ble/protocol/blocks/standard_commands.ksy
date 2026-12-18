@@ -7,6 +7,7 @@ meta:
     - selectors
     - whole_colour
     - low_blue_light
+    - scene_groups
 doc: |
   20-byte command frame. The final byte is the XOR of bytes 0 through 18.
   This root is the shape the shared writer builds. Importing it grants nothing:
@@ -35,6 +36,9 @@ seq:
         'command_op::configured_strings': configured_strings_cmd(9)
         'command_op::refresh_installation': refresh_installation_cmd
         'command_op::low_blue_light': low_blue_light::set_body
+        'command_op::brightness_mode': brightness_mode_cmd
+        'command_op::scene_group_editor': scene_groups::editor
+        'command_op::scene_group_layout': scene_groups::layout
   - id: checksum
     type: u1
 enums:
@@ -50,6 +54,9 @@ enums:
     0x39: curtain_direction
     0x42: refresh_installation
     0x43: dreamview_members  # dreamview bodies; the standard root leaves them raw
+    0x45: brightness_mode
+    0x46: scene_group_editor  # light_count uses this opcode for its calibration
+    0x48: scene_group_layout
     0x50: dreamview_brightness
     0x51: dreamview_saturation
     0x52: dreamview_sample
@@ -72,6 +79,7 @@ enums:
     0x13: music
     0x14: big_endian_static
     0x15: static
+    0x47: scene_groups
   static_sub:
     0x01: colour
     0x02: brightness
@@ -121,6 +129,16 @@ types:
         type: u1
         valid:
           max: 100
+  brightness_mode_cmd:
+    seq:
+      - id: value
+        type: u1
+        valid:
+          any-of: [1, 2]
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   touch_key_cmd:
     seq:
       - id: selector
@@ -170,6 +188,7 @@ types:
           cases:
             'multi_sub::video': selectors::video_selector
             'multi_sub::scene': selectors::scene_activate
+            'multi_sub::scene_groups': scene_groups::selector
             'multi_sub::diy': selectors::diy_selector
             'multi_sub::rhythm_flag_music': selectors::rhythm_flag_music_selector
             'multi_sub::music': selectors::music_selector

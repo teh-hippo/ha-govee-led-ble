@@ -47,7 +47,7 @@ from ..protocol.transport import (
     word_indexed_uploads,
     xor_checksum,
 )
-from ..protocol.writers import projector, whole_music
+from ..protocol.writers import projector, scene_groups, whole_music
 from ..protocol.writers.standard_commands import CaptureRegion, Cmd
 from ..protocol.writers.standard_commands import music_selector as standard_music_selector
 
@@ -57,6 +57,7 @@ type AckKey = tuple[str, int, int] | tuple[str, int, int, int]
 type ReplyKey = tuple[str, int | str] | AckKey
 WHITE_WITHOUT_TEMPERATURE = object()
 REPORT = "report"  # the first part of a ReplyKey for what the lamp sends unasked
+SCENE_ASSIGNMENTS = "scene_assignments"
 CALIBRATION_COMPLETE = (REPORT, "white_balance_complete")
 _VERSION_TRIM = "".join(map(chr, range(0x21)))
 _STYLED_WRITERS = {whole_music.WholeMusic.Selector.styled: WHOLE_MUSIC, Cmd.MultiSub.music: standard_music_selector}
@@ -261,6 +262,10 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
         case Read.POWER_ON_BEHAVIOUR if Read.POWER_ON_BEHAVIOUR in model.reads:
             value = int(data.enabled != 0) if model.commands.boolean_power_on else int(data.state)
             return Reply((domain, 0), {domain: value})
+        case Read.BRIGHTNESS_MODE if Read.BRIGHTNESS_MODE in model.reads:
+            return Reply((domain, 0), {domain: data.value})
+        case Read.SCENE_GROUPS:
+            return _scene_group_layout(model, data)
         case Read.CAMERA_STATUS:
             return Reply((domain, 0), {domain: getattr(data.status, "name", CAMERA_UNKNOWN)})
         case "display_setting":
@@ -284,6 +289,13 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
                 edge_fields["retained_edge_pair"] = data.retained_edge_pair
             return Reply((domain, 0), edge_fields)
     return Reply((domain, 0))
+
+
+def _scene_group_layout(model: Model, data: Any) -> Reply | None:
+    if not model.scene_groups_enabled or not isinstance(data, scene_groups.Wire.Geometry):
+        return None
+    domain = Read.SCENE_GROUPS.value
+    return Reply((domain, 0), {domain: tuple(zip(data.lengths, data.reversed[: data.num_groups], strict=True))})
 
 
 def _segment_fields(model: Model, data: Any) -> dict[FieldKey, object]:
@@ -406,6 +418,13 @@ def _mode(model: Model, mode: Any, body: Any) -> tuple[str, int | None]:
 
 def _colour_mode_reply(model: Model, data: Any) -> Reply | None:
     mode, body = data.mode, data.mode_body
+    if getattr(mode, "name", None) == Read.SCENE_GROUPS:
+        if not model.scene_groups_enabled or not isinstance(body, scene_groups.Wire.Mode):
+            return None
+        return Reply(
+            (Read.COLOUR_MODE.value, 0),
+            {"mode": (Read.SCENE_GROUPS.value, body.composite_id), SCENE_ASSIGNMENTS: tuple(body.codes)},
+        )
     if (layout := model.status.mode_colour_layout) is not None and getattr(mode, "name", None) == "whole_static":
         try:
             body = getattr(body, layout.value)

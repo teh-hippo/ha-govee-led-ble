@@ -251,6 +251,7 @@ class Lamp:
             count // layout.per_string if (layout := speaks.model.geometry.configured_strings) else None
         )
         self.versions = speaks.identity_replies()
+        self.brightness_mode = 1
         self.delay: dict[int, float] = {}  # query domain -> reply delay
         self.drop: dict[int, int] = {}  # query domain -> replies to drop
         self.ignore_writes = False  # acknowledge, update only the colour-mode echo
@@ -326,6 +327,37 @@ class Lamp:
             await poll
             self.write_started = self.write_gate = None
 
+    def _apply_setting(self, command: Any) -> bool:
+        """Settings the lamp keeps outside its appearance; False leaves the command to `apply_command`."""
+        body = command.body
+        match _named(command.opcode):
+            case "power_on_behaviour":
+                self.bulk_settings[0x41] = (
+                    bytes([body.enabled])
+                    if self.speaks.model.commands.boolean_power_on
+                    else bytes([2, int(body.state)])
+                )
+            case "scene_group_layout" if not self.ignore_writes:
+                lengths = b"".join(length.to_bytes(2, "little") for length in body.lengths)
+                mask = sum(1 << index for index, reversed_ in enumerate(body.reversed) if reversed_)
+                self.versions[0x48] = bytes([0, body.num_lengths]) + lengths + bytes([mask])
+            case "brightness_mode" if not self.ignore_writes:
+                self.brightness_mode = body.value
+            case "configured_strings" if not self.ignore_writes:
+                self.configured_strings = body.count
+                layout = self.speaks.model.geometry.configured_strings
+                assert layout is not None
+                count = body.count * layout.per_string
+                if self.speaks.lights is not None:
+                    self._set_lights(count)
+                else:
+                    self.segments = (self.segments + [(100, WHITE)] * count)[:count]
+            case "scene_group_layout" | "brightness_mode" | "configured_strings":
+                pass
+            case _:
+                return False
+        return True
+
     def handle(self, client: FakeClient, data: bytes) -> None:
         self.written.append(data)
         write = parse(self._write, data)
@@ -364,24 +396,7 @@ class Lamp:
             if _named(write.body.opcode) == "light_count":
                 self._handle_light_count(client, write.body.body)
                 return
-            if _named(write.body.opcode) == "power_on_behaviour":
-                value = write.body.body
-                self.bulk_settings[0x41] = (
-                    bytes([value.enabled])
-                    if self.speaks.model.commands.boolean_power_on
-                    else bytes([2, int(value.state)])
-                )
-            elif _named(write.body.opcode) == "configured_strings":
-                if not self.ignore_writes:
-                    self.configured_strings = write.body.body.count
-                    layout = self.speaks.model.geometry.configured_strings
-                    assert layout is not None
-                    count = write.body.body.count * layout.per_string
-                    if self.speaks.lights is not None:
-                        self._set_lights(count)
-                    else:
-                        self.segments = (self.segments + [(100, WHITE)] * count)[:count]
-            else:
+            if not self._apply_setting(write.body):
                 self.apply_command(write.body, data)
             if _named(write.body.opcode) == "low_blue_light" and self.low_blue_light_ack != "accepted":
                 if self.low_blue_light_ack == "unsolicited":
@@ -707,6 +722,8 @@ class Lamp:
             return frame(QUERY_PREFIX, domain, 1, enabled, 100, 100, level)
         if domain == Domain.power_on_behaviour:
             return frame(QUERY_PREFIX, domain, self.bulk_settings[0x41])
+        if domain == Domain.brightness_mode:
+            return frame(QUERY_PREFIX, domain, self.brightness_mode)
         if domain == Domain.configured_strings and self.configured_strings is not None:
             return frame(QUERY_PREFIX, domain, self.configured_strings)
         if domain == _DISPLAY_SETTING:

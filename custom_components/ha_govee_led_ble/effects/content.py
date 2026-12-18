@@ -36,6 +36,7 @@ NATIVE_KINDS = frozenset({NATIVE_DIY_KIND, NATIVE_PAINT_KIND, ACCUMULATION_KIND,
 MUSIC_KIND = "music"
 VIDEO_KIND = "video"
 SCENE_BUILTIN_KIND = "scene_builtin"
+SCENE_GROUPS_KIND = "scene_groups"
 SCENE_PALETTE_KIND = "scene_palette"
 SCENE_LAYERED_KIND = "scene_layered"
 

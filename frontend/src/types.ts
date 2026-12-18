@@ -39,6 +39,7 @@ export interface DeviceLiveState {
   can_control: boolean;
   segment_count?: number;
   light_count?: number | null;
+  scene_groups?: SceneGroupsCatalogue | null;
   active_state: ObservedEffectState | null;
   effect_compatibilities: Record<string, EffectCompatibility>;
   retained_music_edit: RetainedMusicEdit | null;
@@ -63,13 +64,25 @@ export interface DeviceCatalogue {
   projection?: ProjectionContent[];
   drawing?: DrawingCatalogue;
   sized_palette?: SizedPaletteCatalogue;
+  scene_groups?: SceneGroupsCatalogue;
   music: MusicCatalogue | null;
   video: VideoCatalogue | null;
 }
 
 export type ModelEffectCatalogue = DeviceCatalogue;
 export type CustomEffectKind =
-  "static_rgb" | "painted" | "palette" | "palette_combined" | "grouped" | "layered" | "native_diy" | "native_paint" | "accumulation" | "sized_palette" | "dual_section" | "spatial" | "projection" | "drawing" | FadeContent["kind"];
+  "static_rgb" | "painted" | "palette" | "palette_combined" | "grouped" | "layered" | "native_diy" | "native_paint" | "accumulation" | "sized_palette" | "dual_section" | "spatial" | "projection" | "drawing" | "scene_groups" | FadeContent["kind"];
+
+export interface SceneGroup {
+  lights: number;
+  reversed: boolean;
+}
+
+export interface SceneGroupsCatalogue {
+  groups: SceneGroup[];
+  scenes: (SceneRef & { name: string })[];
+  layout: { max_groups: number; min_group_lights: number };
+}
 
 export const PALETTE_DIRECTIONS = ["up", "down"] as const;
 type PaletteDirection = typeof PALETTE_DIRECTIONS[number];
@@ -237,8 +250,12 @@ export interface GroupedContent {
   kind: "grouped";
   groups: { bulbs: number[]; child: PaletteContent | DrawingContent }[];
 }
+export interface SceneGroupsContent {
+  kind: "scene_groups";
+  assignments: (SceneRef | null)[];
+}
 export type CustomEffectContent = PaintedContent | PaletteContent | PaletteCombinedContent | GroupedContent | LayeredContent |
-  AccumulationContent | SizedPaletteContent | DualSectionContent | FadeContent | SpatialContent | ProjectionContent | DrawingContent;
+  AccumulationContent | SizedPaletteContent | DualSectionContent | FadeContent | SpatialContent | ProjectionContent | DrawingContent | SceneGroupsContent;
 
 export interface Area { start_tenths: number; width_tenths: number }
 export interface Selection { type: number; param_1: number; param_2: number }

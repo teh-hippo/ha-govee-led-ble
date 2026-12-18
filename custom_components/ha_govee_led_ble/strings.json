@@ -403,6 +403,13 @@
       }
     },
     "select": {
+      "brightness_mode": {
+        "name": "Brightness mode",
+        "state": {
+          "fixed": "Fixed",
+          "smart": "Smart"
+        }
+      },
       "configured_strings": {
         "name": "Configured strings",
         "state": {

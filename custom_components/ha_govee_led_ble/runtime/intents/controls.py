@@ -282,6 +282,7 @@ _REGISTER_WRITERS: Mapping[Register, Callable[[int], bytes]] = {
     Register.CURTAIN_DIRECTION: standard_commands.curtain_direction,
     Register.TOUCH_KEY: standard_commands.touch_key,
     Register.POWER_ON_BEHAVIOUR: power_setting.setting,
+    Register.BRIGHTNESS_MODE: standard_commands.brightness_mode,
     Register.STRIP_DIRECTION: lambda value: camera_controls.control(Register.STRIP_DIRECTION.value, value),
     Register.CAMERA_POSITION: lambda value: camera_controls.control(Register.CAMERA_POSITION.value, value),
 }

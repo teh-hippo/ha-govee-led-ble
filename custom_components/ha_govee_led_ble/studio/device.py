@@ -12,7 +12,7 @@ from ..models.vocab import Start
 from ..storage import Document
 from . import projection as model_studio
 from .live import Live
-from .recovery import Session
+from .recovery import Session, observed_scene_assignments
 from .saved import ACTIVATION_MATCH, SavedEffects, SourceKind
 
 _MODE_FIELDS = 2
@@ -90,6 +90,7 @@ class DeviceView:
             "active_state": active,
             "effect_compatibilities": self.saved.compatibilities(entry),
             "retained_music_edit": retained_music_edit,
+            "scene_groups": model_studio.scene_groups(model),
         }
 
     def device_payload(self, entry: ConfigEntry, light: str | None, can_control: bool) -> dict[str, Any]:
@@ -113,8 +114,12 @@ class DeviceView:
 
     def current_effect(self, entry: ConfigEntry, mode: tuple[str, int | None]) -> str | None:
         """Return a confirmed saved ID or Custom when only the uploaded effect is recognisable."""
-        owner = entry.runtime_data.device.commands.owner
-        signatures = reported_signatures(entry.runtime_data.resolved, mode)
+        coordinator = entry.runtime_data
+        owner = coordinator.device.commands.owner
+        state = coordinator.device.state
+        signatures = reported_signatures(
+            coordinator.resolved, mode, scene_assignments=observed_scene_assignments(state, mode)
+        )
         if isinstance(owner, Session):
             return EFFECT_CUSTOM if not owner.closed and owner.confirmed_signature in signatures else None
         device = self.cache.data["devices"].get(entry.entry_id) or {}
@@ -127,7 +132,6 @@ class DeviceView:
             return None
         expected = active.get("static_rgb")
         if isinstance(expected, list):
-            state = entry.runtime_data.device.state
             fields = [state.fields.get(("colour", n)) for n in range(1, len(expected) + 1)]
             observed = [item.observed if item is not None else None for item in fields]
             if all(isinstance(colour, tuple) and len(colour) == _RGB_CHANNELS for colour in observed) and any(
