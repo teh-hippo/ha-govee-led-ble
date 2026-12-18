@@ -185,6 +185,53 @@ def test_h7046_drawing_gate_applies_to_group_children() -> None:
             compile_content(early, grouped, diy_code=23)
 
 
+@pytest.mark.parametrize(
+    ("family", "variant", "options", "prefix"),
+    [
+        (103, 2, {}, "02320102"),
+        (107, 3, {"secondary": [[7, 8, 9]]}, "03320107080903"),
+        (111, 9, {}, "0a320903"),
+        (114, 0, {}, "0c3201"),
+        (121, 5, {}, "0e320005"),
+        (50, 10, {"enabled": False}, "07320a00"),
+        (51, 9, {"enabled": True}, "08320901"),
+        (53, 0, {"enabled": True, "secondary": [[7, 8, 9]]}, "0d3201070809"),
+        (54, 4, {"enabled": False, "secondary": [[7, 8, 9]]}, "09320400070809"),
+    ],
+)
+def test_chromatic_palette_fields(family: int, variant: int, options: dict[str, object], prefix: str) -> None:
+    model = MODELS["H7046"]
+    content = {
+        "kind": "palette",
+        "family": family,
+        "variant": variant,
+        "speed": 50,
+        "palette": [[1, 2, 3], [4, 5, 6]],
+        **options,
+    }
+    packets = frames(model, compile_content(model, content, diy_code=23).intent)
+    _, body = next(uploads(packets))
+    assert body[2:].startswith(bytes.fromhex(f"58{prefix}02010203040506"))
+
+
+def test_chromatic_group_admission_and_child_bounds() -> None:
+    model = MODELS["H7046"]
+    child = {"kind": "palette", "family": 114, "variant": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
+    content = {"kind": "grouped", "groups": [{"bulbs": [2], "child": child}]}
+    intent = compile_content(model, content, diy_code=23).intent
+    assert isinstance(intent, AuthoredUpload)
+    assert intent.payload.endswith(bytes.fromhex("0c000102010203040506"))
+    with pytest.raises(EffectError):
+        compile_content(MODELS["H7025"], child, diy_code=23)
+    child["family"] = 115
+    with pytest.raises(EffectError, match="bulb groups"):
+        compile_content(model, content, diy_code=23)
+    child["family"] = 104
+    child["palette"] = [[1, 2, 3]] * 4
+    with pytest.raises(EffectError, match="2 to 3"):
+        compile_content(model, content, diy_code=23)
+
+
 def test_dyeing_width_is_independent_of_direction() -> None:
     model = MODELS["H7046"]
     content = {"kind": "palette", "family": 10, "variant": 4, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}

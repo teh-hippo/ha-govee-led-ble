@@ -35,7 +35,7 @@ from ..protocol.writers.big_endian_colour import direct_colour as BIG_ENDIAN_DIR
 from ..protocol.writers.compact_music import CompactMusic
 from ..protocol.writers.counted_palette_music import BulbMusic, ChromaticMusic, CountedPaletteMusic
 from ..protocol.writers.early_whole_colour import static_colour as FLAGGED_WHOLE_COLOUR  # noqa: N812 - model data names the selected callable.
-from ..protocol.writers.effect_bodies import FIXED_DIY_DESTINATION, QuantitySelection, RandomSelection
+from ..protocol.writers.effect_bodies import FIXED_DIY_DESTINATION, ChromaticPalette, QuantitySelection, RandomSelection
 from ..protocol.writers.effect_bodies import curtain_scene as CURTAIN_SCENE  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.effect_bodies import matrix_scene as MATRIX_SCENE  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.masked_colour import static_colour as MASKED_COLOUR  # noqa: N812 - model data names the selected callable.
@@ -61,6 +61,7 @@ from .authoring import (
     STRIP_NON_MUSIC_FAMILIES,
     WHOLE_BASIC_FAMILIES,
     WHOLE_LIGHT_PALETTE,
+    ChromaticFamily,
     PaintSpec,
     PaintStyle,
     PaletteFamily,
@@ -1264,7 +1265,9 @@ __all__ = [
     "BulbMusic",
     "Capability",
     "Case",
+    "ChromaticFamily",
     "ChromaticMusic",
+    "ChromaticPalette",
     "Clock",
     "CompactMusic",
     "ConfiguredStrings",

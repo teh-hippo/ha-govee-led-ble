@@ -319,6 +319,12 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
     ...(secondary ? { secondary: [number(secondary[0], `${name}.secondary[0]`), number(secondary[1], `${name}.secondary[1]`)] as [number, number] } : {}),
     ...(effect.secondary_default === undefined ? {} : { secondary_default: rgb(effect.secondary_default, `${name}.secondary_default`) }),
     ...(effect.line_width === undefined ? {} : { line_width: boolean(effect.line_width, `${name}.line_width`) }),
+    ...(effect.grouped === undefined ? {} : { grouped: boolean(effect.grouped, `${name}.grouped`) }),
+    ...(effect.rate_default === undefined ? {} : { rate_default: number(effect.rate_default, `${name}.rate_default`) }),
+    ...(effect.switch_label === undefined ? {} : {
+      switch_label: string(effect.switch_label, `${name}.switch_label`),
+      switch_default: boolean(effect.switch_default, `${name}.switch_default`),
+    }),
     id: string(effect.id, `${name}.id`),
     label: string(effect.label, `${name}.label`),
     family: number(effect.family, `${name}.family`),

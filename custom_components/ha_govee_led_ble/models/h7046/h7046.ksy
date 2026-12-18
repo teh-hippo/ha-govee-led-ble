@@ -17,7 +17,7 @@ meta:
     - ../../protocol/blocks/chromatic_music
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/chromatic_scene
-    - ../../protocol/blocks/bulb_palette
+    - ../../protocol/blocks/chromatic_palette
     - ../../protocol/blocks/bulb_drawing
     - ../../protocol/blocks/grouped_effect
 doc: Outdoor Chromatic String Lights with two strings of ten bulbs, individually adjustable colours, tunable white and scenes.
@@ -270,4 +270,4 @@ types:
           cases:
             0x50: chromatic_scene
             0x5a: bulb_drawing
-            0x0a: bulb_palette
+            _: chromatic_palette

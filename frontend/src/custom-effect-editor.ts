@@ -150,6 +150,7 @@ export class GoveeCustomEffectEditor extends LitElement {
       <section class="card parameters-card">
         <div class="parameter-stack">
           ${this.renderSingleVariation()}
+          ${this.content.kind === "palette" ? this.renderPaletteSwitch(this.content) : nothing}
           <div class="parameter-group">
             <span class="parameter-label">Colours</span>
             ${this.renderPalette()}
@@ -203,6 +204,16 @@ export class GoveeCustomEffectEditor extends LitElement {
         </section>
       `;
     });
+  }
+
+  private renderPaletteSwitch(content: PaletteContent) {
+    const family = this.effectFamily(content);
+    if (!family?.switch_label) return nothing;
+    return html`<label class="field parameter-group">
+      <input type="checkbox" ?disabled=${this.disabled} .checked=${content.enabled ?? family.switch_default}
+        @change=${(event: Event) => this.emitContent({ ...content, enabled: (event.target as HTMLInputElement).checked })}>
+      ${family.switch_label}
+    </label>`;
   }
 
   private renderSecondary(content: PaletteContent) {

@@ -11,6 +11,7 @@ from ..transport import fragment_byte_indexed, fragment_early
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
 BulbPalette = load_generated_class("bulb_palette", "BulbPalette")
+ChromaticPalette = load_generated_class("chromatic_palette", "ChromaticPalette")
 GroupedEffect = load_generated_class("grouped_effect", "GroupedEffect")
 Selectors = load_generated_class("selectors", "Selectors")
 Subtype = EffectBodies.UploadSubtype
@@ -296,13 +297,49 @@ def paint_diy(
 
 @dataclass(frozen=True)
 class BulbSettings:
-    line_width: int = 2
     direction: int = 1
     quantity: int = 5
     spray_width: int = 3
     spray_gap: int = 3
     density: int = 1
     background: Rgb = (0, 0, 255)
+
+
+@dataclass(frozen=True)
+class ChromaticSettings:
+    effect: int
+    style: int = 0
+    enabled: bool = False
+    line_width: int = 2
+    background: Rgb = (0, 0, 255)
+
+
+def _chromatic_body(variant: int, speed: int, palette: Sequence[Rgb], settings: ChromaticSettings) -> bytes:
+    root = ChromaticPalette()
+    root.family = ChromaticPalette.Effect(settings.effect)
+    root.speed = speed
+    size = 3 + _RGB * len(palette)
+    if root.has_style:
+        root.style = settings.style
+        size += 1
+    if root.has_direction:
+        root.direction = variant
+        size += 1
+    if root.has_switch:
+        root.enabled = int(settings.enabled)
+        size += 1
+    if root.family == ChromaticPalette.Effect.dyeing:
+        root.line_width = settings.line_width
+        size += 1
+    if root.has_background:
+        root.background = rgb_node(root, settings.background)
+        size += _RGB
+    if root.family == ChromaticPalette.Effect.star_flash:
+        root.density = variant
+        size += 1
+    root.num_colours = len(palette)
+    root.colours = [rgb_node(root, colour) for colour in palette]
+    return serialize(root, size)
 
 
 def grouped_body(count: int, assignments: Sequence[tuple[Sequence[int], bytes]]) -> bytes:
@@ -329,7 +366,11 @@ def grouped_body(count: int, assignments: Sequence[tuple[Sequence[int], bytes]])
     return serialize(root, size)
 
 
-def bulb_body(family: int, variant: int, speed: int, palette: Sequence[Rgb], settings: BulbSettings) -> bytes:
+def bulb_body(
+    family: int, variant: int, speed: int, palette: Sequence[Rgb], settings: BulbSettings | ChromaticSettings
+) -> bytes:
+    if isinstance(settings, ChromaticSettings):
+        return _chromatic_body(variant, speed, palette, settings)
     root = BulbPalette()
     root.family = BulbPalette.Effect(family)
     root.speed = speed
@@ -337,10 +378,7 @@ def bulb_body(family: int, variant: int, speed: int, palette: Sequence[Rgb], set
     root.num_colours = len(palette)
     root.colours = [rgb_node(root, colour) for colour in palette]
     size = 4 + _RGB * len(palette)
-    if root.family == BulbPalette.Effect.dyeing:
-        root.line_width = settings.line_width
-        size += 1
-    elif root.family == BulbPalette.Effect.retrace:
+    if root.family == BulbPalette.Effect.retrace:
         root.variant = settings.quantity
     elif root.family == BulbPalette.Effect.glimmer:
         root.variant = settings.density
@@ -357,7 +395,9 @@ def bulb_body(family: int, variant: int, speed: int, palette: Sequence[Rgb], set
     return serialize(root, size)
 
 
-def bulb_palette(family: int, variant: int, speed: int, palette: Sequence[Rgb], settings: BulbSettings) -> list[bytes]:
+def bulb_palette(
+    family: int, variant: int, speed: int, palette: Sequence[Rgb], settings: BulbSettings | ChromaticSettings
+) -> list[bytes]:
     return fragment_byte_indexed(Subtype.native_layers, bulb_body(family, variant, speed, palette, settings))
 
 
