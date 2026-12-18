@@ -9,6 +9,9 @@ license: MIT
 Follow [AGENTS.md](../../../AGENTS.md) throughout the requested scope.
 Use firmware, hardware and protocol IDs when known.  Compare the checkout; verify release claims separately against the published tag.
 
+For a bare SKU absent from the checkout, say “We're adding <SKU> as a new model” and proceed with `add`.
+Respect explicit read-only requests.  Ask about scope only when the request and checkout leave it ambiguous.
+
 - `add <SKU>`: cover the whole model.  Check the [byte baseline](../../../docs/compatibility.md#the-byte-baseline)
   before editing and follow [support policy](../../../CONTRIBUTING.md#support-status).
 - `repair <SKU>`: trace the reported operation, prerequisites and affected callers to the first discrepancy.
@@ -19,6 +22,8 @@ Use firmware, hardware and protocol IDs when known.  Compare the checkout; verif
 ## Compare and act
 
 1. [Scope the comparison](../../../docs/evidence.md#scope-a-comparison) from device-list registration.
+   Registration starts the investigation.  If the owner's protocol ID is unknown, trace every registered route
+   through the reference to its selection conditions, commands and replies.  Do not wait for the owner to identify a route.
    Follow [the evidence guide](../../../docs/evidence.md#evidence-for-each-part) for each applicable capability.
    Tabulate reachable Settings & Diagnostics against `vocab.Control`: writes, read domains/selectors, BLE or Wi-Fi and allowed values.
 2. Compare the declaration, schema and callers.  Match each reference check to one rule.
@@ -33,9 +38,10 @@ Use firmware, hardware and protocol IDs when known.  Compare the checkout; verif
 
 ## Report at handoff
 
-State user impact and separate correctness from coverage.
-Use `FAIL` for a confirmed outstanding defect, `PASS` for verified matches within the assessed scope, otherwise `UNDETERMINED`.
-Mark coverage `complete`, `partial` or `unchecked`.  A partial pass is not sign-off.
-Report affected identities, shared changes, gaps and what each blocker prevents.
-Classify findings as match, defect, missing support, evidence conflict, deliberate deviation or non-goal.
+Lead with what users can do.  Separate verified behaviour from what remains untested and why.
+Describe new support as an addition, not a defect.  Reserve defect findings for evidenced mismatches.
+Report affected identities and shared changes.  Partial coverage is not sign-off.
+If blocked, explain what you tried, why it cannot proceed and what the gap prevents.
+When operator input is necessary, ask the specific question with a recommendation and its consequences.
+Otherwise continue approved work under [AGENTS.md](../../../AGENTS.md#continue-through-the-approved-scope).
 Document deviations in a labelled rule and [known problems](../../../docs/known-problems.md).
