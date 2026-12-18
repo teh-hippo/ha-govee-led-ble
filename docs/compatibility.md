@@ -91,6 +91,8 @@ H605C no longer exposes or queries power-on behaviour because the reference does
 Video changes retain reported inline values rather than resetting them.  Where per-zone brightness is unavailable,
 whole-strip brightness requires firmware 1.00.09, Wi-Fi firmware 1.00.04 and Wi-Fi hardware 1.03.30 or later.
 The lamp must report the requested percentage before it is confirmed.  Palette and Paint require a destination from 1 through 240.
+Setup and reconnect do not require a reply to the supplementary independent zone query.  If it goes unanswered,
+the independent reading is unknown and Movie/Game still uses the zones reported with the video mode.
 H607C catalogue playback includes compose scenes and their speed options.  Pole and base switches require
 the matching device-information read after acknowledgement.  Nine standalone music modes and a paired mode
 are available.  Paired music allows independent pole and base colours.  Existing shared palettes apply to both

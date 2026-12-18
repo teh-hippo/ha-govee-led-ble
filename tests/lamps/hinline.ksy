@@ -8,6 +8,7 @@ meta:
     - /protocol/blocks/standard_status
     - /protocol/blocks/selectors
     - /protocol/blocks/command_ack
+    - /protocol/blocks/video_settings
 types:
   write:
     seq:
@@ -51,6 +52,7 @@ types:
           any-of:
             - standard_queries::domain::power
             - standard_queries::domain::colour_mode
+            - standard_queries::domain::relative_brightness
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
       - id: body
@@ -60,6 +62,7 @@ types:
           cases:
             'standard_queries::domain::power': standard_queries::zero_body
             'standard_queries::domain::colour_mode': standard_queries::colour_mode_query_body
+            'standard_queries::domain::relative_brightness': video_settings::relative_brightness_query
             'standard_queries::domain::firmware': standard_queries::zero_body
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
   notify:
@@ -91,6 +94,7 @@ types:
           any-of:
             - standard_status::domain::power
             - standard_status::domain::colour_mode
+            - standard_status::domain::relative_brightness
             - standard_status::domain::firmware
             - standard_status::domain::hardware
       - id: body
@@ -100,5 +104,6 @@ types:
           cases:
             'standard_status::domain::power': standard_status::power_body
             'standard_status::domain::colour_mode': standard_status::inline_zone_colour_mode_body
+            'standard_status::domain::relative_brightness': video_settings::relative_brightness
             'standard_status::domain::firmware': standard_status::version_body
             'standard_status::domain::hardware': standard_status::hardware_version_body

@@ -27,13 +27,19 @@ async def test_inadmissible_pair_never_queries_lamp(lamp, setup_entry) -> None:
     assert not lamp.written
 
 
-@pytest.mark.parametrize("lamp", ["H605C"], indirect=True)
+@pytest.mark.parametrize(
+    "lamp",
+    [replace(lamp_for("H605C"), firmware=b"1.01.00", wifi=(b"1.00.18", b"1.03.30"))],
+    indirect=True,
+)
 @pytest.mark.parametrize("video", [False, True])
-async def test_camera_read_requires_video_mode(lamp, setup_entry, video: bool) -> None:
+async def test_camera_read_requires_video_mode(lamp, setup_entry, quick_reads, video: bool) -> None:
     if video:
         lamp.mode = bytes.fromhex("0001003200320064646464")
+    lamp.drop[0xAE] = 100
     entry = await setup_entry("H605C")
     assert entry.state is ConfigEntryState.LOADED
+    assert sum(packet.startswith(bytes.fromhex("aaae01")) for packet in lamp.written) == 1
     assert not any(frame.startswith(bytes.fromhex("aa41")) for frame in lamp.written)
     assert any(frame.startswith(bytes.fromhex("aa32")) for frame in lamp.written) is video
 

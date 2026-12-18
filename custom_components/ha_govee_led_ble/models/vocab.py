@@ -1074,6 +1074,13 @@ class Model:
         return tuple(dict.fromkeys((*controls, *video, *dreamview, *parts)))
 
     @property
+    def optional_setting_reads(self) -> frozenset[Read]:
+        """Inline video state does not depend on a supplementary independent zone reading."""
+        if self.video is not None and self.video.inline_zones and self.video.independent_zone_register:
+            return frozenset({Read.RELATIVE_BRIGHTNESS})
+        return frozenset()
+
+    @property
     def reads(self) -> frozenset[Read]:
         bulk = {Read.BULK_STATUS, *self.bulk_domains} if self.status.bulk or self.status.bulk_connect else set()
         groups = {Read.SCENE_GROUPS} if self.scene_groups_enabled else set()
