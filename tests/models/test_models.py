@@ -30,6 +30,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     EARLY_GRADUAL_QUERY,
     MUSIC_PALETTE,
     POWER_ON_STATE_QUERY,
+    RGBIC_LOCAL_SCENES,
     STANDARD_MUSIC_MODES,
     STANDARD_PALETTE,
     WIFI_VERSION_READS,
@@ -104,6 +105,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     DISPLAY_SETTING,
     DREAMVIEW_MODULE,
     DREAMVIEW_SAME_BRIGHTNESS,
+    Brightness,
     MusicIntent,
     PaintDiy,
     PaletteDiy,
@@ -885,6 +887,42 @@ def test_readme_support_matches_registered_models() -> None:
         for model in MODELS
     ]
     assert sorted(listed) == sorted(expected)
+
+
+def test_h6144_colour_brightness_and_music_gates() -> None:
+    model = registry.MODELS["H6144"]
+    original = resolve(model, "1.03.99", "1.00.01", ProtocolId(1, 1))
+    early = resolve(model, "1.05.99", "1.00.01", ProtocolId(1, 1))
+    current = resolve(model, "1.08.06", "1.00.01", ProtocolId(1, 1))
+    bk = resolve(model, "2.04.00", "2.01.00", ProtocolId(2, 1))
+    assert model.lights == 50 and model.segments == 15
+    assert early.status.queries.segments is COLOUR_SEGMENTS and early.status.page_size == 4
+    assert Capability.SEGMENT_BRIGHTNESS not in early.capabilities
+    assert current.status.queries.segments is not COLOUR_SEGMENTS and current.status.page_size == 3
+    assert Capability.SEGMENT_BRIGHTNESS in current.capabilities
+    assert frames(current, Brightness(50)) == [frame(0x33, 4, 136)]
+    assert frames(bk, Brightness(50)) == [frame(0x33, 4, 50)]
+    assert frames(current, MusicIntent("energetic", sensitivity=50, power_on=False)) == [frame(0x33, 5, 0x11, 16, 50)]
+    assert frames(current, MusicIntent("rhythm", sensitivity=50, calm=True, power_on=False)) == [
+        frame(0x33, 5, 0x11, 17, 50, 1, 0)
+    ]
+    assert frames(current, MusicIntent("spectrum", sensitivity=50, colour=(17, 34, 51), power_on=False)) == [
+        frame(0x33, 5, 0x11, 18, 50, 1, 17, 34, 51)
+    ]
+    assert frames(bk, MusicIntent("energetic", sensitivity=50, power_on=False)) == [frame(0x33, 5, 0x13, 5, 50, 0, 0)]
+    assert original.scenes is not None and not original.scenes.uploads
+    assert early.scenes is not None and early.scenes.uploads
+    assert current.scenes is not None and current.scenes.uploads and current.scenes.scene_formats == {0, 1}
+    code_two = resolve(model, "1.03.99", "1.00.00", ProtocolId(1, 2))
+    telink_music = resolve(model, "1.07.00", "1.00.00", ProtocolId(1, 1))
+    assert code_two.scenes is not None and code_two.scenes.uploads
+    assert code_two.scenes.selector_codes == frozenset()
+    assert code_two.layered_recipe is Recipe.NORMAL
+    assert original.layered_recipe is None
+    assert original.scenes is not None and original.scenes.selector_codes == RGBIC_LOCAL_SCENES
+    assert telink_music.music is not None and telink_music.music.recipe is Recipe.RGBIC
+    assert current.music is not None and current.music.recipe is not None
+    assert bk.music is not None and bk.music.recipe is not None
 
 
 def test_discovery_matchers_name_exactly_the_registered_models() -> None:
