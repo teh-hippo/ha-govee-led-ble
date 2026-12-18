@@ -70,6 +70,7 @@ New models start as Experimental.  Share everyday-use confirmations on the linke
 | **H7020** | ✅ Supported |
 | **H7025** | ✅ Supported |
 | **H7029** | ✅ Supported |
+| **H7046** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/851) |
 | **H705A** | ✅ Supported |
 | **H70B1** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/846) |
 | **H8604** | ✅ Supported |

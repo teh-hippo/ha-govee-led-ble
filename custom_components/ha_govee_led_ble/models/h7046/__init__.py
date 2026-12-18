@@ -3,12 +3,17 @@
 from .. import capabilities
 from ..vocab import (
     CHROMATIC_SCENE,
+    EDITOR_ROUTE,
     FLAGGED_COLOUR_QUERY,
     Capability,
     Control,
+    EffectKind,
     Geometry,
     KelvinRange,
     Model,
+    PaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
     ProtocolId,
     Queries,
     Read,
@@ -35,4 +40,22 @@ MODEL = Model(
     ),
     controls=frozenset({Control.POWER_ON_BEHAVIOUR}),
     scenes=Scenes("h7046", native_upload=CHROMATIC_SCENE),
+    effects={EffectKind.PALETTE: EDITOR_ROUTE, EffectKind.GROUPED: EDITOR_ROUTE},
+    palette=PaletteSpec(
+        families=(
+            PaletteFamily(
+                10,
+                "dyeing",
+                "Dyeing",
+                (
+                    PaletteSubstyle(3, "up", "Up"),
+                    PaletteSubstyle(4, "down", "Down"),
+                    PaletteSubstyle(9, "cycle", "Cycle"),
+                ),
+                layout="bulb",
+                palette_min=2,
+                supports_multi=False,
+            ),
+        ),
+    ),
 )

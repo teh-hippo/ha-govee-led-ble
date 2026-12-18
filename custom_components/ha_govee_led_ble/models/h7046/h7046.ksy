@@ -15,6 +15,7 @@ meta:
     - ../../protocol/blocks/power_on
     - ../../protocol/blocks/bulk_status
     - ../../protocol/blocks/chromatic_scene
+    - ../../protocol/blocks/bulb_palette
     - ../../protocol/blocks/grouped_effect
 doc: Outdoor Chromatic String Lights with two strings of ten bulbs, individually adjustable colours, tunable white and scenes.
 enums:
@@ -202,5 +203,17 @@ types:
           switch-on: subtype
           cases:
             'effect_bodies::upload_subtype::layered_effect': effect_bodies::layered_effect
-            'effect_bodies::upload_subtype::native_layers': chromatic_scene
+            'effect_bodies::upload_subtype::native_layers': native_body
             'effect_bodies::upload_subtype::grouped_effect': grouped_effect
+  native_body:
+    instances:
+      marker:
+        pos: 0
+        type: u1
+    seq:
+      - id: effect
+        type:
+          switch-on: marker
+          cases:
+            0x50: chromatic_scene
+            0x0a: bulb_palette
