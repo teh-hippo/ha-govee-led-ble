@@ -37,8 +37,6 @@ _SPLIT_PROJECTOR_IDS = frozenset({ProtocolId(1, 2), ProtocolId(2, 1)})
 
 MODEL = Model(
     sku="H6093",
-    experimental=True,
-    confirmation_issue=623,
     protocol_ids=_ORIGINAL | _SPLIT_PROJECTOR_IDS,
     capabilities=frozenset({Capability.POWER, Capability.BRIGHTNESS, Capability.RGB, Capability.SCENE}),
     geometry=Geometry(sections=1),

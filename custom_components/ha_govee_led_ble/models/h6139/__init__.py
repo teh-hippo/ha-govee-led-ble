@@ -65,6 +65,4 @@ MODEL = Model(
         whole_light.scene_uploads,
     ),
     confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},
-    experimental=True,
-    confirmation_issue=705,
 )

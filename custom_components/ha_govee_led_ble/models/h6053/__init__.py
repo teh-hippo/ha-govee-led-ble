@@ -245,6 +245,4 @@ MODEL = Model(
             otherwise=Outcome(effects_palette=EDITOR_ROUTE, effects_palette_combined=EDITOR_ROUTE),
         ),
     ),
-    experimental=True,
-    confirmation_issue=662,
 )

@@ -1,0 +1,30 @@
+name: Request a model
+description: Request Bluetooth support for one unlisted model.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [device support](https://github.com/teh-hippo/ha-govee-led-ble#device-support) and search existing requests first.
+        For listed models, use **Bug report** or share a confirmation on the linked Experimental request.
+        Include the exact model in the title.  No pairing or testing is required.
+  - type: input
+    id: model
+    attributes:
+      label: Exact model printed on the device
+      placeholder: H617A
+    validations:
+      required: true
+  - type: textarea
+    id: product
+    attributes:
+      label: Product and desired controls
+      description: Include the product name, a public product or manual link if available and which controls you use.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Device and discovery details (optional)
+      description: |
+        Include hardware and firmware versions, protocol ID, Bluetooth name prefix without its unique suffix and discovery behaviour if known.
+        Review diagnostics before attaching.  Remove addresses, serial numbers, account details and other identifiers.

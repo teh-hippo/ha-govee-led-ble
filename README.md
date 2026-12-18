@@ -17,25 +17,28 @@ Connect directly or through an ESPHome Bluetooth proxy, and create custom effect
 ## Device support
 
 This table describes the code in this checkout.  For an installed version, check the README at its [release tag][release-url].
-Experimental means we're seeking hardware confirmation.  If you own one, tell us whether it works via its link below.
+The 9.0 rebuild brought existing models into support without requiring new hardware confirmations.  Not every revision has been tested.
+New models start as Experimental.  Share everyday-use confirmations on the linked request.
+[Report a bug](https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=bug-report.yml) for any listed model or shared problem.
+[Request a model](https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=model-support.yml) if yours is missing.
 
 | Model | Status |
 | --- | --- |
 | **H1771** | ✅ Supported |
 | **H1A42** | ✅ Supported |
-| **H1A43** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/835) |
+| **H1A43** | ✅ Supported |
 | **H1AB2** | ✅ Supported |
 | **H600A** | ✅ Supported |
 | **H601C** | ✅ Supported |
-| **H6020** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/839) |
-| **H6022** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/622) |
+| **H6020** | ✅ Supported |
+| **H6022** | ✅ Supported |
 | **H6046** | ✅ Supported |
-| **H6053** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/662) |
+| **H6053** | ✅ Supported |
 | **H6072** | ✅ Supported |
 | **H6076** | ✅ Supported |
 | **H607C** | ✅ Supported |
 | **H605C** | ✅ Supported |
-| **H6093** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/623) |
+| **H6093** | ✅ Supported |
 | **H6097** | ✅ Supported |
 | **H6099** | ✅ Supported |
 | **H60A1** | ✅ Supported |
@@ -43,14 +46,14 @@ Experimental means we're seeking hardware confirmation.  If you own one, tell us
 | **H60B0** | ✅ Supported |
 | **H60B2** | ✅ Supported |
 | **H6102** | ✅ Supported |
-| **H6117** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/537) |
+| **H6117** | ✅ Supported |
 | **H6125** | ✅ Supported |
 | **H6127** | ✅ Supported |
 | **H612A** | ✅ Supported |
 | **H6138** | ✅ Supported |
-| **H6139** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/705) |
+| **H6139** | ✅ Supported |
 | **H6159** | ✅ Supported |
-| **H6179** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/448) |
+| **H6179** | ✅ Supported |
 | **H617A** | ✅ Supported |
 | **H617C** | ✅ Supported |
 | **H617E** | ✅ Supported |
@@ -60,15 +63,15 @@ Experimental means we're seeking hardware confirmation.  If you own one, tell us
 | **H618A** | ✅ Supported |
 | **H6199** | ✅ Supported |
 | **H619A** | ✅ Supported |
-| **H61E5** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/731) |
+| **H61E5** | ✅ Supported |
 | **H61F5** | ✅ Supported |
 | **H66A0** | ✅ Supported |
-| **H70C2** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/795) |
+| **H70C2** | ✅ Supported |
 | **H7020** | ✅ Supported |
 | **H7025** | ✅ Supported |
 | **H7029** | ✅ Supported |
-| **H705A** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/596) |
-| **H8604** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/688) |
+| **H705A** | ✅ Supported |
+| **H8604** | ✅ Supported |
 
 To request another model or suggest a device-specific fix, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -95,6 +98,8 @@ Their names stay out of the light's effect list because selecting a name cannot 
 See [known limits](docs/known-problems.md) for what the light cannot report.
 
 On H6093, **Initialise projector** turns projection on at full brightness and replaces the appearance with blue aurora and stars.  It never runs automatically.
+Do not automate it after a restart.  On protocol 1/1, individual Stars and Aurora edits read the current appearance from the lamp.
+On 1/2 and 2/1, use a scene or a complete saved projection instead.  Initialising the lamp does not enable individual edits on those revisions.
 On protocol 1/1, turn projection on in native appearance mode to edit the stars and aurora independently.
 Later protocols do not report a complete appearance.  Selecting a local sound starts it; playback and speaker volume are separate controls.
 

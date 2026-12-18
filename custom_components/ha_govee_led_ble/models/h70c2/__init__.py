@@ -94,6 +94,4 @@ MODEL = Model(
             otherwise=Outcome(palette=STANDARD_PALETTE),
         ),
     ),
-    experimental=True,
-    confirmation_issue=795,
 )

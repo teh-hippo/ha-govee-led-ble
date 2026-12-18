@@ -76,6 +76,4 @@ MODEL = Model(
         combined_speed_min=0,
     ),
     controls=frozenset({Control.CURRENT_LIMIT}),
-    experimental=True,
-    confirmation_issue=448,
 )

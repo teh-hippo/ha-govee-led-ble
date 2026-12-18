@@ -91,6 +91,4 @@ MODEL = Model(
     palette=STANDARD_PALETTE,
     layered_recipe=Recipe.NORMAL,
     controls=frozenset({Control.POWER_ON_BEHAVIOUR, Control.GRADUAL}),
-    experimental=True,
-    confirmation_issue=835,
 )

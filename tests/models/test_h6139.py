@@ -81,7 +81,7 @@ def test_rejected_parsed_pairs_use_rebuild_fallback_not_the_no_id_route(pair: Pr
     assert MODEL.protocol_ids == {ProtocolId(10, 1), ProtocolId(10, 2)}
     resolved = resolve(MODEL, "1.07.00", "1.00.00", pair)
     assert resolved.experimental
-    assert resolved == resolve(MODEL, "1.07.00", "1.00.00", ProtocolId(10, 2))
+    assert replace(resolved, experimental=False) == resolve(MODEL, "1.07.00", "1.00.00", ProtocolId(10, 2))
     assert resolved != resolve(MODEL, "1.07.00", "1.00.00", None)
 
 
