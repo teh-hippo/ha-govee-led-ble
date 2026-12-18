@@ -32,6 +32,7 @@ enums:
     0xa5: segments
     0x30: parts
     0x36: indexed_parts
+    0x40: physical_ic_count
     0x41: power_on_behaviour
     0x42: source_parts
     0xa3: gradual
