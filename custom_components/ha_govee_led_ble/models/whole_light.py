@@ -96,8 +96,14 @@ music_modes = Rule(
     otherwise=Outcome(music_modes=RGB_MUSIC.modes[:1]),
 )
 
-scene_uploads = Rule(
-    "scene uploads by product type and firmware",
-    cases=(Case((_MATCH_PROTOCOL, When("1.03.00")), Outcome(scenes_uploads=True, scenes_selector_codes=frozenset())),),
-    otherwise=Outcome(scenes_uploads=False, scenes_selector_codes=frozenset({4, 5, 7, 8, 9, 10, 16})),
-)
+
+def _scene_uploads(always: When) -> Rule:
+    return Rule(
+        "scene uploads by protocol ID and firmware",
+        cases=(Case((always, When("1.03.00")), Outcome(scenes_uploads=True, scenes_selector_codes=frozenset())),),
+        otherwise=Outcome(scenes_uploads=False, scenes_selector_codes=frozenset({4, 5, 7, 8, 9, 10, 16})),
+    )
+
+
+scene_uploads = _scene_uploads(_MATCH_PROTOCOL)
+scene_uploads_from_code_two = _scene_uploads(When(protocol_ids=frozenset({ProtocolId(10, 2)})))

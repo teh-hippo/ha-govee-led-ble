@@ -21,7 +21,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
     steps,
 )
-from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 
 TYPE_39 = ProtocolId(10, 1)
 
@@ -107,8 +107,11 @@ def test_music_selector_follows_product_type_and_firmware(
         (TYPE_39, "aa 05 0d ff ee de 15 7c ff ee de", 5500),
     ],
 )
-def test_colour_reply_layout_follows_product_type(protocol_id: ProtocolId | None, prefix: str, colour: object) -> None:
-    reply = decode(resolve(MODEL, "1.07.00", "1.00.00", protocol_id), _packet(prefix))
+@pytest.mark.parametrize("declared", [MODEL, H613B], ids=lambda model: model.sku)
+def test_colour_reply_layout_follows_product_type(
+    declared, protocol_id: ProtocolId | None, prefix: str, colour: object
+) -> None:
+    reply = decode(resolve(declared, "1.07.00", "1.00.00", protocol_id), _packet(prefix))
 
     assert isinstance(reply, Reply)
     assert reply.fields[("colour", 1)] == colour
@@ -176,3 +179,8 @@ def test_new_palette_effect_upload_precedes_its_authored_start(declared, pair, d
         [(end, body)] = uploads(sent)
         assert body[2:4] == bytes([4, family_byte])
     assert sent[end + 1 :] == [_packet(f"33 05 0a {destination:02x} 00")]
+    prefix = "a1 02" if pair is None else "a3 04"
+    key = ("ack", *bytes.fromhex(prefix))
+    assert reply_keys(model, sent[: end + 1]) == [None] * end + [key]
+    assert decode(model, _packet(f"{prefix} 01")) == Ack(key, False)
+    assert decode(model, _packet(f"{prefix} 00")) == Ack(key, True)

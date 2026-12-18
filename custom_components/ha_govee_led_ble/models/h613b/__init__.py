@@ -62,7 +62,7 @@ MODEL = Model(
         whole_light.palette_transfer,
         whole_light.music_selector,
         whole_light.music_modes,
-        whole_light.scene_uploads,
+        whole_light.scene_uploads_from_code_two,
     ),
     confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},
 )
