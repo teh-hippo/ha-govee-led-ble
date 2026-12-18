@@ -1,4 +1,5 @@
 name: Validate
+run-name: ${{ github.event_name == 'pull_request' && format('Validate PR {0} at {1}', github.event.number, github.sha) || format('Validate {0} at {1}', github.ref_name, github.sha) }}
 
 on:
   push:
@@ -17,8 +18,12 @@ permissions:
 
 jobs:
   release-metadata:
-    name: Release metadata
+    name: Validation scope
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
       lightweight: ${{ steps.classify.outputs.lightweight }}
     steps:
@@ -26,7 +31,7 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: Verify release-only commit
+      - name: Check release metadata or validated PR tree
         id: classify
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,12 +50,15 @@ jobs:
               exit 1
             fi
             lightweight=true
+          elif [[ "$GITHUB_EVENT_NAME" == push ]] && bash scripts/validated-pr-tree.sh; then
+            lightweight=true
           fi
           echo "lightweight=$lightweight" >> "$GITHUB_OUTPUT"
 
   hassfest:
     name: Hassfest
-    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release): ')) }}"
+    needs: release-metadata
+    if: needs.release-metadata.outputs.lightweight == 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -60,7 +68,8 @@ jobs:
 
   hacs:
     name: HACS
-    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release): ')) }}"
+    needs: release-metadata
+    if: needs.release-metadata.outputs.lightweight == 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -176,13 +185,13 @@ jobs:
           HACS_RESULT: ${{ needs.hacs.result }}
         run: |
           if [[ "$ADMISSION_RESULT" != success ]]; then
-            echo "::error::Release metadata admission: $ADMISSION_RESULT"
+            echo "::error::Validation scope: $ADMISSION_RESULT"
             exit 1
           fi
           if [[ "$LIGHTWEIGHT" == true ]]; then
             if [[ "$CORE_RESULT" != skipped || "$BROWSER_RESULT" != skipped || "$PACKAGE_RESULT" != skipped ||
                   "$HASSFEST_RESULT" != skipped || "$HACS_RESULT" != skipped ]]; then
-              echo "::error::A validated release-only commit did not take the lightweight path."
+              echo "::error::Expected all full validation jobs to be skipped."
               exit 1
             fi
             exit 0
@@ -196,7 +205,8 @@ jobs:
 
   build:
     name: Build
-    if: "${{ !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release): ')) }}"
+    needs: release-metadata
+    if: needs.release-metadata.outputs.lightweight == 'false'
     runs-on: ubuntu-latest
     outputs:
       artifact_id: ${{ steps.upload.outputs.artifact-id }}
