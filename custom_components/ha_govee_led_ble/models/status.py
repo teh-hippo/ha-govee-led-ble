@@ -35,6 +35,7 @@ class Read(StrEnum):
     GRADUAL = "gradual"
     CURRENT_LIMIT = "current_limit"
     LOW_BLUE_LIGHT = "low_blue_light"
+    LOGO = "logo"
     WHITE_BALANCE = "white_balance"
     BLANK_SCREEN = "blank_screen"
     HDR_CONTRAST = "hdr_contrast"

@@ -61,6 +61,7 @@ from .requests import (
     SegmentColour,
     SegmentColourTemp,
     SetLightCount,
+    SetLogo,
     SetLowBlueLight,
     SetRegister,
     SourceEffect,
@@ -155,6 +156,14 @@ def _device_frames(m: Model, intent: Intent) -> list[bytes]:
             if isinstance(count, bool) or capacity is None or not 1 <= count <= capacity:
                 raise ValueError(f"light count must be between 1 and {capacity}")
             return m.commands.writers.light_count(count)
+        case SetLogo(colour, brightness):
+            if Control.LOGO not in m.controls:
+                raise ValueError(f"{m.sku} with this identity has no logo setting")
+            if (colour is None) != (brightness is None):
+                raise ValueError("custom logo requires both colour and brightness")
+            if brightness is not None and (type(brightness) is not int or not 1 <= brightness <= PERCENT_MAX):
+                raise ValueError("logo brightness must be between 1 and 100")
+            return [standard_commands.logo(colour, brightness)]
         case SetLowBlueLight(enabled, level):
             return [_low_blue_light(m, enabled, level)]
     raise ValueError(f"unknown intent {intent!r}")

@@ -113,6 +113,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     RefreshInstallation,
     Scene,
     SetLightCount,
+    SetLogo,
     SetRegister,
     Snapshot,
     SwapParts,
@@ -214,6 +215,19 @@ def test_h7046_music_companions_and_sensitivity(
     selector = frame(0x33, 0x05, 0x13, data[0], 90)
     assert frames(model, intent) == [*fragment_byte_indexed(0x41, data), selector]
     assert frames(model, MusicIntent(slug, 90, sensitivity_only=True)) == [selector]
+
+
+@pytest.mark.parametrize("protocol", [ProtocolId(1, 1), ProtocolId(2, 1)])
+def test_h6042_music_repeats_style_and_bass_in_the_selector(protocol: ProtocolId) -> None:
+    model = resolve(registry.MODELS["H6042"], "1.00.06", "3.05.01", protocol)
+    options = (("style", "soft"), ("heavy_bass", True))
+    intent = MusicIntent("rhythm", 90, palette=((1, 2, 3),), parameters=options, power_on=False)
+    selector = frame(0x33, 5, 0x13, 90, 75, 1, 1)
+    assert frames(model, intent) == [*fragment_byte_indexed(0x41, bytes.fromhex("4b 01 01 02 03 01 01")), selector]
+    assert frames(model, MusicIntent("rhythm", 90, parameters=options, sensitivity_only=True)) == [selector]
+    reply = status.decode(model, frame(0xAA, 5, 0x13, 90, 75, 1, 1))
+    assert isinstance(reply, status.Reply)
+    assert reply.fields["mode"] == ("music", 75)
 
 
 def test_h7046_music_reports_do_not_interpret_palette_bytes_as_inline_style() -> None:
@@ -1254,6 +1268,8 @@ def _used_command_ops(resolved_all: tuple[Model, ...]) -> set[int]:
             ops.add(frames(m, SetRegister(register, min(m.register_values(register)), track))[0][1])
         if Control.LIGHT_COUNT in m.controls:
             ops.add(frames(m, SetLightCount(1))[0][1])
+        if Control.LOGO in m.controls:
+            ops.add(frames(m, SetLogo())[0][1])
         if m.refresh_installation:
             ops.add(frames(m, RefreshInstallation())[0][1])
         if VideoSetting.WHITE_BALANCE in m.video_settings or VideoSetting.BLANK_SCREEN in m.video_settings:

@@ -27,6 +27,7 @@ seq:
         'command_op::brightness': brightness_cmd
         'command_op::multi': multi_cmd
         'command_op::gradual': flag_cmd
+        'command_op::logo': logo_cmd
         'command_op::curtain_direction': flag_cmd
         'command_op::strip_direction': touch_key_cmd
         'command_op::gradual_early': flag_cmd
@@ -56,6 +57,7 @@ enums:
     0x54: dreamview
     0x60: dreamview_module
     0xa3: gradual
+    0xa6: logo
     0xa9: display_setting  # video_settings bodies; the standard root leaves them raw
     0xae: relative_brightness
     0xba: low_blue_light
@@ -74,6 +76,25 @@ enums:
     0x01: colour
     0x02: brightness
 types:
+  logo_cmd:
+    seq:
+      - id: custom
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: brightness
+        type: u1
+        if: custom == 1
+        valid:
+          min: 1
+          max: 100
+      - id: colour
+        type: shared_values::rgb
+        if: custom == 1
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
   refresh_installation_cmd:
     seq:
       - id: padding

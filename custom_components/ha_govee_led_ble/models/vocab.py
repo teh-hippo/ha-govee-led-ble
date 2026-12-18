@@ -47,6 +47,8 @@ from ..protocol.writers.whole_colour import companion_static_colour as COMPANION
 from ..protocol.writers.whole_music import music_selector as WHOLE_MUSIC  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.whole_music import single_music_selector as SINGLE_WHOLE_MUSIC  # noqa: N812 - model data names the selected callable.
 from .authoring import (
+    BAR_PALETTE,
+    PAIRED_BAR_PALETTE,
     PALETTE_BLINKING,
     PALETTE_CHASE,
     PALETTE_FADE,
@@ -271,6 +273,7 @@ class Control(StrEnum):
     LIGHT_COUNT = "light_count"
     CONFIGURED_STRINGS = "configured_strings"
     LOW_BLUE_LIGHT = "low_blue_light"
+    LOGO = "logo"
     PAIRING_PROMPT = "pairing_prompt"
     QUIET_START = "quiet_start"
     LOCAL_SOUND_ENABLED = "local_sound_enabled"
@@ -410,6 +413,7 @@ CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
         ),
         Control.LIGHT_COUNT: NumberSpec(Read.PHYSICAL_IC_COUNT, enabled_default=False),
         Control.LOW_BLUE_LIGHT: LowBlueLightSpec(),
+        Control.LOGO: SensorSpec(Read.LOGO, ("auto", "custom")),
         Control.CONFIGURED_STRINGS: SelectSpec(
             Register.CONFIGURED_STRINGS, tuple((str(count), count) for count in range(1, 10))
         ),
@@ -1170,6 +1174,7 @@ def resolve_rules(
 
 __all__ = [
     "ACK",
+    "BAR_PALETTE",
     "BIG_ENDIAN_DIRECT_COLOUR",
     "BLUE",
     "BULB_RIBBON",
@@ -1212,6 +1217,7 @@ __all__ = [
     "NATIVE_BODY_SUBTYPE",
     "NO_COLOUR",
     "ORANGE",
+    "PAIRED_BAR_PALETTE",
     "PAIRED_COLOUR",
     "PAIRED_MUSIC",
     "PALETTE_BLINKING",

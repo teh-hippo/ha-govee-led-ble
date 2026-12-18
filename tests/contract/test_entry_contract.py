@@ -233,6 +233,7 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
         "set_dreamview_sound_effects",
         "set_dreamview_switch",
         "set_dreamview_video_settings",
+        "set_logo",
         "set_segment_brightness",
         "set_segment_color",
         "set_segment_color_temp",
@@ -245,6 +246,8 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
         "set_segment_color_temp": {"segments": [4], "color_temp_kelvin": "3000"},
         "set_segment_brightness": {"segments": [5], "brightness": 40},
     }
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "set_logo", {"entity_id": ENTITY}, blocking=True)
     for name, data in calls.items():
         await hass.services.async_call(DOMAIN, name, {"entity_id": ENTITY, **data}, blocking=True)
     state = hass.states.get(ENTITY)
@@ -258,6 +261,10 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
     assert state.attributes["segment_brightness"][3:6] == [100, 40, 100]
 
     for name, data in (
+        ("set_logo", {"brightness": 42}),
+        ("set_logo", {"color": [1, 2, 3]}),
+        ("set_logo", {"color": [1, 2, 3], "brightness": 0}),
+        ("set_logo", {"color": [True, 2, 3], "brightness": 100}),
         ("set_segment_color", {"segments": [1.5], "color": [0, 0, 0]}),
         ("set_segment_color", {"segments": ["first"], "color": [0, 0, 0]}),
         ("set_dreamview_switch", {"enabled": "false"}),

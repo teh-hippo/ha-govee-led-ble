@@ -4,12 +4,14 @@ import pytest
 from homeassistant.components.light import ColorMode
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import State
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Capability, WhiteBalanceScale
 from tests.conftest import call
+from tests.fake_lamp import ADDRESS, frame
 
 
 @pytest.mark.parametrize(("model", "lamp"), [(model, model.sku) for model in MODELS.values()], indirect=["lamp"])
@@ -45,6 +47,35 @@ async def test_every_model_sets_up_controls_and_unloads(hass, setup_entry, model
             assert not state.attributes.get("assumed_state") and state.attributes.get("effect") == "off"
     assert (await call(hass, entity, "turn_off")).state == STATE_OFF
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("lamp", ["H6042"], indirect=True)
+async def test_logo_reads_and_writes_independently(hass, setup_entry, lamp) -> None:
+    lamp.logo = bytes([1, 45, 70, 80, 90])
+    entry = await setup_entry("H6042")
+    entity = "light.govee_h6042"
+    sensor = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{ADDRESS.replace(':', '').lower()}_logo")
+    assert sensor is not None
+    assert frame(0xAA, 0xA6) in lamp.written
+    initial = hass.states.get(sensor)
+    assert initial.state == "custom"
+    assert initial.attributes["brightness_pct"] == 45
+    assert tuple(initial.attributes["rgb_color"]) == (70, 80, 90)
+
+    await call(hass, entity, "set_logo", domain=DOMAIN)
+    assert frame(0x33, 0xA6, 0) in lamp.written
+    assert hass.states.get(sensor).state == "auto"
+    assert "rgb_color" not in hass.states.get(sensor).attributes
+
+    await call(hass, entity, "set_logo", domain=DOMAIN, color=[11, 22, 33], brightness=1)
+    assert frame(0x33, 0xA6, 1, 1, 11, 22, 33) in lamp.written
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    custom = hass.states.get(sensor)
+    assert custom.state == "custom"
+    assert tuple(custom.attributes["rgb_color"]) == (11, 22, 33)
+    assert custom.attributes["brightness_pct"] == 1
+    assert not lamp.power
 
 
 @pytest.mark.parametrize("lamp", ["H6072"], indirect=True)

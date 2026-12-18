@@ -254,6 +254,8 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
             return Reply((domain, 0), {Read.GRADUAL.value: data.value})
         case Read.CURRENT_LIMIT if Read.CURRENT_LIMIT in model.reads:
             return Reply((domain, 0), {domain: int(data.value == 1)})
+        case Read.LOGO if Read.LOGO in model.reads:
+            return Reply((domain, 0), {domain: (_rgb(data.colour), data.brightness) if data.custom else "auto"})
         case Read.LOW_BLUE_LIGHT if Read.LOW_BLUE_LIGHT in model.reads:
             return Reply((domain, 0), {"low_blue_light_enabled": data.enabled == 1, "low_blue_light_level": data.blue})
         case Read.POWER_ON_BEHAVIOUR if Read.POWER_ON_BEHAVIOUR in model.reads:

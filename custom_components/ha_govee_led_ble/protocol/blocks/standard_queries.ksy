@@ -43,6 +43,7 @@ seq:
         'domain::indexed_parts': zero_body
         'domain::source_parts': zero_body
         'domain::gradual': zero_body
+        'domain::logo': zero_body
         'domain::gradual_early': zero_body
         'domain::relative_brightness': video_settings::relative_brightness_query
         'domain::display_setting': video_settings::display_setting_query
@@ -93,6 +94,7 @@ enums:
     0xa2: colour_segments
     0xa3: gradual
     0xa5: segments
+    0xa6: logo
     0xa9: display_setting
     0xae: relative_brightness
     0xef: protocol_id

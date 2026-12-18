@@ -43,8 +43,17 @@ class GoveeDiagnosticSensor(GoveeEntity, SensorEntity):
         return super().available and self._control in self.coordinator.resolved.controls
 
     @property
+    def extra_state_attributes(self) -> dict[str, object] | None:
+        if self._read is Read.LOGO and isinstance(value := self._value(self._read.value), tuple):
+            return {"rgb_color": value[0], "brightness_pct": value[1]}
+        return None
+
+    @property
     def native_value(self) -> str | None:
         """The last reply's status: a poll without one keeps it, as the hardware state has not changed."""
+        if self._read is Read.LOGO:
+            value = self._value(self._read.value)
+            return "custom" if isinstance(value, tuple) else "auto" if value == "auto" else None
         observed = self.coordinator.device.state.field(self._read.value).observed
         if self._read is Read.WHITE_BALANCE_CALIBRATED:
             return ("calibrated" if observed else "not_calibrated") if isinstance(observed, bool) else None

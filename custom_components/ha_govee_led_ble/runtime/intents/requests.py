@@ -303,6 +303,12 @@ class SetLightCount:
 
 
 @dataclass(frozen=True)
+class SetLogo:
+    colour: Rgb | None = None
+    brightness: int | None = None
+
+
+@dataclass(frozen=True)
 class SetLowBlueLight:
     enabled: bool
     level: int | None = None
@@ -421,6 +427,7 @@ type Intent = (
     | WholeRelativeBrightness
     | SetRegister
     | SetLightCount
+    | SetLogo
     | SetLowBlueLight
     | DreamviewIntent
     | Uploaded

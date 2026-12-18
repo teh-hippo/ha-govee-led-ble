@@ -41,6 +41,7 @@ enums:
     0xa2: colour_segments
     0xa3: gradual
     0xa5: segments
+    0xa6: logo
     0xa9: display_setting
     0xae: relative_brightness
     0xba: low_blue_light
@@ -56,6 +57,16 @@ enums:
     0x0f: rhythm_flag_music
     0x13: music
 types:
+  logo_body:
+    seq:
+      - id: custom
+        type: u1
+      - id: brightness
+        type: u1
+      - id: colour
+        type: shared_values::rgb
+      - id: unknown_tail
+        size-eos: true
   parts_body:
     seq:
       - id: mask

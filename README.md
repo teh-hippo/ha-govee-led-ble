@@ -32,6 +32,7 @@ New models start as Experimental.  Share everyday-use confirmations on the linke
 | **H601C** | ✅ Supported |
 | **H6020** | ✅ Supported |
 | **H6022** | ✅ Supported |
+| **H6042** | [🚧 Experimental](https://github.com/teh-hippo/ha-govee-led-ble/issues/866) |
 | **H6046** | ✅ Supported |
 | **H6053** | ✅ Supported |
 | **H6072** | ✅ Supported |
@@ -206,6 +207,11 @@ Available controls depend on the model and firmware.
 
 - `paint_segments` sets several colour groups together.  `set_segment_color_temp` sets kelvin and `set_segment_brightness` sets a percentage.
 - `swap_light_bars` exchanges the two bars on supported pairs.  Running it twice reverses the swap.
+- H6042 has five colour sections.  Use **Gradual** to blend neighbouring sections.
+  In Studio, choose a music mode to edit its palette and heavy bass.  Rhythm also offers dynamic and soft styles.
+- On H6042, target the main light with `ha_govee_led_ble.set_logo` to change the logo effect independently.
+  Supply both `color: [255, 80, 0]` and `brightness: 40` (1–100%) for a custom logo, or omit both for automatic mode.
+  Automatic mode follows the bar's lighting effect.  The **Logo** sensor shows `auto` or `custom`, with `rgb_color` and `brightness_pct` attributes in custom mode.
 - `apply_custom_effect` recalls a saved effect by `effect` or `effect_id`.  For a numbered slot, supply `diy_destination`
   and `overwrite_confirmed: true` only if you intend to replace the existing contents.
 - For an existing DreamView group, `set_dreamview_switch`, `set_dreamview_saturation`, `set_dreamview_video_settings`

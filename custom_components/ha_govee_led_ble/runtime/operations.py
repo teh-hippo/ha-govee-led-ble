@@ -76,6 +76,8 @@ def requested_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
             return {register.value: value}
         case intents.SetLightCount(count):
             return {Read.PHYSICAL_IC_COUNT.value: count}
+        case intents.SetLogo(colour, brightness):
+            return {Read.LOGO.value: (colour, brightness) if colour is not None else "auto"}
         case intents.SetLowBlueLight(enabled, level):
             result: dict[FieldKey, object] = {"low_blue_light_enabled": enabled}
             if level is not None:

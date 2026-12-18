@@ -91,6 +91,16 @@ def configured_strings(count: int) -> bytes:
     return serialize_frame(root)
 
 
+def logo(colour: Rgb | None, brightness: int | None) -> bytes:
+    root, body = _frame(Cmd.CommandOp.logo, Cmd.LogoCmd)
+    body.custom = int(colour is not None)
+    if colour is not None:
+        body.brightness = brightness
+        body.colour = rgb_node(body, colour)
+    body.zeros = [0] * (12 if body.custom else 16)
+    return serialize_frame(root)
+
+
 def set_low_blue_light(enabled: bool, level: int) -> bytes:
     root = Cmd()
     root.opcode = Cmd.CommandOp.low_blue_light

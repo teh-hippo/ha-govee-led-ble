@@ -104,6 +104,16 @@ def music_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | s
     return fragment_byte_indexed(Subtype.music_body, serialize(root, size))
 
 
+def bar_selector(code: int, sensitivity: int, settings: Mapping[str, int | str | Rgb]) -> bytes:
+    root = CountedPaletteMusicSelector.Bar()
+    body = root.body = child(CountedPaletteMusicSelector.BarBody, root)
+    body.sensitivity = sensitivity
+    body.mode_id = code
+    body.style = CountedPaletteMusic.MusicStyle(settings.get("style", CountedPaletteMusic.MusicStyle.dynamic))
+    body.heavy_bass = settings["heavy_bass"]
+    return serialize_frame(root)
+
+
 def selector(code: int, sensitivity: int) -> bytes:
     """Write a counted-palette music selector with raw mode and sensitivity bytes."""
     root = CountedPaletteMusicSelector()
