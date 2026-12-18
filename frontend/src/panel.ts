@@ -70,9 +70,6 @@ import {
   scrollSelectedIntoView,
   showHomeAssistantHeader,
 } from "./ui-utils";
-const FEEDBACK_SESSION_STORAGE_KEY = "ha_govee_led_ble/effect_studio/hidden_feedback";
-const MAX_EDITOR_DEVICES = 100;
-const MAX_IDENTIFIER_LENGTH = 255;
 const PAINTED_EFFECT_KIND = "painted";
 const isPaintedEffectContent = (content: unknown): content is PaintedContent =>
   typeof content === "object" && content !== null && "kind" in content && content.kind === "painted";
@@ -178,7 +175,6 @@ export class GoveeLedEffectStudio extends LitElement {
 
   public override connectedCallback(): void {
     super.connectedCallback();
-    this.restoreFeedbackVisibility();
     this.addEventListener("keydown", this.keyDown);
     window.addEventListener("click", this.navigationClick, true);
     this.syncUnloadProtection();
@@ -291,27 +287,6 @@ export class GoveeLedEffectStudio extends LitElement {
         ${this.model.compatibilityNotice
           ? html`<p role="status">${this.model.compatibilityNotice}</p>`
           : nothing}
-        ${this.model.showFeedbackNotice
-          ? html`
-              <p class="support-notice" role="note">
-                <span title="Experimental support"><strong>Experimental</strong></span>
-                ${this.model.selectedDevice?.confirmation_issue
-                  ? html`<button
-                      class="secondary"
-                      type="button"
-                      @click=${(event: Event) => this.modal.requestFeedback(event.currentTarget as HTMLElement)}
-                    >Feedback</button>`
-                  : nothing}
-                <button
-                  class="secondary"
-                  type="button"
-                  aria-label="Hide feedback for this session"
-                  title="Hide until this tab or app view closes"
-                  @click=${() => this.hideFeedbackNotice()}
-                >Hide</button>
-              </p>
-            `
-          : nothing}
 
         ${this.model.selectedDevice
           ? this.model.selectedDevice.effect_categories.length
@@ -332,9 +307,6 @@ export class GoveeLedEffectStudio extends LitElement {
         : nothing}
       ${this.model.modalState?.kind === "error"
         ? this.renderErrorDialog()
-        : nothing}
-      ${this.model.modalState?.kind === "feedback"
-        ? this.renderFeedbackDialog()
         : nothing}
     `;
   }
@@ -1533,97 +1505,6 @@ export class GoveeLedEffectStudio extends LitElement {
         </section>
       </div>
     `;
-  }
-
-  private renderFeedbackDialog() {
-    const dialog = this.model.modalState;
-    if (dialog?.kind !== "feedback") return nothing;
-    const device = dialog.device;
-    return html`
-      <div class="dialog-backdrop" @click=${() => this.modal.closeFeedback()}>
-        <section
-          class="dialog-card feedback-dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="feedback-title"
-          aria-describedby="feedback-description"
-          tabindex="-1"
-          @click=${(event: Event) => event.stopPropagation()}
-          @keydown=${(event: KeyboardEvent) => this.modal.dialogKeyDown(event, () => this.modal.closeFeedback())}
-        >
-          <h2 id="feedback-title">Device feedback</h2>
-          <p id="feedback-description">
-            Support for this model has not yet been confirmed on actual hardware.
-            If you can, share what works and what doesn't to help other owners.
-          </p>
-          <label class="field">
-            Details
-            <textarea readonly rows="8" spellcheck="false" .value=${dialog.report}></textarea>
-          </label>
-          <button class="secondary feedback-copy" type="button" @click=${() => void this.copyFeedbackReport()}>Copy details</button>
-          ${dialog.copyMessage ? html`<p role="status">${dialog.copyMessage}</p>` : nothing}
-          <p>Copy these details and paste them into the model issue on GitHub.</p>
-          <div class="dialog-actions">
-            <button
-              class="secondary"
-              type="button"
-              @click=${() => window.open(
-                `https://github.com/teh-hippo/ha-govee-led-ble/issues/${device.confirmation_issue}`,
-                "_blank",
-                "noopener,noreferrer",
-              )}
-              aria-label="Open GitHub (new tab)"
-            >Open GitHub</button>
-            <button class="secondary" type="button" @click=${() => this.modal.closeFeedback()}>Close</button>
-          </div>
-        </section>
-      </div>
-    `;
-  }
-
-  private async copyFeedbackReport(): Promise<void> {
-    const dialog = this.model.modalState;
-    if (dialog?.kind !== "feedback") return;
-    let copyMessage = "Copied.";
-    if (!navigator.clipboard?.writeText) {
-      copyMessage = "Copying is unavailable.  Select and copy the details manually.";
-    } else {
-      try {
-        await navigator.clipboard.writeText(dialog.report);
-      } catch {
-        copyMessage = "Copying failed.  Select and copy the details manually.";
-      }
-    }
-    if (this.model.modalState === dialog) {
-      this.model.patch({ modalState: { ...dialog, copyMessage } });
-    }
-  }
-
-  private restoreFeedbackVisibility(): void {
-    try {
-      const stored = sessionStorage.getItem(FEEDBACK_SESSION_STORAGE_KEY);
-      if (stored === null) return;
-      const value: unknown = JSON.parse(stored);
-      if (!Array.isArray(value) || value.length > MAX_EDITOR_DEVICES ||
-          !value.every(id => typeof id === "string" && id.length > 0 && id.length <= MAX_IDENTIFIER_LENGTH)) {
-        throw new Error("Invalid feedback session preference");
-      }
-      this.model.patch({ sessionHiddenFeedback: new Set<string>(value) });
-    } catch (error) {
-      console.warn("Could not restore the feedback session preference.", error);
-    }
-  }
-
-  private hideFeedbackNotice(): void {
-    const device = this.model.selectedDevice;
-    if (!device) return;
-    const hidden = new Set(this.model.sessionHiddenFeedback).add(device.config_entry_id);
-    this.model.patch({ sessionHiddenFeedback: hidden });
-    try {
-      sessionStorage.setItem(FEEDBACK_SESSION_STORAGE_KEY, JSON.stringify([...hidden]));
-    } catch (error) {
-      console.warn("Could not remember hidden feedback for this session.", error);
-    }
   }
 
   private renderAdvancedEditor() {

@@ -943,8 +943,6 @@ class Model:
     # Effect families (scenes, music, video) an entry lists when its options name none; None: every supported one.
     default_effect_families: frozenset[str] | None = None
     pacing: Pacing = Pacing()
-    experimental: bool = False
-    confirmation_issue: int | None = None  # the model's support request, linked from setup and Studio
 
     @property
     def newest_protocol_id(self) -> ProtocolId:
@@ -1121,7 +1119,7 @@ def resolve(
 ) -> Model:
     """The model with each rule's outcome for this identity, and the segments its installed lights give.
 
-    An unlisted protocol ID is our miss: the lamp is treated like the model's newest listed one and marked experimental.
+    An unlisted protocol ID is our miss: the lamp uses the newest listed rules, without projector split or laser.
     """
     resolved = resolve_rules(
         model,
@@ -1167,9 +1165,7 @@ def resolve_rules(
     seen = Seen(parse(firmware), parse(hardware), protocol, advertised, parse(wifi_firmware), parse(wifi_hardware))
     resolved = _given(model, [rule.outcome(seen) for rule in model.rules])
     if unlisted:
-        return replace(
-            resolved, experimental=True, projector_split=None, controls=resolved.controls - {Control.DREAMVIEW_LASER}
-        )
+        return replace(resolved, projector_split=None, controls=resolved.controls - {Control.DREAMVIEW_LASER})
     return resolved
 
 

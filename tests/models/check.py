@@ -93,10 +93,6 @@ def check(model: Model) -> list[str]:
 
     if not model.protocol_ids:
         errors.append("no supported protocol IDs")
-    if model.experimental and model.confirmation_issue is None:
-        errors.append("an experimental model needs a confirmation issue")
-    if not model.experimental and model.confirmation_issue is not None:
-        errors.append("only an experimental model carries a confirmation issue")
     try:
         resolved_outcomes = _validated_outcomes(model)
     except ValueError as error:

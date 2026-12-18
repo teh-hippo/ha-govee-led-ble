@@ -1,7 +1,7 @@
 # Upgrade compatibility
 
 Use the last published release to establish user expectations, not device behaviour.  Compare the target branch
-separately.  Apply [support policy](../CONTRIBUTING.md#support-status) and verify [device evidence](evidence.md)
+separately.  Apply [model policy](../CONTRIBUTING.md#adding-a-model) and verify [device evidence](evidence.md)
 before explaining any historical difference.  Keep compatibility handling out of model declarations.
 Preserve what users can do, not every historical spelling.  When correcting a name, document the replacement
 and any required automation change.  Prefer a general, unambiguous matching rule over per-model aliases.
@@ -62,7 +62,6 @@ This also applies to H70C2 Paint and H7025 bulb effects.  The bulb upload does n
 activation after a successful upload does.
 Star Flash requires a saved secondary colour.  If an older document omitted it, recreate the effect and choose
 the background colour explicitly.
-The [owner confirmation](https://github.com/teh-hippo/ha-govee-led-ble/issues/451) on `master` supersedes the release's Experimental label.
 
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 H6181 and H6182 use A1 for original controllers and A3 for remapped controllers.
@@ -71,7 +70,7 @@ Choose a destination from 1 to 240 for saved palettes, including H6046, H6072 an
 H6072 and H6076 Paint also require a destination where supported.  H607C instead has a separate sketch
 control that always activates 800.  Remove any explicit palette slot from H607C Paint automations.
 
-H1771 retains [owner-confirmed support](https://github.com/teh-hippo/ha-govee-led-ble/issues/558) from `1f8be35b`.
+H1771 retains the [owner-reported](https://github.com/teh-hippo/ha-govee-led-ble/issues/558) behaviour from `1f8be35b`.
 It keeps the numbered switch IDs and labels them Main and Back.  The reference header sends `33 36 00 <0|1>`
 for main and `33 36 01 <0|1>` for back.  In the combined `36` record, bits 0, 1 and 2 are master, source 0
 and source 1 respectively.  Standalone `AA 36` instead reports two separate source bytes.
@@ -98,7 +97,6 @@ are available.  Paired music allows independent pole and base colours.  Existing
 parts unless overridden, and each selected mode determines its own colour limits.  Music DreamView groups use
 switch and brightness settings without a video group identifier.  Single and paired palette effects and Paint
 use saved destinations 1 through 240.  Existing native documents still need upgrade verification.
-H619A was subsequently promoted to Supported on `master` (`8268da6d`).
 
 All 48 models in the master device table at `a00d1864` are registered.
 
@@ -117,7 +115,7 @@ The six historical Wi-Fi identities reverse firmware and hardware in the saturat
 None exercises the positive case of firmware 2.02.11 or later with hardware 2.01.11.
 Separate admission and readback cases exercise the corrected gate, not the historical transposition.
 
-H705A (#596) is Experimental.  Replay the installation probes against resolved identities,
+For H705A (#596), replay the installation probes against resolved identities,
 not the union of commands in the historical declaration.  Protocol 1/1 offers refresh (`33 42`),
 while 1/2 sets one to nine strings (`33 0F <count>`).  The historical unidentified profile permits
 neither.  The reference settings screen checks for 1/1 and otherwise offers the count selector;
@@ -135,14 +133,14 @@ On H6125, protocol 10/3 uses 2000–9000 K even on [unconfirmed early firmware](
 Other registered protocols change from 2700–6500 K to 2000–9000 K at firmware 1.03.01.
 On protocol 1/1 the local scene list then includes Sunrise and Sunset, but not Halloween or Work [Legacy].
 Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
-Choose a destination from 1 to 240 for Paint and saved palettes.  Unlisted 10/4 uses the experimental 10/3 fallback.
+Choose a destination from 1 to 240 for Paint and saved palettes.  Unlisted 10/4 uses the unlisted-ID 10/3 fallback.
 
 The original H6127 controller uses 2700–6500 K.  Firmware 1.03.01 switches to fifteen sections and 2000–9000 K.
 Before firmware 1.01.20, the editor accepts up to four colours per palette rather than eight.
 Music palettes offer Spectrum and Rolling, with Rhythm added at 1.01.20.
 The original editor uses multipart palette transfers, even on firmware
 1.01.16 through 1.01.19 where historical playback used an inline four-colour command.  Mixed palettes
-require 1.01.20.  Protocol 10/3 supports blending.  Unregistered 10/4 uses the experimental 10/3 fallback,
+require 1.01.20.  Protocol 10/3 supports blending.  Unregistered 10/4 uses the unlisted-ID 10/3 fallback,
 not a verified 10/4 command set.
 
 H6117, H6127 and H60A1 activate saved Basic and Mixed palettes at the chosen destination (1–240).

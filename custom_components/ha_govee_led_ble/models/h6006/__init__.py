@@ -49,6 +49,4 @@ MODEL = Model(
     palette=WHOLE_LIGHT_PALETTE,
     confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},
     pacing=Pacing(byte_index_upload_interval=0.13),
-    experimental=True,
-    confirmation_issue=869,
 )

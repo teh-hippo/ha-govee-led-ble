@@ -257,15 +257,15 @@ async def test_two_protocol_ids_at_once_keep_setup_waiting(hass, setup_entry, la
     assert "10/1 and 11/1 at once" in str(entry.reason)
 
 
-async def test_an_unlisted_protocol_id_works_and_is_labelled_experimental(hass, hass_client, setup_entry, lamp) -> None:
+async def test_an_unlisted_protocol_id_works_and_is_reported(hass, hass_client, setup_entry, lamp) -> None:
     await _advertise(hass, {0x8803: bytes.fromhex("ec000b01")})
     entry = await setup_entry(MODEL.sku)
 
     assert entry.state is ConfigEntryState.LOADED
     device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
-    assert device is not None and device.model == f"{MODEL.sku} (Experimental)"
+    assert device is not None and device.model == MODEL.sku
     coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
-    assert (coordinator["experimental"], coordinator["missing"]) == (True, [])
+    assert (coordinator["unlisted_protocol_id"], coordinator["missing"]) == (True, [])
     assert coordinator["protocol_ids"] == [[11, 1]]
     assert coordinator["rule_outcomes"].keys() == {"scenes.scene_formats"}
     issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
@@ -286,7 +286,7 @@ async def test_an_unlisted_protocol_id_works_and_is_labelled_experimental(hass, 
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
-    assert not entry.runtime_data.experimental
+    assert not entry.runtime_data.unlisted_protocol_id
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
 
     await _advertise(hass, {0x8803: bytes.fromhex("ec000b01")})

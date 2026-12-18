@@ -84,13 +84,6 @@ export interface OverwriteDialog {
   resume?: SaveNameDialog | PendingTransitionModal;
 }
 
-export interface FeedbackDialog {
-  kind: "feedback";
-  device: DeviceCapabilities;
-  report: string;
-  copyMessage?: string;
-}
-
 export interface PowerOnDialog {
   kind: "power-on";
   deviceName: string;
@@ -103,7 +96,6 @@ export type PanelModalState =
   | PendingTransitionModal
   | ErrorDialog
   | OverwriteDialog
-  | FeedbackDialog
   | PowerOnDialog;
 
 export class PanelModel {
@@ -112,8 +104,6 @@ export class PanelModel {
   public notice?: string;
   public devices: DeviceCapabilities[] = [];
   public selectedDeviceId?: string;
-  public integrationVersion?: string;
-  public sessionHiddenFeedback = new Set<string>();
   public userState?: EffectUserState;
   public sceneInitialSelection?: SceneInitialSelection;
   public section: StudioSection = "custom";
@@ -275,41 +265,6 @@ export class PanelModel {
 
   public get selectedModel(): ModelSku | undefined {
     return this.selectedDevice?.model;
-  }
-
-  public get experimentalSupport(): boolean {
-    return this.selectedDevice?.support_quality === "experimental";
-  }
-
-  public get showFeedbackNotice(): boolean {
-    const device = this.selectedDevice;
-    return this.experimentalSupport && device !== undefined &&
-      device.show_experimental_feedback !== false && !this.sessionHiddenFeedback.has(device.config_entry_id);
-  }
-
-  public deviceFeedbackReport(device: DeviceCapabilities): string {
-    const unknown = "not yet observed";
-    return [
-      "### Device details",
-      `- Model: ${device.model}`,
-      `- Hardware version: ${device.hw_version ?? unknown}`,
-      `- Firmware version: ${device.fw_version ?? unknown}`,
-      ...(device.wifi_fw_version !== null ? [`- Wi-Fi firmware version: ${device.wifi_fw_version}`] : []),
-      ...(device.wifi_hw_version !== null ? [`- Wi-Fi hardware version: ${device.wifi_hw_version}`] : []),
-      `- Integration version: ${this.integrationVersion ?? "not available (fill from Home Assistant)"}`,
-      "- Version source: integration observations; fill missing versions from the vendor app and identify any changes.",
-      "",
-      "### Observations",
-      "- What I tried:",
-      "- What visibly worked:",
-      "- What failed or behaved unexpectedly:",
-      "- Anything unexpected in Home Assistant state, Live changes or effect off:",
-      "- What I did not test:",
-      "",
-      "### Follow-up",
-      "- Available to test a follow-up fix: yes / no",
-      "- Diagnostics attached: yes / no",
-    ].join("\n");
   }
 
   public destinationRangeFor(content: EffectContent): DiyDestination | undefined {

@@ -92,19 +92,19 @@ def test_pairless_named_record_only_delays_opted_in_models(require_pair: bool) -
 
 
 @pytest.mark.parametrize(
-    ("advertised", "scenes", "experimental"),
+    ("advertised", "scenes"),
     [
-        pytest.param((), OTHERWISE, False, id="older-lamp-advertises-none"),
-        pytest.param((LISTED,), ON_LISTED, False, id="listed"),
-        pytest.param((UNLISTED,), ON_LISTED, True, id="unlisted-works-as-newest-listed"),
+        pytest.param((), OTHERWISE, id="older-lamp-advertises-none"),
+        pytest.param((LISTED,), ON_LISTED, id="listed"),
+        pytest.param((UNLISTED,), ON_LISTED, id="unlisted-works-as-newest-listed"),
     ],
 )
-def test_rules_follow_the_advertised_protocol_id(advertised, scenes, experimental) -> None:
+def test_rules_follow_the_advertised_protocol_id(advertised, scenes) -> None:
     identity = _identified()
     identity.advertisement(_advertising(*advertised))
 
     assert identity.missing == []
-    assert (identity.current.scenes, identity.current.experimental) == (scenes, experimental)
+    assert identity.current.scenes == scenes
 
 
 def test_two_protocol_ids_at_once_refuse() -> None:

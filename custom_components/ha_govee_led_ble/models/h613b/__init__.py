@@ -27,8 +27,6 @@ _PROTOCOL_IDS = frozenset({ProtocolId(10, 1), ProtocolId(10, 2)})
 
 MODEL = Model(
     sku="H613B",
-    experimental=True,
-    confirmation_issue=858,
     protocol_ids=_PROTOCOL_IDS,
     capabilities=frozenset(
         {

@@ -1,4 +1,4 @@
-"""H6117 Experimental strip."""
+"""H6117 strip."""
 
 from .. import status
 from ..vocab import (

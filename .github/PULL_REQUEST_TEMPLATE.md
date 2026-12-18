@@ -1,5 +1,5 @@
 Identify affected models in the description for model-specific changes.  Keep the plan here, not in `docs/`.
-For initial Experimental model support, follow [Support status](https://github.com/teh-hippo/ha-govee-led-ble/blob/master/CONTRIBUTING.md#support-status).
+For a new model, follow [Adding a model](https://github.com/teh-hippo/ha-govee-led-ble/blob/master/CONTRIBUTING.md#adding-a-model).
 
 ## Request and known context
 

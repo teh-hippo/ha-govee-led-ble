@@ -85,8 +85,6 @@ _EXTENDED_MUSIC = (
 
 MODEL = Model(
     sku="H70B1",
-    experimental=True,
-    confirmation_issue=846,
     protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
     capabilities=frozenset(
         {

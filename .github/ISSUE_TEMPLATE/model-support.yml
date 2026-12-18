@@ -5,7 +5,7 @@ body:
     attributes:
       value: |
         Check [device support](https://github.com/teh-hippo/ha-govee-led-ble#device-support) and search existing requests first.
-        For listed models, use **Bug report** or share a confirmation on the linked Experimental request.
+        For listed models, use **Bug report**.
         Include the exact model in the title.  No pairing or testing is required.
   - type: input
     id: model

@@ -124,7 +124,7 @@ def _flag_unlisted_protocol_id(hass: HomeAssistant, entry: ConfigEntry, coordina
     """A protocol ID the model does not list is our miss: ask for a report, pre-filled with what identifies the lamp."""
     issue_id = f"unlisted_protocol_id_{entry.entry_id}"
     identity, model = coordinator.device.identity, coordinator.model
-    if identity.protocol_id is None or identity.protocol_id in model.protocol_ids:
+    if not coordinator.unlisted_protocol_id:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
         return
     facts = {

@@ -177,7 +177,6 @@ export class PanelController {
       }
       this.model.patch({
         devices: deviceResponse.devices,
-        integrationVersion: deviceResponse.integration_version ?? undefined,
         library,
         userState,
       });

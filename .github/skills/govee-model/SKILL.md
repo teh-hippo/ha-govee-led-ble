@@ -17,7 +17,7 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
 - `add <SKU>`: implement the [whole in-scope model](../../../docs/models.md#approval-boundaries) from
   [reference evidence](../../../docs/evidence.md#reference-code-that-counts) without waiting for owner testing.  Check the
   [byte baseline](../../../docs/compatibility.md#the-byte-baseline) before editing and follow
-  [support policy](../../../CONTRIBUTING.md#support-status).
+  [model policy](../../../CONTRIBUTING.md#adding-a-model).
 - `repair <SKU>`: trace the reported operation, prerequisites and affected callers to the first discrepancy.
 - `affirm <SKU>`: assess the whole model read-only, including review.  Report rather than fix.
 - `assess <scope>`: compare existing models by distinct behaviour across the requested identities.

@@ -5,7 +5,6 @@ export type RGB = [number, number, number];
 export type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
 export interface JsonObject { [key: string]: JsonValue }
 
-export type SupportQuality = "experimental" | "supported";
 export type ModelSku = string;
 export type ObservationConfidence =
   | "exact_session"
@@ -22,10 +21,7 @@ export interface DeviceCapabilities {
   segment_count: number;
   light_count?: number | null;
   light_entity_id: string | null;
-  confirmation_issue: number | null;
-  support_quality: SupportQuality;
   effect_categories: string[];
-  show_experimental_feedback: boolean;
   hw_version: string | null;
   fw_version: string | null;
   wifi_fw_version: string | null;

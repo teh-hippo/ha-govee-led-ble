@@ -49,12 +49,10 @@ function decodeDevice(value: unknown, name = "device"): DeviceCapabilities {
   const device = record(value, name);
   for (const key of ["config_entry_id", "display_name", "model"]) string(device[key], `${name}.${key}`);
   number(device.segment_count, `${name}.segment_count`);
-  nullableNumber(device.confirmation_issue, `${name}.confirmation_issue`);
-  for (const key of ["can_control", "live_restore", "show_experimental_feedback"]) {
+  for (const key of ["can_control", "live_restore"]) {
     boolean(device[key], `${name}.${key}`);
   }
   nullableString(device.light_entity_id, `${name}.light_entity_id`);
-  choice(device.support_quality, ["experimental", "supported"], `${name}.support_quality`);
   strings(device.effect_categories, `${name}.effect_categories`);
   nullableString(device.hw_version, `${name}.hw_version`);
   nullableString(device.fw_version, `${name}.fw_version`);

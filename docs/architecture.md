@@ -73,8 +73,6 @@ models/
     …                          # the files a model has, and the evidence each needs: docs/models.md
 ```
 
-Evidence lives on the model (`experimental`, `confirmation_issue`), not in a folder name.
-
 - **How a lamp is identified and what it may do** is §3.1.
 - **Model files are typed Python data** (smaller than YAML, fails at import with file and line, and needs no
   loader). Select sets and routes by domain: `capabilities.segmented_rgbic`, `effects.editor_routes`,
@@ -133,10 +131,11 @@ pair before rule resolution. If they get it from an advertisement, they check it
 Missing and unlisted IDs are refused.
 
 **Unlisted protocol IDs.** For other models, when a lamp explicitly reports one unlisted ID, apply the rules
-for the highest listed type, then highest code, and mark the device experimental.  This deliberately favours
+for the highest listed type, then highest code, and report the unlisted ID.  This deliberately favours
 continuity where the reference would ask the user to update.  It does not establish compatibility.
-Keep the reported ID in diagnostics.  After setup, a persistent HA repair names both IDs and links to a report
-with the model, both IDs, firmware and hardware.  Clear it when setup recognises the ID or the entry is removed.
+Keep the reported ID and an `unlisted_protocol_id` flag in diagnostics.  After setup, a persistent HA repair
+names both IDs and links to a report with the model, both IDs, firmware and hardware.  Clear it when setup
+recognises the ID or the entry is removed.
 Never list an ID solely because this policy allowed a command.
 
 **One path for every model:**

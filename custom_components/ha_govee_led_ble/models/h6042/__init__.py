@@ -65,6 +65,4 @@ MODEL = Model(
     ),
     effects={EffectKind.PALETTE: EDITOR_ROUTE, EffectKind.PALETTE_COMBINED: EDITOR_ROUTE},
     palette=BAR_PALETTE,
-    experimental=True,
-    confirmation_issue=866,
 )

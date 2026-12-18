@@ -11,10 +11,6 @@
           "register_effect_studio": "Registers one shared panel for all users while any enabled light has this option checked.  To hide it only for yourself, use your Home Assistant profile's sidebar settings.  Light controls and effects are unchanged."
         }
       },
-      "experimental": {
-        "title": "Experimental support",
-        "description": "Support for this model has not yet been confirmed on actual hardware.  After trying the device, please share what works and what doesn't.  This will help other owners.\n\n[Feedback on GitHub]({feedback_url})"
-      },
       "bluetooth_confirm": {
         "title": "Govee {model}",
         "description": "Do you want to set up the Govee {model} found via Bluetooth?"
@@ -128,7 +124,7 @@
     },
     "unlisted_protocol_id": {
       "title": "Unlisted protocol ID on {model}",
-      "description": "This {model} reports protocol {protocol_id} (firmware {firmware}, hardware {hardware}). The integration is using protocol {using_protocol_id} for this device experimentally. Some controls may not work as expected. Please use the link below to report the device and describe what works and what doesn't."
+      "description": "This {model} reports protocol {protocol_id} (firmware {firmware}, hardware {hardware}). The integration is using protocol {using_protocol_id} because this protocol ID is not listed for the model. Some controls may not work as expected. Please use the link below to report the device and describe what works and what doesn't."
     },
     "unsupported_model": {
       "title": "Unsupported Govee model",
@@ -332,13 +328,11 @@
           "reactive": "Reactive",
           "advanced": "Advanced",
           "prefix_effect_names": "Prefix effects with their category (e.g., \"Scene: Aurora\")",
-          "always_include_custom_effects": "Always include my custom effects",
-          "show_experimental_feedback": "Show experimental feedback notice"
+          "always_include_custom_effects": "Always include my custom effects"
         },
         "data_description": {
           "connection_mode": "Release disconnects after use so the vendor app can connect. Hold keeps the BLE connection open and may prevent the app from connecting.",
-          "register_effect_studio": "Registers one shared panel for all users while any enabled light has this option checked.  To hide it only for yourself, use your Home Assistant profile's sidebar settings.  Light controls and effects are unchanged.",
-          "show_experimental_feedback": "Show the feedback notice in Effect Studio for this light.  Turning this off hides it for all users.  Hide in Studio dismisses it only for the current tab session."
+          "register_effect_studio": "Registers one shared panel for all users while any enabled light has this option checked.  To hide it only for yourself, use your Home Assistant profile's sidebar settings.  Light controls and effects are unchanged."
         }
       }
     },
