@@ -372,7 +372,7 @@ export class PanelEditorController {
     if (!family || this.model.content.kind === "palette_combined" || this.model.content.kind === "layered") return;
     const next = this.model.content.kind === "painted" ? this.switchedCustomMode("palette") : this.model.content;
     if (next?.kind === "palette") {
-      const { secondary, ...current } = next;
+      const { secondary, line_width, ...current } = next;
       const pair = { family: family.family, variant: family.variations[0].variant };
       const palette = fitPalette(current.palette, paletteBounds(catalogue.palette!, [pair]), catalogue.palette!.default_palette);
       this.installEditedContent({

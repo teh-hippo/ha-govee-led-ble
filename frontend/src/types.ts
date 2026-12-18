@@ -157,6 +157,7 @@ export interface PaintedContent {
   addressing?: "segments" | "lights";
 }
 export interface PaletteContent {
+  line_width?: number;
   kind: "palette";
   family: number;
   variant: number;
@@ -568,6 +569,7 @@ export interface SceneDetail {
 export interface PaintedEffectTemplate { id: string; label: string }
 export interface DiyEffectFamily {
   secondary?: [number, number];
+  line_width?: boolean;
   secondary_default?: RGB;
   id: string;
   label: string;

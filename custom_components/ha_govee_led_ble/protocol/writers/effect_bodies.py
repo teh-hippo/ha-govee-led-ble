@@ -295,6 +295,7 @@ def paint_diy(
 
 @dataclass(frozen=True)
 class BulbSettings:
+    line_width: int = 2
     direction: int = 1
     quantity: int = 5
     spray_width: int = 3
@@ -311,7 +312,10 @@ def bulb_palette(family: int, variant: int, speed: int, palette: Sequence[Rgb], 
     root.num_colours = len(palette)
     root.colours = [rgb_node(root, colour) for colour in palette]
     size = 4 + _RGB * len(palette)
-    if root.family == BulbPalette.Effect.retrace:
+    if root.family == BulbPalette.Effect.dyeing:
+        root.line_width = settings.line_width
+        size += 1
+    elif root.family == BulbPalette.Effect.retrace:
         root.variant = settings.quantity
     elif root.family == BulbPalette.Effect.glimmer:
         root.variant = settings.density

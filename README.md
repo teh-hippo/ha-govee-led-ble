@@ -82,6 +82,7 @@ Effect Studio is a Home Assistant sidebar panel showing your device's available 
 On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block or Fade.
 Choose **Paint** instead to colour individual positions.  H60B0 offers fades for the whole light or top and the side, depending on its controller.
 Explore built-in scenes, create effects with colours and layers, tune music and camera/video settings, and preview changes live before saving.
+Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
 Studio follows Home Assistant permissions for each light.
 Read permission allows viewing; control permission also allows Apply and Live preview.
 Shared library and default changes remain administrator-only.

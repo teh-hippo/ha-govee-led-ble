@@ -5,6 +5,7 @@ meta:
     - shared_values
 enums:
   effect:
+    10: dyeing
     12: retrace
     13: spray
     14: streamer
@@ -26,6 +27,12 @@ seq:
     if: family == effect::streamer or family == effect::pile_up
   - id: variant
     type: u1
+  - id: line_width
+    type: u1
+    if: family == effect::dyeing
+    valid:
+      min: 1
+      max: 3
   - id: spray_width
     type: u1
     if: family == effect::spray
