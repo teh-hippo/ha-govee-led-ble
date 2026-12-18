@@ -36,6 +36,7 @@ from ..protocol.writers.compact_music import CompactMusic
 from ..protocol.writers.counted_palette_music import BulbMusic, CountedPaletteMusic
 from ..protocol.writers.early_whole_colour import static_colour as FLAGGED_WHOLE_COLOUR  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.effect_bodies import FIXED_DIY_DESTINATION, QuantitySelection, RandomSelection
+from ..protocol.writers.effect_bodies import curtain_scene as CURTAIN_SCENE  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.effect_bodies import matrix_scene as MATRIX_SCENE  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.masked_colour import static_colour as MASKED_COLOUR  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.masked_music import music_selector as MASKED_MUSIC  # noqa: N812 - model data names the selected callable.
@@ -221,6 +222,7 @@ class Register(StrEnum):
     TOUCH_KEY = "touch_key"
     CURRENT_LIMIT = "current_limit"
     STRIP_DIRECTION = "strip_direction"
+    CURTAIN_DIRECTION = "curtain_direction"
     CAMERA_POSITION = "camera_position"
     CONFIGURED_STRINGS = "configured_strings"
     PAIRING_PROMPT = "pairing_prompt"
@@ -259,6 +261,7 @@ class Control(StrEnum):
     TOUCH_KEY = "touch_key"
     CURRENT_LIMIT = "current_limit"
     STRIP_DIRECTION = "strip_direction"
+    CURTAIN_DIRECTION = "curtain_direction"
     CAMERA_POSITION = "camera_position"
     WHITE_BALANCE_CALIBRATED = "white_balance_calibrated"
     GRADIENT = "gradient"
@@ -378,6 +381,11 @@ CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
         Control.GRADUAL: SwitchSpec(Register.GRADUAL),
         Control.TOUCH_KEY: SwitchSpec(Register.TOUCH_KEY),
         Control.CURRENT_LIMIT: SwitchSpec(Register.CURRENT_LIMIT),
+        Control.CURTAIN_DIRECTION: SelectSpec(
+            Register.CURTAIN_DIRECTION,
+            (("right", 0), ("left", 1)),
+            enabled_default=False,
+        ),
         Control.STRIP_DIRECTION: SelectSpec(
             Register.STRIP_DIRECTION,
             (("clockwise", 0), ("anticlockwise", 1)),
@@ -1163,6 +1171,7 @@ __all__ = [
     "COMPANION_WHOLE_COLOUR",
     "CONTROL_SPECS",
     "COUNT_READS",
+    "CURTAIN_SCENE",
     "CYAN",
     "DEFAULT_BLANK_LAYER",
     "DISPLAY_SETTING_READS",

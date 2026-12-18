@@ -7,19 +7,21 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.effects.drawing import defaults, encode
+from custom_components.ha_govee_led_ble.models.h70b1 import MODEL as CURTAIN
 from custom_components.ha_govee_led_ble.models.h6020 import MODEL as RASTER
 from custom_components.ha_govee_led_ble.models.h6022 import MODEL as COORDINATES
 from custom_components.ha_govee_led_ble.protocol.frame import parse_exact, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import (
     fragment_byte_indexed,
     fragment_word_indexed,
+    uploads,
     word_indexed_uploads,
 )
-from custom_components.ha_govee_led_ble.runtime.intents import frames
+from custom_components.ha_govee_led_ble.runtime.intents import AuthoredUpload, frames
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 
 
-@pytest.mark.parametrize(("model", "transport"), [(COORDINATES, 0xA3), (RASTER, 0xA4)])
+@pytest.mark.parametrize(("model", "transport"), [(COORDINATES, 0xA3), (RASTER, 0xA4), (CURTAIN, 0xA3)])
 def test_canvas_uses_declared_geometry_and_confirmed_slot(model, transport) -> None:
     content = catalogue(model)["drawing"]["content"]
     with pytest.raises(EffectError):
@@ -29,6 +31,45 @@ def test_canvas_uses_declared_geometry_and_confirmed_slot(model, transport) -> N
     assert sent[-1][:5] == bytes.fromhex("33 05 0a 25 00")
     with pytest.raises(EffectError):
         compile_content(RASTER if model is COORDINATES else COORDINATES, content, diy_code=37)
+
+
+def test_new_curtain_picture_starts_still() -> None:
+    intent = compile_content(CURTAIN, catalogue(CURTAIN)["drawing"]["content"], diy_code=37).intent
+    assert isinstance(intent, AuthoredUpload)
+    drawing = parse_exact(schema_root("curtain_drawing"), intent.payload)
+    assert drawing.layers[0].record.speed == 0
+
+
+def test_curtain_animation_uses_single_panel_picture_upload() -> None:
+    content = catalogue(CURTAIN)["drawing"]["content"]
+    layer = {**content["layers"][0], "role": "frame"}
+    content.update(mode="animation", layers=[layer, {**layer, "action": 8, "speed": 100, "duration": 30000}])
+    intent = compile_content(CURTAIN, content, diy_code=37).intent
+    assert isinstance(intent, AuthoredUpload)
+    ((_, envelope),) = uploads(frames(CURTAIN, intent))
+    assert envelope[2:9] == bytes.fromhex("53 ffffff 64 01 02")
+    drawing = parse_exact(schema_root("curtain_drawing"), intent.payload)
+    first, second = drawing.layers
+    assert first.len_record == len(first.record.image) + 9
+    assert first.record.image[16:26] == bytes.fromhex("00000014 0000001a 0802")
+    assert zlib.decompress(first.record.image[41:-16]) == b"\x00\xff" + bytes(26 * 61 - 2)
+    assert first.record.priority == 1
+    assert intent.payload.endswith(bytes.fromhex("08 64 64 02 3075"))
+    assert second.record.duration == 30000
+
+
+def test_curtain_limits_are_checked_before_upload() -> None:
+    content = defaults("curtain")["content"]
+    layer = content["layers"][0]
+    content["layers"] *= 5
+    encode("curtain", content, CURTAIN.schema)
+    with pytest.raises(EffectError, match="layer count"):
+        encode("curtain", {**content, "layers": [*content["layers"], layer]}, CURTAIN.schema)
+    with pytest.raises(EffectError, match="overlay or animation"):
+        encode("curtain", {**content, "mode": "mixed"}, CURTAIN.schema)
+    layer["pixels"] = [[i % 256, i * 7 % 256, i * 31 % 256] for i in range(520)]
+    with pytest.raises(EffectError, match="97"):
+        encode("curtain", content, CURTAIN.schema)
 
 
 def test_coordinate_colours_are_grouped_by_first_cell() -> None:
@@ -127,6 +168,7 @@ def test_raster_mixed_banks_use_full_canvas_and_local_ordinals() -> None:
         ("coordinates", {"priority": 2}),
         ("coordinates", {"pixels": [[1, 2, True]] * 132}),
         ("coordinates", {"pixels": [None] * 132}),
+        ("curtain", {"action": 9}),
         ("raster", {"pixels": [[255, 0, 0]] * 210}),
         ("raster", {"target": "base"}),
         ("raster", {"target": "base", "action": 2, "pixels": [None] * 230 + [[0, 255, 0]]}),

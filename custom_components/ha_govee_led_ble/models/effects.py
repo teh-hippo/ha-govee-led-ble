@@ -59,7 +59,9 @@ class EffectRoute:
     destination_range: tuple[int, int] | None = field(default=None, kw_only=True)
     upload_destination: bool = field(default=False, kw_only=True)
     upload_reply: LayeredReply = field(default="status", kw_only=True)
-    encoding: Literal["matrix_motion", "raster", "coordinates", "projection"] | None = field(default=None, kw_only=True)
+    encoding: Literal["matrix_motion", "raster", "coordinates", "curtain", "projection"] | None = field(
+        default=None, kw_only=True
+    )
 
     def destination(self, code: int | None) -> int:
         assert self.destination_range is not None

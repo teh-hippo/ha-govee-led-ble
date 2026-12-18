@@ -270,6 +270,7 @@ _REGISTER_WRITERS: Mapping[Register, Callable[[int], bytes]] = {
     Register.LOCAL_SOUND: projector.playback,
     Register.CONFIGURED_STRINGS: standard_commands.configured_strings,
     Register.CURRENT_LIMIT: standard_commands.current_limit,
+    Register.CURTAIN_DIRECTION: standard_commands.curtain_direction,
     Register.TOUCH_KEY: standard_commands.touch_key,
     Register.POWER_ON_BEHAVIOUR: power_setting.setting,
     Register.STRIP_DIRECTION: lambda value: camera_controls.control(Register.STRIP_DIRECTION.value, value),

@@ -50,8 +50,9 @@ def _authored(m: Model, intent: AuthoredUpload) -> list[bytes]:
     ):
         raise ValueError("unsupported authored upload")
     fragment = fragment_word_indexed if route.transfer is Transfer.WORD_INDEX else fragment_byte_indexed
+    subtype = effect_bodies.Subtype.curtain_picture if route.encoding == "curtain" else native_bodies.SUBTYPE
     return [
-        *fragment(native_bodies.SUBTYPE, intent.payload),
+        *fragment(subtype, intent.payload),
         _start(route, intent),
     ]
 

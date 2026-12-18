@@ -77,6 +77,10 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 - **Ceiling multi-part authoring has no Studio screen.** H60A6 supports Spatial and single-layer Paint in Studio.
   Position 1 is the centre; the five rings start at positions 2, 14, 38, 74 and 122, from inside to outside.
   Multi-layer Paint and point-group DIY still require native content.
+- **H70B1 supports a single curtain.** Studio drawings use a 20×26 grid with up to five layers or frames.
+  Detailed drawings can exceed the 97-frame upload limit.  Reduce the number of colours or layers.
+  Bluetooth identifies panels during setup, but joining and separating them requires a network service.
+  Control of already joined panels and physical playback have not been verified.
 - **Matrix drawing and projector effects have no hardware qualification.** H6020 draws on a 21×11 grid,
   not its six control segments. H6022 uses a 12×11 grid and up to three layers. These drawings are not
   interchangeable. File import and simulated playback are not provided.

@@ -27,6 +27,7 @@ seq:
         'command_op::brightness': brightness_cmd
         'command_op::multi': multi_cmd
         'command_op::gradual': flag_cmd
+        'command_op::curtain_direction': flag_cmd
         'command_op::strip_direction': touch_key_cmd
         'command_op::gradual_early': flag_cmd
         'command_op::current_limit': flag_cmd
@@ -45,6 +46,7 @@ enums:
     0x14: gradual_early  # the gradual register where the early command language keeps it
     0x30: strip_direction  # camera_controls uses this opcode without a selector
     0x31: camera_position
+    0x39: curtain_direction
     0x42: refresh_installation
     0x43: dreamview_members  # dreamview bodies; the standard root leaves them raw
     0x50: dreamview_brightness

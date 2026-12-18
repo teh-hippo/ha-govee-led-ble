@@ -9,11 +9,14 @@ from ..converters import Rgb
 from ..frame import SharedValues, child, rgb_node, schema_root, serialize
 
 _Matrix = schema_root("matrix_layers")
+_Curtain = schema_root("curtain_drawing")
 DrawingMode = SharedValues.DrawingMode
 OUTER_CAPACITY = SharedValues.RasterCapacity.outer
 MIDDLE_CAPACITY = SharedValues.RasterCapacity.middle
 _WORD = 2
 _RGB = 3
+_CURTAIN_HEADER = _RGB + 3  # background, brightness, mode, count
+_CURTAIN_RECORD = 1 + _WORD + 4 + _WORD  # kind, image length, controls, duration
 _RASTER_HEADER = 1 + _RGB + 2 + 3  # kind, background, brightness, mode, three counts
 _RASTER_RECORD = 1 + _WORD + 8  # target, image length, animation
 _COORDINATE_HEADER = 1 + _RGB + 3  # discriminator, background, brightness, mode, count
@@ -80,6 +83,25 @@ def _png(layer: Layer, width: int) -> bytes:
         rows.extend((red // 8 * 8 + red // 32, green // 4 * 4 + green // 64, blue // 8 * 8 + blue // 32))
     header = struct.pack(">IIBBBBB", width, len(layer.pixels) // width, 8, 2, 0, 0, 0)
     return b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", header) + _chunk(b"IDAT", zlib.compress(rows)) + _chunk(b"IEND", b"")
+
+
+def curtain(background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...], width: int) -> bytes:
+    root = _Curtain()
+    root.background = rgb_node(root, background)
+    root.background_brightness, root.show_type, root.num_layers = brightness, mode, len(layers)
+    root.layers = []
+    size = _CURTAIN_HEADER
+    for ordinal, layer in enumerate(layers, 1):
+        node = child(_Curtain.Layer, root)
+        record = node.record = child(_Curtain.Painting, node)
+        record.image = _png(layer, width)
+        record.len_image = len(record.image)
+        record.action, record.speed, record.brightness = layer.action, layer.speed, 100
+        record.priority, record.duration = ordinal, layer.duration
+        node.len_record = _CURTAIN_RECORD + record.len_image
+        root.layers.append(node)
+        size += _WORD + node.len_record
+    return serialize(root, size)
 
 
 def _raster_layer(wire: Any, parent: Any, layer: Layer, width: int) -> Any:

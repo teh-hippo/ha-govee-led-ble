@@ -240,9 +240,9 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
         case "colour_segments" if Read.SEGMENTS in model.reads:
             colours = enumerate(data.colours, _first(model, data.group))
             return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
-        case Read.STRIP_DIRECTION | Read.CAMERA_POSITION | Read.GRADUAL if hasattr(
+        case Read.STRIP_DIRECTION | Read.CAMERA_POSITION | Read.GRADUAL | Read.CURTAIN_DIRECTION if hasattr(
             data, "value"
-        ):  # a camera lamp's register
+        ):
             return Reply((domain, 0), {domain: data.value})
         case "gradual_early":
             return Reply((domain, 0), {Read.GRADUAL.value: data.value})

@@ -6,6 +6,8 @@ import {
   type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
 } from "./drawing-model";
 import "./reorderable-strip";
+import "./info-control";
+import "./single-colour-field";
 import "./segmented-control";
 import "./slider-control";
 import "./switch-control";
@@ -17,6 +19,7 @@ export { decodeDrawing, decodeDrawingCatalogue, type DrawingContent, type Drawin
 type Change = (content: DrawingContent) => void;
 type Snapshot = { content: DrawingContent; selected: number };
 type Tool = "paint" | "erase" | "gradient";
+const layerName = (role: Role) => role === "overlay" ? "layer" : role;
 const actionNames: Record<number, string> = {
   0: "Flash", 1: "Up", 2: "Down", 3: "Left", 4: "Right", 5: "Upper left", 6: "Upper right", 7: "Lower left", 8: "Lower right", 9: "Clockwise", 10: "Anticlockwise", 11: "None",
 };
@@ -221,8 +224,10 @@ class DrawingEditor extends LitElement {
   }
 
   private choices<T extends string>(label: string, value: T, values: T[], update: (value: T) => void, disabled = false) {
-    const options = values.map(value => ({ value, label: value[0].toUpperCase() + value.slice(1) }));
-    return html`<govee-segmented-control .label=${label} .value=${value} .options=${options} .disabled=${this.disabled || disabled}
+    const options = values.map(value => ({
+      value, label: value === "overlay" ? (label === "Composition" ? "Layers" : "Layer") : value[0].toUpperCase() + value.slice(1),
+    }));
+    return html`<govee-segmented-control .label=${label} .hideLabel=${label === "Tool"} .value=${value} .options=${options} .disabled=${this.disabled || disabled}
       @value-changed=${({ detail }: CustomEvent<{ value: T }>) => update(detail.value)}></govee-segmented-control>`;
   }
 
@@ -235,16 +240,17 @@ class DrawingEditor extends LitElement {
   }
 
   private bank(role: Role) {
+    const name = layerName(role);
     const { layers } = this.content;
     const indices = layers.flatMap((layer, i) => layer.role === role ? [i] : []);
     const items = indices.map((index, i) => ({
-      key: `${role}-${i}`, label: `${i + 1}`, ariaLabel: `${role} ${i + 1}`, disabled: this.disabled,
+      key: `${role}-${i}`, label: `${i + 1}`, ariaLabel: `${name} ${i + 1}`, disabled: this.disabled,
       ariaDescription: `${index === this.selected ? "Selected. " : ""}${actionNames[layers[index].action]}${role === "frame" ? `, ${layers[index].duration} ms` : ""}`,
     }));
     return html`<div>
-      <span class="parameter-label">${role[0].toUpperCase() + role.slice(1)}</span>
+      ${this.content.mode === "mixed" ? html`<span class="parameter-label">${name[0].toUpperCase() + name.slice(1)}</span>` : nothing}
       <govee-reorderable-strip class="layer-strip" .items=${items} .activeIndex=${indices.indexOf(this.selected)}
-        .ariaLabel=${`${role} layers`} .addLabel=${`Add ${role}`} .addDisabled=${this.disabled}
+        .ariaLabel=${role === "overlay" ? "Layers" : `${role} layers`} .addLabel=${`Add ${name}`} .addDisabled=${this.disabled}
         .addHidden=${capacity(role, layers, this.catalogue) <= 0} .reorderDisabled=${this.disabled}
         @item-selected=${({ detail }: CustomEvent<{ index: number }>) => this.select(indices[detail.index])}
         @item-added=${() => this.commit({ layers: [...layers, { ...this.catalogue.content.layers[0], role }] }, layers.length)}
@@ -262,7 +268,7 @@ class DrawingEditor extends LitElement {
     const roles = banks(mode, this.raster);
     const full = layers.length > this.catalogue.max_layers;
     return html`<section class="card stack">
-      ${this.choices("Composition", mode, ["overlay", "animation", "mixed"],
+      ${this.choices("Composition", mode, this.catalogue.format === "curtain" ? ["overlay", "animation"] : ["overlay", "animation", "mixed"],
         mode => this.commit(composition(this.content, mode, this.catalogue)), full)}
       ${full ? html`<span class="muted">Reduce to ${this.catalogue.max_layers} layers to change composition.</span>` : nothing}
       ${roles.map(role => this.bank(role))}
@@ -275,7 +281,7 @@ class DrawingEditor extends LitElement {
           }}>Duplicate</button>
         <button class="danger" ?disabled=${this.disabled || layers.length === 1}
           @click=${() => this.commit({ layers: layers.filter((_, index) => index !== this.selected) }, Math.min(this.selected, layers.length - 2))}>
-          Remove ${this.layer.role}</button>
+          Remove ${layerName(this.layer.role)}</button>
       </div>
     </section>`;
   }
@@ -283,6 +289,7 @@ class DrawingEditor extends LitElement {
   private detail() {
     const { target, role, priority, speed, duration, action } = this.layer;
     const { mode, layers } = this.content;
+    const coordinates = this.catalogue.format === "coordinates";
     const roles = banks(mode, this.raster).filter(bank => bank === role || capacity(bank, layers, this.catalogue) > 0 || !this.raster);
     return html`<div class="selected-record-panel stack">
       ${this.showAdvanced && mode === "mixed" ? this.choices("Bank", role, roles, role => this.patch({ role, priority: 1 })) : nothing}
@@ -298,10 +305,10 @@ class DrawingEditor extends LitElement {
       ${this.showAdvanced && this.targetWarning ? html`<span role="alert">${this.targetWarning}</span>` : nothing}
       <label class="field"><span>Action</span>
         <select ?disabled=${this.disabled} @change=${(event: Event) => this.patch({ action: Number((event.target as HTMLSelectElement).value) })}>
-          ${actions(target, this.raster, mode === "overlay" && layers.length === 1).map(id => html`<option value=${id} .selected=${action === id}>${actionNames[id]}</option>`)}
+          ${actions(target, this.raster, coordinates && mode === "overlay" && layers.length === 1).map(id => html`<option value=${id} .selected=${action === id}>${actionNames[id]}</option>`)}
         </select>
       </label>
-      ${this.slider("Speed", speed, speed => this.patch({ speed }), this.raster ? 0 : 1)}
+      ${this.slider("Speed", speed, speed => this.patch({ speed }), coordinates ? 1 : 0)}
       ${role === "frame" ? this.slider("Duration (ms)", duration, duration => this.patch({ duration }), 100, this.catalogue.duration_max, 10) : nothing}
       ${this.showAdvanced && !this.raster && mode === "mixed" && role === "overlay"
         ? this.slider("Priority", priority, priority => this.patch({ priority }), 1, 3) : nothing}
@@ -311,6 +318,10 @@ class DrawingEditor extends LitElement {
   protected override render() {
     const { width, height } = this.catalogue;
     const pixel = this.layer.pixels[this.cursor];
+    const help = this.tool === "gradient"
+      ? "Drag between two points. With arrow keys, press Space at each end. Escape cancels."
+      : `Drag to ${this.tool}, or use the arrow keys and press Space to ${this.tool}.`;
+    const instructions = `${help} Delete erases. Dots mark empty cells.`;
     const ordinal = this.content.layers.slice(0, this.selected + 1).filter(layer => layer.role === this.layer.role).length;
     return html`
       <div class="tools">
@@ -320,11 +331,21 @@ class DrawingEditor extends LitElement {
       </div>
       ${this.showAdvanced ? this.composition() : nothing}
       <section class="card stack">
-        <h3 class="section-title">Drawing · ${this.layer.role} ${ordinal}</h3>
+        <div class="tools">
+          <h3 class="section-title">Drawing · ${layerName(this.layer.role)} ${ordinal}</h3>
+          <govee-info-control label="Drawing help" .text=${instructions}></govee-info-control>
+        </div>
+        ${this.detail()}
         ${this.choices("Tool", this.tool, ["paint", "erase", "gradient"], tool => {
           this.tool = tool;
           this.anchor = undefined;
         })}
+        <div class="tools history">
+          <button class="secondary" ?disabled=${this.disabled || !this.past.length} @click=${() => this.history(false)}><span aria-hidden="true">↶</span> Undo</button>
+          <button class="secondary" ?disabled=${this.disabled || !this.future.length} @click=${() => this.history(true)}><span aria-hidden="true">↷</span> Redo</button>
+          <button class="secondary" ?disabled=${this.disabled || !this.layer.pixels.some(Boolean)}
+            @click=${() => this.patch({ pixels: this.layer.pixels.map(() => null) })}><span aria-hidden="true">×</span> Clear</button>
+        </div>
         <canvas width=${width * 36} height=${height * 36} tabindex=${this.disabled ? -1 : 0}
           role="application" aria-label=${`Drawing grid, ${width} columns by ${height} rows`} aria-disabled=${this.disabled}
           aria-describedby="instructions position" @pointerdown=${this.begin} @pointermove=${this.move} @pointerup=${this.finish}
@@ -332,19 +353,11 @@ class DrawingEditor extends LitElement {
           @focus=${() => this.requestUpdate()} @blur=${() => this.requestUpdate()}></canvas>
         <span id="position" role="status">Column ${this.cursor % width + 1}, row ${Math.floor(this.cursor / width) + 1} ·
           ${pixel ? rgbToHex(pixel) : "Empty"}${this.anchor === undefined ? nothing : " · Choose end point"}</span>
-        <span id="instructions" class="muted">Drag to ${this.tool === "gradient" ? "draw a gradient" : this.tool}, or move with arrow keys.
-          ${this.tool === "gradient" ? "Press Space at each end. Escape cancels." : "Press Space to apply."} Delete erases. Dots mark empty cells.</span>
-        <div class="tools">
-          <button class="secondary" ?disabled=${this.disabled || !this.past.length} @click=${() => this.history(false)}>Undo</button>
-          <button class="secondary" ?disabled=${this.disabled || !this.future.length} @click=${() => this.history(true)}>Redo</button>
-          <button class="secondary" ?disabled=${this.disabled || !this.layer.pixels.some(Boolean)}
-            @click=${() => this.patch({ pixels: this.layer.pixels.map(() => null) })}>Clear</button>
-        </div>
+        <span id="instructions" hidden>${instructions}</span>
         ${this.content.layers.some(layer => !layer.pixels.some(Boolean))
           ? html`<span role="alert">Paint at least one cell in each layer before saving.</span>` : nothing}
         ${this.tool === "erase" ? nothing : this.colour(this.tool === "gradient" ? "Start colour" : "Brush colour", this.ink, ink => this.ink = ink)}
         ${this.tool === "gradient" ? this.colour("End colour", this.stop, stop => this.stop = stop) : nothing}
-        ${this.detail()}
       </section>
       <section class="card stack">
         ${this.slider("Brightness", this.content.brightness, brightness => this.commit({ brightness }))}
@@ -355,6 +368,9 @@ class DrawingEditor extends LitElement {
   static override styles = [advancedEffectEditorStyles, css`
     :host, .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--studio-section-gap); }
     .tools { display: flex; align-items: center; gap: var(--studio-compact-gap); flex-wrap: wrap; }
+    .history button { padding-inline: var(--studio-compact-gap); }
+    .history button:last-child { margin-inline-start: auto; }
+    .history span { font-size: 1.25em; }
     canvas { width: 100%; height: auto; background: var(--studio-muted); touch-action: none; cursor: crosshair; }
     canvas:focus-visible { outline: 3px solid var(--studio-blue); outline-offset: 2px; }
     canvas[aria-disabled="true"] { cursor: default; touch-action: auto; }

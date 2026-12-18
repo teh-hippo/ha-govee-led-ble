@@ -481,6 +481,9 @@ types:
         valid: 0
         repeat: eos
 enums:
+  curtain_marker:
+    0x18: picture
+    0x19: animation
   destination_policy:
     0: fixed
     1: numbered
@@ -498,6 +501,8 @@ enums:
     0x07: graffiti_scene
     0x0a: compose_scene
     0x41: music_body
+    0x53: curtain_picture
+    0x54: curtain_animation
     0x56: section_palette
     0x58: native_layers
     0x5a: ripple_scene

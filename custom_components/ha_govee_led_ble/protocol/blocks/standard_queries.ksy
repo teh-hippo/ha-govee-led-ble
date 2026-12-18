@@ -36,6 +36,7 @@ seq:
         'domain::physical_ic_count': zero_body
         'domain::power_on_behaviour': power_on::query_body
         'domain::strip_direction': zero_body
+        'domain::curtain_direction': zero_body
         'domain::camera_position': zero_body
         'domain::camera_status': zero_body
         'domain::parts': zero_body
@@ -78,6 +79,7 @@ enums:
     0x32: camera_status
     0x33: parts
     0x36: indexed_parts
+    0x39: curtain_direction
     0x40: physical_ic_count
     0x41: power_on_behaviour
     0x42: source_parts
