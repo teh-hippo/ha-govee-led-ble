@@ -945,6 +945,18 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refused=SegmentColour((((6,), (17, 34, 51)),)),
         refusal_reason="segment 6 out of range 1..5",
     ),
+    "H600B": NewModelEvidence(
+        release_history="No H600B registration in v7.41.0 or v9.0.0-rc.4.",
+        branch_history="No H600B registration on master through 70db191c.",
+        reference="Both bulb protocols write whole-light RGB under selector 0x0d without a section mask.",
+        firmware="1.00.11",
+        hardware="4.01.01",
+        protocol_id=ProtocolId(2, 1),
+        accepted=Colour((17, 34, 51)),
+        expected_frames=(bytes.fromhex("33 05 0d 11 22 33 00 00 00 00 00 00 00 00 00 00 00 00 00 3b"),),
+        refused=SegmentColour((((1,), (17, 34, 51)),)),
+        refusal_reason="H600B does not support segment_rgb",
+    ),
     "H7046": NewModelEvidence(
         release_history="No H7046 registration in v9.0.0-rc.4.",
         branch_history="No H7046 registration on master at b4e257ad.",
