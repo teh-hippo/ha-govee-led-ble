@@ -18,6 +18,7 @@ import type {
   PreviewStatus,
   SceneCatalogue,
   SceneDetail,
+  SceneGroupsCatalogue,
   SceneSummary,
   VideoProfileContent,
   VideoSettingDescriptor,
@@ -69,7 +70,7 @@ function decodeDevice(value: unknown, name = "device"): DeviceCapabilities {
 export function decodeModelEffectCatalogue(value: unknown, name = "model catalogue"): DeviceCatalogue {
   const catalogue = record(value, name);
   const kindChoices = ["static_rgb", "painted", "palette", "palette_combined", "grouped", "layered", "native_diy", "native_paint", "accumulation", "sized_palette",
-    "dual_section", "source_fade", "section_fade", "spatial", "projection", "drawing"] as const;
+    "dual_section", "source_fade", "section_fade", "spatial", "projection", "drawing", "scene_groups"] as const;
   const destinations = record(catalogue.destinations, `${name}.destinations`);
   for (const [kind, destination] of Object.entries(destinations)) {
     choice(kind, kindChoices, `${name}.destinations kind`);
@@ -101,8 +102,27 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     ...(catalogue.sized_palette === undefined ? {} : {
       sized_palette: decodeSizedPaletteCatalogue(catalogue.sized_palette, `${name}.sized_palette`),
     }),
+    ...(catalogue.scene_groups === undefined ? {} : { scene_groups: decodeSceneGroupsCatalogue(catalogue.scene_groups) }),
     music: catalogue.music === null ? null : decodeMusicCatalogue(catalogue.music, `${name}.music`),
     video: catalogue.video === null ? null : decodeVideoCatalogue(catalogue.video, `${name}.video`),
+  };
+}
+
+export function decodeSceneGroupsCatalogue(value: unknown): SceneGroupsCatalogue {
+  const catalogue = record(value, "scene group catalogue");
+  const layout = record(catalogue.layout, "scene group layout limits");
+  return {
+    layout: {
+      max_groups: number(layout.max_groups, "maximum scene groups"),
+      min_group_lights: number(layout.min_group_lights, "minimum scene group lights"),
+    },
+    groups: array(catalogue.groups, "scene groups").map(value => {
+      const group = record(value, "scene group");
+      return { lights: number(group.lights, "scene group light count"), reversed: boolean(group.reversed, "scene group direction") };
+    }),
+    scenes: array(catalogue.scenes, "eligible scenes").map(value => ({
+      ...sceneRef(value), name: string(record(value, "eligible scene").name, "scene name"),
+    })),
   };
 }
 
@@ -490,6 +510,9 @@ export function decodeDeviceLiveState(value: unknown): DeviceLiveState {
     can_control: boolean(state.can_control, "device can control"),
     ...(state.segment_count === undefined ? {} : { segment_count: number(state.segment_count, "device segment count") }),
     ...(state.light_count === undefined ? {} : { light_count: nullableNumber(state.light_count, "device light count") }),
+    ...(state.scene_groups === undefined ? {} : {
+      scene_groups: state.scene_groups === null ? null : decodeSceneGroupsCatalogue(state.scene_groups),
+    }),
     active_state: active,
     effect_compatibilities: compatibilities as DeviceLiveState["effect_compatibilities"],
     retained_music_edit: decodeRetainedMusicEdit(state.retained_music_edit),
@@ -746,6 +769,7 @@ export function decodeEffectContent(value: unknown): EffectContent {
   if (kind === "spatial") return decodeSpatial(content);
   if (kind === "projection") return decodeProjection(content);
   if (kind === "drawing") return decodeDrawing(content);
+  if (kind === "scene_groups") return { kind, assignments: array(content.assignments, "scene group assignments").map(sceneRef) };
   if (kind === "sized_palette") {
     return {
       kind,

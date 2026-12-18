@@ -183,6 +183,7 @@ class Commands:
                             attempts = self._exchange.mutation_attempts
                             if new:  # the lamp may have changed while disconnected: read who it is, then build again
                                 await self._read_identity()
+                            await self._check_scene_layout(m, intent)
                             if still_current is not None and not still_current():
                                 return self._skip(generations)
                             m, deferred = self._ready_model(m, intent, deferred, submission)
@@ -193,8 +194,7 @@ class Commands:
                             try:
                                 ok = await self._execute(m, intent, steps, generations, values)
                             finally:
-                                if submission is not None:
-                                    submission.attempted = attempts != self._exchange.mutation_attempts
+                                self._mark_attempted(submission, attempts)
                             current = self.identity.current
                             if also := intents.also_changed(current, intent, mode):
                                 await self.read([query for read in also for query in self._queries(current, read)])
@@ -216,6 +216,10 @@ class Commands:
     def _skip(self, generations: dict[FieldKey, int]) -> bool:
         self.state.withdraw(generations)
         return False
+
+    def _mark_attempted(self, submission: CompiledSubmission | None, attempts: int) -> None:
+        if submission is not None:
+            submission.attempted = attempts != self._exchange.mutation_attempts
 
     def _music_observation(self) -> tuple[object, ...]:
         return (
@@ -542,6 +546,8 @@ class Commands:
         self.link.trace.stage("state_recovery")
         if self.identity.missing:
             return
+        if self.identity.current.scene_groups_enabled:
+            await self._read_scene_layout()
         if self.identity.current.status.part_dialect is PartDialect.INDEXED_PALETTE:
             self.state.field(Read.GRADUAL.value).stale = True
         fresh: dict[FieldKey, object] = {}
@@ -616,10 +622,31 @@ class Commands:
             (
                 step
                 for step in self.identity.current.status.connect
-                if step.read not in done and step.read not in IDENTITY_READS
+                if step.read not in done and step.read not in IDENTITY_READS and step.read is not Read.SCENE_GROUPS
             ),
             None,
         )
+
+    def _clear_scene_layout(self) -> None:
+        self.identity.scene_groups = ()
+        self.state.fields.pop(Read.SCENE_GROUPS.value, None)
+
+    async def _read_scene_layout(self) -> bool:
+        fresh = await self.read([Query(Read.SCENE_GROUPS)], once=True)
+        if Read.SCENE_GROUPS.value not in fresh:
+            self._clear_scene_layout()
+            return False
+        return True
+
+    async def _check_scene_layout(self, planned: Model, intent: Intent) -> None:
+        if not policy.uses_scene_groups(intent):
+            return
+        if not self.identity.current.scene_groups_enabled:
+            raise ValueError("this identity does not support scene groups")
+        if not await self._read_scene_layout():
+            raise ValueError("scene groups require a fresh layout")
+        if planned.scene_groups and self.identity.current.scene_groups != planned.scene_groups:
+            raise ValueError("scene group layout changed; compile again")
 
     def power_changed_outside(self) -> None:
         """As after a poll that saw power change: everything is read at the next poll, where the model says so."""
@@ -719,7 +746,9 @@ class Commands:
                 if isinstance(step, intents.CalibrateWhiteBalance):
                     await self._calibrate_white_balance(m, list(op.frames))
                     continue
-                confirmed = await self._execute_step(m, op, owned, {k: values[k] for k in keys}) and confirmed
+                if isinstance(step, intents.SceneGroups | intents.SetSceneGroupLayout) and self.identity.current != m:
+                    raise ValueError("scene group layout changed before assignment")
+                confirmed = await self._execute_layout_step(m, op, owned, {k: values[k] for k in keys}) and confirmed
         except BaseException:
             self.state.withdraw({k: generations[k] for k in values.keys() - covered})
             raise
@@ -736,6 +765,22 @@ class Commands:
             and attempts != self._exchange.mutation_attempts
         ):
             self._remember_effect(m, steps)
+        return confirmed
+
+    async def _execute_layout_step(
+        self, m: Model, op: operations.Operation, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
+    ) -> bool:
+        changes_layout = m.scene_groups_enabled and policy.changes_scene_layout(op.intent)
+        if changes_layout:
+            self._clear_scene_layout()
+        confirmed = False
+        try:
+            confirmed = await self._execute_step(m, op, generations, values)
+        finally:
+            if isinstance(op.intent, intents.SetSceneGroupLayout) and not confirmed and self.link.connected:
+                await self._read_scene_layout()  # what the lamp kept, whether or not it saved
+        if changes_layout and self.link.connected:
+            await self._read_scene_layout()
         return confirmed
 
     async def _edit_projector(self, m: Model, intent: projector.SourceEdit) -> None:
@@ -780,6 +825,7 @@ class Commands:
         if combined := (
             (isinstance(intent, intents.PartPower) and m.commands.writers.part_mask is not None)
             or (isinstance(intent, intents.SetRegister) and intent.register.read is Read.POWER)
+            or isinstance(intent, intents.SceneGroups | intents.SetSceneGroupLayout)
         ):
             self.state.guard(generations)
         attempts = self._exchange.mutation_attempts

@@ -7,7 +7,7 @@ import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { activeStudioContext, editorDevicePath, synchroniseDeviceSelect } from "../../src/studio-navigation";
 import { blankPainted } from "../../src/effect-editor-model";
 import { blankAdvancedContent } from "../../src/advanced-effect-model";
-import type { CatalogueTemplateDefaultDetail, DeviceCapabilities, LibraryItem, ModelSku, PaletteContent } from "../../src/types";
+import type { CatalogueTemplateDefaultDetail, DeviceCapabilities, DeviceLiveState, EffectCompatibility, LibraryItem, ModelSku, PaletteContent } from "../../src/types";
 import { device, painted, videoProfile, installTestCatalogue, item, panelModal, installFlowCatalogue, panelControllerHarness } from "./panel-test-support";
 
 function templateDefaultDetail(
@@ -98,6 +98,76 @@ test("draft eligibility coalesces changes and never publishes an old recipient's
   await published;
   expect(model.previewCapability).toBe("unsupported");
   expect(model.compatibilityNotice).toBe("Target palette limit");
+});
+
+test("Live sends complete scene groups without a destination and geometry updates invalidate pending validation", async () => {
+  const model = new PanelModel(() => controller?.refreshContentCompatibility());
+  const selected = device("entry-a");
+  const scene = { scene_id: 1, effect_id: 2 };
+  const spec = {
+    groups: [{ lights: 4, reversed: false }, { lights: 5, reversed: true }],
+    scenes: [{ ...scene, name: "Colour" }, { ...scene, effect_id: 3, name: "Rainbow" }],
+    layout: { max_groups: 5, min_group_lights: 5 },
+  };
+  selected.catalogue.custom_kinds.push("scene_groups");
+  selected.catalogue.scene_groups = spec;
+  model.devices = [selected];
+  const harness = panelControllerHarness(model);
+  const controller = harness.controller;
+  model.liveApplyEnabled = true;
+  const previewSnapshot = vi.fn().mockResolvedValue(undefined);
+  let publish!: (state: DeviceLiveState) => void;
+  let complete!: (result: EffectCompatibility) => void;
+  const validate = vi.fn()
+    .mockResolvedValueOnce({ state: "compatible", reasons: [], version: 0 })
+    .mockReturnValueOnce(new Promise<EffectCompatibility>(resolve => { complete = resolve; }))
+    .mockResolvedValue({ state: "compatible", reasons: [], version: 0 });
+  controller.api = {
+    subscribeDevice: vi.fn(async (_id: string, callback: typeof publish) => {
+      publish = callback;
+      return () => undefined;
+    }),
+    updateUserState: vi.fn(),
+    contentCompatibility: validate,
+    subscribePreview: vi.fn().mockResolvedValue(() => undefined),
+    onConnectionReady: vi.fn().mockReturnValue(() => undefined),
+    cancelPreview: vi.fn().mockResolvedValue([]),
+    releasePreview: vi.fn().mockResolvedValue(undefined),
+    previewSnapshot,
+  } as unknown as EffectStudioApi;
+  try {
+    await controller.deviceChanged(selected.config_entry_id);
+    model.section = "custom";
+    model.customEffectCategory = "multi-layer";
+    harness.editorController.newEffect("scene_groups");
+    await harness.preview.waitForRelease();
+    harness.editorController.customContentChanged({ kind: "scene_groups", assignments: [scene, null] });
+    expect(validate).not.toHaveBeenCalled();
+    const content = { kind: "scene_groups" as const, assignments: [scene, scene] };
+    harness.editorController.customContentChanged(content);
+    await vi.waitFor(() =>
+      expect(previewSnapshot).toHaveBeenCalledWith(expect.any(String), expect.any(Number), selected.config_entry_id, expect.any(String), content, undefined),
+    );
+    harness.editorController.customContentChanged({ ...content, assignments: [scene, { ...scene, effect_id: 3 }] });
+    expect(validate).toHaveBeenCalledTimes(2);
+    publish({ ...selected, scene_groups: { ...spec, groups: spec.groups.slice(0, 1) } });
+    complete({ state: "compatible", reasons: [], version: 0 });
+    await Promise.resolve();
+    expect(model.compatibilityNotice).toMatch(/different number of scene groups/);
+    expect(model.canApplyCurrentContent).toBe(false);
+    expect(model.contentCompatibility).toBeUndefined();
+    expect(model.canSaveCurrentDraft).toBe(false);
+
+    publish({ ...selected, scene_groups: spec });
+    await vi.waitFor(() => expect(model.canApplyCurrentContent).toBe(true));
+    expect(validate).toHaveBeenCalledTimes(3);
+    expect(previewSnapshot).toHaveBeenCalledTimes(1);
+    publish({ ...selected, scene_groups: null });
+    expect(model.customEffectKindAvailable("scene_groups")).toBe(false);
+    expect(model.canApplyCurrentContent).toBe(false);
+  } finally {
+    controller.disconnect();
+  }
 });
 
 test.each(["cancel", "subscribe", "remember"])("a superseded device transition stops after %s", async (pause) => {

@@ -34,6 +34,7 @@ import {
   decodePreviewStatus,
   decodeSceneCatalogue,
   decodeSceneDetail,
+  decodeSceneGroupsCatalogue,
   effectContentToWire,
 } from "./validation";
 
@@ -105,6 +106,14 @@ export class EffectStudioApi {
       parameters, ...(calm === undefined ? {} : { calm }),
     });
     return decodeRetainedMusicEdit(resultField(result, "retained_music_edit"));
+  }
+
+  public async setSceneGroupLayout(
+    configEntryId: string, expected: import("./types").SceneGroup[], groups: import("./types").SceneGroup[],
+  ): Promise<import("./types").SceneGroupsCatalogue | null> {
+    const result = await this.call("scene_groups/layout/set", { config_entry_id: configEntryId, expected, groups });
+    const sceneGroups = resultField(result, "scene_groups");
+    return sceneGroups === null ? null : decodeSceneGroupsCatalogue(sceneGroups);
   }
 
   public async library(): Promise<LibrarySnapshot> {

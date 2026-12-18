@@ -87,7 +87,7 @@ from .effects import (
     Start,
     native_body_kind,
 )
-from .geometry import ConfiguredStrings, Geometry, Recipe, SectionLayout
+from .geometry import ConfiguredStrings, Geometry, Recipe, SceneGroupLayout, SectionLayout
 from .layer_patterns import BULB_RIBBON, bloom_layers, bulb_spin_layers, meteor_layers, shower_layers, stack_layers
 from .layered_presets import (
     DEFAULT_BLANK_LAYER,
@@ -223,6 +223,7 @@ class Register(StrEnum):
     """A setting the lamp keeps until told otherwise: one value, written and read back by the same code."""
 
     POWER_ON_BEHAVIOUR = "power_on_behaviour"
+    BRIGHTNESS_MODE = "brightness_mode"
     GRADUAL = "gradual"  # colours blend between sections
     TOUCH_KEY = "touch_key"
     CURRENT_LIMIT = "current_limit"
@@ -262,6 +263,7 @@ class Control(StrEnum):
     """An approved configuration or diagnostic control; values are entity translation keys and unique-ID suffixes."""
 
     POWER_ON_BEHAVIOUR = "power_on_behaviour"
+    BRIGHTNESS_MODE = "brightness_mode"
     GRADUAL = "gradual"
     TOUCH_KEY = "touch_key"
     CURRENT_LIMIT = "current_limit"
@@ -384,6 +386,7 @@ CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
             (("previous", 0), ("on", 1), ("off", _POWER_ON_OFF)),
             visible_default=False,
         ),
+        Control.BRIGHTNESS_MODE: SelectSpec(Register.BRIGHTNESS_MODE, (("fixed", 1), ("smart", 2))),
         Control.GRADUAL: SwitchSpec(Register.GRADUAL),
         Control.TOUCH_KEY: SwitchSpec(Register.TOUCH_KEY),
         Control.CURRENT_LIMIT: SwitchSpec(Register.CURRENT_LIMIT),
@@ -778,6 +781,7 @@ class Outcome:
     parts: tuple[Part, ...] | _Unset = _Unset.VALUE
     projector_split: bool | _Unset | None = _Unset.VALUE
     refresh_installation: bool | _Unset = _Unset.VALUE
+    scene_groups: bool | _Unset = _Unset.VALUE
     scenes: Scenes | _Unset | None = _Unset.VALUE
     scenes_operations: frozenset[SceneOperation] | _Unset | None = _Unset.VALUE
     scenes_scene_formats: frozenset[int] | _Unset = _Unset.VALUE
@@ -861,6 +865,7 @@ class Outcome:
             (("parts",), self.parts),
             (("projector_split",), self.projector_split),
             (("refresh_installation",), self.refresh_installation),
+            (("scene_groups_enabled",), self.scene_groups),
             (("scenes",), self.scenes),
             (("scenes", "operations"), self.scenes_operations),
             (("scenes", "scene_formats"), self.scenes_scene_formats),
@@ -922,6 +927,8 @@ class Model:
     synthetic_hardware_before: str | None = None
     parts: tuple[Part, ...] = ()  # physically separate lights, each its own entity; none: the main light only
     scenes: Scenes | None = None
+    scene_groups_enabled: bool = False
+    scene_groups: SceneGroupLayout = ()
     music: Music | None = None
     effects: Mapping[EffectKind, EffectRoute] = field(default_factory=dict)
     paint: PaintSpec | None = None
@@ -1069,7 +1076,8 @@ class Model:
     @property
     def reads(self) -> frozenset[Read]:
         bulk = {Read.BULK_STATUS, *self.bulk_domains} if self.status.bulk or self.status.bulk_connect else set()
-        return self.status.reads | frozenset(self.setting_reads) | bulk
+        groups = {Read.SCENE_GROUPS} if self.scene_groups_enabled else set()
+        return (self.status.reads - {Read.SCENE_GROUPS}) | frozenset(self.setting_reads) | bulk | groups
 
     @property
     def bulk_domains(self) -> tuple[Read, ...]:

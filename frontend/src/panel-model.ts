@@ -1,4 +1,4 @@
-import { customEffectCategoryAvailable, customEffectKindAvailable, libraryItemAvailable, type CustomEffectListContext } from "./custom-effect-list";
+import { customEffectCategoryAvailable, customEffectKindAvailable, libraryItemAvailable, SCENE_GROUPS_ENTRY, type CustomEffectListContext } from "./custom-effect-list";
 import {
   builtInCatalogueDirty,
   builtInDefaultDirty,
@@ -23,6 +23,7 @@ import {
   type PaintedSegmentDraft,
 } from "./effect-editor-model";
 import type { SceneInitialSelection } from "./scene-browser";
+import { sceneGroupDraftError, sceneGroupsCatalogue } from "./scene-groups-editor";
 import {
   customEffectCategories,
   videoCatalogueTemplate,
@@ -343,6 +344,7 @@ export class PanelModel {
   }
 
   public get templateSelection(): string | undefined {
+    if (this.editorSource.kind === "new" && this.content.kind === "scene_groups") return SCENE_GROUPS_ENTRY;
     return this.editorSource.kind === "catalogue"
       ? this.editorSource.selectionIdentity
       : undefined;
@@ -355,7 +357,7 @@ export class PanelModel {
   }
 
   public get newCustomEffectSelected(): boolean {
-    return newEditorSourceSelected(
+    return this.content.kind !== "scene_groups" && newEditorSourceSelected(
       this.editorSource,
       this.customEffectCategory,
     );
@@ -374,6 +376,7 @@ export class PanelModel {
   }
 
   public get compatibilityNotice(): string | undefined {
+    if (this.sceneGroupsDraftError) return this.sceneGroupsDraftError;
     const result = this.contentCompatibility;
     return result !== undefined && result.deviceId === this.selectedDeviceId && result.content === this.content && result.result.state !== "compatible"
       ? result.result.reasons.join(" ") : undefined;
@@ -448,13 +451,18 @@ export class PanelModel {
     return this.editorSource.kind === "new" && this.dirty;
   }
 
-  private get completeCanvas(): boolean {
+  public get sceneGroupsDraftError(): string | undefined {
+    return this.content.kind === "scene_groups" ? sceneGroupDraftError(this.content, sceneGroupsCatalogue(this.modelCatalogue)) : undefined;
+  }
+
+  public get completeDraft(): boolean {
+    if (this.content.kind === "scene_groups") return !this.sceneGroupsDraftError;
     if (this.content.kind === "drawing") return this.content.layers.every(layer => layer.pixels.some(Boolean));
     return this.content.kind !== "static_rgb" || this.content.segments.every(colour => colour !== null);
   }
 
   public get canSaveCurrentDraft(): boolean {
-    if (!this.completeCanvas) return false;
+    if (!this.completeDraft) return false;
     return (
       this.builtInDefaultDirty ||
       this.dirty ||
@@ -506,7 +514,7 @@ export class PanelModel {
           (!this.diyDestinationRequired ||
             this.diyDestinationConsent !== undefined),
         canSave: this.canSaveCurrentDraft,
-        canSaveAs: this.completeCanvas,
+        canSaveAs: this.completeDraft,
         canMutate: this.isAdmin && !this.stateUpdatesUnavailable,
         busy: this.saving || this.applying || this.deletingCurrentItem,
       },
@@ -550,7 +558,7 @@ export class PanelModel {
   }
 
   public get previewCapability() {
-    if (this.content.kind === "drawing" && !this.completeCanvas) return "unsupported";
+    if ((this.content.kind === "drawing" || this.content.kind === "scene_groups") && !this.completeDraft) return "unsupported";
     if (!isEditableEffectContent(this.content) || !this.selectedDevice) return undefined;
     const result = this.contentCompatibility;
     if (!result || result.deviceId !== this.selectedDeviceId || result.content !== this.content) return undefined;

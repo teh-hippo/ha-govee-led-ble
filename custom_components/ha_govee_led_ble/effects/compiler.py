@@ -41,6 +41,7 @@ from .content import (
     PALETTE_COMBINED_KIND,
     PALETTE_KIND,
     SCENE_BUILTIN_KIND,
+    SCENE_GROUPS_KIND,
     STATIC_RGB_KIND,
     VIDEO_KIND,
     EffectError,
@@ -91,6 +92,7 @@ class Compiled:
     intent: intents.Intent
     kind: str
     mode: tuple[str, int | None]  # the colour mode and code the lamp reports once the effect runs
+    scene_assignments: tuple[int, ...] = ()
 
     @property
     def signature(self) -> str:
@@ -98,6 +100,8 @@ class Compiled:
         code that mode reports differs between command languages."""
         if isinstance(self.intent, intents.MusicIntent):
             return music_signature(self.intent.mode)
+        if self.scene_assignments:
+            return _group_signature(self.mode[1], self.scene_assignments)
         return self.mode[0] if self.mode[0] == "static" else f"{self.mode[0]}:{self.mode[1]}"
 
     @property
@@ -109,13 +113,23 @@ def music_signature(mode: str) -> str:
     return f"music:{mode}"
 
 
-def reported_signatures(model: Model, mode: tuple[str, int | None]) -> set[str]:
+def _group_signature(composite_id: int | None, codes: tuple[int, ...]) -> str:
+    return f"{SCENE_GROUPS_KIND}:{composite_id}:" + ",".join(map(str, codes))
+
+
+def reported_signatures(model: Model, mode: tuple[str, int | None], *, scene_assignments: object = None) -> set[str]:
     """The signatures a compiled effect has that leaves the lamp reporting this mode: music by the name of each mode
     this lamp reports by that code."""
     if mode[0] == "music" and model.music is not None:
         return {music_signature(m.slug) for m in model.music.modes if m.code == mode[1]}
     if mode[0] == "static":
         return {"static"}
+    if mode[0] == SCENE_GROUPS_KIND:
+        return (
+            {_group_signature(mode[1], scene_assignments)}
+            if model.scene_groups_enabled and model.scene_groups and isinstance(scene_assignments, tuple)
+            else set()
+        )
     return {f"{mode[0]}:{mode[1]}"}
 
 
@@ -150,7 +164,8 @@ def compile_content(
     intent = _compile(model, content, diy_code, draft=draft)
     if (mode := intents.leaves(model, intent)) is None:
         raise EffectError(f"{model.sku} cannot start {content['kind']} effects")
-    return Compiled(intent, content["kind"], mode)
+    assignments = intents.group_codes(model, intent) if isinstance(intent, intents.SceneGroups) else ()
+    return Compiled(intent, content["kind"], mode, assignments)
 
 
 def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None, *, draft: bool) -> intents.Intent:
@@ -204,6 +219,8 @@ def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None, *, 
         return _native(model, content, diy_code)
     if kind == SCENE_BUILTIN_KIND:
         return _scene(model, content, editable=False)
+    if kind == SCENE_GROUPS_KIND:
+        return _scene_groups(model, content, diy_code)
     if kind in {"scene_palette", "scene_layered"}:
         return _scene(model, content, editable=True)
     if kind == MUSIC_KIND:
@@ -751,6 +768,29 @@ def _saved_scene(own: Mapping[str, Scene], template: Mapping[str, Any]) -> tuple
     ids = (template.get("scene_id"), template.get("effect_id"))
     found = [(key, scene) for key, scene in own.items() if scene.template == ids]
     return found[0] if len(found) == 1 else None
+
+
+def _scene_groups(model: Model, content: Mapping[str, Any], diy_code: int | None) -> intents.SceneGroups:
+    if not model.scene_groups_enabled or model.scenes is None:
+        raise EffectError(f"{model.sku} does not support scene groups")
+    if not model.scene_groups:
+        raise EffectError("scene groups require a fresh layout")
+    if diy_code is not None:
+        raise EffectError("scene groups do not use DIY destinations")
+    assignments = content.get("assignments")
+    if not isinstance(assignments, list) or len(assignments) != len(model.scene_groups):
+        raise EffectError("assign one scene to every observed group")
+    keys = []
+    for assignment in assignments:
+        if not isinstance(assignment, Mapping) or any(
+            type(assignment.get(key)) is not int for key in ("scene_id", "effect_id")
+        ):
+            raise EffectError("a scene group assignment names a catalogue scene")
+        found = _saved_scene(model.scenes.by_name, assignment)
+        if found is None or not model.scenes.accepts_group(found[1]):
+            raise EffectError("the assigned scene cannot run on this lamp's scene groups")
+        keys.append(found[0])
+    return intents.SceneGroups(tuple(keys))
 
 
 def _native(model: Model, content: Mapping[str, Any], diy_code: int | None) -> intents.NativeEffect | intents.Scene:

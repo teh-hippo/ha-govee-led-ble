@@ -22,7 +22,7 @@ from ...models.vocab import (
     native_body_kind,
 )
 from ...protocol.converters import PERCENT_MAX, PaletteTemperature
-from ..status import FieldKey
+from ..status import SCENE_ASSIGNMENTS, FieldKey
 from .effects import _start_code, _start_mode
 from .requests import (
     _DREAMVIEW_EVIDENCE,
@@ -58,6 +58,7 @@ from .requests import (
     RippleSpeed,
     Saved,
     Scene,
+    SceneGroups,
     SegmentBrightness,
     SegmentColour,
     SegmentColourTemp,
@@ -65,6 +66,7 @@ from .requests import (
     SetLogo,
     SetLowBlueLight,
     SetRegister,
+    SetSceneGroupLayout,
     Snapshot,
     SourceEffect,
     SwapParts,
@@ -74,6 +76,7 @@ from .requests import (
     WhiteSource,
     WholeRelativeBrightness,
 )
+from .scene_groups import resumed_groups
 from .video import _blank_policy, video_source
 
 CAPABILITIES = {
@@ -129,6 +132,8 @@ def leaves(m: Model, intent: Intent) -> tuple[str, int | None] | None:
             return "static", None
         case Scene(key) if m.scenes is not None and (scene := m.scenes.by_name.get(key)) is not None:
             return Start.SCENE, scene.code
+        case SceneGroups():
+            return Read.SCENE_GROUPS.value, 0
         case MusicIntent(slug) if m.music is not None:
             code = next((mode.code for mode in m.music.modes if mode.slug == slug), None)
             return None if code is None else ("music", code)
@@ -143,9 +148,13 @@ def leaves(m: Model, intent: Intent) -> tuple[str, int | None] | None:
     return _start_mode(route, intent), _start_code(route, intent)
 
 
-def resumed(m: Model, mode: object, reported: Callable[[FieldKey], object]) -> Scene | MusicIntent | VideoIntent | None:
+def resumed(
+    m: Model, mode: object, reported: Callable[[FieldKey], object]
+) -> Scene | SceneGroups | MusicIntent | VideoIntent | None:
     """Return a request only when the reported mode identifies the effect unambiguously."""
     match mode:
+        case (Read.SCENE_GROUPS, 0):
+            return resumed_groups(m, reported(SCENE_ASSIGNMENTS))
         case (Start.SCENE, int(code)) if m.scenes is not None and Capability.SCENE in m.capabilities:
             axis = m.scenes
             keys = [key for key, each in axis.by_name.items() if each.code == code and axis.accepts(each)]
@@ -309,6 +318,8 @@ def also_changed(m: Model, intent: Intent, mode: object) -> list[Read]:
         found.append(Read.DREAMVIEW_BRIGHTNESS)  # the positions are read back, not guessed
     if isinstance(intent, DreamviewMemberConnection):
         found.append(Read.DREAMVIEW_MEMBERS)
+    if isinstance(intent, SetSceneGroupLayout):
+        found.append(Read.COLOUR_MODE)
     if isinstance(intent, SetLightCount):
         found.extend((Read.POWER, Read.COLOUR_MODE))
         if Read.SEGMENTS not in m.status.bulk or Read.COLOUR_MODE not in m.reads:
@@ -322,10 +333,14 @@ def evidence(m: Model, intent: Intent) -> Evidence | None:
         return _DREAMVIEW_EVIDENCE[type(intent)]
     if isinstance(intent, InitialiseProjector):
         return ACK
+    if isinstance(intent, SceneGroups):
+        return Read.COLOUR_MODE
+    if isinstance(intent, SetSceneGroupLayout):
+        return Read.SCENE_GROUPS
     if isinstance(intent, RefreshInstallation):
         return Read.PHYSICAL_IC_COUNT
     if isinstance(intent, SetRegister):
-        if intent.register in m.write_only_registers:
+        if intent.register is Register.BRIGHTNESS_MODE or intent.register in m.write_only_registers:
             return ACK
         if intent.register is Register.CONFIGURED_STRINGS and Read.PHYSICAL_IC_COUNT in m.reads:
             return ACK

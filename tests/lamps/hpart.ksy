@@ -72,6 +72,7 @@ types:
             'command_op::combined_enable': parts::combined
             'command_op::swap': parts::empty
             'command_op::power_on_behaviour': power_on::setting
+            'command_op::brightness_mode': standard_commands::brightness_mode_cmd
             'command_op::light_count': light_count::operation
             'command_op::gradual': standard_commands::flag_cmd
             'command_op::gradual_early': standard_commands::flag_cmd
@@ -105,6 +106,7 @@ types:
             - standard_queries::domain::physical_ic_count
             - standard_queries::domain::parts
             - standard_queries::domain::power_on_behaviour
+            - standard_queries::domain::brightness_mode
             - standard_queries::domain::segments
       - id: body
         size: 17
@@ -122,6 +124,7 @@ types:
             'standard_queries::domain::physical_ic_count': standard_queries::zero_body
             'standard_queries::domain::parts': standard_queries::zero_body
             'standard_queries::domain::power_on_behaviour': power_on::query_body
+            'standard_queries::domain::brightness_mode': standard_queries::zero_body
             'standard_queries::domain::segments': standard_queries::segment_query_body(6)
   status_reply:
     params:
@@ -146,6 +149,7 @@ types:
             - standard_status::domain::physical_ic_count
             - standard_status::domain::parts
             - standard_status::domain::power_on_behaviour
+            - standard_status::domain::brightness_mode
             - standard_status::domain::segments
       - id: body
         size: 17
@@ -163,6 +167,7 @@ types:
             'standard_status::domain::physical_ic_count': standard_status::physical_ic_count_body
             'standard_status::domain::parts': standard_status::parts_body
             'standard_status::domain::power_on_behaviour': power_on::reply_body
+            'standard_status::domain::brightness_mode': standard_status::brightness_mode_body
             'standard_status::domain::segments': segment_page(segment_count, segment_group_size, true)
 enums:
   command_op:
@@ -175,5 +180,6 @@ enums:
     0x33: combined_enable
     0x34: swap
     0x41: power_on_behaviour
+    0x45: brightness_mode
     0x46: light_count
     0xa3: gradual

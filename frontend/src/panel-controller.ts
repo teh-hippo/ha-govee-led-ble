@@ -1,6 +1,7 @@
 import { EffectStudioApi } from "./api";
 import { AsyncRequestController, type AsyncRequestToken } from "./async-request-controller";
 import { cloneBuiltInDefaultBaselines } from "./built-in-default-state";
+import { sceneGroupsCatalogue } from "./scene-groups-editor";
 import { SINGLE_TEMPLATE_PREFIX, singleTemplateId, type CustomEffectListEntry } from "./custom-effect-list";
 import {
   blankCustomEffect, cloneEditableEffect, customEffectCategoryForItem, isEditableEffectContent,
@@ -67,8 +68,11 @@ export class PanelController {
     api: EffectStudioApi;
     deviceId: string;
     content: import("./types").EffectContent;
+    sceneGroups?: import("./types").SceneGroupsCatalogue;
+    previewAfterValidation: boolean;
   };
   private compatibilityRequested?: PanelController["compatibilityQueued"];
+  private sceneGroupsRevision = 0;
   private pendingTransition?: PendingTransition;
   private deviceRefresh?: {
     api: EffectStudioApi;
@@ -109,13 +113,24 @@ export class PanelController {
     if (!api || !device || device.effect_compatibilities === undefined ||
         this.model.editorSource.kind === "none" || !isEditableEffectContent(this.model.content)) return;
     const previous = this.compatibilityRequested;
+    const content = this.model.content;
+    const sceneGroups = content.kind === "scene_groups" ? sceneGroupsCatalogue(device.catalogue) : undefined;
     if (previous?.api === api && previous.deviceId === device.config_entry_id &&
-        previous.content === this.model.content) return;
-    const request = {api, deviceId: device.config_entry_id, content: this.model.content};
+        previous.content === content && previous.sceneGroups === sceneGroups) return;
+    const geometryOnly = content.kind === "scene_groups" && previous?.api === api &&
+      previous.deviceId === device.config_entry_id && previous.content === content;
+    const request = {api, deviceId: device.config_entry_id, content, sceneGroups, previewAfterValidation: !geometryOnly};
     this.compatibilityRequested = request;
     this.model.contentCompatibility = undefined;
+    if (content.kind === "scene_groups") {
+      this.preview.discardDraftPreview();
+      if (this.model.sceneGroupsDraftError) {
+        this.compatibilityQueued = undefined;
+        return;
+      }
+    }
     const item = this.model.currentItem;
-    const saved = item && !this.model.dirty ? device.effect_compatibilities[item.id] : undefined;
+    const saved = !geometryOnly && item && !this.model.dirty ? device.effect_compatibilities[item.id] : undefined;
     if (saved && item && saved.version === item.version) {
       this.compatibilityQueued = undefined;
       this.model.contentCompatibility = {deviceId: request.deviceId, content: request.content, result: saved};
@@ -138,9 +153,9 @@ export class PanelController {
           result = {state: "incompatible", reasons: [errorMessage(error)], version: 0};
         }
         if (this.api !== request.api || this.model.selectedDeviceId !== request.deviceId ||
-            this.model.content !== request.content) continue;
+            this.model.content !== request.content || this.compatibilityRequested !== request) continue;
         this.model.patch({contentCompatibility: {deviceId: request.deviceId, content: request.content, result}});
-        if (result.state === "compatible") this.preview.scheduleEdited();
+        if (result.state === "compatible" && request.previewAfterValidation) this.preview.scheduleEdited();
       }
     } finally {
       this.compatibilityRunning = false;
@@ -394,6 +409,10 @@ export class PanelController {
     entry: CustomEffectListEntry,
     returnFocus?: HTMLElement,
   ): Promise<void> {
+    if (entry.kind === "scene_groups") {
+      await this.requestTransition(() => this.editor.newEffect(entry.kind), returnFocus);
+      return;
+    }
     if (entry.kind !== "saved" && entry.kind !== "sized_palette" && entry.kind !== "spatial" && entry.kind !== "projection" && entry.kind !== "drawing") {
       await this.requestTransition(
         async () => {
@@ -1239,6 +1258,7 @@ export class PanelController {
       transitionEpoch === this.model.editorTransitionEpoch &&
       selectedDeviceId === this.model.selectedDeviceId &&
       sameLibraryItemVersion(this.model.currentItem, originatingItem) &&
+      !this.model.sceneGroupsDraftError &&
       isEditableEffectContent(this.model.content) &&
       this.currentEditorDocument() === sourceDocument;
     const savingSceneEditor = this.model.sceneEditorOpen;
@@ -1416,6 +1436,7 @@ export class PanelController {
       this.model.stateUpdatesUnavailable ||
       this.model.saving ||
       this.model.deletingCurrentItem ||
+      this.model.sceneGroupsDraftError !== undefined ||
       !isEditableEffectContent(this.model.content)
     ) {
       return false;
@@ -1435,6 +1456,7 @@ export class PanelController {
       transitionEpoch === this.model.editorTransitionEpoch &&
       this.model.currentItem?.id === sourceItemId &&
       this.model.selectedDeviceId === selectedDeviceId &&
+      !this.model.sceneGroupsDraftError &&
       this.currentEditorDocument() === sourceDocument;
     this.model.patch({ saving: true, notice: undefined });
     try {
@@ -1602,6 +1624,11 @@ export class PanelController {
         !this.model.liveApplyEnabled || transitionEpoch !== this.model.editorTransitionEpoch) {
       return false;
     }
+    if (item.content.kind === "scene_groups") {
+      if (this.model.currentItem !== item || !this.model.canApplyCurrentContent) return false;
+      this.preview.scheduleEdited();
+      return true;
+    }
     const configEntryId = device.config_entry_id;
     const consent = this.model.diyDestinationConsent;
     if (this.model.diyDestinationRequired && consent === undefined) {
@@ -1622,6 +1649,7 @@ export class PanelController {
     if (!api || !selectedDeviceId) {
       return undefined;
     }
+    const sceneGroupsRevision = this.sceneGroupsRevision;
     let refreshed: DeviceCapabilities;
     try {
       refreshed = await this.requestDeviceRefresh(api, selectedDeviceId);
@@ -1642,10 +1670,38 @@ export class PanelController {
     }
     this.model.patch({
       devices: this.model.devices.map((device) =>
-        device.config_entry_id === selectedDeviceId ? refreshed : device,
+        device.config_entry_id !== selectedDeviceId ? device : sceneGroupsRevision === this.sceneGroupsRevision ? refreshed : {
+          ...refreshed,
+          catalogue: this.withSceneGroups(refreshed.catalogue, device.catalogue.scene_groups),
+          effect_compatibilities: device.effect_compatibilities,
+        },
       ),
     });
     return refreshed;
+  }
+
+  public sceneGroupsChanged(configEntryId: string, sceneGroups: import("./types").SceneGroupsCatalogue | null) {
+    const previous = this.model.devices.find(device => device.config_entry_id === configEntryId);
+    if (!previous) return;
+    const catalogue = this.revisedSceneGroups(previous.catalogue, sceneGroups);
+    if (catalogue === previous.catalogue) return;
+    this.model.patch({
+      devices: this.model.devices.map(device => device.config_entry_id === configEntryId ? { ...device, catalogue } : device),
+    });
+  }
+
+  private revisedSceneGroups(
+    catalogue: DeviceCapabilities["catalogue"], sceneGroups: import("./types").SceneGroupsCatalogue | null,
+  ): DeviceCapabilities["catalogue"] {
+    const next = sceneGroups ?? undefined;
+    if (JSON.stringify(next) === JSON.stringify(catalogue.scene_groups)) return catalogue;
+    this.sceneGroupsRevision += 1;
+    return this.withSceneGroups(catalogue, next);
+  }
+
+  private withSceneGroups(catalogue: DeviceCapabilities["catalogue"], sceneGroups: DeviceCapabilities["catalogue"]["scene_groups"]) {
+    const customKinds = catalogue.custom_kinds.filter(kind => kind !== "scene_groups");
+    return { ...catalogue, scene_groups: sceneGroups, custom_kinds: sceneGroups ? [...customKinds, "scene_groups" as const] : customKinds };
   }
 
   private requestDeviceRefresh(
@@ -1728,10 +1784,13 @@ export class PanelController {
             previous !== undefined &&
             ((deviceState.segment_count !== undefined && deviceState.segment_count !== previous.segment_count) ||
               (deviceState.light_count !== undefined && deviceState.light_count !== previous.light_count));
+          const { scene_groups: sceneGroups, ...state } = deviceState;
+          const catalogue = previous && sceneGroups !== undefined
+            ? this.revisedSceneGroups(previous.catalogue, sceneGroups) : previous?.catalogue;
           this.model.patch({
             devices: this.model.devices.map((current) =>
               current.config_entry_id === deviceState.config_entry_id
-                ? { ...current, ...deviceState }
+                ? { ...current, ...state, catalogue: catalogue ?? current.catalogue }
                 : current,
             ),
           });

@@ -1,7 +1,9 @@
 """What the lamp is, learned from replies and advertisements, and the model settings its rules give."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 
+from ..models.geometry import SceneGroupLayout
 from ..models.versions import parse
 from ..models.vocab import (
     Geometry,
@@ -30,6 +32,7 @@ class Identity:
         self.wifi_hardware: str | None = None
         self.physical_ic_count: int | None = None
         self.configured_strings: int | None = None
+        self.scene_groups: SceneGroupLayout = ()
         self.protocol_ids: frozenset[ProtocolId] = frozenset()
         self.queried_protocol_id: ProtocolId | None = None
         self.advertised = False  # an advertisement has been seen, so `protocol_ids` is known
@@ -161,6 +164,7 @@ class Identity:
             self.wifi_hardware,
             self.physical_ic_count,
             self.configured_strings,
+            self.scene_groups,
             self.protocol_ids,
             self.advertised,
             self.queried_protocol_id,
@@ -177,6 +181,8 @@ class Identity:
                 lights=self.physical_ic_count,
                 configured_strings=self.configured_strings,
             )
+            if model.scene_groups_enabled:
+                model = replace(model, scene_groups=self.scene_groups)
             self._resolved = (key, model)
         return self._resolved[1]
 

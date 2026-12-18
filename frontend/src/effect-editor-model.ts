@@ -7,6 +7,7 @@ import {
   installAdvancedLayerLabels,
 } from "./advanced-effect-model";
 import { cloneMusicProfileContent, cloneVideoProfileContent } from "./profile-model";
+import { sceneGroupsCatalogue } from "./scene-groups-editor";
 import type {
   CustomEffectContent,
   DeviceCatalogue,
@@ -75,6 +76,11 @@ export function blankCustomEffect(
   familyOrSegmentCount?: number,
   variant?: number,
 ): CustomEffectContent {
+  if (kind === "scene_groups") {
+    const spec = sceneGroupsCatalogue(catalogue);
+    if (!spec) throw new Error("This light has no scene groups.");
+    return { kind, assignments: spec.groups.map(() => null) };
+  }
   if (kind === "accumulation") throw new Error("Choose an accumulation template.");
   if (kind === "source_fade" || kind === "section_fade") throw new Error("Choose a fade template.");
   if (kind === "projection") throw new Error("Choose a projection template.");
@@ -224,7 +230,7 @@ export function cloneCustomEffect(content: CustomEffectContent): CustomEffectCon
       segments: content.segments.map(colour => colour ? cloneRgb(colour) : null),
     };
   }
-  if (content.kind === "grouped" || content.kind === "palette" || content.kind === "palette_combined" || content.kind === "dual_section" ||
+  if (content.kind === "scene_groups" || content.kind === "grouped" || content.kind === "palette" || content.kind === "palette_combined" || content.kind === "dual_section" ||
       content.kind === "spatial" || content.kind === "projection" || content.kind === "drawing") return structuredClone(content);
   if (content.kind === "accumulation" || content.kind === "sized_palette" || content.kind === "source_fade" || content.kind === "section_fade") {
     return { ...content, palette: clonePalette(content.palette) };
@@ -256,7 +262,7 @@ export function updateAdvancedEditorContent(
 }
 
 const singleLayerKinds = ["painted", "palette", "accumulation", "sized_palette", "dual_section", "source_fade", "section_fade", "spatial"];
-const customKinds = [...singleLayerKinds, "palette_combined", "grouped", "layered", "projection", "drawing"];
+const customKinds = [...singleLayerKinds, "palette_combined", "grouped", "scene_groups", "layered", "projection", "drawing"];
 
 export function isCustomEffectContent(content: unknown): content is CustomEffectContent {
   return typeof content === "object" && content !== null && "kind" in content &&
@@ -298,6 +304,7 @@ export function customKindLabel(kind: unknown): string {
     palette: "Single",
     palette_combined: "Multi",
     grouped: "Bulb groups",
+    scene_groups: "Scene groups",
     layered: "Advanced",
     accumulation: "Accumulation",
     sized_palette: "Palette",
@@ -316,7 +323,7 @@ export function customKindLabel(kind: unknown): string {
 export function customEffectCategoryForKind(kind: unknown): CustomEffectCategory {
   if (kind === "static_rgb" || kind === "drawing") return "static";
   if (singleLayerKinds.includes(String(kind))) return "single-layer";
-  if (kind === "palette_combined" || kind === "grouped") return "multi-layer";
+  if (kind === "palette_combined" || kind === "grouped" || kind === "scene_groups") return "multi-layer";
   if (kind === "music") return "music";
   if (kind === "layered" || kind === "scene_layered" || kind === "projection") return "advanced";
   return "my-effects";

@@ -2,10 +2,12 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from typing import cast
 
 from homeassistant.core import HomeAssistant
 
-from ..models.vocab import Model
+from ..models.geometry import SceneGroupLayout
+from ..models.vocab import Model, Read
 from ..protocol.advertisement import read_advertisement
 from ..protocol.transport import BulkAssembly
 from . import intents, status
@@ -101,7 +103,9 @@ class Device:
                 return item.observed if not item.pending and item.confirmed and not item.stale else None
             return state.reported(key)
 
-        effect: intents.Scene | intents.MusicIntent | intents.VideoIntent | intents.Uploaded | None
+        effect: (
+            intents.Scene | intents.SceneGroups | intents.MusicIntent | intents.VideoIntent | intents.Uploaded | None
+        )
         effect = self.commands.recover_effect(verified_custom)
         if effect is None:
             if self.commands.has_authored_selector(mode):
@@ -164,6 +168,8 @@ class Device:
                 self._field_revisions.clear()
             self._identity_replies.update(event.identity)
             self.identity.update(event.identity)
+            if event.key == (Read.SCENE_GROUPS.value, 0):
+                self.identity.scene_groups = cast(SceneGroupLayout, event.fields[Read.SCENE_GROUPS.value])
             if event.key[0] in ("segments", "colour_segments") and model.status.kelvin_bars:
                 event = replace(event, fields=self.state.overlay_bar_kelvin(event.fields))
             changed = self.state.observe(event.fields, event.inline_music)

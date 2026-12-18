@@ -25,6 +25,8 @@ seq:
         'domain::power': zero_body
         'domain::projection': zero_body
         'domain::brightness': zero_body
+        'domain::brightness_mode': zero_body
+        'domain::scene_groups': zero_body
         'domain::colour_mode': colour_mode_query_body
         'domain::firmware': zero_body
         'domain::hardware': hardware_query_body
@@ -85,6 +87,8 @@ enums:
     0x41: power_on_behaviour
     0x42: source_parts
     0x43: dreamview_members
+    0x45: brightness_mode
+    0x48: scene_groups
     0x50: dreamview_brightness
     0x51: dreamview_saturation
     0x52: dreamview_sample

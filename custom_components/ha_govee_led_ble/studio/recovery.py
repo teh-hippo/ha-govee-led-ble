@@ -8,11 +8,13 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE
 
-from ..effects.compiler import compile_content, content_route
-from ..effects.content import EffectError
+from ..effects.compiler import compile_content, content_route, reported_signatures
+from ..effects.content import SCENE_GROUPS_KIND, EffectError
 from ..models.vocab import Model, Read, WhiteBalanceScale
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission, DeviceCommandError
+from ..runtime.state import DeviceState
+from ..runtime.status import SCENE_ASSIGNMENTS
 from ..storage import Document
 from .saved import ACTIVATION_MATCH, SavedEffects, SourceKind
 
@@ -60,6 +62,13 @@ class Session:
         self.last_music_model = None
         self.last_music_observation = None
         self.confirmed_signature = None
+
+
+def observed_scene_assignments(state: DeviceState, mode: tuple[str, int | None]) -> object:
+    if mode[0] != SCENE_GROUPS_KIND or not state.mode_current or state.field("mode").observed != mode:
+        return None
+    item = state.fields.get(SCENE_ASSIGNMENTS)
+    return item.observed if item is not None and item.confirmed and not item.pending and not item.stale else None
 
 
 def restores_settings(model: Model, intent: intents.Intent, snapshot: intents.Snapshot | None) -> bool:
@@ -130,10 +139,18 @@ class Recovery:
             compiled = compile_content(model, stored["content"], observed.get("diy_code"))
         except EffectError, ValueError:
             return None
+        state = coordinator.device.state
         if (
             compiled.diy_code != observed.get("diy_code")
             or compiled.signature != active.get("observable_signature")
-            or coordinator.device.state.value("mode") != compiled.mode
+            or state.value("mode") != compiled.mode
+            or (
+                compiled.scene_assignments
+                and compiled.signature
+                not in reported_signatures(
+                    model, compiled.mode, scene_assignments=observed_scene_assignments(state, compiled.mode)
+                )
+            )
         ):
             return None
         return compiled.intent

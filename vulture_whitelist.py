@@ -74,6 +74,9 @@ _.kaleidoscope_mode  # generated matrix motion writer
 _.ripple_settings  # generated matrix motion writer
 _.len_first  # generated dual section writer
 _.len_second  # generated dual section writer
+_.group_mask  # generated scene group assignment writer
+_.len_scene  # generated scene group assignment writer
+_.num_lengths  # generated scene group layout writer
 _.primary  # generated section palette writer
 _.num_records  # protocol/writers/effect_bodies.py
 _.num_brightness_blocks

@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, fields
 from typing import Any, Literal
 
+from ...models.geometry import SceneGroupLayout
 from ...models.vocab import (
     BlankScreenPolicy,
     EffectKind,
@@ -106,6 +107,19 @@ class Scene:
     key: str  # catalogue selector name
     speed: int | None = None  # a speed option the scene offers; None: its default
     body: bytes | None = None  # the user's own version of the scene; None: the catalogue's
+
+
+@dataclass(frozen=True)
+class SceneGroups:
+    keys: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SetSceneGroupLayout:
+    """Divide the installed lights into new scene groups, only while the lamp still reports `expected`."""
+
+    expected: SceneGroupLayout
+    groups: SceneGroupLayout
 
 
 @dataclass(frozen=True)
@@ -387,7 +401,7 @@ class Snapshot:
     """A replayable effect or static appearance and the settings to restore if changed."""
 
     appearance: Mapping[FieldKey, object] | None
-    effect: Scene | MusicIntent | VideoIntent | Uploaded | None = None
+    effect: Scene | SceneGroups | MusicIntent | VideoIntent | Uploaded | None = None
     settings: Mapping[FieldKey, object] = field(default_factory=dict)
 
 
@@ -412,6 +426,8 @@ type Intent = (
     | SwapParts
     | Query
     | Scene
+    | SceneGroups
+    | SetSceneGroupLayout
     | MusicIntent
     | VideoIntent
     | CalibrateWhiteBalance

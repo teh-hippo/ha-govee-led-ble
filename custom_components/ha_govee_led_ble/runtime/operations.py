@@ -85,6 +85,12 @@ def requested_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
             return result
         case intents.VideoIntent() if m.video is not None:
             return {"mode": intents.leaves(m, intent), **intents.setting_fields(m, intent)}
+        case intents.SceneGroups() if m.scene_groups:
+            return {"mode": intents.leaves(m, intent), status.SCENE_ASSIGNMENTS: intents.group_codes(m, intent)}
+        case intents.SceneGroups():
+            return {}
+        case intents.SetSceneGroupLayout(groups=groups):
+            return {Read.SCENE_GROUPS.value: groups}
         case (
             intents.WhiteBalance()
             | intents.EdgeBrightness()

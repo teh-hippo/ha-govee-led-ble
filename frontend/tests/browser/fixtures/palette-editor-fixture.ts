@@ -1,4 +1,5 @@
 import { LitElement, css, html } from "lit";
+export { render } from "lit";
 
 import {
   blankAdvancedContent,

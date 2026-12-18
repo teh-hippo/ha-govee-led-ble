@@ -7,6 +7,7 @@ meta:
     - selectors
     - early_commands
     - power_on
+    - scene_groups
 doc: |
   Reply bodies for the standard status domains. Read-only, so there is no writer.
   Each SKU schema declares which domains its reply frame accepts.
@@ -32,6 +33,8 @@ enums:
     0x41: power_on_behaviour  # power_on::reply_body
     0x42: source_parts
     0x43: dreamview_members  # dreamview bodies
+    0x45: brightness_mode  # brightness_mode_body
+    0x48: scene_groups  # scene_groups::geometry
     0x50: dreamview_brightness
     0x51: dreamview_saturation
     0x52: dreamview_sample
@@ -56,6 +59,7 @@ enums:
     0x0a: diy
     0x0f: rhythm_flag_music
     0x13: music
+    0x47: scene_groups
 types:
   logo_body:
     seq:
@@ -116,6 +120,7 @@ types:
             'colour_mode::whole_static': whole_static_mode
             'colour_mode::static': static_mode
             'colour_mode::scene': scene_mode
+            'colour_mode::scene_groups': scene_groups::mode
             'colour_mode::diy': diy_mode
             'colour_mode::rhythm_flag_music': selectors::rhythm_flag_music_selector
             'colour_mode::music': selectors::music_selector
@@ -225,6 +230,12 @@ types:
         size-eos: true
   current_limit_body:
     doc: Only a first byte of 1 enables the current limit; the reference ignores the remaining bytes.
+    seq:
+      - id: value
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  brightness_mode_body:
     seq:
       - id: value
         type: u1

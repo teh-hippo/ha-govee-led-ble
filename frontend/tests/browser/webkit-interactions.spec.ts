@@ -100,6 +100,77 @@ test("accumulation-only catalogue offers a new single-layer effect", async ({ pa
   await expect(browser).toHaveAttribute("data-requested-category", "single-layer");
 });
 
+test("scene compositions assign built-in scenes in group order", async ({ page }) => {
+  await page.evaluate(async () => {
+    const modulePath = "/src/scene-groups-editor.ts";
+    const fixturePath = "/tests/browser/fixtures/palette-editor-fixture.ts";
+    const { renderSceneGroups } = await import(modulePath);
+    const { render } = await import(fixturePath);
+    const spec = {
+      groups: [{ lights: 6, reversed: false }, { lights: 4, reversed: true }],
+      scenes: [
+        { scene_id: 1, effect_id: 2, name: "Sunrise" },
+        { scene_id: 1, effect_id: 3, name: "Sunset" },
+      ],
+    };
+    const host = document.createElement("main");
+    document.body.replaceChildren(host);
+    const install = (content: import("../../src/types").SceneGroupsContent) => {
+      host.dataset.content = JSON.stringify(content);
+      render(renderSceneGroups(content, spec, false, install), host);
+    };
+    install({ kind: "scene_groups", assignments: [null, null] });
+  });
+  const first = page.getByRole("combobox", { name: "Group 1 (6 lights)" });
+  const second = page.getByRole("combobox", { name: "Group 2 (4 lights, reversed)" });
+  await expect(first).toHaveValue("-1");
+  await second.selectOption({ label: "Sunrise" });
+  await first.selectOption({ label: "Sunset" });
+  await expect(page.locator("main")).toHaveAttribute("data-content", JSON.stringify({
+    kind: "scene_groups", assignments: [{ scene_id: 1, effect_id: 3 }, { scene_id: 1, effect_id: 2 }],
+  }));
+  await expect(second).toHaveValue("0");
+});
+
+test("scene-group layout edits split, resize and reverse groups before an explicit save", async ({ page }) => {
+  await page.evaluate(async () => {
+    const modulePath = "/src/scene-groups-editor.ts";
+    const fixturePath = "/tests/browser/fixtures/palette-editor-fixture.ts";
+    const { renderSceneGroupLayout } = await import(modulePath);
+    const { render } = await import(fixturePath);
+    const spec = {
+      groups: [{ lights: 20, reversed: false }, { lights: 10, reversed: true }],
+      scenes: [{ scene_id: 1, effect_id: 2, name: "Sunrise" }],
+      layout: { max_groups: 3, min_group_lights: 5 },
+    };
+    const host = document.createElement("main");
+    document.body.replaceChildren(host);
+    const install = (draft: import("../../src/types").SceneGroup[] | undefined) => render(renderSceneGroupLayout(spec, {
+      base: draft && spec.groups, draft, disabled: false, change: install,
+      save: (expected: unknown, groups: unknown) => { host.dataset.saved = JSON.stringify({ expected, groups }); },
+    }), host);
+    install(undefined);
+  });
+  await page.getByRole("button", { name: "Edit scene-group layout" }).click();
+  const save = page.getByRole("button", { name: "Save layout to light" });
+  await expect(save).toBeDisabled();
+  await page.getByRole("button", { name: "Split" }).first().click();
+  await expect(page.getByRole("button", { name: "Split" }).first()).toBeDisabled();
+  const first = page.getByRole("spinbutton", { name: "Group 1 lights" });
+  await first.fill("12");
+  await first.dispatchEvent("change");
+  await expect(page.getByRole("spinbutton", { name: "Group 2 lights" })).toHaveValue("8");
+  await first.fill("16");
+  await first.dispatchEvent("change");
+  await expect(first).toHaveValue("12");
+  await page.getByRole("group", { name: "Group 1 direction" }).getByRole("button", { name: "Reversed" }).click();
+  await save.click();
+  await expect(page.locator("main")).toHaveAttribute("data-saved", JSON.stringify({
+    expected: [{ lights: 20, reversed: false }, { lights: 10, reversed: true }],
+    groups: [{ lights: 12, reversed: true }, { lights: 8, reversed: false }, { lights: 10, reversed: true }],
+  }));
+});
+
 for (const variant of [0, 1]) {
   test(`accumulation variant ${variant + 1} edits, saves and reopens in Studio`, async ({ page }) => {
     await page.evaluate(async () => {

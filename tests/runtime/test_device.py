@@ -93,6 +93,8 @@ COMBINED_PARTS = replace(
     status=replace(PARTS.status, connect=(*PARTS.status.connect, ConnectRead(Read.PARTS))),
     pacing=Pacing(reply=0.02, read=0.02),
 )
+
+
 COMBINED_LAMP = pytest.mark.parametrize(
     "lamp", [Speaks(COMBINED_PARTS, "ihoment_HPART_EEFF", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
 )

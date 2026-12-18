@@ -30,6 +30,7 @@ from ..effects.content import (
 )
 from ..models.catalogue import Scene, SceneType, raw_catalogue
 from ..models.vocab import Capability, Scenes
+from ..protocol.writers.scene_groups import MAX_GROUPS
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission, DeviceCommandError
 from ..storage import StorageError
@@ -45,6 +46,7 @@ from . import (
     public_record,
     source,
 )
+from . import projection as model_studio
 from .saved import SourceKind
 from .store import ConflictError, LimitError, NotFoundError
 
@@ -92,6 +94,10 @@ SAFE_INTEGER = _strict_int(1, MAX_SAFE_INTEGER)
 CODE = _strict_int(0, 0xFFFF)
 CONTENT = vol.All(dict, _document)
 LABELS = vol.All([_strict_int(1, 0xFF)], vol.Length(max=1024))
+SCENE_GROUP_LAYOUT = vol.All(
+    [vol.Schema({vol.Required("lights"): _strict_int(1, 0xFFFF), vol.Required("reversed"): bool})],
+    vol.Length(min=1, max=MAX_GROUPS),
+)
 CONSENT = vol.Schema(
     {
         vol.Required("config_entry_id"): IDENTIFIER,
@@ -835,6 +841,37 @@ async def _template_default_set(
     return _template_detail(hass, entry, msg["template_id"])
 
 
+def _layout(groups: list[dict[str, Any]]) -> tuple[tuple[int, bool], ...]:
+    return tuple((group["lights"], group["reversed"]) for group in groups)
+
+
+@_command(
+    {
+        "type": "scene_groups/layout/set",
+        vol.Required("config_entry_id"): IDENTIFIER,
+        vol.Required("expected"): SCENE_GROUP_LAYOUT,
+        vol.Required("groups"): SCENE_GROUP_LAYOUT,
+    }
+)
+async def _scene_group_layout_set(
+    studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> Any:
+    """Save the lamp's group boundaries and directions; saved effects keep choosing only what plays on them."""
+    entry = _entry(hass, connection, msg, control=True)
+    coordinator = entry.runtime_data
+    intent = intents.SetSceneGroupLayout(_layout(msg["expected"]), _layout(msg["groups"]))
+    try:
+        coordinator.device.check(intent)
+        await studio.live.supersede(entry.entry_id, "scene_group_layout")
+        confirmed = await coordinator.submit(intent)
+    except ValueError as err:
+        raise CommandError("invalid_format", str(err)) from err
+    studio.device_changed(entry.entry_id)
+    if not confirmed:
+        raise CommandError(UNCONFIRMED, "the light did not confirm the scene group layout")
+    return {"scene_groups": model_studio.scene_groups(coordinator.resolved)}
+
+
 COMMANDS = (
     *(_list_devices, _device, _validate, _device_subscribe),
     *(_scene_list, _scene_get, _scene_default_set),
@@ -842,6 +879,7 @@ COMMANDS = (
     *(_user_state, _user_state_update, _apply),
     *(_preview, _preview_cancel, _preview_stop, _preview_release, _preview_subscribe),
     *(_music_edit_retained, _template_default, _template_default_set),
+    _scene_group_layout_set,
 )
 
 
