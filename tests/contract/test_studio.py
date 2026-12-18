@@ -169,9 +169,16 @@ async def test_panel_recovers_after_missing_bundle(hass, setup_entry) -> None:
 async def test_master_library_upgrade(hass, hass_storage, setup_entry, damage) -> None:
     key = _seed(hass_storage, "effect_library@2.4")
     backup = f"{key}.pre_rebuild_backup"
+    items = hass_storage[key]["data"]["items"].values()
+    music = next(item for item in items if item["content"]["kind"] == "music")
+    music["content"].update(
+        mode="hopping", calm=None, parameters={"background": [1, 35, 69], "relative_brightness": 18}
+    )
+    music["content_hash"] = canonical_hash(music["content"])
     expected = copy.deepcopy(hass_storage[key])
+    music["content"]["parameters"]["background"] = 0x012345
     legacy = json.loads((FIXTURES / "master_diy_kinds.json").read_text(encoding="utf-8"))
-    for item in hass_storage[key]["data"]["items"].values():
+    for item in items:
         content = item["content"]
         if content["kind"] in legacy:
             content["kind"] = legacy[content["kind"]]
