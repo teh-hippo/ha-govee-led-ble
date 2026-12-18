@@ -34,13 +34,11 @@ class Layer:
     pixels: tuple[Rgb | None, ...]
 
 
-def _coordinate_layer(parent: Any, layer: Layer, ordinal: int) -> Any:
+def _colour_groups(body: Any, layer: Layer) -> None:
     indices: dict[Rgb, list[int]] = {}
     for index, colour in enumerate(layer.pixels):
         if colour is not None:
             indices.setdefault(colour, []).append(index)
-    record = child(_Matrix.Layer, parent)
-    body = record.body = child(_Matrix.CoordinateLayer, record)
     data = body.data = child(_Matrix.ColourGroups, body)
     data.num_groups, data.groups = len(indices), []
     body.len_data = 1
@@ -50,6 +48,28 @@ def _coordinate_layer(parent: Any, layer: Layer, ordinal: int) -> Any:
         group.colour = rgb_node(group, colour)
         data.groups.append(group)
         body.len_data += 1 + _RGB + len(cells)
+
+
+def bulb(background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
+    root = schema_root("bulb_drawing")()
+    root.background = rgb_node(root, background)
+    root.brightness, root.show_type, root.num_layers = brightness, mode, len(layers)
+    root.layers = []
+    for ordinal, layer in enumerate(layers, 1):
+        record = child(root.Layer, root)
+        _colour_groups(record, layer)
+        record.speed, record.brightness, record.action = layer.speed, 100, layer.action
+        record.priority = ordinal if mode == DrawingMode.overlay else layer.priority
+        record.duration = layer.duration
+        record.length = _COORDINATE_RECORD - 1 + record.len_data  # no per-layer show type
+        root.layers.append(record)
+    return serialize(root, _COORDINATE_HEADER + sum(_WORD + record.length for record in root.layers))
+
+
+def _coordinate_layer(parent: Any, layer: Layer, ordinal: int) -> Any:
+    record = child(_Matrix.Layer, parent)
+    body = record.body = child(_Matrix.CoordinateLayer, record)
+    _colour_groups(body, layer)
     body.speed, body.brightness, body.action = layer.speed, 100, layer.action
     body.show_type = int(parent.show_type == DrawingMode.mixed and layer.role == "frame")
     body.priority = ordinal if parent.show_type == DrawingMode.overlay else layer.priority

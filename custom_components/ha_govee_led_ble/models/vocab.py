@@ -752,6 +752,7 @@ class Outcome:
     effects: Mapping[EffectKind, EffectRoute] | _Unset = _Unset.VALUE
     effects_layered: EffectRoute | _Unset | None = _Unset.VALUE
     effects_painted: EffectRoute | _Unset | None = _Unset.VALUE
+    effects_drawing: EffectRoute | _Unset | None = _Unset.VALUE
     effects_palette: EffectRoute | _Unset | None = _Unset.VALUE
     effects_palette_combined: EffectRoute | _Unset | None = _Unset.VALUE
     geometry_configured_strings: ConfiguredStrings | _Unset | None = _Unset.VALUE
@@ -834,6 +835,7 @@ class Outcome:
             (("effects",), self.effects),
             (("effects", EffectKind.LAYERED), self.effects_layered),
             (("effects", EffectKind.PAINTED), self.effects_painted),
+            (("effects", EffectKind.DRAWING), self.effects_drawing),
             (("effects", EffectKind.PALETTE), self.effects_palette),
             (("effects", EffectKind.PALETTE_COMBINED), self.effects_palette_combined),
             (("geometry", "configured_strings"), self.geometry_configured_strings),
