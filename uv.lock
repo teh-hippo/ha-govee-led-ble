@@ -868,7 +868,7 @@ wheels = [
 
 [[package]]
 name = "ha-govee-led-ble"
-version = "9.0.0rc2"
+version = "9.0.0rc3"
 source = { virtual = "." }
 dependencies = [
     { name = "bleak" },
