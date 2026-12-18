@@ -2,11 +2,22 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.protocol.writers import dual_section, projector, source_parts
+from custom_components.ha_govee_led_ble.protocol.writers import dual_section, effect_bodies, projector, source_parts
 from custom_components.ha_govee_led_ble.protocol.writers import native_bodies as native
 
 PALETTE = ((1, 2, 3), (4, 5, 6))
 UNKNOWN = native.OpaqueLayer(0xFE, b"\x03\x07\x00")
+
+
+def test_grouped_effect_reassigns_bulbs_and_merges_identical_bodies() -> None:
+    up = effect_bodies.bulb_body(10, 3, 50, PALETTE, effect_bodies.BulbSettings())
+    down = effect_bodies.bulb_body(10, 4, 50, PALETTE, effect_bodies.BulbSettings())
+    assert effect_bodies.grouped_body(20, [([1, 9], up), ([20], up), ([9], down)]) == bytes.fromhex(
+        "000203 010008 0a0000 0b00 0a32030202010203040506 000100 0a0000 0b00 0a32040202010203040506"
+    )
+    for selection in ([], [0], [21]):
+        with pytest.raises(ValueError, match="segment"):
+            effect_bodies.grouped_body(20, [(selection, up)])
 
 
 def test_native_diy_preserves_mixed_layers_but_cannot_retime_unknown_data() -> None:
