@@ -606,7 +606,6 @@ export interface DiyEffectFamily {
   palette_min?: number;
   variations: { id: string; label: string; variant: number; palette_min?: number }[];
 }
-export type PaletteDiyFamily = DiyEffectFamily;
 export interface EffectStudioModeOption { id: string; label: string }
 export interface CatalogueTemplate {
   id: string;

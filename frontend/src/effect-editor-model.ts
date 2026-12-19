@@ -4,7 +4,6 @@ import {
   cloneLayer,
   cloneAdvancedContent,
   cloneLayeredSceneContent,
-  installAdvancedLayerLabels,
 } from "./advanced-effect-model";
 import { cloneMusicProfileContent, cloneVideoProfileContent } from "./profile-model";
 import { sceneGroupsCatalogue } from "./scene-groups-editor";
@@ -40,7 +39,6 @@ export type LibraryItemSyncResult =
   | { action: "conflict"; summary: LibrarySummary }
   | { action: "reload"; summary: LibrarySummary };
 export const PAINTED_SEGMENT_COUNT = 15;
-export const EDITOR_EXTENSION_KEY = "ha_govee_led_ble.editor";
 export type PaintedSegmentDraft = PaintedContent["segments"][number];
 
 export function reactiveParameterValueText(parameter: string, value: number): string | undefined {
@@ -281,16 +279,6 @@ export function isAdvancedEditableContent(content: EffectContent): content is La
 export function editableLayerLabels(content: EffectContent): number[] | undefined {
   if (content.kind === "layered" && content.grouped) return undefined;
   return isAdvancedEditableContent(content) ? advancedLayerLabels(advancedEditorContent(content)) : undefined;
-}
-
-export function installLibraryItemEditorMetadata(item: LibraryItem): LibraryItem {
-  if (!isAdvancedEditableContent(item.content)) return item;
-  const extension = item.extensions[EDITOR_EXTENSION_KEY];
-  const labels = typeof extension === "object" && extension !== null && !Array.isArray(extension)
-    ? (extension as Record<string, unknown>).layer_labels
-    : undefined;
-  installAdvancedLayerLabels(advancedEditorContent(item.content), labels);
-  return item;
 }
 
 export function serialiseEditable(name: string, content: EditableEffectContent): string {
