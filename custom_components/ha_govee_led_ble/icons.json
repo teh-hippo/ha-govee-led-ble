@@ -1,0 +1,181 @@
+{
+  "entity": {
+    "light": {
+      "aurora": {
+        "default": "mdi:aurora"
+      },
+      "coarse_aurora": {
+        "default": "mdi:blur-linear"
+      },
+      "fine_aurora": {
+        "default": "mdi:blur"
+      },
+      "stars": {
+        "default": "mdi:star-four-points"
+      },
+      "top": {
+        "default": "mdi:format-vertical-align-top"
+      },
+      "middle": {
+        "default": "mdi:format-vertical-align-center"
+      },
+      "side": {
+        "default": "mdi:dock-left"
+      },
+      "bottom": {
+        "default": "mdi:format-vertical-align-bottom"
+      },
+      "source_0": {
+        "default": "mdi:lamp"
+      },
+      "source_1": {
+        "default": "mdi:spotlight-beam"
+      },
+      "left_bar": {
+        "default": "mdi:led-strip-variant"
+      },
+      "right_bar": {
+        "default": "mdi:led-strip-variant"
+      },
+      "pole": {
+        "default": "mdi:floor-lamp"
+      },
+      "base": {
+        "default": "mdi:lamp"
+      },
+      "panel": {
+        "default": "mdi:view-grid"
+      },
+      "ring": {
+        "default": "mdi:circle-outline"
+      }
+    },
+    "number": {
+      "low_blue_light": {
+        "default": "mdi:weather-night"
+      },
+      "light_count": {
+        "default": "mdi:counter"
+      },
+      "local_volume": {
+        "default": "mdi:volume-high"
+      }
+    },
+    "select": {
+      "brightness_mode": {
+        "default": "mdi:brightness-auto"
+      },
+      "configured_strings": {
+        "default": "mdi:led-strip-variant"
+      },
+      "curtain_direction": {
+        "default": "mdi:swap-horizontal"
+      },
+      "strip_direction": {
+        "default": "mdi:sign-direction"
+      },
+      "camera_position": {
+        "default": "mdi:camera"
+      },
+      "gradient": {
+        "default": "mdi:gradient-horizontal"
+      },
+      "power_on_behaviour": {
+        "default": "mdi:power-settings"
+      },
+      "local_sound": {
+        "default": "mdi:music-note"
+      }
+    },
+    "button": {
+      "initialise_projector": {
+        "default": "mdi:projector"
+      },
+      "refresh_installation": {
+        "default": "mdi:refresh"
+      },
+      "calibrate_white_balance": {
+        "default": "mdi:white-balance-auto"
+      }
+    },
+    "sensor": {
+      "logo": {
+        "default": "mdi:watermark"
+      },
+      "white_balance_calibrated": {
+        "default": "mdi:white-balance-auto"
+      },
+      "camera_status": {
+        "default": "mdi:camera"
+      }
+    },
+    "switch": {
+      "low_blue_light": {
+        "default": "mdi:weather-night"
+      },
+      "power_on_behaviour": {
+        "default": "mdi:restore"
+      },
+      "current_limit": {
+        "default": "mdi:current-dc"
+      },
+      "gradual": {
+        "default": "mdi:gradient-horizontal"
+      },
+      "touch_key": {
+        "default": "mdi:gesture-tap-button"
+      },
+      "top_enabled": {
+        "default": "mdi:format-vertical-align-top"
+      },
+      "middle_enabled": {
+        "default": "mdi:format-vertical-align-center"
+      },
+      "side_enabled": {
+        "default": "mdi:dock-left"
+      },
+      "bottom_enabled": {
+        "default": "mdi:format-vertical-align-bottom"
+      },
+      "panel_enabled": {
+        "default": "mdi:view-grid"
+      },
+      "ring_enabled": {
+        "default": "mdi:circle-outline"
+      },
+      "left_bar_enabled": {
+        "default": "mdi:led-strip-variant"
+      },
+      "right_bar_enabled": {
+        "default": "mdi:led-strip-variant"
+      },
+      "pole_enabled": {
+        "default": "mdi:floor-lamp"
+      },
+      "base_enabled": {
+        "default": "mdi:lamp"
+      },
+      "source_0_enabled": {
+        "default": "mdi:lamp"
+      },
+      "source_1_enabled": {
+        "default": "mdi:spotlight-beam"
+      },
+      "local_sound_enabled": {
+        "default": "mdi:speaker"
+      },
+      "local_sound_playback": {
+        "default": "mdi:play-circle"
+      },
+      "pairing_prompt": {
+        "default": "mdi:bluetooth-audio"
+      },
+      "quiet_start": {
+        "default": "mdi:volume-low"
+      },
+      "dreamview_laser": {
+        "default": "mdi:star-four-points"
+      }
+    }
+  }
+}
