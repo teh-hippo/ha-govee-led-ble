@@ -212,19 +212,8 @@ export const effectStudioPanelStyles = [
       cursor: pointer;
     }
 
-    .toolbar-mode-button > span,
-    .toolbar-mode-icon {
+    .toolbar-mode-button > span {
       display: block;
-    }
-
-    .toolbar-mode-icon {
-      --mdc-icon-size: var(--studio-icon-size);
-      display: inline-flex;
-      width: var(--studio-icon-size);
-      height: var(--studio-icon-size);
-      align-items: center;
-      justify-content: center;
-      line-height: 0;
     }
 
     .toolbar-control:hover {
@@ -499,12 +488,6 @@ export const effectStudioPanelStyles = [
       border-inline-end: var(--studio-border-width) solid var(--studio-border);
       background: var(--secondary-background-color, #f5f6f8);
       contain: layout paint style;
-    }
-
-    .button-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--studio-action-gap);
     }
 
     .mobile-name-label {
@@ -937,14 +920,6 @@ export const effectStudioPanelStyles = [
         display: none;
       }
 
-      .button-row {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-      }
-
-      .button-row button:first-child {
-        grid-column: 1 / -1;
-      }
     }
 
     @supports not (color: color-mix(in srgb, black, white)) {
