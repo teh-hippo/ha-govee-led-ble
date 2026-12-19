@@ -190,6 +190,7 @@ FLAGGED_COLOUR_QUERY = standard_queries.flagged_colour_mode
 COLOUR_SEGMENTS = standard_queries.colour_segments
 EARLY_GRADUAL_QUERY = standard_queries.gradual_early
 POWER_ON_STATE_QUERY = standard_queries.power_on_state
+BRANDED_AND_GBK_NAMES = ("ihoment_", "Govee_", "Minger_", "GBK_")  # GVH and GV names carry no ID for type 0
 
 
 HDR_POSITIONS = range(
@@ -1206,6 +1207,7 @@ __all__ = [
     "BAR_PALETTE",
     "BIG_ENDIAN_DIRECT_COLOUR",
     "BLUE",
+    "BRANDED_AND_GBK_NAMES",
     "BULB_RIBBON",
     "CHROMATIC_SCENE",
     "COLOUR_SEGMENTS",

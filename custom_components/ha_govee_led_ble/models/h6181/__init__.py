@@ -152,4 +152,5 @@ MODEL = Model(
     ),
     confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},
     protocol_id_names=("GBK_",),
+    require_named_protocol_id=True,
 )
