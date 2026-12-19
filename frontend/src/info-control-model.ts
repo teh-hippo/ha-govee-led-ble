@@ -38,6 +38,25 @@ export function rectIntersectsViewport(
   );
 }
 
+function centredLeft(
+  trigger: RectLike,
+  popover: Pick<RectLike, "width">,
+  viewport: ViewportBounds,
+  gutter: number,
+): number {
+  const maximumLeft = Math.max(
+    viewport.left + gutter,
+    viewport.left + viewport.width - popover.width - gutter,
+  );
+  return Math.min(
+    maximumLeft,
+    Math.max(
+      viewport.left + gutter,
+      trigger.left + (trigger.width - popover.width) / 2,
+    ),
+  );
+}
+
 export function popoverPosition(
   trigger: RectLike,
   popover: Pick<RectLike, "height" | "width">,
@@ -45,19 +64,8 @@ export function popoverPosition(
   gap: number,
   gutter: number,
 ): PopoverPosition {
-  const viewportRight = viewport.left + viewport.width;
   const viewportBottom = viewport.top + viewport.height;
-  const maximumLeft = Math.max(
-    viewport.left + gutter,
-    viewportRight - popover.width - gutter,
-  );
-  const left = Math.min(
-    maximumLeft,
-    Math.max(
-      viewport.left + gutter,
-      trigger.left + (trigger.width - popover.width) / 2,
-    ),
-  );
+  const left = centredLeft(trigger, popover, viewport, gutter);
   const below = trigger.bottom + gap;
   const above = trigger.top - gap - popover.height;
   const top =
@@ -87,19 +95,8 @@ export function anchoredPopoverLayout(
   gap: number,
   gutter: number,
 ): AnchoredPopoverLayout {
-  const viewportRight = viewport.left + viewport.width;
   const viewportBottom = viewport.top + viewport.height;
-  const maximumLeft = Math.max(
-    viewport.left + gutter,
-    viewportRight - popover.width - gutter,
-  );
-  const left = Math.min(
-    maximumLeft,
-    Math.max(
-      viewport.left + gutter,
-      trigger.left + (trigger.width - popover.width) / 2,
-    ),
-  );
+  const left = centredLeft(trigger, popover, viewport, gutter);
   const spaceBelow = Math.max(
     0,
     viewportBottom - gutter - trigger.bottom - gap,

@@ -255,10 +255,7 @@ export class EffectStudioApi {
       item_id: item.id,
       expected_version: item.version,
       updated_at: new Date().toISOString(),
-      ...(diyCode === undefined ? {} : { diy_code: diyCode }),
-      ...(destinationConsent === undefined ? {} : {
-        diy_destination_consent: destinationConsent,
-      }),
+      ...diyFields(diyCode, destinationConsent),
     });
     assertConfirmedDeployment(response);
   }
@@ -272,15 +269,7 @@ export class EffectStudioApi {
     destinationConsent?: DiyDestinationConsent,
   ): Promise<void> {
     const response = await this.call("apply", {
-      config_entry_id: configEntryId,
-      name,
-      content: effectContentToWire(content),
-      updated_at: new Date().toISOString(),
-      ...(provenance ?? {}),
-      ...(diyCode === undefined ? {} : { diy_code: diyCode }),
-      ...(destinationConsent === undefined ? {} : {
-        diy_destination_consent: destinationConsent,
-      }),
+      ...snapshotFields(configEntryId, name, content, provenance, diyCode, destinationConsent),
     });
     assertConfirmedDeployment(response);
   }
@@ -298,15 +287,7 @@ export class EffectStudioApi {
     await this.call("preview/apply", {
       session_id: sessionId,
       sequence,
-      config_entry_id: configEntryId,
-      name,
-      content: effectContentToWire(content),
-      updated_at: new Date().toISOString(),
-      ...(provenance ?? {}),
-      ...(diyCode === undefined ? {} : { diy_code: diyCode }),
-      ...(destinationConsent === undefined ? {} : {
-        diy_destination_consent: destinationConsent,
-      }),
+      ...snapshotFields(configEntryId, name, content, provenance, diyCode, destinationConsent),
     });
   }
 
@@ -571,6 +552,31 @@ class ApplyUnconfirmedError extends Error {
   ) {
     super(message);
   }
+}
+
+function diyFields(diyCode?: number, destinationConsent?: DiyDestinationConsent) {
+  return {
+    ...(diyCode === undefined ? {} : { diy_code: diyCode }),
+    ...(destinationConsent === undefined ? {} : { diy_destination_consent: destinationConsent }),
+  };
+}
+
+function snapshotFields(
+  configEntryId: string,
+  name: string,
+  content: EffectContent,
+  provenance?: PreviewSnapshotProvenance,
+  diyCode?: number,
+  destinationConsent?: DiyDestinationConsent,
+) {
+  return {
+    config_entry_id: configEntryId,
+    name,
+    content: effectContentToWire(content),
+    updated_at: new Date().toISOString(),
+    ...(provenance ?? {}),
+    ...diyFields(diyCode, destinationConsent),
+  };
 }
 
 function decodeLibraryMutation(value: unknown): LibraryMutationResult {

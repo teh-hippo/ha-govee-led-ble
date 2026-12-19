@@ -495,23 +495,11 @@ export class SceneBrowserWorkflow {
       name: summary.name,
     });
     try {
-      const item = await request.api.item(summary.id);
-      if (!this.requestIsCurrent(request)) {
+      const loaded = await this.loadCustomScene(request, summary);
+      if (!loaded) {
         return false;
       }
-      if (!isSceneContent(item.content)) {
-        throw new Error("This custom scene uses an unsupported definition.");
-      }
-      const content = item.content;
-      const scene = this.catalogueSceneForItem(item);
-      if (!scene) {
-        throw new Error("The source scene is not in this device catalogue.");
-      }
-      const detail = await request.api.sceneDetail(
-        request.deviceId,
-        scene.scene_id,
-        scene.effect_id,
-      );
+      const { item, content, scene, detail } = loaded;
       if (!this.requestIsCurrent(request) || sceneKey(detail.scene) !== sceneKey(scene)) {
         return false;
       }
@@ -981,6 +969,24 @@ export class SceneBrowserWorkflow {
     return true;
   }
 
+  // Undefined when the request went stale before the item arrived.
+  private async loadCustomScene(request: SceneRequestContext, summary: LibrarySummary) {
+    const item = await request.api.item(summary.id);
+    if (!this.requestIsCurrent(request)) {
+      return undefined;
+    }
+    if (!isSceneContent(item.content)) {
+      throw new Error("This custom scene uses an unsupported definition.");
+    }
+    const content = item.content;
+    const scene = this.catalogueSceneForItem(item);
+    if (!scene) {
+      throw new Error("The source scene is not in this device catalogue.");
+    }
+    const detail = await request.api.sceneDetail(request.deviceId, scene.scene_id, scene.effect_id);
+    return { item, content, scene, detail };
+  }
+
   private async reloadSelectedCustom(
     summary: LibrarySummary,
     expectedItem: LibraryItem,
@@ -990,21 +996,9 @@ export class SceneBrowserWorkflow {
     }
     const request = this.captureTargetRequest();
     try {
-      const item = await request.api.item(summary.id);
-      if (!this.requestIsCurrent(request)) return;
-      if (!isSceneContent(item.content)) {
-        throw new Error("This custom scene uses an unsupported definition.");
-      }
-      const content = item.content;
-      const scene = this.catalogueSceneForItem(item);
-      if (!scene) {
-        throw new Error("The source scene is not in this device catalogue.");
-      }
-      const detail = await request.api.sceneDetail(
-        request.deviceId,
-        scene.scene_id,
-        scene.effect_id,
-      );
+      const loaded = await this.loadCustomScene(request, summary);
+      if (!loaded) return;
+      const { item, content, scene, detail } = loaded;
       const currentItem = this.stateValue.selectedItem;
       if (
         !this.requestIsCurrent(request) ||
