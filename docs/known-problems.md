@@ -118,8 +118,10 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   16-byte-tag request: the reference changes the fragment count after authenticating it. The fragmented path
   has software vectors but no physical confirmation.
 
-- **H6182 discovery.** Only an observed original name or a `GBK_` name with a protocol ID selects a controller.
-  Unlisted pairs follow 2/1 as an unlisted-ID fallback.  Original controllers require hardware but not firmware.  Visible colour and restoration remain unverified on hardware.
+- **H6159 and H6182 discovery.** Only an observed original name or a `GBK_` name with a protocol ID selects a controller.
+  A `GBK_` name with an unlisted pair follows 2/1; the reference uses the original controller on H6159 and does not
+  admit the lamp on H6182.  Original controllers require hardware but not firmware: one missed firmware reply leaves
+  firmware-gated features off until reconnect.  Visible colour and restoration remain unverified on hardware.
 - **H1A42 scenes.** The catalogue offers Illumination and White Light (42 and 43), but the lamp refuses them
   (issue #769).  Its catalogue excludes both.
 - **H6179 scenes.** The generator selects the seven built-in codes from the download, retaining local template

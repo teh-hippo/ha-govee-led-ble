@@ -158,5 +158,5 @@ MODEL = Model(
     confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},
     protocol_id_names=("GBK_",),
     require_named_protocol_id=True,
-    original_controller_names=("ihoment_H6182_", "Govee_H6182_", "Minger_H6182_", "GVH6182_", "GV6182"),
+    original_controller_names=("ihoment_H6182_", "Govee_H6182_", "Minger_H6182_", "GVH6182_", "GV6182_", "GV6182"),
 )

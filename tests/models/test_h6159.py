@@ -6,11 +6,13 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.h6159 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Model, resolve
+from custom_components.ha_govee_led_ble.models.vocab import Model, ProtocolId, resolve
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime import status
+from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
+    Colour,
     ColourTemp,
     MusicIntent,
     PaletteDiy,
@@ -56,7 +58,9 @@ def test_styled_cancel_replays_only_the_matching_observation(
         return body + bytes([xor_checksum(body)])
 
     device, notify = listening_device
-    device.identity.observe_advertisement(frozenset({pair}) if pair else frozenset(), "GBK_H6159_EEFF")
+    device.identity.observe_advertisement(
+        frozenset({pair}) if pair else frozenset(), f"{'GBK' if pair else 'ihoment'}_H6159_EEFF"
+    )
     device.identity.update({"firmware": "2.04.00", "hardware": "2.01.00"})
     model = device.identity.current
     notify(packet(f"aa 05 {selector} 00 07 {style} 01 98 76 54"))
@@ -78,6 +82,35 @@ def test_styled_cancel_replays_only_the_matching_observation(
     for uploaded in ("30", "31"):
         notify(packet(f"aa 05 {selector} {uploaded} 20"))
         assert device.snapshot() is None
+
+
+@pytest.mark.parametrize(
+    ("name", "protocol", "selector"),
+    [
+        ("ihoment_H6159_EEFF", ProtocolId(1, 1), 0x02),
+        ("ihoment_H6159_EEFF", ProtocolId(2, 1), 0x02),
+        ("GVH6159_EEFF", ProtocolId(2, 1), 0x02),
+        ("GV6159_EEFF", ProtocolId(2, 1), 0x02),
+        ("GV6159EEFF", ProtocolId(2, 1), 0x02),
+        ("GV6159_ABC", ProtocolId(2, 1), 0x02),
+        ("GBK_H6159_EEFF", ProtocolId(2, 1), 0x0D),
+        ("GBK_H6159_EEFF", ProtocolId(1, 1), 0x0D),
+    ],
+)
+def test_only_a_gbk_name_supplies_the_protocol_id(name: str, protocol: ProtocolId, selector: int) -> None:
+    identity = Identity(MODEL)
+    identity.observe_advertisement(frozenset({protocol}), name)
+    identity.update({"firmware": "1.07.02", "hardware": "1.00.02"})
+    assert not identity.missing
+    assert frames(identity.current, Colour((0xFF, 0x61, 0x00)))[-1][:6] == bytes([0x33, 5, selector, 0xFF, 0x61, 0x00])
+
+
+@pytest.mark.parametrize("name", ["GV6159A", "GV6159_A", "GV6159_AB"])
+def test_a_truncated_compact_name_keeps_the_established_controller(name: str) -> None:
+    identity = Identity(MODEL)
+    identity.observe_advertisement(frozenset({ProtocolId(2, 1)}), "GBK_H6159_EEFF")
+    identity.observe_advertisement(frozenset(), name)
+    assert identity.protocol_id == ProtocolId(2, 1)
 
 
 def _reply(model: Model, prefix: bytes) -> status.Reply:
@@ -133,18 +166,19 @@ def test_brightness_and_picker_kelvin_follow_the_effective_identity(
 ) -> None:
     model = resolve(MODEL, "1.03.00", "1.00.00", protocol)
     assert frames(model, Brightness(50))[-1][2] == brightness
+    assert frames(model, Colour((0xFF, 0x61, 0x00)))[-1][:6] == bytes([0x33, 5, selector, 0xFF, 0x61, 0x00])
     command = frames(model, ColourTemp(4000))[-1]
     companion = bytes(model.commands.kelvin(4000)[1])
     assert command[:3] == bytes([0x33, 5, selector])
-    if protocol is None:
+    if selector == 0x02:
         assert command[3:6] == b"\xff\xff\xff"
         assert command[6:10] == b"\x01" + companion
     else:
         assert command[3:6] == companion
         assert command[6:11] == (4000).to_bytes(2, "big", signed=True) + companion
-    for reply_selector in (0x02, 0x0D):
-        reply = _reply(model, bytes([0xAA, 5, reply_selector]) + companion + b"\x0f\xa0" + companion)
-        assert reply.fields[("colour", 1)] == 4000
+    assert _reply(model, b"\xaa" + command[1:19]).fields[("colour", 1)] == 4000
+    rgb = frames(model, Colour((0xFF, 0x61, 0x00)))[-1]
+    assert _reply(model, b"\xaa" + rgb[1:19]).fields[("colour", 1)] == (0xFF, 0x61, 0x00)
 
 
 @pytest.mark.parametrize(
