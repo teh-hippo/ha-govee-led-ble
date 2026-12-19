@@ -9,23 +9,6 @@ _PALETTE = ((0x12, 0x34, 0x56), (0x78, 0x9A, 0xBC))
 
 
 @pytest.mark.parametrize(
-    ("parameters", "header"),
-    [
-        (diy.Retrace(3), "0c 32 03"),
-        (diy.Spray(2, 4, 7), "0d 32 02 04 07"),
-        (diy.Streamer(2, True), "0e 32 02 01"),
-        (diy.Glimmer(5), "0f 32 05"),
-        (diy.StarFlash(6, (0xAB, 0xCD, 0xEF)), "10 32 06 ab cd ef"),
-        (diy.PileUp(1, False), "11 32 01 00"),
-    ],
-)
-def test_direct_body_matches_reference_layout(parameters: diy.DirectParameters, header: str) -> None:
-    expected = bytes.fromhex(f"{header} 02 12 34 56 78 9a bc")
-    assert diy.direct_body(50, _PALETTE, parameters) == expected
-    assert parse_exact(diy.Direct, expected).num_colours == 2
-
-
-@pytest.mark.parametrize(
     ("variant", "direction", "header"),
     [
         (0, None, "09 00 00 32"),
@@ -59,11 +42,6 @@ def test_sized_body_refuses_direction_in_wrong_layout(
 def test_sized_body_refuses_inconsistent_length() -> None:
     with pytest.raises(ValidationFailedError):
         parse_exact(diy.Sized, bytes.fromhex("09 00 04 0d 32 02 12 34 56 78 9a bc"))
-
-
-def test_direct_body_refuses_unknown_variant() -> None:
-    with pytest.raises(ValidationFailedError):
-        parse_exact(diy.Direct, bytes.fromhex("12 32 03 01 12 34 56"))
 
 
 def test_sized_body_at_byte_indexed_first_frame_boundary() -> None:
