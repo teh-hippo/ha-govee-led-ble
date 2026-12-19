@@ -60,7 +60,7 @@ class Identity:
             self.hardware = hardware
         for pair in self.model.protocol_ids:
             if protocol == str(pair):
-                self.observe_advertisement(frozenset({pair}))
+                self.protocol_ids, self.advertised = frozenset({pair}), True
 
     @property
     def hardware(self) -> str | None:

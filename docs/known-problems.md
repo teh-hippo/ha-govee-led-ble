@@ -122,6 +122,10 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   On H6182 a `GBK_` name with an unlisted pair follows 2/1; the reference does not admit the lamp.  Original
   controllers require hardware but not firmware: one missed firmware reply leaves firmware-gated features off until
   reconnect.  Visible colour and restoration remain unverified on hardware.
+- **`GBK_` pairs on the K-list strips.**  The reference sends H6179 at 10/1 or 10/2 to a separate later controller
+  that the model does not implement; it runs the 1/1 rules and reports the ID.  H6138 and H6139 below 10/1 use
+  the original controller in the reference but follow 10/2 here.  An unlisted H6181 pair, which the reference does
+  not admit, follows 10/2.  No lamp with these identities has been reported.
 - **H1A42 scenes.** The catalogue offers Illumination and White Light (42 and 43), but the lamp refuses them
   (issue #769).  Its catalogue excludes both.
 - **H6179 scenes.** The generator selects the seven built-in codes from the download, retaining local template

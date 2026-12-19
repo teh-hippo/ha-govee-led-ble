@@ -180,3 +180,12 @@ async def test_unmeasured_white_replaces_old_colour_without_confirming_or_replay
     lamp.clients[-1].notify(white)
     assert not device.state.field(key).confirmed
     assert device.snapshot(static=True) is None
+
+
+def test_a_pairless_gbk_name_neither_establishes_nor_replaces_a_controller() -> None:
+    identity = Identity(MODEL)
+    identity.observe_advertisement(frozenset(), "GBK_H6181_ABCD")
+    assert "protocol ID (from its advertisement)" in identity.missing
+    identity.observe_advertisement(frozenset({(10, 1)}), "GBK_H6181_ABCD")
+    identity.observe_advertisement(frozenset(), "GBK_H6181_ABCD")
+    assert identity.protocol_id == (10, 1)

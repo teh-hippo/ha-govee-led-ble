@@ -2,6 +2,7 @@
 
 from .. import effects
 from ..vocab import (
+    BRANDED_AND_GBK_NAMES,
     COLOUR_SEGMENTS,
     EARLY_COMMANDS,
     EARLY_EDITOR_ROUTE,
@@ -246,4 +247,5 @@ MODEL = Model(
             otherwise=Outcome(effects_layered=None, layered_recipe=None),
         ),
     ),
+    protocol_id_names=BRANDED_AND_GBK_NAMES,
 )

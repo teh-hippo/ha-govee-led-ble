@@ -2,6 +2,7 @@
 
 from .. import status
 from ..vocab import (
+    BRANDED_AND_GBK_NAMES,
     COLOUR_SEGMENTS,
     EARLY_COMMANDS,
     EARLY_EDITOR_ROUTE,
@@ -279,4 +280,5 @@ MODEL = Model(
         ),
     ),
     pacing=Pacing(byte_index_upload_interval=0.12, identity_interval=0.12),
+    protocol_id_names=BRANDED_AND_GBK_NAMES,
 )

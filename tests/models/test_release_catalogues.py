@@ -111,7 +111,7 @@ def test_legacy_diy_slot_and_identity_refresh() -> None:
     identity.update({"firmware": "1.08.08"})
     assert identity.hardware == "1.00.03"
     assert identity.current.segments == 15
-    identity.advertisement({0x8803: bytes.fromhex("ec000a01")})
+    identity.advertisement({0x8803: bytes.fromhex("ec000a01")}, "ihoment_H6102_EEFF")
     assert identity.protocol_id == (10, 1)
     assert frames(identity.current, intent)[0][0] == 0xA3
 
