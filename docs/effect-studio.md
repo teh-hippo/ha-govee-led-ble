@@ -1,0 +1,115 @@
+# Effect Studio guide
+
+Effect Studio is a Home Assistant sidebar panel showing your device's available effect controls.
+Explore built-in scenes, create effects with colours and layers, tune music and camera/video settings, and preview changes live before saving.
+Where offered, enable **Register Effect Studio panel** in the light's setup or options to add the panel.
+
+## Permissions
+
+Studio follows Home Assistant permissions for each light.
+Read permission allows viewing; control permission also allows Apply and Live preview.
+Shared library and default changes remain administrator-only.
+
+## Live preview, Apply and Cancel
+
+Live preview runs only while the light is on.
+Turning Live off stops previewing and leaves both the light and draft as they are.
+If Studio can recover the original appearance, Cancel restores it without changing power or discarding the draft.
+Leaving the editor does not restore the light.
+A successful Apply or newer light command takes precedence, and Studio reports a failed restore if the light does not confirm it.
+**Effect off** restores a known static appearance only when the light accepts a static colour command.
+
+## The Custom effect name
+
+After Studio applies an unsaved effect, the light shows **Custom** if its report matches the confirmed application and no listed native effect names it.
+An uploaded template's selector alone does not identify its contents.
+Saved effects that require permission to overwrite a DIY slot also show **Custom** while their confirmed application matches.
+Their names stay out of the light's effect list because selecting a name cannot grant overwrite permission.
+See [known limits](known-problems.md) for what the light cannot report.
+
+## Editors
+
+### Palettes and bulb groups
+
+Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
+For **Bulb groups**, select bulbs by number and choose an effect for each group.  Selecting a bulb in another group moves it there.
+The group picker lists only effects available on selected bulbs.
+
+### Canvas
+
+On segmented lights, choose **Canvas** to set a colour for each segment and save the full layout.
+New canvases and **Clear all** set every segment Off (black), so you can paint only the segments you want lit.
+Recall a saved canvas with Studio **Apply**, the light's **Effect** list, or the `ha_govee_led_ble.apply_custom_effect` service.
+It sets static segment colours rather than starting an animation.
+
+### Drawings, Spatial motions and projections
+
+Matrix drawings, Spatial motions and projections require a confirmed DIY slot (1–240) when applied.
+Choosing a slot can replace its previous effect.  Saving to the Studio library alone does not write to the light.
+
+## Model notes
+
+### Bulbs: H6006 and H600A
+
+The H6006 is a single E27 Smart LED Bulb with dimming, RGB colour, 2700–6500 K white, built-in scenes and custom whole-bulb palette effects.
+On H6006 and H600A, choose **Single** to animate the whole bulb with Fade, Jumping, Blinking or Breathe, or **Multi** to mix styles.
+
+### Strips: H6144, H6159 and H6195
+
+The H6195 Smart Multicolour Strip Light controls both 10 m RGB strips together, including white tones from 2000 to 9000 K.
+Its whole-light palette editor, also used on H6159, offers Fade, Jumping and Blinking, separately or combined.
+Use the light's effect list for scenes and onboard music available on your controller.
+H6195 also offers a hidden **Power-on behaviour** entity to choose the previous state, on or off after power returns.
+The lamp acknowledges changes to this setting but the integration cannot read it back.
+
+H6144 is a two-strip RGBIC light with two 5 m strips, 50 lights and 15 colour sections.
+It offers power, brightness, RGB colour, colour temperature, scenes, music and section colour controls.
+Section brightness and Paint become available at firmware 1.06.00 with hardware 1.00.01 or later on Telink controllers; protocol 2/1 also offers them.
+
+### TV backlights: H6097
+
+On H6097, setting a segment's brightness changes its whole group: 1–3, 4–7, 8–10 or 11–14.  Colour and colour temperature remain individually selectable.
+
+### Lamps and ceiling lights: H6020, H6022, H60A6 and H60B0
+
+On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block or Fade.
+Choose **Paint** instead to colour individual positions.
+On H60A6, the ring supports colour and colour temperature on its segments on supported firmware, hardware and Bluetooth protocol combinations; brightness applies to the whole lamp.
+Home Assistant still shows a brightness slider on colour-only part lights because every colour mode includes one; an unsupported part-brightness request raises an explicit error instead of pretending to dim that part.
+
+H60B0 offers fades for the whole light or top and the side, depending on its controller.
+
+On H6020, H6022 and H70B1, **Draw on grid** and **Canvas layers and frames** open the same drawing editor.
+Choose **Canvas** to show layers together or **Animation** to play frames in sequence.
+New layers start blank.  **Clear layer** removes only that layer's paint, leaving the shared background and other layers intact.
+H6020 also offers background and foreground layers around a sequence, and Spatial motions with adjustable patterns.
+
+### Star Light Projector: H6093
+
+Choose a projection preset under **Effects**, or open **Advanced** to control Stars and Aurora independently.
+Saved projections are separate from the projector's first-use initialisation.
+
+**Initialise projector** turns projection on at full brightness and replaces the appearance with blue aurora and stars.  It never runs automatically.
+Do not automate it after a restart.  On protocol 1/1, individual Stars and Aurora edits read the current appearance from the lamp.
+On 1/2 and 2/1, use a scene or a complete saved projection instead.  Initialising the lamp does not enable individual edits on those revisions.
+On protocol 1/1, turn projection on in native appearance mode to edit the stars and aurora independently.
+Later protocols do not report a complete appearance.  Selecting a local sound starts it; playback and speaker volume are separate controls.
+
+### Outdoor and curtain lights: H7046, H705F and H70B1
+
+On H7046, numbered palettes offer preset variations.  Choose **Twinkle** to set a background colour and synchronise the bulbs.
+On H7046 controllers with protocol 1/2 or 1/3, **Drawing** lets you paint the 55 lights inside a bulb and combine up to three layers or animation frames.
+
+The H705F Govee Permanent Outdoor Lights 2 (150 ft) is a string of RGB and white lights for mounting along eaves.
+Nine strings of 12 lights form up to 27 colour sections.  Use **Paint** for individual lights, or **Canvas** for static section colours.
+The **Brightness mode** configuration select chooses Fixed or Smart brightness, independently of the light's brightness level.
+Where the light reports a compatible controller and layout, choose **Multi-Layered → Scene groups** in Effect Studio to run a built-in scene on each group at the same time.
+Choose a scene for every reported group.  The list uses the lamp's scene groups, not its 27 colour sections, and saved assignments stay in Home Assistant.
+Below the assignments, **Edit scene-group layout** splits, merges, resizes or reverses the groups, then saves the layout to the light only when you choose **Save layout to light**.
+Each group keeps at least five lights, and Apply and Live never change the layout.
+
+On a single H70B1 curtain, draw on a 20 × 26 grid with up to five layers or frames.
+**Default frame duration** sets the time for new frames.  Use **Apply to all frames** to change existing timings too.
+Each frame starts at 0.5 seconds unless you change the default.  **Effect Speed** controls movement or flashing
+within a frame, not the time before the next frame.  Choose **Still** for no movement.
+**Play** previews frame order and timing locally, without simulating movement or brightness or writing to the light.
