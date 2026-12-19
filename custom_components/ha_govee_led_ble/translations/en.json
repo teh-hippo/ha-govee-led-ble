@@ -32,7 +32,7 @@
           "model": "Device Model"
         },
         "data_description": {
-          "model": "Pick the exact model this light advertises. Changing it removes this light's model-specific effect options and Studio records."
+          "model": "Pick the exact model this light advertises. Changing it clears this light's effect options and its Effect Studio settings and defaults. Your saved effects are kept."
         }
       }
     },
@@ -336,12 +336,12 @@
         "data_description": {
           "connection_mode": "Release disconnects after use so the vendor app can connect. Hold keeps the BLE connection open and may prevent the app from connecting.",
           "register_effect_studio": "Registers one shared panel for all users while any enabled light has this option checked.  To hide it only for yourself, use your Home Assistant profile's sidebar settings.  Light controls and effects are unchanged.",
-          "scenes": "Show the light's built-in scenes.",
-          "video": "Show video and camera sync modes, for lights that support them.",
-          "effects": "Show the light's built-in effects.",
-          "multi_layered": "Show effects built from several layers or groups of segments.",
-          "reactive": "Show music-reactive effects, for lights that support them.",
-          "advanced": "Show layered and DIY effects that Effect Studio can edit in depth.",
+          "scenes": "Show the light's built-in scenes and your saved scenes.",
+          "video": "Show the light's video sync modes.",
+          "effects": "Show your saved effects, such as solid colours, colour per segment and palettes.",
+          "multi_layered": "Show effects that combine several effects at once or run on groups of segments.",
+          "reactive": "Show music-reactive effects.",
+          "advanced": "Show layered effects and the light's own DIY and paint effects.",
           "prefix_effect_names": "Adds the category to each effect name. Update any automations that use effect names.",
           "always_include_custom_effects": "Keeps your saved custom effects visible even when their category is off. Effects that need overwrite permission stay hidden."
         }
