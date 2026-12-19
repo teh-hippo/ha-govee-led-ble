@@ -28,9 +28,11 @@ Effect Studio is a sidebar panel for designing your lights' effects, with live p
 - Tune music and camera/video settings where your light supports them.
 - Recall saved effects from Studio, the light's **Effect** list or an automation action.
 
-![Effect Studio custom effect editor](docs/images/effect-studio-effects.png)
+![Effect Studio editing the layers, colours and applied area of the Aurora scene on an H618A strip](docs/images/effect-studio-scene-editor.png)
 
-![Effect Studio scene browser](docs/images/effect-studio-scenes.png)
+| Paint a static Canvas | Tune video sync on a TV backlight |
+| --- | --- |
+| ![Effect Studio painting 15 strip segments in five colours](docs/images/effect-studio-canvas.png) | ![Effect Studio video settings for the Movie mode on an H6199 TV backlight](docs/images/effect-studio-video.png) |
 
 Studio shows only the controls your model and firmware support.
 Read the [Effect Studio guide](docs/effect-studio.md) for permissions, preview behaviour and model-specific editors.

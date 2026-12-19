@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Govee LED BLE for Home Assistant</title>
+  <meta name="description" content="Local Bluetooth control of Govee lights in Home Assistant, with Effect Studio for designing scenes, canvases and video sync.">
+  <meta property="og:title" content="Govee LED BLE for Home Assistant">
+  <meta property="og:description" content="Local Bluetooth control of Govee lights, with Effect Studio for designing your own effects.">
+  <meta property="og:image" content="images/effect-studio-scene-editor.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Home Assistant integration</p>
+      <h1>Govee LED BLE</h1>
+      <p class="lede">Local control of Govee lights over Bluetooth, with <strong>Effect Studio</strong> for designing your own scenes, canvases and video sync.  No cloud account needed.</p>
+      <div class="actions">
+        <a class="button primary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=teh-hippo&amp;repository=ha-govee-led-ble&amp;category=integration">Install from the Marketplace</a>
+        <a class="button" href="https://github.com/teh-hippo/ha-govee-led-ble">View on GitHub</a>
+      </div>
+      <p class="badges">
+        <img alt="Marketplace installs" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&amp;query=%24.ha_govee_led_ble.total&amp;label=Marketplace%20installs&amp;color=41BDF5&amp;cacheSeconds=15600">
+        <img alt="Latest release" src="https://img.shields.io/github/v/release/teh-hippo/ha-govee-led-ble">
+        <img alt="Home Assistant 2026.11 or newer" src="https://img.shields.io/badge/HA-2026.11%2B-blue.svg">
+      </p>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap showcase">
+      <img src="images/effect-studio-scene-editor.png" alt="Effect Studio editing the layers, colours and applied area of the Aurora scene on an H618A strip" width="2160" height="1350">
+    </section>
+
+    <section class="wrap features">
+      <article>
+        <h2>Local and private</h2>
+        <p>Connect directly or through an ESPHome Bluetooth proxy.  Lights are discovered automatically and keep working without the internet.</p>
+      </article>
+      <article>
+        <h2>Effect Studio</h2>
+        <p>Browse built-in scenes, then tune colours, speed and layers with live preview on the lamp before you save.</p>
+      </article>
+      <article>
+        <h2>Paint and draw</h2>
+        <p>Colour individual segments, save static canvases, draw on grid lights and animate frames.</p>
+      </article>
+      <article>
+        <h2>Music and video sync</h2>
+        <p>Adjust sensitivity, colour mode, capture area and image settings where your light supports them.</p>
+      </article>
+      <article>
+        <h2>Automations</h2>
+        <p>Recall saved effects, paint segments and control DreamView groups from scripts and automations.</p>
+      </article>
+    </section>
+
+    <section class="wrap gallery">
+      <figure>
+        <img src="images/effect-studio-canvas.png" alt="Effect Studio painting 15 strip segments in five colours" width="1530" height="840" loading="lazy">
+        <figcaption>Paint a static Canvas, segment by segment.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/effect-studio-video.png" alt="Effect Studio video settings for the Movie mode on an H6199 TV backlight" width="2160" height="1350" loading="lazy">
+        <figcaption>Tune video sync on a TV backlight.</figcaption>
+      </figure>
+    </section>
+
+    <section class="wrap models" id="models">
+      <h2>{{model_count}} supported models</h2>
+      <p>Studio shows only the controls your model and firmware support.  Not every hardware revision has been tested.</p>
+      <div class="groups">
+        {{models}}
+      </div>
+      <p class="aside">Missing yours?  <a href="https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=model-support.yml">Request a model</a>.</p>
+    </section>
+
+    <section class="wrap install" id="install">
+      <h2>Get started</h2>
+      <ol>
+        <li>Enable <a href="https://www.home-assistant.io/integrations/bluetooth/">Bluetooth</a> in Home Assistant 2026.11 or newer, with a local adapter or an active-connection proxy.</li>
+        <li>Install <strong>Govee LED BLE</strong> from <strong>Settings → Marketplace</strong>, or use the button above.</li>
+        <li>Supported lights appear under <strong>Settings → Devices &amp; services</strong>.  Enable <strong>Register Effect Studio panel</strong> to add Studio to the sidebar.</li>
+      </ol>
+      <p class="aside">Upgrading from 8.x?  Read the <a href="https://github.com/teh-hippo/ha-govee-led-ble/blob/master/docs/compatibility.md#open-upgrade-gaps">migration guide</a> first.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <a href="https://github.com/teh-hippo/ha-govee-led-ble#readme">Documentation</a>
+      <a href="https://github.com/teh-hippo/ha-govee-led-ble/blob/master/docs/effect-studio.md">Effect Studio guide</a>
+      <a href="https://github.com/teh-hippo/ha-govee-led-ble/issues">Issues</a>
+      <a href="https://github.com/teh-hippo/ha-govee-led-ble/blob/master/LICENSE">MIT licence</a>
+      <p>Not affiliated with Govee or the Home Assistant project.</p>
+    </div>
+  </footer>
+</body>
+</html>
