@@ -124,7 +124,10 @@ class Identity:
     @property
     def firmware_optional(self) -> bool:
         """Only an observed original controller can run without the later controller's firmware gates."""
-        return bool(self.model.original_controller_names) and self.advertised and not self.protocol_ids
+        original = not self.protocol_ids or (
+            self.model.unlisted_protocol_id_is_original and not self.protocol_ids & self.model.protocol_ids
+        )
+        return bool(self.model.original_controller_names) and self.advertised and original
 
     def _known(self, value: IdentityValue) -> bool:
         if value is IdentityValue.PROTOCOL_ID:

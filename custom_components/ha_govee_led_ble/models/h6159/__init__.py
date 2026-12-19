@@ -167,5 +167,6 @@ MODEL = Model(
     ),
     protocol_id_names=("GBK_",),
     require_named_protocol_id=True,
+    unlisted_protocol_id_is_original=True,
     original_controller_names=("ihoment_H6159_", "Govee_H6159_", "Minger_H6159_", "GVH6159_", "GV6159_", "GV6159"),
 )

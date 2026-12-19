@@ -3,7 +3,10 @@
 from dataclasses import replace
 
 import pytest
+from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
+from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.h6159 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Model, ProtocolId, resolve
@@ -23,6 +26,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     steps,
 )
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
+from tests.fake_lamp import lamp_for
 
 
 @pytest.mark.parametrize("detail", ["01 25 12 34 56", "00 29"])
@@ -94,7 +98,8 @@ def test_styled_cancel_replays_only_the_matching_observation(
         ("GV6159EEFF", ProtocolId(2, 1), 0x02),
         ("GV6159_ABC", ProtocolId(2, 1), 0x02),
         ("GBK_H6159_EEFF", ProtocolId(2, 1), 0x0D),
-        ("GBK_H6159_EEFF", ProtocolId(1, 1), 0x0D),
+        ("GBK_H6159_EEFF", ProtocolId(1, 1), 0x02),
+        ("GBK_H6159_EEFF", ProtocolId(3, 1), 0x02),
     ],
 )
 def test_only_a_gbk_name_supplies_the_protocol_id(name: str, protocol: ProtocolId, selector: int) -> None:
@@ -111,6 +116,19 @@ def test_a_truncated_compact_name_keeps_the_established_controller(name: str) ->
     identity.observe_advertisement(frozenset({ProtocolId(2, 1)}), "GBK_H6159_EEFF")
     identity.observe_advertisement(frozenset(), name)
     assert identity.protocol_id == ProtocolId(2, 1)
+
+
+@pytest.mark.parametrize(
+    ("pair", "optional"), [(ProtocolId(1, 1), True), (ProtocolId(3, 1), True), (ProtocolId(2, 1), False)]
+)
+def test_an_unlisted_gbk_id_needs_firmware_only_as_the_original_controller_does(
+    pair: ProtocolId, optional: bool
+) -> None:
+    identity = Identity(MODEL)
+    identity.observe_advertisement(frozenset({pair}), "GBK_H6159_EEFF")
+    identity.hardware = "1.00.02"
+    assert identity.firmware_optional is optional
+    assert (identity.missing == []) is optional
 
 
 def _reply(model: Model, prefix: bytes) -> status.Reply:
@@ -159,7 +177,7 @@ def test_singleton_music_confirms_and_resumes_without_a_wire_mode_byte(colour: t
 
 @pytest.mark.parametrize(
     ("protocol", "brightness", "selector"),
-    [(None, 128, 0x02), ((2, 1), 50, 0x0D), ((1, 1), 50, 0x0D)],
+    [(None, 128, 0x02), ((2, 1), 50, 0x0D), ((1, 1), 128, 0x02)],
 )
 def test_brightness_and_picker_kelvin_follow_the_effective_identity(
     protocol: tuple[int, int] | None, brightness: int, selector: int
@@ -264,3 +282,20 @@ def test_mixed_diy_and_scene_uploads_keep_their_own_cutoffs(
     else:
         with pytest.raises(ValueError, match="palette"):
             frames(model, intent)
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [replace(lamp_for("H6159"), name="GBK_H6159_EEFF", advertised={0x8803: bytes([0xEC, 0, 1, 1])})],
+    indirect=True,
+)
+async def test_an_unlisted_gbk_id_runs_the_original_controller_without_a_repair(
+    hass, hass_client, lamp, setup_entry
+) -> None:
+    entry = await setup_entry("H6159", data={"model": "H6159"})
+    coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
+    assert coordinator["protocol_ids"] == [[1, 1]]
+    assert coordinator["unlisted_protocol_id"] is False
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
+    model = entry.runtime_data.device.identity.current
+    assert frames(model, Colour((0xFF, 0x61, 0x00)))[-1][:3] == bytes([0x33, 5, 0x02])
