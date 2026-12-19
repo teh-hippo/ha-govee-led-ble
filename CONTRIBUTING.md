@@ -140,7 +140,7 @@ Review computed names, aliases and overrides separately against documented APIs.
 
 ## Tests
 
-The suite tests the foundations, never one model. The rules:
+The suite tests the foundations; `tests/models/` holds what models own. The rules:
 
 - **Name a test for the feature it covers**, never for a SKU. A SKU appears only in `tests/models/`, which holds the
   checker and the byte records for each model.
@@ -148,8 +148,8 @@ The suite tests the foundations, never one model. The rules:
   lamp by naming a SKU, or by binding a concrete `Model` through a fixture, is selecting by SKU.
 - **A shape no shipped model has** is tested on a test-only lamp in `tests/lamps/` (its `.ksy` beside it, compiled by
   `make protocol`), never a made-up SKU in the integration.
-- **One thin smoke test** runs every registered model through setup and a basic control. Everything a model owns is
-  checked once, by the checker (`tests/models/check.py`), not by a test per model.
+- **One thin smoke test** runs every registered model through setup and a basic control. Prefer the checker
+  (`tests/models/check.py`) for what every model owns.
 - **Drive the core at its boundaries:** the fake lamp, HA services and diagnostics. Never private members, never a
   sleep standing in for an event (synchronise on an event or a virtual clock), never a test that only pins an
   incidental detail.

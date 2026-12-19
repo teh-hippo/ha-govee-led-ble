@@ -317,18 +317,19 @@ consent for a destination from 1 to 240.  Select the destination in Studio befor
 ## The byte baseline
 
 Run the [historical replay](../tools/rebuild_baseline/README.md) for every recorded identity.
-Compare each difference with the evidence for that identity.  Fix implementation mistakes.  Document proven
+Before waiving a difference, settle that identity's [fundamentals](evidence.md#identity-fundamentals): an ID missing
+from our list is not necessarily unlisted by the reference.  Fix implementation mistakes.  Document proven
 historical disagreements in [`KNOWN_FAILURES`](../tools/rebuild_baseline/expectations.py) with a specific reason.
 Only one exception may match a graded record.  Use `=` for an exact label or command: `=brightness.1`
 does not also match `brightness.100`.  Split overlapping firmware ranges rather than relying on rule order.
-Obtain approval for `UNGRADED`.  Never exempt a case just to pass a test.  Report sibling discrepancies separately.
+Obtain approval for `UNGRADED`.  Never exempt a case just to pass a test.
 Keep the baseline until equivalent protection has been demonstrated and its removal explicitly agreed.
 
 Known baseline limits:
 
-- H6182 discovery is **UNGRADED** for all 34 historical identities: none retained the observed Bluetooth name.
-  Command replay uses explicit original (absent or partial ID) and advertised (complete pair) test profiles only.
-  Setup tests exercise actual name selection separately.  Use Shiny instead of Radiant for music mode 49.
+- No historical identity retained its Bluetooth name, so replay cannot grade name-based selection; model tests
+  cover each name form.  H6182 replays explicit original (absent or partial ID) and advertised (complete pair)
+  profiles only.  Use Shiny instead of Radiant for music mode 49.
 
 - The baseline keeps its recorded labels (`baseline.json` "revisions": `legacy`, `modern`, `pact…`);
   `tests/models/test_baseline.py` maps each to an identity from its recorded context.

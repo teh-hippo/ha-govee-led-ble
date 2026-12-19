@@ -15,8 +15,7 @@ Use the same verified description in the model's Kaitai documentation.
 Respect explicit read-only requests.  Ask about scope only when the request and checkout leave it ambiguous.
 
 - `add <SKU>`: implement the [whole in-scope model](../../../docs/models.md#approval-boundaries) from
-  [reference evidence](../../../docs/evidence.md#reference-code-that-counts) without waiting for owner testing.  Check the
-  [byte baseline](../../../docs/compatibility.md#the-byte-baseline) before editing and follow
+  [reference evidence](../../../docs/evidence.md#reference-code-that-counts) without waiting for owner testing.  Follow
   [model policy](../../../CONTRIBUTING.md#adding-a-model).
 - `repair <SKU>`: trace the reported operation, prerequisites and affected callers to the first discrepancy.
 - `affirm <SKU>`: assess the whole model read-only, including review.  Report rather than fix.
@@ -25,8 +24,9 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
 
 ## Compare and act
 
-1. [Scope the comparison](../../../docs/evidence.md#scope-a-comparison) from device-list registration.
-   Registration starts the investigation.  If the owner's protocol ID is unknown, trace every registered route
+1. Check the [byte baseline](../../../docs/compatibility.md#the-byte-baseline) before editing.  Settle the
+   [identity fundamentals](../../../docs/evidence.md#identity-fundamentals), then
+   [scope the comparison](../../../docs/evidence.md#scope-a-comparison).  If the owner's protocol ID is unknown, trace every registered route
    through the reference to its selection conditions, commands and replies.  Do not wait for the owner to identify a route.
    Follow [the evidence guide](../../../docs/evidence.md#evidence-for-each-part) for each applicable capability.
    Tabulate reachable Settings & Diagnostics against `vocab.Control`: writes, read domains/selectors, BLE or Wi-Fi and allowed values.
@@ -52,6 +52,4 @@ Lead with what users can do.  Separate verified behaviour from what remains unte
 Describe new support as an addition, not a defect.  Reserve defect findings for evidenced mismatches.
 Report affected identities and shared changes.  Partial coverage is not sign-off.
 If blocked, explain what you tried, why it cannot proceed and what the gap prevents.
-When operator input is necessary, ask the specific question with a recommendation and its consequences.
 Otherwise continue approved work under [AGENTS.md](../../../AGENTS.md#continue-through-the-approved-scope).
-Document deviations in a labelled rule and [known problems](../../../docs/known-problems.md).
