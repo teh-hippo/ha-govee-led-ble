@@ -1,6 +1,7 @@
 """Generic consistency over every model in models/."""
 
 import json
+import re
 from collections import Counter
 from dataclasses import replace
 from enum import IntEnum
@@ -880,8 +881,9 @@ def _matchers(sku: str) -> list[str]:
 
 def test_readme_support_matches_registered_models() -> None:
     readme = (Path(__file__).parents[2] / "README.md").read_text(encoding="utf-8")
-    listed = [line for line in readme.splitlines() if line.startswith("| **H")]
-    assert sorted(listed) == sorted(f"| **{model.sku}** |" for model in MODELS)
+    support = readme.split("## Device support", 1)[1].split("\n## ", 1)[0]
+    listed = re.findall(r"\*\*(H[0-9A-Z]{4})\*\*", support)
+    assert sorted(listed) == sorted(model.sku for model in MODELS)
 
 
 def test_h6144_colour_brightness_and_music_gates() -> None:

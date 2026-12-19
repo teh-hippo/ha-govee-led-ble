@@ -25,7 +25,7 @@ Use [release publication](../../../docs/release-publication.md) for exceptional 
    Carry forward a specific owner observation requested in the commit or PR as one short example.
    Distinguish what the owner should see on the device from what a local preview can show.
    For a specific bug, ask about the affected operation.
-   - `Needs qualification`: draft a short candidate comment with the exact tag, HACS installation and restart steps, the affected controls and the result to report;
+   - `Needs qualification`: draft a short candidate comment with the exact tag, Marketplace installation and restart steps, the affected controls and the result to report;
    - `Ready for resolution`: draft a short candidate comment if the issue is still open, identify the contained fix or model and existing verification, and hand off closure to `govee-resolve`;
    - `Remaining gap`: draft a short candidate comment stating what shipped in the tag and what remains partial, conflicting or missing;
    - `No action`: record closed or unrelated items and take no public action.

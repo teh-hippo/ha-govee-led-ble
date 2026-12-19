@@ -6,7 +6,8 @@
 > Some actions have been removed and some effects may need recreating.
 > Read the [migration and breaking changes guide](docs/compatibility.md#open-upgrade-gaps) first.
 
-[![HACS][hacs-badge]][hacs-url]
+[![Marketplace][marketplace-badge]][marketplace-url]
+[![Marketplace installs][installs-badge]][installs-url]
 [![GitHub Release][release-badge]][release-url]
 [![Validate][validate-badge]][validate-url]
 [![Home Assistant][ha-badge]][ha-url]
@@ -14,156 +15,40 @@
 **Govee LED BLE** gives Home Assistant local control of supported Govee lights over Bluetooth Low Energy (BLE).
 Connect directly or through an ESPHome Bluetooth proxy, and create custom effects with **Effect Studio**.
 
-## Device support
-
-This table describes the code in this checkout.  For an installed version, check the README at its [release tag][release-url].
-The 9.0 rebuild brought existing models into support without requiring new hardware confirmations.  Not every revision has been tested.
-[Report a bug](https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=bug-report.yml) for any listed model or shared problem.
-[Request a model](https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=model-support.yml) if yours is missing.
-
-| Model |
-| --- |
-| **H1771** |
-| **H1A42** |
-| **H1A43** |
-| **H1AB2** |
-| **H6006** |
-| **H600A** |
-| **H600B** |
-| **H601C** |
-| **H6020** |
-| **H6022** |
-| **H6042** |
-| **H6046** |
-| **H6053** |
-| **H6072** |
-| **H6076** |
-| **H607C** |
-| **H605C** |
-| **H6093** |
-| **H6097** |
-| **H6099** |
-| **H60A1** |
-| **H60A6** |
-| **H60B0** |
-| **H60B2** |
-| **H6102** |
-| **H6117** |
-| **H6125** |
-| **H6127** |
-| **H612A** |
-| **H6138** |
-| **H6139** |
-| **H613B** |
-| **H6144** |
-| **H6159** |
-| **H6179** |
-| **H617A** |
-| **H617C** |
-| **H617E** |
-| **H617F** |
-| **H6181** |
-| **H6182** |
-| **H618A** |
-| **H6195** |
-| **H6199** |
-| **H619A** |
-| **H61E5** |
-| **H61F5** |
-| **H66A0** |
-| **H70C2** |
-| **H7020** |
-| **H7025** |
-| **H7029** |
-| **H7046** |
-| **H705A** |
-| **H705F** |
-| **H70B1** |
-| **H8604** |
-
-To request another model or suggest a device-specific fix, see [CONTRIBUTING.md](CONTRIBUTING.md).
+[![Open your Home Assistant instance and open this repository in the Marketplace.][marketplace-button]][marketplace-redirect]
+[![Open your Home Assistant instance and start setting up Govee LED BLE.][config-flow-button]][config-flow-redirect]
 
 ## Effect Studio
 
-Effect Studio is a Home Assistant sidebar panel showing your device's available effect controls.
-The H6006 is a single E27 Smart LED Bulb with dimming, RGB colour, 2700–6500 K white, built-in scenes and custom whole-bulb palette effects.
-On H6006 and H600A, choose **Single** to animate the whole bulb with Fade, Jumping, Blinking or Breathe, or **Multi** to mix styles.
-On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block or Fade.
-Choose **Paint** instead to colour individual positions.  H60B0 offers fades for the whole light or top and the side, depending on its controller.
-Explore built-in scenes, create effects with colours and layers, tune music and camera/video settings, and preview changes live before saving.
-Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
-For **Bulb groups**, select bulbs by number and choose an effect for each group.  Selecting a bulb in another group moves it there.
-On H7046, numbered palettes offer preset variations.  Choose **Twinkle** to set a background colour and synchronise the bulbs.
-The group picker lists only effects available on selected bulbs.
-On H7046 controllers with protocol 1/2 or 1/3, **Drawing** lets you paint the 55 lights inside a bulb and combine up to three layers or animation frames.
-The H6195 Smart Multicolour Strip Light controls both 10 m RGB strips together, including white tones from 2000 to 9000 K.
-Its whole-light palette editor, also used on H6159, offers Fade, Jumping and Blinking, separately or combined.
-Use the light's effect list for scenes and onboard music available on your controller.
-H6195 also offers a hidden **Power-on behaviour** entity to choose the previous state, on or off after power returns.
-The lamp acknowledges changes to this setting but the integration cannot read it back.
-Studio follows Home Assistant permissions for each light.
-Read permission allows viewing; control permission also allows Apply and Live preview.
-Shared library and default changes remain administrator-only.
+Effect Studio is a sidebar panel for designing your lights' effects, with live preview on the lamp before you save.
 
-Live preview runs only while the light is on.
-Turning Live off stops previewing and leaves both the light and draft as they are.
-If Studio can recover the original appearance, Cancel restores it without changing power or discarding the draft.
-Leaving the editor does not restore the light.
-A successful Apply or newer light command takes precedence, and Studio reports a failed restore if the light does not confirm it.
-**Effect off** restores a known static appearance only when the light accepts a static colour command.
-After Studio applies an unsaved effect, the light shows **Custom** if its report matches the confirmed application and no listed native effect names it.
-An uploaded template's selector alone does not identify its contents.
-Saved effects that require permission to overwrite a DIY slot also show **Custom** while their confirmed application matches.
-Their names stay out of the light's effect list because selecting a name cannot grant overwrite permission.
-See [known limits](docs/known-problems.md) for what the light cannot report.
-
-On H6093, **Initialise projector** turns projection on at full brightness and replaces the appearance with blue aurora and stars.  It never runs automatically.
-Do not automate it after a restart.  On protocol 1/1, individual Stars and Aurora edits read the current appearance from the lamp.
-On 1/2 and 2/1, use a scene or a complete saved projection instead.  Initialising the lamp does not enable individual edits on those revisions.
-On protocol 1/1, turn projection on in native appearance mode to edit the stars and aurora independently.
-Later protocols do not report a complete appearance.  Selecting a local sound starts it; playback and speaker volume are separate controls.
-
-On H6097, setting a segment's brightness changes its whole group: 1–3, 4–7, 8–10 or 11–14.  Colour and colour temperature remain individually selectable.
-
-The H705F Govee Permanent Outdoor Lights 2 (150 ft) is a string of RGB and white lights for mounting along eaves.
-Nine strings of 12 lights form up to 27 colour sections.  Use **Paint** for individual lights, or **Canvas** for static section colours.
-The **Brightness mode** configuration select chooses Fixed or Smart brightness, independently of the light's brightness level.
-Where the light reports a compatible controller and layout, choose **Multi-Layered → Scene groups** in Effect Studio to run a built-in scene on each group at the same time.
-Choose a scene for every reported group.  The list uses the lamp's scene groups, not its 27 colour sections, and saved assignments stay in Home Assistant.
-Below the assignments, **Edit scene-group layout** splits, merges, resizes or reverses the groups, then saves the layout to the light only when you choose **Save layout to light**.
-Each group keeps at least five lights, and Apply and Live never change the layout.
-
-H6144 is a two-strip RGBIC light with two 5 m strips, 50 lights and 15 colour sections.
-It offers power, brightness, RGB colour, colour temperature, scenes, music and section colour controls.
-Section brightness and Paint become available at firmware 1.06.00 with hardware 1.00.01 or later on Telink controllers; protocol 2/1 also offers them.
-
-On H60A6, the ring supports colour and colour temperature on its segments on supported firmware, hardware and Bluetooth protocol combinations; brightness applies to the whole lamp.
-Home Assistant still shows a brightness slider on colour-only part lights because every colour mode includes one; an unsupported part-brightness request raises an explicit error instead of pretending to dim that part.
-
-On segmented lights, choose **Canvas** to set a colour for each segment and save the full layout.
-New canvases and **Clear all** set every segment Off (black), so you can paint only the segments you want lit.
-Recall a saved canvas with Studio **Apply**, the light's **Effect** list, or the `ha_govee_led_ble.apply_custom_effect` service.
-It sets static segment colours rather than starting an animation.
-
-On H6020, H6022 and H70B1, **Draw on grid** and **Canvas layers and frames** open the same drawing editor.
-Choose **Canvas** to show layers together or **Animation** to play frames in sequence.
-New layers start blank.  **Clear layer** removes only that layer's paint, leaving the shared background and other layers intact.
-H6020 also offers background and foreground layers around a sequence, and Spatial motions with adjustable patterns.
-
-On a single H70B1 curtain, draw on a 20 × 26 grid with up to five layers or frames.
-**Default frame duration** sets the time for new frames.  Use **Apply to all frames** to change existing timings too.
-Each frame starts at 0.5 seconds unless you change the default.  **Effect Speed** controls movement or flashing
-within a frame, not the time before the next frame.  Choose **Still** for no movement.
-**Play** previews frame order and timing locally, without simulating movement or brightness or writing to the light.
-
-On H6093, choose a projection preset under **Effects**, or open **Advanced** to control Stars and Aurora
-independently.  Saved projections are separate from the projector's first-use initialisation.
-Matrix drawings, Spatial motions and projections require a confirmed DIY slot (1–240) when applied.
-Choosing a slot can replace its previous effect.  Saving to the Studio library alone does not write to the light.
+- Browse built-in scenes and effects, then tune their colours, speed and layers.
+- Build multi-layered effects, paint individual segments or lights, and save static **Canvas** layouts.
+- Draw on grid lights, animate frames, run a scene on each group of lights, or design star projections.
+- Tune music and camera/video settings where your light supports them.
+- Recall saved effects from Studio, the light's **Effect** list or an automation action.
 
 ![Effect Studio custom effect editor](docs/images/effect-studio-effects.png)
 
 ![Effect Studio scene browser](docs/images/effect-studio-scenes.png)
+
+Studio shows only the controls your model and firmware support.
+Read the [Effect Studio guide](docs/effect-studio.md) for permissions, preview behaviour and model-specific editors.
+
+## Device support
+
+This list describes the code in this checkout.  For an installed version, check the README at its [release tag][release-url].
+The 9.0 rebuild brought existing models into support without requiring new hardware confirmations.  Not every revision has been tested.
+[Report a bug](https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=bug-report.yml) for any listed model or shared problem.
+[Request a model](https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=model-support.yml) if yours is missing, or see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+| Type | Models |
+| --- | --- |
+| Strip lights | **H1A42**, **H1A43**, **H1AB2**, **H6117**, **H6125**, **H6127**, **H612A**, **H6138**, **H6139**, **H613B**, **H6144**, **H6159**, **H617A**, **H617C**, **H617E**, **H617F**, **H618A**, **H6195**, **H619A**, **H61E5**, **H61F5** |
+| TV backlights, light bars and sync boxes | **H6042**, **H6046**, **H6053**, **H605C**, **H6097**, **H6099**, **H6102**, **H6179**, **H6181**, **H6182**, **H6199**, **H66A0**, **H8604** |
+| Lamps, ceiling lights and projectors | **H1771**, **H601C**, **H6020**, **H6022**, **H6072**, **H6076**, **H607C**, **H6093**, **H60A1**, **H60A6**, **H60B0**, **H60B2** |
+| Bulbs | **H6006**, **H600A**, **H600B** |
+| String, curtain and outdoor lights | **H7020**, **H7025**, **H7029**, **H7046**, **H705A**, **H705F**, **H70B1**, **H70C2** |
 
 ## Installation
 
@@ -171,15 +56,15 @@ Enable [Bluetooth](https://www.home-assistant.io/integrations/bluetooth/) in Hom
 Use a local adapter or a proxy that supports active connections.
 Power the light and disconnect other controllers if they are holding its Bluetooth connection.
 
-### HACS (recommended)
+### Marketplace (recommended)
 
-HACS is the [Home Assistant Community Store][hacs-url].
+The [Marketplace][marketplace-url] is built into Home Assistant 2026.11 and later, and replaces HACS.
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=teh-hippo&repository=ha-govee-led-ble&category=integration)
+1. Go to **Settings → Marketplace**, search for **Govee LED BLE** and select **Install**, or use the button above.
+2. Restart Home Assistant if the Marketplace asks you to.
+3. Supported lights are discovered automatically over Bluetooth, or can be added via **Settings → Devices & services → Add integration → Govee LED BLE**.
 
-1. Open **HACS** in Home Assistant and search for **Govee LED BLE**.
-2. Download **Govee LED BLE** and restart Home Assistant.
-3. Supported lights are discovered automatically over Bluetooth, or can be added via **Settings → Devices & Services → Add Integration → Govee LED BLE**.
+Updates appear under **Settings → Updates**.  To try release candidates, open the repository's device under **Settings → Devices & services → Marketplace**, enable its **Pre-release** entity, then turn it on.
 
 ### Manual
 
@@ -203,7 +88,8 @@ Open **Settings → Devices & services → Govee LED BLE → Configure** to chan
 
 Use **Reconfigure** to correct the model.  Changing model removes model-specific effect options.
 To remove a light, open its entry's menu under **Devices & services**, choose **Delete** and confirm.
-Remove each entry before uninstalling the integration in HACS or removing its manual installation and restarting Home Assistant.
+To uninstall, open **Govee LED BLE** in the Marketplace and choose **Uninstall**; **Delete and uninstall** removes any remaining lights first.
+For a manual installation, delete each light, remove the folder and restart Home Assistant.
 
 ### Automation actions
 
@@ -251,10 +137,16 @@ Run `make bootstrap`, then follow the [contributor guidance](CONTRIBUTING.md#dev
 
 ## License
 
-MIT
+[MIT](LICENSE)
 
-[hacs-badge]: https://img.shields.io/badge/HACS-Default-41BDF5.svg
-[hacs-url]: https://github.com/hacs/integration
+[marketplace-badge]: https://img.shields.io/badge/Marketplace-Default-41BDF5.svg?logo=homeassistant
+[marketplace-url]: https://www.home-assistant.io/integrations/marketplace
+[marketplace-button]: https://my.home-assistant.io/badges/marketplace_repository.svg
+[marketplace-redirect]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=teh-hippo&repository=ha-govee-led-ble&category=integration
+[installs-badge]: https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json&query=%24.ha_govee_led_ble.total&label=Marketplace%20installs&color=41BDF5&cacheSeconds=15600
+[installs-url]: https://analytics.home-assistant.io/
+[config-flow-button]: https://my.home-assistant.io/badges/config_flow_start.svg
+[config-flow-redirect]: https://my.home-assistant.io/redirect/config_flow_start/?domain=ha_govee_led_ble
 [release-badge]: https://img.shields.io/github/v/release/teh-hippo/ha-govee-led-ble
 [release-url]: https://github.com/teh-hippo/ha-govee-led-ble/releases
 [validate-badge]: https://img.shields.io/github/actions/workflow/status/teh-hippo/ha-govee-led-ble/validate.yml?branch=master&label=master%20validation

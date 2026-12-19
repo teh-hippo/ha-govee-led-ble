@@ -46,7 +46,7 @@ A model's own files are declarative.  The registry finds `models/<sku>/` and `ma
 | `models/<sku>/<sku>.ksy` | Every frame the lamp takes and sends, built from `protocol/blocks/`. |
 | `models/<sku>/scenes.json` | Its scene catalogue, or none: `Scenes.catalogue` may name a model it shares one with. |
 | `manifest.json` | Its Bluetooth name matchers. The discovery test in [`tests/models/test_models.py`](../tests/models/test_models.py) prints the exact lines. |
-| `README.md` | Its row in the device table, added by hand when the model ships. |
+| `README.md` | Its SKU in the matching device-support group, added by hand when the model ships. |
 
 Where the reference selects scenes by operation, declare `Scenes.operations` instead of `scene_formats`.
 Plain and palette scenes use operations 0 and 1 regardless of command version; layered scenes use 2 for version zero
