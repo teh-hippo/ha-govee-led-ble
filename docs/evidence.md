@@ -196,9 +196,16 @@ same editor. Avoid “shared” on its own.
   network dependency.  If a required step relies on a network service with no evidenced BLE alternative,
   leave that step out of BLE support and explain why.  Assess already-configured devices independently,
   including role restrictions.  If the dependency is unclear, name the missing evidence rather than ruling it out.
-- **Protocol IDs:** every one the reference lists for the model's product type.
-  Check how the lamp reports the pair. If it reports it only over BLE (as H6195 does), use `Read.PROTOCOL_ID`
-  on connect and test that an absent reply does not select a controller-specific write format.
+- **Identity fundamentals.** Settle these before any rule, and test one identity on each side of every split:
+  1. *Source.* For each name form the reference accepts, does it take the protocol ID from that advertisement?
+     Mirror it with `protocol_id_names` and `original_controller_names`; an ID the reference ignores selects nothing.
+     If the lamp reports the pair only over BLE (as H6195 does), use `Read.PROTOCOL_ID` and test an absent reply.
+  2. *Admission.* Find the handler that accepts each name and pair, and what it stores; parsing alone does not decide.
+  3. *List.* List exactly the IDs the reference registers for the product type, including any type the SKU is
+     remapped to.  Check siblings that share the same handler.
+  4. *Routes.* Name the route on each side of every check that sends a lamp elsewhere: protocol type or code
+     threshold, name or version.  Each route has its own writes and reply layouts.
+  5. *Gaps.* Test what an unlisted ID and an absent ID resolve to.  Cite a baseline waiver for either only after 1–4.
 - **Rules:** one per reachable check that changes what the lamp takes. A rule sets only the **facets** that check
   decides: a whole setting, a field (`setting.field`), a mapping entry, or a set member such as
   `capabilities.segment_brightness`. Derive values that follow from another setting. `mirrors`
