@@ -1499,11 +1499,12 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     *(
         (
             "H6159",
-            "original-controller-name-fw1.00.10",
+            label,
             key,
             "refused",
             "The original single music control has no named style; master exposed it under dynamic.",
         )
+        for label in ("original-controller-name-fw1.00.10", "pact1.1-fw1.02")
         for key in ("music.dynamic", "effect.music.template:music:dynamic")
     ),
     *(
@@ -1514,6 +1515,8 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
             ("music.radiant", "refused", H6159_MUSIC_NAME),
         )
     ),
+    ("H6159", "pact1.1-fw1.07", "music.bloom", "differs", H6159_MUSIC_BODY),
+    ("H6159", "pact1.1-fw1.07", "music.radiant", "refused", H6159_MUSIC_NAME),
     *(
         (
             "H6159",
@@ -1537,21 +1540,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
             "scene.",
         )
     ),
-    ("H6159", "pact1.1", "brightness.1", "differs", UNLISTED_PROTOCOL),
-    ("H6159", "pact1.1", "brightness.50", "differs", UNLISTED_PROTOCOL),
-    ("H6159", "pact1.1", "brightness.0", "extra", UNLISTED_PROTOCOL),
-    ("H6159", "pact1.1", "color_temp.", "differs", UNLISTED_PROTOCOL),
-    ("H6159", "pact1.1", "rgb.", "differs", UNLISTED_PROTOCOL),
-    ("H6159", "pact1.1", "music.dynamic", "differs", UNLISTED_PROTOCOL),
-    ("H6159", "pact1.1", "effect.music.template:music:dynamic", "differs", UNLISTED_PROTOCOL),
-    ("H6159", "pact1.1-fw1.03", "music.soft", "differs", UNLISTED_PROTOCOL),
-    ("H6159", "pact1.1-fw1.06", "music.soft", "differs", UNLISTED_PROTOCOL),
-    ("H6159", "pact1.1-fw1.07", "music.soft", "differs", UNLISTED_PROTOCOL),
-    ("H6159", "pact1.1-fw1.02", "music.soft", "extra", H6159_CURRENT_ROUTE),
-    ("H6159", "pact1.1-fw1.02", "scene.disco", "extra", H6159_CURRENT_ROUTE),
-    ("H6159", "pact1.1-fw1.02", "scene.dusk", "extra", H6159_CURRENT_ROUTE),
-    ("H6159", "pact1.1-fw1.07", "music.bloom", "refused", UNLISTED_PROTOCOL),
-    ("H6159", "pact1.1-fw1.07", "music.radiant", "refused", UNLISTED_PROTOCOL),
     ("H6159", "pact1.1", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     ("H6159", "pact2.1", "color_temp.", "differs", H6159_PICKER_KELVIN),
     ("H6159", "pact2.1", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),

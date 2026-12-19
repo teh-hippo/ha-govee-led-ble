@@ -137,6 +137,8 @@ Keep the reported ID and an `unlisted_protocol_id` flag in diagnostics.  After s
 names both IDs and links to a report with the model, both IDs, firmware and hardware.  Clear it when setup
 recognises the ID or the entry is removed.
 Never list an ID solely because this policy allowed a command.
+Where the reference runs an unlisted ID as the original controller (H6159), `unlisted_protocol_id_is_original`
+resolves it as no ID.  The reported ID stays in diagnostics; no repair is raised.
 
 **One path for every model:**
 

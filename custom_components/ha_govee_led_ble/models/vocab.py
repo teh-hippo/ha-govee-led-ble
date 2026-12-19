@@ -922,6 +922,7 @@ class Model:
     original_controller_names: tuple[str, ...] = ()
     require_named_protocol_id: bool = False  # a pairless matching name cannot establish a fresh identity
     require_listed_protocol_id: bool = False
+    unlisted_protocol_id_is_original: bool = False  # the reference runs an unlisted ID as the original controller
     configured_identity_keys: tuple[str, str, str] | None = None
     synthetic_hardware_before: str | None = None
     parts: tuple[Part, ...] = ()  # physically separate lights, each its own entity; none: the main light only
@@ -1147,7 +1148,8 @@ def resolve(
 ) -> Model:
     """The model with each rule's outcome for this identity, and the segments its installed lights give.
 
-    An unlisted protocol ID is our miss: the lamp uses the newest listed rules, without projector split or laser.
+    An unlisted protocol ID is our miss: the lamp uses the newest listed rules, without projector split or laser,
+    unless the model runs it as the original controller.
     """
     resolved = resolve_rules(
         model,
@@ -1189,6 +1191,8 @@ def resolve_rules(
     normalised = None if protocol_id is None else ProtocolId(*protocol_id)
     model.check_protocol(normalised)
     unlisted = normalised is not None and normalised not in model.protocol_ids
+    if unlisted and model.unlisted_protocol_id_is_original:
+        normalised, unlisted = None, False
     protocol = model.newest_protocol_id if unlisted else normalised
     seen = Seen(parse(firmware), parse(hardware), protocol, advertised, parse(wifi_firmware), parse(wifi_hardware))
     resolved = _given(model, [rule.outcome(seen) for rule in model.rules])

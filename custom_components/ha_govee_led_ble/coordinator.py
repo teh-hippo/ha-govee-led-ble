@@ -192,12 +192,16 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
 
     @property
     def unlisted_protocol_id(self) -> bool:
-        """This device reports a protocol ID the model does not list, so it runs on the newest listed rules."""
+        """A protocol ID the model does not list, run on the newest listed rules: our miss, so it is reported."""
         try:
             protocol_id = self.device.identity.protocol_id
         except ProtocolConflictError:
             return False
-        return protocol_id is not None and protocol_id not in self.model.protocol_ids
+        return (
+            protocol_id is not None
+            and protocol_id not in self.model.protocol_ids
+            and not self.model.unlisted_protocol_id_is_original
+        )
 
     async def recovery_snapshot(self, *, verified_custom: Intent | None = None) -> Snapshot | None:
         """Capture replayable state; Studio supplies compiled content only after verifying its deployment."""
