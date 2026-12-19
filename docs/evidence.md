@@ -20,6 +20,12 @@ Compare with the [shared identity policy](architecture.md#31-identity-and-rules)
 Distinguish what the lamp reported, which rules ran and whether the result is a deliberate deviation.
 Keep observed actions and replies separate from the reporter's explanation of them.
 
+Use the local Git setting `govee.evidenceRoot` to locate the private guide.  Open its `README.md` locally without
+printing the setting or including it in reports.  Follow its model index for the exact SKU, its fallback for a missing
+brief, then the relevant operation guide.  Check version coverage.  Navigation notes are leads, not proof.
+If the location is unset, inaccessible or ambiguous, request the guide from the operator.  Mark dependent claims
+`unchecked`; do not substitute a similar model.  Keep reusable navigation updates private and only make them when authorised.
+
 ### Mode transitions
 
 For each distinct layout, trace entry from another mode, switching, a partial edit, explicit recall and recovery.
@@ -28,21 +34,33 @@ Trace where each omitted value comes from, including first use and reconnect.  E
 capability boundaries and compare actual bytes, untouched settings and confirmation with the independent trace.
 Include missing replies and refusals.  Reuse cases across identities; test model selection separately.
 
-Use the local Git setting `govee.evidenceRoot` to locate the private guide.  Open its `README.md` locally without
-printing the setting or including it in reports.  Follow its model index for the exact SKU, its fallback for a missing
-brief, then the relevant operation guide.  Check version coverage.  Navigation notes are leads, not proof.
-If the location is unset, inaccessible or ambiguous, request the guide from the operator.  Mark dependent claims
-`unchecked`; do not substitute a similar model.  Keep reusable navigation updates private and only make them when authorised.
-
 Record the identity, operation, expected result, observed result and limits of the evidence.  Separate declarations
 from behaviour: metadata can identify a model without proving a command works.  Check whether a firmware update
 can change the protocol ID.  Resolve conflicts for the same identity before generalising to other versions.
 
+## Identity fundamentals
+
+Settle these for every model before any rule.  Test one identity on each side of every split.
+
+1. **Source.**  For every discovered name form, does the reference use, ignore or require the advertised pair?
+   Check each prefix's separator and minimum length, and an advertisement without a pair.  Mirror the reference with
+   `protocol_id_names`, `require_named_protocol_id` and `original_controller_names`.  If the lamp reports its pair
+   only over BLE (as H6195 does), use `Read.PROTOCOL_ID` and test an absent reply.
+2. **Admission.**  Find the handler that accepts each name and pair, and what it stores; parsing alone does not decide.
+3. **List.**  List exactly the IDs the reference registers for the product type, including any type the SKU is
+   remapped to.
+4. **Routes.**  Name the route on each side of every check that sends a lamp elsewhere: protocol type or code
+   threshold, name or version.  Each route has its own writes and reply layouts.
+5. **Gaps.**  Test what an unlisted ID and an absent ID resolve to.  Replay carries no Bluetooth names and cannot
+   grade 1 or 2.
+
+Check siblings the reference handles the same way for existing fixes, and apply each correction to all of them.
+
 ## Scope a comparison
 
 Start with existing evidence.  Reuse a [reachable path](#reference-code-that-counts) only for the same revision,
-caller conditions, wire format, sequence and replies.  Verify each model's selection on both sides of each gate.
-Compare a shared upload once, but check each distinct activation separately.
+caller conditions, wire format, sequence and replies.  Compare a shared upload once, but check each distinct
+activation separately.
 
 Privately record each behaviour, identities, expected success and refusal, sources, outcome and remaining gaps.
 Distinguish reference evidence, hardware observations, owner reports and software checks.  Count gaps, not permutations.
@@ -56,7 +74,7 @@ Neither read identifies rendered content, proves recall without upload or establ
 
 Group replay failures by controller and first differing operation.  Trace one representative failure per group
 before changing expectations.  A wrong controller can change brightness, Kelvin limits and every effect route at
-once.  Test both sides of the switch and keep unregistered fallback identities separate from registered ones.
+once.  Keep unregistered fallback identities separate from registered ones.
 
 ### Projector first use
 
@@ -148,8 +166,9 @@ Check the user-visible result as well as the messages.  Historical replay protec
 In every mode, review each distinct behaviour once across its callers, including each model's selection.
 Start from the SKU and identity, not the author's conclusion.
 Use an independent person or a fresh read-only agent with access to the private guide and the candidate.  Review directly;
-do not invoke another model workflow.  No edits, devices or external actions.  Independently verify the selected route,
-version boundaries, bytes, replies, confirmation, controls and effect starts against the model, schema and shared paths.
+do not invoke another model workflow.  No edits, devices or external actions.  Independently verify the
+[identity fundamentals](#identity-fundamentals), selected route, version boundaries, bytes, replies, confirmation,
+controls and effect starts against the model, schema and shared paths.
 Challenge each claim with a counterexample.  Look for missing and excessive grants and tests that merely repeat the implementation.
 Report identity, user impact, evidence, integration location and a discriminating test for each mismatch to the author.
 Keep exact private locations in the private review only.  Separate unverified areas from defects; lack of findings is not
@@ -196,16 +215,6 @@ same editor. Avoid “shared” on its own.
   network dependency.  If a required step relies on a network service with no evidenced BLE alternative,
   leave that step out of BLE support and explain why.  Assess already-configured devices independently,
   including role restrictions.  If the dependency is unclear, name the missing evidence rather than ruling it out.
-- **Identity fundamentals.** Settle these before any rule, and test one identity on each side of every split:
-  1. *Source.* For each name form the reference accepts, does it take the protocol ID from that advertisement?
-     Mirror it with `protocol_id_names` and `original_controller_names`; an ID the reference ignores selects nothing.
-     If the lamp reports the pair only over BLE (as H6195 does), use `Read.PROTOCOL_ID` and test an absent reply.
-  2. *Admission.* Find the handler that accepts each name and pair, and what it stores; parsing alone does not decide.
-  3. *List.* List exactly the IDs the reference registers for the product type, including any type the SKU is
-     remapped to.  Check siblings that share the same handler.
-  4. *Routes.* Name the route on each side of every check that sends a lamp elsewhere: protocol type or code
-     threshold, name or version.  Each route has its own writes and reply layouts.
-  5. *Gaps.* Test what an unlisted ID and an absent ID resolve to.  Cite a baseline waiver for either only after 1–4.
 - **Rules:** one per reachable check that changes what the lamp takes. A rule sets only the **facets** that check
   decides: a whole setting, a field (`setting.field`), a mapping entry, or a set member such as
   `capabilities.segment_brightness`. Derive values that follow from another setting. `mirrors`
