@@ -18,6 +18,18 @@ from ..models.vocab import (
 )
 from ..protocol.advertisement import protocol_ids
 
+_COMPACT_NAME_PREFIX = "GV"  # GV, then the SKU digits without its H
+_COMPACT_NAME_MIN_LENGTH = 10  # the reference drops a shorter compact name
+
+
+def _original_name(name: str, prefix: str) -> bool:
+    """A complete original-controller name: the prefix, then a suffix; a compact name needs its full length."""
+    if not name.startswith(prefix) or not name[len(prefix) :].isalnum():
+        return False
+    compact = prefix.startswith(_COMPACT_NAME_PREFIX) and prefix[len(_COMPACT_NAME_PREFIX) :][:1].isdigit()
+    return not compact or len(name) >= _COMPACT_NAME_MIN_LENGTH
+
+
 __all__ = ["Identity", "ProtocolConflictError"]
 
 
@@ -78,7 +90,7 @@ class Identity:
     def observe_advertisement(self, found: frozenset[ProtocolId] | frozenset[tuple[int, int]], name: str = "") -> None:
         names = self.model.protocol_id_names
         if originals := self.model.original_controller_names:
-            if any(name.startswith(prefix) and name[len(prefix) :].isalnum() for prefix in originals):
+            if any(_original_name(name, prefix) for prefix in originals):
                 self.protocol_ids = frozenset()
                 self.advertised = True
                 return

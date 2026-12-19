@@ -197,9 +197,9 @@ entities exist) offer what some identity of the model takes, and the lamp's iden
 
 Diagnostics and the setup retry message name the missing value and its source. The protocol
 ID is checked again on every connection. An advertisement without a protocol ID (no manufacturer data, broadcast
-version 0, or no magic) normally preserves one already seen.  A complete original-controller name on H6182
+version 0, or no magic) normally preserves one already seen.  A complete original-controller name on H6159 or H6182
 explicitly selects the original profile and clears any earlier ID, even if the advertisement carries a pair.
-An incomplete or unrecognised name cannot change this selection.  A complete `GBK_H6182_` name with a suffix
+An incomplete or unrecognised name cannot change this selection.  A complete `GBK_` name with a suffix
 and protocol ID selects the advertised controller again.  A lamp without an ID matches only cases that do not test it.
 The first protocol ID a lamp reports is recorded; the entry reloads only if the settings it resolves, or a protocol ID seen before, change. Only `x.yy.zz` versions parse; anything else leaves that value unknown.
 

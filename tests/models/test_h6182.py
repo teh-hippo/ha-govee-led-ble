@@ -33,7 +33,16 @@ def _hex(payload: str) -> str:
 
 
 @pytest.mark.parametrize(
-    "name", ["ihoment_H6182_1234", "Govee_H6182_1234", "Minger_H6182_1234", "GVH6182_1234", "GV61821234"]
+    "name",
+    [
+        "ihoment_H6182_1234",
+        "Govee_H6182_1234",
+        "Minger_H6182_1234",
+        "GVH6182_1234",
+        "GV61821234",
+        "GV6182_1234",
+        "GV6182_ABC",
+    ],
 )
 def test_an_original_name_opens_the_original_controller_whatever_id_it_advertises(name: str) -> None:
     model = _lamp(name, ProtocolId(2, 1))
@@ -117,6 +126,8 @@ def test_original_profile_does_not_relax_other_identity_requirements() -> None:
         "Govee_H6182_1234_extra",
         "GVH6182_",
         "GV6182",
+        "GV6182A",
+        "GV6182_A",
     ],
 )
 def test_invalid_name_cannot_establish_or_replace_a_profile(name: str) -> None:

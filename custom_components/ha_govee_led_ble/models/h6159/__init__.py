@@ -79,7 +79,6 @@ MODEL = Model(
         ),
         mode_colour=True,
         inline_music_snapshot=True,
-        mode_colour_layout=WholeColourLayout.SIGNED_KELVIN,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     music=Music(),
@@ -113,6 +112,11 @@ MODEL = Model(
             "picker whole-colour writer",
             cases=(Case((_MATCH_PROTOCOL,), Outcome(commands_writers_static_colour=COMPANION_WHOLE_COLOUR)),),
             otherwise=Outcome(commands_writers_static_colour=FLAGGED_WHOLE_COLOUR),
+        ),
+        Rule(
+            "picker whole-colour reply",
+            cases=(Case((_MATCH_PROTOCOL,), Outcome(status_mode_colour_layout=WholeColourLayout.SIGNED_KELVIN)),),
+            otherwise=Outcome(status_mode_colour_layout=WholeColourLayout.FLAGGED),
         ),
         Rule(
             "music mode menu",
@@ -161,4 +165,7 @@ MODEL = Model(
             otherwise=Outcome(effects_palette_combined=None),
         ),
     ),
+    protocol_id_names=("GBK_",),
+    require_named_protocol_id=True,
+    original_controller_names=("ihoment_H6159_", "Govee_H6159_", "Minger_H6159_", "GVH6159_", "GV6159_", "GV6159"),
 )
