@@ -52,6 +52,7 @@ MODEL = Model(
     ),
     protocol_id_names=("GBK_",),
     require_named_protocol_id=True,
+    original_controller_below=ProtocolId(10, 1),
     music=Music(),
     scenes=Scenes("h6138", operations=RGB_SCENE_OPERATIONS),
     palette=PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0),

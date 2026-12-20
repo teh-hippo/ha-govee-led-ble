@@ -1022,10 +1022,6 @@ H6117_REFERENCE_DIFFERENCES = (
         H6117_UNLISTED_CONTROLLER,
     ),
 )
-H6139_UNLISTED_CONTROLLER = (
-    "Master used the original controller for 1/1 and 10/0. The reference rejects both parsed pairs at the editor "
-    "gate; rebuild applies its unlisted-ID newest-listed (10/2) fallback, not an ordinary-editor wire rule."
-)
 H6139_ORIGINAL_CONTROLLER = (
     "Rebuild uses its no-ID controller when there is no qualified protocol ID; master "
     "refused a lamp without an ID unless its name or exact versions marked the original controller."
@@ -1572,12 +1568,16 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
         for label, reason in (
             *(
                 (label, "Editor Apply uses its allocated DIY code (1-240); master substituted FE for request zero.")
-                for label in ("original-controller-name-fw", "original-controller-versions", "pact10.1-", "pact10.2-")
+                for label in (
+                    "original-controller-name-fw",
+                    "original-controller-versions",
+                    "pact1.1-",
+                    "pact10.0-",
+                    "pact10.1-",
+                    "pact10.2-",
+                )
             ),
-            *(
-                (label, "The unlisted-pair fallback requires an allocated DIY code; master substituted FE for zero.")
-                for label in ("pact1.1-", "pact10.0-", "pact10.3-")
-            ),
+            ("pact10.3-", "The unlisted-pair fallback requires an allocated DIY code; master substituted FE for zero."),
         )
     ),
     *(
@@ -1608,48 +1608,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
         (
             "H6138",
             label,
-            name,
-            kind,
-            "Master used the original controller; this parsed pair is unlisted and rebuild uses the 10/2 fallback.",
-        )
-        for label in ("pact1.1-", "pact10.0-")
-        for name, kind in (
-            ("brightness.0", "extra"),
-            ("=brightness.1", "differs"),
-            ("brightness.100", "differs"),
-            ("brightness.50", "differs"),
-            ("rgb.", "differs"),
-            ("color_temp.", "differs"),
-            ("music.dynamic", "differs"),
-            ("effect.music.", "differs"),
-        )
-    ),
-    *(
-        (
-            "H6138",
-            label,
-            name,
-            kind,
-            "The unlisted-pair fallback offers type 39 scenes and music rather than master's firmware-gated originals.",
-        )
-        for label, name, kind in (
-            ("pact1.1-fw1.02", "music.soft", "extra"),
-            ("pact1.1-fw1.02", "scene.", "extra"),
-            *(
-                (label, "music.soft", "differs")
-                for label in ("pact1.1-fw1.03", "pact1.1-fw1.06", "pact1.1-fw1.07", "pact10.0-")
-            ),
-            *(
-                (label, name, "refused")
-                for label in ("pact1.1-fw1.07", "pact10.0-")
-                for name in ("music.bloom", "music.radiant")
-            ),
-        )
-    ),
-    *(
-        (
-            "H6138",
-            label,
             "color_temp.",
             "differs",
             "The type 39 Kelvin slider puts the Kelvin-derived RGB in both fields; master put white in the first.",
@@ -1671,6 +1629,8 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
         for label in (
             "original-controller-name-fw1.07",
             "original-controller-versions",
+            "pact1.1-fw1.07",
+            "pact10.0-",
             "pact10.2-fw2.04.00-hw2.01.",
             *(f"pact10.1-fw2.04.00-hw{band}." for band in ("2.01", "3.00", "3.03", "3.05", "3.99")),
         )
@@ -1679,31 +1639,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
             ("music.radiant", "refused", "The reference names selector 0x31 shiny, not radiant."),
         )
     ),
-    *(
-        ("H6139", label, name, kind, H6139_UNLISTED_CONTROLLER)
-        for label in ("pact1.1-", "pact10.0-")
-        for name, kind in (("brightness.0", "extra"), ("brightness.1", "differs"), ("brightness.50", "differs"))
-    ),
-    ("H6139", "pact1.1-", "rgb.", "differs", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact1.1-", "color_temp.", "differs", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact1.1-", "music.dynamic", "differs", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact1.1-", "effect.music.", "differs", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact10.0", "rgb.", "differs", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact10.0", "color_temp.", "differs", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact10.0", "music.dynamic", "differs", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact10.0", "effect.music.", "differs", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact1.1-fw1.03", "music.soft", "differs", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact1.1-fw1.06", "music.soft", "differs", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact1.1-fw1.07", "music.soft", "differs", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact10.0", "music.soft", "differs", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact1.1-fw1.07", "music.bloom", "refused", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact1.1-fw1.07", "music.radiant", "refused", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact10.0", "music.bloom", "refused", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact10.0", "music.radiant", "refused", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact1.1-fw1.02", "music.soft", "extra", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact1.1-fw1.02", "scene.disco", "extra", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact1.1-fw1.02", "scene.dusk", "extra", H6139_UNLISTED_CONTROLLER),
-    ("H6139", "pact1.1-fw1.02", "scene.sunrise", "extra", H6139_UNLISTED_CONTROLLER),
     ("H6139", "pact10.1-", "color_temp.", "differs", H6139_KELVIN_COMPANION),
     ("H6139", "pact10.2-", "color_temp.", "differs", H6139_KELVIN_COMPANION),
     ("H6139", "pact10.3-", "color_temp.", "differs", UNLISTED_PROTOCOL),
@@ -1733,8 +1668,11 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H6139", "original-controller-name-pact1.none", "query.brightness", "extra", H6139_ORIGINAL_CONTROLLER),
     ("H6139", "original-controller-name-pact1.none", "query.colour_mode", "extra", H6139_ORIGINAL_CONTROLLER),
     ("H6139", "original-controller-name-pact1.none", "scene.", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "original-controller-name-fw1.07", "music.bloom", "differs", H6139_MUSIC_COMPANIONS),
-    ("H6139", "original-controller-name-fw1.07", "music.radiant", "refused", H6139_MUSIC_COMPANIONS),
+    *(
+        ("H6139", label, name, kind, H6139_MUSIC_COMPANIONS)
+        for label in ("original-controller-name-fw1.07", "pact1.1-fw1.07", "pact10.0")
+        for name, kind in (("music.bloom", "differs"), ("music.radiant", "refused"))
+    ),
     ("H6139", "original-controller-versions", "music.bloom", "differs", H6139_MUSIC_COMPANIONS),
     ("H6139", "original-controller-versions", "music.radiant", "refused", H6139_MUSIC_COMPANIONS),
     ("H6139", "pact10.2", "music.bloom", "differs", H6139_MUSIC_COMPANIONS),
