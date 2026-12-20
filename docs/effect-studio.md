@@ -66,7 +66,12 @@ H6144 is a two-strip RGBIC light with two 5 m strips, 50 lights and 15 colour se
 It offers power, brightness, RGB colour, colour temperature, scenes, music and section colour controls.
 Section brightness and Paint become available at firmware 1.06.00 with hardware 1.00.01 or later on Telink controllers; protocol 2/1 also offers them.
 
-### TV backlights: H6097
+### TV backlights: H605C and H6097
+
+On H605C, choosing **Movie** or **Game** in the light's **Effect** list after using static colour resumes the last video settings Home Assistant read from the backlight.
+If Home Assistant has not read video settings since it started, the first selection uses the initial settings.
+If the reported firmware or hardware changes, Home Assistant needs a new video reading before it can resume the old mode.
+To apply specific settings regardless of the last reading, apply a complete saved video profile instead.
 
 On H6097, setting a segment's brightness changes its whole group: 1–3, 4–7, 8–10 or 11–14.  Colour and colour temperature remain individually selectable.
 

@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
@@ -11,7 +12,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read, VideoSetting, resolve
 from custom_components.ha_govee_led_ble.runtime.intents import VideoIntent, WholeRelativeBrightness, frames
 from tests.conftest import call
-from tests.fake_lamp import lamp_for
+from tests.fake_lamp import Domain, lamp_for
 from tests.studio_client import cancel, live
 
 
@@ -44,6 +45,45 @@ async def test_camera_read_requires_video_mode(lamp, setup_entry, quick_reads, v
     assert sum(packet.startswith(bytes.fromhex("aaae01")) for packet in lamp.written) == 1
     assert not any(frame.startswith(bytes.fromhex("aa41")) for frame in lamp.written)
     assert any(frame.startswith(bytes.fromhex("aa32")) for frame in lamp.written) is video
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [replace(lamp_for("H605C"), firmware=b"1.01.00", wifi=(b"1.00.18", b"1.03.30"))],
+    indirect=True,
+)
+@pytest.mark.parametrize("identity_change", ["none", "silent-wifi", "new-ble-firmware", "new-wifi-firmware"])
+async def test_native_video_resumes_last_reported_settings_after_static(
+    hass, lamp, setup_entry, quick_reads, identity_change
+) -> None:
+    entity = "light.govee_h605c"
+    lamp.power = True
+    lamp.mode = bytes.fromhex("000201050118002035004a")
+    lamp.drop[0xAE] = 100
+    entry = await setup_entry("H605C", options={"effect_categories": ["video"]})
+    device = entry.runtime_data.device
+    await call(hass, entity, rgb_color=(120, 45, 80))
+    assert lamp.mode is None or lamp.mode[0] != 0
+    if identity_change == "silent-wifi":
+        lamp.drop[Domain.wifi_firmware] = 100
+    elif identity_change == "new-ble-firmware":
+        lamp.versions[Domain.firmware] = b"1.01.01"
+    elif identity_change == "new-wifi-firmware":
+        lamp.versions[Domain.wifi_firmware] = b"1.00.19"
+    await device.release()
+    await device.refresh()
+
+    mark = len(lamp.written)
+    if identity_change.startswith("new-"):
+        with pytest.raises(ServiceValidationError):
+            await call(hass, entity, effect="Movie")
+        assert not any(packet[:2] == b"\x33\x05" for packet in lamp.written[mark:])
+        return
+    state = await call(hass, entity, effect="Movie")
+    assert state.attributes["effect"] == "Movie"
+    assert lamp.mode == bytes.fromhex("000200050118002035004a")
+    mode_packets = [packet for packet in lamp.written[mark:] if packet[1] == Domain.colour_mode]
+    assert [packet[:3].hex() for packet in mode_packets] == ["aa0501", "330500", "aa0501"]
 
 
 @pytest.mark.parametrize("lamp", ["H605C"], indirect=True)

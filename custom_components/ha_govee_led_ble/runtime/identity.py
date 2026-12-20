@@ -42,6 +42,7 @@ class Identity:
         self._hardware: str | None = None
         self.wifi_firmware: str | None = None
         self.wifi_hardware: str | None = None
+        self._reported_wifi: dict[Read, str] = {}
         self.physical_ic_count: int | None = None
         self.configured_strings: int | None = None
         self.scene_groups: SceneGroupLayout = ()
@@ -82,10 +83,24 @@ class Identity:
             self.hardware = values[Read.HARDWARE]
         self.wifi_firmware = values.get(Read.WIFI_FIRMWARE, self.wifi_firmware)
         self.wifi_hardware = values.get(Read.WIFI_HARDWARE, self.wifi_hardware)
+        for read in (Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE):
+            if read in values:
+                self._reported_wifi[read] = values[read]
         if (count := values.get(Read.PHYSICAL_IC_COUNT)) is not None:
             self.physical_ic_count = int(count)
         if (strings := values.get(Read.CONFIGURED_STRINGS)) is not None:
             self.configured_strings = int(strings)
+
+    def video_observation_key(self) -> tuple[object, ...]:
+        """Identify the inline layout and last reported revisions, even when optional reads go unanswered."""
+        return (
+            self.model.schema,
+            self.protocol_id,
+            self.firmware,
+            self.hardware,
+            self._reported_wifi.get(Read.WIFI_FIRMWARE),
+            self._reported_wifi.get(Read.WIFI_HARDWARE),
+        )
 
     def observe_advertisement(self, found: frozenset[ProtocolId] | frozenset[tuple[int, int]], name: str = "") -> None:
         names = self.model.protocol_id_names
