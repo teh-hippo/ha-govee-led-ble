@@ -1,6 +1,6 @@
 """Plan command replies, expected state and confirmation reads without opening a connection."""
 
-from collections.abc import Hashable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from ..models.vocab import ACK, EffectKind, Evidence, LayeredReply, Model, PartDialect, Read, Register
@@ -127,7 +127,7 @@ def confirmation_queries(m: Model, evidence: Evidence | None, values: Mapping[Fi
     return [Query(evidence)]
 
 
-def inline_control(intent: intents.VideoIntent) -> Hashable:
+def inline_control(intent: intents.VideoIntent) -> tuple[object, ...]:
     zones = tuple(i for i, value in enumerate(intent.inline_zones or ()) if value is not None)
     return (
         intents.VideoIntent,
@@ -140,7 +140,7 @@ def inline_control(intent: intents.VideoIntent) -> Hashable:
     )
 
 
-def control(m: Model, intent: Intent) -> Hashable:
+def control(m: Model, intent: Intent) -> tuple[object, ...]:
     """Requests for the same control coalesce; RGB and Kelvin are one colour control."""
     match intent:
         case projector.SourceEdit(stars):
@@ -151,7 +151,7 @@ def control(m: Model, intent: Intent) -> Hashable:
             | intents.RefreshInstallation()
             | intents.InitialiseProjector()
         ):
-            return object()  # Each press is an action, not a replaceable setting.
+            return (object(),)  # Each press is an action, not a replaceable setting.
         case intents.ColourTemp():
             return (intents.Colour,)
         case intents.SegmentColour(groups):
