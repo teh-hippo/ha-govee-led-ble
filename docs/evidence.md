@@ -65,10 +65,9 @@ activation separately.
 Privately record each behaviour, identities, expected success and refusal, sources, outcome and remaining gaps.
 Distinguish reference evidence, hardware observations, owner reports and software checks.  Count gaps, not permutations.
 
-**Readback limits.** H617A (3.02.24, protocol 10/1) and H6199 (1.10.04, protocol 2/1) both reported
-239, 240, then 239 for speed 50, 100, then 100.  Reconnect preserved the reused number and the previous
-static segment colours.  Different layer counts also shared a scene code (503 and 403 respectively).
-Neither read identifies rendered content, proves recall without upload or establishes survival across power loss.
+**Readback limits.**  A speed or scene number read back does not identify rendered content, prove recall without
+upload or establish survival across power loss: H617A and H6199 reused numbers across different speeds and layer
+counts.
 
 ## Triage historical replay
 
@@ -76,82 +75,26 @@ Group replay failures by controller and first differing operation.  Trace one re
 before changing expectations.  A wrong controller can change brightness, Kelvin limits and every effect route at
 once.  Keep unregistered fallback identities separate from registered ones.
 
-### Projector first use
-
-For H6093 (type 271), distinguish an unavailable appearance from an empty one.
-The reference requests the independent appearance extension on protocol 1/1, not 1/2 or 2/1.
-All three request `AA 34`; receiving it does not authorise substituting a default palette.
-Test an empty store and a restored store separately: neither connection, reconnect nor a partial edit
-may initialise the projector.  A retained draft is not a current report.
-
-Replay the historical `initialise_projector` configuration button separately from normal light control.
-Only an explicit press authorises replacement.  Confirm the current protocol before writing power on,
-master brightness 100%, then the native `A3 0C` appearance with blue aurora and stars at 50%,
-movement and flicker disabled.  The historical pattern byte 4 means colour flow, not steady;
-one blue colour hides the distinction.  Compare the single palette on 1/1 with both blue palettes
-on 1/2 and 2/1.  Withhold the upload verdict or change connections before activation:
-neither case may send `33 05 0C` or retry initialisation automatically.
-Do not reuse this activation for catalogue scenes.
-After activation, require fresh replies to `AA 34`, `AA 04` and `AA 05` showing projection on,
-100% brightness and appearance mode `0C`.  Neither a selector acknowledgement nor cached matching
-values confirm these observations.  Drop or contradict each reply independently and count the uploads:
-an uncertain result must not repeat an appearance replacement.
-For a source edit, change the other source on the lamp after setup, then change only the requested
-source.  Use a new complete observation, preserve the sibling and any opaque extension, and compare
-the whole returned appearance.  A missing observation must not fall back to a historical draft.
-For playback, change tracks between setup and resume.  Check the fresh track, playing flag and
-sound-enable flag in the same `AA 34` reply, independently of the projection flag.
-After a valid selection, report track `00` or `FF`.  Neither pause nor resume may send `33 31`
-with a cached or default track.  Bluetooth speaker mode blocks manual selection and resume, not pause.
-Enabling local sound is a separate operation: send the setting followed by play for the first offered
-track.  Disabling sends only the setting.
-
 ### Choosing regression cases
 
 Use counterexamples that distinguish plausible implementations:
 
 - Follow both branches of a feature check.  A false result can select a different editor rather than
   disable the feature.  A setting that skips its own read may use a reply fetched at connection time.
-- Test confirmation through a complete apply, not just a decoded reply.  On H8604, effect `07` and
-  voice `02` are invalid, not evidence for part-screen capture and sound off.  A successful write
-  acknowledgement cannot repair that mismatch.  Conversely a valid four-channel calibration report
-  can confirm a three-channel request: compare only the channels that identity writes.
-- Distinguish a field in a video mode packet from a separately readable setting.
-  For H8604 (type 243, 90 ICs, protocols 1/1, 2/1 and 3/1), compare Wi-Fi firmware
-  2.02.10 and 2.02.11 at Wi-Fi hardware 2.01.10, 2.01.11 and 2.01.12.
-  The HDMI controller adds the separate saturation read and offers red calibration and HDR calibration
-  only at firmware 2.02.11 or later with hardware **exactly** 2.01.11.
-  Check the version fields against their exported identities: the historical replay transposes these axes.
-  The blank-screen and border-removal checks accept this product type independently.
-  Do not drop the inline saturation byte from the video packet when the separate read is absent.
-- Trace the notification listener separately from the query and the setting.  After H705A protocol 1/1
-  acknowledges a recount, `AA 40` can still return the previous count.  A later `EE 21 00 48 06`
-  supplies 72 physical lights, hence 18 colour sections, not six.  It must not satisfy a pending
-  query.  Replay the same report on 1/2, where the listener is absent.
-- Before changing a section count, trace the exact model's settings and colour controls.  Check whether
-  installation can change the count.  Compare independent writes with readback pages: an accepted mask
-  bit does not prove a separately readable section.  H70C2 selects ten sections (4 + 4 + 2), not the
-  fifteen available on other strings.  Record conflicting hardware observations separately.
-- Separate the installation action, reported light count and logical sections.  On H705A, a report of
-  35 lights gives two complete strings of 12 but eight complete sections of four.  Reconstructing the
-  light count from either loses information.  Test 36 as well: three strings and nine sections would
-  mask both rounding errors.  Do not infer a string-count query from a string-count writer.
-- Compare the catalogue body and its speed metadata separately.  H1A43 Fire retains the same body but
-  default index 1 replaces the first layer's movement speed `FF` with `F7`.  Test at nominal length too:
-  this difference does not come from fitting a scene to a shortened strip.
-- Trace the editor choice separately through the catalogue lookup and the final upload.  On H1A43 and H1AB2,
-  clockwise Paint maps direction 9 to effect ID 57, but the BLE body starts with `09` after subtype `03`.
-  Paint addresses all physical positions, not just the logical sections (20 versus 15 on H1A43, 50 versus 10 on H1AB2).
-- Trace the editor's own serialiser before applying Workshop conversions.  On a one-IC H1AB2 the Shine
-  background keeps area `00`, not `A0`, and the foreground still selects `02 0A 05`.  Check each start:
-  Shine and Meteor Shower start scene 2002 in the editor and scenes 505 and 504 on saved playback.
-  Spin starts scene 508 in both workflows.  Blank Workshop layers start scene 402.
-- Follow one editor action through the encoded body, upload subtype and activation.  On H6127 the count-first
-  layered body starts scene 402, not 403.  A sharing command does not establish what the editor sends.
-- Make the prefix and result bytes disagree.  H7025 accepts `A3 58 10 00` but rejects `A3 58 00 01`.
-  Check the outgoing messages too: a rejected upload must not start playback.
-- Test a transition, not just its final state.  When H60B0 changes from side and bottom to top and side,
-  switching bottom off first avoids briefly enabling all three sources.
+- Test confirmation through a complete apply, not just a decoded reply.  An invalid reply is not evidence for a
+  setting, and a write acknowledgement cannot repair it.  Compare only the channels the identity writes (H8604).
+- Distinguish a field in a video mode packet from a separately readable setting, and check version axes against
+  their exported identities (H8604 saturation and calibration).
+- Trace the notification listener separately from the query and the setting.  An unsolicited report must not
+  satisfy a pending query (H705A recount).
+- Separate the installation action, reported light count and logical sections, and test counts that expose
+  rounding (H705A at 35 and 36 lights).  An accepted mask bit does not prove a readable section (H70C2).
+- Compare the catalogue body and its speed metadata separately (H1A43 Fire).
+- Trace an editor choice through the catalogue lookup, its own serialiser, the upload and activation separately;
+  a sharing command does not establish what the editor sends (H1A43 and H1AB2 Paint, H1AB2 Shine, H6127 layers).
+- Make the prefix and result bytes disagree: H7025 accepts `A3 58 10 00` but rejects `A3 58 00 01`.
+  A rejected upload must not start playback.
+- Test a transition, not just its final state (H60B0 light sources).
 
 Run the affected cases while iterating.  Give the reviewer the candidate revision and outstanding questions
 while the [integrated checks](../CONTRIBUTING.md#development) run.  After a correction, rerun the checks it
@@ -298,11 +241,8 @@ same editor. Avoid “shared” on its own.
   Studio Live preserves omitted fields until that read, even when the lamp has cached or saved settings.
   Compare bare Movie/Game entry from a recognised non-video mode with switching during playback.
   A named switch must not recall a different source's saved profile.
-- **Inline video:** on H605C check firmware 1.00.11 and 1.00.12 with Wi-Fi firmware 1.00.08.
-  The four zone bytes can be zero even though manual levels start at 1.  Preserve observed bytes when switching.
-  Check the separate zone query independently of how the mode command writes zones.  In recovery, test distinct values
-  in both replies, then withhold the separate reply: inline values must remain usable and the independent value unknown.
-  Repeat during a static Live preview.  Cancel must not mistake loss of the observation for a change to restore.
+- **Inline video:** test the inline zone bytes and the separate zone query independently, including a missing
+  separate reply and Live cancel (H605C).
 - **Paired static colour:** `mode_pair_colour` names a two-section identity whose mode reply carries one RGB and
   Kelvin record per section. Use `paired_colour::ambiguous_reply` when the same selector has a different layout on
   another identity. It preserves both interpretations; the resolved identity chooses one. Its segment writes use
@@ -431,17 +371,9 @@ same editor. Avoid “shared” on its own.
 3. Follow consumers and tests before sharing a smaller piece.  Trace a fresh Studio draft through offline
    create/update, then follow an expanded saved record through reopen and apply.  Check model byte records
    for what the lamp receives; the Studio contract tests show what can be saved without a lamp.
-4. Compare what can vary independently.  Offering a menu does not itself grant BLE upload.
-   H6117 and H61F5 use the normal templates at their respective light counts.
-   Normal scene templates bypass free-form fitting.  On apply, normal Bloom (506) sets layers three
-   and four to continuous selection using the current light count.  A non-zero applied area on
-   layer three gives both half the count, rounded down.  Otherwise use the full count then one light.
-   Grouped Bloom keeps its saved geometry.  Upload the other normal layers without the free-form
-   fitting pass: variants 20 and 21 retain random selection 30/10 in the third layer even on short strips.
-   The editor uses scene 2002, but saved variants 20–32 start with selectors
-   501, 501, 502, 503, 503, 504, 504, 505, 506, 506, 506, 507 and 507 respectively.  H66A0's grouped seeds (17–25) instead
-   select editor families, colour targets, bounds and defaults.  Fresh grouped input expands at the draft's
-   geometry; reopening expanded layers does not reconstruct grouped controls.  A grouped draft overrides
-   activation with scene 2002.  After saving, Meteor starts 503, Meteor Shower 504, Bloom 506 and Stack 507.
-   Compare the upload and final selector separately before and after saving.  Applying still requires the
+4. Compare what can vary independently.  Offering a menu does not itself grant BLE upload.  Normal templates
+   (H6117, H61F5) bypass free-form fitting and resolve at the current light count; grouped seeds (H66A0) select
+   editor families and keep their saved geometry.  Compare the upload and final selector separately before and
+   after saving: these template drafts start scene 2002 and saved variants their own selectors, but an editor
+   can start its own scene in both workflows (H1AB2 Spin, 508).  Applying still requires the
    target's grant and compatible geometry.  Share identical pattern construction, not either menu's choices.
