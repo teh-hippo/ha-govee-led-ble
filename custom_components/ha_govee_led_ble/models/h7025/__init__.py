@@ -15,7 +15,6 @@ from ..vocab import (
     SEGMENT_READS,
     STANDARD_MUSIC_MODES,
     STANDARD_PALETTE,
-    VERSION_READS,
     BulbMusic,
     Capability,
     ConfiguredStrings,
@@ -34,6 +33,7 @@ from ..vocab import (
     ProtocolId,
     Queries,
     Read,
+    Recipe,
     Scenes,
     SectionLayout,
     StandardCommands,
@@ -95,7 +95,8 @@ MODEL = Model(
     status=StandardStatus(
         segment_group_size=4,
         connect=(
-            *VERSION_READS,
+            ConnectRead(Read.FIRMWARE),
+            ConnectRead(Read.HARDWARE, optional=True),
             ConnectRead(Read.CONFIGURED_STRINGS),
             *status.connection_reads,
             *SEGMENT_READS,
@@ -127,7 +128,10 @@ MODEL = Model(
             _mode("sway"),
             replace(
                 _mode("flow", direction=BulbMusic.FlowDirection.forward, groups=2, lights_per_group=5),
-                parameters={"direction": MusicParameterSpec.choice(BulbMusic.FlowDirection.forward)},
+                parameters={
+                    "direction": MusicParameterSpec.choice(BulbMusic.FlowDirection.forward),
+                    "groups": MusicParameterSpec("number", 2, 1, 3),
+                },
             ),
             replace(
                 _mode("star", base_colour=(0, 0, 255), distance=3),
@@ -139,11 +143,14 @@ MODEL = Model(
                 parameters={"background": MusicParameterSpec("colour", NO_COLOUR)},
             ),
             replace(_mode("rolling", direction=BulbMusic.Direction.spread), parameters={"direction": _ROLLING}),
-            _mode("day_and_night", pieces=3, speed=10),
+            replace(
+                _mode("day_and_night", pieces=3, speed=10), parameters={"pieces": MusicParameterSpec("number", 3, 1, 3)}
+            ),
             _mode("piano_keys", (1, 5), fade=0, pieces=5, speed=10, minimum_off=4, maximum_off=4),
             replace(
                 _mode("separation", (2, 8), direction=BulbMusic.Direction.spread), parameters={"direction": _SEPARATION}
             ),
         ),
+        recipe=Recipe.BULB,
     ),
 )

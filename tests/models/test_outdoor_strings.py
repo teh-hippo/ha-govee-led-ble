@@ -341,6 +341,7 @@ async def test_saved_star_flash_applies_without_rewriting_library(
 async def test_bulb_string_read_only_geometry_and_music_upload(setup_entry, lamp) -> None:
     lamp.configured_strings = 2
     lamp.segments *= 2
+    lamp.drop[Domain.hardware] = 99
     entry = await setup_entry("H7025")
     device = entry.runtime_data.device
     assert entry.runtime_data.resolved.segments == 30
@@ -351,6 +352,24 @@ async def test_bulb_string_read_only_geometry_and_music_upload(setup_entry, lamp
     assert await device.submit(MusicIntent("hopping", 55, palette=palette))
     assert sum(packet[0] == BYTE_INDEX_UPLOAD_PREFIX for packet in lamp.written) == 2
     assert any(packet[:5] == bytes.fromhex("3305134837") for packet in lamp.written)
+
+
+def _bulb_music_settings(strings: int, intent: MusicIntent) -> bytes:
+    model = resolve(MODELS["H7025"], "1.03.13", None, (1, 1), configured_strings=strings)
+    body = b"".join(packet[2:-1] for packet in frames(model, intent) if packet[0] == BYTE_INDEX_UPLOAD_PREFIX)[3:]
+    return body[2 + 3 * body[1] :]
+
+
+@pytest.mark.parametrize(
+    ("strings", "piano_keys", "day_and_night"), [(1, "00050a0404", "030a"), (2, "0005230102", "0314")]
+)
+def test_bulb_music_presets_follow_configured_strings(strings: int, piano_keys: str, day_and_night: str) -> None:
+    assert _bulb_music_settings(strings, MusicIntent("piano_keys")).startswith(bytes.fromhex(piano_keys))
+    assert _bulb_music_settings(strings, MusicIntent("day_and_night")).startswith(bytes.fromhex(day_and_night))
+    pieces = MusicIntent("day_and_night", parameters=(("pieces", 1),))
+    assert _bulb_music_settings(strings, pieces)[:2] == bytes.fromhex("01" + day_and_night[2:])
+    flow = MusicIntent("flow", parameters=(("direction", "reverse"), ("groups", 3)))
+    assert _bulb_music_settings(strings, flow).startswith(bytes.fromhex("010305"))
 
 
 @pytest.mark.parametrize("lamp", ["H7025"], indirect=True)

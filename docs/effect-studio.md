@@ -109,7 +109,11 @@ On 1/2 and 2/1, use a scene or a complete saved projection instead.  Initialisin
 On protocol 1/1, turn projection on in native appearance mode to edit the stars and aurora independently.
 Later protocols do not report a complete appearance.  Selecting a local sound starts it; playback and speaker volume are separate controls.
 
-### Outdoor and curtain lights: H7046, H705F and H70B1
+### Outdoor and curtain lights: H7025, H7046, H705F and H70B1
+
+On H7025, music modes start from defaults for the configured one or two strings of 15 bulbs.
+Piano Keys and Day and Night move faster on two strings.
+**Flow** offers forward or reverse movement in one to three groups, and **Day and Night** offers one to three pieces.
 
 On H7046, numbered palettes offer preset variations.  Choose **Twinkle** to set a background colour and synchronise the bulbs.
 On H7046 controllers with protocol 1/2 or 1/3, **Drawing** lets you paint the 55 lights inside a bulb and combine up to three layers or animation frames.

@@ -40,7 +40,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 
 - **H7025 hardware identification and effect editing.** Firmware 1.03.13 reportedly did not answer the hardware
   query in [#148](https://github.com/teh-hippo/ha-govee-led-ble/issues/148#issuecomment-7026577595).
-  A missing hardware reply still prevents setup.  The music and bulb palette editors use preset defaults
+  Setup continues without it, so the hardware version stays unknown.  The bulb palette editor uses preset defaults
   for some extra parameters, including spray spacing and streamer direction.  Saved native effects retain
   these values during playback, but their original documents are not editable in Studio.
   Segment readback and recovery after an interrupted upload remain unverified on hardware.

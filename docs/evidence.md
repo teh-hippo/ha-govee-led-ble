@@ -370,6 +370,8 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
   the resolved light count. Light-dependent music modes and
   layered presets declare a closed `Recipe` (`Music(recipe=Recipe.RGBIC)`, `layered_recipe=Recipe.RGBIC`) rather than
   pre-building factory values; `resolve()` builds them for the resolved light count alongside any fixed `music.modes`.
+  `Recipe.BULB` keeps a bulb string's declared modes and rescales only their count-dependent piano keys and day and
+  night settings.
   For the distinction between the ordinary recipe, normal templates and grouped seeds, see [Tracing preset ownership](#tracing-preset-ownership).
 - **Music variations:** `Music.rgbic.scaled_piano` selects the count-dependent piano key and speed behaviour, and
   `scaled_day_and_night` selects its count, speed and speed limit. Add `positional_day_and_night` when the segment

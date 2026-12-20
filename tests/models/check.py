@@ -716,9 +716,15 @@ def _identity(model: Model) -> list[str]:
     if len(fixed) != 1:
         errors.append("rules must not change identity reads or retained palette")
     prefix = model.status.connect[: len(VERSION_READS)]
-    standalone_versions = tuple(step.read for step in prefix if not step.optional)
-    if not model.status.bulk_connect and standalone_versions != tuple(step.read for step in VERSION_READS):
-        errors.append("a connection reads firmware, then hardware, before anything else, both required")
+    used = frozenset().union(*(rule.uses() for rule in model.rules))
+    optional = {Read.HARDWARE} if IdentityValue.HARDWARE not in used else set()
+    if not model.status.bulk_connect and (
+        tuple(step.read for step in prefix) != tuple(step.read for step in VERSION_READS)
+        or any(step.optional and step.read not in optional for step in prefix)
+    ):
+        errors.append(
+            "a connection reads firmware, then hardware, before anything else; only unused hardware is optional"
+        )
     for step in model.status.connect:
         if (interval := step.reply_interval) is not None:
             if not isfinite(interval) or interval <= 0:
@@ -736,7 +742,6 @@ def _identity(model: Model) -> list[str]:
         if Read.PHYSICAL_IC_COUNT in model.status.bulk_connect:
             readable.add(IdentityValue.PHYSICAL_IC_COUNT)
     readable.add(IdentityValue.PROTOCOL_ID)
-    used = frozenset().union(*(rule.uses() for rule in model.rules))
     errors += [
         f"a rule or setup needs the {value.described}, which status.reads never reads"
         for value in sorted((used | required(model)) - readable)

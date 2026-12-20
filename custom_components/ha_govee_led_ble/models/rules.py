@@ -12,7 +12,7 @@ from ..protocol.advertisement import ProtocolId
 from .authoring import resolve_palette
 from .geometry import Recipe
 from .layered_presets import rgbic_layered_presets
-from .music import RGBIC_SLUGS, Music, rgbic_music
+from .music import RGBIC_SLUGS, Music, bulb_music, rgbic_music
 from .normal_presets import normal_presets
 from .versions import Version, parse
 
@@ -224,6 +224,8 @@ def _music(music: Music, lights: int | None) -> Music:
             )
             + fixed
         )
+    elif music.recipe is Recipe.BULB and lights is not None and lights >= 1:
+        modes = bulb_music(modes, lights)
     unknown = set(music.mode_overrides) - {mode.slug for mode in modes}
     if unknown:
         raise ValueError(f"unknown music mode override: {min(unknown)}")
