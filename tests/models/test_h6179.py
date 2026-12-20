@@ -10,10 +10,10 @@ from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 
 
 def _lamp(
-    name: str, protocol: tuple[int, int] = (10, 1), firmware: str = "1.03.00", hardware: str = "1.00.03"
+    name: str, protocol: tuple[int, int] | None = (10, 1), firmware: str = "1.03.00", hardware: str = "1.00.03"
 ) -> Model:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset({protocol}), f"{name}H6179_1234")
+    identity.observe_advertisement(frozenset({protocol} if protocol is not None else ()), f"{name}H6179_1234")
     identity.update({"firmware": firmware, "hardware": hardware})
     assert not identity.missing
     return identity.current
@@ -122,7 +122,35 @@ def test_advertised_brightness_report_is_a_percentage() -> None:
     assert decode(_lamp("GBK_", (10, 1)), _frame("aa043200")) == Reply(("brightness", 0), {"brightness": 50})
 
 
-def test_advertised_palette_effect_uploads_by_the_later_transfer() -> None:
-    content = {"kind": "palette", "family": 0, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
-    sent = frames(_lamp("GBK_", (10, 2)), compile_content(_lamp("GBK_", (10, 2)), content, diy_code=7).intent)
-    assert sent == [_frame("a30001020400003203ff0000"), _frame("a3ff"), _frame("33050a0700")]
+@pytest.mark.parametrize(
+    ("name", "protocol", "original"),
+    [("ihoment_", (1, 1), True), ("Govee_", None, True), ("GBK_", (10, 1), False), ("GBK_", (10, 2), False)],
+)
+@pytest.mark.parametrize("combined", [False, True])
+def test_saved_palette_upload_and_activation_follow_the_controller(
+    name: str, protocol: tuple[int, int] | None, original: bool, combined: bool
+) -> None:
+    model = _lamp(name, protocol)
+    family = {"family": 0, "variant": 0}
+    shape = (
+        {"kind": "palette_combined", "effects": [family, {"family": 1, "variant": 0}]}
+        if combined
+        else {"kind": "palette", **family}
+    )
+    palette = [[18, 52, 86], [171, 137, 205], [101, 67, 33]] if combined else [[18, 52, 86]]
+    content = {**shape, "speed": 37, "palette": palette}
+    sent = frames(model, compile_content(model, content, diy_code=7).intent)
+    if original:
+        upload = (
+            ["a1020002", "a10201feff002509123456ab89cd6543210400", "a10202000100"]
+            if combined
+            else ["a1020001", "a10201fe00002503123456"]
+        )
+        upload.append("a102ff")
+    else:
+        upload = (
+            ["a300010204ff002509123456ab89cd65432104", "a3ff00000100"]
+            if combined
+            else ["a30001020400002503123456", "a3ff"]
+        )
+    assert sent == [_frame(payload) for payload in [*upload, "33050a0700"]]

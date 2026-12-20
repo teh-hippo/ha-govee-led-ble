@@ -69,7 +69,8 @@ a sharing path does not show that this lamp's page calls it.  For every check a 
 
 1. **Find the page.**  Start where the reference picks the lamp's entry from its product type or SKU, and follow it to
    the screen or controller that opens.  Note every condition that sends a lamp elsewhere (firmware, hardware or
-   protocol ID); each is a check of its own and each side is a route.
+   protocol ID); each is a check of its own and each side is a route.  When two modules claim the same product
+    type, trace which initialiser installs the device-list and pairing registrations before following either screen.
 2. **Follow the calls** from that page, and from the other entry points that act on the lamp (connect and
    background reads, groups and automations, multi-lamp control), down to the check.
 3. **Prove the check decides.**  It counts only if a call chain reaches it for this product type and no earlier check
@@ -126,8 +127,9 @@ Applying an authored effect, a user-shared effect or a guide import may use diff
 entry point selects each form, and model only paths the integration supports.
 For saved effects, trace the stored destination through both upload and activation.  Check a non-default slot
 in the emitted frames before treating a fixed destination from a sharing path as a playback requirement.
-Follow the first parser that accepts the record through controller construction, including constructor
-defaults and overrides.  A parser also used for sharing may handle ordinary saves before a legacy fallback runs.
+Follow the first parser that accepts the record through controller construction, including product-type
+dispatch, constructor defaults and overrides.  A parser also used for sharing may handle ordinary saves before
+a screen's generic writer runs.
 Where two parsers or paths check different acknowledgement bytes, test opposing values at both offsets in otherwise
 valid replies; they must reach opposite decisions.  Neither a refusal nor a missing reply may start playback.
 Verify the upload prefix independently of the activation destination.
