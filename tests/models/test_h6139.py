@@ -77,14 +77,6 @@ def test_one_strip_can_drop_palette_uploads_without_changing_its_sibling() -> No
     assert frames(strip, Brightness(50)) == frames(sibling, Brightness(50))
 
 
-@pytest.mark.parametrize("pair", [ProtocolId(1, 1), ProtocolId(10, 0)])
-def test_rejected_parsed_pairs_use_rebuild_fallback_not_the_no_id_route(pair: ProtocolId) -> None:
-    assert MODEL.protocol_ids == {ProtocolId(10, 1), ProtocolId(10, 2)}
-    resolved = resolve(MODEL, "1.07.00", "1.00.00", pair)
-    assert resolved == resolve(MODEL, "1.07.00", "1.00.00", ProtocolId(10, 2))
-    assert resolved != resolve(MODEL, "1.07.00", "1.00.00", None)
-
-
 @pytest.mark.parametrize(
     ("firmware", "protocol_id", "selector"),
     [("1.02.99", None, "33 05 03 00 63"), ("1.03.00", None, "33 05 0e 00 63"), ("1.02.99", TYPE_39, "33 05 13 00 63")],

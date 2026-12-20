@@ -138,7 +138,9 @@ names both IDs and links to a report with the model, both IDs, firmware and hard
 recognises the ID or the entry is removed.
 Never list an ID solely because this policy allowed a command.
 Where the reference runs an unlisted ID as the original controller (H6159), `unlisted_protocol_id_is_original`
-resolves it as no ID.  The reported ID stays in diagnostics; no repair is raised.
+resolves it as no ID.  Where the reference sends only IDs below a threshold to the original controller (H6138,
+H6139: type or code below 10/1), `original_controller_below` resolves those as no ID and leaves IDs above the
+listed ones on the newest rules.  The reported ID stays in diagnostics; no repair is raised.
 
 **One path for every model:**
 

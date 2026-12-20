@@ -1,13 +1,18 @@
-import pytest
+from dataclasses import replace
 
+import pytest
+from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
+
+from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.h613b import MODEL as H613B
 from custom_components.ha_govee_led_ble.models.h6138 import MODEL as H6138
 from custom_components.ha_govee_led_ble.models.h6139 import MODEL as H6139
-from custom_components.ha_govee_led_ble.models.vocab import Capability, Read, resolve
+from custom_components.ha_govee_led_ble.models.vocab import Capability, ProtocolId, Read, resolve
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.intents import Brightness, MusicIntent, PutBack, Scene, frames
+from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Colour, MusicIntent, PutBack, Scene, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
-from tests.fake_lamp import ADDRESS, Speaks, frame
+from tests.fake_lamp import ADDRESS, Speaks, frame, lamp_for
 
 RED = (255, 0, 0)
 
@@ -107,3 +112,46 @@ async def test_h6138_put_back_restores_observed_music_without_power(
         assert [packet for packet in lamp.written if packet[0] == 0x33] == [frame(0x33, 0x05, bytes.fromhex(expected))]
     finally:
         await device.release()
+
+
+@pytest.mark.parametrize("model", [H6138, H6139], ids=lambda model: model.sku)
+@pytest.mark.parametrize("pair", [ProtocolId(1, 1), ProtocolId(10, 0), ProtocolId(11, 0), ProtocolId(9, 5)])
+def test_a_type_or_code_below_10_1_runs_the_original_controller(model, pair) -> None:
+    assert model.protocol_ids == {ProtocolId(10, 1), ProtocolId(10, 2)}
+    resolved = resolve(model, "1.07.00", "1.00.00", pair)
+    assert resolved == resolve(model, "1.07.00", "1.00.00", None)
+    assert frames(resolved, Colour(RED))[-1][:6] == bytes([0x33, 5, 0x02, 0xFF, 0x00, 0x00])
+    reply = decode(resolved, frame(0xAA, 5, 0x02, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x8D, 0x0B))
+    assert isinstance(reply, Reply) and reply.fields[("colour", 1)] == RED
+    later = resolve(model, "1.07.00", "1.00.00", ProtocolId(10, 1))
+    assert frames(later, Colour(RED))[-1][:3] == bytes([0x33, 5, 0x0D])
+
+
+@pytest.mark.parametrize("model", [H6138, H6139], ids=lambda model: model.sku)
+@pytest.mark.parametrize("pair", [ProtocolId(10, 3), ProtocolId(11, 1)])
+def test_an_id_above_10_2_follows_the_newest_listed_rules(model, pair) -> None:
+    assert resolve(model, "1.07.00", "1.00.00", pair) == resolve(model, "1.07.00", "1.00.00", ProtocolId(10, 2))
+
+
+def _advertising(sku: str, pair: tuple[int, int]) -> Speaks:
+    return replace(lamp_for(sku), name=f"GBK_{sku}_EEFF", advertised={0x8803: bytes([0xEC, 0, *pair])})
+
+
+@pytest.mark.parametrize(
+    ("lamp", "unlisted"),
+    [
+        (_advertising(sku, pair), unlisted)
+        for sku in ("H6138", "H6139")
+        for pair, unlisted in (((1, 1), False), ((10, 0), False), ((10, 3), True))
+    ],
+    indirect=["lamp"],
+)
+async def test_only_an_id_above_the_listed_ones_raises_the_unlisted_repair(
+    hass, hass_client, lamp, setup_entry, unlisted
+) -> None:
+    sku = lamp.speaks.model.sku
+    entry = await setup_entry(sku, data={"model": sku})
+    coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
+    assert coordinator["unlisted_protocol_id"] is unlisted
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
+    assert (issue is not None) is unlisted

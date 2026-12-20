@@ -924,6 +924,9 @@ class Model:
     require_named_protocol_id: bool = False  # a pairless matching name cannot establish a fresh identity
     require_listed_protocol_id: bool = False
     unlisted_protocol_id_is_original: bool = False  # the reference runs an unlisted ID as the original controller
+    # The reference runs an ID as the original controller when its type is below this ID's type or its code is below
+    # this ID's code, compared separately (11/0 is below 10/1); other unlisted IDs follow the newest listed rules.
+    original_controller_below: ProtocolId | None = None
     configured_identity_keys: tuple[str, str, str] | None = None
     synthetic_hardware_before: str | None = None
     parts: tuple[Part, ...] = ()  # physically separate lights, each its own entity; none: the main light only
@@ -955,6 +958,15 @@ class Model:
     @property
     def newest_protocol_id(self) -> ProtocolId:
         return max(self.protocol_ids)
+
+    def runs_original_controller(self, pair: ProtocolId) -> bool:
+        """Whether the reference runs this unlisted ID as the original controller rather than as a later one we lack."""
+        if pair in self.protocol_ids:
+            return False
+        below = self.original_controller_below
+        return self.unlisted_protocol_id_is_original or (
+            below is not None and (pair.protocol_type < below.protocol_type or pair.protocol_code < below.protocol_code)
+        )
 
     def check_protocol(self, pair: ProtocolId | None) -> None:
         if self.require_listed_protocol_id and pair not in self.protocol_ids:
@@ -1192,7 +1204,7 @@ def resolve_rules(
     normalised = None if protocol_id is None else ProtocolId(*protocol_id)
     model.check_protocol(normalised)
     unlisted = normalised is not None and normalised not in model.protocol_ids
-    if unlisted and model.unlisted_protocol_id_is_original:
+    if normalised is not None and model.runs_original_controller(normalised):
         normalised, unlisted = None, False
     protocol = model.newest_protocol_id if unlisted else normalised
     seen = Seen(parse(firmware), parse(hardware), protocol, advertised, parse(wifi_firmware), parse(wifi_hardware))

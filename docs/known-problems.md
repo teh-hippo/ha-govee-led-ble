@@ -123,9 +123,8 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   controllers require hardware but not firmware: one missed firmware reply leaves firmware-gated features off until
   reconnect.  Visible colour and restoration remain unverified on hardware.
 - **`GBK_` pairs on the K-list strips.**  The reference sends H6179 at 10/1 or 10/2 to a separate later controller
-  that the model does not implement; it runs the 1/1 rules and reports the ID.  H6138 and H6139 below 10/1 use
-  the original controller in the reference but follow 10/2 here.  An unlisted H6181 pair, which the reference does
-  not admit, follows 10/2.  No lamp with these identities has been reported.
+  that the model does not implement; it runs the 1/1 rules and reports the ID.  An unlisted H6181 pair, which the
+  reference does not admit, follows 10/2.  No lamp with these identities has been reported.
 - **H1A42 scenes.** The catalogue offers Illumination and White Light (42 and 43), but the lamp refuses them
   (issue #769).  Its catalogue excludes both.
 - **H6179 scenes.** The generator selects the seven built-in codes from the download, retaining local template
@@ -152,11 +151,6 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   checks firmware at least 1.06.00 and hardware at least 1.00.02 across chip families; a real H618A on protocol 3/1
   with hardware 3.08.01 and firmware 1.00.11 accepted and reported format-1 scenes (codes 2184 and 10005), so protocol
   3/1 on hardware 3.00.00 or later gets format 1 regardless of firmware number.
-- **H6139 unlisted IDs use the newest listed controller.** Only a `GBK_` name supplies an advertised ID. For
-  parsed type-39 pairs the reference opens the ordinary editor only for 10/1 and 10/2. For 1/1 and 10/0 it
-  refuses to open it; the integration instead applies its unlisted-ID 10/2 fallback. This is not hardware evidence.
-  A null cached protocol bypasses the reference's pair comparison; this does not establish an editor dialect.
-  Rebuild resolves an absent ID separately from an unlisted pair, using its no-ID rules.
 - **DreamView uses existing groups.** Home Assistant can change settings, switch DreamView on or off, and connect
   or disconnect existing members. It cannot build, clear or delete a group: adding a member needs a command version
   only the cloud supplies. Remove member lamps from Home Assistant to avoid competing for their connections.

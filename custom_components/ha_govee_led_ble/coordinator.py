@@ -200,7 +200,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         return (
             protocol_id is not None
             and protocol_id not in self.model.protocol_ids
-            and not self.model.unlisted_protocol_id_is_original
+            and not self.model.runs_original_controller(protocol_id)
         )
 
     async def recovery_snapshot(self, *, verified_custom: Intent | None = None) -> Snapshot | None:
