@@ -305,6 +305,7 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
   Test both first use and re-entry after static RGB: the same non-video reply can follow different video histories.
   Use non-default saturation and capture region and check all inline fields on the wire.
   Check re-entry after optional version reads go silent, after a reported revision change, and from a profile with every setting omitted.
+  Drop only the first reply on each connection and check which controls remain available without a cached version.
 - **Paired static colour:** `mode_pair_colour` names a two-section identity whose mode reply carries one RGB and
   Kelvin record per section. Use `paired_colour::ambiguous_reply` when the same selector has a different layout on
   another identity. It preserves both interpretations; the resolved identity chooses one. Its segment writes use

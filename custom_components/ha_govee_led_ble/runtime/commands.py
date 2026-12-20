@@ -628,6 +628,13 @@ class Commands:
                         for query in queries:
                             (frame,) = intents.frames(self.identity.current, query)
                             await self._exchange.wait_for_identity_reply(query.read, frame, step.reply_interval)
+            # Some controllers miss the first request but respond once the hardware read has completed.
+            if (
+                self.identity.model.status.retry_unknown_optional_firmware
+                and self.identity.firmware_optional
+                and self.identity.firmware is None
+            ):
+                await self.read(self._queries(self.identity.current, Read.FIRMWARE), once=True)
         except asyncio.CancelledError:
             await self.link.release()
             raise

@@ -141,6 +141,7 @@ class StandardStatus:
     segment_group_size: int | None = None  # None: the lamp has no segment pages
     # Read once when a connection opens, versions first, then the initial state (our order, architecture §3.1).
     connect: tuple[ConnectRead, ...] = STANDARD_READS
+    retry_unknown_optional_firmware: bool = False
     # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write (Model.confirm) keep
     # values current too; a value may be read at connect, kept up to date, or both.
     polled: tuple[PolledRead, ...] = STANDARD_POLLED

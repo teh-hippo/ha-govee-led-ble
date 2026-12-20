@@ -26,7 +26,31 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     steps,
 )
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
-from tests.fake_lamp import lamp_for
+from tests.fake_lamp import Domain, lamp_for
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [replace(lamp_for("H6159"), name="ihoment_H6159_EEFF", advertised={}, firmware=b"1.07.02", hardware=b"1.00.02")],
+    indirect=True,
+)
+@pytest.mark.parametrize("misses", [0, 1, 3])
+@pytest.mark.usefixtures("quick_reads")
+async def test_original_firmware_recovery_preserves_scene_access(hass, lamp, setup_entry, misses: int) -> None:
+    lamp.drop[Domain.firmware] = misses
+    entry = await setup_entry("H6159", data={"model": "H6159"})
+    identity = entry.runtime_data.device.identity
+    assert identity.firmware == ("1.07.02" if misses < 2 else None)
+    assert not identity.missing
+    assert ("Fire" in hass.states.get("light.govee_h6159").attributes["effect_list"]) is (misses < 2)
+    assert sum(frame[:2] == b"\xaa\x06" for frame in lamp.written) == (2 if misses else 1)
+    if misses == 1:
+        device = entry.runtime_data.device
+        await device.release()
+        lamp.drop[Domain.firmware] = 2
+        await device.refresh()
+        assert identity.firmware == "1.07.02"
+        assert lamp.drop[Domain.firmware] == 1
 
 
 @pytest.mark.parametrize("detail", ["01 25 12 34 56", "00 29"])
