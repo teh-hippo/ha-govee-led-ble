@@ -14,7 +14,7 @@ meta:
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/power_on
     - ../../protocol/blocks/counted_palette_music
-doc: An LED strip that can display different colours along its length.
+doc: An RGBIC LED strip of 2–10 m at ten lights per metre that reports its installed light count and groups five lights per segment.
 enums:
   command_op:
     0x01: power

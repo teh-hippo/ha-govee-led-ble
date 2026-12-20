@@ -52,7 +52,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   count), then confirm (4) or cancel (3).  A single installed count cannot identify the original length
   or whether the strip was cut.  The reference proceeds from length selection without checking success;
   whether cancellation restores the previous length is unknown.  Segment controls follow `AA 40`,
-  rounded up in groups of five, up to the 56 selections that fit in a static colour command.
+  rounded up in groups of five.  Counts up to 100 lights (10 m, 20 segments) are accepted; larger counts are rejected.
 - **H61F5 lamp presets are not available in Home Assistant.** The reference's connected settings screen
   manages up to six ordered presets on the lamp.  It reads `AC 04` multipart records for colours, scenes
   and segment colours, adds and reorders via `A3` subtype `0B` operations 3 and 4, and deletes via `33 7C`
