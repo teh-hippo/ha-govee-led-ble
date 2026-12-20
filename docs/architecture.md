@@ -126,9 +126,11 @@ the group names `modern`, `hw102`, `legacy` and `pending`.
 **Cover a model completely.** Supporting a model means supporting every protocol ID the
 reference lists for it and every feature its lamps have. A feature is on for all of the model's lamps unless a rule
 backed by evidence says otherwise, and a rule limits only on factors that actually matter: if firmware does not
-matter, nothing waits or blocks on firmware. Models with `require_listed_protocol_id` need one listed
-pair before rule resolution. If they get it from an advertisement, they check it before connecting.
-Missing and unlisted IDs are refused.
+matter, nothing waits or blocks on firmware. Models with `require_listed_protocol_id` refuse unlisted
+pairs before rule resolution, and before connecting when the pair comes from an advertisement.
+When combined with `require_named_protocol_id`, only the designated advertised name route needs a pair;
+an original name can still select the controller without one.
+Otherwise a missing pair is also refused.
 
 **Unlisted protocol IDs.** For other models, when a lamp explicitly reports one unlisted ID, apply the rules
 for the highest listed type, then highest code, and report the unlisted ID.  This deliberately favours

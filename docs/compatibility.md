@@ -65,6 +65,9 @@ the background colour explicitly.
 
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 H6181 and H6182 use A1 for original controllers and A3 for remapped controllers.
+H6181 and H6182 no longer set up `GBK_` advertisements with an unlisted protocol ID.
+Existing entries keep their settings but are not controlled while the lamp advertises an unlisted ID.
+Original names and the listed IDs (H6181: 10/1 and 10/2; H6182: 2/1) are unchanged.
 H6179 uses A1 for saved Basic and Mixed palettes on the original controller and A3 on 10/1 and 10/2.
 The original controller's `FE` upload prefix is not the activation slot.  Keep the same saved effect and destination when upgrading.
 Choose a destination from 1 to 240 for saved palettes, including H6046, H6072 and H6076.
@@ -328,8 +331,10 @@ Keep the baseline until equivalent protection has been demonstrated and its remo
 Known baseline limits:
 
 - No historical identity retained its Bluetooth name, so replay cannot grade name-based selection; model tests
-  cover each name form.  H6182 replays explicit original (absent or partial ID) and advertised (complete pair)
-  profiles only.  Use Shiny instead of Radiant for music mode 49.
+  cover each name form.
+- Where a complete recorded pair is supplied to the resolver but reference admission refuses it,
+  [`REFUSED_IDENTITIES`](../tools/rebuild_baseline/expectations.py) grades the identity refusal before byte replay.
+  Keep the original-controller byte records and test the admissible names separately.
 
 - The baseline keeps its recorded labels (`baseline.json` "revisions": `legacy`, `modern`, `pact…`);
   `tests/models/test_baseline.py` maps each to an identity from its recorded context.

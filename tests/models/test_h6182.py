@@ -5,7 +5,7 @@ import pytest
 from custom_components.ha_govee_led_ble.models.h6182 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Model, ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
-from custom_components.ha_govee_led_ble.runtime.identity import Identity
+from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, ColourTemp, frames
 from tests.fake_lamp import Domain, lamp_for
 
@@ -68,9 +68,11 @@ def test_a_name_the_reference_would_not_admit_leaves_the_lamp_waiting(name: str,
     assert _identity(name, protocol).missing
 
 
-def test_an_unlisted_gbk_id_is_handled_as_2_1() -> None:
-    model = _lamp("GBK_H6182_1234", ProtocolId(1, 1))
-    assert model.music is not None and [mode.slug for mode in model.music.modes][:2] == ["dynamic", "soft"]
+@pytest.mark.parametrize("pair", [ProtocolId(1, 1), ProtocolId(2, 2)])
+def test_an_unlisted_pair_cannot_select_a_gbk_controller(pair: ProtocolId) -> None:
+    with pytest.raises(ProtocolConflictError, match=f"expected a listed protocol ID, got {pair}"):
+        _lamp("GBK_H6182_1234", pair)
+    assert _sent(_lamp("Govee_H6182_1234", pair, hardware="1.00.01"), Brightness(50)) == [_hex("330488")]
 
 
 def test_the_2_1_controller_sends_a_percentage_even_on_a_telink_board() -> None:

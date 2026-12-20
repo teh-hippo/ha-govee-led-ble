@@ -1052,10 +1052,6 @@ H6181_NO_ID = (
     "Without a qualified ID the original controller still reads brightness and mode, takes register brightness "
     "and whole-light colour and offers built-in scenes on first-generation hardware. Master required an ID."
 )
-H6181_UNLISTED = (
-    "Master treated 1/1 and 10/3 as register controllers without music. Neither is listed for this editor; "
-    "rebuild uses its unlisted-ID 10/2 fallback, including percentage brightness, ordinary colour and music."
-)
 HDMI_GATE = "Master transposed Wi-Fi firmware and hardware; only hardware 2.01.11 with firmware >=2.02.11 adds HDR."
 KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H6093", "", "color_temp.", "refused", "master exposed compatibility Kelvin without a native projector control"),
@@ -1153,12 +1149,12 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
             "original-controller-name-fw",
             "original-controller-name-hw",
             "original-controller-versions-fw",
-            "pact2.",
+            "pact2.1-",
         )
     ),
     (
         "H6182",
-        "pact2.",
+        "pact2.1-",
         "color_temp.",
         "differs",
         "The later controller carries the companion RGB in both fields rather than direct white.",
@@ -1181,16 +1177,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     *(
         (
             "H6182",
-            "pact2.2-fw1.02.99-",
-            name,
-            "refused",
-            "Unlisted 2/2 follows 2/1, whose catalogue uploads require firmware 1.03.00.",
-        )
-        for name in ("scene.disco", "scene.dusk")
-    ),
-    *(
-        (
-            "H6182",
             "original-controller-name-hw2.",
             name,
             "refused",
@@ -1200,9 +1186,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ),
     ("H6181", "original-controller-name-fw", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     ("H6181", "original-controller-versions-plaintext", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
-    ("H6181", "pact10.3-", "music.bloom", "extra", H6181_UNLISTED),
-    ("H6181", "pact1.1-", "brightness.0", "extra", H6181_UNLISTED),
-    ("H6181", "pact10.3-", "brightness.0", "extra", H6181_UNLISTED),
     *(
         ("H6181", label, name, "extra", H6181_NO_ID)
         for label in ("fw1.03.00-hw1.00.03", "original-controller-name-pact1.none", "original-controller-versions-fw")
@@ -1216,20 +1199,8 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
             "scene.sunrise",
         )
     ),
-    *(
-        ("H6181", label, name, kind, H6181_UNLISTED)
-        for label in ("pact1.1-", "pact10.3-")
-        for name, kind in (
-            ("brightness.1", "differs"),
-            ("brightness.5", "differs"),
-            ("music.dynamic", "extra"),
-            ("music.soft", "extra"),
-            ("effect.music.", "extra"),
-        )
-    ),
-    ("H6181", "pact1.1-fw1.03.00-hw1.00.03", "rgb.", "differs", H6181_UNLISTED),
-    ("H6181", "pact1.1-fw1.03.00-hw1.00.03", "color_temp.", "differs", H6181_UNLISTED),
-    ("H6181", "pact", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
+    ("H6181", "pact10.1-", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
+    ("H6181", "pact10.2-", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     *(
         ("H6181", "pact10.1-fw2.04.00-hw" + board, name, kind, H6139_MUSIC_COMPANIONS)
         for board in ("2.01.", "3.00.", "3.03.", "3.05.", "3.99.")
@@ -2221,18 +2192,39 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H60A6", "fw1.00.42-hw1.04.03", "query.colour_mode", "differs", PRODUCT_TYPE_SETTINGS),
 )
 
-# Identities the rules cannot resolve on purpose: master decides them without a value the rebuild waits for.
-NOT_READY_PINNED = {
+# The names were not recorded. Where these complete pairs are used as the controller input, the reference refuses them
+# at admission, before firmware, hardware or any of the historical commands matter.
+REFUSED_IDENTITIES = {
     **{
-        ("H6182", label): "The recorded identity lacks firmware or hardware required by the controller rules."
+        ("H6181", label): "Only 10/1 and 10/2 can select the advertised controller."
         for label in (
-            "original-controller-name",
+            "pact1.1",
+            "pact1.1-fw1.03.00-hw1.00.03",
+            "pact1.1-fw1.03.00-hw1.00.04",
+            "pact1.1-fw1.03.01-hw1.00.03",
+            "pact10.3-fw2.04.00-hw2.01.00",
+        )
+    },
+    **{
+        ("H6182", label): "Only 2/1 can select the advertised controller."
+        for label in (
             "pact1.1",
             "pact1.1-hw0.99.99",
             "pact1.1-hw1.00.00",
             "pact1.1-hw1.99.99",
             "pact1.1-hw2.00.00",
             "pact1.1-hw2.01.00",
+            "pact2.2-fw1.02.99-hw2.01.00",
+        )
+    },
+}
+
+# Identities the rules cannot resolve on purpose: master decides them without a value the rebuild waits for.
+NOT_READY_PINNED = {
+    **{
+        ("H6182", label): "The recorded identity lacks firmware or hardware required by the controller rules."
+        for label in (
+            "original-controller-name",
             "pact2.1",
             "pact2.1-hw1.00.00",
             "pact2.1-hw2.01.00",
@@ -2241,7 +2233,7 @@ NOT_READY_PINNED = {
     },
     **{
         ("H6181", label): "the controller and scene rules require firmware and hardware before replay"
-        for label in ("original-controller-name", "pact1.1", "pact10.1", "unidentified")
+        for label in ("original-controller-name", "pact10.1", "unidentified")
     },
     ("H605C", "pact1.1"): "capture and brightness require firmware, absent from this pair-only record",
     ("H605C", "pact1.2"): "setup and calibration only; detail admission rejects this pair, and firmware is absent",
