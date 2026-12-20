@@ -183,7 +183,10 @@ Use counterexamples that distinguish plausible implementations:
 - Trace the notification listener separately from the query and the setting.  An unsolicited report must not
   satisfy a pending query.
 - Separate the installation action, reported light count and logical sections, and test counts that expose
-  rounding.  An accepted mask bit does not prove a readable section.
+  rounding.  Include both ends of the reference's selectable lengths and one count past them.
+  An accepted mask bit does not prove a readable section.
+- Witness an opt-in on the registered model, unmodified.  A shared test that patches a flag onto a fixture
+  proves the shared path, not that the model enables it.
 - Compare the catalogue body and its speed metadata separately.
 - When colour writers share a frame layout, use a Kelvin value with a non-white tint to distinguish the direct
   RGB from the companion RGB. Resolve the identity through its advertised name and pair before comparing bytes.

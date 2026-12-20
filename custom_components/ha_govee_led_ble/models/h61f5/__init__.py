@@ -51,7 +51,7 @@ MODEL = Model(
             Capability.SEGMENT_BRIGHTNESS,
         }
     ),
-    geometry=Geometry(SectionLayout(per_section=5, max_sections=56), lights=50, fit_layered=True),
+    geometry=Geometry(SectionLayout(per_section=5, max_sections=56, max_lights=100), lights=50, fit_layered=True),
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500)),
     status=StandardStatus(
         segment_group_size=4,
@@ -79,6 +79,7 @@ MODEL = Model(
         ),
         recipe=Recipe.RGBIC,
         rgbic=RgbicMusicOptions(scaled_piano=True, scaled_day_and_night=True),
+        companion_sensitivity_only=True,
     ),
     scenes=Scenes("h61f5", scene_formats=frozenset({0, 1})),
     effects={**effects.editor_routes, EffectKind.LAYERED: FIXED_WORKSHOP_ROUTE},
