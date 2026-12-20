@@ -967,6 +967,7 @@ def test_legacy_names_still_identify_a_configured_model(name: str) -> None:
         ("GVH60A1EEF", {0x8801: b"\xec\x00\x01\x01"}, None),
         ("GVH60A1_", {}, None),
         ("GVH60A1_EE_FF", {}, None),
+        ("GVH60A1_EEFF", {}, None),
         ("GV6102", {}, None),
         ("GV6102_EE", {}, None),
         ("Govee_H6102", {}, None),
@@ -978,6 +979,8 @@ def test_legacy_names_still_identify_a_configured_model(name: str) -> None:
         ("GVH6102_EEFF", {}, "H6102"),
         ("GV6102_EEF", {}, "H6102"),
         ("GV6102EEFF", {}, "H6102"),
+        ("GVH6102EEFF", {0x8801: b"\xec\x00\x01\x01"}, None),
+        ("GVH60A1_EEFF", {0x8801: b"\xec\x00\x01\x01"}, "H60A1"),
         ("GVH60A1EEFF", {0x8801: b"\xec\x00\x01\x01"}, "H60A1"),
     ],
 )
