@@ -920,6 +920,7 @@ class Model:
     # Bluetooth name prefixes under which the reference reads the advertised protocol ID; under any other name the lamp
     # counts as advertising none. None: under every name.
     protocol_id_names: tuple[str, ...] | None = None
+    protocol_routes: tuple[tuple[tuple[str, ...], frozenset[ProtocolId]], ...] = ()
     original_controller_names: tuple[str, ...] = ()
     require_named_protocol_id: bool = False  # a pairless matching name cannot establish a fresh identity
     require_listed_protocol_id: bool = False  # with the named gate, only that naming route requires a pair

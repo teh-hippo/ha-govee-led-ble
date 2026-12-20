@@ -65,9 +65,10 @@ the background colour explicitly.
 
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 H6181 and H6182 use A1 for original controllers and A3 for remapped controllers.
-H6181 and H6182 no longer set up `GBK_` advertisements with an unlisted protocol ID.
+H6179, H6181 and H6182 no longer set up `GBK_` advertisements with an unlisted protocol ID.
 Existing entries keep their settings but are not controlled while the lamp advertises an unlisted ID.
-Original names and the listed IDs (H6181: 10/1 and 10/2; H6182: 2/1) are unchanged.
+Original names remain supported.  `GBK_` requires 10/1 or 10/2 on H6179 and H6181, and 2/1 on H6182.
+H6179 requires 1/1 on original names.  A missing pair cannot establish its identity, and `GBK_` with 1/1 is rejected.
 H6179 uses A1 for saved Basic and Mixed palettes on the original controller and A3 on 10/1 and 10/2.
 The original controller's `FE` upload prefix is not the activation slot.  Keep the same saved effect and destination when upgrading.
 Choose a destination from 1 to 240 for saved palettes, including H6046, H6072 and H6076.
