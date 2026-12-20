@@ -11,9 +11,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from homeassistant.components.bluetooth import BluetoothServiceInfo
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.util.yaml import load_yaml_dict
 from kaitaistruct import KaitaiStructError
+from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
+from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content, reported_signatures
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content
@@ -865,10 +869,10 @@ def _matchers(sku: str) -> list[str]:
     """The names a model advertises under, as the manifest matches them."""
     bare = sku.removeprefix("H")
     return [
-        *(f"{brand}_{sku}*" for brand in ("ihoment", "Govee", "Minger", "GBK", "GVH")),
-        f"GVH{bare}*",
-        f"GV{bare}*",
-        f"{sku}_*",
+        *(f"{brand}_{sku}_?*" for brand in ("ihoment", "Govee", "Minger", "GBK")),
+        f"GV{sku}_?*",
+        f"GV{sku}????*",
+        f"GV{bare}????*",
     ]
 
 
@@ -932,16 +936,77 @@ def test_discovery_matchers_name_exactly_the_registered_models() -> None:
     )
     assert not missing, f"add to manifest.json bluetooth:\n{missing}"
     assert sorted(listed) == sorted(expected), "manifest.json matches a model that is not registered"
-    # A name each matcher accepts: "<SKU>_*" takes a bare suffix, the other forms an underscore-led one.
-    names = [name.replace("*", "1A2B" if name.endswith("_*") else "_1A2B") for name in listed]
-    assert {registry.model_from_ble_name(name) for name in names} == {model.sku for model in MODELS}
+    for model in MODELS:
+        for matcher in _matchers(model.sku):
+            name = matcher.replace("?", "1").replace("*", "")
+            assert registry.discovery_model_from_ble_name(name) == model.sku, matcher
 
 
 def test_ble_names_only_match_the_named_prefix_forms() -> None:
     for model in (*MODELS, HRGBIC):
         sku = model.sku
-        assert registry.model_from_ble_name(f"Kitchen_{sku}_Lamp") is None
-        assert registry.model_from_ble_name(f"ihoment_{sku}_1234") == sku
+        assert registry.discovery_model_from_ble_name(f"Kitchen_{sku}_Lamp") is None
+        assert registry.discovery_model_from_ble_name(f"ihoment_{sku}_1234") == sku
+
+
+@pytest.mark.parametrize("name", ["H6102_EEFF", "GVH_H6102_EEFF", "GV6102"])
+def test_legacy_names_still_identify_a_configured_model(name: str) -> None:
+    assert registry.model_from_ble_name(name) == "H6102"
+    assert registry.discovery_model_from_ble_name(name) is None
+
+
+@pytest.mark.parametrize(
+    ("name", "manufacturer_data", "model"),
+    [
+        ("", {}, None),
+        ("H6102_EEFF", {}, None),
+        ("GVH_H6102_EEFF", {}, None),
+        ("GVH6102EEFF", {}, None),
+        ("GVH60A1EEFF", {}, None),
+        ("GVH60A1EEFF", {0x8800: b"\xec\x00\x00\x01"}, None),
+        ("GVH60A1EEF", {0x8801: b"\xec\x00\x01\x01"}, None),
+        ("GVH60A1_", {}, None),
+        ("GVH60A1_EE_FF", {}, None),
+        ("GV6102", {}, None),
+        ("GV6102_EE", {}, None),
+        ("Govee_H6102", {}, None),
+        ("Govee_H6102_EE_FF", {}, None),
+        ("ihoment_H6102_EEFF", {}, "H6102"),
+        ("Govee_H6102_EEFF", {}, "H6102"),
+        ("Minger_H6102_EEFF", {}, "H6102"),
+        ("GBK_H6102_EEFF", {0x8801: b"\xec\x00\x01\x01"}, "H6102"),
+        ("GVH6102_EEFF", {}, "H6102"),
+        ("GV6102_EEF", {}, "H6102"),
+        ("GV6102EEFF", {}, "H6102"),
+        ("GVH60A1EEFF", {0x8801: b"\xec\x00\x01\x01"}, "H60A1"),
+    ],
+)
+async def test_bluetooth_advertisement_admission(hass, enable_bluetooth, name, manufacturer_data, model) -> None:
+    info = BluetoothServiceInfo(name, "AA:BB:CC:DD:EE:01", -60, manufacturer_data, {}, [], "local")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
+    if model is None:
+        assert result["type"] is FlowResultType.ABORT
+        assert result["reason"] == "not_supported"
+    else:
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "bluetooth_confirm"
+        assert result["description_placeholders"] == {"model": model}
+
+
+async def test_compact_discovery_waits_for_complete_advertisement(hass, enable_bluetooth) -> None:
+    address = "AA:BB:CC:DD:EE:01"
+    name = "GVH60A1EEFF"
+    incomplete = BluetoothServiceInfo(name, address, -60, {0x004C: b"\x01"}, {}, [], "local")
+    inject_bluetooth_service_info(hass, incomplete)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+
+    complete = BluetoothServiceInfo(name, address, -60, {0x8801: b"\xec\x00\x01\x01"}, {}, [], "local")
+    inject_bluetooth_service_info(hass, complete)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    (flow,) = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert flow["step_id"] == "bluetooth_confirm"
+    assert flow["context"]["title_placeholders"] == {"name": "H60A1"}
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)

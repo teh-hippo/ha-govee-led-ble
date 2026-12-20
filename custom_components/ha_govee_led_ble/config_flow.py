@@ -27,7 +27,8 @@ from .const import (
     DOMAIN,
 )
 from .effect_names import every_category
-from .models.registry import MODELS, model_from_ble_name, resolve_model
+from .models.registry import MODELS, discovery_model_from_ble_name, model_from_ble_name, resolve_model
+from .protocol.advertisement import protocol_ids
 from .runtime.ble_connection import async_validate_ble_connection
 from .runtime.identity import Identity, ProtocolConflictError
 from .studio import entry_removed
@@ -82,11 +83,19 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         return None
 
     async def async_step_bluetooth(self, discovery_info: BluetoothServiceInfo) -> ConfigFlowResult:
-        model = model_from_ble_name(discovery_info.name)
+        model = discovery_model_from_ble_name(discovery_info.name)
         if model is None:
             return self.async_abort(reason="not_supported")
         if _unsupported_named_protocol(model, discovery_info):
             return self.async_abort(reason="unsupported_protocol_id")
+        model_info = MODELS[model]
+        has_protocol_id = bool(protocol_ids(discovery_info.manufacturer_data))
+        if discovery_info.name.startswith("GVH") and (
+            (not model_info.protocol_id_names and not has_protocol_id)
+            or ("_" not in discovery_info.name and model_info.protocol_id_names is not None)
+        ):
+            bluetooth.async_clear_address_from_match_history(self.hass, discovery_info.address)
+            return self.async_abort(reason="not_supported")
         await self.async_set_unique_id(discovery_info.address.strip().upper())
         self._abort_if_unique_id_configured()
         self._model = model

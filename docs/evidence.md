@@ -42,6 +42,7 @@ on each side of every split.
    `protocol_id_names`, `require_named_protocol_id` and `original_controller_names`.  If the lamp reports its pair
    only over BLE, use `Read.PROTOCOL_ID` and test an absent reply.
 2. **Admission.**  Find the handler that accepts each name and pair, and what it stores; parsing alone does not decide.
+   Test what the discovery flow offers, including a name the manifest matches but the handler must reject.
 3. **List.**  List exactly the IDs the reference registers for the product type, including any type the SKU is
    remapped to.
 4. **Routes.**  Name the route on each side of every check that sends a lamp elsewhere: protocol type or code
