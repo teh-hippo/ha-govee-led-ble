@@ -65,10 +65,10 @@ SIZED_DRAFT = {
 }
 
 
-async def compact_live_status(hass) -> dict[str, Any]:
+async def compact_live_status(hass, session_id: str = SESSION) -> dict[str, Any]:
     studio = get_studio(hass)
     assert studio is not None
-    session = studio.live.sessions[SESSION]
+    session = studio.live.sessions[session_id]
     assert session.task is not None
     await session.task
     assert session.status is not None
@@ -501,6 +501,38 @@ async def test_music_live_reuploads_after_a_failed_body(hass, setup_entry, lamp,
         assert any(frame[0] == 0xA3 for frame in writes)
         assert writes[-1][:5] == bytes.fromhex("330513333f")
         await cancel(client)
+
+
+@pytest.mark.parametrize("lamp", [COMPACT_LAMP], indirect=True)
+async def test_cancel_restores_music_after_a_live_sensitivity_edit(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    assert COMPACT.music is not None
+    model = replace(COMPACT, music=replace(COMPACT.music, body_format="counted_palette"))
+    with patch.dict(MODELS, {model.sku: model}):
+        entry = await setup_entry(model.sku)
+        client = await hass_ws_client(hass)
+        content = music_template(entry.runtime_data.resolved, "hopping")
+        mark = len(lamp.written)
+        assert (await live(client, entry, 1, content))["success"]
+        assert (await compact_live_status(hass))["phase"] == "confirmed"
+        body = [frame for frame in lamp.written[mark:] if frame[0] == 0xA3]
+        assert body
+        mark = len(lamp.written)
+        content["sensitivity"] = 60
+        assert (await live(client, entry, 2, content))["success"]
+        assert (await compact_live_status(hass))["phase"] == "confirmed"
+        selector = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+        assert len(selector) == 1 and selector[0][:5] == bytes.fromhex("330513333c")
+        assert (await ws(client, "preview/release", session_id=SESSION))["result"]["released"]
+
+        other = "00000000-0000-4000-8000-00000000000b"
+        content["palette"] = [[4, 5, 6]]
+        assert (await live(client, entry, 1, content, other))["success"]
+        assert (await compact_live_status(hass, other))["phase"] == "confirmed"
+        mark = len(lamp.written)
+        assert [device["outcome"] for device in await cancel(client, other)] == ["restored"]
+        assert [frame for frame in lamp.written[mark:] if frame[0] == 0xA3] == body
+        assert selector[0] in lamp.written[mark:]
 
 
 @pytest.mark.parametrize("lamp", [COMPACT_LAMP], indirect=True)
