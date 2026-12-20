@@ -18,6 +18,7 @@ Use the [four responsibilities](architecture.md#1-principles) to find the first 
 | Unexpected bytes or decoded value | Reference message against the model's Kaitai layout, writer and decoded fields. |
 | Missing or excessive capability | Reachable reference caller and version checks against the resolved model rules. |
 | Valid frames but wrong result | Reference sequence against integration requests, replies, activation and state updates. |
+| Setup cancelled while disconnecting | Compare the reported release and the checkout at the failed operation and its cleanup. A teardown stack does not establish why Bluetooth communication failed. |
 | Service works but Studio fails | Compare the same inputs through the Studio contract and service before changing device logic. |
 
 Follow the evidence across boundaries.  If Studio offers an invalid value, check both the editor contract and what

@@ -1,9 +1,49 @@
-"""Light effect names distinguish saved and built-in scenes with the same name."""
+"""Protect behaviour that users rely on when moving from a released version."""
+
+import asyncio
+from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
+from bleak.exc import BleakError
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.util.dt import utcnow
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.ha_govee_led_ble.effects.content import Item
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
+from custom_components.ha_govee_led_ble.runtime import link
+from tests.fake_lamp import Domain, FakeClient
+
+
+@pytest.mark.parametrize("lamp", ["H617A"], indirect=True)
+async def test_setup_retries_after_state_query_fails_and_disconnect_stalls(hass, setup_entry, lamp) -> None:
+    write = FakeClient.write_gatt_char
+
+    async def fail_state_query(client, characteristic, data, response=False):
+        if data[:2] == bytes([QUERY_PREFIX, Domain.power]):
+            raise BleakError("Bluetooth write failed")
+        await write(client, characteristic, data, response=response)
+
+    lamp.disconnect_gate = asyncio.Event()
+    with (
+        patch.object(FakeClient, "write_gatt_char", fail_state_query),
+        patch.object(link, "DISCONNECT_TIMEOUT", 0),
+    ):
+        async with asyncio.timeout(5):
+            entry = await setup_entry("H617A")
+
+    assert entry.state.value == "setup_retry"
+    assert entry.error_reason_translation_key == "update_communication_failed"
+    assert lamp.clients[-1].disconnect_count == 1
+    assert hass.states.get("light.govee_h617a") is None
+
+    lamp.disconnect_gate.set()
+    async_fire_time_changed(hass, utcnow() + timedelta(seconds=30))
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get("light.govee_h617a").state == "off"
 
 
 @pytest.mark.parametrize("lamp", ["H617A"], indirect=True)
