@@ -79,11 +79,12 @@ def test_observed_status() -> None:
 
 
 def test_scene_activation_changes_at_the_controller_boundary() -> None:
-    early = resolve(MODEL, "1.02.99", "1.00.01", (1, 1))
-    assert frames(early, Scene("movie")) == [_packet("33 05 04 04 00")]
-    with pytest.raises(ValueError, match="needs a scene format"):
-        frames(early, Scene("dusk"))
-    for firmware, pair in (("1.03.00", (1, 1)), ("1.02.99", (1, 2)), ("1.02.99", (2, 1))):
+    for pair in ((1, 1), (2, 1)):
+        early = resolve(MODEL, "1.02.99", "1.00.01", pair)
+        assert frames(early, Scene("movie")) == [_packet("33 05 04 04 00")]
+        with pytest.raises(ValueError, match="needs a scene format"):
+            frames(early, Scene("dusk"))
+    for firmware, pair in (("1.03.00", (1, 1)), ("1.02.99", (1, 2)), ("1.03.00", (2, 1))):
         model = resolve(MODEL, firmware, "1.00.01", pair)
         upload, *rest = frames(model, Scene("dusk"))
         assert upload[:5] == bytes.fromhex("a3 00 01 02 01")

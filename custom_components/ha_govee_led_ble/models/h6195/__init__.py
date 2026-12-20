@@ -110,7 +110,7 @@ MODEL = Model(
             "built-in scenes or downloadable scene operations",
             cases=(
                 Case(
-                    (When("1.03.00"), When(protocol_ids=frozenset({ProtocolId(1, 2), ProtocolId(2, 1)}))),
+                    (When("1.03.00"), When(protocol_ids=frozenset({ProtocolId(1, 2)}))),
                     Outcome(scenes_uploads=True, scenes_selector_codes=frozenset()),
                 ),
             ),
