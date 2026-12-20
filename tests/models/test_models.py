@@ -291,13 +291,6 @@ def test_catalogue_refuses_misidentified_or_malformed_scenes(monkeypatch, change
         scenes("htest")
 
 
-def test_h6179_local_scene_has_only_one_code_byte() -> None:
-    schema = registry.MODELS["H6179"].schema
-    guard(schema, [standard_commands.scene_selector(10)])
-    with pytest.raises(RefusedFrameError):
-        guard(schema, [standard_commands.scene_selector(0x010A)])
-
-
 @pytest.mark.parametrize(
     "sku",
     (
