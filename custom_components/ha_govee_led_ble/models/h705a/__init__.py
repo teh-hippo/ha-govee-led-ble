@@ -49,7 +49,7 @@ MODEL = Model(
         SectionLayout(4, 27, round_up=False, max_lights=108),
         lights=36,
     ),
-    commands=StandardCommands(kelvin=KelvinRange(2000, 9000), kelvin_direct_rgb=(0, 0, 0)),
+    commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
     status=StandardStatus(
         segment_group_size=4,
         connect=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT), *status.connection_reads, *SEGMENT_READS),

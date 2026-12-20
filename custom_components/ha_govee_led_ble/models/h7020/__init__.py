@@ -89,7 +89,6 @@ MODEL = Model(
     geometry=Geometry(SectionLayout(1, 30, max_lights=30), lights=30, configured_strings=ConfiguredStrings(15, 2)),
     commands=StandardCommands(
         kelvin=KelvinRange(2000, 9000),
-        kelvin_direct_rgb=(0, 0, 0),
         writers=Writers(music_selector=MUSIC_SELECTOR_DYNAMIC_RHYTHM),
         boolean_power_on=True,
     ),
