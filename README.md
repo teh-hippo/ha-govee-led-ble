@@ -76,6 +76,8 @@ Download `ha_govee_led_ble.zip` from the [latest GitHub release][release-url], e
 
 Confirm the discovered model or enter the light's Bluetooth address and exact model from the device label.
 Only models in [Device support](#device-support) are supported.
+Automatic discovery ignores unrecognised or incomplete Bluetooth names.
+If a supported light is not discovered, you can still enter its address and model manually.
 Where offered, **Register Effect Studio panel** adds one shared sidebar panel while any enabled light requests it.
 Hide it just for yourself in your Home Assistant profile.
 
