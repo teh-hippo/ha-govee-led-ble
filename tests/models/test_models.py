@@ -449,6 +449,22 @@ def test_brightness_reports_use_the_resolved_register(model: Model) -> None:
 
 
 @pytest.mark.parametrize(
+    ("pair", "hardware", "raw"),
+    [
+        ((1, 1), None, 254),
+        ((1, 2), "2.01.00", 254),
+        ((2, 1), "1.00.02", 100),
+        ((2, 2), "1.00.02", 100),
+        ((3, 1), "1.00.02", 100),
+    ],
+)
+def test_h6117_brightness_follows_protocol(pair: tuple[int, int], hardware: str | None, raw: int) -> None:
+    model = resolve(registry.MODELS["H6117"], "1.06.00", hardware, ProtocolId(*pair))
+    assert frames(model, Brightness(100)) == [frame(0x33, 4, raw)]
+    assert status.decode(model, frame(0xEE, 0x20, raw)) == status.Reply((status.REPORT, 0x20), {"brightness": 100})
+
+
+@pytest.mark.parametrize(
     ("changes", "error"),
     [
         ({"inline_zones": True}, "picture/capture video cannot also use inline video"),

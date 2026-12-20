@@ -1002,10 +1002,23 @@ H6117_REFERENCE_DIFFERENCES = (
         H6117_UNLISTED_CONTROLLER,
     ),
     (
-        ("pact1.1-fw1.06.00-hw2.01.00", "pact1.1-fw2.04.00-hw2.01.00", "pact2.1-fw4.01.00-hw4.00.00"),
+        ("pact0.1-", "pact1.0-", "pact2.1-fw4.01.00-hw4.00.00"),
         ("brightness.0",),
         "extra",
         H6117_UNLISTED_CONTROLLER,
+    ),
+    *(
+        (
+            (f"pact2.1-fw{firmware}-hw1.",),
+            names,
+            kind,
+            "Protocol 2/1 writes percentages even on first-generation boards; master used the 6–254 register.",
+        )
+        for firmware in ("1.03.17", "1.03.18", "1.04.00", "1.06.00", "1.07.00")
+        for names, kind in (
+            (("=brightness.0",), "extra"),
+            (("=brightness.1", "=brightness.50", "=brightness.100"), "differs"),
+        )
     ),
     (
         ("pact1.1-fw2.04.00-hw2.01.00",),

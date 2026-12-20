@@ -140,7 +140,7 @@ MODEL = Model(
             "Telink brightness register",
             cases=(
                 Case(
-                    (When(hardware_at_least="1.00.00", hardware_below="2.00.00"),),
+                    (When(protocol_ids=_EARLY_IDS),),
                     Outcome(
                         commands_brightness=_BRIGHTNESS.to_wire,
                         commands_brightness_reply=_BRIGHTNESS.from_wire,
