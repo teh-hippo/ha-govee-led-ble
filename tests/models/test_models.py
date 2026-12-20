@@ -534,6 +534,8 @@ def test_h6179_music_replies_accept_noncanonical_report_values(sensitivity: int,
 @pytest.mark.parametrize("lamp", ["H6179"], indirect=True)
 def test_h6179_styled_report_identifies_music_but_not_its_settings(listening_device) -> None:
     device, notify = listening_device
+    device.advertisement({0x8803: bytes.fromhex("ec000101")}, "ihoment_H6179_EEFF")
+    device.identity.update({"firmware": "1.03.00", "hardware": "1.00.03"})
     raw = bytes.fromhex("aa 05 0e 01 25 01 12 34 56").ljust(19, b"\x00")
     notify(raw + bytes([xor_checksum(raw)]))
     assert device.state.reported("mode") == ("music", 1)
