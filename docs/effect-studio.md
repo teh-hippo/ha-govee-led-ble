@@ -84,6 +84,9 @@ Home Assistant still shows a brightness slider on colour-only part lights becaus
 
 H60B0 offers fades for the whole light or top and the side, depending on its controller.
 
+H6022 offers eleven Basic choices across Breath, Gradual, Fire, Stream, Fantasy, Colour wall and Shimmer, without Mixed.
+Gradual and Stream need at least two colours.  Only Stream, Fantasy and Colour wall allow speed zero.
+
 On H6020, H6022 and H70B1, **Draw on grid** and **Canvas layers and frames** open the same drawing editor.
 Choose **Canvas** to show layers together or **Animation** to play frames in sequence.
 New layers start blank.  **Clear layer** removes only that layer's paint, leaving the shared background and other layers intact.

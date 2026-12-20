@@ -241,9 +241,7 @@ def _effects(model: Model, *, sections: bool = False) -> list[dict[str, Any]]:
             "family": family.code,
             "category": "single_layer",
             "rate": "sensitivity" if family.key == "music" else "speed",
-            "rate_min": family.speed_min
-            if isinstance(family, ChromaticFamily)
-            else (0 if family.layout == "bulb" else family.fixed_speed or model.palette.basic_speed_min),
+            "rate_min": family.fixed_speed or model.palette.minimum_speed(family),
             **(
                 {"grouped": family.grouped, "rate_default": family.speed_default}
                 if isinstance(family, ChromaticFamily)
