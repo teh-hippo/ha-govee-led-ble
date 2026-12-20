@@ -64,6 +64,7 @@ Star Flash requires a saved secondary colour.  If an older document omitted it, 
 the background colour explicitly.
 
 H6195 on 1/1 or 2/1 below firmware 1.03.00 offers only the seven built-in scenes.  Protocol 1/2 supports scene uploads regardless of firmware.
+H6199 onboard music on 2/1, 3/1 and 4/1 accepts sensitivity 0–99 and defaults to 99.  Change saved values of 100 to 99 before applying.
 
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 H6181 and H6182 use A1 for original controllers and A3 for remapped controllers.
