@@ -23,6 +23,9 @@ def test_sized_palette_activates_the_selected_destination() -> None:
     [
         ("14 01 0c 80", ("static", 3200)),
         ("15 00 ff ff", ("static", 0)),
+        ("0f 4b 64 01 01", ("music", 0x4B)),
+        ("0f 63 64", ("music", 0x63)),
+        ("0f 83 64", ("music", 0x83)),
         ("16 34 12 58", ("music", 0x1234)),
         ("13 34 12 58", None),
     ],
