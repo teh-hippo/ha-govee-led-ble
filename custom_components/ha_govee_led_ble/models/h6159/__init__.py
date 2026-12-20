@@ -72,6 +72,7 @@ MODEL = Model(
     commands=_STANDARD_COMMANDS,
     status=StandardStatus(
         connect=(*VERSION_READS, *status.connection_reads),
+        retry_unknown_optional_firmware=True,
         polled=(
             PolledRead(Read.POWER, Clock.EVERY_POLL),
             PolledRead(Read.BRIGHTNESS, Clock.STATE),
