@@ -100,6 +100,7 @@ class Commands:
         self._running_effect: _RunningEffect | None = None
         self._authored_selectors: set[tuple[str, int | None]] = set()
         self._low_blue_level: int | None = None
+        self._inline_video_identity: tuple[object, ...] | None = None
         self._recovery: asyncio.Task[None] | None = None
         self._next_state_poll = self._next_segment_poll = 0.0
         self._full_refresh_requested = False
@@ -108,8 +109,13 @@ class Commands:
         self.saved: intents.Saved = intents.unsaved
 
     def observe(self, event: Ack | Reply) -> None:
-        if isinstance(event, Reply) and type(level := event.fields.get("low_blue_light_level")) is int:
-            self._low_blue_level = level
+        if isinstance(event, Reply):
+            if type(level := event.fields.get("low_blue_light_level")) is int:
+                self._low_blue_level = level
+            if isinstance(observed := event.fields.get("video_inline"), InlineVideoState) and event.fields.get(
+                "mode"
+            ) == ("video", observed.source):
+                self._inline_video_identity = self.identity.video_observation_key()
         self._exchange.observe(event)
 
     def reset(self) -> None:
@@ -310,7 +316,7 @@ class Commands:
         return steps, {key: value for op in steps for key, value in operations.requested_fields(m, op.intent).items()}
 
     async def _read_inline_video(
-        self, intent: intents.VideoIntent
+        self, intent: intents.VideoIntent, submission: CompiledSubmission | None
     ) -> InlineVideoState | intents.PictureSettings | None:
         fresh = await self.read([Query(Read.COLOUR_MODE)], once=True)
         observed = fresh.get("video_inline")
@@ -337,6 +343,18 @@ class Commands:
             return None
         match mode:
             case ("static" | Start.SCENE | Start.DIY | "music", _):
+                if intent != intents.VideoIntent(intent.mode):
+                    return None
+                if m.video is not None and m.video.inline_zones:
+                    if submission is not None:
+                        return None
+                    if self._inline_video_identity is not None:
+                        previous = self.state.field("video_inline").observed
+                        if self._inline_video_identity != self.identity.video_observation_key() or not isinstance(
+                            previous, InlineVideoState
+                        ):
+                            raise ValueError("inline video needs a fresh complete video reply after an identity change")
+                        return previous
                 return intents.initial_video(m, intent)
         raise ValueError("video needs a fresh complete video reply or a recognised non-video mode")
 
@@ -407,7 +425,7 @@ class Commands:
                 try:
                     async with self.link.session():
                         m = await self._inline_model(submission)
-                        observed = await self._read_inline_video(intent)
+                        observed = await self._read_inline_video(intent, submission)
                         frames, values = self._video_target(m, intent, observed)
                         if requested_mode != values["mode"]:
                             raise ValueError("video mode changed while connecting; retry")

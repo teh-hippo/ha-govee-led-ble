@@ -178,10 +178,8 @@ class PictureSettings:
     softness: int
 
 
-def initial_video(m: Model, intent: VideoIntent) -> InlineVideoState | PictureSettings | None:
-    """Supply the entry settings only for a bare request after a recognised non-video reply."""
-    if intent != VideoIntent(intent.mode):
-        return None
+def initial_video(m: Model, intent: VideoIntent) -> InlineVideoState | PictureSettings:
+    """Supply the entry settings for first use."""
     assert m.video is not None
     defaults = m.video.defaults
     if m.video.inline_zones:

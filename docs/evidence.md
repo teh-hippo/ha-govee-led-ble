@@ -243,6 +243,9 @@ same editor. Avoid “shared” on its own.
   A named switch must not recall a different source's saved profile.
 - **Inline video:** test the inline zone bytes and the separate zone query independently, including a missing
   separate reply and Live cancel (H605C).
+  Test both first use and re-entry after static RGB: the same non-video reply can follow different video histories.
+  Use non-default saturation and capture region and check all inline fields on the wire.
+  Check re-entry after optional version reads go silent, after a reported revision change, and from a profile with every setting omitted.
 - **Paired static colour:** `mode_pair_colour` names a two-section identity whose mode reply carries one RGB and
   Kelvin record per section. Use `paired_colour::ambiguous_reply` when the same selector has a different layout on
   another identity. It preserves both interpretations; the resolved identity chooses one. Its segment writes use

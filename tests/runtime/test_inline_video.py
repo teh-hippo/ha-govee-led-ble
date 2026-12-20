@@ -22,6 +22,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 )
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime import intents
+from custom_components.ha_govee_led_ble.runtime.commands import CompiledSubmission
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import EdgeBrightness, VideoIntent
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
@@ -211,8 +212,8 @@ async def test_queued_partial_after_complete_entry_uses_new_video_state(device, 
     ids=["submode", "saturation", "sound", "softness", "zones", "one-zone"],
 )
 async def test_partial_explicit_video_never_enters_from_non_video(device, lamp, changes) -> None:
+    await device.refresh()
     lamp.mode = None
-    device.state.remembered["video_inline"] = InlineVideoState(VideoSubmode.ONE, 0, 50, True, 50, (1, 2, 3, 4))
 
     with pytest.raises(ValueError, match="fresh complete video reply"):
         await device.submit(replace(FULL, **changes))
@@ -229,6 +230,27 @@ async def test_complete_request_refuses_unrecognised_or_malformed_reply(device, 
 
     with pytest.raises(ValueError, match="fresh complete video reply"):
         await device.submit(FULL)
+    assert not [item for item in lamp.written if item[0] == COMMAND_PREFIX]
+
+
+async def test_bare_entry_does_not_use_video_history_when_the_mode_query_is_unanswered(device, lamp) -> None:
+    await device.refresh()
+    lamp.mode = None
+    lamp.drop[Domain.colour_mode] = 1
+
+    with pytest.raises(ValueError, match="fresh complete video reply"):
+        await device.submit(VideoIntent("movie"))
+    assert not [item for item in lamp.written if item[0] == COMMAND_PREFIX]
+
+
+async def test_mode_only_profile_does_not_use_inline_video_history_from_static(device, lamp) -> None:
+    await device.refresh()
+    lamp.mode = None
+    model = device.identity.current
+    profile = compile_content(model, {"kind": "video", "mode": "movie"})
+
+    with pytest.raises(ValueError, match="fresh complete video reply"):
+        await device.submit(profile.intent, submission=CompiledSubmission(model))
     assert not [item for item in lamp.written if item[0] == COMMAND_PREFIX]
 
 
