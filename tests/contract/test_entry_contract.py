@@ -81,12 +81,15 @@ async def test_upgrade_preserves_user_registry_changes(hass, setup_entry) -> Non
     ]
 
 
-async def test_conflicting_advertisement_does_not_rewrite_entry(setup_entry, lamp) -> None:
+async def test_conflicting_advertisement_does_not_rewrite_entry(hass, hass_client, setup_entry, lamp) -> None:
     with patch("custom_components.ha_govee_led_ble.model_from_ble_name", return_value="HVIDEO"):
         entry = await setup_entry(MODEL.sku)
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert entry.data == {"model": MODEL.sku}
     assert not lamp.written
+    diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, entry)
+    assert diagnostics["entry"]["state"] == "setup_error"
+    assert diagnostics["coordinator"] is None
 
 
 @pytest.mark.parametrize("prefix", [False, True], ids=["plain", "prefix"])
@@ -108,7 +111,8 @@ async def test_setup_waits_for_identity(hass, hass_client, setup_entry, lamp, qu
 
     assert diagnostics["entry"]["state"] == "setup_retry"
     assert "hardware" in diagnostics["entry"]["reason"]
-    assert diagnostics["coordinator"] is None
+    assert diagnostics["coordinator"]["model"] == MODEL.sku
+    assert diagnostics["coordinator"]["runtime_trace"]["events"]
 
 
 async def test_a_firmware_change_sets_the_lamp_up_again(hass, setup_entry, lamp) -> None:

@@ -84,8 +84,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
     await hass.async_add_executor_job(_warm_entry, model)
 
     coordinator = GoveeCoordinator(hass, entry, model)
-    await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    await coordinator.async_config_entry_first_refresh()
     _flag_unlisted_protocol_id(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _link_studio(hass, entry)

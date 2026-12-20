@@ -35,6 +35,10 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
         baseline_known: bool | None = device.state.baseline is not None
     except ValueError as err:  # two protocol IDs at once: the baseline's shape is unknown too
         rules, baseline_known = {"unresolved": str(err)}, None
+    try:
+        effect_categories: list[str] | None = sorted(coordinator.effect_categories)
+    except RuntimeError:
+        effect_categories = None
     fields = {
         str(key): {
             "observed": item.observed,
@@ -63,7 +67,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
                 "connected": device.link.connected,
                 "hold": device.link.hold,
                 "available": coordinator.available,
-                "effect_categories": sorted(coordinator.effect_categories),
+                "effect_categories": effect_categories,
                 "baseline_known": baseline_known,
                 "fields": fields,
             },
