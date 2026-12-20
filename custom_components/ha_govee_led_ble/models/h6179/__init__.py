@@ -2,6 +2,7 @@
 
 from .. import status
 from ..vocab import (
+    COMPANION_WHOLE_COLOUR,
     EARLY_COMMANDS,
     EARLY_EDITOR_ROUTE,
     EDITOR_ROUTE,
@@ -10,7 +11,6 @@ from ..vocab import (
     RGB_MUSIC_WITH_PALETTE,
     VERSION_READS,
     WHOLE_BASIC_FAMILIES,
-    WHOLE_COLOUR,
     WHOLE_MUSIC,
     BrightnessRegister,
     Capability,
@@ -40,7 +40,7 @@ _ADVERTISED_PLAIN_SCENES = frozenset({0, 1}) | _ORIGINAL_BUILT_IN_SCENES
 _ORIGINAL_IDS = frozenset({ProtocolId(1, 1)})
 _LATER_IDS = frozenset({ProtocolId(10, 1), ProtocolId(10, 2)})
 _ADVERTISED_CONTROLLER = When(protocol_ids=_LATER_IDS)
-_COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000), writers=Writers(static_colour=WHOLE_COLOUR))
+_COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000), writers=Writers(static_colour=COMPANION_WHOLE_COLOUR))
 _BRIGHTNESS_REGISTER = BrightnessRegister(20, 254)
 
 MODEL = Model(

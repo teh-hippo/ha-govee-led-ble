@@ -5,7 +5,14 @@ import pytest
 from custom_components.ha_govee_led_ble.models.h70b1 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import resolve
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
-from custom_components.ha_govee_led_ble.runtime.intents import Scene, frames
+from custom_components.ha_govee_led_ble.runtime.intents import ColourTemp, Scene, frames
+from tests.fake_lamp import frame
+
+
+@pytest.mark.parametrize("protocol", [(1, 1), (2, 1)])
+def test_curtain_picker_supplies_the_kelvin_colour(protocol) -> None:
+    model = resolve(MODEL, "1.00.28", "3.04.01", protocol)
+    assert frames(model, ColourTemp(5500)) == [frame(*bytes.fromhex("33 05 0d ff ee de 15 7c ff ee de"))]
 
 
 @pytest.mark.parametrize(

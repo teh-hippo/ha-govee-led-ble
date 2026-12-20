@@ -62,7 +62,7 @@ def test_product_type_chooses_brightness_scale_and_colour_writer(declared, proto
     else:
         brightness = "33 04 32"
         rgb = "33 05 0d 12 34 56 00 00 00 00 00"
-        kelvin = "33 05 0d ff ff ff 15 7c ff ee de"
+        kelvin = "33 05 0d ff ee de 15 7c ff ee de"
 
     assert frames(model, Brightness(50)) == [_packet(brightness)]
     assert frames(model, Colour((0x12, 0x34, 0x56))) == [_packet(rgb)]

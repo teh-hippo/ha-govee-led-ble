@@ -186,7 +186,7 @@ def test_brightness_and_picker_kelvin_follow_the_effective_identity(
     assert frames(model, Brightness(50))[-1][2] == brightness
     assert frames(model, Colour((0xFF, 0x61, 0x00)))[-1][:6] == bytes([0x33, 5, selector, 0xFF, 0x61, 0x00])
     command = frames(model, ColourTemp(4000))[-1]
-    companion = bytes(model.commands.kelvin(4000)[1])
+    companion = bytes.fromhex("ff d5 a1")
     assert command[:3] == bytes([0x33, 5, selector])
     if selector == 0x02:
         assert command[3:6] == b"\xff\xff\xff"

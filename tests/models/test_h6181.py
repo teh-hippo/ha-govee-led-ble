@@ -17,6 +17,7 @@ from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
     Colour,
+    ColourTemp,
     MusicIntent,
     Scene,
     frames,
@@ -54,6 +55,11 @@ def test_original_static_tags_use_the_flagged_layout(tag: str) -> None:
         ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): WHITE_WITHOUT_TEMPERATURE}
     )
     assert decode(model, _frame(f"aa05{tag}ffffff01010203")) == Reply(("colour_mode", 0), {"mode": ("static", None)})
+
+
+@pytest.mark.parametrize("protocol", [(10, 1), (10, 2)])
+def test_advertised_picker_repeats_the_kelvin_tint(protocol: tuple[int, int]) -> None:
+    assert frames(_lamp("GBK_", protocol), ColourTemp(5500)) == [_frame("33050dffeede157cffeede")]
 
 
 @pytest.mark.parametrize("tag", ["02", "0d"])

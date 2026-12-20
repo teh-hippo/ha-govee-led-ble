@@ -1011,7 +1011,7 @@ H6117_REFERENCE_DIFFERENCES = (
             (f"pact2.1-fw{firmware}-hw1.",),
             names,
             kind,
-            "Protocol 2/1 writes percentages even on first-generation boards; master used the 6–254 register.",
+            "Protocol 2/1 writes percentages even on first-generation boards; master used the 6-254 register.",
         )
         for firmware in ("1.03.17", "1.03.18", "1.04.00", "1.06.00", "1.07.00")
         for names, kind in (
@@ -1042,7 +1042,7 @@ H6139_MUSIC_COMPANIONS = (
     "The reference names companion mode 0x31 shiny, not radiant, and defaults bloom and shiny to its seven-colour "
     "music palette, which the rebuild sends; master sent one red colour."
 )
-H6159_PICKER_KELVIN = (
+PICKER_KELVIN = (
     "the reachable whole-colour picker repeats its temperature-table RGB in the direct and companion fields; "
     "master left the direct RGB field at its generic default"
 )
@@ -1164,13 +1164,7 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
             "pact2.1-",
         )
     ),
-    (
-        "H6182",
-        "pact2.1-",
-        "color_temp.",
-        "differs",
-        "The later controller carries the companion RGB in both fields rather than direct white.",
-    ),
+    ("H6182", "pact2.1-", "color_temp.", "differs", PICKER_KELVIN),
     *(
         (
             "H6182",
@@ -1516,7 +1510,16 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
         )
     ),
     ("H6159", "pact1.1", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
-    ("H6159", "pact2.1", "color_temp.", "differs", H6159_PICKER_KELVIN),
+    ("H6159", "pact2.1", "color_temp.", "differs", PICKER_KELVIN),
+    *(
+        (sku, label, "color_temp.", "differs", PICKER_KELVIN)
+        for sku in ("H6138", "H6139", "H6181")
+        for label in ("pact10.1-", "pact10.2-")
+    ),
+    ("H6138", "pact10.3-", "color_temp.", "differs", UNLISTED_PROTOCOL),
+    ("H6139", "pact10.3-", "color_temp.", "differs", UNLISTED_PROTOCOL),
+    ("H6179", "pact1.1", "color_temp.", "differs", PICKER_KELVIN),
+    ("H6179", "unidentified", "color_temp.", "differs", PICKER_KELVIN),
     ("H6159", "pact2.1", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     ("H6159", "pact2.1-fw1.02", "scene.disco", "extra", H6159_CURRENT_ROUTE),
     ("H6159", "pact2.1-fw1.02", "scene.dusk", "extra", H6159_CURRENT_ROUTE),
