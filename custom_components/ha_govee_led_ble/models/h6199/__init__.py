@@ -145,7 +145,7 @@ MODEL = Model(
                         commands=_COMMANDS,
                         video_white_balance_read_only=False,
                         status_queries=Queries(),
-                        music=Music(modes=STANDARD_MUSIC_MODES, sensitivity_max=100),
+                        music=Music(modes=STANDARD_MUSIC_MODES),
                         effects_palette=EDITOR_ROUTE,
                         effects_palette_combined=EDITOR_ROUTE,
                     ),

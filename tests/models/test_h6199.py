@@ -11,6 +11,17 @@ from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 
 
+@pytest.mark.parametrize("protocol", [2, 3, 4])
+def test_music_defaults_to_maximum_sensitivity(protocol) -> None:
+    model = resolve(MODEL, "1.10.04", "3.02.01", (protocol, 1))
+    (selector,) = intents.frames(model, intents.MusicIntent("rhythm", power_on=False))
+    assert selector[2:5] == bytes.fromhex("13 03 63")
+    (quiet,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=0, power_on=False))
+    assert quiet[2:5] == bytes.fromhex("13 03 00")
+    with pytest.raises(EffectError, match="sensitivity"):
+        compile_content(model, {"kind": "music", "mode": "rhythm", "sensitivity": 100})
+
+
 @pytest.mark.parametrize("protocol", [1, 2, 3, 4])
 def test_manual_white_balance(protocol) -> None:
     model = resolve(MODEL, "1.08.11", "3.02.01", (protocol, 1), wifi_firmware="1.00.23", wifi_hardware="1.03.00")

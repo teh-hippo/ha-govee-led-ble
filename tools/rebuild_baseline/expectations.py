@@ -2042,6 +2042,16 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H6199", "pact1.1-fw1.07.02-hw3.02.01", "video.mode.part_sound_sat50", "extra", PACT_1_1_NO_SOUND),
     ("H6199", "pact1.1-fw1.10.04-hw3.03.99", "video.mode.part_sound_sat50", "extra", PACT_1_1_NO_SOUND),
     ("H6199", "pact1.1-fw1.10.04-hw3.05.00", "video.mode.part_sound_sat50", "extra", PACT_1_1_NO_SOUND),
+    *(
+        (
+            "H6199",
+            f"pact{protocol}",
+            "=effect.music.template:music:energetic",
+            "differs",
+            "The onboard selector defaults to the reference maximum of 99, not 100. Unlisted 5/1 uses 4/1.",
+        )
+        for protocol in (2, 3, 4, 5)
+    ),
     ("H6199", "pact5.1-", "dreamview.", "extra", UNLISTED_DREAMVIEW),
     ("H618A", "pact3-hw3", "query.segments.5", "extra", SEGMENT_PAGE_LIMIT),
     ("H618A", "pact3-hw3", "scene.flying", "extra", CHIP_3_SCENE_FORMAT_1),
