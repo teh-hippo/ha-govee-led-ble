@@ -102,6 +102,8 @@ including role restrictions.  If the dependency is unclear, name the missing evi
 
 **Writes.**  Before reporting a missing write, follow the opcode through the model's command dispatch into the
 imported block and check the selector and allowed values there.  A matching query or reply alone does not prove a write.
+Before reusing a writer schema for readback, check whether the reader tolerates values the writer cannot send.
+Exercise those boundaries through reconnect as well as the initial command.
 
 **Readback limits.**  A speed or scene number read back does not identify rendered content, prove recall without
 upload or establish survival across power loss: one number can stand for different speeds and layer counts.

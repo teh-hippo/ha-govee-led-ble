@@ -23,9 +23,6 @@ def test_sized_palette_activates_the_selected_destination() -> None:
     [
         ("14 01 0c 80", ("static", 3200)),
         ("15 00 ff ff", ("static", 0)),
-        ("0f 4b 64 01 01", ("music", 0x4B)),
-        ("0f 63 64", ("music", 0x63)),
-        ("0f 83 64", ("music", 0x83)),
         ("16 34 12 58", ("music", 0x1234)),
         ("13 34 12 58", None),
     ],
@@ -38,6 +35,18 @@ def test_colour_mode_readback(body: str, expected: tuple[str, int] | None) -> No
     else:
         assert isinstance(reply, Reply)
         assert reply.fields["mode"] == expected
+
+
+@pytest.mark.parametrize("lamp", [Speaks(MODEL, "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True)
+@pytest.mark.parametrize("body", ["0f 4b 64 01 01", "0f 63 64", "0f 83 64", "16 4b 00 ff"])
+async def test_music_survives_reconnect(hass, lamp, body: str) -> None:
+    lamp.mode = bytes.fromhex(body)
+    for _ in range(2):
+        device = Device(hass, ADDRESS, MODEL)
+        async with asyncio.timeout(5):
+            await device.refresh()
+        assert device.state.value("mode") == ("music", lamp.mode[1])
+        await device.release()
 
 
 @pytest.mark.parametrize("lamp", [Speaks(MODEL, "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True)
