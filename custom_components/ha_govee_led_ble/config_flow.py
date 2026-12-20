@@ -45,7 +45,7 @@ def _normalise_address(address: str) -> str:
 
 def _log_validation_failure(err: BleakError | TimeoutError) -> None:
     details = " ".join((str(err), *getattr(err, "__notes__", ())))
-    details = re.sub(r"(?i)(?:[0-9a-f]{2}[:-_]){5}[0-9a-f]{2}|[0-9a-f]{12}", "<address>", details)
+    details = re.sub(r"(?i)(?:[0-9a-f]{2}[:_-]){5}[0-9a-f]{2}|[0-9a-f]{12}", "<address>", details)
     _LOGGER.debug("Bluetooth connection validation failed (%s): %s", type(err).__name__, details)
 
 
