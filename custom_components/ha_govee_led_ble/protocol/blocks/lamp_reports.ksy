@@ -35,6 +35,14 @@ enums:
   dreamview_kind:
     0x01: switch
 types:
+  brightness_only:
+    seq:
+      - id: report
+        type: u1
+        enum: report
+        valid: report::brightness
+      - id: body
+        type: brightness
   with_dreamview:
     seq:
       - id: report

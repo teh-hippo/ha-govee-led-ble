@@ -441,11 +441,11 @@ def test_brightness_reports_use_the_resolved_register(model: Model) -> None:
     for resolved in outcomes(model):
         raw = bytes([0xEE, 0x20, resolved.commands.brightness(50)]) + bytes(16)
         packet = raw + bytes([xor_checksum(raw)])
-        try:
-            parse(schema_root(model.schema).Notify, packet, resolved.segments, resolved.status.segment_group_size)
-        except KaitaiStructError, EOFError, ValueError:
-            continue
-        assert status.decode(resolved, packet) == status.Reply((status.REPORT, 0x20), {"brightness": 50})
+        reply = status.decode(resolved, packet)
+        if model.sku in {"H6182", "H6195"}:
+            assert reply is None
+        else:
+            assert reply == status.Reply((status.REPORT, 0x20), {"brightness": 50})
 
 
 @pytest.mark.parametrize(
