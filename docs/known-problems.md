@@ -202,7 +202,11 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   another model.
 - **H6139 has no device evidence.** Its product type 0 register brightness, flagged `0x02` colour, single-mode
   `0x03` music (read back as its only mode), A1 Basic/Mixed palette uploads with a `0xfe` prefix, and product type 39
-  companion colour and `0x13` music follow the reference but were never confirmed on hardware. New Basic/Mixed effects start with the authored code (1 through 240), not the A1 prefix.
+  `0x13` music follow the reference but were never confirmed on hardware. New Basic/Mixed effects start with the
+  authored code (1 through 240), not the A1 prefix.
+- **H6138, H6139 and H613B Kelvin writes on advertised 10/1 and 10/2 are not hardware-verified.** These writes keep white
+  in the direct RGB field and put the Kelvin tint only in the trailing RGB field, as the reference does.
+  Whether the previous frames rendered differently on a lamp is unknown ([#924](https://github.com/teh-hippo/ha-govee-led-ble/issues/924)).
 - **DreamView member connections were tested on one H6199** (firmware 1.10.04, hardware 3.02.01) with one H617A
   member. The member reports 0 when disconnected by command, 1 when wanted but not connected, and 2 while driven.
   A lamp takes one connection, so Home Assistant in Hold mode can keep DreamView from taking the member.

@@ -1,7 +1,6 @@
 """Independent whole-light controller rules for original and companion protocols."""
 
 from .vocab import (
-    COMPANION_WHOLE_COLOUR,
     EARLY_COMMANDS,
     EARLY_EDITOR_ROUTE,
     EDITOR_ROUTE,
@@ -9,6 +8,7 @@ from .vocab import (
     RGB_MUSIC,
     RGB_MUSIC_WITH_PALETTE,
     SINGLE_WHOLE_MUSIC,
+    WHOLE_COLOUR,
     WHOLE_MUSIC,
     BrightnessRegister,
     Case,
@@ -47,8 +47,8 @@ brightness = Rule(
 )
 
 colour_write = Rule(
-    "whole-light colour write by product type",
-    cases=(Case((_MATCH_PROTOCOL,), Outcome(commands_writers_static_colour=COMPANION_WHOLE_COLOUR)),),
+    "advertised whole-light Kelvin writes keep the companion tint out of the direct field",
+    cases=(Case((_MATCH_PROTOCOL,), Outcome(commands_writers_static_colour=WHOLE_COLOUR)),),
     otherwise=Outcome(commands_writers_static_colour=FLAGGED_WHOLE_COLOUR),
 )
 
