@@ -265,8 +265,7 @@ The remaining non-scene kinds have no equivalent conversion.  Do not rename thei
 Back up the library and recreate affected effects where available.
 
 The [release checks](../tests/models/test_release_catalogues.py) exercise `Scene: X` and `X [Scene]`
-with one example per registered SKU.  H6179 `Breathe` retains code 10 but its template changes from
-`(100, 97)` to `(10, 0)`.  Use the current displayed name rather than assuming a saved template still works.
+with one example per registered SKU.  Use the current displayed name rather than assuming a saved template still works.
 `Built-in` qualifications depend on the displayed collision label.  Recheck music and video names separately.
 H7020 needs protocol 1/1 or 2/1 for its string controls.  Without an ID H60A6 grants sections only on
 firmware 1.00.41 with hardware 1.04.03; see the [declaration](../custom_components/ha_govee_led_ble/models/h60a6/__init__.py).

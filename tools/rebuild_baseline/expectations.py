@@ -1813,7 +1813,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H6179", "", "scene.disco", "refused", H6179_LOCAL_SCENES),
     ("H6179", "", "scene.dusk", "refused", H6179_LOCAL_SCENES),
     ("H6179", "", "scene.sunrise", "refused", H6179_LOCAL_SCENES),
-    ("H6179", "pact10.1", "boolean.limit.", "extra", H6179_CURRENT_LIMIT),
     ("H6179", "unidentified", "boolean.limit.", "extra", H6179_CURRENT_LIMIT),
     ("H6179", "pact", "effect.single-layer.template:single:0:0", "refused", DIY_DESTINATION_FROM_ONE),
     *(
@@ -2280,6 +2279,7 @@ NOT_READY_PINNED = {
     ("H6139", "pact1.1"): "its rules read firmware, which this recorded identity does not supply",
     ("H6139", "pact10.1"): "its music rule reads firmware and hardware, which this recorded identity does not supply",
     ("H6139", "unidentified"): "its rules read firmware, which an unidentified lamp has not reported",
+    ("H6179", "pact10.1"): "its upload and music rules read firmware and hardware, which this record lacks",
     ("H6053", "pact1.1"): "setup requires firmware and hardware; this recorded identity supplies neither",
     ("H6053", "pact1.1-fw1.00.12"): "its section rule requires hardware; this recorded identity supplies none",
     ("H6053", "pact2.1"): "setup requires firmware and hardware; this recorded identity supplies neither",

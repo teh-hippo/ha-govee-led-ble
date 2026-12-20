@@ -37,6 +37,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     IdentityValue,
     InlineVideoState,
     Model,
+    ProtocolConflictError,
     ProtocolId,
     Read,
     Register,
@@ -103,6 +104,8 @@ REGISTERED = frozenset(MODELS)  # Before fixtures install synthetic lamps.
 VIDEO_TEMPLATES = "effect.video."
 # A lamp newer than any rule's cut-off: the identity a model gets where master reads no version or protocol ID.
 READY_VERSION = "99.99.99"
+LOWEST_VERSION = "0.0.0"
+VERSIONS_ONLY_GATE_THE_ADVERTISED_CONTROLLER = frozenset({"H6179"})  # its recorded identities carry no versions
 # video.* builders were called without the lamp's video brightness, so their frames carry 0.
 BUILDER_BRIGHTNESS = 0
 VIDEO_SETTINGS = {
@@ -399,6 +402,17 @@ def _records_version(sku: str, field: str) -> bool:
     return any(entry["context"][field] is not None for entry in BASELINE[sku]["revisions"].values())
 
 
+def _version_independent(sku: str, inputs: dict[str, Any]) -> bool:
+    """Whether no version changes what this recorded identity resolves to (its ID fails every versioned case)."""
+    try:
+        low, high = (
+            resolve(MODELS[sku], **inputs | {"firmware": v, "hardware": v}) for v in (LOWEST_VERSION, READY_VERSION)
+        )
+    except ProtocolConflictError:
+        return False
+    return low == high
+
+
 @cache
 def _resolved(sku: str, label: str) -> Model | None:
     """The model with the identity's rules applied; None where a rule needs a value the identity lacks, or an input
@@ -417,6 +431,8 @@ def _resolved(sku: str, label: str) -> Model | None:
     }
     if len(unneeded) == len(missing):
         return resolve(MODELS[sku], **inputs | unneeded)
+    if sku in VERSIONS_ONLY_GATE_THE_ADVERTISED_CONTROLLER and _version_independent(sku, inputs):
+        return resolve(MODELS[sku], **inputs | {"firmware": READY_VERSION, "hardware": READY_VERSION})
     if not BASELINE[sku]["identity_independent"]:
         return None
     protocol_ids = MODELS[sku].protocol_ids

@@ -14,24 +14,46 @@ meta:
     - ../../protocol/blocks/whole_music
     - ../../protocol/blocks/command_ack
     - ../../protocol/blocks/early_upload
+    - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/shared_values
 doc: An LED strip that adds coloured backlighting behind a TV.
 types:
   upload_body:
-    doc: A3 bodies are not admitted by this model.
     seq:
-      - id: rejected
+      - id: header
+        type: upload::header
+      - id: subtype
         type: u1
+        enum: effect_bodies::upload_subtype
         valid:
-          expr: false
+          any-of:
+            - effect_bodies::upload_subtype::palette_scene
+            - effect_bodies::upload_subtype::palette_diy
+            - effect_bodies::upload_subtype::music_body
+      - id: body
+        size-eos: true
+        type:
+          switch-on: subtype
+          cases:
+            'effect_bodies::upload_subtype::palette_scene': effect_bodies::palette_scene
+            'effect_bodies::upload_subtype::palette_diy': effect_bodies::palette_diy
+            'effect_bodies::upload_subtype::music_body': music_upload
+  music_upload:
+    seq:
+      - id: body
+        type: effect_bodies::music_body
+        valid:
+          expr: >-
+            (1 <= _.num_palette and _.num_palette <= 8) and
+            (_.mode == selectors::music_mode::bloom or _.mode == selectors::music_mode::shiny)
   write:
     seq:
       - id: header
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::early_upload]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::early_upload, framing::prefix::byte_index_upload]
       - id: body
         size: 18
         type:
@@ -40,6 +62,7 @@ types:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::early_upload': early_upload::frame_body
+            'framing::prefix::byte_index_upload': upload::frame_body
       - id: checksum
         type: u1
   notify:
@@ -53,7 +76,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::early_upload, framing::prefix::report]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::early_upload, framing::prefix::byte_index_upload, framing::prefix::report]
       - id: body
         size: 18
         type:
@@ -89,22 +112,17 @@ types:
       - id: sub
         type: u1
         valid:
-          any-of: [0x04, 0x0a, 0x0d, 0x0e]
+          any-of: [0x04, 0x0a, 0x0d, 0x0e, 0x13]
       - id: sub_body
         size: 16
         type:
           switch-on: sub
           cases:
-            0x04: local_scene
+            0x04: selectors::scene_with_music
             0x0a: selectors::diy_selector
             0x0d: whole_colour::colour
             0x0e: whole_music::styled_music(false)
-  local_scene:
-    seq:
-      - id: code
-        type: u1
-      - id: padding
-        type: standard_queries::zero_body
+            0x13: music_selector
   status_query:
     seq:
       - id: domain
@@ -158,7 +176,7 @@ types:
       - id: selector
         type: u1
         valid:
-          any-of: [0x02, 0x04, 0x0a, 0x0d, 0x0e]
+          any-of: [0x02, 0x04, 0x0a, 0x0d, 0x0e, 0x13]
       - id: mode_body
         size: 16
         type:
@@ -169,11 +187,12 @@ types:
             0x04: standard_status::scene_mode
             0x0a: standard_status::diy_mode
             0x0e: music_reply
+            0x13: reported_music
     instances:
       mode:
         value: |
           selector == 0x02 or selector == 0x0d ? standard_status::colour_mode::whole_static :
-          selector == 0x0e ? standard_status::colour_mode::music :
+          selector == 0x0e or selector == 0x13 ? standard_status::colour_mode::music :
           selector == 0x04 ? standard_status::colour_mode::scene : standard_status::colour_mode::diy
   music_reply:
     seq:
@@ -195,3 +214,24 @@ types:
     seq:
       - id: palette
         type: effect_bodies::early_palette(effect_bodies::destination_policy::fixed)
+  reported_music:
+    doc: A music report alone does not establish the complete settings needed to replay the effect.
+    seq:
+      - id: reported_code
+        type: u1
+      - id: sensitivity
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  music_selector:
+    seq:
+      - id: selector
+        type: selectors::music_selector
+        valid:
+          expr: >-
+            ((_.mode_id == selectors::music_mode::dynamic or _.mode_id == selectors::music_mode::soft) and
+              _.style == 0 and _.has_fixed_colour <= 1 or
+              _.mode_id == selectors::music_mode::bloom or _.mode_id == selectors::music_mode::shiny) and
+              _.sensitivity <= 99
+      - id: padding
+        type: standard_queries::zero_body

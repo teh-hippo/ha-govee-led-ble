@@ -1,0 +1,97 @@
+import pytest
+
+from custom_components.ha_govee_led_ble.models.h6179 import MODEL
+from custom_components.ha_govee_led_ble.models.vocab import Control, Model, ProtocolId
+from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
+from custom_components.ha_govee_led_ble.runtime.identity import Identity
+from custom_components.ha_govee_led_ble.runtime.intents import Brightness, MusicIntent, Scene, frames
+
+
+def _lamp(
+    name: str, protocol: tuple[int, int] = (10, 1), firmware: str = "1.03.00", hardware: str = "1.00.03"
+) -> Model:
+    identity = Identity(MODEL)
+    identity.observe_advertisement(frozenset({protocol}), f"{name}H6179_1234")
+    identity.update({"firmware": firmware, "hardware": hardware})
+    assert not identity.missing
+    return identity.current
+
+
+def _frame(payload: str) -> bytes:
+    data = bytes.fromhex(payload).ljust(19, b"\x00")
+    return data + bytes((xor_checksum(data),))
+
+
+@pytest.mark.parametrize(
+    ("name", "protocol", "expected"),
+    [
+        ("GBK_", (10, 1), {ProtocolId(10, 1)}),
+        ("GBK_", (10, 2), {ProtocolId(10, 2)}),
+        ("ihoment_", (10, 2), set()),
+        ("Govee_", (1, 1), set()),
+    ],
+)
+def test_only_a_gbk_name_supplies_the_advertised_protocol_id(
+    name: str, protocol: tuple[int, int], expected: set[ProtocolId]
+) -> None:
+    identity = Identity(MODEL)
+    identity.observe_advertisement(frozenset({protocol}), f"{name}H6179_1234")
+    assert identity.protocol_ids == expected
+
+
+@pytest.mark.parametrize(
+    ("name", "protocol", "brightness", "music"),
+    [("ihoment_", (1, 1), "330488", "33050e0132"), ("GBK_", (10, 1), "330432", "3305130132")],
+)
+def test_brightness_scale_and_music_selector_follow_the_controller(
+    name: str, protocol: tuple[int, int], brightness: str, music: str
+) -> None:
+    model = _lamp(name, protocol)
+    assert frames(model, Brightness(50)) == [_frame(brightness)]
+    assert frames(model, MusicIntent("soft", 50, power_on=False)) == [_frame(music)]
+
+
+@pytest.mark.parametrize(
+    ("name", "protocol", "firmware", "plain", "upload"),
+    [
+        ("ihoment_", (1, 1), "1.03.00", False, False),
+        ("GBK_", (10, 1), "1.02.99", True, False),
+        ("GBK_", (10, 1), "1.03.00", True, True),
+        ("GBK_", (10, 2), "1.02.99", True, True),
+    ],
+)
+def test_original_scene_list_and_advertised_catalogue_gates(
+    name: str, protocol: tuple[int, int], firmware: str, plain: bool, upload: bool
+) -> None:
+    model = _lamp(name, protocol, firmware)
+    assert frames(model, Scene("breathe")) == [_frame("3305040a00")]
+    if plain:
+        assert frames(model, Scene("sunrise")) == [_frame("3305040000")]
+    else:
+        with pytest.raises(ValueError, match="scene"):
+            frames(model, Scene("sunrise"))
+    if upload:
+        assert frames(model, Scene("dusk"))[-1] == _frame("3305047b00")
+    else:
+        with pytest.raises(ValueError, match="scene"):
+            frames(model, Scene("dusk"))
+
+
+@pytest.mark.parametrize(
+    ("name", "protocol", "limit"), [("ihoment_", (1, 1), True), ("GBK_", (10, 1), False), ("GBK_", (10, 2), False)]
+)
+def test_current_limit_belongs_to_the_original_controller(name: str, protocol: tuple[int, int], limit: bool) -> None:
+    assert (Control.CURRENT_LIMIT in _lamp(name, protocol).controls) is limit
+
+
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "palette"),
+    [("2.03.99", "2.01.00", False), ("2.04.00", "2.01.00", True), ("2.04.00", "2.02.00", False)],
+)
+def test_palette_music_needs_the_qualifying_firmware_and_board_on_the_advertised_controller(
+    firmware: str, hardware: str, palette: bool
+) -> None:
+    music = _lamp("GBK_", (10, 2), firmware, hardware).music
+    assert music is not None
+    slugs = {mode.slug for mode in music.modes}
+    assert slugs == ({"dynamic", "soft", "bloom", "shiny"} if palette else {"dynamic", "soft"})
