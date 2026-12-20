@@ -238,8 +238,12 @@ class Commands:
         running = next((op.intent for op in reversed(steps) if intents.leaves(m, op.intent) is not None), None)
         if not isinstance(running, intents.Uploaded | intents.MusicIntent | intents.Scene):
             return
-        if isinstance(running, intents.MusicIntent) and (running.sensitivity_only or running.colour_target is not None):
-            return
+        if isinstance(running, intents.MusicIntent):
+            if running.colour_target is not None:
+                return
+            if running.sensitivity_only:
+                # Live verified the unchanged body before sending just the selector. Restoration needs both.
+                running = replace(running, sensitivity_only=False)
         mode = intents.leaves(m, running)
         if not self.state.mode_current or self.state.field("mode").observed != mode:
             return
