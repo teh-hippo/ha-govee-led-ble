@@ -13,9 +13,14 @@ from ..vocab import (
     NATIVE_BODIES,
     NATIVE_BODY_SUBTYPE,
     ORANGE,
+    PALETTE_BLINKING,
+    PALETTE_FADE,
+    PALETTE_FLOW,
+    PALETTE_JUMPING,
+    PALETTE_MARQUEE,
+    PALETTE_STREAM,
     RED,
     SEGMENT_READS,
-    STANDARD_PALETTE,
     VERSION_READS,
     VIOLET,
     YELLOW,
@@ -39,6 +44,7 @@ from ..vocab import (
     NativeFamily,
     NativePreset,
     PaintSpec,
+    PaletteSpec,
     ProtocolId,
     QuantitySelection,
     Queries,
@@ -137,7 +143,16 @@ MODEL = Model(
         EffectKind.LAYERED: FIXED_WORKSHOP_ROUTE,
     },
     paint=PaintSpec(addressing="lights"),
-    palette=STANDARD_PALETTE,
+    palette=PaletteSpec(
+        families=(
+            PALETTE_FADE,
+            PALETTE_JUMPING,
+            replace(PALETTE_BLINKING, substyles=PALETTE_JUMPING.substyles),
+            PALETTE_MARQUEE,
+            PALETTE_STREAM,
+            PALETTE_FLOW,
+        )
+    ),
     layered_presets=(
         LayeredPreset(
             15,

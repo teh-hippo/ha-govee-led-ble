@@ -31,6 +31,9 @@ See [known limits](known-problems.md) for what the light cannot report.
 
 ### Palettes and bulb groups
 
+H1AB2 has the same fourteen choices in Basic and Mixed.  Replace Music, Chase or Blinking with Sections in older drafts before applying.
+For Blinking, choose Whole strip or Cycle.
+
 Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
 For **Bulb groups**, select bulbs by number and choose an effect for each group.  Selecting a bulb in another group moves it there.
 The group picker lists only effects available on selected bulbs.
