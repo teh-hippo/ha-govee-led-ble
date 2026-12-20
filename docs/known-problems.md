@@ -16,7 +16,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 
 ## Unbuilt features and known defects
 
-- **H6093 projector (#623).** The explicit [initialisation action](evidence.md#projector-first-use)
+- **H6093 projector (#623).** The explicit initialisation action ([tests](../tests/models/test_projector.py))
   replaces the appearance; it does not restore a previous one.  Only protocol 1/1 supplies the live
   appearance needed for direct star and aurora edits.  Studio Projection instead authors a complete
   saved effect; it does not read or replace the initial appearance as a prerequisite.

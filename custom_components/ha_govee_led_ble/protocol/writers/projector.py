@@ -96,6 +96,9 @@ def appearance_query() -> bytes:
     return serialize_frame(query)
 
 
+_COLOUR_FLOW_PATTERN = 4  # colour flow, not steady: the single blue colour makes it look still
+
+
 def initialise(*, expanded: bool) -> list[bytes]:
     root = Wire()
     appearance = child(Wire.Appearance, root, expanded)
@@ -103,7 +106,7 @@ def initialise(*, expanded: bool) -> list[bytes]:
     appearance.flicker, appearance.flicker_speed = 0, 50
     appearance.movement, appearance.movement_speed = 0, 50
     appearance.aurora, appearance.aurora_speed, appearance.brightness = 1, 0, 100
-    appearance.pattern, appearance.effect_speed = 4, 0
+    appearance.pattern, appearance.effect_speed = _COLOUR_FLOW_PATTERN, 0
     appearance.opaque_tail = b""
     if expanded:
         appearance.split = 1
