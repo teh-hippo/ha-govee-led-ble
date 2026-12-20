@@ -187,7 +187,7 @@ types:
             0x04: standard_status::scene_mode
             0x0a: standard_status::diy_mode
             0x0e: music_reply
-            0x13: reported_music
+            0x13: selectors::music_selector
     instances:
       mode:
         value: |
@@ -214,15 +214,6 @@ types:
     seq:
       - id: palette
         type: effect_bodies::early_palette(effect_bodies::destination_policy::fixed)
-  reported_music:
-    doc: A music report alone does not establish the complete settings needed to replay the effect.
-    seq:
-      - id: reported_code
-        type: u1
-      - id: sensitivity
-        type: u1
-      - id: unknown_tail
-        size-eos: true
   music_selector:
     seq:
       - id: selector

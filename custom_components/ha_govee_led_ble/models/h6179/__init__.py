@@ -66,6 +66,7 @@ MODEL = Model(
             PolledRead(Read.COLOUR_MODE, Clock.STATE),
         ),
         mode_colour=True,
+        inline_music_snapshot=True,
         mode_colour_layout=WholeColourLayout.SIGNED_KELVIN,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
