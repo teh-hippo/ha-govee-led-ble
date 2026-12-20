@@ -1,10 +1,12 @@
 import pytest
 
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.h6179 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Control, Model, ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, MusicIntent, Scene, frames
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 
 
 def _lamp(
@@ -71,7 +73,11 @@ def test_original_scene_list_and_advertised_catalogue_gates(
         with pytest.raises(ValueError, match="scene"):
             frames(model, Scene("sunrise"))
     if upload:
-        assert frames(model, Scene("dusk"))[-1] == _frame("3305047b00")
+        assert frames(model, Scene("dusk")) == [
+            bytes.fromhex("a3000102018301ffc8ff280002ff0000ff7f00be"),
+            _frame("a3ff"),
+            _frame("3305047b00"),
+        ]
     else:
         with pytest.raises(ValueError, match="scene"):
             frames(model, Scene("dusk"))
@@ -86,7 +92,16 @@ def test_current_limit_belongs_to_the_original_controller(name: str, protocol: t
 
 @pytest.mark.parametrize(
     ("firmware", "hardware", "palette"),
-    [("2.03.99", "2.01.00", False), ("2.04.00", "2.01.00", True), ("2.04.00", "2.02.00", False)],
+    [
+        ("2.03.99", "2.01.00", False),
+        ("2.04.00", "2.01.00", True),
+        ("2.04.00", "2.02.00", False),
+        ("2.04.00", "3.00.00", True),
+        ("2.04.00", "3.03.99", True),
+        ("2.04.00", "3.04.00", False),
+        ("2.04.00", "3.05.00", True),
+        ("2.04.00", "4.00.00", False),
+    ],
 )
 def test_palette_music_needs_the_qualifying_firmware_and_board_on_the_advertised_controller(
     firmware: str, hardware: str, palette: bool
@@ -95,3 +110,19 @@ def test_palette_music_needs_the_qualifying_firmware_and_board_on_the_advertised
     assert music is not None
     slugs = {mode.slug for mode in music.modes}
     assert slugs == ({"dynamic", "soft", "bloom", "shiny"} if palette else {"dynamic", "soft"})
+
+
+def test_the_original_controller_never_offers_palette_music() -> None:
+    music = _lamp("ihoment_", (1, 1), "2.04.00", "2.01.00").music
+    assert music is not None
+    assert {mode.slug for mode in music.modes} == {"dynamic", "soft"}
+
+
+def test_advertised_brightness_report_is_a_percentage() -> None:
+    assert decode(_lamp("GBK_", (10, 1)), _frame("aa043200")) == Reply(("brightness", 0), {"brightness": 50})
+
+
+def test_advertised_palette_effect_uploads_by_the_later_transfer() -> None:
+    content = {"kind": "palette", "family": 0, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
+    sent = frames(_lamp("GBK_", (10, 2)), compile_content(_lamp("GBK_", (10, 2)), content, diy_code=7).intent)
+    assert sent == [_frame("a30001020400003203ff0000"), _frame("a3ff"), _frame("33050a0700")]

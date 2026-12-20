@@ -105,6 +105,7 @@ VIDEO_TEMPLATES = "effect.video."
 # A lamp newer than any rule's cut-off: the identity a model gets where master reads no version or protocol ID.
 READY_VERSION = "99.99.99"
 LOWEST_VERSION = "0.0.0"
+QUALIFYING_BOARD = ("2.04.00", "2.01.00")  # firmware and hardware that open a board-gated rule
 VERSIONS_ONLY_GATE_THE_ADVERTISED_CONTROLLER = frozenset({"H6179"})  # its recorded identities carry no versions
 # video.* builders were called without the lamp's video brightness, so their frames carry 0.
 BUILDER_BRIGHTNESS = 0
@@ -404,13 +405,12 @@ def _records_version(sku: str, field: str) -> bool:
 
 def _version_independent(sku: str, inputs: dict[str, Any]) -> bool:
     """Whether no version changes what this recorded identity resolves to (its ID fails every versioned case)."""
+    probes = ((LOWEST_VERSION, LOWEST_VERSION), (READY_VERSION, READY_VERSION), QUALIFYING_BOARD)
     try:
-        low, high = (
-            resolve(MODELS[sku], **inputs | {"firmware": v, "hardware": v}) for v in (LOWEST_VERSION, READY_VERSION)
-        )
+        resolved = [resolve(MODELS[sku], **inputs | {"firmware": fw, "hardware": hw}) for fw, hw in probes]
     except ProtocolConflictError:
         return False
-    return low == high
+    return all(model == resolved[0] for model in resolved)
 
 
 @cache
