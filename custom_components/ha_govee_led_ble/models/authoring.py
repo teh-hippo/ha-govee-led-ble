@@ -63,6 +63,7 @@ class PaletteFamily:
     secondary_bounds: tuple[int, int] | None = None
     fixed_speed: int | None = None
     secondary_default: Rgb | None = None
+    speed_min: int | None = None
     _multi_gated: bool = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -145,6 +146,11 @@ class PaletteSpec:
     default_colours: tuple[Rgb, ...] = MUSIC_PALETTE
     multi_families: frozenset[int] | None = None
     section_families: tuple[PaletteFamily, ...] = ()
+
+    def minimum_speed(self, family: PaletteFamily) -> int:
+        if family.speed_min is not None:
+            return family.speed_min
+        return 0 if family.layout == "bulb" else self.basic_speed_min
 
     def colour_bounds(self, pairs: tuple[tuple[int, int], ...]) -> tuple[int, int]:
         by_code = {family.code: family for family in self.families}

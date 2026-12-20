@@ -49,6 +49,35 @@ async def test_apply_to_selected_destination(hass, setup_entry, lamp, hass_ws_cl
     assert lamp.mode == bytes.fromhex("0a 25 00")
 
 
+@pytest.mark.parametrize(
+    ("family", "variant", "speed", "body"),
+    [
+        (15, 0, 1, "0f 00 01"),
+        (9, 0, 0, "09 00 00"),
+        (14, 13, 0, "0e 0d 00"),
+        (14, 14, 0, "0e 0e 00"),
+        (82, 13, 0, "52 0d 00"),
+        (82, 14, 0, "52 0e 00"),
+        (82, 57, 0, "52 39 00"),
+        (82, 58, 0, "52 3a 00"),
+        (83, 0, 1, "53 00 01"),
+    ],
+)
+def test_basic_palette(family, variant, speed, body) -> None:
+    palette = [[1, 2, 3]] if family != 9 else [[1, 2, 3], [4, 5, 6]]
+    content = {"kind": "palette", "family": family, "variant": variant, "speed": speed, "palette": palette}
+    intent = compile_content(MODEL, content, diy_code=37).intent
+    ((_, envelope),) = uploads(frames(MODEL, intent))
+    colours = "06 010203 040506" if family == 9 else "03 010203"
+    assert envelope[2:].startswith(bytes.fromhex(f"04 {body} {colours}"))
+    if speed:
+        with pytest.raises(EffectError):
+            compile_content(MODEL, {**content, "speed": 0}, diy_code=37)
+    if family == 9:
+        with pytest.raises(EffectError):
+            compile_content(MODEL, {**content, "palette": palette[:1]}, diy_code=37)
+
+
 def test_gradual_refusals() -> None:
     content = {"kind": "palette", "family": 0, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
     with pytest.raises(EffectError, match="2 to 8"):

@@ -208,8 +208,8 @@ def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None, *, 
         )
         if uploaded is EffectKind.PALETTE and model.palette:
             for option in model.palette.families:
-                if option.code == content.get("family") and option.layout == "bulb":
-                    low = option.speed_min if isinstance(option, ChromaticFamily) else 0
+                if option.code == content.get("family"):
+                    low = model.palette.minimum_speed(option)
                     break
         speed = integer(content, "speed", low, route.speed_max)
         if uploaded is EffectKind.PAINTED:
