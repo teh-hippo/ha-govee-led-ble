@@ -3,10 +3,15 @@
 This guide is generic: what to consider and how to navigate.  Record one model's findings in its rules,
 tests or [known problems](known-problems.md), never here.
 
+Work in this order: identity, active page, capabilities, behaviour.  Each step decides what the next may compare;
+bytes compared on a page the lamp never opens prove nothing.
+
 ## Start here
 
-Start with the failing user action, exact identity and observed outcome.  Use the
-[four responsibilities](architecture.md#1-principles) to find the first difference:
+Begin with the failing user action, the exact identity and the observed outcome.  Identity means the SKU, the
+advertised name, protocol ID, firmware and hardware.  Keep what the lamp did separate from the reporter's explanation.
+
+Use the [four responsibilities](architecture.md#1-principles) to find the first difference:
 
 | Symptom | First comparison |
 |---|---|
@@ -15,13 +20,10 @@ Start with the failing user action, exact identity and observed outcome.  Use th
 | Valid frames but wrong result | Reference sequence against integration requests, replies, activation and state updates. |
 | Service works but Studio fails | Compare the same inputs through the Studio contract and service before changing device logic. |
 
-Follow the evidence across boundaries.  For example, if Studio offers an invalid value, check both the
-editor contract and what the compiler accepts before deciding where to fix it.
-
-Before comparing commands, trace whether the reference lets that identity reach the control at all.
-Compare with the [shared identity policy](architecture.md#31-identity-and-rules) and the resolved model, not just its declaration.
-Distinguish what the lamp reported, which rules ran and whether the result is a deliberate deviation.
-Keep observed actions and replies separate from the reporter's explanation of them.
+Follow the evidence across boundaries.  If Studio offers an invalid value, check both the editor contract and what
+the compiler accepts before deciding where to fix it.  Compare against the resolved model and the
+[shared identity policy](architecture.md#31-identity-and-rules), not the declaration alone, and distinguish what the
+lamp reported, which rules ran and whether the result is a deliberate deviation.
 
 Use the local Git setting `govee.evidenceRoot` to locate the private guide.  Open its `README.md` locally without
 printing the setting or including it in reports.  Follow its model index for the exact SKU, its fallback for a missing
@@ -29,21 +31,10 @@ brief, then the relevant operation guide.  Check version coverage.  Navigation n
 If the location is unset, inaccessible or ambiguous, request the guide from the operator.  Mark dependent claims
 `unchecked`; do not substitute a similar model.  Keep reusable navigation updates private and only make them when authorised.
 
-### Mode transitions
-
-For each distinct layout, trace entry from another mode, switching, a partial edit, explicit recall and recovery.
-First compare Kaitai with the reference's outgoing fields and incoming parser separately from selectable ranges.
-Trace where each omitted value comes from, including first use and reconnect.  Exercise the public action at
-capability boundaries and compare actual bytes, untouched settings and confirmation with the independent trace.
-Include missing replies and refusals.  Reuse cases across identities; test model selection separately.
-
-Record the identity, operation, expected result, observed result and limits of the evidence.  Separate declarations
-from behaviour: metadata can identify a model without proving a command works.  Check whether a firmware update
-can change the protocol ID.  Resolve conflicts for the same identity before generalising to other versions.
-
 ## Identity fundamentals
 
-Settle these for every model before any rule.  Test one identity on each side of every split.
+These characteristics decide every later step.  Settle them for every model before any rule, and test one identity
+on each side of every split.
 
 1. **Source.**  For every discovered name form, does the reference use, ignore or require the advertised pair?
    Check each prefix's separator and minimum length, and an advertisement without a pair.  Mirror the reference with
@@ -57,25 +48,118 @@ Settle these for every model before any rule.  Test one identity on each side of
 5. **Gaps.**  Test what an unlisted ID and an absent ID resolve to.  Replay carries no Bluetooth names and cannot
    grade 1 or 2.
 
-Check siblings the reference handles the same way for existing fixes, and apply each correction to all of them.
+Metadata can identify a model without proving any command works.  Check whether a firmware update can change the
+protocol ID, and resolve conflicts for one identity before generalising to other versions.  Check siblings the
+reference handles the same way for existing fixes, and apply each correction to all of them.
+
+## Reference code that counts
+
+**Start with the reference, not a guess.**  Trace what it reads, writes and accepts as confirmation.
+When evidence disagrees, prefer observed behaviour on a real lamp, then reachable code in the reference, then our
+code and tests.  A passing test proves what we send or read, not what a lamp does.  Compare the bytes before calling
+anything a match; without evidence, report `unchecked`.  State how and why any deliberate change from the reference
+helps users.  Reachable reference behaviour is enough to implement and test a capability without a lamp or owner
+report; report hardware observations separately from software results.
+
+### Find the active page
+
+Only code the reference reaches for the identity is evidence.  A check in a family helper, a similar model's page or
+a sharing path does not show that this lamp's page calls it.  For every check a model cites:
+
+1. **Find the page.**  Start where the reference picks the lamp's entry from its product type or SKU, and follow it to
+   the screen or controller that opens.  Note every condition that sends a lamp elsewhere (firmware, hardware or
+   protocol ID); each is a check of its own and each side is a route.
+2. **Follow the calls** from that page, and from the other entry points that act on the lamp (connect and
+   background reads, groups and automations, multi-lamp control), down to the check.
+3. **Prove the check decides.**  It counts only if a call chain reaches it for this product type and no earlier check
+   answers first.  Otherwise it is *unreachable for this product type*; say so, never "older".
+4. **Check the grouping of conditions.**  In a chained conditional expression, verify which values each branch returns
+   and which checks apply to it.
 
 ## Scope a comparison
 
-Start with existing evidence.  Reuse a [reachable path](#reference-code-that-counts) only for the same revision,
-caller conditions, wire format, sequence and replies.  Compare a shared upload once, but check each distinct
-activation separately.
+Tabulate what the active page and the lamp's settings pages offer: each setting and diagnostic with its writes,
+read domains and selectors, BLE or Wi-Fi, and allowed values, against `vocab.Control`.  Start with existing evidence.  Reuse a
+[reachable path](#reference-code-that-counts) only for the same revision, caller conditions, wire format, sequence and
+replies.  Compare a shared upload once, but check each distinct activation separately.
 
 Privately record each behaviour, identities, expected success and refusal, sources, outcome and remaining gaps.
 Distinguish reference evidence, hardware observations, owner reports and software checks.  Count gaps, not permutations.
 
+**Features of one model.**  Trace setup, normal use and removal separately, including use after reconnect.
+For each step, record who sends what to whom (integration-to-lamp BLE, lamp-to-lamp BLE, LAN or cloud),
+which action changes the state and how success is confirmed.  Check alternate local routes and fallbacks.
+A BLE identification colour does not prove BLE grouping.  A network call for telemetry does not prove a
+network dependency.  If a required step relies on a network service with no evidenced BLE alternative,
+leave that step out of BLE support and explain why.  Assess already-configured devices independently,
+including role restrictions.  If the dependency is unclear, name the missing evidence rather than ruling it out.
+
+**Writes.**  Before reporting a missing write, follow the opcode through the model's command dispatch into the
+imported block and check the selector and allowed values there.  A matching query or reply alone does not prove a write.
+
 **Readback limits.**  A speed or scene number read back does not identify rendered content, prove recall without
 upload or establish survival across power loss: one number can stand for different speeds and layer counts.
 
-## Triage historical replay
+## Trace behaviour
 
-Group replay failures by controller and first differing operation.  Trace one representative failure per group
-before changing expectations.  A wrong controller can change brightness, Kelvin limits and every effect route at
-once.  Keep unregistered fallback identities separate from registered ones.
+### Mode transitions
+
+For each distinct layout, trace entry from another mode, switching, a partial edit, explicit recall and recovery.
+First compare Kaitai with the reference's outgoing fields and incoming parser separately from selectable ranges.
+Trace where each omitted value comes from, including first use and reconnect.  Exercise the public action at
+capability boundaries and compare actual bytes, untouched settings and confirmation with the independent trace.
+Include missing replies and refusals.  Reuse cases across identities; test model selection separately.
+
+### Effect capabilities
+
+Name the action the evidence proves for the selected identity: create, edit, import, play or read back.
+To claim users can create an effect, trace **New → available editor → Apply** or the equivalent path.
+An import compatibility list alone does not prove that the editor offers the effect.
+
+Distinguish a **user-shared effect** from a **guide import**. For code reuse, say which models use the
+same editor. Avoid “shared” on its own.
+
+### Uploads and activation
+
+Applying an authored effect, a user-shared effect or a guide import may use different wire forms.  Record which
+entry point selects each form, and model only paths the integration supports.
+For saved effects, trace the stored destination through both upload and activation.  Check a non-default slot
+in the emitted frames before treating a fixed destination from a sharing path as a playback requirement.
+Follow the first parser that accepts the record through controller construction, including constructor
+defaults and overrides.  A parser also used for sharing may handle ordinary saves before a legacy fallback runs.
+Where two parsers or paths check different acknowledgement bytes, test opposing values at both offsets in otherwise
+valid replies; they must reach opposite decisions.  Neither a refusal nor a missing reply may start playback.
+Verify the upload prefix independently of the activation destination.
+Trace each editor separately from others on the same light: a dedicated controller can supply its own activation
+even when other saved effects require a destination.  For controller remaps, compare product-type registration with
+the original SKU fallback before choosing an upload transport.
+A matrix's editable rows and columns need not match either its emitter or segment count.  Check row order,
+per-layer lengths, empty cells and frame timing independently.  Distinguish an encoded field from a user control:
+a byte per layer may be adjusted only through a shared setting.  Trace both ends of each slider through the
+selected caller; one end can encode a different behaviour, such as Still.  Compare the displayed duration, stored
+milliseconds and uploaded bytes after rounding.  Check frame duration separately from motion speed and distinguish a
+local preview from a lamp activation.
+
+### Tracing preset ownership
+
+1. Start with the vocabulary and the route.  For a layered preset, find where the model selects its recipe,
+   how its light count reaches the builder, and which route uploads and starts the result.
+2. Find the nearest implementation.  The ordinary RGBIC layered recipe is one reusable menu: a model explicitly
+   selects it and it resolves at that model's light count.  Reuse it when the whole contract matches.
+3. Follow consumers and tests before sharing a smaller piece.  Trace a fresh Studio draft through offline
+   create/update, then follow an expanded saved record through reopen and apply.  Check model byte records
+   for what the lamp receives; the Studio contract tests show what can be saved without a lamp.
+4. Compare what can vary independently.  Offering a menu does not itself grant BLE upload.  Normal templates
+   bypass free-form fitting and resolve at the current light count; grouped seeds select editor families and keep their saved geometry.  Compare the upload and final selector separately before and
+   after saving: a draft and its saved variant can start different scenes, and an editor can start its own
+   scene in both workflows.  Applying still requires the target's grant and compatible geometry.  Share identical pattern construction, not either menu's choices.
+
+## Test cases
+
+Run the affected cases while iterating.  Give the reviewer the candidate revision and outstanding questions
+while the [integrated checks](../CONTRIBUTING.md#development) run.  After a correction, rerun the checks it
+can invalidate.  Reconcile the release gaps, master count and per-model rows in [compatibility](compatibility.md)
+against the integrated tree, not the branch that started the migration.
 
 ### Choosing regression cases
 
@@ -94,14 +178,13 @@ Use counterexamples that distinguish plausible implementations:
 - Compare the catalogue body and its speed metadata separately.
 - Trace an editor choice through the catalogue lookup, its own serialiser, the upload and activation separately;
   a sharing command does not establish what the editor sends.
-- Make the prefix and result bytes disagree in a reply; a lamp may check either.
-  A rejected upload must not start playback.
 - Test a transition, not just its final state.
 
-Run the affected cases while iterating.  Give the reviewer the candidate revision and outstanding questions
-while the [integrated checks](../CONTRIBUTING.md#development) run.  After a correction, rerun the checks it
-can invalidate.  Reconcile the release gaps, master count and per-model rows in [compatibility](compatibility.md)
-against the integrated tree, not the branch that started the migration.
+### Triage historical replay
+
+Group replay failures by controller and first differing operation.  Trace one representative failure per group
+before changing expectations.  A wrong controller can change brightness, Kelvin limits and every effect route at
+once.  Keep unregistered fallback identities separate from registered ones.
 
 ## Independent review
 
@@ -119,47 +202,10 @@ Report identity, user impact, evidence, integration location and a discriminatin
 Keep exact private locations in the private review only.  Separate unverified areas from defects; lack of findings is not
 hardware confirmation.  If independent verification is impossible, report the missing evidence and block sign-off.
 
-## Reference code that counts
-
-**Start with the reference, not a guess.** Trace what it reads, writes and accepts as confirmation.
-When evidence disagrees, prefer observed behaviour on a real lamp, then reachable code in the reference, then our
-code and tests. A passing test proves what we send or read, not what a lamp does. Compare the bytes before calling
-anything a match; without evidence, report `unchecked`. State how and why any deliberate change from the reference
-helps users.
-
-Reachable reference behaviour is sufficient to implement and test a capability without a lamp or owner report.
-Report hardware observations separately from software results.
-
-Only code the reference reaches for the lamp is evidence. A check in a family helper does not show that the
-reference calls it for this model. For every check a model cites:
-
-1. **Find what the lamp reaches.** Start from how the reference picks the lamp's entry from its product type or SKU,
-   and note every condition that sends a lamp elsewhere (firmware, hardware or protocol ID); each is a check of its own.
-2. **Follow the calls** from that entry, and from the other entry points that act on the lamp (connect and
-   background reads, groups and automations, multi-lamp control), down to the check.
-3. **Prove the check decides.** It counts only if a call chain reaches it for this product type, and no earlier check
-   answers first. Otherwise it is *unreachable for this product type*; say so, never "older".
-4. **Check the grouping of conditions.** In a chained conditional expression, verify which values each branch returns
-   and which checks apply to it.
-
-### Effect capabilities
-
-Name the action the evidence proves for the selected identity: create, edit, import, play or read back.
-To claim users can create an effect, trace **New → available editor → Apply** or the equivalent path.
-An import compatibility list alone does not prove that the editor offers the effect.
-
-Distinguish a **user-shared effect** from a **guide import**. For code reuse, say which models use the
-same editor. Avoid “shared” on its own.
-
 ## Evidence for each part
 
-- **Model-specific features:** trace setup, normal use and removal separately, including use after reconnect.
-  For each step, record who sends what to whom (integration-to-lamp BLE, lamp-to-lamp BLE, LAN or cloud),
-  which action changes the state and how success is confirmed.  Check alternate local routes and fallbacks.
-  A BLE identification colour does not prove BLE grouping.  A network call for telemetry does not prove a
-  network dependency.  If a required step relies on a network service with no evidenced BLE alternative,
-  leave that step out of BLE support and explain why.  Assess already-configured devices independently,
-  including role restrictions.  If the dependency is unclear, name the missing evidence rather than ruling it out.
+Declare what the trace proved.  These are the vocabulary's choices and what each requires.
+
 - **Rules:** one per reachable check that changes what the lamp takes. A rule sets only the **facets** that check
   decides: a whole setting, a field (`setting.field`), a mapping entry, or a set member such as
   `capabilities.segment_brightness`. Derive values that follow from another setting. `mirrors`
@@ -264,30 +310,7 @@ same editor. Avoid “shared” on its own.
 - **Writers and queries:** where a command or standalone read has more than one frame layout, pick its writer in
   `commands.writers` (`Writers`) or its query in `status.queries` (`Queries`). Both default to standard layouts.
   A rule changes the individual writer or query, not a bundled set of commands. Combined reads use `status.bulk`;
-  uploaded effects name their transfer and start in `EffectRoute`. Applying an authored effect, a user-shared
-  effect or a guide import may use different wire forms. Record which entry point selects each form,
-  and model only paths the integration supports.
-  For saved effects, trace the stored destination through both upload and activation. Check a non-default slot
-  in the emitted frames before treating a fixed destination from a sharing path as a playback requirement.
-  Follow the first parser that accepts the record through controller construction, including constructor
-  defaults and overrides. For `A3 02`, test `A3 02 00 01` and `A3 02 01 00` in otherwise valid replies.
-  A template checking the fourth byte and a fallback checking the third must reach opposite decisions.
-  Neither a refusal nor a missing reply may start playback.
-  Check which parser accepts a valid saved record first. A parser also used for sharing may handle ordinary
-  saves before a legacy fallback runs. Verify the upload prefix independently of the activation destination.
-  Trace Paint separately from palette DIY. A dedicated sketch controller can supply its own activation
-  even when saved palettes on the same light require a destination. For controller remaps, compare
-  product-type registration with the original SKU fallback before choosing an upload transport.
-  A matrix's editable rows and columns need not match either its emitter or segment count. Check row order,
-  per-layer lengths, empty cells and frame timing independently. Distinguish an encoded field from a user control:
-  a byte per layer may be adjusted only through a shared setting. Trace both ends of each
-  slider through the selected caller; one end can encode a different behaviour, such as Still.
-  Compare the displayed duration, stored milliseconds and uploaded bytes after rounding. Check frame duration
-  separately from motion speed and distinguish a local preview from a lamp activation.
-  Two paths can share an upload subtype while checking different acknowledgement bytes. Test opposing
-  values at both offsets before allowing activation.
-  Before reporting a missing write, follow the opcode through the model's command dispatch into the imported
-  block and check the selector and allowed values there. A matching query or reply alone does not prove a write.
+  uploaded effects name their transfer and start in `EffectRoute`.
   `PLAIN_MUSIC` uses selector `01`, with RGB only for Spectrum and Rolling and no fixed-colour flag.
   `MASKED_MUSIC` uses selector `11`, with a style byte only for mode `17`, then a fixed-colour flag and optional RGB.
   Neither writer establishes a corresponding receive selector; the model's reply schema follows its separate evidence.
@@ -364,19 +387,3 @@ same editor. Avoid “shared” on its own.
   uses it unchanged.  Rules several callers of one model need may live in a sibling module under `models/<sku>/`.
   A second caller is not a second model.  If another model needs the same pattern but a different menu or editor,
   reuse the pattern rather than importing the first model's catalogue.
-
-## Tracing preset ownership
-
-1. Start with the vocabulary and the route.  For a layered preset, find where the model selects its recipe,
-   how its light count reaches the builder, and which route uploads and starts the result.
-2. Find the nearest implementation.  The ordinary RGBIC layered recipe is one reusable menu: a model explicitly
-   selects it and it resolves at that model's light count.  Reuse it when the whole contract matches.
-3. Follow consumers and tests before sharing a smaller piece.  Trace a fresh Studio draft through offline
-   create/update, then follow an expanded saved record through reopen and apply.  Check model byte records
-   for what the lamp receives; the Studio contract tests show what can be saved without a lamp.
-4. Compare what can vary independently.  Offering a menu does not itself grant BLE upload.  Normal templates
-   bypass free-form fitting and resolve at the current light count; grouped seeds select
-   editor families and keep their saved geometry.  Compare the upload and final selector separately before and
-   after saving: a draft and its saved variant can start different scenes, and an editor can start its own
-   scene in both workflows.  Applying still requires the
-   target's grant and compatible geometry.  Share identical pattern construction, not either menu's choices.
