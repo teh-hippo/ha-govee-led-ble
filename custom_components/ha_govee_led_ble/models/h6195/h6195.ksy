@@ -4,6 +4,7 @@ meta:
   endian: le
   imports:
     - ../../protocol/blocks/framing
+    - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/early_commands
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
@@ -55,13 +56,14 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::early_upload, framing::prefix::byte_index_upload]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::early_upload, framing::prefix::byte_index_upload, framing::prefix::report]
       - id: body
         size: 18
         type:
           switch-on: header
           cases:
             'framing::prefix::query': status_reply
+            'framing::prefix::report': lamp_reports::brightness_only
             _: command_ack::ack(header.to_i)
       - id: checksum
         type: u1
