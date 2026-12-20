@@ -2153,6 +2153,16 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H61E5", "pact", "geometry.ic1.scene.sports", "differs", SCENE_AS_CATALOGUED),
     ("H61E5", "pact", "geometry.ic1.scene.universe", "differs", SCENE_AS_CATALOGUED),
     ("H61E5", "unidentified", "boolean.gradual.", "extra", UNLISTED_PROTOCOL),
+    *(
+        (
+            "H61E5",
+            "pact",
+            f"{prefix}color_temp.",
+            "differs",
+            "The reference writes black direct RGB for whole-strip Kelvin; master wrote white.",
+        )
+        for prefix in ("", "geometry.ic1.", "geometry.ic30.")
+    ),
     ("H61E5", "unidentified", "color_temp.", "extra", UNLISTED_PROTOCOL),
     ("H61E5", "unidentified", "geometry.ic1.color_temp.", "extra", UNLISTED_PROTOCOL),
     ("H61E5", "unidentified", "geometry.ic1.music.", "extra", UNLISTED_PROTOCOL),

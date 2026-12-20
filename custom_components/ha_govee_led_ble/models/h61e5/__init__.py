@@ -40,7 +40,7 @@ MODEL = Model(
         }
     ),
     geometry=Geometry(SectionLayout(per_section=3, max_sections=12), lights=36, fit_layered=True),
-    commands=StandardCommands(kelvin=KelvinRange(2700, 6500)),
+    commands=StandardCommands(kelvin=KelvinRange(2700, 6500), kelvin_direct_rgb=(0, 0, 0)),
     status=StandardStatus(
         segment_group_size=4,
         connect=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT), *status.connection_reads, *SEGMENT_READS),
