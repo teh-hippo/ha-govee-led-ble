@@ -65,7 +65,8 @@ the background colour explicitly.
 
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 H6181 and H6182 use A1 for original controllers and A3 for remapped controllers.
-H6179 uses A1.  The `FE` prefix on A1 uploads is not the activation slot.
+H6179 uses A1 for saved Basic and Mixed palettes on the original controller and A3 on 10/1 and 10/2.
+The original controller's `FE` upload prefix is not the activation slot.  Keep the same saved effect and destination when upgrading.
 Choose a destination from 1 to 240 for saved palettes, including H6046, H6072 and H6076.
 H6072 and H6076 Paint also require a destination where supported.  H607C instead has a separate sketch
 control that always activates 800.  Remove any explicit palette slot from H607C Paint automations.
