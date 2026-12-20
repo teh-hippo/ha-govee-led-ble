@@ -980,6 +980,8 @@ def test_legacy_names_still_identify_a_configured_model(name: str) -> None:
         ("GV6102_EEF", {}, "H6102"),
         ("GV6102EEFF", {}, "H6102"),
         ("GVH6102EEFF", {0x8801: b"\xec\x00\x01\x01"}, None),
+        ("GVH6006_EEFF", {}, None),
+        ("GVH6006_EEFF", {0x8801: b"\xec\x00\x01\x01"}, "H6006"),
         ("GVH60A1_EEFF", {0x8801: b"\xec\x00\x01\x01"}, "H60A1"),
         ("GVH60A1EEFF", {0x8801: b"\xec\x00\x01\x01"}, "H60A1"),
     ],
