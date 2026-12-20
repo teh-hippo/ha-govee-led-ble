@@ -385,6 +385,8 @@ def _missing_required(sku: str, label: str) -> list[IdentityValue]:
     }
     if sku == "H6182" and inputs["protocol_id"] is None:
         needs -= {IdentityValue.FIRMWARE}
+    if MODELS[sku].protocol_routes:
+        needs |= {IdentityValue.PROTOCOL_ID}
     return [value for value in sorted(needs) if inputs[value.value] is None]
 
 
@@ -422,6 +424,8 @@ def _resolved(sku: str, label: str) -> Model | None:
         return None
     inputs = _inputs(sku, label)
     missing = _missing_required(sku, label)
+    if IdentityValue.PROTOCOL_ID in missing:
+        return None
     if not missing:
         return resolve(MODELS[sku], **inputs)
     if not MODELS[sku].rules and not _records_versions(sku):

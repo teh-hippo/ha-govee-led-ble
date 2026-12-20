@@ -141,7 +141,7 @@ class Identity:
             raise ProtocolConflictError(f"the lamp reports protocol IDs {_written(self.protocol_ids)} at once")
         pair = next(iter(self.protocol_ids), None)
         self.model.check_protocol(pair)
-        if self.model.protocol_routes and pair is not None and pair not in self._route_ids:
+        if self.model.protocol_routes and pair not in self._route_ids:
             raise ProtocolConflictError(f"expected a listed protocol ID for this Bluetooth name, got {pair}")
         return pair
 

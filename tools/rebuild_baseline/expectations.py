@@ -339,10 +339,6 @@ H6179_LOCAL_SCENES = (
     "The reference's reachable local scene list contains only codes 4, 5, 7, 8, 9, 10 and 16; "
     "master's sampled catalogue scenes are not in that list."
 )
-H6179_CURRENT_LIMIT = (
-    "The reference grants the current-limit switch to product type 12 without an identity check; "
-    "master withheld it without protocol 1/1."
-)
 H6053_PAIRED_STATUS = (
     "master queried a segment page below the positive firmware 1.00.12 and hardware 1.00.00 threshold; "
     "the reference reads both paired colours from colour mode there, without segment pages"
@@ -1519,7 +1515,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H6138", "pact10.3-", "color_temp.", "differs", UNLISTED_PROTOCOL),
     ("H6139", "pact10.3-", "color_temp.", "differs", UNLISTED_PROTOCOL),
     ("H6179", "pact1.1", "color_temp.", "differs", PICKER_KELVIN),
-    ("H6179", "unidentified", "color_temp.", "differs", PICKER_KELVIN),
     ("H6159", "pact2.1", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     ("H6159", "pact2.1-fw1.02", "scene.disco", "extra", H6159_CURRENT_ROUTE),
     ("H6159", "pact2.1-fw1.02", "scene.dusk", "extra", H6159_CURRENT_ROUTE),
@@ -1781,7 +1776,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H6179", "", "scene.disco", "refused", H6179_LOCAL_SCENES),
     ("H6179", "", "scene.dusk", "refused", H6179_LOCAL_SCENES),
     ("H6179", "", "scene.sunrise", "refused", H6179_LOCAL_SCENES),
-    ("H6179", "unidentified", "boolean.limit.", "extra", H6179_CURRENT_LIMIT),
     ("H6179", "pact", "effect.single-layer.template:single:0:0", "refused", DIY_DESTINATION_FROM_ONE),
     *(
         (
@@ -2300,6 +2294,7 @@ NOT_READY_PINNED = {
     ("H6139", "pact10.1"): "its music rule reads firmware and hardware, which this recorded identity does not supply",
     ("H6139", "unidentified"): "its rules read firmware, which an unidentified lamp has not reported",
     ("H6179", "pact10.1"): "its upload and music rules read firmware and hardware, which this record lacks",
+    ("H6179", "unidentified"): "both naming routes require an advertised protocol ID, which this record lacks",
     ("H6053", "pact1.1"): "setup requires firmware and hardware; this recorded identity supplies neither",
     ("H6053", "pact1.1-fw1.00.12"): "its section rule requires hardware; this recorded identity supplies none",
     ("H6053", "pact2.1"): "setup requires firmware and hardware; this recorded identity supplies neither",
