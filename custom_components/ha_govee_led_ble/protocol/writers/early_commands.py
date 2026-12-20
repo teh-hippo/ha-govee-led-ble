@@ -32,7 +32,7 @@ def brightness(register: int) -> bytes:
 
 def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
     """The standard writer's arguments; this frame carries one colour, the preview for a Kelvin write."""
-    root, body = _multi(Early.MultiSub.static_colour, Early.StaticColour)
+    root, body = _multi(Early.MultiSub.early_static_colour, Early.StaticColour)
     body.rgb = rgb_node(body, shown_rgb(rgb_direct, kelvin, preview))
     body.kelvin = kelvin
     body.mask = mask
@@ -41,7 +41,7 @@ def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> byte
 
 
 def music_selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
-    root, body = _multi(Early.MultiSub.music, Early.MusicSelector)
+    root, body = _multi(Early.MultiSub.early_music, Early.MusicSelector)
     body.mode_id = Early.MusicMode(mode_id)
     body.sensitivity = sensitivity
     if body.mode_id == Early.MusicMode.rhythm:

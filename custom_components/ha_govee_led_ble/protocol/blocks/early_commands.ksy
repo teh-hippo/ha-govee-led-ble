@@ -31,8 +31,8 @@ enums:
     0x04: brightness
     0x05: multi
   multi_sub:
-    0x0b: static_colour
-    0x0c: music
+    0x0b: early_static_colour
+    0x0c: early_music
   music_mode:
     0x00: energetic
     0x02: rolling
@@ -60,8 +60,8 @@ types:
         type:
           switch-on: sub
           cases:
-            'multi_sub::static_colour': static_colour
-            'multi_sub::music': music_selector
+            'multi_sub::early_static_colour': static_colour
+            'multi_sub::early_music': music_selector
   static_colour:
     instances:
       tail_size:
