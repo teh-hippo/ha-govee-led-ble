@@ -156,6 +156,8 @@ The suite tests the foundations; `tests/models/` holds what models own. The rule
 - **A fix extends or replaces the test that should have caught it** before adding one. Not tested: Kaitai output
   itself, HA internals, one test per device, one test per bug report.
 - Tests are as concise as the code.
+- Witness a count-dependent default, such as a configured-strings or installed-length preset, at a count on each
+  side of every threshold it depends on.
 - Put preset roster, identity gates and model-specific byte witnesses in `tests/models/`, extending the checker
   and its records first.  Keep `tests/effects/` cases synthetic: test compiler, validation and replay behaviour,
   not a production menu.  Enumerate consumers by their declared recipe for catalogue-wide checks.
