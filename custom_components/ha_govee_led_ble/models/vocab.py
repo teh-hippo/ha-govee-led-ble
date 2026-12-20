@@ -922,7 +922,7 @@ class Model:
     protocol_id_names: tuple[str, ...] | None = None
     original_controller_names: tuple[str, ...] = ()
     require_named_protocol_id: bool = False  # a pairless matching name cannot establish a fresh identity
-    require_listed_protocol_id: bool = False
+    require_listed_protocol_id: bool = False  # with the named gate, only that naming route requires a pair
     unlisted_protocol_id_is_original: bool = False  # the reference runs an unlisted ID as the original controller
     # The reference runs an ID as the original controller when its type is below this ID's type or its code is below
     # this ID's code, compared separately (11/0 is below 10/1); other unlisted IDs follow the newest listed rules.
@@ -969,7 +969,11 @@ class Model:
         )
 
     def check_protocol(self, pair: ProtocolId | None) -> None:
-        if self.require_listed_protocol_id and pair not in self.protocol_ids:
+        if (
+            self.require_listed_protocol_id
+            and (pair is not None or not self.require_named_protocol_id)
+            and pair not in self.protocol_ids
+        ):
             raise ProtocolConflictError(f"expected a listed protocol ID, got {pair}")
 
     @property

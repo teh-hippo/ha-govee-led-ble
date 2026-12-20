@@ -1,8 +1,14 @@
 from dataclasses import replace
 
 import pytest
+from homeassistant.components import bluetooth
 from homeassistant.components.light import ColorMode
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
+from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
+from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.h6181 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Model
@@ -16,7 +22,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
 )
 from custom_components.ha_govee_led_ble.runtime.status import WHITE_WITHOUT_TEMPERATURE, Reply, decode
-from tests.fake_lamp import lamp_for
+from tests.conftest import call, govee_entry
+from tests.fake_lamp import ADDRESS, lamp_for
 
 
 def _lamp(
@@ -189,3 +196,107 @@ def test_a_pairless_gbk_name_neither_establishes_nor_replaces_a_controller() -> 
     identity.observe_advertisement(frozenset({(10, 1)}), "GBK_H6181_ABCD")
     identity.observe_advertisement(frozenset(), "GBK_H6181_ABCD")
     assert identity.protocol_id == (10, 1)
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [replace(lamp_for("H6181"), advertised={0x8803: bytes((0xEC, 0, *pair))}) for pair in ((1, 1), (10, 3))],
+    indirect=True,
+)
+@pytest.mark.parametrize("source", ["bluetooth", "user", "reconfigure", "existing"])
+async def test_an_unlisted_advertised_pair_prevents_setup_without_connecting(hass, lamp, setup_entry, source) -> None:
+    match source:
+        case "bluetooth":
+            info = bluetooth.async_last_service_info(hass, ADDRESS, connectable=True)
+            result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": source}, data=info)
+            assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "unsupported_protocol_id")
+        case "user":
+            flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": source})
+            result = await hass.config_entries.flow.async_configure(
+                flow["flow_id"], {"address": ADDRESS, "model": "H6181"}
+            )
+            assert result["errors"] == {"base": "unsupported_protocol_id"}
+        case "reconfigure":
+            entry = govee_entry("H6181", options={"connection_mode": "hold"})
+            entry.add_to_hass(hass)
+            flow = await hass.config_entries.flow.async_init(
+                DOMAIN, context={"source": source, "entry_id": entry.entry_id}
+            )
+            result = await hass.config_entries.flow.async_configure(flow["flow_id"], {"model": "H6181"})
+            assert result["errors"] == {"base": "unsupported_protocol_id"}
+            assert (entry.data, entry.options) == ({"model": "H6181"}, {"connection_mode": "hold"})
+        case _:
+            entry = await setup_entry("H6181")
+            assert entry.state is ConfigEntryState.SETUP_RETRY
+            assert "expected a listed protocol ID" in entry.reason
+    assert not lamp.clients
+    assert not lamp.written
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [
+        replace(lamp_for("H6181"), advertised={0x8803: bytes.fromhex("ec000a01")}),
+        lamp_for("H6181"),
+        replace(lamp_for("H6181"), name="ihoment_H6181_EEFF", advertised={0x8803: bytes.fromhex("ec000a03")}),
+    ],
+    indirect=True,
+)
+async def test_bluetooth_discovery_loads_the_listed_or_original_controller(hass, lamp) -> None:
+    flows = hass.config_entries.flow
+    await hass.async_block_till_done()
+    info = bluetooth.async_last_service_info(hass, ADDRESS, connectable=True)
+    if not flows.async_progress_by_handler(DOMAIN):
+        await flows.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
+    (discovery,) = flows.async_progress_by_handler(DOMAIN)
+    assert discovery["step_id"] == "bluetooth_confirm"
+    await flows.async_configure(discovery["flow_id"], {})
+    result = await flows.async_configure(discovery["flow_id"], {"register_effect_studio": True})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    entry = result["result"]
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    brightness = "330432" if lamp.speaks.name.startswith("GBK_") else "330488"
+    assert frames(entry.runtime_data.resolved, Brightness(50)) == [_frame(brightness)]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "lamp", [replace(lamp_for("H6181"), advertised={0x8803: bytes.fromhex("ec000a01")})], indirect=True
+)
+async def test_a_held_link_stops_commands_when_an_unlisted_pair_is_advertised(hass, lamp, setup_entry) -> None:
+    entry = await setup_entry("H6181", options={"connection_mode": "hold"})
+    assert entry.state is ConfigEntryState.LOADED
+    (light,) = (state.entity_id for state in hass.states.async_all("light"))
+    inject_bluetooth_service_info(
+        hass,
+        bluetooth.BluetoothServiceInfo(
+            lamp.speaks.name, ADDRESS, -60, {0x8803: bytes.fromhex("ec000101")}, {}, [], "local"
+        ),
+    )
+    await hass.async_block_till_done()
+    written = len(lamp.written)
+    with pytest.raises(HomeAssistantError):
+        await call(hass, light, "turn_off")
+    assert len(lamp.written) == written
+
+
+@pytest.mark.parametrize(
+    "lamp", [replace(lamp_for("H6181"), advertised={0x8803: bytes.fromhex("ec000a01")})], indirect=True
+)
+async def test_discovery_aborts_if_an_unlisted_pair_is_advertised_before_it_completes(hass, lamp) -> None:
+    flows = hass.config_entries.flow
+    await hass.async_block_till_done()
+    info = bluetooth.async_last_service_info(hass, ADDRESS, connectable=True)
+    if not flows.async_progress_by_handler(DOMAIN):
+        await flows.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
+    (flow,) = flows.async_progress_by_handler(DOMAIN)
+    await flows.async_configure(flow["flow_id"], {})
+    unlisted = {0x8803: bytes.fromhex("ec000101")}
+    inject_bluetooth_service_info(
+        hass, bluetooth.BluetoothServiceInfo(lamp.speaks.name, ADDRESS, -60, unlisted, {}, [], "local")
+    )
+    result = await flows.async_configure(flow["flow_id"], {"register_effect_studio": True})
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "unsupported_protocol_id")
+    assert not hass.config_entries.async_entries(DOMAIN)
+    assert not lamp.clients

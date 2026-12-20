@@ -29,6 +29,7 @@ from .const import (
 from .effect_names import every_category
 from .models.registry import MODELS, model_from_ble_name, resolve_model
 from .runtime.ble_connection import async_validate_ble_connection
+from .runtime.identity import Identity, ProtocolConflictError
 from .studio import entry_removed
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,6 +50,19 @@ def _log_validation_failure(err: BleakError | TimeoutError) -> None:
     _LOGGER.debug("Bluetooth connection validation failed (%s): %s", type(err).__name__, details)
 
 
+def _unsupported_named_protocol(sku: str, info: BluetoothServiceInfo | None) -> bool:
+    model = MODELS[sku]
+    if info is None or not (model.require_listed_protocol_id and model.require_named_protocol_id):
+        return False
+    identity = Identity(model)
+    identity.advertisement(info.manufacturer_data, info.name)
+    try:
+        _ = identity.protocol_id
+    except ProtocolConflictError:
+        return True
+    return False
+
+
 class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = CONFIG_ENTRY_VERSION
 
@@ -59,14 +73,20 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(_config_entry: ConfigEntry) -> GoveeOptionsFlow:
         return GoveeOptionsFlow()
 
-    def _advertised(self, address: str) -> str | None:
+    def _advertisement_error(self, address: str, model: str) -> str | None:
         info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
-        return model_from_ble_name(info.name) if info is not None else None
+        if info is not None and (advertised := model_from_ble_name(info.name)) is not None and advertised != model:
+            return "model_mismatch"
+        if _unsupported_named_protocol(model, info):
+            return "unsupported_protocol_id"
+        return None
 
     async def async_step_bluetooth(self, discovery_info: BluetoothServiceInfo) -> ConfigFlowResult:
         model = model_from_ble_name(discovery_info.name)
         if model is None:
             return self.async_abort(reason="not_supported")
+        if _unsupported_named_protocol(model, discovery_info):
+            return self.async_abort(reason="unsupported_protocol_id")
         await self.async_set_unique_id(discovery_info.address.strip().upper())
         self._abort_if_unique_id_configured()
         self._model = model
@@ -88,8 +108,8 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(address, raise_on_progress=False)
         self._abort_if_unique_id_configured()
         model = user_input[CONF_MODEL]
-        if (advertised := self._advertised(address)) is not None and advertised != model:
-            return self._user_form({"base": "model_mismatch"})
+        if error := self._advertisement_error(address, model):
+            return self._user_form({"base": error})
         try:
             await async_validate_ble_connection(self.hass, address)
         except BleakNotFoundError as err:
@@ -118,6 +138,11 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
             options[CONF_REGISTER_EFFECT_STUDIO] = user_input[CONF_REGISTER_EFFECT_STUDIO]
         self._abort_if_unique_id_configured()
+        assert self.unique_id is not None
+        if _unsupported_named_protocol(
+            self._model, bluetooth.async_last_service_info(self.hass, self.unique_id, connectable=True)
+        ):
+            return self.async_abort(reason="unsupported_protocol_id")
         return self.async_create_entry(title=f"Govee {self._model}", data={CONF_MODEL: self._model}, options=options)
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -126,8 +151,8 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
             return self._reconfigure_form(entry)
         model = user_input[CONF_MODEL]
         assert entry.unique_id is not None
-        if (advertised := self._advertised(entry.unique_id)) is not None and advertised != model:
-            return self._reconfigure_form(entry, {"base": "model_mismatch"})
+        if error := self._advertisement_error(entry.unique_id, model):
+            return self._reconfigure_form(entry, {"base": error})
         dropped: set[str] = set()
         if model != entry.data.get(CONF_MODEL):  # effect options and Studio records belong to the old model
             entry_removed(self.hass, entry.entry_id)

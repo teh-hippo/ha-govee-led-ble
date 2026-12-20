@@ -2,8 +2,8 @@
 
 A record holds the request's arguments, master's final outcome (sent or refused) and its bytes. Each is replayed against
 the model with the identity's rules applied: a sent record must produce the same bytes, a refused one must be refused.
-An identity the rules cannot resolve yet is not ready: it is tested to be refused, never graded as bytes. Records the
-rebuild has no command for are listed in UNGRADED with the reason.
+An identity the rules cannot resolve yet is not ready. An inadmissible identity is graded on the refusal to resolve
+instead of on bytes. Records the rebuild has no command for are listed in UNGRADED with the reason.
 
 Where a frame is rewritten on its way out, the baseline keeps what goes on the wire. effect.* records compile the
 model's Studio template for the lowest DIY destination the baseline used. Video templates are recorded as compiled
@@ -94,6 +94,7 @@ from tools.rebuild_baseline.expectations import (
     KNOWN_FAILURES,
     NOT_READY_PINNED,
     REFERENCE_FRAMES,
+    REFUSED_IDENTITIES,
     UNGRADED,
 )
 from tools.rebuild_baseline.identities import HISTORICAL_SKUS, MASTER_COMMIT, identities_for, identity_context
@@ -605,7 +606,7 @@ def _ready_identities() -> list[tuple[str, str]]:
         (sku, label)
         for sku in sorted(MODELS.keys() & BASELINE.keys())
         for label in BASELINE[sku]["revisions"]
-        if _resolved(sku, label) is not None
+        if (sku, label) not in REFUSED_IDENTITIES and _resolved(sku, label) is not None
     ]
 
 
@@ -819,7 +820,7 @@ NOT_READY = sorted(
     (sku, label)
     for sku in sorted(MODELS.keys() & BASELINE.keys())
     for label in BASELINE[sku]["revisions"]
-    if _resolved(sku, label) is None and not _missing_inputs(sku, label)
+    if (sku, label) not in REFUSED_IDENTITIES and _resolved(sku, label) is None and not _missing_inputs(sku, label)
 )
 
 
@@ -843,6 +844,12 @@ def test_every_recorded_identity_and_model_contributes_ready_byte_cases() -> Non
     ready = _ready_identities()
     assert all(_byte_cases(sku, label) for sku, label in ready)
     assert {sku for sku, label in ready if _byte_cases(sku, label)} == set(MODELS) & set(BASELINE)
+
+
+@pytest.mark.parametrize(("sku", "label"), REFUSED_IDENTITIES)
+def test_an_inadmissible_baseline_identity_cannot_resolve(sku: str, label: str) -> None:
+    with pytest.raises(ProtocolConflictError, match="expected a listed protocol ID"):
+        resolve(MODELS[sku], **_inputs(sku, label))
 
 
 def test_every_record_is_graded_or_listed_as_ungraded() -> None:
