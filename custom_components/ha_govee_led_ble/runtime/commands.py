@@ -858,7 +858,15 @@ class Commands:
         try:
             frames, expected = await self._prepare_step(m, intent, frames, values)
             op = op if tuple(frames) == op.frames else operations.Operation.from_frames(m, intent, frames)
-            events = await self._send_step(m, op, ack_each=ack_each)
+            indexed = m.status.part_dialect is PartDialect.INDEXED and isinstance(
+                intent, intents.PartPower | intents.Power
+            )
+            events = await self._send_step(
+                m,
+                op,
+                ack_each=ack_each,
+                on_ack=(lambda: self._indexed_switch(m, intent, generations, values)) if indexed else None,
+            )
         except RejectedError as err:
             # Frame 0 (`start`) refused means calibration mode was never entered.
             if ack_each and self._exchange.mutation_attempts > attempts + 1 and self.link.connected:
@@ -887,7 +895,7 @@ class Commands:
         acknowledged = bool(acks) and len(acks) == sum(key is not None for key in op.keys)
         if isinstance(intent, intents.SwapParts) and not acknowledged:
             raise UnansweredError("the swap may have happened but was not acknowledged")
-        if acknowledged:
+        if acknowledged and not indexed:
             self._delivered(intent, values, expected)
         if (evidence := intents.evidence(m, intent)) == ACK or (
             not acknowledged and evidence is Read.PARTS and m.status.part_dialect is PartDialect.DEVICE_INFO
@@ -947,6 +955,21 @@ class Commands:
             except asyncio.CancelledError:
                 await self.link.release()
                 raise
+
+    def _indexed_switch(
+        self, m: Model, intent: Intent, generations: Mapping[FieldKey, int], values: Mapping[FieldKey, object]
+    ) -> None:
+        """Apply the ACK in wire order, before a following report can supersede it."""
+
+        def confirmed(key: FieldKey) -> object:
+            return self.state.value(key) if self.state.field(key).confirmed else None
+
+        if isinstance(intent, intents.PartPower):
+            self.state.confirm(generations, supersede_observation=True)
+        implied = operations.indexed_power(m, intent, confirmed)
+        available = {key: value for key, value in implied.items() if self.state.field(key).confirmed}
+        self.state.confirm(self.state.request(available))
+        self.state.delivered({**values, **implied})
 
     def _delivered(
         self, intent: Intent, values: Mapping[FieldKey, object], expected: Mapping[FieldKey, object]
@@ -1010,7 +1033,9 @@ class Commands:
         mask = sum(1 << key[1] for key in keys if expected[key])
         return intents.frames(m, intents.PartPower(intent.key, intent.on, mask)), expected
 
-    async def _send_step(self, m: Model, op: operations.Operation, *, ack_each: bool) -> list[Ack | Reply | None]:
+    async def _send_step(
+        self, m: Model, op: operations.Operation, *, ack_each: bool, on_ack: Callable[[], None] | None = None
+    ) -> list[Ack | Reply | None]:
         intent, frames = op.intent, list(op.frames)
         if op.projector_activation:
             self.state.fields.pop(Read.PROJECTOR_APPEARANCE.value, None)
@@ -1034,6 +1059,7 @@ class Commands:
                 m.pacing.reply,
                 keys=op.keys,
                 ack_each=ack_each or enable_sound,
+                on_ack=on_ack,
                 upload_reply=op.upload_reply,
                 retire_unanswered=dreamview_ack
                 or (isinstance(intent, intents.PartPower) and m.status.part_dialect is not None),

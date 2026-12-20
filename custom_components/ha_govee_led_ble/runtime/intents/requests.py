@@ -84,7 +84,7 @@ class RippleSpeed:
 
 @dataclass(frozen=True)
 class PartPower:
-    """Switch one part of the lamp on or off; the lamp's own power is separate."""
+    """Switch one part of the lamp on or off."""
 
     key: str
     on: bool

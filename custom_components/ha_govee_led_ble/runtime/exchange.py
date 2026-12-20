@@ -1,7 +1,7 @@
 """Exchange ordered frames and correlate replies on one subscription."""
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -56,6 +56,7 @@ class CalibrationUncertainError(UnansweredError):
 class _Waiter:
     future: asyncio.Future[Ack | Reply | None]
     attribution: Event
+    on_ack: Callable[[], None] | None
 
 
 class Exchange:
@@ -85,6 +86,8 @@ class Exchange:
         self.link.trace.record_event(self.link.generation, ACK if isinstance(event, Ack) else "reply", **fields)
         if pending is not None:
             pending.future.set_result(event)
+            if isinstance(event, Ack) and event.ok and pending.on_ack is not None:
+                pending.on_ack()
 
     def reset(self) -> None:
         """The subscription ended: complete every pending wait without a reply."""
@@ -121,17 +124,21 @@ class Exchange:
             await self.link.release()
             raise UnansweredError(f"no reply to its {read.replace('_', ' ')} query")
 
-    def _register_waiter(self, key: ReplyKey) -> asyncio.Future[Ack | Reply | None]:
+    def _register_waiter(
+        self, key: ReplyKey, on_ack: Callable[[], None] | None = None
+    ) -> asyncio.Future[Ack | Reply | None]:
         waiter = asyncio.get_running_loop().create_future()
-        self._waiters[key] = _Waiter(waiter, self.link.trace.attribution())
+        self._waiters[key] = _Waiter(waiter, self.link.trace.attribution(), on_ack)
         return waiter
 
-    def _arm(self, key: ReplyKey | None) -> asyncio.Future[Ack | Reply | None] | None:
+    def _arm(
+        self, key: ReplyKey | None, on_ack: Callable[[], None] | None
+    ) -> asyncio.Future[Ack | Reply | None] | None:
         if key is None:
             return None
         if self._unanswered.get(key) == self.link.generation:
             raise UnansweredError("an earlier command may still answer on this subscription")
-        waiter = self._register_waiter(key)
+        waiter = self._register_waiter(key, on_ack)
         domain, prefix, *detail = key
         self.link.trace.record(
             self.link.generation,
@@ -178,6 +185,7 @@ class Exchange:
         wait: float,
         *,
         ack_each: bool = False,
+        on_ack: Callable[[], None] | None = None,
         keys: tuple[ReplyKey | None, ...] | None = None,
         upload_reply: LayeredReply = "status",
         retire_unanswered: bool = False,
@@ -205,7 +213,7 @@ class Exchange:
                     if activation or follows_upload
                     else "send"
                 )
-            waiter = self._arm(key)
+            waiter = self._arm(key, on_ack)
             asking = frame[0] == BULK_PREFIX
             upload_ack = key is not None and key[0] == ACK and key[1] in _UPLOAD_PREFIXES
             event = None

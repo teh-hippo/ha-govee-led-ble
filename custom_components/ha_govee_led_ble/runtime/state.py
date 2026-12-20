@@ -54,6 +54,14 @@ class DeviceState:
             or self.matches(key, item.requested, item.observed)
         ):
             return item.requested
+        if (
+            item.stale
+            and isinstance(key, tuple)
+            and key[0] == "part"
+            and self._model().status.part_dialect is PartDialect.INDEXED
+        ):
+            # After a refusal, the last accepted switch may be newer than the last report.
+            return self._baseline.get(key)
         return item.observed
 
     def reported(self, key: FieldKey) -> object:
@@ -139,9 +147,11 @@ class DeviceState:
     def _current(self, generations: Mapping[FieldKey, int]) -> list[Field]:
         return [item for key, gen in generations.items() if (item := self.field(key)).generation == gen]
 
-    def confirm(self, generations: Mapping[FieldKey, int]) -> None:
+    def confirm(self, generations: Mapping[FieldKey, int], *, supersede_observation: bool = False) -> None:
         for item in self._current(generations):
             item.confirmed = True
+            if supersede_observation:
+                item.stale = True
 
     def guard(self, generations: Mapping[FieldKey, int]) -> None:
         for item in self._current(generations):

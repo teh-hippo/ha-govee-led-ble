@@ -1,6 +1,6 @@
 """Plan command replies, expected state and confirmation reads without opening a connection."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from ..models.vocab import ACK, EffectKind, Evidence, LayeredReply, Model, PartDialect, Read, Register
@@ -40,6 +40,21 @@ def expected_state(m: Model, intent: Intent, steps: list[Operation]) -> dict[Fie
     if isinstance(intent, intents.PutBack) and intent.snapshot.effect is None and Read.COLOUR_MODE in m.reads:
         values["mode"] = ("static", None)
     return values
+
+
+def indexed_power(m: Model, intent: Intent, value: Callable[[FieldKey], object]) -> dict[FieldKey, object]:
+    """Additional switch state implied by a successful indexed command, using confirmed siblings only."""
+    if m.status.part_dialect is not PartDialect.INDEXED:
+        return {}
+    if isinstance(intent, intents.Power):
+        return {("part", part.enable): intent.on for part in m.parts}
+    if isinstance(intent, intents.PartPower):
+        heads = [intent.on if part.key == intent.key else value(("part", part.enable)) for part in m.parts]
+        if True in heads:
+            return {"power": True}
+        if all(head is False for head in heads):
+            return {"power": False}
+    return {}
 
 
 def requested_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:

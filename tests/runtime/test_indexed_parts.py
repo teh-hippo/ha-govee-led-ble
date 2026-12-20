@@ -119,7 +119,7 @@ async def test_optional_indexed_read_seeds_only_heads_and_silence_stays_unknown(
 
 
 @INDEXED_LAMP
-async def test_indexed_ack_confirms_only_addressed_generation_without_read(hass, lamp) -> None:
+async def test_indexed_ack_updates_master_without_read(hass, lamp) -> None:
     device = Device(hass, ADDRESS, MODEL)
     await device.refresh()
     lamp.written.clear()
@@ -129,7 +129,42 @@ async def test_indexed_ack_confirms_only_addressed_generation_without_read(hass,
     assert field.confirmed and field.requested is False and field.observed is True
     assert device.state.value(("part", 1)) is False
     assert [device.state.value(("part", n)) for n in (0, 2)] == [True, True]
+    assert device.state.value("power") is True
+    assert device.state.field("power").observed is None
+    await device.release()
+
+
+@INDEXED_LAMP
+async def test_indexed_unknown_heads_cannot_prove_all_off(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, MODEL)
+    lamp.drop[Domain.indexed_parts] = 1
+    await device.refresh()
+    assert await device.submit(PartPower("top", False))
     assert device.state.value("power") is None
+    assert await device.submit(PartPower("middle", True))
+    assert device.state.value("power") is True
+    assert device.state.value(("part", 0)) is None
+    await device.release()
+
+
+@INDEXED_LAMP
+@pytest.mark.parametrize("report_first", [True, False])
+async def test_indexed_last_event_wins_even_within_one_write(hass, lamp, monkeypatch, report_first) -> None:
+    device = Device(hass, ADDRESS, MODEL)
+    await device.refresh()
+
+    def respond(client, packet) -> None:
+        assert packet[:4] == b"\x33\x36\x01\x00"
+        report = frame(0xEE, 0x30, 0, 5)
+        ack = frame(0x33, 0x36, 0)
+        for event in (report, ack) if report_first else (ack, report):
+            client.notify(event)
+
+    monkeypatch.setattr(lamp, "handle", respond)
+    assert await device.submit(PartPower("middle", False))
+    assert device.state.value("power") is not report_first
+    assert device.state.value(("part", 1)) is not report_first
+    assert device.state.field(("part", 1)).observed is True
     await device.release()
 
 
