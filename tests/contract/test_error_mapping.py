@@ -1,5 +1,6 @@
 """Failure contracts at the HA, Studio and storage boundaries."""
 
+import logging
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -123,6 +124,32 @@ async def test_manual_config_flow_reports_connection_failure(hass, exception, co
             flow["flow_id"], {"address": ADDRESS, "model": HRGBIC.sku}
         )
     assert result["errors"] == {"base": code}
+
+
+async def test_manual_config_flow_logs_redacted_connection_failure(hass, caplog) -> None:
+    error = BleakError(f"Connection failed for {ADDRESS}")
+    with (
+        caplog.at_level(logging.DEBUG, logger="custom_components.ha_govee_led_ble.config_flow"),
+        patch(
+            "homeassistant.components.bluetooth.async_ble_device_from_address",
+            return_value=object(),
+        ),
+        patch(
+            "homeassistant.components.bluetooth.async_address_reachability_diagnostics",
+            return_value="No connectable proxy",
+        ),
+        patch("custom_components.ha_govee_led_ble.runtime.ble_connection.establish_connection", side_effect=error),
+    ):
+        flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {"address": ADDRESS, "model": HRGBIC.sku}
+        )
+
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert "Bluetooth connection validation failed (BleakError)" in caplog.text
+    assert "Connection failed for <address>" in caplog.text
+    assert "No connectable proxy" in caplog.text
+    assert ADDRESS not in caplog.text
 
 
 async def test_conflicting_protocol_ids_suspend_updates_until_one_is_observed(setup_entry, lamp) -> None:

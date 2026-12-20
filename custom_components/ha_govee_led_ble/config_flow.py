@@ -43,6 +43,12 @@ def _normalise_address(address: str) -> str:
     return format_mac(compact).upper()
 
 
+def _log_validation_failure(err: BleakError | TimeoutError) -> None:
+    details = " ".join((str(err), *getattr(err, "__notes__", ())))
+    details = re.sub(r"(?i)(?:[0-9a-f]{2}[:-_]){5}[0-9a-f]{2}|[0-9a-f]{12}", "<address>", details)
+    _LOGGER.debug("Bluetooth connection validation failed (%s): %s", type(err).__name__, details)
+
+
 class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = CONFIG_ENTRY_VERSION
 
@@ -86,11 +92,14 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
             return self._user_form({"base": "model_mismatch"})
         try:
             await async_validate_ble_connection(self.hass, address)
-        except BleakNotFoundError:
+        except BleakNotFoundError as err:
+            _log_validation_failure(err)
             return self._user_form({"base": "device_not_found"})
-        except BleakOutOfConnectionSlotsError:
+        except BleakOutOfConnectionSlotsError as err:
+            _log_validation_failure(err)
             return self._user_form({"base": "no_connection_slots"})
-        except BleakError, TimeoutError:
+        except (BleakError, TimeoutError) as err:
+            _log_validation_failure(err)
             return self._user_form({"base": "cannot_connect"})
         except Exception:
             _LOGGER.exception("Unexpected error validating a Govee BLE device")

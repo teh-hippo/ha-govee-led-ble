@@ -133,6 +133,13 @@ Debug mode includes exact bytes only for selected non-sensitive replies.  A miss
 Match events by operation and connection.  `write_return` means the Bluetooth call returned, not that the lamp accepted the command.
 Do not repeat an uncertain write just to capture a log.
 
+## Troubleshooting setup
+
+If setup is retrying, download the integration diagnostics before reloading or removing the entry.  They include the recent connection trace and the setup failure reason.
+For a manual add that did not create an entry, enable integration debug logging before trying again, then save the Home Assistant log.
+Include the Home Assistant and integration versions and the approximate time of the attempt.  Disable debug logging after the capture.
+Review diagnostics and logs for private details before sharing them.
+
 ## Development
 
 Run `make bootstrap`, then follow the [contributor guidance](CONTRIBUTING.md#development) for prerequisites, build, test and acceptance steps.
