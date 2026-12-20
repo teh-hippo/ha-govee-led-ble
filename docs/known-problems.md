@@ -160,6 +160,8 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 
 - **H7020, H7029 and H705A:** whole-light and partial Kelvin writes use white direct RGB and a separate tint.
   The effect of the corrected direct colour on physical rendering is unverified.
+- **H61E5:** whole-strip Kelvin uses black direct RGB and a separate tint.  Physical rendering is unverified.
+  For individual segments use RGB, not a Kelvin command.
 
 - **H605C independent zone read.** [One H605C controller](https://github.com/teh-hippo/ha-govee-led-ble/issues/897)
   (protocol 1/1, BLE firmware 1.01.00 and hardware 3.02.01, Wi-Fi firmware 1.00.18 and hardware 1.03.30)

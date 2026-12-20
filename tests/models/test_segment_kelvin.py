@@ -23,3 +23,11 @@ def test_outdoor_kelvin_keeps_white_for_whole_and_partial_selection(sku, protoco
     prefix = bytes.fromhex("33 05 15 01 ff ff ff 15 7c ff ee de")
     assert frames(model, ColourTemp(5500)) == [frame(*prefix, *bytes.fromhex(mask))]
     assert frames(model, SegmentColourTemp((1, 3), 5500)) == [frame(*prefix, 5)]
+
+
+@pytest.mark.parametrize("protocol", [(1, 1), (2, 1)])
+def test_h61e5_kelvin_uses_black_only_for_the_whole_strip(protocol) -> None:
+    model = resolve(MODELS["H61E5"], "1.00.10", "3.05.00", protocol)
+    assert frames(model, ColourTemp(5500)) == [frame(*bytes.fromhex("33 05 15 01 00 00 00 15 7c ff ee de ff 0f"))]
+    with pytest.raises(ValueError, match="does not support segment_colour_temp"):
+        frames(model, SegmentColourTemp((1,), 5500))
