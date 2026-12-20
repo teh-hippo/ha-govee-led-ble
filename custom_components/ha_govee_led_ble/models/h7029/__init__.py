@@ -89,7 +89,6 @@ MODEL = Model(
     ),
     commands=StandardCommands(
         kelvin=KelvinRange(2000, 9000),
-        kelvin_direct_rgb=(0, 0, 0),
         writers=Writers(music_selector=MUSIC_SELECTOR_DYNAMIC_RHYTHM),
     ),
     status=_BASE_STATUS,

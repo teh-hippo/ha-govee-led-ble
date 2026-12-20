@@ -330,7 +330,6 @@ H6076_COMBINED_STATUS = (
     "master used standalone status queries on protocol 2/1; the reachable reference screen requests domains A5 and A3 "
     "together. Base records are parsed only if present, and hardware responses remain unverified"
 )
-BULB_KELVIN = "The reference writes black direct RGB alongside the Kelvin companion and permits 2000..9000 K."
 BULB_STOCK_GEOMETRY = (
     "The reference uploads catalogue layers without fitting them to the configured strings. "
     "Master refuses an unqualified count and refits layers at the qualified count."
@@ -1782,12 +1781,14 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H6179", "unidentified", "boolean.limit.", "extra", H6179_CURRENT_LIMIT),
     ("H6179", "pact", "effect.single-layer.template:single:0:0", "refused", DIY_DESTINATION_FROM_ONE),
     *(
-        ("H7029", "pact", prefix + name, "differs", reason)
-        for prefix in ("", "geometry.strings8.", "geometry.strings16.", "geometry.strings23.", "geometry.strings24.")
-        for name, reason in (
-            ("color_temp.", BULB_KELVIN),
-            ("effect.advanced.template:native-diy:17", "Spin uses scene 510 rather than the historical DIY slot."),
+        (
+            "H7029",
+            "pact",
+            prefix + "effect.advanced.template:native-diy:17",
+            "differs",
+            "Spin uses scene 510 rather than the historical DIY slot.",
         )
+        for prefix in ("", "geometry.strings8.", "geometry.strings16.", "geometry.strings23.", "geometry.strings24.")
     ),
     *(
         (sku, label, f"={prefix}effect.single-layer.template:single:0:0", "refused", DIY_DESTINATION_FROM_ONE)
@@ -1823,9 +1824,10 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H7029", "pact", "scene.dreamland", "extra", BULB_STOCK_GEOMETRY),
     ("H7029", "pact", "scene.nebula", "extra", BULB_STOCK_GEOMETRY),
     ("H7029", "pact", "scene.twilight", "extra", BULB_STOCK_GEOMETRY),
-    ("H7020", "pact", "color_temp.", "differs", BULB_KELVIN),
-    ("H7020", "pact", "geometry.strings1.color_temp.", "differs", BULB_KELVIN),
-    ("H7020", "pact", "geometry.strings2.color_temp.", "differs", BULB_KELVIN),
+    *(
+        ("H7020", "pact", f"={prefix}color_temp.below_min", "differs", "The reference permits 2000 K, not 2300 K.")
+        for prefix in ("", "geometry.strings1.", "geometry.strings2.")
+    ),
     ("H7020", "pact", "geometry.strings1.scene.nebula", "differs", BULB_STOCK_GEOMETRY),
     ("H7020", "pact", "scene.dreamland", "extra", BULB_STOCK_GEOMETRY),
     ("H7020", "pact", "scene.nebula", "extra", BULB_STOCK_GEOMETRY),
@@ -1834,9 +1836,17 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
         (
             "H705A",
             label,
-            f"{prefix}effect.advanced.template:native-diy:17",
+            f"{prefix}{request}",
             "differs",
-            "The editor applies seven colours to every Spin layer; master retained the raw seed palettes.",
+            reason,
+        )
+        for request, reason in (
+            (
+                "effect.advanced.template:native-diy:17",
+                "The editor applies seven colours to every Spin layer; master retained the raw seed palettes.",
+            ),
+            ("color_temp.", "The reference uses white direct RGB for whole-light Kelvin; master used black."),
+            ("segment.color_temp.", "The reference keeps white direct RGB for masked Kelvin; master used black."),
         )
         for label in ("pact1.1", "pact1.2", "unidentified")
         for prefix in (
