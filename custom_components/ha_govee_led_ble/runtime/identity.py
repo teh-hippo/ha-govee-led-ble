@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 
 from ..models.geometry import SceneGroupLayout
+from ..models.registry import discovery_model_from_ble_name
 from ..models.versions import parse
 from ..models.vocab import (
     Geometry,
@@ -47,6 +48,7 @@ class Identity:
         self.configured_strings: int | None = None
         self.scene_groups: SceneGroupLayout = ()
         self.protocol_ids: frozenset[ProtocolId] = frozenset()
+        self._route_ids = model.protocol_ids
         self.queried_protocol_id: ProtocolId | None = None
         self.advertised = False  # an advertisement has been seen, so `protocol_ids` is known
         self._resolved: tuple[tuple[object, ...], Model] | None = None
@@ -103,6 +105,11 @@ class Identity:
         )
 
     def observe_advertisement(self, found: frozenset[ProtocolId] | frozenset[tuple[int, int]], name: str = "") -> None:
+        if routes := self.model.protocol_routes:
+            allowed = next((ids for prefixes, ids in routes if name.startswith(prefixes)), None)
+            if not found or allowed is None or discovery_model_from_ble_name(name) != self.model.sku:
+                return
+            self._route_ids = allowed
         names = self.model.protocol_id_names
         if originals := self.model.original_controller_names:
             if any(_original_name(name, prefix) for prefix in originals):
@@ -134,6 +141,8 @@ class Identity:
             raise ProtocolConflictError(f"the lamp reports protocol IDs {_written(self.protocol_ids)} at once")
         pair = next(iter(self.protocol_ids), None)
         self.model.check_protocol(pair)
+        if self.model.protocol_routes and pair is not None and pair not in self._route_ids:
+            raise ProtocolConflictError(f"expected a listed protocol ID for this Bluetooth name, got {pair}")
         return pair
 
     @property

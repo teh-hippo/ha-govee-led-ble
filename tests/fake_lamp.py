@@ -195,9 +195,12 @@ def lamp_for(sku: str) -> Speaks:
         wifi_hardware=wifi[1].decode() if wifi else None,
         lights=lights,
     )
+    prefix = (model.protocol_id_names or ("ihoment_",))[0]
+    if model.protocol_routes:
+        prefix = next(prefixes[0] for prefixes, ids in model.protocol_routes if protocol_id in ids)
     return Speaks(
         resolved,
-        f"{(model.protocol_id_names or ('ihoment_',))[0]}{sku}_EEFF",
+        f"{prefix}{sku}_EEFF",
         firmware,
         hardware,
         "colour_segments" if resolved.status.queries.segments is COLOUR_SEGMENTS else "segments",

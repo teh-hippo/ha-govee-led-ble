@@ -1,12 +1,16 @@
 import pytest
+from homeassistant.components import bluetooth
+from homeassistant.data_entry_flow import FlowResultType
 
+from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.h6179 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Control, Model, ProtocolId
+from custom_components.ha_govee_led_ble.models.vocab import Control, Model
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
-from custom_components.ha_govee_led_ble.runtime.identity import Identity
+from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, MusicIntent, Scene, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from tests.fake_lamp import ADDRESS, lamp_for
 
 
 def _lamp(
@@ -19,26 +23,41 @@ def _lamp(
     return identity.current
 
 
+@pytest.mark.parametrize("lamp", [lamp_for("H6179")], indirect=True)
+@pytest.mark.parametrize(
+    ("prefix", "pair"), [("GBK", (1, 1)), ("ihoment", (10, 1)), ("Govee", (10, 3)), ("GBK", None), ("Minger", None)]
+)
+async def test_setup_refuses_wrong_route_or_missing_pair(hass, lamp, prefix, pair) -> None:
+    data = {0x8803: bytes((0xEC, 0, *pair))} if pair else {}
+    info = bluetooth.BluetoothServiceInfo(f"{prefix}_H6179_ABCD", ADDRESS, -60, data, {}, [], "local")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "unsupported_protocol_id")
+    assert not lamp.clients
+
+
 def _frame(payload: str) -> bytes:
     data = bytes.fromhex(payload).ljust(19, b"\x00")
     return data + bytes((xor_checksum(data),))
 
 
 @pytest.mark.parametrize(
-    ("name", "protocol", "expected"),
-    [
-        ("GBK_", (10, 1), {ProtocolId(10, 1)}),
-        ("GBK_", (10, 2), {ProtocolId(10, 2)}),
-        ("ihoment_", (10, 2), set()),
-        ("Govee_", (1, 1), set()),
-    ],
+    "name", ["ihoment_H6179_ABCD", "Govee_H6179_ABCD", "Minger_H6179_ABCD", "GVH6179_ABCD", "GVH6179ABCD", "GV6179ABCD"]
 )
-def test_only_a_gbk_name_supplies_the_advertised_protocol_id(
-    name: str, protocol: tuple[int, int], expected: set[ProtocolId]
-) -> None:
+def test_complete_advertisement_recovers_from_a_wrong_route(name: str) -> None:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset({protocol}), f"{name}H6179_1234")
-    assert identity.protocol_ids == expected
+    identity.advertisement({}, name)
+    assert not identity.advertised
+    identity.advertisement({0x8803: bytes.fromhex("ec000a02")}, name)
+    with pytest.raises(ProtocolConflictError):
+        _ = identity.current
+    identity.advertisement({0x8803: bytes.fromhex("ec000101")}, name)
+    identity.advertisement({}, "GBK_H6179_ABCD")
+    assert identity.protocol_id == (1, 1)
+    identity.advertisement({0x8803: bytes.fromhex("ec000101")}, "GBK_H6179_ABCD")
+    with pytest.raises(ProtocolConflictError):
+        _ = identity.protocol_id
+    identity.advertisement({0x8803: bytes.fromhex("ec000a02")}, "GBK_H6179_ABCD")
+    assert identity.protocol_id == (10, 2)
 
 
 @pytest.mark.parametrize(
@@ -124,7 +143,7 @@ def test_advertised_brightness_report_is_a_percentage() -> None:
 
 @pytest.mark.parametrize(
     ("name", "protocol", "original"),
-    [("ihoment_", (1, 1), True), ("Govee_", None, True), ("GBK_", (10, 1), False), ("GBK_", (10, 2), False)],
+    [("ihoment_", (1, 1), True), ("Govee_", (1, 1), True), ("GBK_", (10, 1), False), ("GBK_", (10, 2), False)],
 )
 @pytest.mark.parametrize("combined", [False, True])
 def test_saved_palette_upload_and_activation_follow_the_controller(

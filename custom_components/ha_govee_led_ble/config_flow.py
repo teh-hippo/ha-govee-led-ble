@@ -61,7 +61,7 @@ def _unsupported_named_protocol(sku: str, info: BluetoothServiceInfo | None) -> 
         _ = identity.protocol_id
     except ProtocolConflictError:
         return True
-    return False
+    return bool(model.protocol_routes) and not identity.advertised
 
 
 class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -87,6 +87,7 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         if model is None:
             return self.async_abort(reason="not_supported")
         if _unsupported_named_protocol(model, discovery_info):
+            bluetooth.async_clear_address_from_match_history(self.hass, discovery_info.address)
             return self.async_abort(reason="unsupported_protocol_id")
         model_info = MODELS[model]
         has_protocol_id = bool(protocol_ids(discovery_info.manufacturer_data))

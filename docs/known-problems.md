@@ -121,9 +121,6 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 - **H6159 and H6182 discovery.** Only an observed original name or a `GBK_` name with a protocol ID selects a controller.
   Original controllers require hardware but not firmware: one missed firmware reply leaves firmware-gated features off until
   reconnect.  Visible colour and restoration remain unverified on hardware.
-- **`GBK_` pairs on H6179.**  An unlisted pair follows 10/2.
-  Whether the reference admits an unlisted pair or 1/1 under a `GBK_` name is unchecked.
-  No lamp with either identity has been reported.
 - **H1A42 scenes.** The catalogue offers Illumination and White Light (42 and 43), but the lamp refuses them
   (issue #769).  Its catalogue excludes both.
 - **H6179 scenes.** The original controller runs only the seven built-in codes.  The advertised 10/1 and 10/2

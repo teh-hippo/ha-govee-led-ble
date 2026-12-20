@@ -41,8 +41,11 @@ on each side of every split.
    Check each prefix's separator and minimum length, and an advertisement without a pair.  Mirror the reference with
    `protocol_id_names`, `require_named_protocol_id` and `original_controller_names`.  If the lamp reports its pair
    only over BLE, use `Read.PROTOCOL_ID` and test an absent reply.
-2. **Admission.**  Find the handler that accepts each name and pair, and what it stores; parsing alone does not decide.
-   Test what the discovery flow offers, including a name the manifest matches but the handler must reject.
+2. **Admission.**  Follow any product type replacement from parsing to the final scan filter.
+   A type restored after acceptance cannot admit a lamp.  Test the same raw advertisement under each relevant
+   name with a listed pair, a pair from another route, an unknown pair and no pair.  Check Kaitai's decoded
+   fields separately from whether setup offers the lamp and whether an existing entry can send commands.
+   Include a name the manifest matches but the handler must reject, then check recovery on a valid advertisement.
 3. **List.**  List exactly the IDs the reference registers for the product type, including any type the SKU is
    remapped to.
 4. **Routes.**  Name the route on each side of every check that sends a lamp elsewhere: protocol type or code
