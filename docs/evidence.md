@@ -1,5 +1,8 @@
 # Model evidence
 
+This guide is generic: what to consider and how to navigate.  Record one model's findings in its rules,
+tests or [known problems](known-problems.md), never here.
+
 ## Start here
 
 Start with the failing user action, exact identity and observed outcome.  Use the
@@ -45,7 +48,7 @@ Settle these for every model before any rule.  Test one identity on each side of
 1. **Source.**  For every discovered name form, does the reference use, ignore or require the advertised pair?
    Check each prefix's separator and minimum length, and an advertisement without a pair.  Mirror the reference with
    `protocol_id_names`, `require_named_protocol_id` and `original_controller_names`.  If the lamp reports its pair
-   only over BLE (as H6195 does), use `Read.PROTOCOL_ID` and test an absent reply.
+   only over BLE, use `Read.PROTOCOL_ID` and test an absent reply.
 2. **Admission.**  Find the handler that accepts each name and pair, and what it stores; parsing alone does not decide.
 3. **List.**  List exactly the IDs the reference registers for the product type, including any type the SKU is
    remapped to.
@@ -66,8 +69,7 @@ Privately record each behaviour, identities, expected success and refusal, sourc
 Distinguish reference evidence, hardware observations, owner reports and software checks.  Count gaps, not permutations.
 
 **Readback limits.**  A speed or scene number read back does not identify rendered content, prove recall without
-upload or establish survival across power loss: H617A and H6199 reused numbers across different speeds and layer
-counts.
+upload or establish survival across power loss: one number can stand for different speeds and layer counts.
 
 ## Triage historical replay
 
@@ -82,19 +84,19 @@ Use counterexamples that distinguish plausible implementations:
 - Follow both branches of a feature check.  A false result can select a different editor rather than
   disable the feature.  A setting that skips its own read may use a reply fetched at connection time.
 - Test confirmation through a complete apply, not just a decoded reply.  An invalid reply is not evidence for a
-  setting, and a write acknowledgement cannot repair it.  Compare only the channels the identity writes (H8604).
+  setting, and a write acknowledgement cannot repair it.  Compare only the channels the identity writes.
 - Distinguish a field in a video mode packet from a separately readable setting, and check version axes against
-  their exported identities (H8604 saturation and calibration).
+  their exported identities.
 - Trace the notification listener separately from the query and the setting.  An unsolicited report must not
-  satisfy a pending query (H705A recount).
+  satisfy a pending query.
 - Separate the installation action, reported light count and logical sections, and test counts that expose
-  rounding (H705A at 35 and 36 lights).  An accepted mask bit does not prove a readable section (H70C2).
-- Compare the catalogue body and its speed metadata separately (H1A43 Fire).
+  rounding.  An accepted mask bit does not prove a readable section.
+- Compare the catalogue body and its speed metadata separately.
 - Trace an editor choice through the catalogue lookup, its own serialiser, the upload and activation separately;
-  a sharing command does not establish what the editor sends (H1A43 and H1AB2 Paint, H1AB2 Shine, H6127 layers).
-- Make the prefix and result bytes disagree: H7025 accepts `A3 58 10 00` but rejects `A3 58 00 01`.
+  a sharing command does not establish what the editor sends.
+- Make the prefix and result bytes disagree in a reply; a lamp may check either.
   A rejected upload must not start playback.
-- Test a transition, not just its final state (H60B0 light sources).
+- Test a transition, not just its final state.
 
 Run the affected cases while iterating.  Give the reviewer the candidate revision and outstanding questions
 while the [integrated checks](../CONTRIBUTING.md#development) run.  After a correction, rerun the checks it
@@ -242,7 +244,7 @@ same editor. Avoid “shared” on its own.
   Compare bare Movie/Game entry from a recognised non-video mode with switching during playback.
   A named switch must not recall a different source's saved profile.
 - **Inline video:** test the inline zone bytes and the separate zone query independently, including a missing
-  separate reply and Live cancel (H605C).
+  separate reply and Live cancel.
   Test both first use and re-entry after static RGB: the same non-video reply can follow different video histories.
   Use non-default saturation and capture region and check all inline fields on the wire.
   Check re-entry after optional version reads go silent, after a reported revision change, and from a profile with every setting omitted.
@@ -278,12 +280,11 @@ same editor. Avoid “shared” on its own.
   product-type registration with the original SKU fallback before choosing an upload transport.
   A matrix's editable rows and columns need not match either its emitter or segment count. Check row order,
   per-layer lengths, empty cells and frame timing independently. Distinguish an encoded field from a user control:
-  H70B1 has a brightness byte per layer, but its editor adjusts the shared background. Trace both ends of each
-  slider through the selected caller. On H70B1, speed zero encodes Still, while moving effects accept 1–100.
+  a byte per layer may be adjusted only through a shared setting. Trace both ends of each
+  slider through the selected caller; one end can encode a different behaviour, such as Still.
   Compare the displayed duration, stored milliseconds and uploaded bytes after rounding. Check frame duration
   separately from motion speed and distinguish a local preview from a lamp activation.
-  For projector uploads, the catalogue and
-  saved editor can share the same subtype while checking different acknowledgement bytes. Test opposing
+  Two paths can share an upload subtype while checking different acknowledgement bytes. Test opposing
   values at both offsets before allowing activation.
   Before reporting a missing write, follow the opcode through the model's command dispatch into the imported
   block and check the selector and allowed values there. A matching query or reply alone does not prove a write.
@@ -360,10 +361,9 @@ same editor. Avoid “shared” on its own.
   Targeted edits are independent requests, not an automatic multi-colour transaction.
 - **Shared pieces come from `vocab`** (`STANDARD_CONFIRM`, `STANDARD_MUSIC_MODES`, `MUSIC_PALETTE`); never copy them.
   Keep a model-specific spec or preset in `models/<sku>/__init__.py` (using `vocab` constructors) until a second model
-  uses it unchanged.  H66A0's grouped presets and editor rules may live together in a sibling module under
-  `models/h66a0/`: both online preview and offline save need the same rules, but they serve one model contract.
-  A second caller is not necessarily a second model.  If another model needs the same pattern but a different
-  menu or editor, reuse the pattern rather than importing H66A0's catalogue.
+  uses it unchanged.  Rules several callers of one model need may live in a sibling module under `models/<sku>/`.
+  A second caller is not a second model.  If another model needs the same pattern but a different menu or editor,
+  reuse the pattern rather than importing the first model's catalogue.
 
 ## Tracing preset ownership
 
@@ -375,8 +375,8 @@ same editor. Avoid “shared” on its own.
    create/update, then follow an expanded saved record through reopen and apply.  Check model byte records
    for what the lamp receives; the Studio contract tests show what can be saved without a lamp.
 4. Compare what can vary independently.  Offering a menu does not itself grant BLE upload.  Normal templates
-   (H6117, H61F5) bypass free-form fitting and resolve at the current light count; grouped seeds (H66A0) select
+   bypass free-form fitting and resolve at the current light count; grouped seeds select
    editor families and keep their saved geometry.  Compare the upload and final selector separately before and
-   after saving: these template drafts start scene 2002 and saved variants their own selectors, but an editor
-   can start its own scene in both workflows (H1AB2 Spin, 508).  Applying still requires the
+   after saving: a draft and its saved variant can start different scenes, and an editor can start its own
+   scene in both workflows.  Applying still requires the
    target's grant and compatible geometry.  Share identical pattern construction, not either menu's choices.
