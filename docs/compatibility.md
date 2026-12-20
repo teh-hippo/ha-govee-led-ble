@@ -302,6 +302,7 @@ these controls unavailable.  Profiles that omit brightness keep the reported mod
 On H6199 protocol 1/1, white balance is read-only where available.
 Remove `white_balance_position` from saved Video profiles before applying them on that protocol.
 
+H6117 uses a 6–254 brightness register on 1/1 and 1/2, and percentages on 2/1, 2/2 and 3/1, regardless of board revision.
 H6117 accepts scene uploads from firmware 1.04.00 on hardware 1.00.02 or later.
 Format 1 scenes such as Green Reign and Awaken C also require firmware 1.06.00.
 H6117 offers Gradual on the Colour screen from hardware 1.00.02 or firmware 1.03.18.  Either threshold suffices.
