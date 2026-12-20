@@ -7,6 +7,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.h6179 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Control, Model
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
+from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, ColourTemp, MusicIntent, Scene, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
@@ -33,6 +34,24 @@ async def test_setup_refuses_wrong_route_or_missing_pair(hass, lamp, prefix, pai
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
     assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "unsupported_protocol_id")
     assert not lamp.clients
+
+
+@pytest.mark.parametrize("lamp", ["H6179"], indirect=True)
+async def test_versions_alone_cannot_authorise_a_command(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, MODEL)
+    try:
+        device.identity.update({"firmware": "1.03.00", "hardware": "1.00.03"})
+        device.advertisement({}, lamp.speaks.name)
+        with pytest.raises(ProtocolConflictError, match="expected a listed protocol ID"):
+            await device.submit(Brightness(50))
+        with pytest.raises(ProtocolConflictError):
+            await device.refresh()
+        assert not lamp.clients
+        assert not lamp.written
+        device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+        assert await device.submit(Brightness(50))
+    finally:
+        await device.release()
 
 
 def _frame(payload: str) -> bytes:
