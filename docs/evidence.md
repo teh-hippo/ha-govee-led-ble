@@ -185,6 +185,8 @@ Use counterexamples that distinguish plausible implementations:
 - Compare the catalogue body and its speed metadata separately.
 - When colour writers share a frame layout, use a Kelvin value with a non-white tint to distinguish the direct
   RGB from the companion RGB. Resolve the identity through its advertised name and pair before comparing bytes.
+  Follow the selected control's arguments into the writer.  A colour picker can supply an explicit tint where
+  a separate illumination control uses the default.  Test the literal bytes, not values from the converter under test.
 - Trace an editor choice through the catalogue lookup, its own serialiser, the upload and activation separately;
   a sharing command does not establish what the editor sends.
 - Test a transition, not just its final state.

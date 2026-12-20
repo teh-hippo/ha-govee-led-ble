@@ -8,7 +8,7 @@ from custom_components.ha_govee_led_ble.models.h6179 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Control, Model
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
-from custom_components.ha_govee_led_ble.runtime.intents import Brightness, MusicIntent, Scene, frames
+from custom_components.ha_govee_led_ble.runtime.intents import Brightness, ColourTemp, MusicIntent, Scene, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, lamp_for
 
@@ -58,6 +58,11 @@ def test_complete_advertisement_recovers_from_a_wrong_route(name: str) -> None:
         _ = identity.protocol_id
     identity.advertisement({0x8803: bytes.fromhex("ec000a02")}, "GBK_H6179_ABCD")
     assert identity.protocol_id == (10, 2)
+
+
+@pytest.mark.parametrize(("name", "protocol"), [("ihoment_", (1, 1)), ("GBK_", (10, 1)), ("GBK_", (10, 2))])
+def test_picker_supplies_the_kelvin_tint_on_both_controllers(name: str, protocol: tuple[int, int]) -> None:
+    assert frames(_lamp(name, protocol), ColourTemp(5500)) == [_frame("33050dffeede157cffeede")]
 
 
 @pytest.mark.parametrize(
