@@ -27,7 +27,7 @@ from .effect_names import Entry, resolve, supported_categories
 from .effects.compiler import content_route
 from .effects.content import EffectError
 from .entity import GoveeEntity, command_error
-from .models.vocab import Capability, Part, Read, Start
+from .models.vocab import Capability, Part, PartDialect, Read, Start
 from .protocol.converters import PERCENT_MAX, Rgb
 from .protocol.writers.projector import SourceEdit
 from .runtime import intents
@@ -373,7 +373,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         level = None
         if ATTR_BRIGHTNESS in kwargs:
             level = intents.Brightness(max(1, round(brightness_to_value((1, PERCENT_MAX), kwargs[ATTR_BRIGHTNESS]))))
-        power = None if self.is_on and not self.assumed_state else intents.Power(True)
+        enable_all = not kwargs and self.coordinator.resolved.status.part_dialect is PartDialect.INDEXED
+        power = intents.Power(True) if enable_all or not self.is_on or self.assumed_state else None
         if colour is not None:
             self._kelvin_hint = colour.kelvin if isinstance(colour, intents.ColourTemp) else None
         if chosen is not None and chosen.source == "saved":
@@ -616,8 +617,14 @@ class GoveePartLight(GoveeEntity, LightEntity):
         part, segments = self._part, self._part.segments
         if any(name in kwargs and not part.capabilities & allowed for name, allowed in _PART_TAKES.items()):
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_segments")
-        power = None if self._value("power") is True else intents.Power(True)
-        enable = None if self._value(("part", part.enable)) is True else intents.PartPower(part.key, True)
+        indexed = self.coordinator.resolved.status.part_dialect is PartDialect.INDEXED
+        off = self._value("power") is not True
+        power = intents.Power(True) if off and not indexed else None
+        enable = (
+            intents.PartPower(part.key, True)
+            if (indexed and off) or self._value(("part", part.enable)) is not True
+            else None
+        )
         colour: Intent | None = None
         if ATTR_RGB_COLOR in kwargs:
             colour = intents.SegmentColour(((segments, tuple(kwargs[ATTR_RGB_COLOR])),))

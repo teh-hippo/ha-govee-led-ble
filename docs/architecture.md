@@ -335,6 +335,10 @@ each also keeps its hidden `{addr}_{key}_enabled` switch, which writes the same 
 whole device from any of its lights, once per device however many of them a call targets. Segments stay inside a
 light: they are never entities.
 
+On indexed heads, enabling a head wakes the lamp without a separate master command, which would enable all heads.
+A successful head acknowledgement updates master power from the heads: any known on means on, but off requires every head to be known off.
+An acknowledged master switch sets all heads together.  Later reports replace those inferred values.
+
 **Static baseline** is owned by `DeviceState` with three sources: an
 observed reply, a delivered-and-acknowledged write, or a declared cold read of the retained palette while an effect
 runs (`retained_palette_readback` capability). A disconnect keeps it: the reads after a new connection correct it,

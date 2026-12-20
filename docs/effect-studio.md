@@ -78,7 +78,10 @@ To apply specific settings regardless of the last reading, apply a complete save
 
 On H6097, setting a segment's brightness changes its whole group: 1–3, 4–7, 8–10 or 11–14.  Colour and colour temperature remain individually selectable.
 
-### Lamps and ceiling lights: H6020, H6022, H60A6 and H60B0
+### Lamps and ceiling lights: H6020, H6022, H60A6, H60B0 and H60B2
+
+On H60B2, turn on the bottom, middle or top light to wake just that head.
+Turning off the last head turns off the lamp.  Use the main light to switch all three heads together.
 
 On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block or Fade.
 Choose **Paint** instead to colour individual positions.

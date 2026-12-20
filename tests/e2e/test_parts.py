@@ -29,7 +29,7 @@ from custom_components.ha_govee_led_ble.protocol.writers import parts as part_wr
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks, frame
-from tests.lamps import HRGBIC, PARTS
+from tests.lamps import HRGBIC, INDEXED_PARTS, PARTS
 from tests.models.check import parts
 
 NAME = "ihoment_HPART_EEFF"
@@ -38,11 +38,15 @@ RED = (255, 0, 0)
 SEGMENT_COLOUR = bytes([0x33, 0x05])  # a command, then the multi opcode that carries colour
 MAIN, PANEL, RING = "light.govee_hpart", "light.govee_hpart_panel", "light.govee_hpart_ring"
 LAMP = pytest.mark.parametrize("lamp", [Speaks(PARTS, NAME, b"1.00.00", b"1.00.00", "segments", 3)], indirect=True)
+INDEXED = INDEXED_PARTS
+INDEXED_LAMP = pytest.mark.parametrize(
+    "lamp", [Speaks(INDEXED, "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
+)
 
 
 @pytest.fixture(autouse=True)
 def _registered():
-    with patch.dict(MODELS, {PARTS.sku: PARTS}):
+    with patch.dict(MODELS, {PARTS.sku: PARTS, INDEXED.sku: INDEXED}):
         yield
 
 
@@ -120,6 +124,22 @@ async def test_part_control_alone_does_not_grant_whole_device_effects(hass, setu
         )
     assert denied.value.entity_id == MAIN
     assert not lamp.written[before:]
+
+
+@INDEXED_LAMP
+async def test_indexed_head_wakes_only_itself_and_last_off_switches_master(hass, setup_entry, lamp) -> None:
+    lamp.mode = bytes.fromhex("14 01 0c 80")
+    lamp.power = False
+    lamp.parts = [False] * 3
+    await setup_loaded(setup_entry, INDEXED)
+    lamp.written.clear()
+    main = "light.govee_hindexed"
+    assert (await call(hass, f"{main}_middle")).state == STATE_ON
+    assert hass.states.get(main).state == STATE_ON
+    assert hass.states.get(f"{main}_bottom").state == STATE_OFF
+    assert (await call(hass, f"{main}_middle", "turn_off")).state == STATE_OFF
+    assert hass.states.get(main).state == STATE_OFF
+    assert [packet[:4] for packet in lamp.written if packet[0] == 0x33] == [b"\x33\x36\x01\x01", b"\x33\x36\x01\x00"]
 
 
 @LAMP
