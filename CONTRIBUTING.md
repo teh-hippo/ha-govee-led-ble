@@ -210,7 +210,8 @@ Agents also follow the [approval rules](AGENTS.md#continue-through-the-approved-
    and applicable [checks](#development) and is committed locally.
    Report the commit, results and remaining risks together.  Separate software evidence from hardware results.
    For each open issue, say what it blocks and why.  Do not treat an unexplained failure as a pass.
-2. **Pull request.** Open a PR that names affected models and links their issues.  Finish with an open PR whose current
+2. **Pull request.** Open a PR that names affected models and links their issues.  Link bugs as `Refs #N` in
+   commits and PRs: a closing keyword closes them on merge, before release.  Finish with an open PR whose current
    head passes the required checks and has no blocking findings.  Merge only when requested, using
    **Rebase and merge**.  The branch need not contain current `master`;
    resolve conflicts by rebasing, never with a merge commit.
