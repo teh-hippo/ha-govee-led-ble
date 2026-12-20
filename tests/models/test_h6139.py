@@ -43,17 +43,26 @@ def test_only_a_gbk_name_reads_the_advertised_protocol_id(name: str, expected: f
 
 
 @pytest.mark.parametrize(
-    ("firmware", "protocol_id", "brightness", "rgb", "kelvin"),
-    [
-        ("1.07.00", None, "33 04 80", "33 05 02 12 34 56 00", "33 05 02 ff ff ff 01 ff ee de"),
-        ("1.07.00", TYPE_39, "33 04 32", "33 05 0d 12 34 56 00 00 00 00 00", "33 05 0d ff ee de 15 7c ff ee de"),
-    ],
+    "protocol_id",
+    [None, TYPE_39, ProtocolId(10, 2)],
+    ids=["original", "10-1", "10-2"],
 )
 @pytest.mark.parametrize("declared", [H6138, MODEL, H613B], ids=lambda model: model.sku)
-def test_product_type_chooses_brightness_scale_and_colour_writer(
-    declared, firmware: str, protocol_id: ProtocolId | None, brightness: str, rgb: str, kelvin: str
-) -> None:
-    model = resolve(declared, firmware, "1.00.00", protocol_id)
+def test_product_type_chooses_brightness_scale_and_colour_writer(declared, protocol_id: ProtocolId | None) -> None:
+    identity = Identity(declared)
+    identity.update({"firmware": "1.07.00", "hardware": "1.00.00"})
+    name = f"ihoment_{declared.sku}_EEFF" if protocol_id is None else f"GBK_{declared.sku}_EEFF"
+    identity.observe_advertisement(frozenset() if protocol_id is None else frozenset({protocol_id}), name)
+    model = identity.current
+
+    if protocol_id is None:
+        brightness = "33 04 80"
+        rgb = "33 05 02 12 34 56 00"
+        kelvin = "33 05 02 ff ff ff 01 ff ee de"
+    else:
+        brightness = "33 04 32"
+        rgb = "33 05 0d 12 34 56 00 00 00 00 00"
+        kelvin = "33 05 0d ff ff ff 15 7c ff ee de"
 
     assert frames(model, Brightness(50)) == [_packet(brightness)]
     assert frames(model, Colour((0x12, 0x34, 0x56))) == [_packet(rgb)]

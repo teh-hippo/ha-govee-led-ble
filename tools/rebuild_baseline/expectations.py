@@ -1026,10 +1026,6 @@ H6139_ORIGINAL_CONTROLLER = (
     "Rebuild uses its no-ID controller when there is no qualified protocol ID; master "
     "refused a lamp without an ID unless its name or exact versions marked the original controller."
 )
-H6139_KELVIN_COMPANION = (
-    "The reference's product type 39 slider writes the Kelvin companion RGB in the direct field too; "
-    "master wrote white."
-)
 H6139_MUSIC_COMPANIONS = (
     "The reference names companion mode 0x31 shiny, not radiant, and defaults bloom and shiny to its seven-colour "
     "music palette, which the rebuild sends; master sent one red colour."
@@ -1605,19 +1601,8 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
         )
     ),
     *(
-        (
-            "H6138",
-            label,
-            "color_temp.",
-            "differs",
-            "The type 39 Kelvin slider puts the Kelvin-derived RGB in both fields; master put white in the first.",
-        )
-        for label in ("pact10.1-", "pact10.2-")
-    ),
-    *(
         ("H6138", "pact10.3-", name, kind, UNLISTED_PROTOCOL)
         for name, kind in (
-            ("color_temp.", "differs"),
             ("music.dynamic", "extra"),
             ("music.soft", "extra"),
             ("music.bloom", "extra"),
@@ -1639,9 +1624,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
             ("music.radiant", "refused", "The reference names selector 0x31 shiny, not radiant."),
         )
     ),
-    ("H6139", "pact10.1-", "color_temp.", "differs", H6139_KELVIN_COMPANION),
-    ("H6139", "pact10.2-", "color_temp.", "differs", H6139_KELVIN_COMPANION),
-    ("H6139", "pact10.3-", "color_temp.", "differs", UNLISTED_PROTOCOL),
     ("H6139", "pact10.3", "music.dynamic", "extra", UNLISTED_PROTOCOL),
     ("H6139", "pact10.3", "music.soft", "extra", UNLISTED_PROTOCOL),
     ("H6139", "pact10.3", "music.bloom", "extra", UNLISTED_PROTOCOL),
