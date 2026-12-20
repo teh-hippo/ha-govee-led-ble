@@ -12,6 +12,7 @@ class Recipe(StrEnum):
     RGBIC = "rgbic"
     NORMAL = "normal"
     GROUPED_METEORS = "grouped_meteors"
+    BULB = "bulb"
 
 
 @dataclass(frozen=True)

@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import IntEnum
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from ..protocol.writers.early_commands import Early
 from ..protocol.writers.masked_music import Music as MaskedMusic
@@ -298,6 +298,31 @@ def piano_speed(lights: int, *, scaled: bool) -> int:
     return 35 if fast else 10
 
 
+def day_and_night_speed(lights: int, *, scaled: bool) -> int:
+    return 10 if scaled and lights < RGBIC_LONG_STRIP_LIGHTS else 20
+
+
+def bulb_music(modes: tuple[MusicMode, ...], lights: int) -> tuple[MusicMode, ...]:
+    """Bulb-string piano keys and day and night presets, scaled to the installed bulbs."""
+
+    def scaled(slug: str, settings: Mapping[str, int | str | Rgb]) -> dict[str, int]:
+        if slug == "piano_keys":
+            minimum = piano_off_minimum(lights)
+            return {
+                "speed": piano_speed(lights, scaled=True),
+                "minimum_off": minimum,
+                "maximum_off": piano_off_maximum(minimum, cast(int, settings["pieces"])),
+            }
+        return {"speed": day_and_night_speed(lights, scaled=True)} if slug == "day_and_night" else {}
+
+    return tuple(
+        replace(mode, preset=replace(mode.preset, settings={**mode.preset.settings, **changes}))
+        if mode.preset is not None and (changes := scaled(mode.slug, mode.preset.settings))
+        else mode
+        for mode in modes
+    )
+
+
 def rgbic_music(lights: int, options: RgbicMusicOptions = RgbicMusicOptions()) -> Music:
     """The standard and companion music modes of the unified RGBIC strip screen, scaled to its IC count."""
     long = lights >= RGBIC_LONG_STRIP_LIGHTS
@@ -377,7 +402,7 @@ def rgbic_music(lights: int, options: RgbicMusicOptions = RgbicMusicOptions()) -
                 MUSIC_PALETTE,
                 {
                     "piece_count": day_and_night_count,
-                    "speed": 10 if options.scaled_day_and_night and not long else 20,
+                    "speed": day_and_night_speed(lights, scaled=options.scaled_day_and_night),
                     "gradient": 0,
                 },
             ),

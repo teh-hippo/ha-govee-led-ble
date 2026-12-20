@@ -1581,6 +1581,13 @@ def test_identity_is_read_required_and_first_on_every_connection(change, error: 
     assert any(error in found for found in check(model))
 
 
+def test_hardware_read_is_optional_only_when_no_rule_uses_it() -> None:
+    connect = (HRGBIC.status.connect[0], ConnectRead(Read.HARDWARE, optional=True), *HRGBIC.status.connect[2:])
+    model = replace(HRGBIC, status=replace(HRGBIC.status, connect=connect))
+    assert any("only unused hardware is optional" in error for error in check(model))
+    assert not check(replace(model, rules=()))
+
+
 @pytest.mark.parametrize(
     ("step", "error"),
     [
