@@ -159,10 +159,11 @@ jobs:
         run: |
           mkdir -p release-metadata
           {
-            if [[ "$RELEASE_TAG" == v9.0.0-rc.* || "$RELEASE_TAG" == v9.0.0 ]]; then
-              echo '## Before upgrading: migration and breaking changes'
+            if [[ "$RELEASE_TAG" == v9.* ]]; then
+              echo '## ⚠️ Breaking change: back up Home Assistant before upgrading'
               echo
-              echo 'Requires Home Assistant 2026.11 or newer. Take a full backup and record important effects first.'
+              echo '**Take a full Home Assistant backup and record important effects before installing this update.**'
+              echo 'Requires Home Assistant 2026.11 or newer.'
               echo 'Keep existing version-8 entries. Saved effects migrate on a best-effort basis; some may need recreating.'
               echo 'Check automations for removed H6099, DreamView and H1AB2 actions.'
               echo "Read the [upgrade guide](https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_TAG/docs/compatibility.md#open-upgrade-gaps)."
