@@ -154,6 +154,11 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   H66A0 reports ten raw connection slots but not a member roster or effective capacity. Its individual member
   brightness and connection writes are unavailable, even after reading the slots; group brightness remains usable.
 - **Turning sound effects off is accepted on a lamp without that feature.** Off is already its behaviour.
+- **An answer still missing when the next request of its kind has waited its own wait is taken as lost.** That
+  request then goes ahead; if the lost answer still arrived, it would be taken as that request's answer and evidence.
+  Notifications on a live link arrive in order, so this needs an answer delayed past both waits without the link ending.
+- **An upload's acknowledgement gets one write's wait after its last packet.** The reference gives the whole
+  upload 3 s for every four packets, at least 3 s; a large upload acknowledged later than 6 s fails here.
 - **A version 1 handshake step is not retried within a connection.** The reference retries a step up to three
   times, 300 ms apart; we fail the connection and rely on reconnecting.
 

@@ -130,3 +130,30 @@ async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, 
         client.notify(frame(0xEE, 0x30, 0x12))
     await device.release()
     assert device.state.value(DIAGNOSTIC.value) is None
+
+
+@pytest.mark.parametrize("lamp", [replace(lamp_for("H66A0"), wifi=(b"1.00.21", b"6.01.00"), lights=14)], indirect=True)
+async def test_a_refused_calibration_owes_no_completion(hass, lamp, monkeypatch) -> None:
+    device = Device(hass, ADDRESS, MODEL)
+    device.identity.observe_advertisement(frozenset({(1, 1)}))
+    await device.refresh()
+    handle = lamp.handle
+    start = frame(0x33, 0xA9, 0x12)
+    refusals = [True, False]
+
+    def write(client, packet):
+        if packet != start:
+            handle(client, packet)
+            return
+        refused = refusals.pop(0)
+        client.notify(frame(0x33, 0xA9, int(refused)))
+        if not refused:
+            client.notify(frame(0xEE, 0x30, 0x12))
+
+    monkeypatch.setattr(lamp, "handle", write)
+    with pytest.raises(RejectedError):
+        await device.submit(CalibrateWhiteBalance())
+    async with asyncio.timeout(MODEL.pacing.reply):
+        assert await device.submit(CalibrateWhiteBalance())  # its own report finishes it
+    assert len(lamp.clients) == 1
+    await device.release()

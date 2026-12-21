@@ -295,6 +295,11 @@ confirm segment Kelvin (#429, #476, #548). Write-only capabilities are confirmed
 Until confirmation, the value stays requested and `assumed_state` is shown. Nothing is confirmed after N seconds. If
 the next routine read still contradicts the request, the lamp's value wins and the request is dropped, never marked
 confirmed: something else changed the lamp, or it refused.
+Correlation rule, as the reference does it: one request at a time, each waiting up to 6 s for a write's answer or
+3 s for a read's (`Pacing.reply`, `Pacing.read`).  Answers carry no transaction ID but arrive in order, so a request
+owns the next answer of its kind.  An answer that comes after its request stopped waiting is dropped, and the next
+request of that kind waits for it first.  A missing answer fails or leaves unconfirmed only its own request; only more
+than ten unanswered reads in a row end the link.  A failed attempt that may have reached the lamp makes the next poll read all state.
 Cancelling an unsent queued request withdraws only its current generation, never a newer request.
 An interrupted mutating transport attempt keeps its value requested and unconfirmed until fresh lamp evidence resolves it.
 Identity and other read attempts do not count as attempted mutations.

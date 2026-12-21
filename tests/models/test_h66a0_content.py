@@ -49,15 +49,14 @@ async def test_late_upload_ack_cannot_start_another_grouped_template(hass, lamp,
     try:
         with pytest.raises(UnansweredError):
             await device.submit(first)
-        old = lamp.clients[-1]
-        assert not device.link.connected
+        client = lamp.clients[-1]
+        client.notify(accepted)  # the first upload's acceptance, late
         final = asyncio.Event()
         handle = lamp.handle
 
         def answer(client, data):
             handle(client, data)
             if data[:2] == b"\xa3\xff":
-                old.callback(None, bytearray(accepted))
                 final.set()
 
         monkeypatch.setattr(lamp, "handle", answer)
@@ -69,6 +68,7 @@ async def test_late_upload_ack_cannot_start_another_grouped_template(hass, lamp,
             lamp.clients[-1].notify(accepted)
             assert await task
             assert [packet[3:5] for packet in lamp.written if packet.startswith(selector)] == [b"\xd2\x07"]
+            assert lamp.clients == [client]
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)

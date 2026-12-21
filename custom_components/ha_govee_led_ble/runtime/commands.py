@@ -185,7 +185,7 @@ class Commands:
                         self.owner = owner
                     try:
                         self.link.trace.stage("session")
-                        async with self._session(m, intent, None if deferred else steps) as new:
+                        async with self._session() as new:
                             attempts = self._exchange.mutation_attempts
                             if new:  # the lamp may have changed while disconnected: read who it is, then build again
                                 await self._read_identity()
@@ -204,7 +204,7 @@ class Commands:
                             current = self.identity.current
                             if also := intents.also_changed(current, intent, mode):
                                 await self.read([query for read in also for query in self._queries(current, read)])
-                        return ok
+                        return self._outcome(ok, attempts)
                     except BaseException as err:
                         await self._failed_submission(intent, attempts, generations, err)
                         raise
@@ -222,6 +222,11 @@ class Commands:
     def _skip(self, generations: dict[FieldKey, int]) -> bool:
         self.state.withdraw(generations)
         return False
+
+    def _outcome(self, ok: bool, attempts: int) -> bool:
+        if not ok and attempts != self._exchange.mutation_attempts:
+            self._full_refresh_requested = True  # the lamp may have applied it: read everything at the next poll
+        return ok
 
     def _mark_attempted(self, submission: CompiledSubmission | None, attempts: int) -> None:
         if submission is not None:
@@ -285,6 +290,8 @@ class Commands:
         )
         if configured or attempts in (None, self._exchange.mutation_attempts):
             self.state.withdraw(generations)
+        else:
+            self._full_refresh_requested = True  # the lamp may have applied it: read everything at the next poll
         if attempts is not None and (
             configured
             or (
@@ -417,6 +424,7 @@ class Commands:
         generations = self.state.request({"mode": requested_mode, **extra_values})
         attempted = False
         extras_started = False
+        succeeded = False
         key = operations.inline_control(intent)
         token = self._latest[key] = object()
         try:
@@ -424,40 +432,38 @@ class Commands:
                 if self._latest.get(key) is not token or (when is not None and not when()):
                     return False
                 self.owner = owner
-                # An earlier timed-out mode query has no transaction ID. Retire that subscription before the read.
-                await self.link.release()
-                try:
-                    async with self.link.session():
-                        m = await self._inline_model(submission)
-                        observed = await self._read_inline_video(intent, submission)
-                        frames, values = self._video_target(m, intent, observed)
-                        if requested_mode != values["mode"]:
-                            raise ValueError("video mode changed while connecting; retry")
-                        extra_steps = self._rebuild_inline_steps(m, extra_steps, extra_values)
-                        guard = when if still_current is None else still_current
-                        if self._latest.get(key) is not token or (guard is not None and not guard()):
-                            return False
-                        generations.update(
-                            self.state.request({key: value for key, value in values.items() if key != "mode"})
-                        )
-                        self.state.guard({key: generations[key] for key in values})
-                        self.state.revise_appearance(values)
-                        attempted = True
-                        if submission is not None:
-                            submission.attempted = True
-                        events = await self._exchange.send(frames, m.pacing.reply)
-                        if any(isinstance(event, Ack) and not event.ok for event in events):
-                            self.state.withdraw(generations)
-                            raise RejectedError(f"{m.sku} refused video")
-                        if not await self._confirm_inline_video(values):
-                            return False
-                        self.state.confirm({key: generations[key] for key in values})
-                        extras_started = True
-                        extra_generations = {key: generations[key] for key in extra_values}
-                        return await self._execute(m, intent, extra_steps, extra_generations, extra_values)
-                finally:
-                    await self.link.release()
+                async with self.link.session():
+                    m = await self._inline_model(submission)
+                    observed = await self._read_inline_video(intent, submission)
+                    frames, values = self._video_target(m, intent, observed)
+                    if requested_mode != values["mode"]:
+                        raise ValueError("video mode changed while connecting; retry")
+                    extra_steps = self._rebuild_inline_steps(m, extra_steps, extra_values)
+                    guard = when if still_current is None else still_current
+                    if self._latest.get(key) is not token or (guard is not None and not guard()):
+                        return False
+                    generations.update(
+                        self.state.request({key: value for key, value in values.items() if key != "mode"})
+                    )
+                    self.state.guard({key: generations[key] for key in values})
+                    self.state.revise_appearance(values)
+                    attempted = True
+                    if submission is not None:
+                        submission.attempted = True
+                    events = await self._exchange.send(frames, m.pacing.reply)
+                    if any(isinstance(event, Ack) and not event.ok for event in events):
+                        self.state.withdraw(generations)
+                        raise RejectedError(f"{m.sku} refused video")
+                    if not await self._confirm_inline_video(values):
+                        return False
+                    self.state.confirm({key: generations[key] for key in values})
+                    extras_started = True
+                    extra_generations = {key: generations[key] for key in extra_values}
+                    succeeded = await self._execute(m, intent, extra_steps, extra_generations, extra_values)
+                    return succeeded
         finally:
+            if attempted and not succeeded:
+                self._full_refresh_requested = True  # the lamp may have applied it
             if not attempted:
                 self.state.withdraw(generations)
             elif not extras_started:
@@ -478,17 +484,6 @@ class Commands:
         if submission is not None:
             submission.check(current)
         return current, deferred or current != m
-
-    async def _isolate(self, m: Model, intent: Intent, steps: list[operations.Operation] | None) -> None:
-        if not self.link.connected or isinstance(intent, Query):
-            return
-        unresolved = self._exchange.unresolved
-        if not unresolved:
-            return
-        pending = self._built(m, intent) if steps is None else steps
-        # A deferred write's key is unknown until its prerequisite read on the selected link.
-        if any(not op.frames or not unresolved.isdisjoint(op.keys) for op in pending):
-            await self.link.release()
 
     def _ready_steps(
         self,
@@ -714,10 +709,9 @@ class Commands:
             self._recovery.cancel()
 
     @asynccontextmanager
-    async def _session(self, m: Model, intent: Intent, steps: list[operations.Operation] | None) -> AsyncIterator[bool]:
+    async def _session(self) -> AsyncIterator[bool]:
         """A new link recovers state after the command, outside the caller, so the service call returns once the
         command lands; the caller reads identity first."""
-        await self._isolate(m, intent, steps)
         async with self.link.session() as new:
             yield new
             if new and (self._recovery is None or self._recovery.done()):
@@ -940,21 +934,18 @@ class Commands:
     async def _calibrate_white_balance(self, model: Model, frames: list[bytes]) -> None:
         key = status.CALIBRATION_COMPLETE
         self.link.trace.stage("calibration_completion")
-        with self._exchange.waiting(key) as completed:
+        async with self._exchange.waiting(key, model.pacing.reply) as completed:
             try:
                 (ack,) = await self._exchange.send(frames, model.pacing.reply)
                 if isinstance(ack, Ack) and not ack.ok:
+                    completed.set_result(None)  # a refused calibration owes no completion
                     raise RejectedError("the lamp refused white balance calibration")
                 async with asyncio.timeout(_CALIBRATION_COMPLETION_TIMEOUT):
                     if await completed is not None:
                         return
                 raise TimeoutError("subscription ended before calibration completed")
             except (BleakError, TimeoutError) as err:
-                await self.link.release()
                 raise CalibrationUncertainError("white balance calibration completion is unknown") from err
-            except asyncio.CancelledError:
-                await self.link.release()
-                raise
 
     def _indexed_switch(
         self, m: Model, intent: Intent, generations: Mapping[FieldKey, int], values: Mapping[FieldKey, object]
@@ -1019,14 +1010,9 @@ class Commands:
             return [intents.low_blue_light_frame(m, intent.enabled, level)], {**values, "low_blue_light_level": level}
         if not isinstance(intent, intents.PartPower) or m.commands.writers.part_mask is None:
             return frames, values
-        try:
-            fresh = await self.read([Query(Read.PARTS)], once=True)
-        except asyncio.CancelledError:
-            await self.link.release()
-            raise
+        fresh = await self.read([Query(Read.PARTS)], once=True)
         keys = [("part", part.enable) for part in m.parts]
         if any(type(fresh.get(key)) is not bool for key in keys):
-            await self.link.release()
             raise UnansweredError("part state is unavailable or has an unknown mask")
         expected: dict[FieldKey, object] = {key: fresh[key] for key in keys}
         expected.update(values)
@@ -1046,7 +1032,7 @@ class Commands:
             if self.link.generation != generation or self.identity.current is not m:
                 raise UnansweredError("projector identity changed before activation")
             activation = await self._exchange.send(
-                frames[-1:], m.pacing.reply, keys=op.keys[-1:], ack_each=True, retire_unanswered=True, activation=True
+                frames[-1:], m.pacing.reply, keys=op.keys[-1:], ack_each=True, activation=True
             )
             if not isinstance(activation[0], Ack):
                 raise UnansweredError("the projector did not acknowledge activation")
@@ -1061,8 +1047,6 @@ class Commands:
                 ack_each=ack_each or enable_sound,
                 on_ack=on_ack,
                 upload_reply=op.upload_reply,
-                retire_unanswered=dreamview_ack
-                or (isinstance(intent, intents.PartPower) and m.status.part_dialect is not None),
             )
             if dreamview_ack and not all(isinstance(event, Ack) for event in events):
                 raise UnansweredError("DreamView setting was not acknowledged")
@@ -1128,18 +1112,11 @@ class Commands:
         return fresh
 
     async def _read_retained_edges(self, m: Model, query: bytes) -> tuple[Reply, bytes]:
-        (reply,) = await self._exchange.send([query], m.pacing.read, retire_unanswered=True)
+        (reply,) = await self._exchange.send([query], m.pacing.read)
         if isinstance(reply, Reply) and isinstance(pair := reply.fields.get("retained_edge_pair"), bytes):
             return reply, pair
         raise UnansweredError("relative brightness needs a fresh complete edge reply")
 
     async def _cancel_light_count(self, m: Model) -> None:
         with suppress(BleakError, TimeoutError, RejectedError, UnansweredError):
-            frame = intents.cancel_light_count(m)
-            (key,) = status.reply_keys(m, [frame])
-            if key is not None and key in self._exchange.unresolved:
-                # Cancel on the original link without attributing a late calibration ACK to it.
-                self.link.trace.stage("send")
-                await self._exchange.write(frame)
-                return
-            await self._exchange.send([frame], m.pacing.reply)
+            await self._exchange.send([intents.cancel_light_count(m)], m.pacing.reply)
