@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Callable, Hashable, Iterable, Mapping
 from contextlib import asynccontextmanager, suppress
 from copy import deepcopy
 from dataclasses import dataclass, replace
+from functools import partial
 
 from bleak.exc import BleakError
 
@@ -61,6 +62,10 @@ __all__ = [
 ]
 
 _CONFIRMATION_ATTEMPTS = 2
+
+
+class _PollYieldError(Exception):
+    """A queued request takes the next turn on the held link."""
 
 
 _CALIBRATION_COMPLETION_TIMEOUT = 30.0
@@ -554,33 +559,39 @@ class Commands:
             if new:
                 await self._read_identity()
                 await self._recover_state(bulk_read=True)
-            elif not self.identity.missing and (self._full_refresh_requested or await self._rereads(self._due())):
-                await self._recover_state()
+            elif not self.identity.missing:
+                try:
+                    if self._full_refresh_requested or await self._rereads(poll=self.link.hold):
+                        try:
+                            await self._recover_state(poll=self.link.hold)
+                        except _PollYieldError:
+                            self._full_refresh_requested = True
+                            raise
+                except _PollYieldError:
+                    self.link.trace.record(self.link.generation, "poll_yielded", reason="request_queued")
+                    return
         self.state.settle()
 
-    async def _recover_state(self, *, bulk_read: bool = False) -> None:
+    async def _recover_state(self, *, bulk_read: bool = False, poll: bool = False) -> None:
         """Read the model's connect state in order after identity is known."""
         self.link.trace.stage("state_recovery")
         if self.identity.missing:
             return
+        self._full_refresh_requested = False
         if self.identity.current.scene_groups_enabled:
-            await self._read_scene_layout()
+            await self._read_scene_layout(poll=poll)
         if self.identity.current.status.part_dialect is PartDialect.INDEXED_PALETTE:
             self.state.field(Read.GRADUAL.value).stale = True
         fresh: dict[FieldKey, object] = {}
         if self.identity.current.status.bulk_connect and not bulk_read:
-            fresh = await self.read([Query(Read.BULK_STATUS)])
+            fresh = await self.read([Query(Read.BULK_STATUS)], poll=poll)
         done: set[Read] = set()
         while (step := self._next_state_read(done)) is not None:
             done.add(step.read)
-            fresh |= await self.read(self._queries(self.identity.current, step.read), once=step.optional)
+            fresh |= await self.read(self._queries(self.identity.current, step.read), once=step.optional, poll=poll)
         if self.identity.missing:
             return
         m = self.identity.current
-        now = time.monotonic()
-        self._full_refresh_requested = False
-        self._next_state_poll = now + m.pacing.state_poll
-        self._next_segment_poll = now + m.pacing.segment_poll
         # Settings change only by command: read them on a new link, and after power changed outside the integration.
         combined = any(intents.combined_query(m, read) for read in done)
         mode = fresh.get("mode")
@@ -597,10 +608,13 @@ class Commands:
                 or (read is Read.CAMERA_STATUS and not (isinstance(mode, tuple) and mode[0] == "video"))
             ):
                 continue
-            observed = await self.read([Query(read)], once=step.optional)
+            observed = await self.read([Query(read)], once=step.optional, poll=poll)
             if read is Read.RELATIVE_BRIGHTNESS and step.optional and read.value not in observed:
                 item = self.state.field(read.value)
                 item.observed, item.stale = None, True
+        now = time.monotonic()
+        self._next_state_poll = now + m.pacing.state_poll
+        self._next_segment_poll = now + m.pacing.segment_poll
 
     async def _read_identity(self) -> None:
         """The connect reads that say who the lamp is, in their order."""
@@ -652,8 +666,8 @@ class Commands:
         self.identity.scene_groups = ()
         self.state.fields.pop(Read.SCENE_GROUPS.value, None)
 
-    async def _read_scene_layout(self) -> bool:
-        fresh = await self.read([Query(Read.SCENE_GROUPS)], once=True)
+    async def _read_scene_layout(self, *, poll: bool = False) -> bool:
+        fresh = await self.read([Query(Read.SCENE_GROUPS)], once=True, poll=poll)
         if Read.SCENE_GROUPS.value not in fresh:
             self._clear_scene_layout()
             return False
@@ -693,15 +707,23 @@ class Commands:
             return [Query(Read.SEGMENTS, group) for group in operations.segment_pages(m, range(1, m.segments + 1))]
         return [Query(read)]
 
-    async def _rereads(self, queries: list[Query]) -> bool:
+    async def _rereads(self, *, poll: bool) -> bool:
         """Read the queries; whether they show an event after which the model reads everything again: power other
         than last observed."""
         before = self.state.field("power").observed
-        return self._power_changed(before, await self.read(queries))
+        deadlines = self._next_state_poll, self._next_segment_poll
+        try:
+            fresh = await self.read(self._due(), poll=poll)
+        except _PollYieldError:
+            self._next_state_poll, self._next_segment_poll = deadlines
+            if self._power_changed(before, self.state.field("power").observed):
+                self._full_refresh_requested = True
+            raise
+        return self._power_changed(before, fresh.get("power"))
 
-    def _power_changed(self, before: object, fresh: Mapping[FieldKey, object]) -> bool:
+    def _power_changed(self, before: object, after: object) -> bool:
         """Whether fresh replies show power changed outside the integration, where the model reads everything again."""
-        changed = before is not None and "power" in fresh and fresh["power"] != before
+        changed = before is not None and after is not None and after != before
         return changed and Reread.POWER_CHANGED_OUTSIDE in self.identity.current.status.reread_on
 
     def cancel(self) -> None:
@@ -1080,7 +1102,16 @@ class Commands:
         self.link.trace.failure(self.link.generation, "confirmation_failed", "unconfirmed", reason="readback_mismatch")
         return False
 
-    async def read(self, queries: list[Query], *, once: bool = False, identity: bool = False) -> dict[FieldKey, object]:
+    def _yield_poll(self, unanswered: Read | None = None) -> None:
+        if self._latest and self.link.connected:
+            if unanswered is Read.POWER and Reread.POWER_CHANGED_OUTSIDE in self.identity.current.status.reread_on:
+                # A late reply may change observed power after this poll has stopped checking it.
+                self._full_refresh_requested = True
+            raise _PollYieldError
+
+    async def read(
+        self, queries: list[Query], *, once: bool = False, identity: bool = False, poll: bool = False
+    ) -> dict[FieldKey, object]:
         """Send queries and return the fields their replies carried. An unanswered query is sent again until it is
         answered; too many misses in a row end the link, so setup or the next poll retries.
         Sent `once`, an unanswered query is left unanswered."""
@@ -1088,9 +1119,10 @@ class Commands:
         sends = [(query, frame) for query in queries for frame in intents.frames(self.identity.current, query)]
         fresh: dict[FieldKey, object] = {}
         for query, frame in sends:
+            before_write: Callable[[], None] | None = self._yield_poll if poll else None
             model = self.identity.current
             if query.read is model.edge_evidence:
-                reply, _pair = await self._read_retained_edges(model, frame)
+                reply, _pair = await self._read_retained_edges(model, frame, before_write=before_write)
                 fresh.update(reply.fields)
                 continue
             required = (
@@ -1098,21 +1130,24 @@ class Commands:
                 if identity
                 else operations.required_fields(model, query.read)
             )
-            while (
-                not answered(
-                    event := (await self._exchange.send([frame], self.identity.current.pacing.read, required=required))[
-                        0
-                    ]
+            while True:
+                (event,) = await self._exchange.send(
+                    [frame], self.identity.current.pacing.read, required=required, before_write=before_write
                 )
-                and not once
-            ):
+                if answered(event) or once:
+                    break
+                if poll:
+                    before_write = partial(self._yield_poll, query.read)
+                    before_write()
                 await self._exchange.missed_read(query.read)
             if isinstance(event, Reply):
                 fresh.update(event.fields)
         return fresh
 
-    async def _read_retained_edges(self, m: Model, query: bytes) -> tuple[Reply, bytes]:
-        (reply,) = await self._exchange.send([query], m.pacing.read)
+    async def _read_retained_edges(
+        self, m: Model, query: bytes, *, before_write: Callable[[], None] | None = None
+    ) -> tuple[Reply, bytes]:
+        (reply,) = await self._exchange.send([query], m.pacing.read, before_write=before_write)
         if isinstance(reply, Reply) and isinstance(pair := reply.fields.get("retained_edge_pair"), bytes):
             return reply, pair
         raise UnansweredError("relative brightness needs a fresh complete edge reply")

@@ -191,11 +191,18 @@ class Exchange:
         return waiter
 
     async def _arm(
-        self, key: ReplyKey | None, on_ack: Callable[[], None] | None, wait: float
+        self,
+        key: ReplyKey | None,
+        on_ack: Callable[[], None] | None,
+        wait: float,
+        before_write: Callable[[], None] | None,
     ) -> asyncio.Future[Ack | Reply | None] | None:
+        if key is not None:
+            await self._settle(key, wait)
+        if before_write is not None:
+            before_write()
         if key is None:
             return None
-        await self._settle(key, wait)
         waiter = self._register_waiter(key, on_ack)
         domain, prefix, *detail = key
         self.link.trace.record(
@@ -242,6 +249,7 @@ class Exchange:
         upload_reply: LayeredReply = "status",
         activation: bool = False,
         required: frozenset[FieldKey] = frozenset(),
+        before_write: Callable[[], None] | None = None,
     ) -> list[Ack | Reply | None]:
         """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write.
         Nothing after an upload goes out until the lamp accepts it."""
@@ -270,7 +278,7 @@ class Exchange:
             try:
                 if asking:
                     self._bulk.ask(True)  # before settling, so an owed bulk answer is assembled and paid
-                waiter = await self._arm(key, on_ack, wait)
+                waiter = await self._arm(key, on_ack, wait, before_write)
                 await self.write(frame)
                 event = await self._wait_for_reply(waiter, wait)
                 if upload_reply == "prefix_status" and upload_ack and isinstance(event, Ack):

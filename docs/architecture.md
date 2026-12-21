@@ -470,6 +470,8 @@ parameters the compiler accepts.
   The reference's recurring read is power only; the extra reads let HA follow changes made with a wired remote.
   HA applies unsolicited power and brightness reports at once and rereads state and settings after an outside power
   change. A connected lamp is polled even when it stops advertising. Otherwise HA must see it on a connectable scanner.
+  On an established held link, a background refresh yields to queued requests between exchanges, including before a read retry.
+  Deferred reads remain due. An in-flight GATT write is not interrupted, and command confirmation still requires its own evidence.
 - **Model inference from title and advertised-model auto-switch** are kept, isolated in the config-entry setup path.
 - **Home Assistant norms for BLE lights** ([Bluetooth](https://contributors.home-assistant.io/core/integrations/bluetooth/), [adapters](https://www.home-assistant.io/connectivity/bluetooth/), [ESPHome proxy](https://esphome.io/components/bluetooth_proxy/)): list `bluetooth_adapters` as a dependency; never start our own scanner; look the
   device up with `async_ble_device_from_address(..., connectable=True)`; do not reuse a `BleakClient` between
