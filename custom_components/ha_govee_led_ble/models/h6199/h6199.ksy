@@ -262,7 +262,7 @@ types:
           cases:
             'standard_status::domain::power': standard_status::power_body
             'standard_status::domain::brightness': standard_status::brightness_body
-            'standard_status::domain::colour_mode': standard_status::colour_mode_body
+            'standard_status::domain::colour_mode': standard_status::colour_mode_with_music_reply(standard_status::colour_mode::early_music)
             'standard_status::domain::firmware': standard_status::version_body
             'standard_status::domain::hardware': standard_status::hardware_version_body
             'standard_status::domain::segments': segment_page(segment_count, segment_group_size, false)

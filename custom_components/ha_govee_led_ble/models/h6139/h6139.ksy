@@ -176,7 +176,7 @@ types:
             0x04: standard_status::scene_mode
             0x0a: standard_status::diy_mode
             0x03: whole_music::single_music_reply
-            0x0e: whole_music::styled_music(true)
+            0x0e: whole_music::styled_music_reply
             0x13: selectors::music_selector
     instances:
       mode:

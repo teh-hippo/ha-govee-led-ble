@@ -189,7 +189,7 @@ types:
           cases:
             0x02: static_colour_mode
             0x0d: static_colour_mode
-            0x03: single_music_mode
+            0x03: whole_music::single_music_reply
             0x04: standard_status::scene_mode
             0x0a: standard_status::diy_mode
             0x13: music_mode_body
@@ -216,14 +216,6 @@ types:
         value: kelvin_flag == 1
       kelvin:
         value: 'kelvin_flag > 1 ? kelvin_flag << 8 | companion.red : 0'
-  single_music_mode:
-    seq:
-      - id: selector
-        type: whole_music::single_music
-    instances:
-      mode_id:
-        value: 0
-        doc: The original controller's only music mode, which the model names Dynamic.
   music_mode_body:
     seq:
       - id: selector

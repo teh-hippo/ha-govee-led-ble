@@ -92,16 +92,19 @@ def test_styled_cancel_replays_only_the_matching_observation(
     device.identity.update({"firmware": "2.04.00", "hardware": "2.01.00"})
     model = device.identity.current
     notify(packet(f"aa 05 {selector} 00 07 {style} 01 98 76 54"))
-    body = f"05 {selector} {code} 25 {style} {detail}"
-    notify(packet(f"aa {body}"))
+    report_detail = "02 12 34 56" if pair is None and slug == "dynamic" else detail
+    report = f"05 {selector} {code} 25 {style} {report_detail}"
+    notify(packet(f"aa {report}"))
     snapshot = device.snapshot()
     assert snapshot is not None
     saved = MusicIntent(slug, sensitivity=88, colour=(90, 80, 70))
     cancel = steps(model, PutBack(snapshot), device.state.reported, lambda _: saved)
-    assert [frame for intent in cancel for frame in frames(model, intent)] == [packet(f"33 {body}")]
+    assert [frame for intent in cancel for frame in frames(model, intent)] == [
+        packet(f"33 05 {selector} {code} 25 {style} {detail}")
+    ]
     device.state.request({"mode": ("music", int(code))})
     assert device.snapshot() is None
-    notify(packet(f"aa {body}"))
+    notify(packet(f"aa {report}"))
     device.identity.update({"firmware": "2.04.01"})
     assert device.snapshot() is None
     wrong = "13" if selector == "0e" else "0e"

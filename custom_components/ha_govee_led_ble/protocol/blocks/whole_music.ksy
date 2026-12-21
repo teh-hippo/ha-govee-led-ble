@@ -91,3 +91,22 @@ types:
     instances:
       has_inline_colour:
         value: mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
+  styled_music_reply:
+    doc: Reply form. Preserve reported values without applying command-side limits.
+    seq:
+      - id: mode_id
+        type: u1
+        enum: selectors::music_mode
+      - id: sensitivity
+        type: u1
+      - id: has_fixed_colour
+        type: u1
+        if: has_inline_colour
+      - id: rgb
+        type: shared_values::rgb
+        if: has_inline_colour and has_fixed_colour != 0
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      has_inline_colour:
+        value: mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
