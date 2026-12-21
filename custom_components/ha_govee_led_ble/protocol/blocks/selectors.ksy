@@ -230,6 +230,31 @@ types:
           mode_id == rhythm_flag_music_mode::energetic or mode_id == rhythm_flag_music_mode::hopping or
           mode_id == rhythm_flag_music_mode::rhythm or mode_id == rhythm_flag_music_mode::beat or
           mode_id == rhythm_flag_music_mode::spray or mode_id == rhythm_flag_music_mode::bounce
+  rhythm_flag_music_reply:
+    doc: Reply sensitivity is unrestricted and any nonzero colour flag selects RGB.
+    seq:
+      - id: mode_id
+        type: u1
+        enum: rhythm_flag_music_mode
+      - id: sensitivity
+        type: u1
+      - id: dynamic
+        type: u1
+        if: mode_id == rhythm_flag_music_mode::rhythm
+      - id: has_fixed_colour
+        type: u1
+        if: has_inline_colour
+      - id: rgb
+        type: shared_values::rgb
+        if: has_inline_colour and has_fixed_colour != 0
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      has_inline_colour:
+        value: >-
+          mode_id == rhythm_flag_music_mode::energetic or mode_id == rhythm_flag_music_mode::hopping or
+          mode_id == rhythm_flag_music_mode::rhythm or mode_id == rhythm_flag_music_mode::beat or
+          mode_id == rhythm_flag_music_mode::spray or mode_id == rhythm_flag_music_mode::bounce
 enums:
   capture_region:
     0x08: part

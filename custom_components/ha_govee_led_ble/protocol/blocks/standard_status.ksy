@@ -110,6 +110,17 @@ types:
       - id: mode
         type: u1
         enum: colour_mode
+      - id: payload
+        type: colour_mode_payload(mode)
+    instances:
+      mode_body:
+        value: payload.mode_body
+  colour_mode_payload:
+    params:
+      - id: mode
+        type: u1
+        enum: colour_mode
+    seq:
       - id: mode_body
         size: 16
         type:
@@ -124,6 +135,29 @@ types:
             'colour_mode::diy': diy_mode
             'colour_mode::rhythm_flag_music': selectors::rhythm_flag_music_selector
             'colour_mode::music': selectors::music_selector
+  colour_mode_with_music_reply:
+    params:
+      - id: music_reply_mode
+        type: u1
+        enum: colour_mode
+    seq:
+      - id: mode
+        type: u1
+        enum: colour_mode
+      - id: music_reply
+        size: 16
+        type:
+          switch-on: mode
+          cases:
+            'colour_mode::rhythm_flag_music': selectors::rhythm_flag_music_reply
+            'colour_mode::early_music': early_commands::music_reply
+        if: mode == music_reply_mode
+      - id: payload
+        type: colour_mode_payload(mode)
+        if: mode != music_reply_mode
+    instances:
+      mode_body:
+        value: 'mode == music_reply_mode ? music_reply : payload.mode_body'
   inline_zone_colour_mode_body:
     seq:
       - id: mode

@@ -194,7 +194,7 @@ types:
             0x15: standard_status::static_mode
             0x04: scene_reply
             0x0a: standard_status::diy_mode
-            0x01: retained_music::music_selector
+            0x01: retained_music::music_reply
             0x11: music_reply
             0x13: music_reply
     instances:

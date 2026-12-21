@@ -5,6 +5,7 @@ import pytest
 from custom_components.ha_govee_led_ble.models.h6182 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Model, ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
+from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, ColourTemp, frames
 from tests.fake_lamp import Domain, lamp_for
@@ -148,3 +149,33 @@ def test_complete_original_name_supersedes_established_protocol_id(found) -> Non
     assert _sent(identity.current, Brightness(50)) == [_hex("330488")]
     identity.observe_advertisement(frozenset({ProtocolId(2, 1)}), "GBK_H6182_1234")
     assert _sent(identity.current, Brightness(50)) == [_hex("330432")]
+
+
+@pytest.mark.parametrize(
+    ("name", "protocol", "firmware", "hardware", "payload", "inline"),
+    [
+        (
+            "ihoment_H6182_1234",
+            None,
+            "1.00.00",
+            "1.00.01",
+            "aa 05 03 01 32 ff 00 00",
+            status.InlineMusicObservation(50, (255, 0, 0)),
+        ),
+        (
+            "ihoment_H6182_1234",
+            None,
+            "1.00.00",
+            "1.00.01",
+            "aa 05 03 00 64",
+            status.InlineMusicObservation(99, None),
+        ),
+        ("GBK_H6182_1234", ProtocolId(2, 1), "2.04.00", "2.01.00", "aa 05 03 01 32 ff 00 00", None),
+    ],
+)
+def test_single_music_reply_reads_through_its_selector(name, protocol, firmware, hardware, payload, inline) -> None:
+    reply = status.decode(_lamp(name, protocol, firmware, hardware), bytes.fromhex(_hex(payload)))
+
+    assert isinstance(reply, status.Reply)
+    assert reply.fields["mode"] == ("music", 0)
+    assert reply.inline_music == inline
