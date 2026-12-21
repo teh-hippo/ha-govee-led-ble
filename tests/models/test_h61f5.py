@@ -10,6 +10,8 @@ from custom_components.ha_govee_led_ble.effects.compiler import EffectError, com
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND
 from custom_components.ha_govee_led_ble.effects.templates import music_template
 from custom_components.ha_govee_led_ble.models.h61f5 import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import call
 from tests.e2e.test_studio import compact_live_status
@@ -63,7 +65,8 @@ async def test_installed_length_sets_segments_music_and_paint(hass, setup_entry,
 
 
 @pytest.mark.parametrize("lamp", [_reporting(BEYOND_TEN_METRES)], indirect=True)
-async def test_installed_length_beyond_ten_metres_is_not_trusted(hass, setup_entry, lamp) -> None:
+async def test_installed_length_beyond_ten_metres_is_not_trusted(hass, setup_entry, lamp, monkeypatch) -> None:
+    monkeypatch.setitem(MODELS, MODEL.sku, replace(MODEL, pacing=Pacing(reply=0.05, read=0.05)))
     entry = await setup_entry(MODEL.sku)
     assert entry.state is ConfigEntryState.SETUP_RETRY
 

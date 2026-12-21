@@ -1,8 +1,12 @@
-"""Exchange ordered frames and correlate replies on one subscription."""
+"""Exchange ordered frames and correlate replies on one subscription.
+
+The lamp answers in order and carries no transaction ID.  A request owns the next answer of its kind; an answer that
+arrives after its request stopped waiting is still owed, so it is dropped when it comes and the next request of that
+kind waits for it first.  A missing answer is a failure of that request, never a reason to end the link."""
 
 import asyncio
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 from ..models.versions import parse
@@ -65,20 +69,19 @@ class Exchange:
         self.identity = identity
         self._bulk = bulk
         self._waiters: dict[ReplyKey, _Waiter] = {}
-        self._unanswered: dict[ReplyKey, int] = {}
+        self._owed: dict[ReplyKey, int] = {}
+        self._owed_generation = 0
+        self._settled: dict[ReplyKey, asyncio.Future[None]] = {}
         self.mutation_attempts = 0
         self.last_command = 0
         self._misses = 0
 
-    @property
-    def unresolved(self) -> set[ReplyKey]:
-        return {key for key, generation in self._unanswered.items() if generation == self.link.generation}
-
     def observe(self, event: Ack | Reply) -> None:
-        pending = self._waiters.pop(event.key, None)
+        late = self._pay(event.key)
+        pending = None if late else self._waiters.pop(event.key, None)
         if pending is not None and pending.future.done():
             pending = None
-        fields: Event = {"matched": pending is not None}
+        fields: Event = {"matched": pending is not None, "late": late}
         if pending is not None:
             fields.update(pending.attribution)
         if isinstance(event, Ack):
@@ -90,24 +93,80 @@ class Exchange:
                 pending.on_ack()
 
     def reset(self) -> None:
-        """The subscription ended: complete every pending wait without a reply."""
+        """The subscription ended: complete every pending wait without a reply; nothing more is owed."""
         for pending in self._waiters.values():
             if not pending.future.done():
                 pending.future.set_result(None)
         self._waiters.clear()
-        self._unanswered.clear()
+        self._forgive()
 
-    @contextmanager
-    def waiting(self, key: ReplyKey) -> Iterator[asyncio.Future[Ack | Reply | None]]:
+    def _forgive(self) -> None:
+        self._owed.clear()
+        for settled in self._settled.values():
+            if not settled.done():
+                settled.set_result(None)
+        self._settled.clear()
+
+    def _debts(self) -> dict[ReplyKey, int]:
+        """Answers owed on this link; a closed link owes nothing, even when it closed on purpose."""
+        if self._owed and (self._owed_generation != self.link.generation or not self.link.connected):
+            self._forgive()
+        return self._owed
+
+    def _owe(self, key: ReplyKey) -> None:
+        if self.link.connected:
+            debts = self._debts()
+            self._owed_generation = self.link.generation
+            debts[key] = debts.get(key, 0) + 1
+
+    def _retire(self, key: ReplyKey, waiter: asyncio.Future[Ack | Reply | None]) -> None:
+        """Stop waiting; an answer that has not come is still owed."""
+        pending = self._waiters.get(key)
+        if pending is None or pending.future is not waiter:
+            return  # its answer came, or the subscription ended
+        del self._waiters[key]
+        if waiter.cancelled() or not waiter.done():  # a wait that gives up cancels its future
+            self._owe(key)
+
+    def _pay(self, key: ReplyKey) -> bool:
+        if not (debt := self._debts().get(key)):
+            return False
+        if debt > 1:
+            self._owed[key] = debt - 1
+        else:
+            del self._owed[key]
+            if (settled := self._settled.pop(key, None)) is not None and not settled.done():
+                settled.set_result(None)
+        return True
+
+    async def _settle(self, key: ReplyKey, wait: float) -> None:
+        """Wait for the answers still owed to earlier requests of this kind; after `wait`, take them as lost."""
+        if key not in self._debts():
+            return
+        settled = self._settled.get(key)
+        if settled is None:
+            settled = self._settled[key] = asyncio.get_running_loop().create_future()
+        try:
+            async with asyncio.timeout(wait):
+                await asyncio.shield(settled)
+        except TimeoutError:
+            self.link.trace.record_event(self.link.generation, "owed_answer_lost", count=self._owed.pop(key, 0))
+            if self._settled.get(key) is settled:
+                del self._settled[key]
+
+    @asynccontextmanager
+    async def waiting(self, key: ReplyKey, wait: float) -> AsyncIterator[asyncio.Future[Ack | Reply | None]]:
+        """Wait for the next answer of a kind, owed answers first, while the caller writes what asks for it."""
+        await self._settle(key, wait)
         waiter = self._register_waiter(key)
         try:
             yield waiter
         finally:
-            self._waiters.pop(key, None)
+            self._retire(key, waiter)
 
     async def wait_for_identity_reply(self, read: Read, frame: bytes, interval: float) -> None:
         key = (read.value, 0)
-        with self.waiting(key) as waiter:
+        async with self.waiting(key, interval) as waiter:
             while not waiter.done() and self.link.connected:
                 await self.link.write(frame)
                 await asyncio.wait((waiter,), timeout=interval)
@@ -131,13 +190,12 @@ class Exchange:
         self._waiters[key] = _Waiter(waiter, self.link.trace.attribution(), on_ack)
         return waiter
 
-    def _arm(
-        self, key: ReplyKey | None, on_ack: Callable[[], None] | None
+    async def _arm(
+        self, key: ReplyKey | None, on_ack: Callable[[], None] | None, wait: float
     ) -> asyncio.Future[Ack | Reply | None] | None:
         if key is None:
             return None
-        if self._unanswered.get(key) == self.link.generation:
-            raise UnansweredError("an earlier command may still answer on this subscription")
+        await self._settle(key, wait)
         waiter = self._register_waiter(key, on_ack)
         domain, prefix, *detail = key
         self.link.trace.record(
@@ -147,12 +205,6 @@ class Exchange:
             subtype=detail[0] if domain == ACK else None,
         )
         return waiter
-
-    async def _unanswered_reply(self, key: ReplyKey | None, *, retire: bool) -> None:
-        if retire:
-            await self.link.release()
-        elif key is not None and key[:2] == (ACK, COMMAND_PREFIX) and self.link.connected:
-            self._unanswered[key] = self.link.generation
 
     async def write(self, frame: bytes) -> None:
         if frame[0] not in (QUERY_PREFIX, BULK_PREFIX):
@@ -188,7 +240,6 @@ class Exchange:
         on_ack: Callable[[], None] | None = None,
         keys: tuple[ReplyKey | None, ...] | None = None,
         upload_reply: LayeredReply = "status",
-        retire_unanswered: bool = False,
         activation: bool = False,
         required: frozenset[FieldKey] = frozenset(),
     ) -> list[Ack | Reply | None]:
@@ -213,13 +264,13 @@ class Exchange:
                     if activation or follows_upload
                     else "send"
                 )
-            waiter = self._arm(key, on_ack)
             asking = frame[0] == BULK_PREFIX
             upload_ack = key is not None and key[0] == ACK and key[1] in _UPLOAD_PREFIXES
-            event = None
+            event = waiter = None
             try:
                 if asking:
-                    self._bulk.ask(True)
+                    self._bulk.ask(True)  # before settling, so an owed bulk answer is assembled and paid
+                waiter = await self._arm(key, on_ack, wait)
                 await self.write(frame)
                 event = await self._wait_for_reply(waiter, wait)
                 if upload_reply == "prefix_status" and upload_ack and isinstance(event, Ack):
@@ -239,10 +290,8 @@ class Exchange:
             finally:
                 if asking:
                     self._bulk.ask(False)
-                if key is not None:
-                    self._waiters.pop(key, None)
-                if event is None:
-                    await self._unanswered_reply(key, retire=upload_ack or retire_unanswered)
+                if key is not None and waiter is not None:
+                    self._retire(key, waiter)
             events.append(event)
             if ack_each and key is not None and key[0] == ACK:
                 if isinstance(event, Ack) and not event.ok:

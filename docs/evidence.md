@@ -287,8 +287,8 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
   module `60`. Use `dreamview_module::command`, `::query` and `::reply` in the corresponding model schema branches.
   The video switch query includes group `01`; it does not switch the group on. Music groups omit the group byte
   on both switch reads and writes, and do not expose video settings. A write acknowledgement matches its
-  selector, not a member or transaction, so late acknowledgements for the same selector are indistinguishable.
-  An unanswered write that requires acknowledgement retires its subscription before a retry.
+  selector, not a member or transaction, so a retry relies on the shared
+  [correlation rule](architecture.md#4-runtime-responsibilities) to keep a late acknowledgement from answering it.
   With no evidenced group capacity or member roster, set `max_members=None`: only group settings and brightness
   position zero are writable. Each requires a matching acknowledgement and fresh readback; connection status bytes
   are not evidence of a member's identity or presence. Direct-command lamps keep their existing schema and dialect.
@@ -301,8 +301,8 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
   through `aa 36`; silence leaves them unknown.  A successful `33 36` opcode acknowledgement confirms only the
   addressed request's current generation, without a fresh read or an observed-state update.
   Its `ee 30` packed report carries whole power and the three head flags independently.
-  An unanswered write is not replayed and retires its subscription before another indexed write, because a late
-  acknowledgement carries no head index.
+  An unanswered write is not replayed.  A late acknowledgement carries no head index, so only the shared
+  [correlation rule](architecture.md#4-runtime-responsibilities) keeps it from answering another indexed write.
   A relative swap writer exposes the `swap_light_bars` service; it is sent once, invalidates the remembered appearance
   and refreshes it even when the acknowledgement is missing.
 

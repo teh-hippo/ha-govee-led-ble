@@ -794,7 +794,8 @@ async def test_apply_is_not_confirmed_without_an_activation_reply(
     assert hass.states.get(ENTITY).attributes["effect"] != "Blue fade"
 
 
-async def test_scene_apply_reports_unconfirmed_activation(hass, setup_entry, lamp, hass_ws_client) -> None:
+async def test_scene_apply_reports_unconfirmed_activation(hass, setup_entry, lamp, hass_ws_client, monkeypatch) -> None:
+    monkeypatch.setitem(MODELS, MODEL.sku, replace(MODEL, pacing=Pacing(reply=0.05, read=0.05)))
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     listed = await ws(client, "scene/catalogue/list", config_entry_id=entry.entry_id)

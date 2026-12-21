@@ -18,7 +18,7 @@ doc: |
   upload prefix byte is not a transaction ID; one report shows it repeating the
   music mode, which remains unconfirmed, so the field keeps a neutral name. A
   delayed same-subtype acknowledgement during a later attempt is
-  indistinguishable, so an unanswered upload retires its subscription. An acknowledgement never establishes applied device state,
+  indistinguishable, so the later attempt waits for it first and drops it. An acknowledgement never establishes applied device state,
   and an attempted upload is not replayed after an uncertain result. Structural
   reuse by other SKUs is not qualification.
 types:

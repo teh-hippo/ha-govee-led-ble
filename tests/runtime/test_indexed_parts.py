@@ -171,7 +171,7 @@ async def test_indexed_last_event_wins_even_within_one_write(hass, lamp, monkeyp
 @INDEXED_LAMP
 @pytest.mark.parametrize("cancelled", [False, True])
 @pytest.mark.parametrize("next_key", ["bottom", "top"])
-async def test_indexed_report_is_not_ack_and_timeout_retires_before_next_write(
+async def test_indexed_report_is_not_ack_and_a_late_ack_cannot_answer_the_next_write(
     hass, lamp, monkeypatch, cancelled, next_key
 ) -> None:
     device = Device(hass, ADDRESS, MODEL)
@@ -198,13 +198,13 @@ async def test_indexed_report_is_not_ack_and_timeout_retires_before_next_write(
     else:
         assert not await first
         assert not device.state.field(("part", 0)).confirmed
-    assert not device.link.connected
+    assert device.link.connected
+    old_client.notify(frame(0x33, 0x36, 0))  # the first write's acknowledgement, late
     started.clear()
     second = asyncio.create_task(device.submit(PartPower(next_key, False)))
     await started.wait()
-    assert lamp.clients[-1] is not old_client
-    old_client.notify(frame(0x33, 0x36, 0))
     assert not await second
+    assert lamp.clients == [old_client]
     next_index = next(part.enable for part in MODEL.parts if part.key == next_key)
     assert not device.state.field(("part", next_index)).confirmed
     assert sum(packet[:2] == b"\x33\x36" for packet in lamp.written) == 2
@@ -339,7 +339,7 @@ async def test_interrupted_head_attempt_stays_requested_until_fresh_observation(
     assert device.state.value(("part", 0)) is True
     assert [device.state.value(("part", n)) for n in (1, 2)] == [True, True]
     assert device.state.value("power") is None
-    assert not device.link.connected
+    assert device.link.connected is (phase == "await_ack")
     await device.refresh()
     assert device.state.value(("part", 0)) is True and device.state.field(("part", 0)).observed is True
     assert sum(packet[:2] == b"\x33\x36" for packet in lamp.written) == 1

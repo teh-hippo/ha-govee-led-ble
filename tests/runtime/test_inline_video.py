@@ -585,23 +585,16 @@ async def test_unsolicited_matching_state_does_not_confirm_a_mismatching_readbac
     assert not device.state.field("video_inline").confirmed
 
 
-async def test_prior_subscription_cannot_answer_a_later_read(device, lamp, monkeypatch) -> None:
+async def test_a_late_mode_reply_cannot_answer_a_later_read(device, lamp) -> None:
     lamp.drop[Domain.colour_mode] = 1
     with pytest.raises(ValueError, match="fresh complete"):
         await device.submit(VideoIntent("movie", saturation=75))
-    old_client = lamp.clients[-1]
-    original = lamp.query_reply
-
-    def delayed(domain, group):
-        if domain == Domain.colour_mode:
-            stale = frame(QUERY_PREFIX, Domain.colour_mode, INITIAL)
-            old_client.callback(None, bytearray(stale))
-        return original(domain, group)
-
-    monkeypatch.setattr(lamp, "query_reply", delayed)
+    client = lamp.clients[-1]
+    client.notify(frame(QUERY_PREFIX, Domain.colour_mode, INITIAL))  # the dropped reply, late
     lamp.mode = bytes([0, 1, 0, 40, 0, 15, 0, 11, 22, 33, 44])
     assert await device.submit(VideoIntent("movie", saturation=75))
     assert lamp.mode == bytes([0, 1, 0, 75, 0, 15, 0, 11, 22, 33, 44])
+    assert lamp.clients == [client]
 
 
 @pytest.mark.parametrize(

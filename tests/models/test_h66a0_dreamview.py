@@ -91,24 +91,24 @@ async def test_only_matching_setting_ack_can_start_readback(hass, lamp, monkeypa
 async def test_late_same_selector_ack_cannot_confirm_retry(hass, lamp, monkeypatch):
     device = Device(hass, ADDRESS, replace(MODEL, pacing=Pacing(reply=0.03, read=0.03)))
     handle = lamp.handle
-    clients = []
+    writes = []
 
     def answer(client, raw):
         if raw[:3] == b"\x33\x60\x09":
-            clients.append(client)
-            if len(clients) == 2:
-                clients[0].callback(None, bytearray(frame(0x33, 0x60, 9, 0)))
+            writes.append(raw)
             return
         handle(client, raw)
 
     monkeypatch.setattr(lamp, "handle", answer)
     lamp.dreamview[Domain.dreamview_saturation] = bytes([41])
     try:
-        for _ in range(2):
-            with pytest.raises(UnansweredError, match="DreamView setting"):
-                await device.submit(intents.DreamviewSaturation(41))
-        first, retry = clients
-        assert retry is not first
+        with pytest.raises(UnansweredError, match="DreamView setting"):
+            await device.submit(intents.DreamviewSaturation(41))
+        lamp.clients[-1].notify(frame(0x33, 0x60, 9, 0))  # the first write's acknowledgement, late
+        with pytest.raises(UnansweredError, match="DreamView setting"):
+            await device.submit(intents.DreamviewSaturation(41))
+        assert len(writes) == 2
+        assert len(lamp.clients) == 1
         assert frame(0xAA, 0x60, 9) not in lamp.written
     finally:
         await device.release()

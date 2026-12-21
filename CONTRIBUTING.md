@@ -158,6 +158,8 @@ The suite tests the foundations; `tests/models/` holds what models own. The rule
 - Tests are as concise as the code.
 - Witness a count-dependent default, such as a configured-strings or installed-length preset, at a count on each
   side of every threshold it depends on.
+- Witness a change to waiting or matching answers with a slow lamp: a late, a missing and a delayed-in-order answer
+  (the fake lamp's `ack_delay`, `delay` and `drop`), asserting the result and that the link was kept.
 - Put preset roster, identity gates and model-specific byte witnesses in `tests/models/`, extending the checker
   and its records first.  Keep `tests/effects/` cases synthetic: test compiler, validation and replay behaviour,
   not a production menu.  Enumerate consumers by their declared recipe for catalogue-wide checks.

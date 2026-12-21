@@ -375,7 +375,7 @@ async def test_combined_parts_confirm_both_values(hass, lamp, monkeypatch) -> No
 
 
 @COMBINED_LAMP
-async def test_deferred_part_write_reconnects_after_missing_ack(hass, lamp, monkeypatch) -> None:
+async def test_deferred_part_write_succeeds_after_a_missing_ack(hass, lamp, monkeypatch) -> None:
     device = Device(hass, ADDRESS, COMBINED_PARTS)
     await device.refresh()
     handle = lamp.handle
@@ -390,14 +390,14 @@ async def test_deferred_part_write_reconnects_after_missing_ack(hass, lamp, monk
             await device.submit(PartPower("panel", False))
         generation = device.link.generation
         assert await device.submit(PartPower("panel", False))
-        assert device.link.generation != generation
+        assert device.link.generation == generation
     finally:
         await device.release()
 
 
 @COMBINED_LAMP
 @pytest.mark.parametrize("cancel", [False, True])
-async def test_unanswered_part_read_retires_the_link_before_another_write(hass, lamp, monkeypatch, cancel) -> None:
+async def test_a_late_part_reply_cannot_answer_the_next_part_read(hass, lamp, monkeypatch, cancel) -> None:
     device = Device(hass, ADDRESS, COMBINED_PARTS)
     await device.refresh()
     old_client = lamp.clients[-1]
@@ -418,10 +418,11 @@ async def test_unanswered_part_read_retires_the_link_before_another_write(hass, 
             task.cancel()
         with pytest.raises(asyncio.CancelledError if cancel else TimeoutError):
             await task
-    assert not device.link.connected
+    assert device.link.connected
+    old_client.notify(frame(QUERY_PREFIX, Domain.parts, 0x11))  # the withheld reply, late
     lamp.parts = [True, False]
     assert await device.submit(PartPower("panel", False))
-    old_client.notify(frame(QUERY_PREFIX, Domain.parts, 0x11))
+    assert lamp.clients == [old_client]
     assert device.state.value(("part", 0)) is False
     assert device.state.value(("part", 4)) is False
     assert lamp.parts == [False, False]
@@ -1313,6 +1314,7 @@ async def test_runtime_trace_distinguishes_timeout_stale_notification_and_matche
     lamp.uploads = "unanswered"
     with pytest.raises(UnansweredError):
         await device.submit(upload)
+    await device.release()
     lamp.uploads = "accepted"
     handle = lamp.handle
 
@@ -1366,6 +1368,9 @@ async def test_runtime_trace_distinguishes_timeout_stale_notification_and_matche
     unmatched = next(event for event in matched[ack + 1 :] if event["event"] == "ack" and not event["matched"])
     assert not {"operation", "command", "stage"} & unmatched.keys()
     assert all("operation" not in event for event in matched if event["event"] == "notification")
+
+
+def test_a_later_success_keeps_the_first_failure() -> None:
     trace = Trace()
     trace.end(trace.begin(1, "Scene"), 1, "rejected")
     failed = trace.snapshot()["first_failure"]
@@ -1551,19 +1556,12 @@ async def test_a_late_early_upload_ack_cannot_answer_a_later_upload(hass, lamp, 
     try:
         with pytest.raises(TimeoutError):
             await device.submit(EARLY_UPLOAD_EFFECT)
-        old = lamp.clients[-1]
-        assert not device.link.connected
-        handle = lamp.handle
+        assert device.link.connected
+        lamp.clients[-1].notify(frame(0xA1, 0x02, 0))  # the first upload's acceptance, late
 
-        def answer(client, data: bytes) -> None:
-            handle(client, data)
-            if data[:3] == b"\xa1\x02\xff":
-                old.callback(None, bytearray(frame(0xA1, 0x02, 0)))
-
-        monkeypatch.setattr(lamp, "handle", answer)
         with pytest.raises(TimeoutError):
             await device.submit(EARLY_UPLOAD_EFFECT)
-        assert lamp.clients[-1] is not old
+        assert len(lamp.clients) == 1
         assert not any(data[0] == COMMAND_PREFIX for data in lamp.written)
     finally:
         await device.release()
@@ -1590,38 +1588,45 @@ async def test_snapshot_does_not_guess_between_scenes_sharing_a_selector(device,
     assert snapshot is not None and snapshot.effect == Scene("one")
 
 
+@pytest.mark.parametrize("arrives", ["before", "while_waiting"])
 @pytest.mark.parametrize("second", [402, 403])
 @pytest.mark.parametrize("late_success", [False, True])
-async def test_late_scene_verdict_cannot_answer_next_selector(device, lamp, monkeypatch, second, late_success) -> None:
+async def test_late_scene_verdict_cannot_answer_next_selector(
+    device, lamp, monkeypatch, second, late_success, arrives
+) -> None:
     scenes = {str(code): CatalogueScene(str(code), code, SceneType.PLAIN, b"") for code in (402, 403)}
     monkeypatch.setattr("custom_components.ha_govee_led_ble.models.scenes.scenes", lambda _catalogue: scenes)
     await device.refresh()
     handle = lamp.handle
-    callbacks = []
+    selectors = []
+    late = frame(0x33, 5, 0 if late_success else 0xFF)
+    own = frame(0x33, 5, 0xFF) if late_success else None
 
     def answer(client, data: bytes) -> None:
         if data[:2] == b"\x33\x05":
-            callbacks.append(client.callback)
-            if len(callbacks) == 1:
-                return
-            callbacks[0](None, bytearray(frame(0x33, 5, 0 if late_success else 0xFF)))
-            if late_success:
-                client.notify(frame(0x33, 5, 0xFF))
+            selectors.append(data)
+            if len(selectors) == 1:
+                return  # the first verdict comes late
+            if own is not None:
+                client.notify(own)
                 return
         handle(client, data)
 
     monkeypatch.setattr(lamp, "handle", answer)
     await device.submit(Scene("402"))
-    first = device.link.generation
+    client = lamp.clients[-1]
     await device.submit(Brightness(40))
-    assert device.link.generation == first
+    if arrives == "before":
+        client.notify(late)
+    else:
+        asyncio.get_running_loop().call_later(FAST.pacing.reply / 2, client.notify, late)
     if late_success:
         with pytest.raises(RejectedError):
             await device.submit(Scene(str(second)))
     else:
-        await device.submit(Scene(str(second)))
-    assert device.link.generation != first
-    assert len(callbacks) == 2
+        assert await device.submit(Scene(str(second)))
+    assert lamp.clients == [client]
+    assert len(selectors) == 2
 
 
 async def test_latest_request_wins(device, lamp) -> None:
@@ -1764,6 +1769,104 @@ async def test_later_reply_confirms_a_request_whose_evidence_was_lost(device, la
     await device.refresh()
     item = device.state.field("brightness")
     assert (item.requested, item.confirmed) == (40, True)
+
+
+@pytest.mark.parametrize("arrives", [True, False])
+async def test_a_held_link_survives_a_late_or_missing_acknowledgement(hass, lamp, arrives) -> None:
+    device = Device(hass, ADDRESS, SLOW)
+    device.link.hold = True
+    await device.refresh()
+    late = SLOW.pacing.reply * 2
+    lamp.ack_delay[Domain.power] = late if arrives else None
+
+    await device.submit(Power(True))
+    lamp.ack_delay.clear()
+    await asyncio.sleep(late * 2)
+    await device.submit(Power(False))
+
+    assert len(lamp.clients) == 1
+    assert device.state.field("power").confirmed
+    await device.release()
+
+
+async def test_a_late_ack_between_frames_of_one_kind_does_not_abort_the_command(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, SLOW)
+    device.link.hold = True
+    await device.refresh()
+    before = len(lamp.written)
+    lamp.ack_delay[Domain.colour_mode] = SLOW.pacing.reply * 1.5
+
+    await device.submit(SegmentColour((((1,), (255, 0, 0)), ((2,), (0, 0, 255)))))
+
+    assert sum(data[:2] == bytes((COMMAND_PREFIX, Domain.colour_mode)) for data in lamp.written[before:]) == 2
+    assert len(lamp.clients) == 1
+    await asyncio.sleep(SLOW.pacing.reply * 2)  # the last acknowledgement arrives
+    await device.release()
+
+
+async def test_a_late_read_reply_cannot_answer_the_next_poll(hass, lamp, monkeypatch) -> None:
+    """The link stalls for a while; meanwhile the lamp is switched by hand.  Its answers then arrive in order."""
+    device = Device(hass, ADDRESS, SLOW)
+    device.link.hold = True
+    await device.refresh()
+    client = lamp.clients[-1]
+    deliver = client.notify
+    loop = asyncio.get_running_loop()
+    stall = SLOW.pacing.read
+
+    def resume(queued: list[bytes]) -> None:
+        client.notify = deliver
+        for n, data in enumerate(queued):
+            loop.call_later(stall * 0.2 * n, deliver, data)
+
+    def flip() -> None:
+        lamp.power = not lamp.power
+
+    queued: list[bytes] = []
+    client.notify = queued.append
+    loop.call_later(stall * 0.5, flip)
+    loop.call_later(stall * 1.5, resume, queued)
+    lamp.written.clear()
+    await device.refresh()
+    await asyncio.sleep(stall)
+
+    assert device.state.reported("power") is lamp.power
+    assert {Domain.brightness, Domain.colour_mode} <= {data[1] for data in lamp.written}  # the poll saw the change
+    await device.release()
+
+
+async def test_an_unconfirmed_write_on_a_held_link_reads_everything_at_the_next_poll(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, SLOW)
+    device.link.hold = True
+    await device.refresh()
+    lamp.ignore_writes = True
+    assert not await device.submit(Brightness(40))
+    lamp.written.clear()
+
+    await device.refresh()
+
+    assert {Domain.power, Domain.brightness, Domain.colour_mode} <= {data[1] for data in lamp.written}
+    assert len(lamp.clients) == 1
+    await device.release()
+
+
+async def test_an_answer_owed_on_a_released_link_does_not_delay_the_next(hass, lamp) -> None:
+    pacing = replace(SLOW.pacing, reply=0.5, idle_release=0.05)
+    device = Device(hass, ADDRESS, replace(SLOW, pacing=pacing))
+    await device.refresh()
+    lamp.ack_delay[Domain.power] = None
+    await device.submit(Power(True))
+    lamp.ack_delay.clear()
+    await asyncio.sleep(pacing.idle_release * 4)
+    assert not device.link.connected
+
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    await device.submit(Power(False))
+
+    assert len(lamp.clients) == 2
+    assert loop.time() - started < pacing.reply / 2  # no wait for an answer the closed link can never bring
+    await device.release()
 
 
 async def test_an_idle_link_is_released_and_the_next_command_reconnects(hass, lamp) -> None:

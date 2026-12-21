@@ -256,6 +256,7 @@ class Lamp:
         self.versions = speaks.identity_replies()
         self.brightness_mode = 1
         self.delay: dict[int, float] = {}  # query domain -> reply delay
+        self.ack_delay: dict[int, float | None] = {}  # command opcode -> acknowledgement delay; None drops it
         self.drop: dict[int, int] = {}  # query domain -> replies to drop
         self.ignore_writes = False  # acknowledge, update only the colour-mode echo
         self.uploads: Literal["accepted", "refused", "unanswered"] = "accepted"  # how it answers a finished upload
@@ -410,7 +411,12 @@ class Lamp:
             echo = (
                 data[2:3] if int(write.body.opcode) == Domain.dreamview_module else b""
             )  # its setting, as a video lamp sent
-            client.notify(frame(COMMAND_PREFIX, write.body.opcode, echo))
+            ack = frame(COMMAND_PREFIX, write.body.opcode, echo)
+            delay = self.ack_delay.get(int(write.body.opcode), 0)
+            if delay:
+                asyncio.get_running_loop().call_later(delay, client.notify, ack)
+            elif delay is not None:
+                client.notify(ack)
             if _named(write.body.opcode) == "part_enable" and self.speaks.model.status.part_dialect is None:
                 client.notify(frame(REPORT_PREFIX, *LIGHT_STATUS, self.power, *self.parts))
             return
