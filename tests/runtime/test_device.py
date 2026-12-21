@@ -1835,6 +1835,58 @@ async def test_a_late_read_reply_cannot_answer_the_next_poll(hass, lamp, monkeyp
     await device.release()
 
 
+@pytest.mark.parametrize("late", [False, True], ids=["missing", "late"])
+@pytest.mark.parametrize("during", ["reply", "settlement"])
+async def test_power_runs_before_a_held_poll_retries(hass, lamp, monkeypatch, late, during) -> None:
+    device = Device(hass, ADDRESS, FAST)
+    device.link.hold = True
+    lamp.power = False
+    try:
+        await device.refresh()
+        lamp.written.clear()
+        poll_sent = asyncio.Event()
+        poll_timed_out = asyncio.Event()
+        handle = lamp.handle
+        failure = device.link.trace.failure
+        power_query = bytes((QUERY_PREFIX, Domain.power))
+        power_write = bytes((COMMAND_PREFIX, Domain.power))
+
+        def delay_poll_reply(client, data):
+            if not poll_sent.is_set() and data.startswith(power_query):
+                lamp.written.append(data)
+                poll_sent.set()
+                return
+            handle(client, data)
+            if late and data.startswith(power_write):
+                client.notify(frame(QUERY_PREFIX, Domain.power, 0))
+
+        def record_failure(connection, event, outcome, error=None, **fields):
+            if event == "wait_ended" and fields.get("reason") == "timeout":
+                poll_timed_out.set()
+            failure(connection, event, outcome, error, **fields)
+
+        with monkeypatch.context() as patches:
+            patches.setattr(lamp, "handle", delay_poll_reply)
+            patches.setattr(device.link.trace, "failure", record_failure)
+            async with asyncio.TaskGroup() as tasks:
+                tasks.create_task(device.refresh())
+                ready = poll_sent if during == "reply" else poll_timed_out
+                await asyncio.wait_for(ready.wait(), 1)
+                command = tasks.create_task(device.submit(Power(True)))
+
+        assert command.result()
+        assert [packet[:2] for packet in lamp.written] == [power_query, power_write, power_query]
+        assert lamp.power and device.state.reported("power") is True
+        assert len(lamp.clients) == 1 and device.link.connected
+
+        lamp.written.clear()
+        await device.refresh()
+        assert queries(lamp, Domain.colour_mode) == 1
+        assert queries(lamp, Domain.brightness) == 1
+    finally:
+        await device.release()
+
+
 async def test_an_unconfirmed_write_on_a_held_link_reads_everything_at_the_next_poll(hass, lamp) -> None:
     device = Device(hass, ADDRESS, SLOW)
     device.link.hold = True
@@ -1848,6 +1900,30 @@ async def test_an_unconfirmed_write_on_a_held_link_reads_everything_at_the_next_
     assert {Domain.power, Domain.brightness, Domain.colour_mode} <= {data[1] for data in lamp.written}
     assert len(lamp.clients) == 1
     await device.release()
+
+
+async def test_an_outside_power_change_is_still_refreshed_after_the_poll_yields(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, SLOW)
+    device.link.hold = True
+    try:
+        await device.refresh()
+        lamp.written.clear()
+        lamp.drop[Domain.power] = 1
+        async with lamp.pause_poll(device):
+            queued = asyncio.create_task(device.submit(Brightness(40)))
+            await asyncio.sleep(0)  # let the command queue while the poll owns the GATT write
+            assert not lamp.written
+
+        assert await queued
+        assert queries(lamp, Domain.colour_mode) == 0
+        lamp.power = not lamp.power
+        lamp.clients[-1].notify(frame(QUERY_PREFIX, Domain.power, lamp.power))
+        lamp.written.clear()
+        await device.refresh()
+        assert queries(lamp, Domain.colour_mode) == 1
+        assert len(lamp.clients) == 1 and device.link.connected
+    finally:
+        await device.release()
 
 
 async def test_an_answer_owed_on_a_released_link_does_not_delay_the_next(hass, lamp) -> None:
