@@ -72,9 +72,9 @@ Only code the reference reaches for the identity is evidence.  A check in a fami
 a sharing path does not show that this lamp's page calls it.  For every check a model cites:
 
 1. **Find the page.**  Start where the reference picks the lamp's entry from its product type or SKU, and follow it to
-   the screen or controller that opens.  Note every condition that sends a lamp elsewhere (firmware, hardware or
-   protocol ID); each is a check of its own and each side is a route.  When two modules claim the same product
-    type, trace which initialiser installs the device-list and pairing registrations before following either screen.
+   the screen or controller that opens.  Apply the [identity splits](#identity-fundamentals).
+   When two modules claim the same product type, trace which initialiser installs the device-list and pairing
+   registrations before following either screen.
 2. **Follow the calls** from that page, and from the other entry points that act on the lamp (connect and
    background reads, groups and automations, multi-lamp control), down to the check.
 3. **Prove the check decides.**  It counts only if a call chain reaches it for this product type and no earlier check
@@ -92,7 +92,9 @@ replies.  Compare a shared upload once, but check each distinct activation separ
 Privately record each behaviour, identities, expected success and refusal, sources, outcome and remaining gaps.
 Distinguish reference evidence, hardware observations, owner reports and software checks.  Count gaps, not permutations.
 
-**Features of one model.**  Trace setup, normal use and removal separately, including use after reconnect.
+### Lifecycle and dependencies
+
+Trace setup, normal use and removal separately, including use after reconnect.
 For each step, record who sends what to whom (integration-to-lamp BLE, lamp-to-lamp BLE, LAN or cloud),
 which action changes the state and how success is confirmed.  Check alternate local routes and fallbacks.
 A BLE identification colour does not prove BLE grouping.  A network call for telemetry does not prove a
@@ -100,20 +102,26 @@ network dependency.  If a required step relies on a network service with no evid
 leave that step out of BLE support and explain why.  Assess already-configured devices independently,
 including role restrictions.  If the dependency is unclear, name the missing evidence rather than ruling it out.
 
-**Writes.**  Before reporting a missing write, follow the opcode through the model's command dispatch into the
-imported block and check the selector and allowed values there.  A matching query or reply alone does not prove a write.
-Before reusing a writer schema for readback, check whether the reader tolerates values the writer cannot send.
-Exercise those boundaries through reconnect as well as the initial command.
-
-**Readback limits.**  A speed or scene number read back does not identify rendered content, prove recall without
-upload or establish survival across power loss: one number can stand for different speeds and layer counts.
-
 ## Trace behaviour
+
+### Writes and replies
+
+Before reporting a missing write, follow the opcode through the model's command dispatch into the imported block
+and check the selector and allowed values.  A matching query or reply does not prove a write.
+
+For readback, follow the reply dispatch and imported blocks, including every model and identity that uses a block
+you change.  Check how the reference handles each field: keeps it raw, clamps it, treats it as zero or nonzero,
+ignores it or rejects it.  Kaitai can reject an entire reply over a field the runtime never consumes.
+Use separate validation when a reply accepts values the writer cannot send.  Keep unsupported replies opaque;
+a shared selector does not establish the same meaning on another model.
+
+A reported speed or scene number alone does not identify rendered content, prove recall without upload or
+establish survival across power loss.
 
 ### Mode transitions
 
 For each distinct layout, trace entry from another mode, switching, a partial edit, explicit recall and recovery.
-First compare Kaitai with the reference's outgoing fields and incoming parser separately from selectable ranges.
+Compare selectable ranges separately from the [wire constraints](#writes-and-replies).
 Trace where each omitted value comes from, including first use and reconnect.  Exercise the public action at
 capability boundaries and compare actual bytes, untouched settings and confirmation with the independent trace.
 Include missing replies and refusals.  Reuse cases across identities; test model selection separately.
@@ -188,6 +196,9 @@ Use counterexamples that distinguish plausible implementations:
 - Witness an opt-in on the registered model, unmodified.  A shared test that patches a flag onto a fixture
   proves the shared path, not that the model enables it.
 - Compare the catalogue body and its speed metadata separately.
+- Test reply ranges and flags at and just beyond the write boundary, using the actual reply layout, not a write
+  with a different header.  Test unknown selectors through the reached fallback and verify that the write
+  boundary still holds.  Where status is required, exercise the initial command and reconnect.
 - When colour writers share a frame layout, use a Kelvin value with a non-white tint to distinguish the direct
   RGB from the companion RGB. Resolve the identity through its advertised name and pair before comparing bytes.
   Follow the selected control's arguments into the writer.  A colour picker can supply an explicit tint where
@@ -222,6 +233,8 @@ hardware confirmation.  If independent verification is impossible, report the mi
 
 Declare what the trace proved.  These are the vocabulary's choices and what each requires.
 
+### Model grants and rules
+
 - **Rules:** one per reachable check that changes what the lamp takes. A rule sets only the **facets** that check
   decides: a whole setting, a field (`setting.field`), a mapping entry, or a set member such as
   `capabilities.segment_brightness`. Derive values that follow from another setting. `mirrors`
@@ -229,6 +242,14 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
   reference, the text includes "Deviation:" with the evidence, and `known-problems.md` lists it.
 - **Capabilities:** granted only by evidence, listed explicitly. One that some lamps lack is withheld by the rule of
   the check that decides it.
+- **Controls and registers:** each `Model.controls` grant needs evidence from a reachable screen or device-settings
+  page.  Check existing controls before [proposing a new one](models.md#approval-boundaries).
+  `Model.control_spec` resolves the register or read, options and defaults from `CONTROL_SPECS`, which also determines
+  write limits.  `CAMERA_CONTROLS` selects the four camera controls.  Reads follow `status.bulk` or `Queries`
+  like any other value; [`tests/models/check.py`](../tests/models/check.py) enforces the model requirements.
+
+### Status and confirmation
+
 - **Connect reads:** `StandardStatus.connect` lists what a new connection reads once. Trace the result of each
   reference read to its consumer before adding it. A read used only for network setup or update checks does not
   belong in the BLE control path, even if the reference sends it when opening the control page.
@@ -259,6 +280,9 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
   by segment pages, except when a paired mode reply carries each section's colour and Kelvin. Where
   `StandardStatus.kelvin_bars` names two groups of sections, read the mode first:
   its nonzero per-bar Kelvin values override those sections' rendered page colours, as the reference does.
+
+### DreamView and parts
+
 - **DreamView:** set `DreamView.module_addressed=True` only for lamps that address the existing settings through
   module `60`. Use `dreamview_module::command`, `::query` and `::reply` in the corresponding model schema branches.
   The video switch query includes group `01`; it does not switch the group on. Music groups omit the group byte
@@ -268,6 +292,22 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
   With no evidenced group capacity or member roster, set `max_members=None`: only group settings and brightness
   position zero are writable. Each requires a matching acknowledgement and fresh readback; connection status bytes
   are not evidence of a member's identity or presence. Direct-command lamps keep their existing schema and dialect.
+- **Parts:** only lamps built from physically separate lights the reference switches one by one. Each `Part` key is
+  the entity's existing translation key; its segments are the lamp's numbers.
+  A combined part writer uses `Part.enable` as a bit position and requires a standalone `Read.PARTS`: each write reads
+  all part flags under the device lock, refuses unknown masks and confirms every flag afterwards.
+  `StandardStatus.part_dialect=PartDialect.INDEXED` uses `Part.enable` as an individual head index with
+  `parts.indexed_enable`, not a bit position.  Its optional standalone `Read.PARTS` reads three independent flags
+  through `aa 36`; silence leaves them unknown.  A successful `33 36` opcode acknowledgement confirms only the
+  addressed request's current generation, without a fresh read or an observed-state update.
+  Its `ee 30` packed report carries whole power and the three head flags independently.
+  An unanswered write is not replayed and retires its subscription before another indexed write, because a late
+  acknowledgement carries no head index.
+  A relative swap writer exposes the `swap_light_bars` service; it is sent once, invalidates the remembered appearance
+  and refreshes it even when the acknowledgement is missing.
+
+### Video layouts and settings
+
 - **Blank-screen timers:** select `Video.blank_screen_timer_choices` only where the reachable editor offers those
   delays. This limits explicit profile authoring, not observed values or restoration.
 - **White balance calibration:** `Model.calibrate_white_balance` exposes a one-shot configuration button.
@@ -292,6 +332,7 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
   Read the pair before each write and confirm all six bytes with a new query. Never substitute cached values or zeros.
   An unanswered or incomplete pre-write read stops the command before that write or any later profile settings.
   Ordinary edge registers write directly and use acknowledgement rather than a confirmation query.
+
 - **Picture/capture video:** `Video.layout` selects the finite picture-first six-byte selector, retaining the
   existing Movie/Game and full-screen choices.
   `PICTURE_CAPTURE` preserves raw reported capture values; `PICTURE_CAPTURE_NORMALISED` treats only 9 as All and
@@ -311,6 +352,21 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
   Use non-default saturation and capture region and check all inline fields on the wire.
   Check re-entry after optional version reads go silent, after a reported revision change, and from a profile with every setting omitted.
   Drop only the first reply on each connection and check which controls remain available without a cached version.
+
+### Wire layouts and validation
+
+- **Schema:** `write` admits the commands and `Read` queries the model may send (as `guard()` enforces it).
+  Standalone `0xaa` `status_reply` uses `standard_status::domain` and selects the body for each read, reusing
+  `standard_status::colour_mode_body` where its layout and validation match.  `notify` documents unsolicited
+  `lamp_reports` and combined `bulk_status`, leaving non-goal records opaque.  `doc:` describes wire framing,
+  not model rules.  Keep unknown bytes opaque (`unknown_*`), without invented validation.  Never edit `protocol/generated/`.
+- **Writers and queries:** where a command or standalone read has more than one frame layout, pick its writer in
+  `commands.writers` (`Writers`) or its query in `status.queries` (`Queries`). Both default to standard layouts.
+  A rule changes the individual writer or query, not a bundled set of commands. Combined reads use `status.bulk`;
+  uploaded effects name their transfer and start in `EffectRoute`.
+  `PLAIN_MUSIC` uses selector `01`, with RGB only for Spectrum and Rolling and no fixed-colour flag.
+  `MASKED_MUSIC` uses selector `11`, with a style byte only for mode `17`, then a fixed-colour flag and optional RGB.
+  Neither writer establishes a corresponding receive selector; follow the [reply evidence](#writes-and-replies).
 - **Paired static colour:** `mode_pair_colour` names a two-section identity whose mode reply carries one RGB and
   Kelvin record per section. Use `paired_colour::ambiguous_reply` when the same selector has a different layout on
   another identity. It preserves both interpretations; the resolved identity chooses one. Its segment writes use
@@ -324,13 +380,9 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
 - **Upload acknowledgement:** migrated models wait for the final upload acknowledgement before sending the start
   command; a refused or unanswered upload is never started. A1 waits 120 ms before each upload frame and again
   before starting the item. The trailer waits for a 20-byte `a1 02` acknowledgement with status `00` for success.
-- **Writers and queries:** where a command or standalone read has more than one frame layout, pick its writer in
-  `commands.writers` (`Writers`) or its query in `status.queries` (`Queries`). Both default to standard layouts.
-  A rule changes the individual writer or query, not a bundled set of commands. Combined reads use `status.bulk`;
-  uploaded effects name their transfer and start in `EffectRoute`.
-  `PLAIN_MUSIC` uses selector `01`, with RGB only for Spectrum and Rolling and no fixed-colour flag.
-  `MASKED_MUSIC` uses selector `11`, with a style byte only for mode `17`, then a fixed-colour flag and optional RGB.
-  Neither writer establishes a corresponding receive selector; the model's reply schema follows its separate evidence.
+
+### Model structure and reusable features
+
 - **Native families:** a lamp with its own effect bodies names each family in `native_families`: body format,
   transfer and upload subtype, as the reference routes it. Its own scenes need only that. Content authored for a
   family is offered only where the family's body format is also in `effects`, with its start; Studio's categories for
@@ -338,32 +390,6 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
   For `EffectKind.SIZED_PALETTE`, the family instead lists its named `SizedPaletteVariant` options and minimum palette
   sizes. Studio derives speed and conditional direction from the sized format; the lamp's schema still admits the
   upload and its selector independently.
-- **Schema:** `write` admits the commands and `Read` queries the model may send (as `guard()` enforces it); standalone
-  `0xaa` `status_reply` reuses `standard_status::domain` and `standard_status::colour_mode_body` for the domains the
-  model reads, and `notify` documents the lamp's unsolicited `lamp_reports` and combined `bulk_status` records (leaving
-  non-goal records inside bulk streams opaque). `doc:` describes wire framing, never model rules. Unknown bytes stay
-  opaque (`unknown_*`), with no invented validation. Never edit `protocol/generated/`.
-- **Controls and registers:** a configuration or diagnostic control is declared in `Model.controls` from the closed
-  `Control` vocabulary. `Model.control_spec` resolves each control's register or read, options and defaults from
-  `CONTROL_SPECS`; register write limits derive from those same resolved specs. `CAMERA_CONTROLS` is shorthand
-  for a camera lamp's four controls. A control's read follows `status.bulk` or
-  `Queries` like any other value, and `tests/models/check.py` enforces what each control requires of the model.
-  Every member of `Model.controls` requires direct evidence from a reachable screen or device-settings page for
-  that product type in the reference.  Compare the setting with existing controls before
-  [proposing a new one](models.md#approval-boundaries).
-- **Parts:** only lamps built from physically separate lights the reference switches one by one. Each `Part` key is
-  the entity's existing translation key; its segments are the lamp's numbers.
-  A combined part writer uses `Part.enable` as a bit position and requires a standalone `Read.PARTS`: each write reads
-  all part flags under the device lock, refuses unknown masks and confirms every flag afterwards.
-  `StandardStatus.part_dialect=PartDialect.INDEXED` uses `Part.enable` as an individual head index with
-  `parts.indexed_enable`, not a bit position.  Its optional standalone `Read.PARTS` reads three independent flags
-  through `aa 36`; silence leaves them unknown.  A successful `33 36` opcode acknowledgement confirms only the
-  addressed request's current generation, without a fresh read or an observed-state update.
-  Its `ee 30` packed report carries whole power and the three head flags independently.
-  An unanswered write is not replayed and retires its subscription before another indexed write, because a late
-  acknowledgement carries no head index.
-  A relative swap writer exposes the `swap_light_bars` service; it is sent once, invalidates the remembered appearance
-  and refreshes it even when the acknowledgement is missing.
 - **Geometry and recipes:** `Model.geometry` holds `Geometry(sections, lights, fit_layered, configured_strings)`, where
   `sections` is a fixed count or a `SectionLayout` resolved from the installed light count or configured strings times
   lights per string. `lights` is the nominal physical light count, and `fit_layered` fits authored layered uploads to
