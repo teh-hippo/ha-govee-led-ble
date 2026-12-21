@@ -156,7 +156,7 @@ listed ones on the newest rules.  The reported ID stays in diagnostics; no repai
    If the model permits operation without an ID, only conditions that do not test it can match.
 3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh makes the model's
    connect reads, and if a required one goes unanswered it raises "not ready", so HA retries setup and shows why.
-   More than ten consecutive unanswered queries end the link. A required [opcode reply](evidence.md#evidence-for-each-part)
+   More than ten consecutive unanswered queries end the link. A required [opcode reply](evidence.md#status-and-confirmation)
    can answer a hardware read without replacing the last known version. An optional read
    (the Wi-Fi versions) is asked once per connection and never holds setup or unconditional video writes.
    Only Wi-Fi versions reported on the current connection can grant version-dependent commands. A write whose confirmation reads end
@@ -227,7 +227,7 @@ independently across its cases: that is two checks welded into one.
 Palette admission keeps three decisions separate: hardware selects the family roster and fixed or gated policy,
 firmware supplies admission for gated families, and protocol selects the existing single and combined routes.
 After every rule, model building resolves the flags and may remove an unsupported opted-in combined route.
-It never adds a route or inherits a transfer; the [palette data contract](evidence.md#evidence-for-each-part)
+It never adds a route or inherits a transfer; the [palette data contract](evidence.md#model-structure-and-reusable-features)
 owns the sentinel, admission set and validation bounds.
 
 The conditions a rule may use are:
