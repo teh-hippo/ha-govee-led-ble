@@ -6,6 +6,7 @@ from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     MATRIX_SCENE,
     MUSIC_PALETTE,
+    MUSIC_PALETTE_MAX,
     PICKER_WHOLE_COLOUR,
     VERSION_READS,
     Capability,
@@ -18,6 +19,7 @@ from ..vocab import (
     Model,
     Music,
     MusicMode,
+    MusicParameterSpec,
     MusicPreset,
     PaletteFamily,
     PaletteSpec,
@@ -34,14 +36,25 @@ from ..vocab import (
     replace,
 )
 
+_SOFT = CompactMusic.Style.soft
+_UP = CompactMusic.VerticalDirection.up
+_LEFT = CompactMusic.HorizontalDirection.left
+_STYLE = {"style": MusicParameterSpec.choice(_SOFT)}
+_GRADIENT = {"gradient": MusicParameterSpec("switch", True)}
+_VERTICAL_GRADIENT = {**_GRADIENT, "direction": MusicParameterSpec.choice(_UP)}
 
-def _preset(slug: str, **settings: int) -> MusicMode:
+
+def _preset(
+    slug: str, parameters: dict[str, MusicParameterSpec], minimum_colours: int = 1, **settings: int
+) -> MusicMode:
     return MusicMode(
         slug,
         CompactMusic.ModeCode[slug],
         MusicPreset(MUSIC_PALETTE, settings),
         colour_modes=(),
         default_colour_mode=None,
+        parameters=parameters,
+        palette_range=(minimum_colours, MUSIC_PALETTE_MAX),
     )
 
 
@@ -103,14 +116,14 @@ MODEL = Model(
     music=Music(
         body_format="compact",
         modes=(
-            _preset("energetic", style=1),
-            _preset("rhythm", style=1),
-            _preset("spectrum", gradient=1),
-            _preset("rolling", gradient=1, direction=0),
-            _preset("separation", gradient=1),
-            _preset("hopping", gradient=0, companion=25),
-            _preset("fountain", gradient=1, direction=0),
-            _preset("meteor", direction=0),
+            _preset("energetic", _STYLE, style=_SOFT),
+            _preset("rhythm", _STYLE, style=_SOFT),
+            _preset("spectrum", _GRADIENT, 3, gradient=1),
+            _preset("rolling", _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
+            _preset("separation", _GRADIENT, 2, gradient=1),
+            _preset("hopping", {"gradient": MusicParameterSpec("switch", False)}, gradient=0, companion=25),
+            _preset("fountain", _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
+            _preset("meteor", {"direction": MusicParameterSpec.choice(_LEFT)}, direction=_LEFT),
         ),
     ),
     status=StandardStatus(
