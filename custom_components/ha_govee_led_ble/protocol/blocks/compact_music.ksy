@@ -37,8 +37,9 @@ types:
     seq:
       - id: style
         type: u1
+        enum: style
         valid:
-          any-of: [0, 1]
+          in-enum: true
       - id: reserved
         contents: [0]
   gradient_tail:
@@ -57,8 +58,9 @@ types:
           any-of: [0, 1]
       - id: direction
         type: u1
+        enum: vertical_direction
         valid:
-          any-of: [0, 1]
+          in-enum: true
       - id: reserved
         contents: [0]
   companion_tail:
@@ -73,9 +75,19 @@ types:
     seq:
       - id: direction
         type: u1
+        enum: horizontal_direction
         valid:
-          any-of: [0, 1]
+          in-enum: true
 enums:
+  style:
+    0: dynamic
+    1: soft
+  vertical_direction:
+    0: up
+    1: down
+  horizontal_direction:
+    0: left
+    1: right
   mode_code:
     0x39: energetic
     0x38: rhythm

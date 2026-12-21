@@ -92,6 +92,9 @@ H60B0 offers fades for the whole light or top and the side, depending on its con
 
 H6022 offers eleven Basic choices across Breath, Gradual, Fire, Stream, Fantasy, Colour wall and Shimmer, without Mixed.
 Gradual and Stream need at least two colours.  Only Stream, Fantasy and Colour wall allow speed zero.
+H6022 music sets Energetic and Rhythm to Dynamic or Soft, and turns Gradient on or off for the other modes except Meteor.
+Rolling and Fountain move up or down, and Meteor left or right.  Spectrum needs at least three colours;
+Rolling, Separation and Fountain need two.
 
 On H6020, H6022 and H70B1, **Draw on grid** and **Canvas layers and frames** open the same drawing editor.
 Choose **Canvas** to show layers together or **Animation** to play frames in sequence.

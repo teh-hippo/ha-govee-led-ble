@@ -6,7 +6,7 @@ from custom_components.ha_govee_led_ble.models.h6022 import MODEL
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import uploads, xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
-from custom_components.ha_govee_led_ble.runtime.intents import Colour, ColourTemp, Scene, frames
+from custom_components.ha_govee_led_ble.runtime.intents import Colour, ColourTemp, MusicIntent, Scene, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
 
@@ -89,3 +89,29 @@ def test_whole_colour_reply(raw: int, colour: int | tuple[int, int, int]) -> Non
     reply = decode(MODEL, data + bytes([xor_checksum(data)]))
     assert isinstance(reply, Reply)
     assert reply.fields["colour", 1] == colour
+
+
+@pytest.mark.parametrize(
+    ("name", "parameters", "tail"),
+    [
+        ("energetic", (("style", "dynamic"),), "00 00"),
+        ("rhythm", (("style", "soft"),), "01 00"),
+        ("spectrum", (("gradient", False),), "00 00"),
+        ("rolling", (("gradient", False), ("direction", "down")), "00 01 00"),
+        ("separation", (("gradient", False),), "00 00"),
+        ("hopping", (("gradient", True),), "01 19"),
+        ("fountain", (("direction", "down"),), "01 01 00"),
+        ("meteor", (("direction", "right"),), "01"),
+    ],
+)
+def test_music_settings_reach_the_upload(name: str, parameters: tuple[tuple[str, object], ...], tail: str) -> None:
+    palette = ((1, 2, 3), (4, 5, 6), (7, 8, 9))
+    sent = frames(MODEL, MusicIntent(name, palette=palette, parameters=parameters))
+    [(_, envelope)] = uploads(sent)
+    assert envelope[4:].startswith(bytes([3, *sum(palette, ())]) + bytes.fromhex(tail))
+
+
+@pytest.mark.parametrize(("name", "minimum"), [("spectrum", 3), ("rolling", 2), ("separation", 2), ("fountain", 2)])
+def test_music_palette_minimum(name: str, minimum: int) -> None:
+    with pytest.raises(ValueError, match=f"{minimum} to 8 colours"):
+        frames(MODEL, MusicIntent(name, palette=((1, 2, 3),) * (minimum - 1)))
