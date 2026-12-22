@@ -981,6 +981,21 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refused=SegmentColour((((1,), (17, 34, 51)),)),
         refusal_reason="H613B does not support segment_rgb",
     ),
+    **{
+        sku: NewModelEvidence(
+            release_history=f"No {sku} registration in v10.0.0-rc.2.",
+            branch_history=f"No {sku} registration on master at df9f0acc.",
+            reference="The advertised controller writes whole-strip RGB with zero Kelvin and no section mask.",
+            firmware="3.00.03",
+            hardware="3.01.10",
+            protocol_id=ProtocolId(10, 2),
+            accepted=Colour((17, 34, 51)),
+            expected_frames=(bytes.fromhex("33 05 0d 11 22 33 00 00 00 00 00 00 00 00 00 00 00 00 00 3b"),),
+            refused=SegmentColour((((1,), (17, 34, 51)),)),
+            refusal_reason=f"{sku} does not support segment_rgb",
+        )
+        for sku in ("H613C", "H613D", "H613E")
+    },
     "H6042": NewModelEvidence(
         release_history="No H6042 registration in v7.41.0 or an earlier release candidate.",
         branch_history="No H6042 registration on master at a94657c7.",

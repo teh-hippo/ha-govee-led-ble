@@ -217,8 +217,11 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   `0x03` music (read back as its only mode), A1 Basic/Mixed palette uploads with a `0xfe` prefix, and product type 39
   `0x13` music follow the reference but were never confirmed on hardware. New Basic/Mixed effects start with the
   authored code (1 through 240), not the A1 prefix.
-- **Colour picker Kelvin writes.** The picker supplies its tint in both RGB fields on H6138, H6139, H613B and
-  H6181 on 10/1 and 10/2, H6159 and H6182 on 2/1, and H6179 and H70B1 on their listed controllers.
+- **H613C, H613D and H613E have no hardware playback or readback confirmation.** The reported Bluetooth names were
+  seen through a proxy. Discovery with the advertised ID, power, colour, brightness, scenes, music,
+  Basic/Mixed palettes and reconnect still need testing on real strips.
+- **Colour picker Kelvin writes.** The picker supplies its tint in both RGB fields on H6138, H6139, H613B, H613C,
+  H613D, H613E and H6181 on 10/1 and 10/2, H6159 and H6182 on 2/1, and H6179 and H70B1 on their listed controllers.
   A separate illumination control can use a different direct colour.  The visible difference has not been tested on hardware.
 - **DreamView member connections were tested on one H6199** (firmware 1.10.04, hardware 3.02.01) with one H617A
   member. The member reports 0 when disconnected by command, 1 when wanted but not connected, and 2 while driven.

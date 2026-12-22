@@ -5,9 +5,9 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
-from custom_components.ha_govee_led_ble.models.h613b import MODEL as H613B
 from custom_components.ha_govee_led_ble.models.h6138 import MODEL as H6138
 from custom_components.ha_govee_led_ble.models.h6139 import MODEL as H6139
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Capability, ProtocolId, Read, resolve
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Colour, MusicIntent, PutBack, Scene, frames
@@ -17,13 +17,15 @@ from tests.fake_lamp import ADDRESS, Speaks, frame, lamp_for
 RED = (255, 0, 0)
 
 
-def test_h613b_first_protocol_limits_scenes_before_firmware_upgrade() -> None:
-    early = resolve(H613B, "1.02.99", "1.00.01", (10, 1))
+@pytest.mark.parametrize("sku", ["H613B", "H613C", "H613D", "H613E"])
+def test_first_protocol_limits_scenes_before_firmware_upgrade(sku: str) -> None:
+    declared = MODELS[sku]
+    early = resolve(declared, "1.02.99", "1.00.01", (10, 1))
     assert frames(early, Scene("candlelight")) == [frame(0x33, 5, 4, b"\x09\x00")]
     with pytest.raises(ValueError, match=r"(?i)scene"):
         frames(early, Scene("karst cave"))
     for firmware, pair in (("1.03.00", (10, 1)), ("1.02.99", (10, 2))):
-        model = resolve(H613B, firmware, "1.00.01", pair)
+        model = resolve(declared, firmware, "1.00.01", pair)
         packets = frames(model, Scene("karst cave"))
         assert packets[0][0] == 0xA3
         assert packets[-1] == frame(0x33, 5, 4, b"\xfb\x03")
