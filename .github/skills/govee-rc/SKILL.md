@@ -1,34 +1,24 @@
 ---
 name: govee-rc
-description: >-
-  Publish a verified Govee master RC, identify impacted issues and post operator-approved candidate comments.
+description: Publish or verify a Govee master RC and propose useful issue updates.
 license: MIT
 ---
 
 # govee-rc
 
-Use this workflow only when the operator explicitly invokes `/govee-rc` or requests this exact publication action.
-Never continue into it from another skill, a merge or validation result.
+Only on explicit invocation or publication request, never inferred from merge or validation.
 
-Argument: an optional exact master candidate tag.
-Use [release publication](../../../docs/release-publication.md) for exceptional publication and recovery and [release candidates](../../../docs/release-candidates.md) for qualification.
-
-1. Establish the candidate.
-   - Without a tag, verify exact current `master` passed validation and obtain approval to dispatch `Release` with `release_type=rc`.
-   - With a tag, verify it is an immutable published prerelease.
-   - Verify the exact source SHA, successful workflow, packaged tag, version and checksum.
-   - Stop on failed, stale or incomplete publication.
-2. Find the impact range from the preceding published candidate.
-   Inspect commits, PRs, release notes, issue references and exact-SKU model requests.
-   Trace shared changes to affected models and operations; a missing text reference is not proof of no impact.
-3. Classify each impacted issue and draft comments for every open issue shipped in the candidate:
-   Carry forward a specific owner observation requested in the commit or PR as one short example.
-   Distinguish what the owner should see on the device from what a local preview can show.
-   For a specific bug, ask about the affected operation.
-   - `Needs qualification`: draft a short candidate comment with the exact tag, Marketplace installation and restart steps, the affected controls and the result to report;
-   - `Ready for resolution`: draft a short candidate comment if the issue is still open, identify the contained fix or model and existing verification, and hand off closure to `govee-resolve`;
-   - `Remaining gap`: draft a short candidate comment stating what shipped in the tag and what remains partial, conflicting or missing;
-   - `No action`: record closed or unrelated items and take no public action.
-4. Present the impact list, proposed handoffs and every drafted issue comment to the operator for approval before posting.
-   After approval, post only the approved comments.
-   Do not close issues, add reactions or change issue state here; `govee-resolve` owns closures.
+1. With an existing tag, verify only.  Otherwise check exact current master passed Validate.
+   Continue the RC series by default.  Show the SHA, last stable, current RC, calculated tag, user-facing
+   breaks and [upgrade warning](../../../docs/release-publication.md) before dispatch approval.
+   For a major override explain why continuing is unsuitable and the stable-release consequences.
+   Breaking markers alone never justify it.  Recheck master before dispatching `Release` with `release_type=rc`.
+2. Verify successful run, source SHA, published prerelease, tag commit, immutability, notes, packaged
+   version and downloaded checksum.  Stop on stale, failed or incomplete evidence.
+3. Compare with the preceding published candidate.  Inspect commits, PRs, notes, issue references and
+   exact-SKU requests.  Trace shared changes to affected operations even without explicit references.
+4. Report remaining gaps, owner checks and closure recommendations privately.  Leave closed and unrelated
+   issues alone.  Draft only useful updates under [public communication](../../../AGENTS.md#public-communication).
+   For retests give the exact tag, Marketplace and restart steps, and one concrete device observation from
+   the issue or PR, distinguishing preview from playback.  Post only approved drafts.
+   Leave closures to [govee-resolve](../govee-resolve/SKILL.md); no reactions or state changes.

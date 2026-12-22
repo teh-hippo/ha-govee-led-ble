@@ -153,6 +153,8 @@ Compare selectable ranges separately from the [wire constraints](#writes-and-rep
 Trace where each omitted value comes from, including first use and reconnect.  Exercise the public action at
 capability boundaries and compare actual bytes, untouched settings and confirmation with the independent trace.
 Include missing replies and refusals.  Reuse cases across identities; test model selection separately.
+For changed reply fields, follow a value beyond the user limit through read, retention, partial edit and
+Cancel or Effect Off.  Verify whether recovery repeats, converts or omits it without losing other settings.
 
 ### Effect capabilities
 
@@ -250,7 +252,9 @@ Derive expected successes and refusals from [reference evidence](#reference-code
 Check the user-visible result as well as the messages.  Historical replay protects upgrades, not protocol accuracy.
 
 In every mode, review each distinct behaviour once across its callers, including each model's selection.
-Start from the SKU and identity, not the author's conclusion.
+Give reviewers the question, identity, sources and exact candidate SHA, not the expected answer.
+For uncommitted work, include a fixed snapshot of the diff and new files.  Compare findings against that
+revision, not a moving checkout.
 Use an independent person or a fresh read-only agent with access to the private guide and the candidate.  Review directly;
 do not invoke another model workflow.  No edits, devices or external actions.  Independently verify the
 [identity fundamentals](#identity-fundamentals), selected route, version boundaries, bytes, replies, confirmation,

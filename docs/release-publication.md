@@ -4,6 +4,13 @@ Use this for exceptional publication tasks.
 For normal installation and testing, see [release candidates](release-candidates.md).
 The `govee-rc` workflow owns normal master RC dispatch and publication verification.
 
+Continue the current series unless the operator deliberately chooses another.
+Preview the normal tag with the [workflow's pinned Semantic Release command](../.github/workflows/release.yml)
+using `version --no-changelog --no-vcs-release --as-prerelease --prerelease-token rc --print`
+on the validated revision with the same tag history (exclude PR candidates in a disposable clone).
+Compare with the last stable release and show `bash scripts/upgrade-warning.sh <proposed-tag>`.
+The workflow includes this warning while the temporary profile migration ships, regardless of release number.
+
 ## Intentionally starting a major version
 
 To move directly from an existing RC series to the next major RC without publishing a stable version,
@@ -55,7 +62,8 @@ Publish a new candidate for later fixes.
 Recover publication using the existing version, exact commit and original notes.
 Packages are verified before `gh release create` uploads through a draft and publishes.
 An interrupted upload or cleanup can leave a draft.
-Published releases and tags remain immutable.
+Never replace published tags or assets.  Check GitHub's `isImmutable` separately: enabling protection
+does not lock older releases.  Approved release note corrections do not change the package.
 
 For a PR candidate, retry the same exact SHA and version.
 The publisher resolves existing tags, including annotated tags, to that exact commit.

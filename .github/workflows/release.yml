@@ -132,6 +132,7 @@ jobs:
           semantic_release=(uvx --from python-semantic-release==10.6.1 --with gitpython==3.1.59 semantic-release)
           next_version="$(GITHUB_OUTPUT=/dev/null "${semantic_release[@]}" "${args[@]}" --print)"
           current_version="$(jq -er .version custom_components/ha_govee_led_ble/manifest.json)"
+          bash scripts/upgrade-warning.sh "v$next_version" > "$RUNNER_TEMP/upgrade-warning.md"
           if [[ "$ADVANCE_RC_MAJOR" == true && "$next_version" != "$EXPECTED_RC" ]]; then
             echo "::error::Unexpected next major candidate"
             exit 1
@@ -159,16 +160,7 @@ jobs:
         run: |
           mkdir -p release-metadata
           {
-            if [[ "$RELEASE_TAG" == v10.* ]]; then
-              echo '## ⚠️ Breaking change: back up Home Assistant before upgrading'
-              echo
-              echo '**Take a full Home Assistant backup and record important effects before installing this update.**'
-              echo 'Requires Home Assistant 2026.11 or newer.'
-              echo 'Keep existing config entries. Saved effects migrate on a best-effort basis; some may need recreating.'
-              echo 'Check automations for removed H6099, DreamView and H1AB2 actions.'
-              echo "Read the [upgrade guide](https://github.com/$GITHUB_REPOSITORY/blob/$RELEASE_TAG/docs/compatibility.md#open-upgrade-gaps)."
-              echo
-            fi
+            cat "$RUNNER_TEMP/upgrade-warning.md"
             printf '%s\n' "$RELEASE_NOTES"
           } > release-metadata/release-notes.md
           printf '%s\n' "$RELEASE_TAG" > release-metadata/tag

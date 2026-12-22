@@ -55,7 +55,7 @@ const snapshot = () => ({ generation: items.reduce((sum, entry) => sum + entry.v
 const device = () => ({
   config_entry_id: "entry-a", display_name: "Garden string", model: "TEST", segment_count: 20, light_entity_id: "light.garden",
   effect_categories: ["effects", "multi_layered", "canvas"], hw_version: null, fw_version: null, wifi_fw_version: null,
-  wifi_hw_version: null, can_control: true, live_restore: true, active_state: null, retained_music_edit: null, catalogue,
+  wifi_hw_version: null, can_control: true, live_restore: false, active_state: null, retained_music_edit: null, catalogue,
   effect_compatibilities: Object.fromEntries(items.map(entry => [entry.id, { state: "compatible", version: entry.version, reasons: [] }])),
 });
 const pushDevice = () => deviceChanged?.({ device_state: { light_count: null, scene_groups: null, ...device() } });
@@ -100,7 +100,7 @@ panel.hass = {
       devices: { integration_version: manifest.version, devices: [device()] }, device: { device: device() },
       "library/list": snapshot(), "library/get": { item: found }, "user_state/get": { user_state: user }, "user_state/update": { user_state: user },
       validate: { compatibility: { state: "compatible", reasons: [], version: 1 } }, "preview/release": { released: true },
-      "preview/stop": { stopped: true }, apply: { deployment: { phase: "confirmed" } },
+      "preview/stop": { stopped: true },
     };
     if (!(type in responses)) throw Error(`Unexpected fixture request: ${type}`);
     return structuredClone(responses[type]) as T;
@@ -113,3 +113,12 @@ panel.hass = {
   } },
 } as HomeAssistant;
 document.body.append(panel);
+// Read-only permission also disables authoring.  Disable only the physical controls in this fixture.
+const root = panel.shadowRoot!;
+new MutationObserver(() => {
+  for (const button of root.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")) {
+    if (["Live", "Apply"].includes(button.textContent.trim()) || button.closest(".native-light-control")) {
+      button.disabled = true;
+    }
+  }
+}).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });

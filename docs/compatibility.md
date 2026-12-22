@@ -198,7 +198,7 @@ The latter are scene selectors for saved effects.  Variants in the same family s
 so readback confirms the family but cannot distinguish its variants.
 
 Before replacing the published implementation, account for every model, verify the upgrade paths below and
-independently affirm each model against the [regression cases](regression-cases.md) and applicable evidence.
+independently assess each model against the [regression cases](regression-cases.md) and applicable evidence.
 Include H60A6 identities without a protocol ID.  In particular, do not assume the following are compatible:
 
 - **Effect names:** master's scene aliases (`Scene: X`, `X [Scene]`, `Built-in` forms), legacy music slugs and the
