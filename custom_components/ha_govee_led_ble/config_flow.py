@@ -149,10 +149,8 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
             options[CONF_REGISTER_EFFECT_STUDIO] = user_input[CONF_REGISTER_EFFECT_STUDIO]
         self._abort_if_unique_id_configured()
         assert self.unique_id is not None
-        if _unsupported_named_protocol(
-            self._model, bluetooth.async_last_service_info(self.hass, self.unique_id, connectable=True)
-        ):
-            return self.async_abort(reason="unsupported_protocol_id")
+        if error := self._advertisement_error(self.unique_id, self._model):
+            return self.async_abort(reason=error)
         return self.async_create_entry(title=f"Govee {self._model}", data={CONF_MODEL: self._model}, options=options)
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -164,7 +162,9 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         if error := self._advertisement_error(entry.unique_id, model):
             return self._reconfigure_form(entry, {"base": error})
         dropped: set[str] = set()
-        if model != entry.data.get(CONF_MODEL):  # effect options and Studio records belong to the old model
+        if model != resolve_model(
+            entry.data.get(CONF_MODEL)
+        ):  # effect options and Studio records belong to the old model
             entry_removed(self.hass, entry.entry_id)
             dropped = {
                 CONF_EFFECT_CATEGORIES,
