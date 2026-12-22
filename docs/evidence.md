@@ -184,6 +184,9 @@ a byte per layer may be adjusted only through a shared setting.  Trace both ends
 selected caller; one end can encode a different behaviour, such as Still.  Compare the displayed duration, stored
 milliseconds and uploaded bytes after rounding.  Check frame duration separately from motion speed and distinguish a
 local preview from a lamp activation.
+Speed is a unitless byte the lamp interprets.  Never show or imply a time for it without measurements from that lamp;
+a preview may scale with it only as a relative pace.  Do not turn a protocol detail into a question for the user:
+first find how the reference fills it in.
 
 ### Tracing preset ownership
 

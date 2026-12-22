@@ -15,7 +15,6 @@ import { blankLayer } from "../../src/advanced-effect-model";
 export function testCatalogue(): ModelEffectCatalogue {
   return {
     custom_kinds: ["static_rgb", "painted", "palette", "palette_combined", "layered"],
-    destinations: {},
     painted: {
       count: 15,
       addressing: "segments",
@@ -144,10 +143,6 @@ export function panelModal(model: PanelModel): PanelModalController {
 
 export function installFlowCatalogue(model: PanelModel): void {
   installTestCatalogue(model);
-  if (model.modelCatalogue) {
-    model.modelCatalogue.destinations.palette = { min: 1, max: 240 };
-    model.modelCatalogue.destinations.palette_combined = { min: 1, max: 240 };
-  }
   if (model.modelCatalogue?.palette?.effects[0]) {
     model.modelCatalogue.palette.effects[0] = { ...model.modelCatalogue.palette.effects[0], id: "flow", label: "Flow" };
   }

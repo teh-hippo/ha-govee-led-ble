@@ -267,22 +267,13 @@ async def test_linked_bulb_designs_follow_library_on_live_and_apply(hass, setup_
     expected = {"kind": "grouped", "groups": [{"bulbs": [1, 2], "child": revised}]}
     intent = compile_content(model, expected, diy_code=23).intent
     assert isinstance(intent, AuthoredUpload)
-    consent = {
-        "config_entry_id": entry.entry_id,
-        "destination": 23,
-        "minimum": 1,
-        "maximum": 240,
-        "overwrite_confirmed": True,
-    }
     mark = len(lamp.written)
-    preview = await live(client, entry, 1, effect["content"], diy_destination_consent=consent)
+    preview = await live(client, entry, 1, effect["content"], diy_code=23)
     assert preview["success"], preview
     await hass.async_block_till_done()
     assert intent.payload in next(word_indexed_uploads(lamp.written[mark:]))[1]
     mark = len(lamp.written)
-    await apply_custom_effect(
-        hass, f"light.govee_{model.sku.lower()}", effect="Garden", diy_destination=23, overwrite_confirmed=True
-    )
+    await apply_custom_effect(hass, f"light.govee_{model.sku.lower()}", effect="Garden", diy_destination=23)
     assert intent.payload in next(word_indexed_uploads(lamp.written[mark:]))[1]
     nested = await ws(
         client,
@@ -490,13 +481,7 @@ async def test_saved_star_flash_applies_without_rewriting_library(
         item_id=item.id,
         expected_version=1,
         updated_at=item.updated_at,
-        diy_destination_consent={
-            "config_entry_id": entry.entry_id,
-            "destination": 23,
-            "minimum": 1,
-            "maximum": 240,
-            "overwrite_confirmed": True,
-        },
+        diy_code=23,
     )
     assert result["result"]["deployment"]["source_content_hash"] == item.content_hash
     assert any(packet[4:11] == bytes.fromhex("581000030c2238") for packet in lamp.written)

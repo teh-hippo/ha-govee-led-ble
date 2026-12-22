@@ -825,33 +825,6 @@ async def test_scene_apply_reports_unconfirmed_activation(hass, setup_entry, lam
     assert result["result"]["deployment"]["error_code"] == "device_state_unconfirmed"
 
 
-async def test_a_diy_consent_for_another_light_is_refused(hass, setup_entry, lamp, hass_ws_client) -> None:
-    entry = await setup_entry(MODEL.sku)
-    client = await hass_ws_client(hass)
-    item = await saved(client, "Blue fade", FADE)
-    consent = {
-        "config_entry_id": "another light",
-        "destination": 24,
-        "minimum": 0,
-        "maximum": 0xFFFF,
-        "overwrite_confirmed": True,
-    }
-
-    mark = len(lamp.written)
-    result = await ws(
-        client,
-        "apply",
-        config_entry_id=entry.entry_id,
-        item_id=item["id"],
-        expected_version=1,
-        updated_at=item["updated_at"],
-        diy_destination_consent=consent,
-    )
-
-    assert result["error"]["code"] == "unsupported_model"
-    assert not [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
-
-
 async def test_live_snapshot_failure_never_offers_a_stale_restore(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     entry = await setup_entry(MODEL.sku)

@@ -88,7 +88,7 @@ Open **Settings → Devices & services → Govee LED BLE → Configure** to chan
   A reconnect reads the light's state; some external changes are only visible after that read.
 - Choose the available effect categories for Studio and the light's picker.
   **Prefix effects** adds the category to names.  Update automations that use those names.
-  **Always include my custom effects** keeps compatible saved items visible regardless of category, not effects that require overwrite permission.
+  **Always include my custom effects** keeps compatible saved items visible regardless of category.
 
 Use **Reconfigure** to correct the model.  Changing model removes model-specific effect options.
 To remove a light, open its entry's menu under **Devices & services**, choose **Delete** and confirm.
@@ -118,8 +118,8 @@ Available controls depend on the model and firmware.
 - On H6042, target the main light with `ha_govee_led_ble.set_logo` to change the logo effect independently.
   Supply both `color: [255, 80, 0]` and `brightness: 40` (1–100%) for a custom logo, or omit both for automatic mode.
   Automatic mode follows the bar's lighting effect.  The **Logo** sensor shows `auto` or `custom`, with `rgb_color` and `brightness_pct` attributes in custom mode.
-- `apply_custom_effect` recalls a saved effect by `effect` or `effect_id`.  For a numbered slot, supply `diy_destination`
-  and `overwrite_confirmed: true` only if you intend to replace the existing contents.
+- `apply_custom_effect` recalls a saved effect by `effect` or `effect_id`.  Each effect uses its own number on the light;
+  `diy_destination` is optional and overrides it.
 - For an existing DreamView group, `set_dreamview_switch`, `set_dreamview_saturation`, `set_dreamview_video_settings`
   and `set_dreamview_sound_effects` control the group.  Use `set_dreamview_same_brightness` to link brightness,
   `set_dreamview_member_brightness` to adjust one member and `set_dreamview_member_connect` to connect or disconnect it.

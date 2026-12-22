@@ -673,45 +673,6 @@ export const effectStudioPanelStyles = [
       color: var(--studio-danger);
     }
 
-    .diy-destination-consent {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--studio-compact-gap);
-      margin-bottom: var(--studio-section-gap);
-      padding: var(--studio-control-gap);
-      border-color: var(--warning-color, #ff9800);
-    }
-
-    .diy-destination-consent label {
-      display: flex;
-      align-items: center;
-      gap: var(--studio-compact-gap);
-    }
-
-    .diy-destination-consent input {
-      box-sizing: border-box;
-      width: 4em;
-      min-height: var(--studio-control-height);
-      padding: 0 var(--studio-compact-gap);
-      border: var(--studio-border-width) solid var(--studio-border);
-      border-radius: var(--studio-control-radius);
-      background: transparent;
-      color: inherit;
-      font: inherit;
-    }
-
-    .diy-destination-consent button {
-      min-height: var(--studio-control-height);
-      padding: 0 var(--studio-compact-gap);
-    }
-
-    .diy-destination-consent small {
-      flex: 1 1 16em;
-      color: var(--studio-muted);
-      line-height: var(--studio-label-line-height);
-    }
-
     .bulb-brush {
       display: flex;
       align-items: end;

@@ -40,7 +40,7 @@ function spatialCategory(context: CustomEffectListContext, motion: string) {
 export function buildCustomEffectEntries(context: CustomEffectListContext, category: CustomEffectCategory): CustomEffectListEntry[] {
   const catalogue = context.catalogue;
   const entries: CustomEffectListEntry[] = [
-    { kind: "drawing", key: "draft:drawing:static", label: "Draw on grid", category: "static" },
+    { kind: "drawing", key: "draft:drawing:static", label: context.catalogue?.drawing?.format === "bulb" ? "Draw a bulb" : "Draw on grid", category: "static" },
     { kind: "drawing", key: "draft:drawing:advanced", label: "Canvas layers and frames", category: "advanced" },
     { kind: "scene_groups", key: SCENE_GROUPS_ENTRY, label: "New scene composition", category: "multi-layer" },
     ...catalogue?.projection?.map(preset => ({

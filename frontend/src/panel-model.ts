@@ -33,7 +33,6 @@ import {
 import type {
   BulbColours, DeviceCapabilities, DiyEffectFamily, EffectContent, EffectUserState, LibraryItem, LibrarySnapshot,
   LibrarySummary, HomeAssistant, ModelEffectCatalogue, ModelSku, PreviewStatus, RGB,
-  DiyDestination, DiyDestinationConsent, CustomEffectKind,
 } from "./types";
 const LIVE_APPLY_STORAGE_KEY = "ha_govee_led_ble/effect_studio/live_apply";
 
@@ -121,8 +120,6 @@ export class PanelModel {
     content: EffectContent;
     result: import("./types").EffectCompatibility;
   };
-  public diyDestination?: number;
-  public diyDestinationApproval?: DiyDestinationConsent;
   public paintColour: RGB = [255, 69, 58];
   public paintBrushOff = false;
   public paintBlend = false;
@@ -269,60 +266,6 @@ export class PanelModel {
 
   public get selectedModel(): ModelSku | undefined {
     return this.selectedDevice?.model;
-  }
-
-  public destinationRangeFor(content: EffectContent): DiyDestination | undefined {
-    if (content.kind === "opaque") return undefined;
-    return this.modelCatalogue?.destinations[content.kind as CustomEffectKind];
-  }
-
-  public destinationConsentFor(content: EffectContent): DiyDestinationConsent | undefined {
-    const range = this.destinationRangeFor(content);
-    const approval = this.diyDestinationApproval;
-    const device = this.selectedDevice;
-    if (
-      range === undefined ||
-      approval === undefined ||
-      device === undefined ||
-      approval.config_entry_id !== device.config_entry_id ||
-      approval.destination !== this.diyDestination ||
-      approval.minimum !== range.min ||
-      approval.maximum !== range.max
-    ) {
-      return undefined;
-    }
-    return approval;
-  }
-
-  public get diyDestinationRequired(): boolean {
-    return this.diyDestinationRange !== undefined;
-  }
-
-  public get diyDestinationRange(): DiyDestination | undefined {
-    return this.destinationRangeFor(this.content);
-  }
-
-  public get diyDestinationConsent(): DiyDestinationConsent | undefined {
-    return this.destinationConsentFor(this.content);
-  }
-
-  public get observedDiyDestination(): number | undefined {
-    if (!this.diyDestinationRequired) {
-      return undefined;
-    }
-    const code = this.selectedDevice?.active_state?.diy_code;
-    const minimum = this.diyDestinationRange?.min ?? 0;
-    const maximum = this.diyDestinationRange?.max ?? 0xffff;
-    return typeof code === "number" &&
-      Number.isSafeInteger(code) &&
-      code >= minimum &&
-      code <= maximum
-      ? code
-      : undefined;
-  }
-
-  public get diyDestinationApprovalMessage(): string {
-    return `Choose an allowed ${this.selectedModel ?? "device"} DIY destination and explicitly approve overwriting it before Apply or Live preview.`;
   }
 
   public get showDeviceSelector(): boolean {
@@ -516,9 +459,7 @@ export class PanelModel {
         canApply:
           this.canApplyCurrentContent &&
           this.canControlSelectedDevice &&
-          !this.stateUpdatesUnavailable &&
-          (!this.diyDestinationRequired ||
-            this.diyDestinationConsent !== undefined),
+          !this.stateUpdatesUnavailable,
         canSave: this.canSaveCurrentDraft,
         canSaveAs: this.completeDraft,
         canMutate: this.isAdmin && !this.stateUpdatesUnavailable,

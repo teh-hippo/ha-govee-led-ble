@@ -275,7 +275,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             return ()
         if self._saved[0] != studio.library.generation:
             entry = self.config_entry
-            items = studio.saved.selectable_items(entry)
+            items = studio.saved.compatible_items(entry)
             visible = None if self._all_saved else self.effect_categories
             self._saved = (studio.library.generation, saved_effects(items, visible))
             self._entries.clear()

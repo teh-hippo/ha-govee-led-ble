@@ -6,7 +6,7 @@ import { blankLayer } from "../../src/advanced-effect-model";
 import integrationManifest from "../../../custom_components/ha_govee_led_ble/manifest.json" with { type: "json" };
 
 const testCatalogue = {
-  custom_kinds: ["static_rgb", "painted", "palette", "palette_combined", "layered"], destinations: {},
+  custom_kinds: ["static_rgb", "painted", "palette", "palette_combined", "layered"],
   painted: {
     count: 15, addressing: "segments", background: [0, 0, 0],
     effects: [{ id: "cycle", label: "Cycle" }],

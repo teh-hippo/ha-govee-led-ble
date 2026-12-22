@@ -224,11 +224,11 @@
         },
         "diy_code": {
           "name": "DIY selector",
-          "description": "DIY slot to upload to and activate; the same as DIY destination. If both are given they must match."
+          "description": "Optional. The same as DIY destination. If both are given they must match."
         },
         "diy_destination": {
           "name": "DIY destination",
-          "description": "DIY slot to upload to and activate."
+          "description": "Optional DIY number to start the effect by. Each saved effect has its own, so leave this empty."
         },
         "overwrite_confirmed": {
           "name": "Confirm overwrite",

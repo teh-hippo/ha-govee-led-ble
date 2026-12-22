@@ -31,13 +31,7 @@ async def test_apply_to_selected_destination(hass, setup_entry, lamp, hass_ws_cl
         item_id=item["id"],
         expected_version=item["version"],
         updated_at=item["updated_at"],
-        diy_destination_consent={
-            "config_entry_id": entry.entry_id,
-            "minimum": 1,
-            "maximum": 240,
-            "destination": 37,
-            "overwrite_confirmed": True,
-        },
+        diy_code=37,
     )
     assert result["success"], result
     deployment = result["result"]["deployment"]

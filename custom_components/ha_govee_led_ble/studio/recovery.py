@@ -8,7 +8,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE
 
-from ..effects.compiler import content_route, reported_signatures
+from ..effects.compiler import reported_signatures
 from ..effects.content import SCENE_GROUPS_KIND, EffectError
 from ..models.vocab import Model, Read, WhiteBalanceScale
 from ..runtime import intents
@@ -144,9 +144,6 @@ class Recovery:
         if stored is None:
             return None
         model = coordinator.resolved
-        route = content_route(model, stored["content"])
-        if route is not None and route.destination_range is not None:
-            return None
         try:
             compiled = self.saved.compile(model, stored["content"], observed.get("diy_code"))
         except EffectError, ValueError:

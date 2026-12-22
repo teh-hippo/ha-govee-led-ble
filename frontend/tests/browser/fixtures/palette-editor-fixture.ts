@@ -42,7 +42,6 @@ const INITIAL_PALETTE: RGB[] = [
 
 const CATALOGUE: ModelEffectCatalogue = {
   custom_kinds: ["palette", "palette_combined", "layered"],
-  destinations: {},
   painted: null,
   palette: {
     effects: [

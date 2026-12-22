@@ -11,7 +11,6 @@ editor.shadowRoot!.adoptedStyleSheets = [...editor.shadowRoot!.adoptedStyleSheet
 
 const catalogue: DeviceCatalogue = {
   custom_kinds: [],
-  destinations: {},
   painted: null,
   palette: null,
   layered: null,

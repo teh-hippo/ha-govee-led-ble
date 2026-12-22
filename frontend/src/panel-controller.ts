@@ -980,16 +980,6 @@ export class PanelController {
     if (this.model.stateUpdatesUnavailable) {
       return;
     }
-    if (
-      !this.model.liveApplyEnabled &&
-      this.model.diyDestinationRequired &&
-      this.model.diyDestinationConsent === undefined
-    ) {
-      this.model.patch({
-        notice: this.model.diyDestinationApprovalMessage,
-      });
-      return;
-    }
     if (this.model.liveApplyEnabled) {
       this.preview.toggle(scene);
       this.model.rememberLiveApplyChoice();
@@ -1011,56 +1001,6 @@ export class PanelController {
     this.model.rememberLiveApplyChoice();
   }
 
-  public async useObservedDiyDestination(): Promise<boolean> {
-    const code = this.model.observedDiyDestination;
-    if (!this.model.diyDestinationRequired || code === undefined) {
-      return false;
-    }
-    this.model.patch({ diyDestination: code, diyDestinationApproval: undefined, notice: undefined });
-    await this.preview.destinationConsentChanged();
-    return true;
-  }
-
-  public async setDiyDestination(value: string): Promise<void> {
-    const parsed = Number(value.trim());
-    if (value.trim() === "") {
-      this.model.patch({ diyDestination: undefined, diyDestinationApproval: undefined, notice: undefined });
-      await this.preview.destinationConsentChanged();
-      return;
-    }
-    const destination = Number.isSafeInteger(parsed) ? parsed : undefined;
-    this.model.patch({ diyDestination: destination, diyDestinationApproval: undefined, notice: undefined });
-    await this.preview.destinationConsentChanged();
-  }
-
-  public async approveDiyDestination(): Promise<void> {
-    const device = this.model.selectedDevice;
-    const destination = this.model.diyDestination;
-    const range = this.model.diyDestinationRange;
-    if (
-      !this.model.diyDestinationRequired ||
-      device === undefined ||
-      destination === undefined ||
-      range == null ||
-      destination < range.min ||
-      destination > range.max
-    ) {
-      this.model.patch({ notice: this.model.diyDestinationApprovalMessage });
-      return;
-    }
-    this.model.patch({
-      diyDestinationApproval: {
-        config_entry_id: device.config_entry_id,
-        destination,
-        minimum: range.min,
-        maximum: range.max,
-        overwrite_confirmed: true,
-      },
-      notice: undefined,
-    });
-    await this.preview.destinationConsentChanged();
-  }
-
   public async applyCurrentDraft(): Promise<boolean> {
     const api = this.api;
     const device = this.model.selectedDevice;
@@ -1077,13 +1017,6 @@ export class PanelController {
       return false;
     }
     const transitionEpoch = this.model.editorTransitionEpoch;
-    const consent = this.model.diyDestinationConsent;
-    if (this.model.diyDestinationRequired && consent === undefined) {
-      this.model.patch({
-        notice: this.model.diyDestinationApprovalMessage,
-      });
-      return false;
-    }
     this.model.patch({ applying: true, notice: undefined });
     try {
       if (
@@ -1091,19 +1024,7 @@ export class PanelController {
         this.model.currentItem &&
         !this.model.dirty
       ) {
-        if (consent === undefined) {
-          await api.applySavedEffect(
-            device.config_entry_id,
-            this.model.currentItem,
-          );
-        } else {
-          await api.applySavedEffect(
-            device.config_entry_id,
-            this.model.currentItem,
-            undefined,
-            consent,
-          );
-        }
+        await api.applySavedEffect(device.config_entry_id, this.model.currentItem);
       } else {
         if (!isEditableEffectContent(this.model.content)) return false;
         const content = cloneEditableEffect(this.model.content);
@@ -1114,23 +1035,12 @@ export class PanelController {
                 origin_id: this.model.editorSource.selectionIdentity,
               }
             : undefined;
-        if (consent === undefined) {
-          await api.applySnapshot(
-            device.config_entry_id,
-            this.model.name.trim() || "Effect Studio draft",
-            content,
-            provenance,
-          );
-        } else {
-          await api.applySnapshot(
-            device.config_entry_id,
-            this.model.name.trim() || "Effect Studio draft",
-            content,
-            provenance,
-            undefined,
-            consent,
-          );
-        }
+        await api.applySnapshot(
+          device.config_entry_id,
+          this.model.name.trim() || "Effect Studio draft",
+          content,
+          provenance,
+        );
       }
       if (transitionEpoch === this.model.editorTransitionEpoch) {
         await this.refreshSelectedDevice(transitionEpoch);
@@ -1636,14 +1546,7 @@ export class PanelController {
       return true;
     }
     const configEntryId = device.config_entry_id;
-    const consent = this.model.diyDestinationConsent;
-    if (this.model.diyDestinationRequired && consent === undefined) {
-      this.model.patch({
-        notice: this.model.diyDestinationApprovalMessage,
-      });
-      return false;
-    }
-    this.preview.submit(snapshotPreviewRequest(configEntryId, item.name, item.content, undefined, undefined, consent));
+    this.preview.submit(snapshotPreviewRequest(configEntryId, item.name, item.content));
     return true;
   }
 

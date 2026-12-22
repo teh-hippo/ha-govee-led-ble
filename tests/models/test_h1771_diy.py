@@ -64,13 +64,7 @@ async def test_studio_apply_obeys_upload_status_before_diy_selector(hass, setup_
         item_id=item["id"],
         expected_version=item["version"],
         updated_at=item["updated_at"],
-        diy_destination_consent={
-            "config_entry_id": entry.entry_id,
-            "destination": 5,
-            "minimum": 1,
-            "maximum": 240,
-            "overwrite_confirmed": True,
-        },
+        diy_code=5,
     )
     assert result["success"], result
     assert result["result"]["deployment"]["phase"] == "confirmed"

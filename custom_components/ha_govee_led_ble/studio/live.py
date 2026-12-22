@@ -12,7 +12,7 @@ from homeassistant.helpers.event import async_call_later
 
 from ..command_errors import command_error_key
 from ..const import DOMAIN
-from ..effects.compiler import Compiled
+from ..effects.compiler import Compiled, automatic_code
 from ..effects.content import EffectError
 from ..models.vocab import Model
 from ..runtime import intents
@@ -131,6 +131,8 @@ class Live:
             raise SessionError("invalid_format", "Live sequence must increase")
         model = entry.runtime_data.resolved
         submission = CompiledSubmission(model)
+        if diy_code is None:
+            diy_code = automatic_code(model, content, entry.entry_id)
         compiled = self.recovery.saved.compile(model, content, diy_code, draft=True)
         scene_identity: tuple[int | None, int | None] = (None, None) if scene is None else scene
         session.entry_id, session.sequence = entry.entry_id, sequence

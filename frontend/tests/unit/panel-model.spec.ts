@@ -28,32 +28,6 @@ test("sizing follows the catalogue painted count", () => {
   expect(model.paintedSegmentCount).toBe(23);
 });
 
-test("DIY consent is exact and requires destination overwrite approval", () => {
-  const model = modelWithDevice();
-  model.content = { kind: "palette", family: 1, variant: 0, speed: 50, palette: [[1, 2, 3]] };
-  model.modelCatalogue!.destinations.palette = { min: 1, max: 240 };
-  model.modelCatalogue!.destinations.palette_combined = { min: 1, max: 240 };
-  model.diyDestination = 24;
-  expect(model.diyDestinationRequired).toBe(true);
-  model.diyDestinationApproval = {
-    config_entry_id: "entry-a",
-    destination: 24,
-    minimum: 1,
-    maximum: 240,
-    overwrite_confirmed: true,
-  };
-  expect(model.diyDestinationConsent).toEqual(model.diyDestinationApproval);
-  model.diyDestinationApproval = { ...model.diyDestinationApproval, maximum: 239 };
-  expect(model.diyDestinationConsent).toBeUndefined();
-
-  for (const kind of ["layered", "painted", "music", "video", "static_rgb"]) {
-    model.content = { kind } as PanelModel["content"];
-    expect(model.diyDestinationRequired).toBe(false);
-  }
-  model.content = { kind: "palette_combined" } as PanelModel["content"];
-  expect(model.diyDestinationRequired).toBe(true);
-});
-
 test("Music is enabled by the reactive backend category", () => {
   const model = modelWithDevice();
   model.devices[0].catalogue.music!.modes = [{ id: "rhythm", label: "Rhythm" }];

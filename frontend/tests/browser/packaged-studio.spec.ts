@@ -87,14 +87,35 @@ test.describe("bulb designs", () => {
     await expect(first.locator(".motion")).toHaveClass(/still/);
   });
 
-  test("the destination row leaves the bulbs in view on a phone", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    const box = page.getByRole("note", { name: "DIY destination" });
-    expect((await box.boundingBox())!.height).toBeLessThan(130);
-    await box.getByLabel("Destination").fill("24");
-    await box.getByLabel("Destination").blur();
-    await box.getByRole("button", { name: "Allow overwrite" }).tap();
-    await expect(box.getByRole("button", { name: "Overwrite allowed" })).toBeDisabled();
+  test("a new bulb is designed, then placed, and never asks for a number", async ({ page }) => {
+    const editor = page.locator("govee-bulb-editor");
+    await expect(page.getByText(/destination|overwrite/i)).toHaveCount(0);
+    await editor.getByRole("button", { name: "New bulb" }).tap();
+    await expect(editor.getByRole("heading", { name: "Place Design 5 on the string" })).toBeAttached();
+    await editor.getByLabel("Design name").fill("Ember");
+    await editor.getByLabel("Design name").blur();
+    await editor.getByRole("button", { name: "Drawing", exact: true }).tap();
+    await expect(editor.locator("govee-drawing-editor")).toBeVisible();
+    await editor.getByRole("button", { name: "Moving colours" }).tap();
+    await expect(editor.getByRole("combobox", { name: "Effect", exact: true })).toHaveValue("1");
+    await expect(editor.getByRole("heading", { name: "Place Ember on the string" })).toBeAttached();
+    await editor.getByRole("button", { name: "Bulb 10, Dusk" }).tap();
+    await expect(editor.getByRole("button", { name: "Bulb 10, Ember" })).toBeAttached();
+  });
+
+  test("a faster speed shortens the preview, relative only", async ({ page }) => {
+    const seconds = () => page.locator(".stage .motion span").evaluate(element => parseFloat(getComputedStyle(element).animationDuration));
+    const before = await seconds();
+    await page.getByRole("slider", { name: "Speed" }).press("End");
+    await expect.poll(seconds).toBeLessThan(before);
+  });
+
+  test("layers sit above the bulb drawing", async ({ page }) => {
+    await page.getByRole("button", { name: "Canvas", exact: true }).tap();
+    await page.getByRole("button", { name: "Draw a bulb" }).tap();
+    const layers = (await page.getByRole("tablist", { name: "Layers" }).boundingBox())!;
+    const drawing = (await page.locator("canvas[aria-label='Drawing grid']").boundingBox())!;
+    expect(layers.y + layers.height).toBeLessThan(drawing.y);
   });
 
   test("Canvas paints top, middle and bottom colours on each bulb", async ({ page }) => {
@@ -200,7 +221,7 @@ for (const legacyCss of [false, true]) {
         }
       }
       const catalogue = {
-        custom_kinds: ["static_rgb", "painted"], destinations: { painted: { min: 1, max: 240 } },
+        custom_kinds: ["static_rgb", "painted"],
         painted: {
           count: 15, addressing: "segments", background: [0, 0, 0],
           effects: [{ id: "cycle", label: "Cycle" }],
@@ -303,19 +324,12 @@ for (const legacyCss of [false, true]) {
     await panel.getByRole("button", { name: "Effects", exact: true }).tap();
     await panel.getByRole("button", { name: /Red edge/ }).tap();
     await expect(panel.locator("govee-painted-segment-editor button")).toHaveCount(15);
-    const destination = panel.getByRole("spinbutton", { name: "Destination" });
-    await destination.fill("37");
-    await destination.blur();
     const apply = panel.getByRole("button", { name: "Apply", exact: true });
-    await expect(apply).toHaveCount(0);
-    expect(await panel.getAttribute("data-applied")).toBeNull();
-    await panel.getByRole("button", { name: "Allow overwrite" }).tap();
     await apply.tap();
     await expect(panel).toHaveAttribute("data-applied", /saved-paint/);
     const applied = JSON.parse((await panel.getAttribute("data-applied"))!);
     expect(applied).toMatchObject({
       item_id: "saved-paint", expected_version: 1, config_entry_id: "entry-a",
-      diy_destination_consent: { config_entry_id: "entry-a", destination: 37, minimum: 1, maximum: 240, overwrite_confirmed: true },
     });
     expect(applied).not.toHaveProperty("content");
     await panel.getByRole("button", { name: "Scenes", exact: true }).tap();
@@ -395,7 +409,6 @@ test("off light shows dark Live card, allows Disable Live, and confirms Apply", 
       effect_compatibilities: {},
       catalogue: {
         custom_kinds: ["static_rgb", "painted"],
-        destinations: {},
         painted: {
           count: 15,
           addressing: "segments",

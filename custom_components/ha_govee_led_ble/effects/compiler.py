@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from hashlib import sha256
 from typing import Any
 
 from ..models.catalogue import Scene
@@ -157,6 +158,15 @@ def content_route(model: Model, content: Mapping[str, Any]) -> EffectRoute | Non
         if family is not None and family.body.value == kind and content.get("template") is None:
             return model.effects.get(family.body)
     return None
+
+
+def automatic_code(model: Model, content: Mapping[str, Any], key: str) -> int | None:
+    """The DIY number an effect always uses, derived from its key; the light only needs one to start the upload by."""
+    route = content_route(model, content)
+    if route is None or route.destination_range is None:
+        return None
+    low, high = route.destination_range
+    return low + int.from_bytes(sha256(key.encode()).digest()[:4]) % (high - low + 1)
 
 
 def compile_content(

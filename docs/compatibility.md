@@ -21,8 +21,10 @@ Config entries created by v7.41.0 or an earlier release candidate carry over.  K
 Entries older than those require fresh setup.
 Compatible options, saved effects, preferences and scene defaults load automatically in place.
 On startup the integration tries to convert older music and video profiles, saved mode defaults,
-and generic Paint, single, combined palette and Advanced effects.  Check segment counts and select a destination
-before applying DIY effects.  Upgrading never uploads an effect to a light.
+and generic Paint, single, combined palette and Advanced effects.  Check segment counts
+before applying them.  Upgrading never uploads an effect to a light.
+Each saved effect starts from its own number (1–240), chosen automatically.  `diy_destination` in `apply_custom_effect`
+still overrides it, and `overwrite_confirmed` is accepted but changes nothing.
 It keeps a private backup before replacing each document.  If a profile cannot be safely converted,
 the affected document stays unchanged.  Named modes may then use catalogue settings instead of your custom settings.
 This is best effort, not a conversion of every older format.  Check your effects in Studio after restarting.
@@ -57,9 +59,6 @@ lists 29 models.  All are registered.
 H7025 reads the configured string count (15 bulbs per string, one or two strings) without offering a count change.
 All 114 scene ID pairs remain, including Rainbow (15683, 25512).  For duplicate labels, select Christmas-A/B,
 Halloween-A/B/C/D, Party-A/B or Meditation [Life]/[Emotion].
-H7020, H7025, H7029, H705A and H70C2 require a confirmed destination from 1 to 240 for Basic and Mixed palettes.
-This also applies to H70C2 Paint and H7025 bulb effects.  The bulb upload does not select the destination;
-activation after a successful upload does.
 Star Flash requires a saved secondary colour.  If an older document omitted it, recreate the effect and choose
 the background colour explicitly.
 
@@ -73,9 +72,8 @@ Existing entries keep their settings but are not controlled while the lamp adver
 Original names remain supported.  `GBK_` requires 10/1 or 10/2 on H6179 and H6181, and 2/1 on H6182.
 H6179 requires 1/1 on original names.  A missing pair cannot establish its identity, and `GBK_` with 1/1 is rejected.
 H6179 uses A1 for saved Basic and Mixed palettes on the original controller and A3 on 10/1 and 10/2.
-The original controller's `FE` upload prefix is not the activation slot.  Keep the same saved effect and destination when upgrading.
-Choose a destination from 1 to 240 for saved palettes, including H6046, H6072 and H6076.
-H6072 and H6076 Paint also require a destination where supported.  H607C instead has a separate sketch
+The original controller's `FE` upload prefix is not the activation slot.  Keep the same saved effect when upgrading.
+H607C has a separate sketch
 control that always activates 800.  Remove any explicit palette slot from H607C Paint automations.
 
 H1771 retains the [owner-reported](https://github.com/teh-hippo/ha-govee-led-ble/issues/558) behaviour from `1f8be35b`.
@@ -104,7 +102,7 @@ on 1/2, an unknown pair or a missing ID.  The 1/2 registration covers setup and 
 H605C no longer exposes or queries power-on behaviour because the reference does not register that setting.
 Video changes retain reported inline values rather than resetting them.  Where per-zone brightness is unavailable,
 whole-strip brightness requires firmware 1.00.09, Wi-Fi firmware 1.00.04 and Wi-Fi hardware 1.03.30 or later.
-The lamp must report the requested percentage before it is confirmed.  Palette and Paint require a destination from 1 through 240.
+The lamp must report the requested percentage before it is confirmed.
 Setup and reconnect do not require a reply to the supplementary independent zone query.  If it goes unanswered,
 the independent reading is unknown and Movie/Game still uses the zones reported with the video mode.
 Live Cancel does not write an old zone reading back when the current independent value is unknown.
@@ -112,14 +110,13 @@ H607C catalogue playback includes compose scenes and their speed options.  Pole 
 the matching device-information read after acknowledgement.  Nine standalone music modes and a paired mode
 are available.  Paired music allows independent pole and base colours.  Existing shared palettes apply to both
 parts unless overridden, and each selected mode determines its own colour limits.  Music DreamView groups use
-switch and brightness settings without a video group identifier.  Single and paired palette effects and Paint
-use saved destinations 1 through 240.  Existing native documents still need upgrade verification.
+switch and brightness settings without a video group identifier.  Existing native documents still need upgrade verification.
 
 All 48 models in the master device table at `a00d1864` are registered.
 
 H1A42 has 12 nominal physical ICs.  Paint and music use the installed count; section reads and writes use
 the lesser of that count and five on both protocol IDs (1/1 and 1/2).
-Paint and palette require saved destinations 1 through 240.  Use editor variants 20–32 instead of selector 501 as a template ID.
+Use editor variants 20–32 instead of selector 501 as a template ID.
 Fire and Forest apply catalogue speed defaults.  Leave codes 42 and 43 out on catalogue refresh (issue #769).
 
 H6093 replays projection power, packed settings, brightness, RGB and catalogue selectors.
@@ -160,7 +157,7 @@ On H6125, protocol 10/3 uses 2000–9000 K even on [unconfirmed early firmware](
 Other registered protocols change from 2700–6500 K to 2000–9000 K at firmware 1.03.01.
 On protocol 1/1 the local scene list then includes Sunrise and Sunset, but not Halloween or Work [Legacy].
 Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
-Choose a destination from 1 to 240 for Paint and saved palettes.  Unlisted 10/4 uses the unlisted-ID 10/3 fallback.
+Unlisted 10/4 uses the unlisted-ID 10/3 fallback.
 
 The original H6127 controller uses 2700–6500 K.  Firmware 1.03.01 switches to fifteen sections and 2000–9000 K.
 Before firmware 1.01.20, the editor accepts up to four colours per palette rather than eight.
@@ -170,15 +167,11 @@ The original editor uses multipart palette transfers, even on firmware
 require 1.01.20.  Protocol 10/3 supports blending.  Unregistered 10/4 uses the unlisted-ID 10/3 fallback,
 not a verified 10/4 command set.
 
-H6117, H6127 and H60A1 activate saved Basic and Mixed palettes at the chosen destination (1–240).
-H60B0 uses the same range for source and section fades.  Its combined scenes still start at scene 510.
+H60B0 combined scenes still start at scene 510.
 H60B0 now gets both BLE versions in the combined connection reply instead of sending master's standalone reads.
-H1771 two-section effects and H60B2 sized palettes also require a destination in this range.
 H60B2 sized palettes now store direction as `up` or `down`.  Recreate drafts saved with numeric direction codes; there is no migration.
-On H6117, H6125 and H6127 the A1 upload prefix stays `FE` regardless of destination.  A3 uploads omit that prefix.
-These saved palettes report as `Custom` and no longer appear in the light effect picker.
-Choose a destination and confirm overwrite in Studio.  For automations, use `apply_custom_effect` with
-`diy_destination` and `overwrite_confirmed: true` after checking which slot will be replaced.
+On H6117, H6125 and H6127 the A1 upload prefix stays `FE` regardless of the effect's number.  A3 uploads omit that prefix.
+These saved palettes appear by name in the light's effect picker.
 
 Reconcile the actual release and candidate at publication; this dated comparison is not a live registry.
 
@@ -195,7 +188,6 @@ hardware, installed light count and segment replies.  Missing replies can delay 
 For H1AB2, select Shine by editor ID 15 rather than `template:layered:shine`.
 H1AB2 no longer accepts Music, Chase or the Sections variant of Blinking in Basic or Mixed palettes.
 Shine and Meteor Shower (16) start scene 2002.  Spin (17) starts temporary DIY 254.
-H1AB2, H612A, H61E5 and H61F5 require a confirmed destination from 1 to 240 for Paint and Basic or Mixed palettes.
 Paint sends direction codes rather than the catalogue IDs 57–62 used by `master`.
 The black background and physical light addressing are unchanged.
 Short strips retain the editor's selection counts and implicit full width instead of fitting Shine to installed length.
@@ -273,8 +265,7 @@ the advertised protocol ID, not necessarily that absence blocks setup; **IC** in
 Older Paint, music and native documents are not converted for playback.
 
 H60A6 native preset 15 (Color Painting) uses family 798 and selector 254.  Direct Paint uses selector 800.
-Spatial saves motion settings separately from native imports.  Applying Spatial requires a confirmed
-destination (1–240).  Existing native DIY imports keep selector 254.  Unsupported motions are not substituted.
+Spatial saves motion settings separately from native imports.  Existing native DIY imports keep selector 254.  Unsupported motions are not substituted.
 The v7.41.0 native validator accepted only families 797 and 798 for H60A6.
 Earlier rebuilds offered preset 15 as family 774, which belongs to H70Dx.
 Studio saved copies as authored content without a source template or model, so even a matching preset ID
@@ -297,8 +288,8 @@ H6102 restores `h6102_app_firmware`, `h6102_app_hardware` and `h6102_pact` from 
 Fresh replies and advertisements replace configured values.  Before firmware 1.01.20 the effective hardware is
 1.00.00.  Before 1.03.01, editing music preserves the extra byte from the lamp rather than displaying a sensitivity
 slider.  Spectrum and Rolling also retain the last reported RGB unless a new colour is chosen.
-Saved palettes always activate at the selected DIY destination.  On protocol 1, the upload starts with
-that destination before firmware 1.03.01 and with `FE` from 1.03.01.
+On protocol 1, a saved palette upload starts with
+the effect's number before firmware 1.03.01 and with `FE` from 1.03.01.
 On H6102 and H6127 protocol 1/1, catalogue selection requires firmware 1.06.00 and hardware 1.00.03 or later
 for format 1 scenes such as Universe B.  The reference's shared-effect check accepts hardware 1.00.02,
 but that does not establish catalogue playback.  Earlier versions that support uploads can still select Universe A.
@@ -328,10 +319,8 @@ On the fake lamp `Sunrise`, `Scene: Sunrise`,
 use the qualified name shown in the light's effect list.
 
 On protocol 10/1, Paint addresses 15, 30, 30 and 45 physical lights on H617A, H617C, H617E and H617F respectively.
-These four strips, H618A and H619A require a confirmed DIY destination from 1 to 240 for Paint,
-Basic and Mixed palettes.  They no longer assume destination 800 for Paint or 24 for palettes.
-H6099 Paint addresses 50 physical lights rather than 14 sections.  It also requires explicit overwrite
-consent for a destination from 1 to 240.  Select the destination in Studio before applying the effect.
+These four strips, H618A and H619A no longer use number 800 for Paint or 24 for palettes.
+H6099 Paint addresses 50 physical lights rather than 14 sections.
 
 ## The byte baseline
 

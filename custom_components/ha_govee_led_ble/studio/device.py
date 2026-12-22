@@ -159,8 +159,7 @@ class DeviceView:
         if stored is None:
             return None
         route = content_route(entry.runtime_data.resolved, stored["content"])
-        if route is not None and route.destination_range is not None:
-            return EFFECT_CUSTOM
         if entry.runtime_data.effect_confirmation != entry.runtime_data.effect_context:
-            return EFFECT_CUSTOM if route is not None and mode[0] == Start.SCENE else None
+            numbered = route is not None and route.destination_range is not None
+            return EFFECT_CUSTOM if numbered or (route is not None and mode[0] == Start.SCENE) else None
         return active.get("item_id")

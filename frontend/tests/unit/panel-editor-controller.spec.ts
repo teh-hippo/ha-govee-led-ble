@@ -10,7 +10,7 @@ import { decodeEffectContent, decodeModelEffectCatalogue, effectContentToWire } 
 import type { LibraryItem, MusicProfileContent, SceneGroupsContent } from "../../src/types";
 import { device, painted, testCatalogue, installTestCatalogue, item, panelModal, panelControllerHarness } from "./panel-test-support";
 
-test("scene compositions are authored, saved and reopened in group order without a destination", async () => {
+test("scene compositions are authored, saved and reopened in group order", async () => {
   const model = new PanelModel(() => undefined);
   const selected = device("entry-a");
   const first = { scene_id: 10, effect_id: 2 };
@@ -52,7 +52,6 @@ test("scene compositions are authored, saved and reopened in group order without
   editorController.undo();
   expect(model.canSaveCurrentDraft).toBe(false);
   editorController.customContentChanged(content);
-  expect(model.diyDestinationRequired).toBe(false);
   expect(await controller.save()).toBe(true);
   expect(createItem).toHaveBeenCalledWith(expect.any(String), content, expect.any(Function));
   expect(model.content).toEqual(content);
@@ -253,12 +252,11 @@ test("direct accumulation presets are listed, decoded and remain editable in bot
   }
 });
 
-test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft with a fixed target and no destination consent", async (kind, target) => {
+test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft with a fixed target", async (kind, target) => {
   const lamp = device("fade", "TEST");
   const preset = { id: "template:test:fade", label: `${target} fade` };
   lamp.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), painted: null, palette: null, layered: null, custom_kinds: [kind], fades: [preset],
-    destinations: { [kind]: { min: 1, max: 240 } },
   });
   const model = new PanelModel(() => undefined);
   model.devices = [lamp];
@@ -273,8 +271,6 @@ test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft
   if (draft.kind !== "source_fade" && draft.kind !== "section_fade") throw new Error("missing fade draft");
   editorController.customContentChanged({ ...draft, speed: 99, palette: [[1, 2, 3], [4, 5, 6]] });
   expect(model.content).toEqual({ kind, target, speed: 99, palette: [[1, 2, 3], [4, 5, 6]] });
-  expect(model.diyDestinationRange).toEqual({ min: 1, max: 240 });
-  expect(model.diyDestinationConsent).toBeUndefined();
 });
 
 test("two-section templates keep independent palettes and save a disabled section", () => {
@@ -321,7 +317,7 @@ test("matrix drafts separate advanced controls and reopen without losing false o
     bouncing_ball: { ...advanced, options: { count: [1, 2, "3"] } } } })).toThrow();
 });
 
-test("spatial drafts require destination approval for Live and explicit Apply", async () => {
+test("spatial drafts apply without asking for a number", async () => {
   const target = device("entry-a", "TEST");
   const base = { kind: "spatial", speed: 0, palette: [[1, 2, 3]] };
   const spatial = [
@@ -335,7 +331,7 @@ test("spatial drafts require destination approval for Live and explicit Apply", 
   ];
   target.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), custom_kinds: ["spatial"], painted: null, palette: null, layered: null,
-    destinations: { spatial: { min: 1, max: 240 } }, spatial,
+    spatial,
   });
   expect(target.catalogue.spatial).toEqual(spatial);
   const model = new PanelModel(() => undefined);
@@ -345,8 +341,7 @@ test("spatial drafts require destination approval for Live and explicit Apply", 
   model.customEffectCategory = "single-layer";
   model.devices = [target];
   model.selectedDeviceId = target.config_entry_id;
-  const { controller, preview, editorController } = panelControllerHarness(model);
-  const submit = vi.spyOn(preview, "submit");
+  const { controller, editorController } = panelControllerHarness(model);
   const applySnapshot = vi.fn();
   controller.api = { applySnapshot, device: vi.fn().mockResolvedValue(target) } as unknown as EffectStudioApi;
   const entries = buildCustomEffectEntries(model.customEffectListContext, "single-layer");
@@ -358,16 +353,9 @@ test("spatial drafts require destination approval for Live and explicit Apply", 
   model.contentCompatibility = {
     deviceId: target.config_entry_id, content: model.content, result: { state: "compatible", reasons: [], version: 1 },
   };
-  await controller.setDiyDestination("42");
-  expect(submit).not.toHaveBeenCalled();
   model.liveApplyEnabled = false;
-  expect(await controller.applyCurrentDraft()).toBe(false);
-  expect(applySnapshot).not.toHaveBeenCalled();
-  await controller.approveDiyDestination();
-  expect(submit).not.toHaveBeenCalled();
   expect(await controller.applyCurrentDraft()).toBe(true);
-  expect(applySnapshot).toHaveBeenCalledWith(target.config_entry_id, "Scanning", { ...spatial[1], angle: 360 },
-    undefined, undefined, expect.objectContaining({ destination: 42, overwrite_confirmed: true }));
+  expect(applySnapshot).toHaveBeenCalledWith(target.config_entry_id, "Scanning", { ...spatial[1], angle: 360 }, undefined);
 });
 
 test("sized palette authoring follows advertised variants and removes direction when inapplicable", async () => {

@@ -839,9 +839,6 @@ export class GoveeLedEffectStudio extends LitElement {
       this.model.previewProgressVisible &&
       (phase === "queued" || phase === "writing");
     const status = pending ? "Applying changes" : undefined;
-    const missingDiyDestination =
-      this.model.diyDestinationRequired &&
-      this.model.diyDestinationConsent === undefined;
     return html`
       <div class="live-apply-control">
         <span
@@ -856,10 +853,8 @@ export class GoveeLedEffectStudio extends LitElement {
           type="button"
           aria-pressed=${this.model.liveApplyEnabled}
           ?disabled=${this.model.stateUpdatesUnavailable ||
-          (!this.model.liveApplyEnabled && (missingDiyDestination || this.selectedLightOff))}
-          title=${missingDiyDestination
-            ? this.model.diyDestinationApprovalMessage
-            : "Apply committed changes automatically"}
+          (!this.model.liveApplyEnabled && this.selectedLightOff)}
+          title="Apply committed changes automatically"
           @click=${() =>
             void this.controller.toggleLive(this.currentScenePreviewRequest())}
         >
@@ -1825,46 +1820,6 @@ export class GoveeLedEffectStudio extends LitElement {
     `;
   }
 
-  private renderDiyDestinationConsent() {
-    if (!this.model.diyDestinationRequired) {
-      return nothing;
-    }
-    const observed = this.model.observedDiyDestination;
-    const destination = this.model.diyDestination;
-    const approved = this.model.diyDestinationConsent !== undefined;
-    const minimum = this.model.diyDestinationRange?.min ?? 0;
-    const maximum = this.model.diyDestinationRange?.max ?? 0xffff;
-    return html`
-      <section class="card diy-destination-consent" role="note" aria-label="DIY destination">
-        <label>
-          Destination
-          <input
-            type="number"
-            min=${minimum}
-            max=${maximum}
-            step="1"
-            .value=${destination === undefined ? "" : String(destination)}
-            ?disabled=${this.editorDisabled}
-            @change=${(event: Event) =>
-              void this.controller.setDiyDestination((event.target as HTMLInputElement).value)}
-          />
-        </label>
-        ${observed === undefined || observed === destination ? nothing : html`<button class="paint-off" type="button"
-          ?disabled=${this.editorDisabled} @click=${() => void this.controller.useObservedDiyDestination()}>
-          Use ${observed} (active now)</button>`}
-        <button
-          class="paint-off"
-          type="button"
-          ?disabled=${this.editorDisabled || destination === undefined || destination < minimum || destination > maximum || approved}
-          @click=${() => void this.controller.approveDiyDestination()}
-        >
-          ${approved ? "Overwrite allowed" : "Allow overwrite"}
-        </button>
-        <small>Apply and Live replace what the light has saved at this number (${minimum}–${maximum}).</small>
-      </section>
-    `;
-  }
-
   private renderPaintedVariationField() {
     if (!isPaintedEffectContent(this.content)) {
       return nothing;
@@ -1987,7 +1942,6 @@ export class GoveeLedEffectStudio extends LitElement {
         </div>
       </div>
       ${affected.length ? html`<p>Saving updates ${affected.map(item => item.name).join(", ")} on their next run.</p>` : nothing}
-      ${this.renderDiyDestinationConsent()}
     `;
   }
 

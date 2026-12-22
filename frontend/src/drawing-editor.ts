@@ -275,25 +275,30 @@ class DrawingEditor extends LitElement {
     </div>`;
   }
 
-  private settings() {
+  private modeChoice() {
     const { layers, mode } = this.content;
     const locked = layers.length > this.catalogue.max_layers || [9, 10].includes(this.layer.action);
+    return this.choices("Mode", mode, ["curtain", "bulb"].includes(this.catalogue.format) ? ["overlay", "animation"] : ["overlay", "animation", "mixed"],
+      mode => this.commit(composition(this.content, mode, this.catalogue)), locked);
+  }
+
+  private settings(mode: boolean) {
     return html`
       <section class="card stack">
-        ${this.choices("Mode", mode, ["curtain", "bulb"].includes(this.catalogue.format) ? ["overlay", "animation"] : ["overlay", "animation", "mixed"],
-          mode => this.commit(composition(this.content, mode, this.catalogue)), locked)}
+        ${mode ? this.modeChoice() : nothing}
         ${this.colour("Background", this.content.background, background => this.commit({ background }))}
         ${this.slider("Brightness", this.content.brightness, brightness => this.commit({ brightness }))}
       </section>`;
   }
 
-  private composition() {
+  private composition(withMode: boolean) {
     const rotating = [9, 10].includes(this.layer.action);
     const { layers, mode } = this.content;
     const roles = banks(mode, this.raster);
     const full = layers.length > this.catalogue.max_layers;
     return html`
-      <section class="card stack">
+      <section class="card stack ${withMode ? "arrangement" : ""}">
+        ${withMode ? this.modeChoice() : nothing}
         ${full ? html`<span class="muted">Reduce to ${this.catalogue.max_layers} layers to change mode.</span>` : nothing}
         ${rotating ? html`<p class="muted">Choose a non-rotating effect to add layers or frames.</p>` : roles.map(role => this.bank(role))}
       </section>`;
@@ -413,7 +418,8 @@ class DrawingEditor extends LitElement {
         </section>
         ${bulb ? this.drawingTools() : nothing}
       </div>`;
-    return html`${bulb ? workspace : nothing}${this.settings()}${this.composition()}${bulb ? nothing : workspace}`;
+    return bulb ? html`${this.composition(true)}${workspace}${this.settings(false)}`
+      : html`${this.settings(true)}${this.composition(false)}${workspace}`;
   }
 
   static override styles = [advancedEffectEditorStyles, bulbStyles, css`
@@ -423,7 +429,7 @@ class DrawingEditor extends LitElement {
     .globe { width: min(100%, 420px); margin: 12% auto 0; }
     .globe canvas { background: transparent; }
     @container drawing (min-width: 720px) {
-      .workspace { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+      .workspace, .arrangement { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
     }
     .stack .field { margin-top: 0; }
     .timing { display: grid; gap: var(--studio-control-gap); }

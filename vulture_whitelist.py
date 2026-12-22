@@ -115,3 +115,5 @@ _.effect_speed
 _.opaque_tail  # projector.ksy retains the extension on source edits
 _.flow_speed  # source_fade.ksy writes the top flow speed
 _.zero  # h8604.ksy sends it between the music style and the fixed-colour flag
+
+overwrite_confirmed  # existing automations still pass it to apply_custom_effect

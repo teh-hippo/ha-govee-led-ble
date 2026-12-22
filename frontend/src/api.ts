@@ -4,7 +4,6 @@ import type {
   DeviceCapabilities,
   DeviceLiveState,
   EffectContent,
-  DiyDestinationConsent,
   EffectUserState,
   HomeAssistant,
   LibraryItem,
@@ -247,15 +246,12 @@ export class EffectStudioApi {
   public async applySavedEffect(
     configEntryId: string,
     item: Pick<LibraryItem, "id" | "version">,
-    diyCode?: number,
-    destinationConsent?: DiyDestinationConsent,
   ): Promise<void> {
     const response = await this.call("apply", {
       config_entry_id: configEntryId,
       item_id: item.id,
       expected_version: item.version,
       updated_at: new Date().toISOString(),
-      ...diyFields(diyCode, destinationConsent),
     });
     assertConfirmedDeployment(response);
   }
@@ -265,11 +261,9 @@ export class EffectStudioApi {
     name: string,
     content: EffectContent,
     provenance?: PreviewSnapshotProvenance,
-    diyCode?: number,
-    destinationConsent?: DiyDestinationConsent,
   ): Promise<void> {
     const response = await this.call("apply", {
-      ...snapshotFields(configEntryId, name, content, provenance, diyCode, destinationConsent),
+      ...snapshotFields(configEntryId, name, content, provenance),
     });
     assertConfirmedDeployment(response);
   }
@@ -281,13 +275,11 @@ export class EffectStudioApi {
     name: string,
     content: EffectContent,
     provenance?: PreviewSnapshotProvenance,
-    diyCode?: number,
-    destinationConsent?: DiyDestinationConsent,
   ): Promise<void> {
     await this.call("preview/apply", {
       session_id: sessionId,
       sequence,
-      ...snapshotFields(configEntryId, name, content, provenance, diyCode, destinationConsent),
+      ...snapshotFields(configEntryId, name, content, provenance),
     });
   }
 
@@ -554,20 +546,11 @@ class ApplyUnconfirmedError extends Error {
   }
 }
 
-function diyFields(diyCode?: number, destinationConsent?: DiyDestinationConsent) {
-  return {
-    ...(diyCode === undefined ? {} : { diy_code: diyCode }),
-    ...(destinationConsent === undefined ? {} : { diy_destination_consent: destinationConsent }),
-  };
-}
-
 function snapshotFields(
   configEntryId: string,
   name: string,
   content: EffectContent,
   provenance?: PreviewSnapshotProvenance,
-  diyCode?: number,
-  destinationConsent?: DiyDestinationConsent,
 ) {
   return {
     config_entry_id: configEntryId,
@@ -575,7 +558,6 @@ function snapshotFields(
     content: effectContentToWire(content),
     updated_at: new Date().toISOString(),
     ...(provenance ?? {}),
-    ...diyFields(diyCode, destinationConsent),
   };
 }
 
