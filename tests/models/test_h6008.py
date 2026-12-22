@@ -1,6 +1,8 @@
 """H6008 playback and static colour at the BLE boundary."""
 
 from dataclasses import replace
+from itertools import pairwise
+from time import monotonic
 
 import pytest
 
@@ -89,6 +91,23 @@ async def test_bulb_selects_white_light_without_an_upload_but_forest_waits_for_t
     assert any(packet.startswith(b"\xa3\x00\x01") for packet in lamp.written)
     assert frame(0x33, 5, 4, 100) not in lamp.written
     assert lamp.mode == b"\x04\xb1\x04"
+
+
+async def test_bulb_spaces_forest_fragments_and_activation(device, lamp, monkeypatch) -> None:
+    await device.refresh()
+    lamp.uploads = "accepted"
+    times = []
+    handle = lamp.handle
+
+    def record(client, packet: bytes) -> None:
+        if packet[0] == 0xA3 or packet == frame(0x33, 5, 4, 100):
+            times.append(monotonic())
+        handle(client, packet)
+
+    monkeypatch.setattr(lamp, "handle", record)
+    assert await device.submit(Scene("forest"))
+    assert len(times) == 4
+    assert all(later - earlier >= 0.125 for earlier, later in pairwise(times))
 
 
 @pytest.mark.parametrize("verdict", ["accepted", "refused", "unanswered"])
