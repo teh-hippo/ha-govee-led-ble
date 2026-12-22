@@ -232,6 +232,8 @@ class Lamp:
     def __init__(self, speaks: Speaks) -> None:
         self.speaks = speaks
         self._write = schema_root(speaks.model.schema).Write
+        self.three_colours = hasattr(schema_root(speaks.model.schema), "StaticGradient")
+        self.lower_colours: dict[int, tuple[tuple[int, int, int], ...]] = {}
         self.power, self.brightness, self.kelvin, self.bar_kelvin, self.white_kelvin, self.white_level = (
             False,
             100,
@@ -474,7 +476,10 @@ class Lamp:
             for group in range(1, (len(self.segments) + size - 1) // size + 1):
                 page = self.segments[(group - 1) * size : group * size]
                 page += [(0, (0, 0, 0))] * (size - len(page))
-                pages.append((int(Domain.segments), bytes([group, *(b for lvl, rgb in page for b in (lvl, *rgb))])))
+                body = bytes([group, *(b for lvl, rgb in page for b in (lvl, *rgb))])
+                if self.three_colours:
+                    body += bytes(b for colour in self.lower_colours.get(group - 1, (page[0][1],) * 2) for b in colour)
+                pages.append((int(Domain.segments), body))
         for domain, remaining in self.bulk_omissions.items():
             if remaining:
                 self.bulk_omissions[domain] -= 1
@@ -656,9 +661,15 @@ class Lamp:
                 rgb = body.rgb_preview if self.kelvin else body.rgb_direct  # a Kelvin write stores its companion
                 for n in hit:
                     self.segments[n] = (self.segments[n][0], (rgb.red, rgb.green, rgb.blue))
+                    self.lower_colours.pop(n, None)
                 for index, bar in enumerate(self.speaks.model.status.kelvin_bars):
                     if any(n + 1 in bar for n in hit):
                         self.bar_kelvin[index] = self.kelvin
+            elif static.static_sub == Cmd.StaticSub.gradient:
+                top, *lower = ((c.red, c.green, c.blue) for c in body.colours)
+                for n in hit:
+                    self.segments[n] = (self.segments[n][0], top)
+                    self.lower_colours[n] = tuple(lower)
             else:
                 for n in hit:
                     self.segments[n] = (body.percent, self.segments[n][1])

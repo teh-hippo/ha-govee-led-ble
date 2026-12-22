@@ -60,6 +60,7 @@ from .requests import (
     SegmentBrightness,
     SegmentColour,
     SegmentColourTemp,
+    SegmentGradient,
     SetLightCount,
     SetLogo,
     SetLowBlueLight,
@@ -125,6 +126,8 @@ def _device_frames(m: Model, intent: Intent) -> list[bytes]:
             return [_kelvin(m, every, kelvin)]
         case SegmentColour(groups):
             return [write.static_colour(rgb, 0, (0, 0, 0), cmd.mask(segments, m.segments)) for segments, rgb in groups]
+        case SegmentGradient(segments, colours):
+            return [standard_commands.static_gradient(colours, cmd.mask(segments, m.segments))]
         case SegmentBrightness(segments, percent):
             return [write.static_brightness(percent, cmd.mask(brightness_segments(m, segments), m.segments))]
         case SegmentColourTemp(segments, kelvin, companion):

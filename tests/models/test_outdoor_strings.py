@@ -21,6 +21,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Colour,
     MusicIntent,
     PaletteDiy,
+    PutBack,
     RefreshInstallation,
     Scene,
     SegmentColour,
@@ -165,6 +166,29 @@ def test_bulb_palette_variant_bounds(family: int, variant: int, minimum: int) ->
     for size in (minimum - 1, 9):
         with pytest.raises(EffectError, match="palette must contain"):
             compile_content(model, {**content, "palette": [[1, 2, 3]] * size}, diy_code=23)
+
+
+@pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
+async def test_h7046_restores_the_three_colours_of_each_bulb(hass, lamp) -> None:
+    red, green, blue = (255, 0, 0), (0, 255, 0), (0, 0, 255)
+    lamp.power, lamp.mode = True, bytes((0x15, 1, 0, 0))
+    lamp.segments = [(100, red)] * 20
+    lamp.lower_colours = {2: (green, blue), 19: (green, blue)}
+    device = Device(hass, ADDRESS, MODELS["H7046"])
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    try:
+        await device.refresh()
+        snapshot = device.snapshot(static=True)
+        assert snapshot is not None
+        assert await device.submit(SegmentColour(((tuple(range(1, 21)), blue),)))
+        assert not lamp.lower_colours
+        lamp.written.clear()
+        assert await device.submit(PutBack(snapshot))
+        assert frame(0x33, 5, 0x15, 5, *red, *green, *blue, 0x04, 0x00, 0x08) in lamp.written
+        assert lamp.segments == [(100, red)] * 20
+        assert lamp.lower_colours == {2: (green, blue), 19: (green, blue)}
+    finally:
+        await device.release()
 
 
 def test_h7046_drawing_gate_applies_to_group_children() -> None:
