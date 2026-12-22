@@ -719,3 +719,24 @@ async def test_scene_and_template_uploads_check_their_own_ack_byte(
     status = 0
     assert await device.submit(intent)
     assert lamp.mode == bytes.fromhex(f"04{selector}")
+
+
+@pytest.mark.parametrize(("reported", "sent"), [(0, True), (0x7FFF, True), (None, False)])
+@pytest.mark.parametrize("lamp", ["H705A", "H705F"], indirect=True)
+async def test_a_string_count_guessed_from_an_odd_count_is_still_written(setup_entry, lamp, reported, sent) -> None:
+    sku = lamp.speaks.model.sku
+    normal = MODELS[sku].geometry.lights
+    strings = lamp.speaks.model.geometry.configured_strings
+    assert strings is not None and normal is not None
+    expected = lamp.speaks.model.light_capacity if reported else normal
+    chosen = expected // strings.per_string
+    if reported is None:
+        chosen = normal // strings.per_string
+    else:
+        lamp.versions[Domain.physical_ic_count] = reported.to_bytes(2)
+        lamp.segments = lamp.segments[:1] * (expected // 4)
+    entry = await setup_entry(sku, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    lamp.written.clear()
+
+    assert await entry.runtime_data.device.submit(SetRegister(Register.CONFIGURED_STRINGS, chosen))
+    assert (frame(0x33, 0x0F, chosen) in lamp.written) is sent

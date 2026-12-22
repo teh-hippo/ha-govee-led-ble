@@ -971,7 +971,12 @@ class Commands:
         frames: list[bytes],
         generations: dict[FieldKey, int],
     ) -> bool:
-        if isinstance(intent, intents.SetRegister) and self.state.field(intent.register.value).observed == intent.value:
+        if (
+            isinstance(intent, intents.SetRegister)
+            and self.state.field(intent.register.value).observed == intent.value
+            # A string count worked out from an adjusted light count is a guess, so it is still written.
+            and self.state.field(Read.PHYSICAL_IC_COUNT.value).observed == self.identity.physical_ic_count
+        ):
             self.state.confirm(generations)
             return True
         (ack,) = await self._exchange.send(frames, model.pacing.reply)

@@ -320,3 +320,13 @@ def test_an_unknown_mode_is_reported_however_the_lamp_sends_it(sku: str) -> None
 def test_an_unreadable_combined_record_is_named() -> None:
     found = explain_combined(MODELS["H60A6"], bytes.fromhex("0101010528 04"))
     assert found is not None and (found.message, found.reportable) == ("mode 0x04", True)
+
+
+@pytest.mark.parametrize(("count", "accepted"), [(72, True), (0, False), (-1, False), (0x7FFF, False)])
+def test_only_a_usable_count_the_lamp_was_not_asked_for_is_accepted(count: int, accepted: bool) -> None:
+    model = resolve(MODELS["H705A"], "9.99.99", "9.99.99", ProtocolId(1, 1))
+    event = decode(model, frame(0xEE, 0x21, *count.to_bytes(2, signed=True)))
+    if not accepted:
+        assert event is None
+        return
+    assert isinstance(event, Reply) and event.fields["physical_ic_count"] == count

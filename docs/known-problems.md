@@ -38,6 +38,8 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   restoring 3 m from locating the 3 m mark on a cut 5 m strip.  The original length and the user's visual confirmation
   of the final IC cannot be inferred from the installed count read by `AA 40`.
 
+- **A zero or negative installed-light count is untested.** No owner has reported one.  A lamp that answers the
+  `AA 40` query with either uses its model's normal count, so segment controls may not match the strip.
 - **H7025 hardware identification and effect editing.** Firmware 1.03.13 reportedly did not answer the hardware
   query in [#148](https://github.com/teh-hippo/ha-govee-led-ble/issues/148#issuecomment-7026577595).
   Setup continues without it, so the hardware version stays unknown.  The bulb palette editor uses preset defaults
@@ -52,7 +54,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   count), then confirm (4) or cancel (3).  A single installed count cannot identify the original length
   or whether the strip was cut.  The reference proceeds from length selection without checking success;
   whether cancellation restores the previous length is unknown.  Segment controls follow `AA 40`,
-  rounded up in groups of five.  Counts up to 100 lights (10 m, 20 segments) are accepted; larger counts are rejected.
+  rounded up in groups of five.  Counts up to 100 lights (10 m, 20 segments) are accepted; a larger reported count is treated as 100.
 - **H61F5 lamp presets are not available in Home Assistant.** The reference's connected settings screen
   manages up to six ordered presets on the lamp.  It reads `AC 04` multipart records for colours, scenes
   and segment colours, adds and reorders via `A3` subtype `0B` operations 3 and 4, and deletes via `33 7C`
