@@ -198,10 +198,9 @@ class Studio:
         self.retained_music_locks = {
             key: value for key, value in self.retained_music_locks.items() if key[0] != entry_id
         }
-        if entry_id in self.docs[DEVICE_CACHE].data["devices"]:
-            await self.docs[DEVICE_CACHE].update(
-                lambda d: {**d, "devices": {k: v for k, v in d["devices"].items() if k != entry_id}}
-            )
+        await self.docs[DEVICE_CACHE].update(
+            lambda d: {**d, "devices": {k: v for k, v in d["devices"].items() if k != entry_id}}
+        )
 
 
 async def async_setup_studio(hass: HomeAssistant) -> Studio | None:
