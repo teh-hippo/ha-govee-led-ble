@@ -444,3 +444,25 @@ async def test_options_offer_release_by_default_and_keep_their_keys(hass, setup_
         "always_include_custom_effects": False,
     }
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_reconfiguring_a_stored_name_in_another_case_keeps_the_effect_options(hass, setup_entry) -> None:
+    entry = await setup_entry(MODEL.sku, data={"model": "hrgbic"}, options={"effect_categories": ["scenes"]})
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+    )
+    await hass.config_entries.flow.async_configure(flow["flow_id"], {"model": MODEL.sku})
+    await hass.async_block_till_done()
+    assert (entry.data["model"], entry.options) == (MODEL.sku, {"effect_categories": ["scenes"]})
+
+
+async def test_a_different_model_seen_during_setup_is_not_added(hass) -> None:
+    flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    with patch("custom_components.ha_govee_led_ble.config_flow.async_validate_ble_connection"):
+        flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"address": ADDRESS, "model": MODEL.sku})
+    assert flow["step_id"] == "effect_studio"
+    seen = bluetooth.BluetoothServiceInfo("ihoment_HPART_EEFF", ADDRESS, -60, {}, {}, [], "local")
+    with patch("custom_components.ha_govee_led_ble.config_flow.bluetooth.async_last_service_info", return_value=seen):
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], {"register_effect_studio": True})
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "model_mismatch")
+    assert not hass.config_entries.async_entries(DOMAIN)
