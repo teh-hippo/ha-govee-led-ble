@@ -97,13 +97,23 @@ music_modes = Rule(
 )
 
 
-def _scene_uploads(always: When) -> Rule:
-    return Rule(
-        "scene uploads by protocol ID and firmware",
-        cases=(Case((always, When("1.03.00")), Outcome(scenes_uploads=True, scenes_selector_codes=frozenset())),),
-        otherwise=Outcome(scenes_uploads=False, scenes_selector_codes=frozenset({4, 5, 7, 8, 9, 10, 16})),
-    )
+_ORIGINAL_SCENES = frozenset({4, 5, 7, 8, 9, 10, 16})
 
 
-scene_uploads = _scene_uploads(_MATCH_PROTOCOL)
-scene_uploads_from_code_two = _scene_uploads(When(protocol_ids=frozenset({ProtocolId(10, 2)})))
+_FULL_CATALOGUE = Outcome(scenes_uploads=True, scenes_selector_codes=frozenset())
+_BUILT_IN_ONLY = Outcome(scenes_uploads=False, scenes_selector_codes=_ORIGINAL_SCENES)
+_SCENE_FIRMWARE = When("1.03.00")
+
+scene_uploads = Rule(
+    "scene uploads by protocol ID and firmware",
+    cases=(Case((_MATCH_PROTOCOL, _SCENE_FIRMWARE), _FULL_CATALOGUE),),
+    otherwise=_BUILT_IN_ONLY,
+)
+scene_uploads_from_code_two = Rule(
+    "scene catalogue by protocol ID and firmware",
+    cases=(
+        Case((When(protocol_ids=frozenset({ProtocolId(10, 2)})), _SCENE_FIRMWARE), _FULL_CATALOGUE),
+        Case((_MATCH_PROTOCOL,), Outcome(scenes_uploads=False, scenes_selector_codes=_ORIGINAL_SCENES | {0, 1})),
+    ),
+    otherwise=_BUILT_IN_ONLY,
+)

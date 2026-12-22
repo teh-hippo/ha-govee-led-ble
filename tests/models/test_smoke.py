@@ -11,10 +11,30 @@ from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Capability, WhiteBalanceScale
 from tests.conftest import call
-from tests.fake_lamp import ADDRESS, frame
+from tests.fake_lamp import ADDRESS, Speaks, frame
 
 
-@pytest.mark.parametrize(("model", "lamp"), [(model, model.sku) for model in MODELS.values()], indirect=["lamp"])
+@pytest.mark.parametrize(
+    ("model", "lamp"),
+    [(model, model.sku) for model in MODELS.values()]
+    + [
+        (
+            MODELS[sku],
+            Speaks(
+                MODELS[sku],
+                f"GBK_{sku}_EEFF",
+                b"3.00.03",
+                b"3.01.10",
+                "segments",
+                1,
+                advertised={0x8801: b"\xec\x00\x0a\x02"},
+                whole_colour=True,
+            ),
+        )
+        for sku in ("H613B", "H613C", "H613D", "H613E")
+    ],
+    indirect=["lamp"],
+)
 async def test_every_model_sets_up_controls_and_unloads(hass, setup_entry, model, lamp) -> None:
     if model.video and model.video.white_balance is WhiteBalanceScale.DIRECT_POSITION:
         lamp.white_balance_position = bytes([37])  # simulated observed state, not a model default

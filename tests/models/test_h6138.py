@@ -21,6 +21,11 @@ RED = (255, 0, 0)
 def test_first_protocol_limits_scenes_before_firmware_upgrade(sku: str) -> None:
     declared = MODELS[sku]
     early = resolve(declared, "1.02.99", "1.00.01", (10, 1))
+    original = resolve(declared, "1.02.99", "1.00.01", (65535, 255))
+    for name, code in (("sunrise", 0), ("sunset", 1)):
+        assert frames(early, Scene(name)) == [frame(0x33, 5, 4, code, 0)]
+        with pytest.raises(ValueError, match=r"(?i)scene"):
+            frames(original, Scene(name))
     assert frames(early, Scene("candlelight")) == [frame(0x33, 5, 4, b"\x09\x00")]
     with pytest.raises(ValueError, match=r"(?i)scene"):
         frames(early, Scene("karst cave"))
