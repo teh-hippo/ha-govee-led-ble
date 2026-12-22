@@ -16,6 +16,7 @@ from ..vocab import (
     Geometry,
     KelvinRange,
     Model,
+    Pacing,
     PolledRead,
     ProtocolId,
     Queries,
@@ -54,5 +55,6 @@ MODEL = Model(
     scenes=Scenes("h6008", operations=RGB_SCENE_OPERATIONS),
     effects={EffectKind.PALETTE: EDITOR_ROUTE, EffectKind.PALETTE_COMBINED: EDITOR_ROUTE},
     palette=WHOLE_LIGHT_PALETTE,
+    pacing=Pacing(byte_index_upload_interval=0.13),
     confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},
 )
