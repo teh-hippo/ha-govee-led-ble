@@ -7,7 +7,7 @@ import pytest
 from homeassistant.components.bluetooth import BluetoothServiceInfo
 from homeassistant.components.light import ColorMode
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_ASSUMED_STATE, STATE_OFF, STATE_ON
+from homeassistant.const import ATTR_ASSUMED_STATE, STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import Event, State, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -295,6 +295,51 @@ async def test_an_unlisted_protocol_id_works_and_is_reported(hass, hass_client, 
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is not None
     await hass.config_entries.async_remove(entry.entry_id)
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
+
+
+async def test_an_unknown_mode_is_reported_once_it_repeats(hass, hass_client, setup_entry, lamp) -> None:
+    entry = await setup_entry(MODEL.sku)
+    coordinator, issue_id = entry.runtime_data, f"unexpected_messages_{entry.entry_id}"
+
+    def issue() -> ir.IssueEntry | None:
+        return ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+
+    async def reconnect() -> None:
+        await coordinator.device.link.release()
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+    lamp.mode = b"\x7b\x01"
+    await reconnect()
+    assert issue() is None  # one connection could be one bad moment
+    await reconnect()
+    found = issue()
+    assert found is not None and found.translation_placeholders is not None and found.learn_more_url is not None
+    assert found.translation_placeholders["messages"] == "mode 0x7b"
+    assert "mode+0x7b" in found.learn_more_url
+    assert all(state.state != STATE_UNAVAILABLE for state in hass.states.async_all("light"))
+    diagnostics = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]["unexpected"]
+    assert [(item["message"], item["reason"]) for item in diagnostics] == [("mode 0x7b", "not described")]
+
+    coordinator.device.unexpected.clear(frame(QUERY_PREFIX, Domain.colour_mode, 0x7B))
+    coordinator.device.on_unexpected()
+    assert issue() is None  # a later version reads it
+    await reconnect()
+    await reconnect()
+    assert issue() is not None
+
+    ir.async_ignore_issue(hass, DOMAIN, issue_id, True)
+    coordinator.device.unexpected.clear(frame(QUERY_PREFIX, Domain.colour_mode, 0x7B))
+    coordinator.device.on_unexpected()
+    assert issue() is not None  # ignoring it is remembered
+    lamp.mode = b"\x7c"
+    await reconnect()
+    await reconnect()
+    found = issue()
+    assert found is not None and found.translation_placeholders is not None and found.dismissed_version is not None
+    assert found.translation_placeholders["messages"] == "mode 0x7c"
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert issue() is None
 
 
 async def test_a_conflict_after_setup_leaves_the_loaded_light_working(hass, setup_entry, hass_ws_client, lamp) -> None:

@@ -74,6 +74,16 @@ def parse(struct_type: Any, data: bytes, *params: Any, root: Any = None) -> Any:
     return parsed
 
 
+def parse_partly(struct_type: Any, data: bytes, *params: Any) -> tuple[Any, Exception | None]:
+    """What was read before a message was refused, and why it was."""
+    parsed = struct_type(*params, KaitaiStream(io.BytesIO(data)))
+    try:
+        parsed._read()
+    except (KaitaiStructError, EOFError, UnicodeDecodeError, ValueError) as error:
+        return parsed, error
+    return parsed, None
+
+
 def parse_exact(struct_type: Any, data: bytes, *, root: Any = None) -> Any:
     """Parse `data` as `struct_type` and require the whole buffer to be consumed."""
     parsed = parse(struct_type, data, root=root)

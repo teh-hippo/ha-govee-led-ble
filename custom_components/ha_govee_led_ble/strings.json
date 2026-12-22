@@ -128,6 +128,10 @@
       "title": "Some saved Govee effects need attention",
       "description": "The integration could not load or upgrade all saved effects. Lights can still work, but some modes may use factory defaults. Check the Home Assistant logs and the upgrade guide before restoring a backup. Do not edit storage files."
     },
+    "unexpected_messages": {
+      "title": "{name} did something unexpected",
+      "description": "{name} sent something this integration does not understand: {messages}. The light still works, but what it shows in Home Assistant may be incomplete. This can happen when the light uses a mode that is not supported yet. Please use the link below to report it, and describe what the light was doing."
+    },
     "unlisted_protocol_id": {
       "title": "Unlisted protocol ID on {model}",
       "description": "This {model} reports protocol {protocol_id} (firmware {firmware}, hardware {hardware}). The integration is using protocol {using_protocol_id} because this protocol ID is not listed for the model. Some controls may not work as expected. Please use the link below to report the device and describe what works and what doesn't."

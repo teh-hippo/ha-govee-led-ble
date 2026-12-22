@@ -84,7 +84,18 @@ Beyond the frame and upload wrappers and RGB, a model uses a block's types only 
 A model's types only read, which keeps the generated code small.  A model that builds messages from its own types says so
 with `-builds-messages: true` under `meta`.
 
-**Unexpected replies.** A mode the `.ksy` does not describe leaves the light available and its effect unknown.
+**Unexpected messages.** A light that sends something its `.ksy` does not cover stays available; only the affected value is
+unknown.  [`runtime/unexpected.py`](../custom_components/ha_govee_led_ble/runtime/unexpected.py) sorts what arrived:
+
+| What arrived | Diagnostics | Repair notice |
+|---|---|---|
+| A mode the model does not describe, or a message it describes but cannot read | Yes | Once seen on two connections |
+| A message the model does not describe, such as a timer set in the reference | Yes | No |
+| A damaged frame | Yes | No |
+
+There is one notice per light, listing everything found and linking to a filled-in report.  It goes away once those messages
+can be read, and an ignored notice stays ignored.  Record the kind of message and never its bytes.
+So give every mode a model sends a reply type, even one read by name alone.
 
 ## 2. Layers
 
