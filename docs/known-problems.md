@@ -127,8 +127,9 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 - **H6179 scenes.** The original controller runs only the seven built-in codes.  The advertised 10/1 and 10/2
   controllers take the whole download; both show code 8 as Blinking, where the download says Twinkle.
 
-- **H6181 original colour.** Without a qualifying advertised ID, hardware 1.00.03 with firmware 1.03.00
-  uses `33 05 02` instead of the ordinary `33 05 0D` for visible colour, following [owner evidence](https://github.com/teh-hippo/ha-govee-led-ble/issues/580#issuecomment-6828539836).
+- **H6181 original colour.** Controllers without a qualifying advertised ID take `33 05 02`; the later ones take
+  `33 05 0D`.  [An owner confirmed `02`](https://github.com/teh-hippo/ha-govee-led-ble/issues/580#issuecomment-6828539836)
+  on hardware 1.00.03 with firmware 1.03.00.
   A [flagged white report](https://github.com/teh-hippo/ha-govee-led-ble/issues/580#issuecomment-6902383311)
   with a zero companion identifies white without a temperature.  It cannot confirm RGB or restore an exact colour.
   The visible white tone and recovery after switching off and on remain unconfirmed.

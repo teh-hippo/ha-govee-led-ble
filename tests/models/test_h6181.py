@@ -158,14 +158,12 @@ def test_v24_effect_upload_has_the_reference_palette_and_style_before_start(
     ("name", "firmware", "hardware", "brightness", "colour"),
     [
         ("ihoment_", "1.03.00", "1.00.03", "330488", "330502ff0000"),
-        ("ihoment_", "1.03.01", "1.00.03", "330488", "33050dff0000"),
-        ("ihoment_", "1.03.00", "1.00.04", "330488", "33050dff0000"),
+        ("ihoment_", "1.03.01", "1.00.03", "330488", "330502ff0000"),
+        ("ihoment_", "1.03.00", "1.00.04", "330488", "330502ff0000"),
         ("GBK_", "1.03.00", "1.00.03", "330432", "33050dff0000"),
     ],
 )
-def test_flagged_colour_exception_is_limited_to_the_owner_controller(
-    name, firmware, hardware, brightness, colour
-) -> None:
+def test_colour_command_follows_the_controller(name, firmware, hardware, brightness, colour) -> None:
     model = _lamp(name, firmware=firmware, hardware=hardware)
     assert frames(model, Brightness(50)) == [_frame(brightness)]
     assert frames(model, Colour((255, 0, 0))) == [_frame(colour)]

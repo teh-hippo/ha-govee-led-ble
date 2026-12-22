@@ -38,20 +38,18 @@ from ..vocab import (
     When,
     WholeColourLayout,
     Writers,
-    brightness_percent,
     replace,
 )
 
-_PERCENT_CONTROLLER = frozenset({ProtocolId(2, 1)})
+_LATER_IDS = frozenset({ProtocolId(2, 1)})
 _BRIGHTNESS_REGISTER = BrightnessRegister(6, 254)
-_WRITERS = Writers()
-_PERCENT = When(protocol_ids=_PERCENT_CONTROLLER)
+_LATER = When(protocol_ids=_LATER_IDS)
 _BUILT_IN_SCENES = frozenset({4, 5, 7, 8, 9, 10, 16})
 _NUMBERED_EARLY_EDITOR = replace(EARLY_EDITOR_ROUTE, upload_destination=True)
 
 MODEL = Model(
     sku="H6195",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2)}) | _PERCENT_CONTROLLER,
+    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2)}) | _LATER_IDS,
     require_listed_protocol_id=True,
     capabilities=frozenset(
         {
@@ -66,7 +64,9 @@ MODEL = Model(
     geometry=Geometry(sections=1),
     commands=StandardCommands(
         kelvin=KelvinRange(2000, 9000),
-        writers=Writers(static_colour=WHOLE_COLOUR),
+        brightness=_BRIGHTNESS_REGISTER.to_wire,
+        brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
+        writers=Writers(static_colour=WHOLE_COLOUR, brightness=EARLY_COMMANDS.brightness, music_selector=WHOLE_MUSIC),
     ),
     status=StandardStatus(
         connect=(*status.VERSION_READS, ConnectRead(Read.PROTOCOL_ID), *status.connection_reads),
@@ -89,24 +89,6 @@ MODEL = Model(
     pacing=Pacing(byte_index_upload_interval=0.25),
     rules=(
         Rule(
-            "whole-light brightness register or percentage",
-            cases=(
-                Case(
-                    (_PERCENT,),
-                    Outcome(
-                        commands_brightness=brightness_percent,
-                        commands_brightness_reply=brightness_percent,
-                        commands_writers_brightness=_WRITERS.brightness,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
-                commands_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
-                commands_writers_brightness=EARLY_COMMANDS.brightness,
-            ),
-        ),
-        Rule(
             "built-in scenes or downloadable scene operations",
             cases=(
                 Case(
@@ -120,29 +102,15 @@ MODEL = Model(
             "DIY upload framing by controller",
             cases=(
                 Case(
-                    (_PERCENT,),
+                    (_LATER,),
                     Outcome(effects_palette=EDITOR_ROUTE, effects_palette_combined=EDITOR_ROUTE),
                 ),
             ),
             otherwise=Outcome(effects_palette=_NUMBERED_EARLY_EDITOR, effects_palette_combined=_NUMBERED_EARLY_EDITOR),
         ),
         Rule(
-            "onboard music selector by controller",
-            cases=(Case((_PERCENT,), Outcome(commands_writers_music_selector=_WRITERS.music_selector)),),
-            otherwise=Outcome(commands_writers_music_selector=WHOLE_MUSIC),
-        ),
-        Rule(
             "onboard palette music menu",
             cases=(
-                Case(
-                    (
-                        When("2.04.00", "2.01.00", hardware_below="2.02.00", protocol_ids=_PERCENT_CONTROLLER),
-                        When("2.04.00", "3.00.00", hardware_below="3.04.00", protocol_ids=_PERCENT_CONTROLLER),
-                        When("2.04.00", "3.05.00", hardware_below="4.00.00", protocol_ids=_PERCENT_CONTROLLER),
-                    ),
-                    Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes),
-                ),
-                Case((_PERCENT,), Outcome(music_modes=RGB_MUSIC.modes)),
                 Case(
                     (When("1.07.00", "1.00.00", hardware_below="2.00.00"),),
                     Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes),
