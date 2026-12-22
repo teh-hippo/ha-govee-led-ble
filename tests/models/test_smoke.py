@@ -2,16 +2,20 @@
 
 import pytest
 from homeassistant.components.light import ColorMode
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import State
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Capability, WhiteBalanceScale
+from custom_components.ha_govee_led_ble.models.vocab import Capability, Read, WhiteBalanceScale
 from tests.conftest import call
-from tests.fake_lamp import ADDRESS, Speaks, frame
+from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
+
+UNLISTED_MODE = b"\x7b\x01"
 
 
 @pytest.mark.parametrize(
@@ -67,6 +71,86 @@ async def test_every_model_sets_up_controls_and_unloads(hass, setup_entry, model
             assert not state.attributes.get("assumed_state") and state.attributes.get("effect") == "off"
     assert (await call(hass, entity, "turn_off")).state == STATE_OFF
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "lamp", [sku for sku, model in MODELS.items() if Read.COLOUR_MODE in model.reads], indirect=True
+)
+async def test_an_unlisted_mode_leaves_only_the_mode_unknown(hass, setup_entry, lamp, quick_reads) -> None:
+    sku = lamp.speaks.model.sku
+    lamp.power, lamp.mode = True, UNLISTED_MODE
+    lamp.white_balance_position = bytes([37])
+    if Read.TOUCH_KEY in lamp.speaks.model.status.bulk:
+        lamp.bulk_omissions[Domain.colour_mode] = 99  # a touch key's combined reply carries no mode
+    entry = await setup_entry(sku)
+    assert entry.state is ConfigEntryState.LOADED, entry.reason
+    entity, resolved = f"light.govee_{sku.lower()}", entry.runtime_data.resolved
+
+    state = hass.states.get(entity)
+    assert state is not None and state.state == STATE_ON
+    assert state.attributes["color_mode"] in (ColorMode.UNKNOWN, ColorMode.BRIGHTNESS, ColorMode.ONOFF)
+    assert state.attributes.get("effect") is None and state.attributes.get("segment_colors") is None
+    assert entry.runtime_data.device.snapshot() is None  # never put back as a static colour
+    await _reconnect(hass, entry)
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unexpected_messages_{entry.entry_id}")
+    assert issue is not None and issue.translation_placeholders is not None
+    assert issue.translation_placeholders["messages"] == "mode 0x7b"
+    assert {found.message for found in entry.runtime_data.device.unexpected.seen} == {"mode 0x7b"}
+
+    if Capability.RGB in resolved.capabilities:
+        state = await call(hass, entity, rgb_color=[255, 0, 0])
+        assert state.attributes["color_mode"] == ColorMode.RGB
+
+
+async def _reconnect(hass, entry) -> None:
+    await entry.runtime_data.device.link.release()
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("lamp", ["H617A", "H6099", "H6117"], indirect=True)
+async def test_an_unlisted_mode_replaces_a_confirmed_effect(hass, setup_entry, lamp, quick_reads) -> None:
+    sku = lamp.speaks.model.sku
+    lamp.power, lamp.white_balance_position = True, bytes([37])
+    entry = await setup_entry(sku)
+    entity = f"light.govee_{sku.lower()}"
+    scene = next(e.display_label for e in entry.runtime_data.effect_entries() if e.source == "scene")
+    state = await call(hass, entity, effect=scene)
+    assert state.attributes["effect"] == scene and not state.attributes.get("assumed_state")
+
+    lamp.mode = UNLISTED_MODE
+    await _reconnect(hass, entry)
+
+    state = hass.states.get(entity)
+    assert state.attributes.get("effect") is None and state.attributes["color_mode"] == ColorMode.UNKNOWN
+    assert state.attributes.get("segment_colors") is None
+    assert entry.runtime_data.device.snapshot() is None  # the old effect is not put back
+
+
+@pytest.mark.parametrize("lamp", ["H617A", "H6099", "H6117"], indirect=True)
+async def test_an_unlisted_mode_never_confirms_an_effect(hass, setup_entry, lamp, quick_reads, monkeypatch) -> None:
+    sku = lamp.speaks.model.sku
+    lamp.power, lamp.white_balance_position = True, bytes([37])
+    entry = await setup_entry(sku)
+    entity, answer = f"light.govee_{sku.lower()}", lamp.query_reply
+    monkeypatch.setattr(
+        lamp,
+        "query_reply",
+        lambda domain, group: (
+            frame(0xAA, 0x05, UNLISTED_MODE) if domain == Domain.colour_mode else answer(domain, group)
+        ),
+    )
+    scene = next(e.display_label for e in entry.runtime_data.effect_entries() if e.source == "scene")
+
+    state = await call(hass, entity, effect=scene)
+
+    assert state.attributes["assumed_state"]
+    assert "color_mode" in state.attributes["unconfirmed_state_fields"]
+
+    await _reconnect(hass, entry)
+
+    state = hass.states.get(entity)
+    assert state.attributes.get("effect") is None and not state.attributes.get("assumed_state")
 
 
 @pytest.mark.parametrize("lamp", ["H6042"], indirect=True)

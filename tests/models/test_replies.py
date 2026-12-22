@@ -92,8 +92,10 @@ def test_a_block_for_one_lamp_stays_with_one_lamp() -> None:
 def test_no_mode_reply_breaks_the_decoder(sku: str, filler: int) -> None:
     pair = max(MODELS[sku].protocol_ids)
     model = resolve(MODELS[sku], "9.99.99", "9.99.99", pair, wifi_firmware="9.99.99", wifi_hardware="9.99.99")
+    answers = decode(model, frame(0xAA, 0x05, 0x15, 0x01)) is not None  # one lamp only reports modes combined
     for mode in range(256):
-        decode(model, frame(0xAA, 0x05, mode, *[filler] * 16))
+        event = decode(model, frame(0xAA, 0x05, mode, *[filler] * 16))
+        assert not answers or (isinstance(event, Reply) and "mode" in event.fields), mode
 
 
 @pytest.mark.parametrize(

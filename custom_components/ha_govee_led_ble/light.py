@@ -33,7 +33,7 @@ from .protocol.writers.projector import SourceEdit
 from .runtime import intents
 from .runtime.commands import CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent
-from .runtime.status import WHITE_WITHOUT_TEMPERATURE
+from .runtime.status import UNKNOWN_MODE, WHITE_WITHOUT_TEMPERATURE
 from .storage import StorageError
 from .studio import get_studio, public_record, source
 from .studio.saved import SourceKind
@@ -264,7 +264,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     def effect(self) -> str | None:
         if not supported_categories(self.coordinator.resolved):
             return None
-        mode = self._mode
+        if (mode := self._mode) == UNKNOWN_MODE:
+            return None
         listed = self.coordinator.effect_entries()
         applied = self._applied(mode) if mode is not None else None
         fallback = EFFECT_CUSTOM if applied == EFFECT_CUSTOM else EFFECT_OFF

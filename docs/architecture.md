@@ -85,7 +85,9 @@ A model's types only read, which keeps the generated code small.  A model that b
 with `-builds-messages: true` under `meta`.
 
 **Unexpected messages.** A light that sends something its `.ksy` does not cover stays available; only the affected value is
-unknown.  [`runtime/unexpected.py`](../custom_components/ha_govee_led_ble/runtime/unexpected.py) sorts what arrived:
+unknown.  A colour-mode reply it cannot read still answers the read, with the mode unknown: it replaces the mode shown,
+confirms no write and is never put back as a static colour.
+[`runtime/unexpected.py`](../custom_components/ha_govee_led_ble/runtime/unexpected.py) sorts what arrived:
 
 | What arrived | Diagnostics | Repair notice |
 |---|---|---|

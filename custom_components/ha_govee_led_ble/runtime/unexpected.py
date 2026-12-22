@@ -69,6 +69,15 @@ def _records(data: bytes) -> list[tuple[int, bytes]]:
     return records
 
 
+def without_mode_record(data: bytes) -> bytes | None:
+    """A combined reply less its one mode record; None without exactly one."""
+    records = _records(data)
+    rest = [(number, body) for number, body in records if number != _MODE or not body]
+    if len(rest) != len(records) - 1:
+        return None
+    return b"".join(bytes((number, len(body))) + body for number, body in rest)
+
+
 def _record(number: int, body: bytes) -> str:
     return _mode(body[0]) if number == _MODE and body else f"record 0x{number:02x}"
 

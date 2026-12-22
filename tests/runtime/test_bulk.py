@@ -22,7 +22,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Query, SetRegister, frames
-from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from custom_components.ha_govee_led_ble.runtime.status import UNKNOWN_MODE, Reply, decode
 from tests.fake_lamp import ADDRESS, Domain, Speaks, bulk_frames, frame
 from tests.lamps import BULK
 
@@ -315,3 +315,12 @@ async def test_partial_bulk_data_does_not_cross_a_planned_reconnection(hass, lam
         lamp.clients[-1].notify(replies[1])
     assert device.state.value("brightness") == 100
     await device.release()
+
+
+@pytest.mark.parametrize("bad", [bytes([0xA3, 0]), bytes([4, 1, 10, 4, 1, 50])], ids=["refused", "duplicate"])
+def test_an_unlisted_mode_does_not_excuse_another_bad_record(bad: bytes) -> None:
+    mode = bytes([5, 2, 0x7B, 1])
+    [alone] = bulk_frames(mode)
+    reply = decode(GRADUAL_BULK, alone)
+    assert isinstance(reply, Reply) and reply.fields == {"mode": UNKNOWN_MODE}
+    assert all(decode(GRADUAL_BULK, packet) is None for packet in bulk_frames(mode + bad))
