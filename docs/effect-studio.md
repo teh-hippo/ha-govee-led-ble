@@ -66,10 +66,11 @@ Saving to the Studio library alone does not write to the light.
 
 ## Model notes
 
-### Bulbs: H6006 and H600A
+### Bulbs: H6006, H6008, H600A and H600B
 
 The H6006 is a single E27 Smart LED Bulb with dimming, RGB colour, 2700–6500 K white, built-in scenes and custom whole-bulb palette effects.
-On H6006 and H600A, choose **Single** to animate the whole bulb with Fade, Jumping, Blinking or Breathe, or **Multi** to mix styles.
+The H6008 Smart LED Bulb is a single RGBWW bulb with whole-bulb dimming, RGB colour, 2700–6500 K white, built-in scenes and custom palette effects.
+On these bulbs, choose **Single** to animate the whole bulb with Fade, Jumping, Blinking or Breathe, or **Multi** to mix styles.
 
 ### Strips: H613B, H613C, H613D, H613E, H6144, H6159 and H6195
 

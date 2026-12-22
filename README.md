@@ -49,7 +49,7 @@ The 10.0 rebuild brought existing models into support without requiring new hard
 | Strip lights | **H1A42**, **H1A43**, **H1AB2**, **H6117**, **H6125**, **H6127**, **H612A**, **H6138**, **H6139**, **H613B**, **H613C**, **H613D**, **H613E**, **H6144**, **H6159**, **H617A**, **H617C**, **H617E**, **H617F**, **H618A**, **H6195**, **H619A**, **H61E5**, **H61F5** |
 | TV backlights, light bars and sync boxes | **H6042**, **H6046**, **H6053**, **H605C**, **H6097**, **H6099**, **H6102**, **H6179**, **H6181**, **H6182**, **H6199**, **H66A0**, **H8604** |
 | Lamps, ceiling lights and projectors | **H1771**, **H601C**, **H6020**, **H6022**, **H6072**, **H6076**, **H607C**, **H6093**, **H60A1**, **H60A6**, **H60B0**, **H60B2** |
-| Bulbs | **H6006**, **H600A**, **H600B** |
+| Bulbs | **H6006**, **H6008**, **H600A**, **H600B** |
 | String, curtain and outdoor lights | **H7020**, **H7025**, **H7029**, **H7046**, **H705A**, **H705F**, **H70B1**, **H70C2** |
 
 ## Installation
@@ -78,6 +78,7 @@ Confirm the discovered model or enter the light's Bluetooth address and exact mo
 Only models in [Device support](#device-support) are supported.
 Automatic discovery ignores unrecognised or incomplete Bluetooth names.
 If a supported light is not discovered, you can still enter its address and model manually.
+The H6008 must be in Bluetooth range and advertising a supported protocol ID, even when entered manually.
 Where offered, **Register Effect Studio panel** adds one shared sidebar panel while any enabled light requests it.
 Hide it just for yourself in your Home Assistant profile.
 

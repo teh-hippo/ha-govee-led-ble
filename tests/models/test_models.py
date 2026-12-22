@@ -325,7 +325,7 @@ def test_catalogue_refuses_misidentified_or_malformed_scenes(monkeypatch, change
 @pytest.mark.parametrize(
     "sku",
     (
-        "H1771 H1A42 H1A43 H1AB2 H6006 H600A H600B H601C H6020 H6022 H6046 H6053 H605C H6072 H6076 H607C H6093 H6097 "
+        "H1771 H1A42 H1A43 H1AB2 H6006 H6008 H600A H600B H601C H6020 H6022 H6046 H6053 H605C H6072 H6076 H607C H6093 H6097 "
         "H6099 H60A1 H60A6 H60B0 H60B2 H6102 H6117 H6125 H6127 H612A H6138 H6139 H613B H613C H613D H613E "
         "H6159 H617A H617C H617E H617F "
         "H6181 H6182 H618A H6199 H619A H61E5 H61F5 H66A0 H7020 H7025 H7029 H705A H70C2 H8604"
@@ -1073,6 +1073,32 @@ async def test_compact_discovery_waits_for_complete_advertisement(hass, enable_b
     (flow,) = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert flow["step_id"] == "bluetooth_confirm"
     assert flow["context"]["title_placeholders"] == {"name": "H60A1"}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "ihoment_H6008_EEFF",
+        "Govee_H6008_EEFF",
+        "Minger_H6008_EEFF",
+        "GBK_H6008_EEFF",
+        "GVH6008_EEFF",
+        "GVH6008EEFF",
+        "GV6008EEFF",
+        "GVH6008EEF",
+    ],
+)
+@pytest.mark.parametrize("pair", [(1, 1), (2, 1), (1, 2), (3, 1), (9, 9), None])
+async def test_bulb_discovery_requires_a_registered_pair(hass, enable_bluetooth, name, pair) -> None:
+    data = {} if pair is None else {0x8801: bytes((0xEC, 0, *pair))}
+    info = BluetoothServiceInfo(name, "AA:BB:CC:DD:EE:01", -60, data, {}, [], "local")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
+    if name == "GVH6008EEF":
+        assert result["type"] is FlowResultType.ABORT and result["reason"] == "not_supported"
+    elif pair in {(1, 1), (2, 1)}:
+        assert result["type"] is FlowResultType.FORM and result["step_id"] == "bluetooth_confirm"
+    else:
+        assert result["type"] is FlowResultType.ABORT and result["reason"] == "unsupported_protocol_id"
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)

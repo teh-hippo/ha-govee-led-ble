@@ -6,6 +6,7 @@ from ..frame import child, rgb_node, serialize_frame
 
 Whole = load_generated_class("whole_colour", "WholeColour")
 _WARM_WHITE = KelvinRange(2700, 6500)
+_BOUNDED_PICKER = KelvinRange(2700, 6500, palette_aliases=True)
 _PICKER_KELVIN = {
     rgb: value
     for index, alias in enumerate(
@@ -19,6 +20,10 @@ _PICKER_KELVIN = {
     for value, canonical in (_WARM_WHITE(_WARM_WHITE.low + index * KELVIN_STEP),)
     for rgb in (canonical, tuple(bytes.fromhex(alias)))
 }
+
+
+def bounded_picker_kelvin(rgb: Rgb) -> int | None:
+    return _BOUNDED_PICKER.kelvin_of(rgb)
 
 
 def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
@@ -40,5 +45,11 @@ def companion_static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: in
 def picker_static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
     """Keep the picked RGB; an exact white-palette match also carries its temperature and canonical colour."""
     if not kelvin and (value := _PICKER_KELVIN.get(rgb_direct)) is not None:
+        kelvin, preview = _WARM_WHITE(value)
+    return static_colour(rgb_direct, kelvin, preview, mask)
+
+
+def bounded_picker_static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
+    if not kelvin and (value := bounded_picker_kelvin(rgb_direct)) is not None:
         kelvin, preview = _WARM_WHITE(value)
     return static_colour(rgb_direct, kelvin, preview, mask)
