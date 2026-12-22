@@ -7,10 +7,10 @@ import type { DeviceCatalogue, GroupedContent, PaletteContent } from "./types";
 type Group = GroupedContent["groups"][number];
 
 export function renderBulbGroups(
-  content: GroupedContent, catalogue: DeviceCatalogue, count: number, disabled: boolean,
+  content: GroupedContent, catalogue: DeviceCatalogue, disabled: boolean,
   change: (value: GroupedContent, interaction?: LivePreviewInteraction) => void,
 ) {
-  const bulbs = Array.from({ length: count }, (_, i) => i + 1);
+  const bulbs = Array.from({ length: catalogue.grouped_positions ?? 0 }, (_, i) => i + 1);
   const free = bulbs.find(bulb => !content.groups.some(group => group.bulbs.includes(bulb)));
   const install = (groups: Group[], interaction?: LivePreviewInteraction) => change({ kind: "grouped", groups }, interaction);
   return html`

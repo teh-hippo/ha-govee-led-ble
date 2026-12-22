@@ -135,7 +135,7 @@ class Defaults:
         if isinstance(intent, Scene):
             body = intent.body if intent.body is not None else scene.param
         elif isinstance(intent, NativeEffect) and intent.scene:
-            body = native_bodies.encode(intent.body)
+            body = model.native_families[intent.family].to_catalogue(native_bodies.encode(intent.body))
         else:
             raise EffectError("scene content did not compile as a scene")
         if check is not None:

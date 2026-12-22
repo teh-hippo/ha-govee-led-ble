@@ -964,7 +964,7 @@ export class GoveeLedEffectStudio extends LitElement {
     }
     if (this.content.kind === "grouped" && this.model.editorCatalogue) {
       return html`${this.renderEditorHeading()}${renderBulbGroups(
-        this.content, this.model.editorCatalogue, this.model.selectedDevice?.segment_count ?? 0, this.editorDisabled,
+        this.content, this.model.editorCatalogue, this.editorDisabled,
         (content, interaction) => this.editor.customContentChanged(content, interaction),
       )}`;
     }

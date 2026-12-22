@@ -109,7 +109,7 @@ _.DELICATE
 
 # --- Kaitai generated classes expose these through their generated protocols ---
 _.len_effect  # raster_drawing prefixes the complete graffiti body
-_.imported_marker  # point_layers includes this only for imported paint
+_.unknown_extra  # grouped_effect.ksy writes zero
 _.aurora_speed
 _.effect_speed
 _.opaque_tail  # projector.ksy retains the extension on source edits

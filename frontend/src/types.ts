@@ -63,6 +63,7 @@ export interface DeviceCatalogue {
   spatial_controls?: Record<string, SpatialControls>;
   projection?: ProjectionContent[];
   drawing?: DrawingCatalogue;
+  grouped_positions?: number;
   sized_palette?: SizedPaletteCatalogue;
   scene_groups?: SceneGroupsCatalogue;
   music: MusicCatalogue | null;

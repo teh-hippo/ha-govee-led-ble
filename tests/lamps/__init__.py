@@ -613,9 +613,9 @@ NATIVE = Model(
     native_families={
         1: NativeFamily(EffectKind.NATIVE_DIY, Transfer.BYTE_INDEX, native_bodies.SUBTYPE),
         2: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.WORD_INDEX, native_bodies.SUBTYPE),
-        774: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.WORD_INDEX, NATIVE_BODY_SUBTYPE),
-        797: NativeFamily(EffectKind.NATIVE_DIY, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE),
-        798: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.WORD_INDEX, NATIVE_BODY_SUBTYPE),
+        774: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.WORD_INDEX, NATIVE_BODY_SUBTYPE, marked=True),
+        797: NativeFamily(EffectKind.NATIVE_DIY, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, marked=True),
+        798: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.WORD_INDEX, NATIVE_BODY_SUBTYPE, marked=True),
     },
     controls=frozenset({Control.POWER_ON_BEHAVIOUR}),
     rules=(

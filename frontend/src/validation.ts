@@ -88,6 +88,9 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     ...(catalogue.accumulation === undefined ? {} : { accumulation: decodeTemplates(catalogue.accumulation, `${name}.accumulation`) }),
     ...(catalogue.fades === undefined ? {} : { fades: decodeTemplates(catalogue.fades, `${name}.fades`) }),
     ...(catalogue.drawing === undefined ? {} : { drawing: decodeDrawingCatalogue(catalogue.drawing) }),
+    ...(catalogue.grouped_positions === undefined ? {} : {
+      grouped_positions: number(catalogue.grouped_positions, `${name}.grouped_positions`),
+    }),
     ...(catalogue.projection === undefined ? {} : {
       projection: array(catalogue.projection, "projection").map(decodeProjection),
     }),

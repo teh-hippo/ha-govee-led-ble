@@ -3,11 +3,12 @@
 from .. import capabilities
 from ..vocab import (
     BLUE,
-    CHROMATIC_SCENE,
     EDITOR_ROUTE,
     FLAGGED_COLOUR_QUERY,
     GREEN,
+    GROUPED_BODY_SUBTYPE,
     MUSIC_PALETTE,
+    NATIVE_BODY_SUBTYPE,
     NO_COLOUR,
     RED,
     BulbMusic,
@@ -24,6 +25,7 @@ from ..vocab import (
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
+    NativeFamily,
     Outcome,
     PaletteSpec,
     PaletteSubstyle,
@@ -31,10 +33,12 @@ from ..vocab import (
     Queries,
     Read,
     Rule,
+    SceneOperation,
     Scenes,
     SectionLayout,
     StandardCommands,
     StandardStatus,
+    Transfer,
     When,
     replace,
 )
@@ -122,7 +126,13 @@ MODEL = Model(
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     controls=frozenset({Control.POWER_ON_BEHAVIOUR}),
-    scenes=Scenes("h7046", native_upload=CHROMATIC_SCENE),
+    scenes=Scenes("h7046", operations=frozenset(SceneOperation) - {SceneOperation.COMPOSE}),
+    native_families={
+        891: NativeFamily(EffectKind.DRAWING, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, marked=True),
+        892: NativeFamily(EffectKind.GROUPED, Transfer.WORD_INDEX, GROUPED_BODY_SUBTYPE, marked=True),
+        894: NativeFamily(EffectKind.PALETTE, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, marked=True),
+        895: NativeFamily(EffectKind.PALETTE, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, marked=True),
+    },
     music=Music(
         body_format="counted_palette",
         modes=(
@@ -162,7 +172,11 @@ MODEL = Model(
             ),
         ),
     ),
-    effects={EffectKind.PALETTE: EDITOR_ROUTE, EffectKind.GROUPED: EDITOR_ROUTE},
+    effects={
+        EffectKind.PALETTE: EDITOR_ROUTE,
+        # Each of the ten positions is the matching bulb on both strings.
+        EffectKind.GROUPED: replace(EDITOR_ROUTE, transfer=Transfer.WORD_INDEX, positions=10),
+    },
     rules=(
         Rule(
             "colour temperature range",
@@ -187,7 +201,7 @@ MODEL = Model(
     ),
     palette=PaletteSpec(
         families=(
-            _palette(10, "Dyeing", _EFFECT.dyeing, variants=(_UP, _DOWN, _CYCLE), speed_min=1, grouped=True),
+            _palette(10, "Dyeing", _EFFECT.dyeing, variants=(_UP, _DOWN, _CYCLE), speed_min=1),
             # Keep saved editor IDs separate from other bulb strings' overlapping wire codes.
             _palette(101, "Fade 1", _EFFECT.fade, 1, grouped=True),
             _palette(102, "Fade 2", _EFFECT.fade, 2),

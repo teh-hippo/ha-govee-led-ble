@@ -5,11 +5,8 @@ meta:
   imports:
     - shared_values
 doc: |
-  Length-bounded layers retain unknown parameters and extension bytes. The
-  marker is part of the effect body, separate from the upload envelope.
+  Length-bounded layers retain unknown parameters and extension bytes.
 seq:
-  - id: marker
-    contents: [0x50]
   - id: len_payload
     type: u2
     doc: Byte length of the complete body following this field.

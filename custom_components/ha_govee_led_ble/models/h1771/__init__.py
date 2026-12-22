@@ -75,7 +75,7 @@ _SECOND = (
 MODEL = Model(
     sku="H1771",
     effects={EffectKind.DUAL_SECTION: EDITOR_ROUTE},
-    native_families={957: NativeFamily(EffectKind.DUAL_SECTION, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE)},
+    native_families={957: NativeFamily(EffectKind.DUAL_SECTION, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, marked=True)},
     native_presets=(
         *(
             NativePreset(n, f"Section 1 {name}", 957, NATIVE_BODIES.DualBody(layer, None))
@@ -120,7 +120,6 @@ MODEL = Model(
                 SceneOperation.NATIVE,
             }
         ),
-        selector_codes=frozenset(range(23879, 23887)),
     ),
     music=Music(
         body_format="counted_palette",

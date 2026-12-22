@@ -197,9 +197,10 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   tests only; rendering, acknowledgement and device-specific catalogue availability remain unverified.
 - **H6046 noncanonical bar flags have no device evidence.** The reference reads any flags other than `00`, `01`,
   `10` or `11` as both bars off; the integration does the same. Their physical meaning is unverified.
-- **H60A6 native uploads have no new hardware qualification.** The message definitions and byte records cover
-  their layer fields, A4 framing and acknowledgement. Rendering, timing and upload refusals have only fake-lamp
-  coverage.
+- **H60A6, H7046 and H1771 native scenes are not hardware-qualified.** Their catalogue bodies start with a `50`
+  marker, which the reference checks and never sends.  An H60A6 owner confirmed this for paint
+  ([#862](https://github.com/teh-hippo/ha-govee-led-ble/issues/862)); the other native effects follow the reference.
+  Rendering, timing and upload refusals have only fake-lamp coverage.
 - **H618A segment reads have been tested on one layout.** A real 3/1 lamp on hardware 3.08.01 returned four
   segments per page, although the reference reads three per page on every H618A. Three per page is unobserved.
 - **H6199 on protocol 1/1 has no device evidence.** Its brightness register, colour and music selectors, A1

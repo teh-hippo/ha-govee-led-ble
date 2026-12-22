@@ -44,11 +44,14 @@ def test_native_diy_preserves_mixed_layers_but_cannot_retime_unknown_data() -> N
         native.matrix_speed(data, 50)
 
 
-def test_native_paint_preserves_unknown_layers_only_with_import_marker() -> None:
+def test_native_paint_preserves_unknown_layers() -> None:
     body = native.PaintBody((UNKNOWN,), PALETTE[0], 50, 1)
     assert native.decode(native.encode(body), body_type=native.PaintBody) == body
-    with pytest.raises(ValueError, match="import marker"):
-        native.decode(native.direct_paint(body), body_type=native.PaintBody)
+
+
+def test_grouped_scene_merges_identical_effects_and_clears_the_unused_field() -> None:
+    scene = bytes.fromhex("000302 0400 0a6700 0200 0b01 0900 0a0000 0200 0a02 0200 0a4c00 0200 0b01")
+    assert effect_bodies.grouped_scene(10, scene) == bytes.fromhex("000202 0900 0a0000 0200 0a02 0600 0a0000 0200 0b01")
 
 
 def test_native_palette_refuses_empty_colours_and_out_of_range_speed() -> None:

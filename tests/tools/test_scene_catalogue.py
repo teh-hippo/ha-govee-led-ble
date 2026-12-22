@@ -259,7 +259,7 @@ def test_chromatic_speed_options() -> None:
     config = {"defSpeedIndex": 2, "speeds": [30, 55, 80]}
     entry.update(sceneType=5, diyEffectCode=[891], speedInfo={"supSpeed": True, "config": json.dumps(config)})
     assert build_catalogue(raw, SKU)["effects"][0]["speed"] == {"default_index": 2, "layer_speeds": [[30], [55], [80]]}
-    assert chromatic_speed(bytes.fromhex("500b4e0007"), 55) == bytes.fromhex("500b370007")
+    assert chromatic_speed(bytes.fromhex("0b4e0007"), 55) == bytes.fromhex("0b370007")
     entry.update(diyEffectCode=[892], speedInfo={"supSpeed": True, "config": '{"speeds":[{"speeds":[],"defIndex":0}]}'})
     assert "speed" not in build_catalogue(raw, SKU)["effects"][0]
 

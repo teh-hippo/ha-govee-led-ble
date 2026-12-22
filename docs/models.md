@@ -90,6 +90,10 @@ H7025 checks the fourth byte of A3/58 and A3/41 acknowledgements for success, sk
 The same effect can have different palette limits, fixed settings and group eligibility in different presets.
 Use the resolved family's settings for both standalone and grouped uploads, not another string's matching numeric effect.
 
+Catalogue bodies for native scenes start with a `50` marker that the lamp is never sent.  Set `NativeFamily.marked`
+so the runtime checks and removes it.  Keep the catalogue unchanged: saved scene settings are compared with it.
+`EffectRoute.positions` is the number of bulbs a group's mask covers, which can be fewer than the lamp has.
+
 H6022 checks absolute byte 2 of A3/58 for catalogue scenes and byte 3 for authored drawings.
 Its authored route selects `upload_reply="prefix_status"`, as H6093 does for authored projection.
 

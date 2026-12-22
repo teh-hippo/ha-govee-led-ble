@@ -61,9 +61,9 @@ def catalogue_content(
             }
         if scene.scene_type is SceneType.NATIVE and scene.native_family is not None:
             family = model.native_families.get(scene.native_family)
-            if family is not None and family.body in {EffectKind.NATIVE_DIY, EffectKind.NATIVE_PAINT}:
+            if family is not None and family.marked and family.body in {EffectKind.NATIVE_DIY, EffectKind.NATIVE_PAINT}:
                 body_type = native_bodies.PaintBody if family.body is EffectKind.NATIVE_PAINT else native_bodies.DiyBody
-                decoded = native_bodies.decode(param, body_type=body_type)
+                decoded = native_bodies.decode(family.from_catalogue(param), body_type=body_type)
                 return native.content(decoded, scene.native_family, template, speed_index)
     except EOFError, EffectError, KaitaiStructError, TypeError, ValueError, ValidationFailedError:
         pass
@@ -75,7 +75,9 @@ def encode(model: Model, content: Mapping[str, Any], scene: Scene) -> bytes:
     if kind == SCENE_BUILTIN_KIND:
         return scene.param
     if kind in {NATIVE_DIY_KIND, NATIVE_PAINT_KIND} and scene.scene_type is SceneType.NATIVE:
-        return native_bodies.encode(native.decode(model, content, scene=True))
+        assert scene.native_family is not None
+        family = model.native_families[scene.native_family]
+        return family.to_catalogue(native_bodies.encode(native.decode(model, content, scene=True)))
     if kind == SCENE_PALETTE_KIND and scene.scene_type is SceneType.PALETTE:
         return _encode_palette(content)
     if kind == SCENE_LAYERED_KIND and scene.scene_type is SceneType.LAYERED:

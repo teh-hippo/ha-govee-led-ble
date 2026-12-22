@@ -68,7 +68,7 @@ def _uploaded(m: Model, intent: PaintDiy | PaletteDiy | LayeredEffect) -> list[b
             if route.transfer is Transfer.WORD_INDEX:
                 points = tuple(native_bodies.PaintGroup(fill, indices) for fill, indices in groups)
                 layer = native_bodies.PaintLayer(points, effect, speed, level, 1, 10_000)
-                paint = native_bodies.direct_paint(native_bodies.PaintBody((layer,), background, 100, 0))
+                paint = native_bodies.encode(native_bodies.PaintBody((layer,), background, 100, 0))
                 return [*fragment_word_indexed(native_bodies.SUBTYPE, paint), _start(route, intent)]
             route = _transferred(m, EffectKind.PAINTED, Transfer.BYTE_INDEX)
             return [*effect_bodies.paint_diy(effect, speed, level, background, groups), _start(route, intent)]
@@ -164,6 +164,9 @@ def _scene(m: Model, key: str, speed_option: int | None = None, body: bytes | No
             param, scene.speed_pages, layer_speed, compose=scene.scene_type is SceneType.COMPOSE
         )
     elif param and scene.scene_type is SceneType.NATIVE:
+        family = m.native_families.get(scene.native_family) if scene.native_family is not None else None
+        if family is not None:
+            param = family.from_catalogue(param)
         if scene.speed_range is not None and speed_option is not None:
             param = native_bodies.matrix_speed(param, speed_option)
         elif scene.native_speeds and speed is not None:
@@ -178,9 +181,12 @@ def _scene(m: Model, key: str, speed_option: int | None = None, body: bytes | No
         if m.scenes.native_upload is not None:
             upload = m.scenes.native_upload(param)
         else:
-            family = m.native_families.get(scene.native_family) if scene.native_family is not None else None
             if family is None or family.body is EffectKind.SIZED_PALETTE:
                 raise ValueError("native scene has no family route on this identity")
+            if family.body is EffectKind.GROUPED:
+                positions = m.effects[EffectKind.GROUPED].positions
+                assert positions is not None
+                param = effect_bodies.grouped_scene(positions, param)
             upload = _native_upload(family, param)
     elif param and scene.scene_type is SceneType.PALETTE:
         upload = effect_bodies.palette_scene(param)

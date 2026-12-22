@@ -1038,6 +1038,11 @@ H6139_MUSIC_COMPANIONS = (
     "The reference names companion mode 0x31 shiny, not radiant, and defaults bloom and shiny to its seven-colour "
     "music palette, which the rebuild sends; master sent one red colour."
 )
+CATALOGUE_MARKER = (
+    "master sent the catalogue's leading 50; the reference checks it, drops it and sends the rest.  An H60A6 owner "
+    "saw paint drawn one byte early with it and correctly without it (#862)"
+)
+SLEEP_SCENE_UPLOAD = "master only selected the eight sleep scenes; the reference uploads each one first"
 PICKER_KELVIN = (
     "the reachable whole-colour picker repeats its temperature-table RGB in the direct and companion fields; "
     "master left the direct RGB field at its generic default"
@@ -2057,6 +2062,16 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
             "pact1.1-fw1.10.04-hw3.05.00",
         )
         for name in ("awaken c", "dracarys", "green reign", "halloween-a")
+    ),
+    ("H1771", "", "scene.tranquility", "differs", SLEEP_SCENE_UPLOAD),
+    *(
+        ("H60A6", "", name, "differs", CATALOGUE_MARKER)
+        for name in (
+            "scene.night",
+            "scene.sunrise",
+            "effect.advanced.template:native:",
+            "effect.single-layer.template:native:",
+        )
     ),
     *(
         (
