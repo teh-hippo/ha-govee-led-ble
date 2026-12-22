@@ -403,8 +403,8 @@ export class PanelModel {
 
   public get completeDraft(): boolean {
     if (this.content.kind === "grouped") return this.content.groups.some(group => group.bulbs.length) &&
-      this.content.groups.every(group => !group.designDraft && (!group.bulbs.length || group.child.kind !== "drawing" ||
-        group.child.layers.every(layer => layer.pixels.some(Boolean))));
+      this.content.groups.every(group => !group.bulbs.length || group.child.kind !== "drawing" ||
+        group.child.layers.every(layer => layer.pixels.some(Boolean)));
     if (this.content.kind === "scene_groups") return !this.sceneGroupsDraftError;
     if (this.content.kind === "drawing") return this.content.layers.every(layer => layer.pixels.some(Boolean));
     return this.content.kind !== "static_rgb" || this.content.segments.every(colour => colour !== null);

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
+import type { Page } from "@playwright/test";
 import { parseAst } from "rolldown/parseAst";
 import { Visitor } from "rolldown/utils";
 import integrationManifest from "../../../custom_components/ha_govee_led_ble/manifest.json" with { type: "json" };
@@ -10,117 +11,250 @@ import { expect, test } from "./test";
 const assets = resolve(import.meta.dirname, "../../../custom_components/ha_govee_led_ble/frontend");
 const bootstrap = "effect-studio-bootstrap.js";
 
-test.describe("bulb designs", () => {
+test.describe("bulb looks", () => {
+  const url = "/tests/browser/fixtures/bulb-editor.html?packaged";
   test.beforeEach(async ({ page }) => {
     await page.route("**/packaged-studio/**", route => route.fulfill({ path: resolve(assets, bootstrap), contentType: "text/javascript" }));
-    await page.goto("/tests/browser/fixtures/bulb-editor.html?packaged");
-    await page.getByRole("button", { name: /Garden lights/ }).tap();
+    await page.goto(url);
+    await page.getByRole("button", { name: /^Garden lights/ }).tap();
   });
 
-  test("drag paints a stroke and panel Undo restores all assignments", async ({ page }) => {
-    const strip = page.locator(".string");
-    await strip.scrollIntoViewIfNeeded();
-    const start = (await strip.locator("button").nth(1).boundingBox())!;
-    const end = (await strip.locator("button").nth(3).boundingBox())!;
+  const parts = (page: Page) => {
+    const editor = page.locator("govee-bulb-editor");
+    return {
+      editor,
+      bulb: (n: number) => editor.getByRole("button", { name: new RegExp(`^Edit bulb ${n},`) }),
+      tick: (n: number) => editor.getByRole("checkbox", { name: `Select bulb ${n}`, exact: true }),
+      look: (name: string) => editor.getByRole("group", { name: "Look", exact: true }).getByRole("button", { name, exact: true }),
+      saved: editor.getByRole("group", { name: "Saved looks" }),
+      selected: () => editor.locator(".pick[aria-pressed=true]").evaluateAll(bulbs => bulbs.map(bulb => Number((bulb as HTMLElement).dataset.segment) + 1)),
+    };
+  };
+
+  test("one bulb changes alone, ticked bulbs change together, and Undo restores them", async ({ page }) => {
+    const { bulb, tick, look, editor } = parts(page);
+    await bulb(3).tap();
+    await look("One colour").tap();
+    await expect(bulb(3)).toHaveAccessibleName("Edit bulb 3, One colour");
+    await expect(bulb(7)).toHaveAccessibleName("Edit bulb 7, Split");
+    await tick(1).tap();
+    await expect(editor.getByText("2 bulbs", { exact: true })).toBeVisible();
+    await expect(look("One colour")).toHaveAttribute("aria-pressed", "true");
+    await look("Three colours").tap();
+    await expect(bulb(1)).toHaveAccessibleName("Edit bulb 1, Three colours");
+    await expect(bulb(5)).toHaveAccessibleName("Edit bulb 5, Tide");
+    await page.getByRole("button", { name: "Undo", exact: true }).tap();
+    await expect(bulb(1)).toHaveAccessibleName("Edit bulb 1, Tide");
+  });
+
+  test("dragging selects a run, All selects every bulb and one stays selected", async ({ page }) => {
+    const { bulb, tick, editor, selected } = parts(page);
+    await bulb(4).scrollIntoViewIfNeeded();
+    const start = (await bulb(4).boundingBox())!;
+    const end = (await bulb(2).boundingBox())!;
     await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
     await page.mouse.down();
     await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 12 });
     await page.mouse.up();
-    await expect(strip.getByRole("button", { name: /Bulb [234], Tide/ })).toHaveCount(3);
+    expect(await selected()).toEqual([2, 3, 4]);
+    await editor.getByRole("checkbox", { name: "All", exact: true }).tap();
+    expect(await selected()).toHaveLength(10);
+    await editor.getByRole("checkbox", { name: "All", exact: true }).tap();
+    expect(await selected()).toEqual([4]);
+    await tick(4).tap();
+    await expect(tick(4)).toBeChecked();
+    await bulb(9).press("Enter");
+    expect(await selected()).toEqual([9]);
+  });
+
+  test("switching looks keeps the buttons in place and the work in each look", async ({ page }) => {
+    const { bulb, look, editor } = parts(page);
+    await bulb(3).tap();
+    const top = () => look("Off").evaluate(button => button.getBoundingClientRect().top + scrollY);
+    const before = await top();
+    for (const name of ["Off", "One colour", "Three colours", "Effect", "Draw"]) {
+      await look(name).tap();
+      expect(await top()).toBeCloseTo(before, 0);
+      await expect(editor.locator(".stage .globe")).toHaveCount(1);
+    }
+    await expect(bulb(3)).toHaveAccessibleName("Edit bulb 3, Split");
+  });
+
+  test("saved looks are listed by type; editing one stays local until it is saved", async ({ page }) => {
+    const { bulb, look, saved, editor } = parts(page);
+    await bulb(1).tap();
+    await expect(saved.getByRole("button", { name: "Dusk" })).toHaveCount(0);
+    await look("Draw").tap();
+    await saved.getByRole("button", { name: "Dusk" }).tap();
+    await expect(saved.getByRole("button", { name: "Save look", exact: true })).toBeDisabled();
+    await editor.getByRole("button", { name: "Animation" }).tap();
+    await expect(editor.getByText(/Also used in Porch/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+    await saved.getByRole("button", { name: "Save look", exact: true }).tap();
+    await expect(editor.getByText("Saved Dusk.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Undo", exact: true }).first()).toBeDisabled();
+    await editor.getByRole("button", { name: "Picture" }).tap();
+    await saved.getByRole("button", { name: "Save look", exact: true }).tap();
+    await expect(editor.getByText("Saved Dusk.")).toBeVisible();
+    await expect(look("Draw")).toHaveAttribute("aria-pressed", "true");
+    await saved.getByRole("button", { name: "Rename look" }).tap();
+    await editor.getByLabel("Name", { exact: true }).fill("Evening");
+    await editor.getByRole("dialog").getByRole("button", { name: "Save" }).tap();
+    await expect(bulb(6)).toHaveAccessibleName("Edit bulb 6, Evening");
+  });
+
+  test("a bulb can be saved as a new look and duplicate names are refused", async ({ page }) => {
+    const { bulb, look, saved, editor } = parts(page);
+    await bulb(3).tap();
+    await look("One colour").tap();
+    await saved.getByRole("button", { name: "Save as new look" }).tap();
+    await editor.getByLabel("Name", { exact: true }).fill("dusk");
+    await editor.getByLabel("Name", { exact: true }).press("Enter");
+    await expect(editor.getByRole("alert")).toHaveText("That name is already used.");
+    await editor.getByLabel("Name", { exact: true }).fill("Candle");
+    await editor.getByLabel("Name", { exact: true }).press("Enter");
+    await expect(saved.getByRole("button", { name: "Candle" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("dragging one of three colours leaves the others alone", async ({ page }) => {
+    const { bulb, look, editor } = parts(page);
+    await bulb(3).tap();
+    await look("One colour").tap();
+    await look("Draw").tap();
+    await expect(editor.getByRole("combobox", { name: "Effect", exact: true })).toBeVisible();
+    await look("Three colours").tap();
+    await editor.getByRole("button", { name: "Middle", exact: true }).tap();
+    const custom = editor.locator("govee-single-colour-field").getByLabel("Custom colour");
+    const middle = await custom.inputValue();
+    await editor.getByRole("button", { name: "Top", exact: true }).tap();
+    await custom.evaluate((input: HTMLInputElement) => {
+      for (let i = 0; i < 256; i += 1) {
+        input.value = `#${i.toString(16).padStart(2, "0")}${(255 - i).toString(16).padStart(2, "0")}40`;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await expect(custom).toHaveValue("#ff0040");
+    await editor.getByRole("button", { name: "Middle", exact: true }).tap();
+    await expect(custom).toHaveValue(middle);
+    await bulb(1).tap();
+    await bulb(3).tap();
+    await expect(look("Three colours")).toHaveAttribute("aria-pressed", "true");
+    await editor.getByRole("button", { name: "Middle", exact: true }).tap();
+    await expect(custom).toHaveValue(middle);
+  });
+
+  test("a bulb painted one colour with a moving effect is still a drawing", async ({ page }) => {
+    const { bulb, look, editor } = parts(page);
+    await bulb(8).tap();
+    await look("Three colours").tap();
+    await look("One colour").tap();
+    await bulb(1).tap();
+    await bulb(8).tap();
+    await expect(look("One colour")).toHaveAttribute("aria-pressed", "true");
+    await look("Draw").tap();
+    const canvas = editor.getByLabel("Drawing grid");
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    for (let y = 0; y < 6; y += 1) {
+      const inset = y === 5 ? 0.3 : 0.05;
+      const top = box.y + box.height * (y + 0.5) / 6;
+      await page.mouse.move(box.x + box.width * inset, top);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * (1 - inset), top, { steps: 10 });
+      await page.mouse.up();
+    }
+    await editor.getByRole("slider", { name: "Effect Speed" }).press("End");
+    await bulb(3).tap();
+    await bulb(8).tap();
+    await expect(look("Draw")).toHaveAttribute("aria-pressed", "true");
+    await expect(editor.getByRole("slider", { name: "Effect Speed" })).toHaveValue("100");
+  });
+
+  test("Undo shows the look the bulb really has", async ({ page }) => {
+    const { bulb, look, editor } = parts(page);
+    await bulb(1).tap();
+    await look("Three colours").tap();
     await page.getByRole("button", { name: "Undo", exact: true }).tap();
-    await expect(strip.getByRole("button", { name: /Bulb [234], Tide/ })).toHaveCount(0);
+    await expect(look("Effect")).toHaveAttribute("aria-pressed", "true");
+    await expect(editor.getByRole("combobox", { name: "Effect", exact: true })).toBeVisible();
   });
 
-  test("keyboard inspection never paints, duplicates edit independently", async ({ page }) => {
-    const editor = page.locator("govee-bulb-editor");
-    await editor.getByText("Pick design").press("Enter");
-    await editor.getByRole("button", { name: "Bulb 7, Split" }).press("Space");
-    await expect(editor.getByLabel("Design name")).toHaveValue("Split");
-    await editor.getByText("Duplicate").press("Enter");
-    await editor.getByRole("button", { name: "Bulb 7, Split" }).press("Enter");
-    await editor.getByLabel("Design name").fill("New stripes");
-    await editor.getByLabel("Design name").blur();
-    await expect(editor.getByRole("button", { name: "Bulb 7, New stripes" })).toBeAttached();
-    await expect(editor.getByRole("button", { name: "Bulb 3, Split" })).toBeAttached();
-    await page.getByRole("button", { name: "Undo", exact: true }).first().tap();
-    await expect(editor.getByLabel("Design name")).toHaveValue("Split copy");
+  test("renaming a look leaves other selected bulbs alone", async ({ page }) => {
+    const { bulb, tick, saved, editor } = parts(page);
+    await bulb(2).tap();
+    await tick(3).tap();
+    await saved.getByRole("button", { name: "Rename look" }).tap();
+    await editor.getByLabel("Name", { exact: true }).fill("Evening");
+    await editor.getByLabel("Name", { exact: true }).press("Enter");
+    await expect(bulb(2)).toHaveAccessibleName("Edit bulb 2, Evening");
+    await expect(bulb(3)).toHaveAccessibleName("Edit bulb 3, Split");
   });
 
-  test("linked edits remain drafts until saved or unlinked", async ({ page }) => {
-    const editor = page.locator("govee-bulb-editor");
-    await editor.getByRole("button", { name: "Dusk", exact: true }).tap();
-    await expect(editor.getByText(/Used by 1 more: Porch/)).toBeVisible();
-    await editor.getByLabel("Design name").fill("Twilight");
-    await editor.getByLabel("Design name").blur();
-    await expect(editor.getByRole("button", { name: /Bulb \d+, Twilight/ })).toHaveCount(3);
-    const save = page.getByRole("button", { name: "Save", exact: true });
-    await expect(save).toBeDisabled();
-    await editor.getByText("Unlink", { exact: true }).tap();
-    await expect(save).toBeEnabled();
-    await editor.getByLabel("Add from saved").selectOption("dusk");
-    await expect(editor.getByLabel("Design name")).toHaveValue("Dusk");
+  test("an edited look never overwrites a newer version saved elsewhere", async ({ page }) => {
+    const { bulb, saved, editor } = parts(page);
+    await bulb(2).tap();
+    await editor.getByRole("button", { name: "Animation" }).tap();
+    await page.evaluate(() => (window as unknown as { saveElsewhere(id: string, brightness: number): void }).saveElsewhere("dusk", 37));
+    await saved.getByRole("button", { name: "Save look", exact: true }).tap();
+    await expect(editor.getByText(/Dusk changed elsewhere/)).toBeVisible();
+    await saved.getByRole("button", { name: "Dusk" }).tap();
+    await expect(editor.getByRole("slider", { name: "Brightness" })).toHaveValue("37");
   });
 
-  test("saving a shared design updates the library without saving assignments", async ({ page }) => {
-    const editor = page.locator("govee-bulb-editor");
-    await editor.getByRole("button", { name: "Dusk", exact: true }).tap();
-    await editor.getByLabel("Design name").fill("Evening");
-    await editor.getByLabel("Design name").blur();
-    await editor.getByRole("button", { name: "Update shared design", exact: true }).tap();
-    await expect(editor.getByRole("status")).toContainText("Design saved");
-    await expect(editor.getByText(/Linked to Evening/)).toBeAttached();
-    await page.getByRole("button", { name: "Reset", exact: true }).tap();
-    await expect(editor.getByRole("button", { name: /Bulb \d+, Evening/ })).toHaveCount(3);
+  test("a touch scroll that starts on a label does not swallow the next selection", async ({ page }) => {
+    const { bulb, editor, selected } = parts(page);
+    await bulb(2).tap();
+    await editor.locator("label.tick").nth(6).dispatchEvent("pointercancel", { pointerId: 7, isPrimary: true, pointerType: "touch" });
+    await bulb(4).press("Enter");
+    expect(await selected()).toEqual([4]);
   });
 
-  test("previews move only in the direction the effect defines", async ({ page }) => {
-    const first = page.locator(".string .bulb").first();
-    const motion = () => first.locator(".motion").evaluate(element => ({
+  for (const edited of [false, true]) {
+    test(`deleting a look in use keeps the ${edited ? "edited" : "saved"} effect savable`, async ({ page }) => {
+      const { bulb, look, saved, editor } = parts(page);
+      if (edited) {
+        await bulb(3).tap();
+        await look("One colour").tap();
+      }
+      await bulb(2).tap();
+      await saved.getByRole("button", { name: "Delete look" }).tap();
+      await expect(editor.getByRole("dialog")).toContainText("Porch will use warm white instead.");
+      await editor.getByRole("dialog").getByRole("button", { name: "Delete look" }).tap();
+      await expect(editor.getByText(/^Deleted Dusk/)).toBeVisible();
+      await expect(bulb(2)).toHaveAccessibleName("Edit bulb 2, Draw");
+      if (edited) await expect(bulb(3)).toHaveAccessibleName("Edit bulb 3, One colour");
+      await expect(page.getByRole("button", { name: "Undo", exact: true }).first()).toBeDisabled();
+      const save = page.getByRole("button", { name: "Save", exact: true });
+      await expect(save).toBeEnabled();
+      await save.tap();
+      await expect(save).toBeDisabled();
+      await expect(page.getByText(/changed elsewhere/)).toHaveCount(0);
+      await expect(bulb(2)).toHaveAccessibleName("Edit bulb 2, Draw");
+    });
+  }
+
+  test("previews move only in the direction the effect defines, at a relative pace", async ({ page }) => {
+    const { bulb } = parts(page);
+    await bulb(1).tap();
+    const stage = page.locator(".stage .motion");
+    const motion = () => stage.evaluate(element => ({
       arrow: getComputedStyle(element, "::after").content,
       name: getComputedStyle(element.firstElementChild!).animationName,
     }));
+    const seconds = () => stage.locator("span").evaluate(element => parseFloat(getComputedStyle(element).animationDuration));
     expect(await motion()).toEqual({ arrow: '"↓"', name: "fall" });
-    await page.getByRole("combobox", { name: "Variation" }).selectOption({ label: "Up" });
-    await expect.poll(motion).toEqual({ arrow: '"↑"', name: "rise" });
-    await page.getByRole("combobox", { name: "Effect", exact: true }).selectOption({ label: "Chase" });
-    await expect.poll(async () => (await motion()).arrow).toBe('""');
-    await expect(first.locator(".motion")).toHaveClass(/still/);
-  });
-
-  test("a new bulb is designed, then placed, and never asks for a number", async ({ page }) => {
-    const editor = page.locator("govee-bulb-editor");
-    await expect(page.getByText(/destination|overwrite/i)).toHaveCount(0);
-    await editor.getByRole("button", { name: "New bulb" }).tap();
-    await expect(editor.getByRole("heading", { name: "Place Design 5 on the string" })).toBeAttached();
-    await editor.getByLabel("Design name").fill("Ember");
-    await editor.getByLabel("Design name").blur();
-    await editor.getByRole("button", { name: "Drawing", exact: true }).tap();
-    await expect(editor.locator("govee-drawing-editor")).toBeVisible();
-    await editor.getByRole("button", { name: "Moving colours" }).tap();
-    await expect(editor.getByRole("combobox", { name: "Effect", exact: true })).toHaveValue("1");
-    await expect(editor.getByRole("heading", { name: "Place Ember on the string" })).toBeAttached();
-    await editor.getByRole("button", { name: "Bulb 10, Dusk" }).tap();
-    await expect(editor.getByRole("button", { name: "Bulb 10, Ember" })).toBeAttached();
-  });
-
-  test("a faster speed shortens the preview, relative only", async ({ page }) => {
-    const seconds = () => page.locator(".stage .motion span").evaluate(element => parseFloat(getComputedStyle(element).animationDuration));
     const before = await seconds();
     await page.getByRole("slider", { name: "Speed" }).press("End");
     await expect.poll(seconds).toBeLessThan(before);
+    await page.getByRole("combobox", { name: "Variation" }).selectOption({ label: "Up" });
+    await expect.poll(motion).toEqual({ arrow: '"↑"', name: "rise" });
+    await page.getByRole("combobox", { name: "Effect", exact: true }).selectOption({ label: "Chase" });
+    await expect(stage).toHaveClass(/still/);
   });
 
-  test("layers sit above the bulb drawing", async ({ page }) => {
-    await page.getByRole("button", { name: "Canvas", exact: true }).tap();
-    await page.getByRole("button", { name: "Draw a bulb" }).tap();
-    const layers = (await page.getByRole("tablist", { name: "Layers" }).boundingBox())!;
-    const drawing = (await page.locator("canvas[aria-label='Drawing grid']").boundingBox())!;
-    expect(layers.y + layers.height).toBeLessThan(drawing.y);
-  });
-
-  test("Canvas paints top, middle and bottom colours on each bulb", async ({ page }) => {
-    await page.getByRole("button", { name: "Canvas", exact: true }).tap();
-    await page.getByRole("button", { name: /^Patio User-created effect/ }).tap();
+  test("an existing canvas of 20 separate bulbs still opens and edits", async ({ page }) => {
+    await page.getByRole("button", { name: /^Patio/ }).tap();
     const bulbs = page.locator("govee-painted-segment-editor .bulb");
     await expect(bulbs).toHaveCount(20);
     await page.getByRole("button", { name: "Three colours" }).tap();
@@ -131,15 +265,18 @@ test.describe("bulb designs", () => {
     await page.getByRole("button", { name: "One colour" }).tap();
     await bulbs.nth(2).tap();
     await expect(bulbs.nth(2)).toHaveAccessibleName("Bulb 3, #ff453a");
-    await page.getByRole("button", { name: "Undo", exact: true }).tap();
-    await expect(bulbs.nth(2)).toHaveAccessibleName(/^Bulb 3, top /);
   });
 
-  test("deleting a linked drawing names every effect that switches to warm white", async ({ page }) => {
-    await page.getByRole("button", { name: "Canvas", exact: true }).tap();
-    await page.getByRole("button", { name: /^Dusk User-created effect/ }).tap();
-    await page.getByRole("button", { name: "Delete", exact: true }).tap();
-    await expect(page.getByRole("dialog")).toContainText("Garden lights, Porch will use warm white instead.");
+  test("a controller that cannot draw keeps still colours and per-bulb effects", async ({ page }) => {
+    await page.goto(`${url}&no-drawing`);
+    await page.getByRole("button", { name: "New", exact: true }).tap();
+    await expect(page.locator("govee-painted-segment-editor .bulb")).toHaveCount(20);
+    await page.getByRole("button", { name: "Effect per bulb" }).tap();
+    const { bulb, look } = parts(page);
+    await bulb(1).tap();
+    await expect(look("Draw")).toHaveCount(0);
+    await look("Effect").tap();
+    await expect(bulb(1)).toHaveAccessibleName("Edit bulb 1, Effect");
   });
 });
 

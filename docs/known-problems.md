@@ -205,6 +205,8 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   marker, which the reference checks and never sends.  An H60A6 owner confirmed this for paint
   ([#862](https://github.com/teh-hippo/ha-govee-led-ble/issues/862)); the other native effects follow the reference.
   Rendering, timing and upload refusals have only fake-lamp coverage.
+- **H7046 still looks are unconfirmed on a real light.** One- and three-colour bulb looks are sent as a drawing with
+  speed 0.  The reference accepts that speed, but nobody has confirmed that the bulb holds still.
 - **H618A segment reads have been tested on one layout.** A real 3/1 lamp on hardware 3.08.01 returned four
   segments per page, although the reference reads three per page on every H618A. Three per page is unobserved.
 - **H6199 on protocol 1/1 has no device evidence.** Its brightness register, colour and music selectors, A1

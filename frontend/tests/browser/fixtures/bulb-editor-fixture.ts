@@ -16,8 +16,8 @@ const drawing = (pattern: number): Extract<EffectContent, { kind: "drawing" }> =
 });
 const catalogue: DeviceCatalogue = {
   grouped_positions: 10, bulb_colours: true,
-  custom_kinds: ["grouped", "drawing", "palette", "static_rgb"], painted: null, music: null, video: null, layered: null,
-  drawing: { format: "bulb", width: 10, height: 6, max_layers: 3, duration_max: 30000, content: drawing(0) },
+  custom_kinds: ["grouped", "palette", "static_rgb", ...location.search.includes("no-drawing") ? [] : ["drawing" as const]], painted: null, music: null, video: null, layered: null,
+  drawing: location.search.includes("no-drawing") ? undefined : { format: "bulb", width: 10, height: 6, max_layers: 3, duration_max: 30000, content: drawing(0) },
   palette: {
     effects: ["Flow", "Chase"].map((label, i) => ({
       id: label.toLowerCase(), label, family: i + 1, variations: i ? [{ id: "cycle", label: "Cycle", variant: 0 }]
@@ -39,7 +39,14 @@ function item(id: string, name: string, content: EffectContent, version = 1): Li
 }
 const items = [item("string", "Garden lights", grouped), item("dusk", "Dusk", drawing(0)), item("sunrise", "Sunrise", drawing(1)),
   item("other", "Porch", grouped), item("canvas", "Patio", { kind: "static_rgb", rgb_scale: 100, segments: Array.from({ length: 20 }, () => [0, 0, 0]) })];
-const snapshot = () => ({ generation: items.reduce((sum, entry) => sum + entry.version, 0),
+let removed = 0;
+let notify: ((message: unknown) => void) | undefined;
+Object.assign(window, { saveElsewhere(id: string, brightness: number) {
+  const found = items.find(entry => entry.id === id)!;
+  items[items.indexOf(found)] = item(id, found.name, { ...found.content, brightness } as EffectContent, found.version + 1);
+  notify?.(snapshot());
+} });
+const snapshot = () => ({ generation: items.reduce((sum, entry) => sum + entry.version, 0) + removed,
   items: items.map(({ content, ...entry }) => ({ ...entry, kind: content.kind,
     design_ids: content.kind === "grouped" ? content.groups.flatMap(group => group.design_id ?? []) : [] })) });
 const device = () => ({
@@ -48,7 +55,7 @@ const device = () => ({
   wifi_hw_version: null, can_control: true, live_restore: true, active_state: null, retained_music_edit: null, catalogue,
   effect_compatibilities: Object.fromEntries(items.map(entry => [entry.id, { state: "compatible", version: entry.version, reasons: [] }])),
 });
-const user = { owner_id: "test", recent_colours: [], selected_config_entry_id: "entry-a", navigation: { section: "custom", custom_category: "multi-layer" } };
+const user = { owner_id: "test", recent_colours: [], selected_config_entry_id: "entry-a", navigation: { section: "custom", custom_category: "static" } };
 localStorage.setItem("ha_govee_led_ble/effect_studio/live_apply", "false");
 const panel = document.createElement("ha-govee-led-ble-editor") as GoveeLedEffectStudio;
 panel.hass = {
@@ -63,6 +70,17 @@ panel.hass = {
       else items.push(saved);
       return structuredClone({ item: saved, library: snapshot() }) as T;
     }
+    if (type === "library/delete" && found) {
+      items.splice(items.indexOf(found), 1);
+      removed += found.version + 1;
+      for (const entry of items) {
+        if (entry.content.kind !== "grouped" || !entry.content.groups.some(group => group.design_id === found.id)) continue;
+        entry.version += 1;
+        entry.content = { kind: "grouped", groups: entry.content.groups.map(group => group.design_id === found.id
+          ? { bulbs: group.bulbs, name: "Warm white", child: { ...drawing(0), background: [255, 180, 107] } } : group) };
+      }
+      return structuredClone({ deleted: true, library: snapshot() }) as T;
+    }
     const responses: Record<string, unknown> = {
       devices: { integration_version: manifest.version, devices: [device()] }, device: { device: device() },
       "library/list": snapshot(), "library/get": { item: found }, "user_state/get": { user_state: user }, "user_state/update": { user_state: user },
@@ -73,6 +91,9 @@ panel.hass = {
     return structuredClone(responses[type]) as T;
   },
   async callService() { throw Error("No lamp connected"); },
-  connection: { async subscribeMessage() { return () => undefined; } },
+  connection: { async subscribeMessage(callback: (message: unknown) => void, message: { type: string }) {
+    if (message.type.endsWith("library/subscribe")) notify = callback;
+    return () => undefined;
+  } },
 } as HomeAssistant;
 document.body.append(panel);

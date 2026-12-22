@@ -110,7 +110,7 @@ export function editorActionDescriptors(
       break;
     case "saved":
       visible.add("saveAs");
-      if (context.resetDirty) visible.add("reset");
+      visible.add("reset");
       visible.add("delete");
       visible.add("save");
       break;

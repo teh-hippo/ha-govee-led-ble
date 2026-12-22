@@ -436,6 +436,10 @@ export const studioEditorStyles = css`
   }
 
   .actions > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--studio-micro-gap);
     width: var(--studio-editor-action-width);
     min-width: var(--studio-editor-action-width);
     max-width: var(--studio-editor-action-width);

@@ -815,7 +815,8 @@ export function effectContentToWire(content: EffectContent): EffectContent {
   if (content.kind === "grouped") {
     return { kind: content.kind, groups: content.groups.filter(group => group.bulbs.length).map(group => {
       const { designDraft, design_id, design_version, ...snapshot } = group;
-      return designDraft || !design_id ? snapshot : { ...snapshot, design_id, design_version };
+      if (designDraft) return { bulbs: group.bulbs, child: group.child };
+      return !design_id ? snapshot : { ...snapshot, design_id, design_version };
     }) };
   }
   return content.kind === "opaque"

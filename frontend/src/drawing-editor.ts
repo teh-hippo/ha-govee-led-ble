@@ -216,7 +216,7 @@ class DrawingEditor extends LitElement {
 
   private choices<T extends string>(label: string, value: T, values: T[], update: (value: T) => void, disabled = false) {
     const options = values.map(value => ({
-      value, label: value === "overlay" ? (label === "Mode" ? "Canvas" : "Layer") : value[0].toUpperCase() + value.slice(1),
+      value, label: value === "overlay" ? (label === "Mode" ? "Picture" : "Layer") : value[0].toUpperCase() + value.slice(1),
     }));
     return html`<govee-segmented-control .label=${label} .value=${value} .options=${options} .disabled=${this.disabled || disabled}
       @value-changed=${({ detail }: CustomEvent<{ value: T }>) => update(detail.value)}></govee-segmented-control>`;
@@ -275,30 +275,25 @@ class DrawingEditor extends LitElement {
     </div>`;
   }
 
-  private modeChoice() {
+  private settings() {
     const { layers, mode } = this.content;
     const locked = layers.length > this.catalogue.max_layers || [9, 10].includes(this.layer.action);
-    return this.choices("Mode", mode, ["curtain", "bulb"].includes(this.catalogue.format) ? ["overlay", "animation"] : ["overlay", "animation", "mixed"],
-      mode => this.commit(composition(this.content, mode, this.catalogue)), locked);
-  }
-
-  private settings(mode: boolean) {
     return html`
       <section class="card stack">
-        ${mode ? this.modeChoice() : nothing}
+        ${this.choices("Mode", mode, ["curtain", "bulb"].includes(this.catalogue.format) ? ["overlay", "animation"] : ["overlay", "animation", "mixed"],
+          mode => this.commit(composition(this.content, mode, this.catalogue)), locked)}
         ${this.colour("Background", this.content.background, background => this.commit({ background }))}
         ${this.slider("Brightness", this.content.brightness, brightness => this.commit({ brightness }))}
       </section>`;
   }
 
-  private composition(withMode: boolean) {
+  private composition() {
     const rotating = [9, 10].includes(this.layer.action);
     const { layers, mode } = this.content;
     const roles = banks(mode, this.raster);
     const full = layers.length > this.catalogue.max_layers;
     return html`
-      <section class="card stack ${withMode ? "arrangement" : ""}">
-        ${withMode ? this.modeChoice() : nothing}
+      <section class="card stack">
         ${full ? html`<span class="muted">Reduce to ${this.catalogue.max_layers} layers to change mode.</span>` : nothing}
         ${rotating ? html`<p class="muted">Choose a non-rotating effect to add layers or frames.</p>` : roles.map(role => this.bank(role))}
       </section>`;
@@ -406,9 +401,11 @@ class DrawingEditor extends LitElement {
   protected override render() {
     const { width, height } = this.catalogue;
     const bulb = this.catalogue.format === "bulb";
-    const workspace = html`
-      <div class="workspace ${bulb ? "bulb" : ""}">
-        ${bulb ? nothing : this.drawingTools()}
+    return html`
+      ${this.settings()}
+      ${this.composition()}
+      <div class="workspace">
+        ${this.drawingTools()}
         <section class="card">
           <div class=${bulb ? "globe" : ""}>
           <canvas width=${width * 36} height=${height * 36} aria-label="Drawing grid" aria-disabled=${this.disabled || this.previewFrame !== undefined}
@@ -416,10 +413,7 @@ class DrawingEditor extends LitElement {
             @pointercancel=${this.finish} @lostpointercapture=${this.finish}></canvas>
           </div>
         </section>
-        ${bulb ? this.drawingTools() : nothing}
       </div>`;
-    return bulb ? html`${this.composition(true)}${workspace}${this.settings(false)}`
-      : html`${this.settings(true)}${this.composition(false)}${workspace}`;
   }
 
   static override styles = [advancedEffectEditorStyles, bulbStyles, css`
@@ -429,7 +423,7 @@ class DrawingEditor extends LitElement {
     .globe { width: min(100%, 420px); margin: 12% auto 0; }
     .globe canvas { background: transparent; }
     @container drawing (min-width: 720px) {
-      .workspace, .arrangement { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+      .workspace { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
     }
     .stack .field { margin-top: 0; }
     .timing { display: grid; gap: var(--studio-control-gap); }

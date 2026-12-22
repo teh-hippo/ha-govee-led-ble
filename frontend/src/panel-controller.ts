@@ -24,6 +24,7 @@ import type {
   CatalogueTemplateContent,
   DeviceCapabilities,
   EffectUserState,
+  GroupedContent,
   HomeAssistant,
   LibraryItem,
   LibrarySummary,
@@ -409,7 +410,7 @@ export class PanelController {
     entry: CustomEffectListEntry,
     returnFocus?: HTMLElement,
   ): Promise<void> {
-    if (entry.kind === "scene_groups") {
+    if (entry.kind === "scene_groups" || entry.kind === "grouped") {
       await this.requestTransition(() => this.editor.newEffect(entry.kind), returnFocus);
       return;
     }
@@ -1140,6 +1141,37 @@ export class PanelController {
     } finally {
       this.model.patch({ deletingItemId: undefined });
       this.modal.focusActiveSectionIfNeeded();
+    }
+  }
+
+  /** Deletes a bulb look.  The open effect keeps how its bulbs look, as unsaved edits on the version the deletion wrote. */
+  public async deleteLook(look: LibraryItem, shown: GroupedContent["groups"]): Promise<void> {
+    const { currentItem: current, editorTransitionEpoch: epoch } = this.model;
+    if (!this.api || !this.model.isAdmin || this.model.saving || this.model.stateUpdatesUnavailable) throw new Error("The look cannot be deleted right now.");
+    this.model.patch({ saving: true, notice: undefined });
+    try {
+      await this.api.deleteItem(look);
+      const { content } = this.model;
+      if (epoch !== this.model.editorTransitionEpoch || content.kind !== "grouped") return;
+      this.editor.clearUndo();
+      this.model.patch({
+        content: { ...content, groups: shown.map(group => group.design_id === look.id ? { bulbs: group.bulbs, child: group.child } : group) },
+      });
+      const version = this.model.library.items.find(item => item.id === current?.id)?.version;
+      if (!current || version === current.version) return;
+      const saved = await this.api.item(current.id);
+      if (epoch !== this.model.editorTransitionEpoch) return;
+      if (saved.version !== current.version + 1 || !isEditableEffectContent(saved.content)) {
+        this.model.patch({ notice: "This effect changed elsewhere. Reload it before saving." });
+        return;
+      }
+      this.model.patch({
+        currentItem: saved,
+        savedBaseline: serialiseEditable(saved.name, saved.content),
+        resetBaseline: cloneEditableEffect(saved.content),
+      });
+    } finally {
+      this.model.patch({ saving: false });
     }
   }
 

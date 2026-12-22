@@ -115,6 +115,9 @@ export class GoveeSliderControl extends LitElement {
 
       .slider-value {
         color: var(--studio-muted);
+        font-size: var(--studio-parameter-label-size);
+        font-weight: var(--studio-parameter-label-weight);
+        line-height: var(--studio-label-line-height);
         font-variant-numeric: tabular-nums;
       }
 

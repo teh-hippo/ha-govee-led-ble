@@ -129,7 +129,7 @@ export function blankCustomEffect(
     const first = catalogue.palette?.effects.find(effect => effect.grouped !== false);
     const child = first ? blankCustomEffect("palette", catalogue, first.family) : blankCustomEffect("drawing", catalogue);
     if (child.kind !== "palette" && child.kind !== "drawing") throw new Error("Expected a bulb design.");
-    return { kind, groups: [{ bulbs: [1], child }] };
+    return { kind, groups: [{ bulbs: [], child }] };
   }
   const palette = catalogue.palette;
   if (!palette) throw new Error("The device catalogue has no palette effect capability.");
@@ -293,7 +293,7 @@ export function customKindLabel(kind: unknown): string {
     painted: "Paint",
     palette: "Single",
     palette_combined: "Multi",
-    grouped: "Bulb groups",
+    grouped: "Canvas",
     scene_groups: "Scene groups",
     layered: "Advanced",
     accumulation: "Accumulation",
@@ -311,9 +311,9 @@ export function customKindLabel(kind: unknown): string {
 }
 
 export function customEffectCategoryForKind(kind: unknown): CustomEffectCategory {
-  if (kind === "static_rgb" || kind === "drawing") return "static";
+  if (kind === "static_rgb" || kind === "drawing" || kind === "grouped") return "static";
   if (singleLayerKinds.includes(String(kind))) return "single-layer";
-  if (kind === "palette_combined" || kind === "grouped" || kind === "scene_groups") return "multi-layer";
+  if (kind === "palette_combined" || kind === "scene_groups") return "multi-layer";
   if (kind === "music") return "music";
   if (kind === "layered" || kind === "scene_layered" || kind === "projection") return "advanced";
   return "my-effects";
