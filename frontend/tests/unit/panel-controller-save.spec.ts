@@ -968,22 +968,31 @@ test("music compatibility is refreshed before explicit Apply", async () => {
 });
 
 
-test.each([3, 4])("deleting a look keeps what its bulbs show and adopts only the version that deletion wrote (%s)", async (version) => {
+test.each([
+  ["the deletion rewrote it", true, 3, 3, undefined],
+  ["another editor unlinked it first", false, 3, 2, "This effect changed elsewhere. Reload it before saving."],
+  ["it changed again after the deletion", true, 4, 3, "This effect changed elsewhere. Reload it before saving."],
+])("deleting a look adopts the open effect only at the version the deletion returned: %s", async (_case, linked, listed, adopted, notice) => {
   const palette = (family: number) => ({ kind: "palette" as const, family, variant: 0, speed: 50, palette: [[1, 2, 3] as [number, number, number]] });
   const grouped = (child: ReturnType<typeof palette>, link = {}) => ({ kind: "grouped" as const, groups: [{ bulbs: [1], child, ...link }] });
   const model = new PanelModel(() => undefined);
   const { controller, editorController } = panelControllerHarness(model);
   const open = item(grouped(palette(2), { design_id: "look", design_version: 1 }));
   model.isAdmin = true;
+  model.devices = [device("entry-a")];
+  model.selectedDeviceId = "entry-a";
   editorController.applyLibraryItem(open);
-  const rewritten = { ...open, version, content: grouped(palette(9)) };
-  controller.api = {
-    deleteItem: vi.fn(async () => { model.patch({ library: { items: [{ ...rewritten, kind: "grouped" }] } as never }); }),
-    item: vi.fn().mockResolvedValue(rewritten),
-  } as unknown as EffectStudioApi;
+  const patch = vi.spyOn(model, "patch");
+  const deleteItem = vi.fn(async () => {
+    model.patch({ library: { items: [{ ...open, version: listed, kind: "grouped" }] } as never });
+    return linked ? { ...open, version: 3, content: grouped(palette(1)) } : undefined;
+  });
+  controller.api = { deleteItem } as unknown as EffectStudioApi;
   await controller.deleteLook({ ...item(palette(2)), id: "look" }, grouped(palette(1), { design_id: "look" }).groups);
+  expect(deleteItem).toHaveBeenCalledWith(expect.objectContaining({ id: "look" }), expect.objectContaining({ item: open }));
   expect(model.content).toEqual(grouped(palette(1)));
   expect(model.saving).toBe(false);
-  expect(model.dirty).toBe(true);
-  expect(model.currentItem?.version).toBe(version === 3 ? 3 : 2);
+  expect(model.dirty).toBe(!linked);
+  expect(model.currentItem?.version).toBe(adopted);
+  expect(patch.mock.calls.map(([change]) => change.notice).filter(Boolean)).toEqual(notice ? [notice] : []);
 });

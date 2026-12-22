@@ -47,7 +47,7 @@ On H7046, open **Canvas → New** to give each bulb its own look.  The editor sh
 3. Choose **+** under **Saved looks** to keep a look, or pick one listed there to use it.  Each type lists its own.
 
 A saved look you change is marked `*`.  Its save button updates it everywhere it is used; saving only the effect keeps the change in that effect.
-Deleting a look leaves the open effect as it is.  Other saved effects that used it show warm white instead.
+Deleting a look keeps its appearance in the open effect, including when an automation runs it.  Other saved effects that used it show warm white instead.
 Saved **Effect** looks also appear under **Effects**, where they run on the whole light.
 **Undo** cannot reverse saving, renaming or deleting a look.
 Live, Apply and automations use the latest compatible look.  If a revision is incompatible, the effect uses its embedded copy.

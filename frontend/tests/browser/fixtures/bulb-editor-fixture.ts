@@ -41,7 +41,10 @@ const items = [item("string", "Garden lights", grouped), item("dusk", "Dusk", dr
   item("other", "Porch", grouped), item("canvas", "Patio", { kind: "static_rgb", rgb_scale: 100, segments: Array.from({ length: 20 }, () => [0, 0, 0]) })];
 let removed = 0;
 let notify: ((message: unknown) => void) | undefined;
-Object.assign(window, { saveElsewhere(id: string, brightness: number) {
+let deviceChanged: ((message: unknown) => void) | undefined;
+const requests: string[] = [];
+const failing = new Set(new URLSearchParams(location.search).getAll("fail"));
+Object.assign(window, { requests, saveElsewhere(id: string, brightness: number) {
   const found = items.find(entry => entry.id === id)!;
   items[items.indexOf(found)] = item(id, found.name, { ...found.content, brightness } as EffectContent, found.version + 1);
   notify?.(snapshot());
@@ -55,6 +58,7 @@ const device = () => ({
   wifi_hw_version: null, can_control: true, live_restore: true, active_state: null, retained_music_edit: null, catalogue,
   effect_compatibilities: Object.fromEntries(items.map(entry => [entry.id, { state: "compatible", version: entry.version, reasons: [] }])),
 });
+const pushDevice = () => deviceChanged?.({ device_state: { light_count: null, scene_groups: null, ...device() } });
 const user = { owner_id: "test", recent_colours: [], selected_config_entry_id: "entry-a", navigation: { section: "custom", custom_category: "static" } };
 localStorage.setItem("ha_govee_led_ble/effect_studio/live_apply", "false");
 const panel = document.createElement("ha-govee-led-ble-editor") as GoveeLedEffectStudio;
@@ -68,18 +72,29 @@ panel.hass = {
       const saved = item(found?.id ?? `new-${items.length}`, String(message.name), message.content as EffectContent, (found?.version ?? 0) + 1);
       if (found) items[items.indexOf(found)] = saved;
       else items.push(saved);
+      pushDevice();
       return structuredClone({ item: saved, library: snapshot() }) as T;
+    }
+    if (type === "library/get") {
+      requests.push(found!.id);
+      if (failing.delete(found!.id)) throw Error("Connection lost");
     }
     if (type === "library/delete" && found) {
       items.splice(items.indexOf(found), 1);
       removed += found.version + 1;
+      const keep = message.keep as { item_id: string; expected_version: number } | undefined;
+      let kept: LibraryItem | null = null;
       for (const entry of items) {
         if (entry.content.kind !== "grouped" || !entry.content.groups.some(group => group.design_id === found.id)) continue;
+        const keeping = entry.id === keep?.item_id;
+        if (keeping && entry.version !== keep?.expected_version) throw Error("Stale effect");
         entry.version += 1;
         entry.content = { kind: "grouped", groups: entry.content.groups.map(group => group.design_id === found.id
-          ? { bulbs: group.bulbs, name: "Warm white", child: { ...drawing(0), background: [255, 180, 107] } } : group) };
+          ? keeping ? { bulbs: group.bulbs, child: found.content as typeof group.child } : { bulbs: group.bulbs, name: "Warm white", child: { ...drawing(0), background: [255, 180, 107] } } : group) };
+        if (keeping) kept = entry;
       }
-      return structuredClone({ deleted: true, library: snapshot() }) as T;
+      pushDevice();
+      return structuredClone({ library: snapshot(), kept }) as T;
     }
     const responses: Record<string, unknown> = {
       devices: { integration_version: manifest.version, devices: [device()] }, device: { device: device() },
@@ -93,6 +108,7 @@ panel.hass = {
   async callService() { throw Error("No lamp connected"); },
   connection: { async subscribeMessage(callback: (message: unknown) => void, message: { type: string }) {
     if (message.type.endsWith("library/subscribe")) notify = callback;
+    if (message.type.endsWith("device/subscribe")) deviceChanged = callback;
     return () => undefined;
   } },
 } as HomeAssistant;
