@@ -78,15 +78,13 @@ def _coordinate_layer(parent: Any, layer: Layer, ordinal: int) -> Any:
     return record
 
 
-def coordinates(schema: str, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
-    scene = schema_root(schema).MatrixScene()
-    scene.discriminator = _Matrix.Marker.upload
-    scene.padding = []
-    root = scene.layers = _Matrix()
+def coordinates(background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
+    root = _Matrix()
     root.background = rgb_node(root, background)
     root.background_brightness, root.show_type, root.num_layers = brightness, mode, len(layers)
     root.layers = [_coordinate_layer(root, layer, index) for index, layer in enumerate(layers, 1)]
-    return serialize(scene, _COORDINATE_HEADER + sum(_WORD + record.length for record in root.layers))
+    size = _COORDINATE_HEADER - 1 + sum(_WORD + record.length for record in root.layers)
+    return bytes((_Matrix.Marker.upload,)) + serialize(root, size)
 
 
 def _chunk(tag: bytes, data: bytes) -> bytes:

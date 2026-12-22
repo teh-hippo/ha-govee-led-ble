@@ -20,7 +20,7 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
 - `repair <SKU>`: trace the reported operation, prerequisites and affected callers to the first discrepancy.
 - `affirm <SKU>`: assess the whole model read-only, including review.  Report rather than fix.
 - `assess <scope>`: compare existing models by distinct behaviour across the requested identities.
-  Fix confirmed defects and consolidate equivalent implementations.
+  Fix confirmed defects.  Do not merge two models' messages because they look alike.
 
 ## Compare and act
 

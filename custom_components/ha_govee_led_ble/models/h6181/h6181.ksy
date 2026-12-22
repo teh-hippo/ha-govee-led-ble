@@ -8,8 +8,6 @@ meta:
     - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
-    - ../../protocol/blocks/early_whole_colour
-    - ../../protocol/blocks/whole_colour
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
@@ -87,7 +85,7 @@ types:
         type:
           switch-on: opcode
           cases:
-            'standard_commands::command_op::power': standard_commands::power_cmd
+            'standard_commands::command_op::power': power_cmd
             'standard_commands::command_op::brightness': brightness_write
             'standard_commands::command_op::multi': multi
   brightness_write:
@@ -112,10 +110,10 @@ types:
         type:
           switch-on: sub
           cases:
-            'mode_selector::flagged_colour': early_whole_colour::colour
-            'mode_selector::whole_static': whole_colour::colour
-            'mode_selector::scene': selectors::scene_with_music
-            'mode_selector::diy': selectors::diy_selector
+            'mode_selector::flagged_colour': colour
+            'mode_selector::whole_static': whole_colour_colour
+            'mode_selector::scene': scene_with_music
+            'mode_selector::diy': diy_selector
             'mode_selector::music': music_selector
   status_query:
     seq:
@@ -134,11 +132,11 @@ types:
         type:
           switch-on: domain
           cases:
-            'standard_queries::domain::power': standard_queries::zero_body
-            'standard_queries::domain::brightness': standard_queries::zero_body
+            'standard_queries::domain::power': zero_body
+            'standard_queries::domain::brightness': zero_body
             'standard_queries::domain::colour_mode': mode_query
-            'standard_queries::domain::firmware': standard_queries::zero_body
-            'standard_queries::domain::hardware': standard_queries::hardware_query_body
+            'standard_queries::domain::firmware': zero_body
+            'standard_queries::domain::hardware': hardware_query_body
   mode_query:
     seq:
       - id: selector
@@ -240,7 +238,7 @@ types:
   music_selector:
     seq:
       - id: selector
-        type: selectors::music_selector
+        type: selectors_music_selector
         valid:
           expr: >-
             ((_.mode_id == selectors::music_mode::dynamic or _.mode_id == selectors::music_mode::soft) and
@@ -248,11 +246,11 @@ types:
               _.mode_id == selectors::music_mode::bloom or _.mode_id == selectors::music_mode::shiny) and
               _.sensitivity <= 99
       - id: padding
-        type: standard_queries::zero_body
+        type: zero_body
   early_upload_body:
     seq:
       - id: palette
-        type: effect_bodies::early_palette(effect_bodies::destination_policy::fixed)
+        type: early_palette(effect_bodies::destination_policy::fixed)
   upload_body:
     seq:
       - id: header
@@ -270,17 +268,392 @@ types:
         type:
           switch-on: subtype
           cases:
-            'effect_bodies::upload_subtype::palette_scene': effect_bodies::palette_scene
-            'effect_bodies::upload_subtype::palette_diy': effect_bodies::palette_diy
+            'effect_bodies::upload_subtype::palette_scene': palette_scene
+            'effect_bodies::upload_subtype::palette_diy': palette_diy
             'effect_bodies::upload_subtype::music_body': music_upload
   music_upload:
     seq:
       - id: body
-        type: effect_bodies::music_body
+        type: music_body
         valid:
           expr: >-
             (1 <= _.num_palette and _.num_palette <= 8) and
             (_.mode == selectors::music_mode::bloom or _.mode == selectors::music_mode::shiny)
+  power_cmd:
+    seq:
+      - id: is_on
+        type: u1
+  colour:
+    seq:
+      - id: rgb_direct
+        type: shared_values::rgb
+      - id: is_temperature
+        type: u1
+        valid:
+          max: 1
+      - id: rgb_preview
+        type: shared_values::rgb
+      - id: unknown_tail
+        size: 9
+  whole_colour_colour:
+    meta:
+      endian: be
+    seq:
+      - id: rgb_direct
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2
+      - id: rgb_preview
+        type: shared_values::rgb
+      - id: unknown_tail
+        size: 8
+  scene_with_music:
+    seq:
+      - id: code
+        type: u2le
+      - id: music_code
+        doc: Zero when scene audio is disabled.
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  diy_selector:
+    seq:
+      - id: code
+        type: u2le
+  selectors_music_selector:
+    doc: >
+      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
+      flag is not zero.
+    seq:
+      - id: mode_id
+        type: u1
+        enum: selectors::music_mode
+      - id: sensitivity
+        type: u1
+      - id: style
+        type: u1
+        if: has_inline_style
+      - id: has_fixed_colour
+        type: u1
+        if: has_inline_style
+      - id: rgb
+        type: shared_values::rgb
+        if: has_inline_style and has_fixed_colour != 0
+    instances:
+      has_inline_style:
+        value: >-
+          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
+          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
+  zero_body:
+    seq:
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  hardware_query_body:
+    seq:
+      - id: selector
+        contents: [0x03]
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  palette_scene:
+    doc: Type-1 catalogue scene body (upload subtype 1).
+    seq:
+      - id: brightness_flag
+        type: b1
+      - id: layout
+        type: b3
+        doc: >
+          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
+          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
+          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+      - id: unknown_flag
+        type: b1
+      - id: colour_stride
+        type: b3
+        valid:
+          expr: 'layout <= 1 and (colour_stride == 3 or (layout == 1 and colour_stride == 5))'
+      - id: num_steps
+        type: u1
+      - id: steps
+        type:
+          switch-on: layout
+          cases:
+            0: palette_step
+            1: palette_step_inline_colour
+        repeat: expr
+        repeat-expr: num_steps
+      - id: num_palette
+        type: u1
+        if: layout == 0
+      - id: palette
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_palette
+        if: layout == 0
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  palette_step:
+    seq:
+      - id: colour
+        type: shared_values::rgb
+      - id: value
+        type: u2
+  palette_step_inline_colour:
+    seq:
+      - id: param
+        type: palette_step
+      - id: colour
+        type: shared_values::rgb
+      - id: unknown_extra
+        type: u2
+        if: _parent.colour_stride == 5
+  palette_diy:
+    doc: Single-family (family != 0xff) and combined-family DIY bodies (upload subtype 4).
+    seq:
+      - id: family
+        type: u1
+        enum: effect_bodies::diy_family
+      - id: body
+        type:
+          switch-on: family
+          cases:
+            'effect_bodies::diy_family::combined': combined_diy
+            'effect_bodies::diy_family::strike': strike_diy
+            _: single_diy
+  combined_diy:
+    seq:
+      - id: variant
+        type: u1
+      - id: speed
+        type: u1
+      - id: len_palette
+        type: u1
+        valid:
+          expr: _ % 3 == 0
+      - id: palette
+        type: diy_palette
+        size: len_palette
+      - id: seqlen
+        type: u1
+        valid:
+          expr: _ % 2 == 0
+      - id: pairs
+        type: family_variant
+        repeat: expr
+        repeat-expr: seqlen / 2
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  diy_palette:
+    seq:
+      - id: colours
+        type: shared_values::rgb
+        repeat: eos
+  family_variant:
+    seq:
+      - id: family
+        type: u1
+      - id: variant
+        type: u1
+  strike_diy:
+    seq:
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: len_palette
+        type: u1
+        valid:
+          expr: _ % 3 == 0 and _ <= 24
+      - id: palette
+        type: diy_palette
+        size: len_palette
+      - id: parameter_min
+        type: u1
+        valid: 20
+      - id: parameter_max
+        type: u1
+        valid: 80
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  single_diy:
+    seq:
+      - id: variant
+        type: u1
+      - id: speed
+        type: u1
+      - id: len_palette
+        type: u1
+        valid:
+          expr: _ % 3 == 0
+      - id: palette
+        type: diy_palette
+        size: len_palette
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  music_body:
+    doc: >
+      Music companion body (upload subtype 0x41). Preset bytes and the palette-relative layout are evidenced; the per-mode
+      tail field names are reconstructed. A structurally valid alternative palette or tail does not qualify model-specific
+      bounds, defaults, style, companion values or physical IC geometry.
+    seq:
+      - id: mode
+        type: u1
+        enum: selectors::music_mode
+      - id: num_palette
+        type: u1
+      - id: palette
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_palette
+      - id: tail
+        size: tail_len
+        type:
+          switch-on: mode
+          cases:
+            'selectors::music_mode::energetic': energetic_tail
+            'selectors::music_mode::bloom': bloom_tail
+            'selectors::music_mode::shiny': shiny_tail
+            'selectors::music_mode::separation': separation_tail
+            'selectors::music_mode::hopping': hopping_tail
+            'selectors::music_mode::piano_keys': piano_keys_tail
+            'selectors::music_mode::piano_keys_alternate': piano_keys_tail
+            'selectors::music_mode::fountain': fountain_tail
+            'selectors::music_mode::day_and_night': day_and_night_tail
+            'selectors::music_mode::sprawl': sprawl_tail
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+    instances:
+      encoded_size:
+        value: 2 + num_palette * sizeof<shared_values::rgb> + tail_len + padding.size
+      tail_len:
+        value: >-
+          mode == selectors::music_mode::hopping ? sizeof<hopping_tail> : (mode == selectors::music_mode::piano_keys or mode
+          == selectors::music_mode::piano_keys_alternate) ? sizeof<piano_keys_tail> : mode == selectors::music_mode::fountain
+          ? sizeof<fountain_tail> : mode == selectors::music_mode::separation ? sizeof<separation_tail> : mode == selectors::music_mode::shiny
+          ? sizeof<shiny_tail> : mode == selectors::music_mode::day_and_night ? sizeof<day_and_night_tail> : mode == selectors::music_mode::energetic
+          ? sizeof<energetic_tail> : mode == selectors::music_mode::bloom ? sizeof<bloom_tail> : mode == selectors::music_mode::sprawl
+          ? sizeof<sprawl_tail> : 0
+  energetic_tail:
+    doc: 'The fixed colour is truncated to the low byte of its packed RGB value.'
+    seq:
+      - id: fixed_colour
+        type: u1
+      - id: colour_low_byte
+        type: u1
+  bloom_tail:
+    doc: 'Bloom tail; explicit styles set both speeds. Variable no-rhythm speed is reconstructed.'
+    seq:
+      - id: no_rhythm_speed
+        type: u1
+      - id: rhythm_speed
+        type: u1
+  shiny_tail:
+    doc: 'Shiny tail: minimum brightness, maximum brightness and speed (speed reconstructed).'
+    seq:
+      - id: minimum_brightness
+        type: u1
+      - id: maximum_brightness
+        type: u1
+      - id: speed
+        type: u1
+  separation_tail:
+    doc: 'Separation tail; gradient speed depends on physical IC count.'
+    seq:
+      - id: point
+        type: u1
+      - id: gradient
+        type: u1
+      - id: speed
+        type: u1
+  hopping_tail:
+    doc: 'Hopping tail: background RGB, relative brightness, speed and piece bounds (speed and piece ranges reconstructed).'
+    seq:
+      - id: background
+        type: shared_values::rgb
+      - id: rel_brightness
+        type: u1
+      - id: speed
+        type: u1
+      - id: piece_length_min
+        type: u1
+      - id: piece_length_max
+        type: u1
+      - id: piece_count_min
+        type: u1
+      - id: piece_count_max
+        type: u1
+  piano_keys_tail:
+    doc: 'Piano Keys tail; off_maximum = max(off_minimum, key_count / 2). Speed and off-minimum are reconstructed.'
+    seq:
+      - id: gradient
+        type: u1
+      - id: key_count
+        type: u1
+      - id: speed
+        type: u1
+      - id: off_minimum
+        type: u1
+      - id: off_maximum
+        type: u1
+  fountain_tail:
+    doc: 'Fountain tail: start point, piece length (reconstructed), piece count and speed.'
+    seq:
+      - id: start_point
+        type: u1
+      - id: piece_len
+        type: u1
+      - id: piece_num
+        type: u1
+      - id: speed
+        type: u1
+        doc: |
+          A 0x10/0x50/0x10/0x50 comparison established a visible speed difference
+          and return to baseline. 0x50 is used below 30 physical ICs; that
+          threshold and alternative geometry remain unqualified. Extreme 0xf0
+          changed fill density, not evidence of linear speed scaling.
+  day_and_night_tail:
+    doc: 'Day and Night tail; piece count is not logical segment count.'
+    seq:
+      - id: piece_count
+        type: u1
+      - id: speed
+        type: u1
+      - id: gradient
+        type: u1
+  sprawl_tail:
+    seq:
+      - id: start_point
+        type: u1
+        enum: effect_bodies::music_start_point
+        valid:
+          in-enum: true
+  early_palette:
+    params:
+      - id: allowed
+        type: u1
+        enum: effect_bodies::destination_policy
+    seq:
+      - id: destination
+        type: u1
+        valid:
+          expr: >-
+            _ == effect_bodies::diy_destination::fixed.to_i or allowed == effect_bodies::destination_policy::unrestricted
+            or (allowed == effect_bodies::destination_policy::numbered and _ >= 1 and _ <= 240)
+      - id: body
+        type: palette_diy
   power_reply:
     doc: Only the first byte is power.
     seq:

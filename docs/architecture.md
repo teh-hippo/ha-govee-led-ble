@@ -26,16 +26,15 @@ Tests preserve independently established expectations; they do not establish dev
 
 1. Use Home Assistant (HA) for Bluetooth discovery and proxies, entities, state restore, setup retries, polling,
    colour-temperature bounds and versioned storage. The integration handles what is specific to Govee lights.
-2. Kaitai schemas define message layouts: one `.ksy` per SKU, built from shared blocks named for what they describe.
+2. Kaitai schemas define message layouts: one `.ksy` per SKU, holding every message that lamp takes and sends.
    The integration checks every outgoing frame against the model's schema before sending it.
-   [What is common and what belongs to a model](#what-is-common-and-what-belongs-to-a-model) decides what a block may hold.
-3. A model declares, and holds code only for an ability of its own. Its `Model` declaration grants capabilities;
-   importing a block grants nothing.
+   [What is common and what belongs to a model](#what-is-common-and-what-belongs-to-a-model) decides what may be shared.
+3. A model declares, and holds code only for an ability of its own. Its `Model` declaration grants capabilities.
    The model chooses which presets it offers, their order, editor limits and activation route.
    Shared code performs operations such as building a layer pattern. Sharing a pattern does not share a menu.
    Generalise the capability, not the wire format. Two lamps can share a power intent and confirmation pipeline
    without sharing a command number. Where formats differ, let each model select a named writer and reply layout.
-   Keep SKU branches out of shared code and executable behaviour out of model folders.
+   Keep SKU branches out of shared code.
    Extend the vocabulary for a demonstrated difference, not a hypothetical one. Represent a distinct operation
    explicitly rather than approximating it with an unrelated capability.
 4. Show a requested value as unconfirmed until the lamp provides the evidence the model requires (§4).
@@ -76,7 +75,14 @@ Bluetooth, and holds no state.
 When the reference repeats a reported value in a later command, so do we, unchanged.  That field carries no limit in the
 command, and the user's limit applies to what they ask for.  [One test](../tests/models/test_replies.py) checks every model.
 
-Commands still use shared blocks.  Moving them into each model is under way.
+**What `protocol/blocks/` is for.** Shared writers build most messages, and each block is the layout one of them fills in.
+Blocks also name the numbers, such as `music_mode::rhythm`.  A model picks a writer, and its own `.ksy` then has to accept
+the result, so changing a block cannot quietly change what a lamp is sent.  If a lamp needs different bytes, change its
+`.ksy` and give it a writer that produces them: another shared one, or one in its extension file.
+Beyond the frame and upload wrappers and RGB, a model uses a block's types only when it is the one lamp that has them.
+
+A model's types only read, which keeps the generated code small.  A model that builds messages from its own types says so
+with `-builds-messages: true` under `meta`.
 
 **Unexpected replies.** A mode the `.ksy` does not describe leaves the light available and its effect unknown.
 
@@ -111,10 +117,10 @@ HA requires platform modules at the integration root, so the HA layer stays ther
 
 ```
 protocol/blocks/               # shared Kaitai, neutral names (never a SKU name); writers in protocol/writers/
-  standard_commands.ksy  standard_queries.ksy  standard_status.ksy  segment_page.ksy  upload.ksy  advertisement.ksy  …
+  standard_commands.ksy  standard_queries.ksy  effect_bodies.ksy  upload.ksy  advertisement.ksy  …
 models/
   h617a/
-    h617a.ksy                  # imports ../../protocol/blocks; declares this SKU's divergent bodies and enums
+    h617a.ksy                  # every message this lamp takes and sends
     __init__.py                # product facts + protocol IDs + rules + capability mapping (typed Python, §3.1)
     …                          # the files a model has, and the evidence each needs: docs/models.md
 ```
@@ -126,7 +132,7 @@ models/
   in their respective modules.  A layered preset chooses the appearance; the schema defines the layout.
   `tests/models/check.py` validates every model (Kaitai paths exist, params allowed per axis). Axis parameters are typed
   per axis, not free dicts.
-- **How a capability becomes bytes:** each shared Kaitai block has one shared Python writer (`protocol/writers/`).
+- **How a capability becomes bytes:** each block has one Python writer (`protocol/writers/`).
   The model maps a capability to a writer and converter. Every outgoing command, query and upload frame is parsed back
   with the SKU's own root schema before sending, and refused if it doesn't parse. The schema's `write` type guards
   what we send, with no per-model admission code. Its `notify` type only describes what the lamp sends.
@@ -141,7 +147,7 @@ models/
   An accepted installed count also replaces the physical light count when logical sections are fixed; it does not
   change those sections. Runtime validates it against the raw Model's factory geometry after ordinary Rules,
   before installed-count substitution. Recipes and effect compilation consume the resolved count.
-- **Write dialects become blocks.** A lamp that writes a value another way gets its own Kaitai writer, never a byte rewrite of another lamp's frame.
+- **A different write is a different writer.** A lamp that writes a value another way gets its own, never a byte rewrite of another lamp's frame.
 - **Capabilities are explicit facts** in the mapping.
 - **One status shape.** `runtime/status.py` decodes replies into `Reply` and `Ack` values, the same for every model.
 - **Converters** are shared (`brightness_percent`, `BrightnessRegister(20, 254)`, `KelvinRange(low, high)`).
@@ -303,7 +309,7 @@ not an accident.
 **Names say what a thing is**: "scene format 1", "segment read-back", never "modern" or "legacy".
 
 **Kaitai.** Where layouts differ, the model's `.ksy` describes each one, and a rule chooses which applies, passed in
-as a parameter where a block takes one. Conversions Kaitai cannot describe, such as fitting an authored effect to the
+as a parameter where a type takes one. Conversions Kaitai cannot describe, such as fitting an authored effect to the
 installed light count, are named after what they do and driven by the model's data, never by a firmware number in
 shared code.
 
@@ -357,7 +363,7 @@ optional features; wrappers keep the classification of a failure (connection fai
 
 **Settings** (as the reference has them). A setting is a lamp value
 that changes only by command, such as white balance, blank screen or a camera register. Each is one building block:
-a shared Kaitai query, reply and write, a `Read` named after the reply field, and an intent. The rules say which
+a query, reply and write in the model's `.ksy`, a `Read` named after the reply field, and an intent. The rules say which
 settings an identity has (`Model.setting_reads`).
 
 A one-value setting is a `Register` (gradual, strip direction, camera position), written with `SetRegister` and

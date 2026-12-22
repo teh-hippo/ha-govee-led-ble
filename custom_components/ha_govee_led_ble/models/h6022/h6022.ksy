@@ -8,9 +8,7 @@ meta:
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/matrix_layers
     - ../../protocol/blocks/standard_commands
-    - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
-    - ../../protocol/blocks/whole_colour
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/selectors
@@ -41,8 +39,8 @@ types:
         type:
           switch-on: subtype
           cases:
-            0x04: effect_bodies::palette_diy
-            0x41: compact_music
+            0x04: palette_diy
+            0x41: compact_music_body
             0x58: matrix_scene
   matrix_scene:
     seq:
@@ -51,7 +49,7 @@ types:
         enum: matrix_layers::marker
         valid: matrix_layers::marker::upload
       - id: layers
-        type: matrix_layers
+        type: matrix_layers_body
       - id: padding
         type: u1
         valid: 0
@@ -85,8 +83,8 @@ types:
         type:
           switch-on: opcode.to_i
           cases:
-            0x01: standard_commands::power_cmd
-            0x04: standard_commands::brightness_cmd
+            0x01: power_cmd
+            0x04: brightness_cmd
             0x05: mode
   status_query:
     seq:
@@ -101,14 +99,14 @@ types:
           switch-on: domain.to_i
           cases:
             0x05: mode_query
-            0x07: standard_queries::hardware_query_body
-            _: standard_queries::zero_body
+            0x07: hardware_query_body
+            _: zero_body
   mode_query:
     seq:
       - id: selector
         contents: [0x01]
       - id: zeros
-        type: standard_queries::zero_body
+        type: zero_body
   notify:
     params:
       - id: segment_count
@@ -217,9 +215,9 @@ types:
         type:
           switch-on: sub.to_i
           cases:
-            0x04: selectors::scene_with_music
-            0x0a: selectors::diy_selector
-            0x0d: whole_colour::colour
+            0x04: scene_with_music
+            0x0a: diy_selector
+            0x0d: colour
             0x13: music_selector
   music_selector:
     seq:
@@ -232,6 +230,281 @@ types:
         type: u1
         valid:
           max: 99
+  power_cmd:
+    seq:
+      - id: is_on
+        type: u1
+  brightness_cmd:
+    seq:
+      - id: percent
+        type: u1
+        valid:
+          max: 100
+  scene_with_music:
+    seq:
+      - id: code
+        type: u2le
+      - id: music_code
+        doc: Zero when scene audio is disabled.
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  diy_selector:
+    seq:
+      - id: code
+        type: u2le
+  colour:
+    meta:
+      endian: be
+    seq:
+      - id: rgb_direct
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2
+      - id: rgb_preview
+        type: shared_values::rgb
+      - id: unknown_tail
+        size: 8
+  zero_body:
+    seq:
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  hardware_query_body:
+    seq:
+      - id: selector
+        contents: [0x03]
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  palette_diy:
+    doc: Single-family (family != 0xff) and combined-family DIY bodies (upload subtype 4).
+    seq:
+      - id: family
+        type: u1
+        enum: effect_bodies::diy_family
+      - id: body
+        type:
+          switch-on: family
+          cases:
+            'effect_bodies::diy_family::combined': combined_diy
+            'effect_bodies::diy_family::strike': strike_diy
+            _: single_diy
+  combined_diy:
+    seq:
+      - id: variant
+        type: u1
+      - id: speed
+        type: u1
+      - id: len_palette
+        type: u1
+        valid:
+          expr: _ % 3 == 0
+      - id: palette
+        type: diy_palette
+        size: len_palette
+      - id: seqlen
+        type: u1
+        valid:
+          expr: _ % 2 == 0
+      - id: pairs
+        type: family_variant
+        repeat: expr
+        repeat-expr: seqlen / 2
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  diy_palette:
+    seq:
+      - id: colours
+        type: shared_values::rgb
+        repeat: eos
+  family_variant:
+    seq:
+      - id: family
+        type: u1
+      - id: variant
+        type: u1
+  strike_diy:
+    seq:
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: len_palette
+        type: u1
+        valid:
+          expr: _ % 3 == 0 and _ <= 24
+      - id: palette
+        type: diy_palette
+        size: len_palette
+      - id: parameter_min
+        type: u1
+        valid: 20
+      - id: parameter_max
+        type: u1
+        valid: 80
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  single_diy:
+    seq:
+      - id: variant
+        type: u1
+      - id: speed
+        type: u1
+      - id: len_palette
+        type: u1
+        valid:
+          expr: _ % 3 == 0
+      - id: palette
+        type: diy_palette
+        size: len_palette
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  compact_music_body:
+    seq:
+      - id: mode
+        type: u1
+        enum: compact_music::mode_code
+        valid:
+          in-enum: true
+      - id: num_palette
+        type: u1
+      - id: palette
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_palette
+      - id: tail
+        type:
+          switch-on: mode
+          cases:
+            'compact_music::mode_code::energetic': style_tail
+            'compact_music::mode_code::rhythm': style_tail
+            'compact_music::mode_code::spectrum': gradient_tail
+            'compact_music::mode_code::separation': gradient_tail
+            'compact_music::mode_code::rolling': directional_tail
+            'compact_music::mode_code::fountain': directional_tail
+            'compact_music::mode_code::hopping': companion_tail
+            'compact_music::mode_code::meteor': direction_tail
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  style_tail:
+    seq:
+      - id: style
+        type: u1
+        enum: compact_music::style
+        valid:
+          in-enum: true
+      - id: reserved
+        contents: [0]
+  gradient_tail:
+    seq:
+      - id: gradient
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: reserved
+        contents: [0]
+  directional_tail:
+    seq:
+      - id: gradient
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: direction
+        type: u1
+        enum: compact_music::vertical_direction
+        valid:
+          in-enum: true
+      - id: reserved
+        contents: [0]
+  companion_tail:
+    seq:
+      - id: gradient
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: companion
+        type: u1
+  direction_tail:
+    seq:
+      - id: direction
+        type: u1
+        enum: compact_music::horizontal_direction
+        valid:
+          in-enum: true
+  matrix_layers_body:
+    seq:
+      - id: background
+        type: shared_values::rgb
+      - id: background_brightness
+        type: u1
+      - id: show_type
+        type: u1
+        enum: shared_values::drawing_mode
+      - id: num_layers
+        type: u1
+      - id: layers
+        type: layer
+        repeat: expr
+        repeat-expr: num_layers
+  layer:
+    seq:
+      - id: length
+        type: u2
+      - id: kind
+        contents: [3]
+      - id: body
+        type: coordinate_layer
+        size: length - 1
+  coordinate_layer:
+    seq:
+      - id: len_data
+        type: u2
+      - id: data
+        type: colour_groups
+        size: len_data
+      - id: speed
+        type: u1
+      - id: brightness
+        type: u1
+      - id: action
+        type: u1
+      - id: show_type
+        type: u1
+      - id: priority
+        type: u1
+      - id: duration
+        type: u2
+      - id: reserved
+        contents: [0, 0, 0, 0]
+  colour_groups:
+    seq:
+      - id: num_groups
+        type: u1
+      - id: groups
+        type: colour_group
+        repeat: expr
+        repeat-expr: num_groups
+  colour_group:
+    seq:
+      - id: num_indices
+        type: u1
+      - id: colour
+        type: shared_values::rgb
+      - id: indices
+        type: u1
+        repeat: expr
+        repeat-expr: num_indices
   power_reply:
     doc: Only the first byte is power.
     seq:

@@ -33,15 +33,6 @@ types:
     instances:
       enabled:
         value: value == 1
-  packed_report:
-    seq:
-      - id: header
-        contents: [0xee, 0x30]
-      - id: body
-        size: 17
-        type: packed_status
-      - id: checksum
-        type: u1
   packed_status:
     seq:
       - id: unknown_prefix

@@ -115,18 +115,29 @@ mkdir -p "$stage" "$output"
 resolve_compiler
 
 inputs=()
+parse_only=()
 for spec in "${specs[@]}"; do
   [[ "$spec" == *.ksy ]] || spec="$spec.ksy"
-  inputs+=("${kaitai_inputs:-$kaitai}/$spec")
+  path="${kaitai_inputs:-$kaitai}/$spec"
+  # Shared writers build most messages, so a model's own types only read unless its schema says otherwise.
+  if [[ "$spec" == models/* ]] && ! grep -q '^  -builds-messages: true$' "$path"; then
+    parse_only+=("$path")
+  else
+    inputs+=("$path")
+  fi
 done
 
-"${compiler[@]}" \
-  --target python \
-  --read-write \
-  --import-path "$kaitai" \
-  --outdir "$stage" \
-  "${package_args[@]}" \
-  "${inputs[@]}"
+compile() {
+  "${compiler[@]}" --target python "$1" --import-path "$kaitai" --outdir "$2" "${package_args[@]}" "${@:3}"
+}
+
+# Each run also compiles what it imports, so the full version of a shared block must land last.
+if ((${#parse_only[@]})); then
+  compile --no-auto-read "$stage" "${parse_only[@]}"
+fi
+if ((${#inputs[@]})); then
+  compile --read-write "$stage" "${inputs[@]}"
+fi
 
 # Peer-schema imports come from an unordered compiler collection.
 python3 - "$stage" <<'PY'
@@ -151,7 +162,7 @@ for path in paths:
     path.write_text("".join(lines), encoding="utf-8")
 PY
 
-if [[ "$mode" != tests ]]; then
+if [[ "$mode" != tests ]] && ((${#inputs[@]})); then
   uv run --no-sync python scripts/schema_writers.py "$stage" "${inputs[@]}"
 fi
 

@@ -9,8 +9,6 @@ meta:
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
-    - ../../protocol/blocks/segment_page
-    - ../../protocol/blocks/parts
     - ../../protocol/blocks/bulk_status
     - ../../protocol/blocks/power_on
     - ../../protocol/blocks/upload
@@ -18,8 +16,6 @@ meta:
     - ../../protocol/blocks/native_layers
     - ../../protocol/blocks/point_layers
     - ../../protocol/blocks/effect_bodies
-    - ../../protocol/blocks/whole_colour
-    - ../../protocol/blocks/selectors
 doc: A ceiling light that combines white room lighting with multicolour effects.
 types:
   write:
@@ -34,7 +30,7 @@ types:
         type:
           switch-on: header
           cases:
-            'framing::prefix::bulk': bulk_status::query_body
+            'framing::prefix::bulk': query_body
             'framing::prefix::byte_index_upload': upload::frame_body
             'framing::prefix::word_index_upload': upload16::frame_body
             'framing::prefix::command': command_write
@@ -76,11 +72,11 @@ types:
         type:
           switch-on: opcode
           cases:
-            'command_op::power': standard_commands::power_cmd
-            'command_op::brightness': standard_commands::brightness_cmd
+            'command_op::power': power_cmd
+            'command_op::brightness': brightness_cmd
             'command_op::multi': multi
-            'command_op::part_enable': parts::enable
-            'command_op::power_on_behaviour': power_on::setting
+            'command_op::part_enable': enable
+            'command_op::power_on_behaviour': setting
   multi:
     seq:
       - id: sub
@@ -97,10 +93,10 @@ types:
         type:
           switch-on: sub
           cases:
-            'standard_commands::multi_sub::static': standard_commands::static_cmd
-            'standard_commands::multi_sub::whole_static': whole_colour::colour
-            'standard_commands::multi_sub::scene': selectors::scene_with_music
-            'standard_commands::multi_sub::diy': selectors::diy_selector
+            'standard_commands::multi_sub::static': static_cmd
+            'standard_commands::multi_sub::whole_static': colour
+            'standard_commands::multi_sub::scene': scene_with_music
+            'standard_commands::multi_sub::diy': diy_selector
   status_query:
     seq:
       - id: domain
@@ -117,10 +113,10 @@ types:
         type:
           switch-on: domain
           cases:
-            'standard_queries::domain::power': standard_queries::zero_body
-            'standard_queries::domain::firmware': standard_queries::zero_body
-            'standard_queries::domain::hardware': standard_queries::hardware_query_body
-            'standard_queries::domain::segments': standard_queries::segment_query_body(4)
+            'standard_queries::domain::power': zero_body
+            'standard_queries::domain::firmware': zero_body
+            'standard_queries::domain::hardware': hardware_query_body
+            'standard_queries::domain::segments': segment_query_body(4)
   status_reply:
     params:
       - id: segment_count
@@ -165,7 +161,7 @@ types:
         enum: effect_bodies::upload_subtype
         valid: effect_bodies::upload_subtype::native_layers
       - id: body
-        type: native_layers
+        type: native_layers_body
       - id: padding
         type: u1
         valid: 0
@@ -179,7 +175,471 @@ types:
         enum: effect_bodies::upload_subtype
         valid: effect_bodies::upload_subtype::native_layers
       - id: body
-        type: point_layers
+        type: point_layers_body
+  query_body:
+    instances:
+      capacity:
+        value: 16
+    seq:
+      - id: command
+        contents: [0x03]
+      - id: num_domains
+        type: u1
+        valid:
+          max: capacity
+      - id: domains
+        type: u1
+        enum: bulk_status::domain
+        valid:
+          in-enum: true
+        repeat: expr
+        repeat-expr: num_domains
+      - id: padding
+        size: capacity - num_domains
+  power_cmd:
+    seq:
+      - id: is_on
+        type: u1
+  brightness_cmd:
+    seq:
+      - id: percent
+        type: u1
+        valid:
+          max: 100
+  static_cmd:
+    seq:
+      - id: static_sub
+        type: u1
+        enum: standard_commands::static_sub
+        valid:
+          any-of:
+            - standard_commands::static_sub::colour
+            - standard_commands::static_sub::brightness
+      - id: static_body
+        size: 15
+        type:
+          switch-on: static_sub
+          cases:
+            'standard_commands::static_sub::colour': static_colour
+            'standard_commands::static_sub::brightness': static_brightness
+  static_colour:
+    doc: >
+      A Kelvin write carries constant white as its direct RGB; the device stores the preview colour as the rendered companion.
+    seq:
+      - id: rgb_direct
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2be
+      - id: rgb_preview
+        type: shared_values::rgb
+      - id: mask
+        type: segment_mask
+        size-eos: true
+  segment_mask:
+    doc: >
+      Least-significant-bit-first selection of logical segments, little endian over every byte the body has left; a lamp with
+      few segments leaves the high bytes zero.
+    seq:
+      - id: bits
+        size-eos: true
+  static_brightness:
+    doc: >
+      Segment-relative brightness, not the level of a white colour-temperature mode. It compounds with master brightness.
+    seq:
+      - id: percent
+        type: u1
+        valid:
+          max: 100
+      - id: mask
+        type: segment_mask
+        size-eos: true
+  colour:
+    meta:
+      endian: be
+    seq:
+      - id: rgb_direct
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2
+      - id: rgb_preview
+        type: shared_values::rgb
+      - id: unknown_tail
+        size: 8
+  scene_with_music:
+    seq:
+      - id: code
+        type: u2le
+      - id: music_code
+        doc: Zero when scene audio is disabled.
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  diy_selector:
+    seq:
+      - id: code
+        type: u2le
+  enable:
+    seq:
+      - id: part
+        type: u1
+      - id: enabled
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: unknown_tail
+        size-eos: true
+  setting:
+    seq:
+      - id: selector
+        type: u1
+        enum: power_on::request
+        valid: power_on::request::state
+      - id: state
+        type: u1
+        enum: power_on::power_on_state
+        valid:
+          in-enum: true
+      - id: unknown_tail
+        size: 15
+  zero_body:
+    seq:
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  hardware_query_body:
+    seq:
+      - id: selector
+        contents: [0x03]
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  segment_query_body:
+    doc: Selects one of the model's segment reply groups.
+    params:
+      - id: group_count
+        type: u1
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+          max: group_count
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  native_layers_body:
+    doc: |
+      Length-bounded layers retain unknown parameters and extension bytes. The
+      marker is part of the effect body, separate from the upload envelope.
+    seq:
+      - id: marker
+        contents: [0x50]
+      - id: len_payload
+        type: u2
+        doc: Byte length of the complete body following this field.
+      - id: payload
+        type: payload
+        size: len_payload
+  payload:
+    seq:
+      - id: num_layers
+        type: u1
+      - id: num_backgrounds
+        type: u1
+      - id: backgrounds
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_backgrounds
+      - id: background_brightness
+        type: u1
+      - id: layers
+        type: layer
+        repeat: expr
+        repeat-expr: num_layers
+      - id: unknown_tail
+        size-eos: true
+  layer:
+    seq:
+      - id: length
+        type: u2
+        doc: Number of bytes following this field, including the kind byte.
+      - id: kind
+        type: u1
+        enum: native_layers::layer_kind
+      - id: body
+        size: length - 1
+        type:
+          switch-on: kind
+          cases:
+            'native_layers::layer_kind::area_flow': area_flow
+            'native_layers::layer_kind::line_flow': line_flow
+            'native_layers::layer_kind::spread_gather': spread_gather
+            'native_layers::layer_kind::rotation': rotation
+            'native_layers::layer_kind::random_breathing': random_breathing
+            'native_layers::layer_kind::meteor': meteor
+            'native_layers::layer_kind::random_gradient': random_gradient
+            'native_layers::layer_kind::fade': single_parameter
+            'native_layers::layer_kind::breathing': single_parameter
+            'native_layers::layer_kind::flashing': single_parameter
+            _: unknown_body
+  area_flow:
+    seq:
+      - id: speed
+        type: u1
+      - id: start_x
+        type: s1
+      - id: start_y
+        type: s1
+      - id: width
+        type: u1
+      - id: height
+        type: u1
+      - id: direction
+        type: u1
+      - id: point_1_x
+        type: s1
+      - id: point_1_y
+        type: s1
+      - id: point_2_x
+        type: s1
+      - id: point_2_y
+        type: s1
+      - id: scale_start
+        type: u1
+      - id: scale_end
+        type: u1
+      - id: mode
+        type: u1
+      - id: rebound
+        type: u1
+      - id: palette
+        type: palette
+      - id: unknown_tail
+        size-eos: true
+  palette:
+    seq:
+      - id: num_colours
+        type: u1
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_colours
+  line_flow:
+    seq:
+      - id: speed
+        type: u1
+      - id: direction
+        type: u1
+      - id: random_points
+        type: u1
+      - id: num_points
+        type: u1
+        valid:
+          min: 1
+      - id: points
+        type: u1
+        repeat: expr
+        repeat-expr: num_points
+      - id: range_start
+        type: u1
+      - id: range_end
+        type: u1
+      - id: mode
+        type: u1
+      - id: colourful
+        type: u1
+      - id: rebound
+        type: u1
+      - id: palette
+        type: palette
+      - id: unknown_tail
+        size-eos: true
+  spread_gather:
+    seq:
+      - id: speed
+        type: u1
+      - id: mode
+        type: u1
+      - id: laps
+        type: u1
+      - id: direction
+        type: u1
+      - id: range_start
+        type: u1
+      - id: range_end
+        type: u1
+      - id: style
+        type: u1
+      - id: rebound
+        type: u1
+      - id: palette
+        type: palette
+      - id: unknown_tail
+        size-eos: true
+  rotation:
+    seq:
+      - id: speed
+        type: u1
+      - id: direction
+        type: u1
+      - id: angle
+        type: u2
+      - id: rebound
+        type: u1
+      - id: palette
+        type: palette
+      - id: unknown_tail
+        size-eos: true
+  random_breathing:
+    seq:
+      - id: speed
+        type: u1
+      - id: led_count
+        type: u1
+      - id: synchronised
+        type: u1
+      - id: palette
+        type: palette
+      - id: unknown_tail
+        size-eos: true
+  meteor:
+    seq:
+      - id: speed
+        type: u1
+      - id: direction
+        type: u1
+      - id: led_count
+        type: u1
+      - id: trail_length
+        type: u1
+      - id: interval_seconds
+        type: u1
+      - id: mode
+        type: u1
+      - id: palette
+        type: palette
+      - id: unknown_tail
+        size-eos: true
+  random_gradient:
+    seq:
+      - id: speed
+        type: u1
+      - id: block_min
+        type: u1
+      - id: block_max
+        type: u1
+      - id: palette
+        type: palette
+      - id: unknown_tail
+        size-eos: true
+  single_parameter:
+    seq:
+      - id: speed
+        type: u1
+      - id: mode
+        type: u1
+      - id: palette
+        type: palette
+      - id: unknown_tail
+        size-eos: true
+  unknown_body:
+    seq:
+      - id: data
+        size-eos: true
+  point_layers_body:
+    doc: |
+      Length-bounded layers retain unknown parameters and extension bytes. The
+      marker is part of the effect body, separate from the upload envelope.
+    seq:
+      - id: marker
+        type: u1
+        enum: point_layers::format
+        valid:
+          in-enum: true
+      - id: imported_marker
+        type: u1
+        enum: point_layers::format
+        valid: point_layers::format::direct
+        if: marker == point_layers::format::imported
+      - id: background
+        type: shared_values::rgb
+      - id: background_brightness
+        type: u1
+      - id: show_type
+        type: u1
+      - id: num_layers
+        type: u1
+      - id: layers
+        type: point_layers_layer
+        repeat: expr
+        repeat-expr: num_layers
+      - id: unknown_tail
+        size-eos: true
+  point_layers_layer:
+    seq:
+      - id: length
+        type: u2
+        doc: Number of bytes following this field, including the kind byte.
+      - id: kind
+        type: u1
+        enum: point_layers::layer_kind
+      - id: body
+        size: length - 1
+        type:
+          switch-on: kind
+          cases:
+            'point_layers::layer_kind::point_groups': point_groups
+            _: point_layers_unknown_body
+  point_groups:
+    seq:
+      - id: len_data
+        type: u2
+        doc: Byte length of the group count and colour groups.
+      - id: data
+        type: colour_groups
+        size: len_data
+      - id: action
+        type: u1
+        enum: point_layers::action_code
+      - id: speed
+        type: u1
+      - id: brightness
+        type: u1
+      - id: priority
+        type: u1
+      - id: duration
+        type: u2
+      - id: unknown_tail
+        size: 4
+      - id: trailing
+        size-eos: true
+  colour_groups:
+    seq:
+      - id: num_groups
+        type: u2
+      - id: groups
+        type: colour_group
+        repeat: expr
+        repeat-expr: num_groups
+      - id: unknown_tail
+        size-eos: true
+  colour_group:
+    seq:
+      - id: num_indices
+        type: u2
+      - id: colour
+        type: shared_values::rgb
+      - id: indices
+        type: u1
+        repeat: expr
+        repeat-expr: num_indices
+  point_layers_unknown_body:
+    seq:
+      - id: data
+        size-eos: true
   bulk_status_frame_reply:
     seq:
       - id: index

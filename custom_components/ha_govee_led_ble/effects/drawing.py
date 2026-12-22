@@ -159,7 +159,7 @@ def encode(format: str, content: Mapping[str, Any], schema: str) -> bytes:
     if canvas is _COORDINATES:
         if (mode != "overlay" or len(layers) != 1) and any(layer.action in _ROTATION for layer in layers):
             raise EffectError("rotation requires one overlay")
-        payload = drawing.coordinates(schema, background, brightness, _MODES[mode], layers)
+        payload = drawing.coordinates(background, brightness, _MODES[mode], layers)
         if len(payload) > _COORDINATE_BYTES:
             raise EffectError("drawing exceeds 24 upload frames; use fewer colours or cells")
         return payload
