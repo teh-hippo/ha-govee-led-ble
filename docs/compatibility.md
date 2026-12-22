@@ -8,7 +8,7 @@ and any required automation change.  Prefer a general, unambiguous matching rule
 
 ## Open upgrade gaps
 
-### Before you upgrade to 9.0.0 or a release candidate
+### Before you upgrade to 10.0.0 or a release candidate
 
 The minimum Home Assistant version rises from 2026.9 to 2026.11.
 Take a full Home Assistant backup and keep it somewhere accessible before updating.
@@ -17,8 +17,8 @@ Check the breaking changes below before relying on scheduled automations.
 
 ### What carries over
 
-Both v7.41.0 and v8.0.0-rc.77 create version-8 config entries.  Keep those entries and their registry rows.
-The entry version is not the integration release number.  Entries before version 8 require fresh setup.
+Config entries created by v7.41.0 or an earlier release candidate carry over.  Keep those entries and their registry rows.
+Entries older than those require fresh setup.
 Compatible options, saved effects, preferences and scene defaults load automatically in place.
 On startup the integration tries to convert older music and video profiles, saved mode defaults,
 and generic Paint, single, combined palette and Advanced effects.  Check segment counts and select a destination
@@ -43,7 +43,7 @@ Search scripts and automations for these removed `ha_govee_led_ble` actions:
 - **DreamView:** Remove `replace_dreamview_group`, `delete_dreamview_group`, `read_dreamview_group`
   and `set_dreamview_sample`.  The integration [controls existing groups](known-problems.md) only.
   Check for member entries disabled by the previous version before expecting independent control.
-- **H1AB2 on v8.0.0-rc.77:** Remove `calibrate_strip`.  Home Assistant can read the installed
+- **H1AB2 on an earlier release candidate:** Remove `calibrate_strip`.  Home Assistant can read the installed
   length but cannot set it.
 
 Studio no longer saves edits automatically.  Use Save to keep a draft and Apply to change the light.

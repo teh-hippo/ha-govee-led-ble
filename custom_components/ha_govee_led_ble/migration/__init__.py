@@ -1,4 +1,4 @@
-"""Temporary upgrade bridge for profiles saved before 9.0."""
+"""Temporary upgrade bridge for profiles saved before 10.0."""
 
 import copy
 import logging

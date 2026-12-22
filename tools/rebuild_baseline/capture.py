@@ -1,4 +1,4 @@
-"""Temporary 8.0 rebuild baseline of pre-rebuild wire bytes and status decoding.
+"""Temporary rebuild baseline of pre-rebuild wire bytes and status decoding.
 
     uv run python -m tools.rebuild_baseline.capture           # rewrite baseline.json
     uv run python -m tools.rebuild_baseline.capture --check   # exit 1 if the current code differs

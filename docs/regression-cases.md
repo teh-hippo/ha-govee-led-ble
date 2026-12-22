@@ -10,7 +10,7 @@ This snapshot turns 200 GitHub issues (#115 to #839, open and closed, newest fir
 Each case says what must be observably true and how to check it.
 Issue text is paraphrased. No identifiers, logs or usernames are copied.
 
-Snapshot taken 2026-12-03 from `master` at the 8.0.0-rc line.
+Snapshot taken 2026-12-03 from `master`.
 "Resolution" lists the closing or cross-referenced PRs (or commits) found through the issue timeline; "no PR" means it was closed without one linked.
 
 ## Legend

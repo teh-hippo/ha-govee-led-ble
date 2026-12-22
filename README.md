@@ -1,7 +1,7 @@
 # Govee LED BLE for Home Assistant
 
 > [!WARNING]
-> **Before upgrading to 9.0.0 or its release candidates:** you need Home Assistant 2026.11 or newer.
+> **Before upgrading to 10.0.0 or its release candidates:** you need Home Assistant 2026.11 or newer.
 > Take a full backup, record important custom effects and check your automations.
 > Some actions have been removed and some effects may need recreating.
 > Read the [migration and breaking changes guide](docs/compatibility.md#open-upgrade-gaps) first.
@@ -40,7 +40,7 @@ Read the [Effect Studio guide](docs/effect-studio.md) for permissions, preview b
 ## Device support
 
 This list describes the code in this checkout.  For an installed version, check the README at its [release tag][release-url].
-The 9.0 rebuild brought existing models into support without requiring new hardware confirmations.  Not every revision has been tested.
+The 10.0 rebuild brought existing models into support without requiring new hardware confirmations.  Not every revision has been tested.
 [Report a bug](https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=bug-report.yml) for any listed model or shared problem.
 [Request a model](https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=model-support.yml) if yours is missing, or see [CONTRIBUTING.md](CONTRIBUTING.md).
 

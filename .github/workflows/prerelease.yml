@@ -9,7 +9,7 @@ on:
         default: ""
         type: string
       version:
-        description: PR version, for example 8.0.0-pr-145.1 (default - current RC base or next stable patch, PR number, next candidate)
+        description: PR version, for example 10.0.0-pr-145.1 (default - current RC base or next stable patch, PR number, next candidate)
         required: false
         default: ""
         type: string
