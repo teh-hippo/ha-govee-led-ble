@@ -180,10 +180,17 @@ def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | 
         if isinstance(sections, SectionLayout)
         else geometry.lights
     )
+    reported = count
+    if key[0] != REPORT:  # setup waits for an answer it asked for, so an odd one is made usable
+        if count < 1:
+            count = geometry.lights or 0
+        elif most is not None:
+            count = min(count, most)
     if count < 1 or (most is not None and count > most):
         return None
     domain = Read.PHYSICAL_IC_COUNT.value
-    counts: dict[FieldKey, object] = {domain: count}
+    # Observed stays what the lamp said, so an adjusted count never confirms a calibration.
+    counts: dict[FieldKey, object] = {domain: reported}
     if (strings := geometry.configured_strings) is not None:
         complete = count // strings.per_string
         counts[Read.CONFIGURED_STRINGS.value] = complete if complete in strings.counts else None

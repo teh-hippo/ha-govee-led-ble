@@ -1999,14 +1999,13 @@ async def test_an_unreadable_version_counts_as_no_answer(device, lamp) -> None:
 
 
 @COUNTED_LAMP
-@pytest.mark.parametrize("invalid_count", [-1, 0, 21])
-async def test_reconnect_needs_a_valid_installed_count_before_a_mask_write(hass, lamp, invalid_count) -> None:
+async def test_reconnect_needs_a_valid_installed_count_before_a_mask_write(hass, lamp) -> None:
     device = Device(hass, ADDRESS, COUNTED)
     try:
         await device.refresh()
         await device.release()
         lamp.written.clear()
-        lamp.versions[Domain.physical_ic_count] = invalid_count.to_bytes(2, signed=True)
+        lamp.drop[Domain.physical_ic_count] = MAX_CONSECUTIVE_MISSES + 1
 
         with pytest.raises(TimeoutError, match="physical ic count"):
             await device.submit(Colour((1, 2, 3)))
@@ -2046,16 +2045,15 @@ async def test_fixed_sections_observe_both_count_directions_against_factory_geom
         assert device.identity.factory_geometry().lights == 30
         lamp.versions[Domain.physical_ic_count] = (31).to_bytes(2)
         await device.submit(Query(Read.PHYSICAL_IC_COUNT))
-        assert device.identity.physical_ic_count == 50
+        assert device.identity.physical_ic_count == 30
     finally:
         await device.release()
 
 
 @FIXED_COUNTED_LAMP
-@pytest.mark.parametrize("invalid_count", [-1, 0, 51])
-async def test_fixed_sections_reject_invalid_count_before_identity_is_ready(hass, lamp, invalid_count) -> None:
+async def test_fixed_sections_reject_invalid_count_before_identity_is_ready(hass, lamp) -> None:
     device = Device(hass, ADDRESS, FIXED_COUNTED)
-    lamp.versions[Domain.physical_ic_count] = invalid_count.to_bytes(2, signed=True)
+    lamp.drop[Domain.physical_ic_count] = MAX_CONSECUTIVE_MISSES + 1
     try:
         with pytest.raises(TimeoutError, match="physical ic count"):
             await device.refresh()
@@ -2088,7 +2086,7 @@ async def test_dynamic_sections_keep_factory_count_below_section_product(hass, l
         await device.refresh()
         lamp.versions[Domain.physical_ic_count] = (20).to_bytes(2)
         await device.submit(Query(Read.PHYSICAL_IC_COUNT))
-        assert (device.identity.current.lights, device.identity.current.segments) == (15, 8)
+        assert (device.identity.current.lights, device.identity.current.segments) == (19, 10)
 
         lamp.versions[Domain.physical_ic_count] = (19).to_bytes(2)
         await device.submit(Query(Read.PHYSICAL_IC_COUNT))
@@ -2106,13 +2104,13 @@ async def test_cancelled_installed_count_read_retires_the_held_subscription(hass
         await device.refresh()
         await device.release()
         lamp.written.clear()
-        lamp.versions[Domain.physical_ic_count] = b"\x00\x00"
         queried = asyncio.Event()
         reply = lamp.query_reply
 
         def notify_count_read(domain, group):
             if domain == Domain.physical_ic_count:
                 queried.set()
+                return None
             return reply(domain, group)
 
         monkeypatch.setattr(lamp, "query_reply", notify_count_read)

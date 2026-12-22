@@ -43,7 +43,6 @@ class GoveeNumber(GoveeEntity, NumberEntity):
     def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: NumberSpec) -> None:
         super().__init__(coordinator)
         self._control = control
-        self._read = spec.read
         self._register = spec.register
         self._bounds = spec.bounds
         if spec.bounds:
@@ -68,13 +67,11 @@ class GoveeNumber(GoveeEntity, NumberEntity):
 
     @property
     def native_value(self) -> float | None:
-        value = self._value(self._register.value if self._register else self._read.value)
-        if isinstance(value, int) and not isinstance(value, bool):
-            return float(value)
-        if self._register:
-            return None
-        count = self.coordinator.device.identity.physical_ic_count
-        return float(count) if count is not None else None
+        if self._register is None:  # the count in use, which an odd reply does not change to what it said
+            count = self.coordinator.device.identity.physical_ic_count
+            return float(count) if count is not None else None
+        value = self._value(self._register.value)
+        return float(value) if isinstance(value, int) and not isinstance(value, bool) else None
 
     async def async_set_native_value(self, value: float) -> None:
         await self._submit(SetRegister(self._register, round(value)) if self._register else SetLightCount(round(value)))

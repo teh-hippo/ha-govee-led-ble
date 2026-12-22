@@ -228,13 +228,15 @@ listed ones on the newest rules.  The reported ID stays in diagnostics; no repai
    Only Wi-Fi versions reported on the current connection can grant version-dependent commands. A write whose confirmation reads end
    the link stays requested until a new connection reads it. Identity traffic itself (handshake and identity
    queries) is always allowed. Identity is not stored across restarts (wait for HA readiness, never jump the gun).
-4. Identity belongs to the lamp, not the connection (after hardware showed the cost). A
-   disconnect never clears it. Every new connection reads it before a command can use it. An invalid installed
-   count leaves the required read unanswered; a queued mask is built under the device lock for the geometry
-   confirmed by any calibration ahead of it, even on a held link. A firmware update
-   reboots the lamp, which ends the link. A connection that dies during the identity reads keeps the last
-   known values until the next connection reads them again. If the new identity changes what the rules give, or the lamp reports a
-   different protocol ID from the one first seen, the entry reloads, as HA does when a device's capabilities change.
+4. Identity belongs to the lamp, not the connection (after hardware showed the cost). A disconnect never clears
+   it. Every new connection reads it before a command can use it. An installed count that was asked for uses the
+   model's maximum when above it and the model's normal count when zero or negative; such an adjusted count
+   never confirms a calibration. An unasked report outside those limits is ignored. A queued mask is built under
+   the device lock for the geometry confirmed by any calibration ahead of it, even on a held link. A firmware
+   update reboots the lamp, which ends the link. A connection that dies during the identity reads keeps the last
+   known values until the next connection reads them again. If the new identity changes what the rules give, or
+   the lamp reports a different protocol ID from the one first seen, the entry reloads, as HA does when a
+   device's capabilities change.
 
 **Identity is complete before any action (a deliberate return to the reference).** The
 reference reads in two places. Adding a lamp reads its versions only (firmware, hardware, then a model's extras such
