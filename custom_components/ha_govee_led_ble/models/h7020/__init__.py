@@ -5,7 +5,6 @@ from ..vocab import (
     BULB_RIBBON,
     EDITOR_ROUTE,
     FLAGGED_COLOUR_QUERY,
-    MUSIC_SELECTOR_DYNAMIC_RHYTHM,
     SEGMENT_READS,
     STANDARD_MUSIC_MODES,
     STANDARD_PALETTE,
@@ -35,7 +34,6 @@ from ..vocab import (
     StandardCommands,
     StandardStatus,
     When,
-    Writers,
     bulb_spin_layers,
     replace,
 )
@@ -89,7 +87,6 @@ MODEL = Model(
     geometry=Geometry(SectionLayout(1, 30, max_lights=30), lights=30, configured_strings=ConfiguredStrings(15, 2)),
     commands=StandardCommands(
         kelvin=KelvinRange(2000, 9000),
-        writers=Writers(music_selector=MUSIC_SELECTOR_DYNAMIC_RHYTHM),
         boolean_power_on=True,
     ),
     status=_BASE_STATUS,

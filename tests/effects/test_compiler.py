@@ -738,14 +738,14 @@ def test_sprawl_music_start_point_is_a_named_mode_parameter() -> None:
             "kind": "music",
             "mode": SPRAWL_MUSIC_MODE.slug,
             "sensitivity": 50,
-            "palette": [[255, 0, 0]],
+            "palette": [[255, 0, 0], [0, 0, 255]],
             "parameters": {"start_point": "down"},
         },
     )
 
     uploaded = frames(model, compiled.intent)
 
-    assert uploaded[1][4:11] == bytes.fromhex("417c01ff000002")
+    assert uploaded[1][4:14] == bytes.fromhex("417c02ff00000000ff02")
 
 
 def test_static_rgb_groups_scaled_segments_from_one() -> None:
@@ -1297,7 +1297,7 @@ def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> Non
             "kind": "music",
             "mode": SPRAWL_MUSIC_MODE.slug,
             "sensitivity": 50,
-            "palette": [[255, 0, 0]],
+            "palette": [[255, 0, 0], [0, 0, 255]],
             "parameters": {"start_point": "down"},
         },
     )

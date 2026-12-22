@@ -3,7 +3,6 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import KW_ONLY, dataclass, field, replace
 from enum import Enum, IntEnum, StrEnum, auto
-from functools import partial
 from types import MappingProxyType
 from typing import Any, Literal, NamedTuple
 
@@ -192,7 +191,6 @@ EARLY_COMMANDS = early_commands
 PAIRED_COLOUR = paired_colour
 PART_COMMANDS = parts
 RHYTHM_FLAG_MUSIC_SELECTOR = standard_commands.rhythm_flag_music_selector
-MUSIC_SELECTOR_DYNAMIC_RHYTHM = partial(standard_commands.music_selector, dynamic_rhythm=True)
 FLAGGED_COLOUR_QUERY = standard_queries.flagged_colour_mode
 COLOUR_SEGMENTS = standard_queries.colour_segments
 EARLY_GRADUAL_QUERY = standard_queries.gradual_early
@@ -1284,7 +1282,6 @@ __all__ = [
     "MOVIE",
     "MUSIC_PALETTE",
     "MUSIC_PALETTE_MAX",
-    "MUSIC_SELECTOR_DYNAMIC_RHYTHM",
     "NATIVE_BODIES",
     "NATIVE_BODY_SUBTYPE",
     "NO_COLOUR",

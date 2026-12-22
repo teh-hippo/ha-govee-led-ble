@@ -75,7 +75,7 @@ MODEL = Model(
     ),
     music=Music(
         recipe=Recipe.RGBIC,
-        rgbic=RgbicMusicOptions(scaled_piano=True, scaled_day_and_night=True),
+        rgbic=RgbicMusicOptions(scaled_piano=True, scaled_day_and_night=True, energetic_companion=True),
     ),
     scenes=Scenes("h70c2", scene_formats=frozenset({0, 1})),
     effects=effects.editor_routes,

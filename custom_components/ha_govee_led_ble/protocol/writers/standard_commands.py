@@ -174,14 +174,12 @@ def scene_group_layout(groups: Sequence[tuple[int, bool]]) -> bytes:
     return serialize_frame(root)
 
 
-def music_selector(
-    mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None, dynamic_rhythm: bool = False
-) -> bytes:
+def music_selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
     root, body = _multi(Cmd.MultiSub.music, Selectors.MusicSelector)
     body.mode_id = Selectors.MusicMode(mode_id)
     body.sensitivity = sensitivity
     if body.has_inline_style:
-        body.style = int(not calm) if dynamic_rhythm and body.mode_id == Selectors.MusicMode.rhythm else int(calm)
+        body.style = int(calm)
         body.has_fixed_colour = int(colour is not None)
         if colour is not None:
             body.rgb = rgb_node(body, colour)

@@ -114,8 +114,9 @@ SPRAWL_MUSIC_MODE = MusicMode(
     MusicCode.sprawl,
     MusicPreset(MUSIC_PALETTE, {"start_point": "out"}),
     parameters={"start_point": MusicParameterSpec("select", "out", options=("up", "out", "down"))},
+    palette_range=(2, 8),
 )
-GRAFFITI_MUSIC_MODE = MusicMode("graffiti", MusicCode.graffiti, MusicPreset(MUSIC_PALETTE, {}))
+GRAFFITI_MUSIC_MODE = MusicMode("graffiti", MusicCode.graffiti, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8))
 
 
 PLAIN_MUSIC_MODES = (
@@ -255,11 +256,22 @@ def floor_lamp_music_with_presets(*, separation_speed: int) -> Music:
     return Music(
         modes=(
             *FLOOR_LAMP_MUSIC.modes,
-            MusicMode("skittles", Selectors.RhythmFlagMusicMode.skittles, MusicPreset(MUSIC_PALETTE, {})),
+            MusicMode(
+                "skittles", Selectors.RhythmFlagMusicMode.skittles, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8)
+            ),
             MusicMode("torch", Selectors.RhythmFlagMusicMode.torch, MusicPreset(MUSIC_PALETTE, {})),
-            MusicMode("candy_crush", Selectors.RhythmFlagMusicMode.candy_crush, MusicPreset(MUSIC_PALETTE, {})),
-            MusicMode("fusion", Selectors.RhythmFlagMusicMode.fusion, MusicPreset(MUSIC_PALETTE, {})),
-            MusicMode("shiny", Selectors.RhythmFlagMusicMode.shiny, MusicPreset(MUSIC_PALETTE, {})),
+            MusicMode(
+                "candy_crush",
+                Selectors.RhythmFlagMusicMode.candy_crush,
+                MusicPreset(MUSIC_PALETTE, {}),
+                palette_range=(3, 8),
+            ),
+            MusicMode(
+                "fusion", Selectors.RhythmFlagMusicMode.fusion, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8)
+            ),
+            MusicMode(
+                "shiny", Selectors.RhythmFlagMusicMode.shiny, MusicPreset(MUSIC_PALETTE, {}), palette_range=(4, 8)
+            ),
             MusicMode(
                 "separation",
                 Selectors.RhythmFlagMusicMode.separation,
@@ -268,6 +280,7 @@ def floor_lamp_music_with_presets(*, separation_speed: int) -> Music:
                     "point": MusicParameterSpec("number", 2, 1, 3),
                     "gradient": MusicParameterSpec("switch", False),
                 },
+                palette_range=(2, 8),
             ),
         )
     )

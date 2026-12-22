@@ -9,7 +9,7 @@ import yaml  # type: ignore[import-untyped]
 
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import resolve
+from custom_components.ha_govee_led_ble.models.vocab import ProtocolId, resolve
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents
@@ -211,6 +211,52 @@ def test_a_lamp_reads_back_the_modes_it_is_sent(
 def test_h70b1_is_never_sent_a_mode_it_does_not_have(mode: int) -> None:
     with pytest.raises(RefusedFrameError):
         guard("h70b1", [frame(0x33, 0x05, mode)])
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "minimums"),
+    [
+        ("H60B0", (1, 1), {"bloom": 2, "flowing_light": 2, "luminous": 4, "shiny": 1}),
+        ("H61F5", (1, 1), {"spring": 2, "meteor": 4, "splash": 1}),
+        ("H1A42", (1, 1), {"spring": 2, "meteor": 4, "splash": 1}),
+        ("H1A43", (1, 1), {"spring": 2, "meteor": 4, "splash": 1}),
+        ("H1AB2", (1, 1), {"spring": 1, "meteor": 1}),
+        ("H6072", (2, 1), {"skittles": 2, "candy_crush": 3, "fusion": 2, "shiny": 4, "separation": 2, "torch": 1}),
+        ("H6076", (2, 1), {"skittles": 2, "candy_crush": 3, "fusion": 2, "shiny": 4, "separation": 2, "torch": 1}),
+        ("H70C2", (1, 1), {"sprawl": 2, "graffiti": 2}),
+    ],
+)
+def test_music_colour_minimums_belong_to_each_lamp(
+    sku: str, protocol: tuple[int, int], minimums: dict[str, int]
+) -> None:
+    model = resolve(registry.MODELS[sku], "2.05.00", "3.02.00", ProtocolId(*protocol))
+    assert model.music is not None
+    modes = {mode.slug: mode for mode in model.music.modes}
+    for slug, minimum in minimums.items():
+        assert modes[slug].palette_range == (minimum, 8)
+        intents.frames(model, intents.MusicIntent(slug, 50, palette=((255, 0, 0),) * minimum, power_on=False))
+        if minimum > 1:
+            with pytest.raises(ValueError, match="palette must contain"):
+                intents.frames(
+                    model, intents.MusicIntent(slug, 50, palette=((255, 0, 0),) * (minimum - 1), power_on=False)
+                )
+
+
+@pytest.mark.parametrize(
+    ("sku", "mode", "sent"),
+    [
+        ("H7020", "rhythm", "33 05 13 03 32 00"),
+        ("H6099", "energetic", "a300 01 02 41 05 07"),
+        ("H70C2", "energetic", "a300 01 02 41 05 07"),
+        ("H61E5", "day_and_night", "a300 01 02 41 37 07"),
+    ],
+)
+def test_corrected_music_commands(sku: str, mode: str, sent: str) -> None:
+    model = resolve(registry.MODELS[sku], "2.05.00", "3.02.00", ProtocolId(1, 1))
+    first, *rest = intents.frames(model, intents.MusicIntent(mode, 50, power_on=False))
+    assert first.startswith(bytes.fromhex(sent))
+    if mode == "day_and_night":
+        assert rest[0][11:14] == bytes((6, 20, 0))
 
 
 @pytest.mark.parametrize("sku", ["H6117", "H60A6", "H1771"])
