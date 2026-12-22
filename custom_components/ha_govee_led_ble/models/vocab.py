@@ -187,6 +187,7 @@ WHOLE_COLOUR = whole_colour.static_colour
 PROJECTOR_POWER = projector.power
 PROJECTOR_SCENE = projector.scene
 PICKER_WHOLE_COLOUR = whole_colour.picker_static_colour
+BOUNDED_PICKER_WHOLE_COLOUR = whole_colour.bounded_picker_static_colour
 EARLY_COMMANDS = early_commands
 PAIRED_COLOUR = paired_colour
 PART_COMMANDS = parts
@@ -1250,6 +1251,7 @@ __all__ = [
     "BAR_PALETTE",
     "BIG_ENDIAN_DIRECT_COLOUR",
     "BLUE",
+    "BOUNDED_PICKER_WHOLE_COLOUR",
     "BRANDED_AND_GBK_NAMES",
     "BULB_RIBBON",
     "COLOUR_SEGMENTS",

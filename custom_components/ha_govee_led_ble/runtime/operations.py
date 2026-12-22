@@ -3,8 +3,18 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
-from ..models.vocab import ACK, EffectKind, Evidence, LayeredReply, Model, PartDialect, Read, Register
-from ..protocol.writers import projector
+from ..models.vocab import (
+    ACK,
+    BOUNDED_PICKER_WHOLE_COLOUR,
+    EffectKind,
+    Evidence,
+    LayeredReply,
+    Model,
+    PartDialect,
+    Read,
+    Register,
+)
+from ..protocol.writers import projector, whole_colour
 from . import intents, status
 from .intents import Intent, Query
 from .status import FieldKey, ReplyKey
@@ -67,7 +77,12 @@ def requested_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
         case intents.Brightness(percent):
             return {"brightness": cmd.brightness_reply(cmd.brightness(percent))}
         case intents.Colour(rgb):
-            return {("colour", n): rgb for n in every}
+            kelvin = (
+                whole_colour.bounded_picker_kelvin(rgb)
+                if cmd.writers.static_colour is BOUNDED_PICKER_WHOLE_COLOUR
+                else None
+            )
+            return {("colour", n): rgb if kelvin is None else kelvin for n in every}
         case intents.ColourTemp(kelvin):
             return {("colour", n): cmd.kelvin(kelvin)[0] for n in every}
         case intents.SegmentColour(groups):
