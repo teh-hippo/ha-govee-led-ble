@@ -1131,13 +1131,14 @@ class Model:
     @property
     def recovery_settings(self) -> tuple[ConnectRead, ...]:
         return tuple(
-            ConnectRead(
-                read,
-                optional=read is Read.WHITE_BALANCE_CALIBRATED
-                or (read is Read.RELATIVE_BRIGHTNESS and self.supplementary_zones),
-            )
+            ConnectRead(read, optional=read is not Read.GRADUAL or not self.status.requires_blending)
             for read in self.setting_reads
         )
+
+    @property
+    def asked_once(self) -> frozenset[Read]:
+        """The reads the lamp may leave unanswered."""
+        return frozenset(step.read for step in (*self.status.connect, *self.recovery_settings) if step.optional)
 
     @property
     def reads(self) -> frozenset[Read]:

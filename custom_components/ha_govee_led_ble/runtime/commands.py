@@ -588,13 +588,20 @@ class Commands:
         done: set[Read] = set()
         while (step := self._next_state_read(done)) is not None:
             done.add(step.read)
-            fresh |= await self.read(self._queries(self.identity.current, step.read), once=step.optional, poll=poll)
+            fresh |= await self.read(self._queries(self.identity.current, step.read), poll=poll)
         if self.identity.missing:
             return
         m = self.identity.current
-        # Settings change only by command: read them on a new link, and after power changed outside the integration.
+        await self._recover_settings(m, done, fresh, poll=poll)
+        now = time.monotonic()
+        self._next_state_poll = now + m.pacing.state_poll
+        self._next_segment_poll = now + m.pacing.segment_poll
+
+    async def _recover_settings(self, m: Model, done: set[Read], fresh: dict[FieldKey, object], *, poll: bool) -> None:
+        """Settings change only by command: read them on a new link, and after power changed outside the integration."""
         combined = any(intents.combined_query(m, read) for read in done)
         mode = fresh.get("mode")
+        unanswered: list[Read] = []
         for step in m.recovery_settings:
             read = step.read
             if (
@@ -608,13 +615,14 @@ class Commands:
                 or (read is Read.CAMERA_STATUS and not (isinstance(mode, tuple) and mode[0] == "video"))
             ):
                 continue
-            observed = await self.read([Query(read)], once=step.optional, poll=poll)
-            if read is Read.RELATIVE_BRIGHTNESS and step.optional and read.value not in observed:
+            if not await self.read([Query(read)], poll=poll):
+                unanswered.append(read)
+        for read in unanswered:
+            # A held link does not reconnect to ask again, so ask once more now.
+            answer = await self.read([Query(read)], poll=poll) if self.link.hold else {}
+            if read is Read.RELATIVE_BRIGHTNESS and m.supplementary_zones and not answer:
                 item = self.state.field(read.value)
                 item.observed, item.stale = None, True
-        now = time.monotonic()
-        self._next_state_poll = now + m.pacing.state_poll
-        self._next_segment_poll = now + m.pacing.segment_poll
 
     async def _read_identity(self) -> None:
         """The connect reads that say who the lamp is, in their order."""
@@ -637,7 +645,7 @@ class Commands:
                             and getattr(self.identity, step.read.value) is not None
                         )
                         optional = step.read is Read.FIRMWARE and self.identity.firmware_optional
-                        await self.read(queries, once=step.optional or optional or bool(fallback))
+                        await self.read(queries, once=optional or bool(fallback))
                         if interval := self.identity.model.pacing.identity_interval:
                             await asyncio.sleep(interval)
                     else:
@@ -1100,15 +1108,20 @@ class Commands:
             return True
         self.link.trace.stage("confirm")
         queries = operations.confirmation_queries(m, evidence, values)
+        replied = False
         try:
             for _attempt in range(_CONFIRMATION_ATTEMPTS):
                 fresh = await self.read(queries)
+                replied = replied or not fresh.keys().isdisjoint(values)
                 if all(key in fresh and self.state.matches(key, value, fresh[key]) for key, value in values.items()):
                     self.state.confirm(generations)
                     return not self.state.requires_fresh_position(evidence) or self.state.confirmed(generations)
         except UnansweredError:
             return False  # the write was sent; the value stays requested until the next connection reads it
-        self.link.trace.failure(self.link.generation, "confirmation_failed", "unconfirmed", reason="readback_mismatch")
+        if replied:
+            self.link.trace.failure(
+                self.link.generation, "confirmation_failed", "unconfirmed", reason="readback_mismatch"
+            )
         return False
 
     def _yield_poll(self, unanswered: Read | None = None) -> None:
@@ -1123,15 +1136,19 @@ class Commands:
     ) -> dict[FieldKey, object]:
         """Send queries and return the fields their replies carried. An unanswered query is sent again until it is
         answered; too many misses in a row end the link, so setup or the next poll retries.
-        Sent `once`, an unanswered query is left unanswered."""
+        Sent `once`, or where the model may leave it unanswered, a query is asked only once."""
         # Use the base model until the identity reads finish.
         sends = [(query, frame) for query in queries for frame in intents.frames(self.identity.current, query)]
         fresh: dict[FieldKey, object] = {}
         for query, frame in sends:
             before_write: Callable[[], None] | None = self._yield_poll if poll else None
             model = self.identity.current
+            ask_once = once or query.read in model.asked_once
             if query.read is model.edge_evidence:
-                reply, _pair = await self._read_retained_edges(model, frame, before_write=before_write)
+                try:
+                    reply, _pair = await self._read_retained_edges(model, frame, before_write=before_write)
+                except UnansweredError:
+                    continue  # the pair is a setting, so it may go unanswered
                 fresh.update(reply.fields)
                 continue
             required = (
@@ -1143,7 +1160,7 @@ class Commands:
                 (event,) = await self._exchange.send(
                     [frame], self.identity.current.pacing.read, required=required, before_write=before_write
                 )
-                if answered(event) or once:
+                if answered(event) or ask_once:
                     break
                 if poll:
                     before_write = partial(self._yield_poll, query.read)

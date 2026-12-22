@@ -142,6 +142,7 @@ class StandardStatus:
     # Read once when a connection opens, versions first, then the initial state (our order, architecture §3.1).
     connect: tuple[ConnectRead, ...] = STANDARD_READS
     retry_unknown_optional_firmware: bool = False
+    requires_blending: bool = True  # setup waits for the blending setting, where the lamp has one
     # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write (Model.confirm) keep
     # values current too; a value may be read at connect, kept up to date, or both.
     polled: tuple[PolledRead, ...] = STANDARD_POLLED

@@ -1,14 +1,22 @@
 """H6199 catalogue and video routes."""
 
-import pytest
+import sys
+from dataclasses import replace
+from unittest.mock import patch
 
+import pytest
+from homeassistant.const import STATE_ON
+
+from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.models.h6199 import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read, VideoSetting, resolve
-from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from tests.conftest import call, setup_loaded
 
 
 @pytest.mark.parametrize("protocol", [2, 3, 4])
@@ -156,3 +164,46 @@ def test_cancelling_a_preview_restores_unusual_video_settings() -> None:
     (restore,) = intents.put_back(model, snapshot, after.fields.get)
     (sent,) = intents.frames(model, restore)
     assert sent[3:9] == bytes.fromhex("02 00 46 00 65 fe")
+
+
+_SILENT = {"brightness": (0x04,), "mode": (0x05,), "both": (0x04, 0x05), "all but power": (0x04, 0x05, 0xA5, 0xA3)}
+
+
+@pytest.mark.parametrize("lamp", ["H6199"], indirect=True)
+@pytest.mark.parametrize("silent", _SILENT)
+@pytest.mark.parametrize("hold", [True, False], ids=["hold", "release"])
+async def test_setup_needs_only_power(hass, setup_entry, lamp, quick_reads, hold: bool, silent: str) -> None:
+    lamp.drop = dict.fromkeys(_SILENT[silent], sys.maxsize)
+    every_poll = replace(MODELS["H6199"].pacing, state_poll=0, segment_poll=0)
+    options = {CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD} if hold else {}
+    with patch.dict(MODELS, {"H6199": replace(MODELS["H6199"], pacing=every_poll)}):
+        await setup_loaded(setup_entry, MODELS["H6199"], **options)
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    entity = "light.govee_h6199"
+
+    assert (await call(hass, entity, brightness=128)).state == STATE_ON
+    assert lamp.brightness == 50
+
+    clients = len(lamp.clients)
+    mark = len(lamp.written)
+    for _ in range(3):  # a read retried until answered would pass the miss limit and end the link
+        await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    if hold:
+        assert len(lamp.clients) == clients and coordinator.device.link.connected
+        asked = [data[1] for data in lamp.written[mark:] if data[0] == QUERY_PREFIX]
+        assert all(asked.count(domain) == 3 for domain in _SILENT[silent] if domain in (0x04, 0x05))
+
+
+@pytest.mark.parametrize("lamp", ["H6199"], indirect=True)
+@pytest.mark.parametrize("silent", [True, False], ids=["silent", "contradicting"])
+async def test_only_a_reply_counts_as_a_readback_mismatch(hass, setup_entry, lamp, quick_reads, silent: bool) -> None:
+    lamp.drop = {0x04: sys.maxsize} if silent else {}
+    entry = await setup_entry("H6199")
+    lamp.ignore_writes = True
+
+    await call(hass, "light.govee_h6199", brightness=128)
+
+    trace = entry.runtime_data.device.link.trace.snapshot()
+    mismatched = {event.get("command") for event in trace["events"] if event.get("reason") == "readback_mismatch"}
+    assert ("Brightness" in mismatched) is not silent

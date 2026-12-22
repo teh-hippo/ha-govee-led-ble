@@ -291,11 +291,11 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
   Use the add and control-page reads that supply in-scope identity or state, in [our standard order](architecture.md#31-identity-and-rules):
   `VERSION_READS`, any extra identity reads (such as `WIFI_VERSION_READS` or `Read.PHYSICAL_IC_COUNT`), then
   `status.connection_reads` and `SEGMENT_READS`. Use `optional=True` only where the reference goes on without a reply, as for
-  Wi-Fi versions. A required identity read whose opcode must answer but whose value can be empty declares a finite,
+  Wi-Fi versions, or where an owner's lamp is known not to answer. A required identity read whose opcode must answer but whose value can be empty declares a finite,
   positive `reply_interval` in seconds. It repeats on the same connection at that interval; an empty payload version
   preserves the last known identity. Use `standard_status::payload_version_body` only for versions read from the entire reply payload.
   A model on `STANDARD_READS` needs no declaration. Controls in `Model.setting_reads` are read
-  automatically after `connect`; do not list them there. Use `write_only_registers` when a setting has an
+  automatically after `connect`; do not list them there. Their replies are optional except blending. Use `write_only_registers` when a setting has an
   acknowledged write but no evidenced read. Trace the reachable add and control-page paths, and label
   each read BLE or Wi-Fi; do not infer Wi-Fi reads from a generic provisioning flow. Do not query unused values,
   such as a Wi-Fi MAC, serial numbers, schedules, timers or Wi-Fi versions no rule checks.
