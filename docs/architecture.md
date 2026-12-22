@@ -221,7 +221,10 @@ listed ones on the newest rules.  The reported ID stays in diagnostics; no repai
    connect reads, and if a required one goes unanswered it raises "not ready", so HA retries setup and shows why.
    More than ten consecutive unanswered queries end the link. A required [opcode reply](evidence.md#status-and-confirmation)
    can answer a hardware read without replacing the last known version. An optional read
-   (the Wi-Fi versions) is asked once per connection and never holds setup or unconditional video writes.
+   is asked once per attempt, at connect, on a poll and when confirming a write, and never holds setup or
+   unconditional video writes. The Wi-Fi versions are optional, and so is every setting except blending: an
+   unanswered one keeps its last value or stays unknown, and a held link asks once more at the end of that pass.
+   H6199 requires only identity and power, so its brightness, mode, segment and blending replies are optional too.
    Only Wi-Fi versions reported on the current connection can grant version-dependent commands. A write whose confirmation reads end
    the link stays requested until a new connection reads it. Identity traffic itself (handshake and identity
    queries) is always allowed. Identity is not stored across restarts (wait for HA readiness, never jump the gun).

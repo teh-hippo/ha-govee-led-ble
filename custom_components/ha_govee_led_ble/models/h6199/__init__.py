@@ -1,6 +1,6 @@
 """H6199 DreamView T1."""
 
-from .. import scenes, status
+from .. import scenes
 from ..vocab import (
     CAMERA_CONTROLS,
     COLOUR_SEGMENTS,
@@ -11,7 +11,6 @@ from ..vocab import (
     GAME,
     MOVIE,
     RGBIC_LOCAL_SCENES,
-    SEGMENT_READS,
     STANDARD_MUSIC_MODES,
     STANDARD_PALETTE,
     VERSION_READS,
@@ -21,6 +20,7 @@ from ..vocab import (
     BrightnessRegister,
     Capability,
     Case,
+    ConnectRead,
     DreamView,
     EarlyMusicCode,
     Geometry,
@@ -31,6 +31,7 @@ from ..vocab import (
     Outcome,
     ProtocolId,
     Queries,
+    Read,
     Rule,
     Scenes,
     StandardCommands,
@@ -103,7 +104,16 @@ MODEL = Model(
     commands=_COMMANDS,
     status=StandardStatus(
         segment_group_size=4,
-        connect=(*VERSION_READS, *WIFI_VERSION_READS, *status.connection_reads, *SEGMENT_READS),
+        # Only power is required: some lamps leave the other state reads unanswered.
+        connect=(
+            *VERSION_READS,
+            *WIFI_VERSION_READS,
+            ConnectRead(Read.POWER),
+            ConnectRead(Read.BRIGHTNESS, optional=True),
+            ConnectRead(Read.COLOUR_MODE, optional=True),
+            ConnectRead(Read.SEGMENTS, optional=True),
+        ),
+        requires_blending=False,
     ),
     scenes=Scenes("h6199"),
     palette=STANDARD_PALETTE,
