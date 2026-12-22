@@ -104,9 +104,9 @@ async def test_hdmi_register_apply_requires_matching_readback(device, lamp, matc
 )
 def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
     model = resolve(MODELS["H8604"], None, None, protocol, wifi_firmware=firmware, wifi_hardware=hardware)
-    mode = intents.VideoIntent("movie", whole_screen=False, saturation=50, sound_effects=True, softness=99)
+    mode = intents.VideoIntent("movie", whole_screen=False, saturation=50, sound_effects=True, softness=100)
     steps = intents.steps(model, mode, lambda _: None)
-    expected = [frame(0x33, 5, 0, 0, 8, 100 if hdr else 50, 1, 2, 99)]
+    expected = [frame(0x33, 5, 0, 0, 8, 50, 1, 2, 100)]
     query = intents.Query(Read.VIDEO_SATURATION)
     if hdr:
         expected.append(frame(0x33, 0xA9, 14, 1, 50))
@@ -123,6 +123,8 @@ def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
     assert reply.fields["video_whole_screen"] is True
     assert reply.fields["video_softness"] == 36
     assert reply.fields.get("video_saturation") == (None if hdr else 72)
+    kept = intents.complete(intents.VideoIntent("movie"), reply.fields.get, model=model)
+    assert intents.frames(model, kept) == [frame(0x33, 5, 0, 0, 9, 72, 1, 2, 36)]
     separate = status.decode(model, frame(0xAA, 0xA9, 14, 1, 47))
     assert isinstance(separate, status.Reply)
     assert separate.fields.get("video_saturation") == (47 if hdr else None)
@@ -140,13 +142,15 @@ def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
         intents.VideoIntent("movie", inline_zones=(1, 2, 3, 4)),
         intents.VideoIntent("movie", saturation=101),
         intents.VideoIntent("movie", sound_effects=1),
-        intents.VideoIntent("movie", softness=100),
+        intents.VideoIntent("movie", softness=101),
+        intents.VideoIntent("movie", softness=0),
+        intents.VideoIntent("movie", saturation=0),
         intents.HdmiSetting(Read.HDMI_INPUT, 5),
         intents.BlankScreen(True, BlankScreenPolicy(1, 60, 30)),
     ],
 )
 def test_hdmi_refuses_profile_fields_from_other_video_layouts(intent) -> None:
-    with pytest.raises(ValueError, match="HDMI"):
+    with pytest.raises(ValueError, match="HDMI|video"):
         intents.frames(resolve(MODELS[LAMP_SKU], None, None, (1, 1)), intent)
 
 

@@ -536,7 +536,7 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
                     "key": "saturation",
                     "label": "Saturation",
                     "section": "image",
-                    "control": {"kind": "number", "default": 50, "min": 0, "max": 100},
+                    "control": {"kind": "number", "default": 50, "min": 1, "max": 100},
                 }
             ],
             "blank_screen_policy": None,

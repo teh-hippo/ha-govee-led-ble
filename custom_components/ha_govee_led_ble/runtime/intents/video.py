@@ -5,6 +5,7 @@ from functools import partial
 from typing import cast
 
 from ...models.vocab import (
+    HDMI_BOX_SELECTIONS,
     HDR_POSITIONS,
     INLINE_VIDEO_ZONES,
     BlankScreenPolicy,
@@ -13,7 +14,7 @@ from ...models.vocab import (
     Model,
     PictureStyle,
     Read,
-    VideoContract,
+    Video,
     VideoLayout,
     VideoSetting,
     VideoSubmode,
@@ -101,7 +102,7 @@ def _hdmi_setting(m: Model, intent: HdmiSetting) -> bytes:
             type(brightness) is int
             and 1 <= brightness <= PERCENT_MAX
             and type(selection) is int
-            and selection in range(int(not automatic), 11)
+            and (automatic or selection in HDMI_BOX_SELECTIONS)
         ):
             return video_settings.hdmi_box_light(enabled, brightness, automatic, selection)
     if (
@@ -126,18 +127,16 @@ def _hdmi_mode(m: Model, intent: VideoIntent) -> list[bytes]:
     video_source(m, intent.mode)
     if intent.submode is not None or intent.inline_zones is not None or intent.picture_style is not None:
         raise ValueError("HDMI video has no inline zones or picture styles")
+    _check_requested(m.video, intent)
     settings = replace(
         m.video.defaults, **{name: value for name in VIDEO_MODE_FIELDS if (value := getattr(intent, name)) is not None}
     )
-    if type(settings.whole_screen) is not bool or type(settings.sound_effects) is not bool:
-        raise ValueError("HDMI capture and sound effects must be Boolean")
-    if type(settings.saturation) is not int or not 0 <= settings.saturation <= PERCENT_MAX:
-        raise ValueError("HDMI saturation must be 0 to 100")
-    if type(settings.softness) is not int or not 0 <= settings.softness < PERCENT_MAX:
-        raise ValueError("HDMI softness must be 0 to 99")
+    level = settings.saturation
+    if m.video.hdmi_hdr:
+        level = m.video.defaults.saturation if intent.mode_saturation is None else intent.mode_saturation
     mode = video_settings.hdmi_mode(
         whole_screen=bool(settings.whole_screen),
-        level=PERCENT_MAX if m.video.hdmi_hdr else settings.saturation,
+        level=level,
         sound_effects=settings.sound_effects,
         softness=settings.softness,
     )
@@ -146,13 +145,15 @@ def _hdmi_mode(m: Model, intent: VideoIntent) -> list[bytes]:
     return [mode]
 
 
-def _check_requested(contract: VideoContract, intent: VideoIntent) -> None:
+def _check_requested(video: Video, intent: VideoIntent) -> None:
     """Limit what was asked for. A value repeated from the lamp was not."""
     for name in ("whole_screen", "sound_effects"):
         if name not in intent.reported and (value := getattr(intent, name)) is not None and type(value) is not bool:
             raise ValueError(f"video {name} must be Boolean")
-    for name in ("saturation", "softness", "brightness"):
-        low, high = getattr(contract, name)
+    limits = {"saturation": video.saturation_bounds, "softness": video.softness_bounds}
+    if video.contract is not None:
+        limits["brightness"] = video.contract.brightness
+    for name, (low, high) in limits.items():
         value = getattr(intent, name)
         if name not in intent.reported and value is not None and (type(value) is not int or not low <= value <= high):
             raise ValueError(f"video {name} must be between {low} and {high}")
@@ -165,7 +166,7 @@ def _video(m: Model, intent: VideoIntent) -> bytes:
     if intent.submode is not None or intent.inline_zones is not None or intent.picture_style is not None:
         raise ValueError("this video layout does not support inline settings")
     if m.video.contract is not None:
-        _check_requested(m.video.contract, intent)
+        _check_requested(m.video, intent)
     defaults = m.video.defaults
     settings = replace(
         defaults, **{name: value for name in VIDEO_MODE_FIELDS if (value := getattr(intent, name)) is not None}

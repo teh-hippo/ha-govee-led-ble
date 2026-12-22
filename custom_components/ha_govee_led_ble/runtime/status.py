@@ -8,6 +8,8 @@ from kaitaistruct import KaitaiStructError
 
 from ..models.vocab import (
     ACK,
+    HDMI_BOX_FALLBACK,
+    HDMI_BOX_SELECTIONS,
     HDR_POSITIONS,
     INLINE_VIDEO_ZONES,
     SINGLE_WHOLE_MUSIC,
@@ -215,9 +217,7 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
         case Read.HARDWARE if model.status.part_dialect is PartDialect.DEVICE_INFO and hasattr(data, "status"):
             return Reply((Read.PARTS.value, 0), _packed_switches(model, data.status))
         case Read.HARDWARE if model.video and model.video.hdmi and hasattr(data, "box_light"):
-            box = data.box_light
-            box_value = (box.enabled == 1, box.brightness, box.manual == 0, box.selection)
-            return Reply((Read.HDMI_BOX_LIGHT.value, 0), {Read.HDMI_BOX_LIGHT.value: box_value})
+            return Reply((Read.HDMI_BOX_LIGHT.value, 0), {Read.HDMI_BOX_LIGHT.value: _box_light(data.box_light)})
         case Read.FIRMWARE | Read.HARDWARE | Read.WIFI_FIRMWARE | Read.WIFI_HARDWARE:
             if (payload := getattr(data, "version_bytes", None)) is not None:
                 text = _version_text(payload)
@@ -288,6 +288,12 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
                 edge_fields["retained_edge_pair"] = data.retained_edge_pair
             return Reply((domain, 0), edge_fields)
     return Reply((domain, 0))
+
+
+def _box_light(box: Any) -> tuple[bool, int, bool, int]:
+    automatic = box.manual == 0
+    selection = box.selection if automatic or box.selection in HDMI_BOX_SELECTIONS else HDMI_BOX_FALLBACK
+    return box.enabled == 1, max(1, box.brightness), automatic, selection
 
 
 def _version_text(reported: bytes) -> str:
@@ -529,8 +535,8 @@ def _video_settings(model: Model, data: Any) -> dict[FieldKey, object]:
             "video_sound_effects": body.sound_effects == 1,
             "video_softness": body.softness,
         }
-        if not model.video.hdmi_hdr:
-            hdmi["video_saturation"] = body.saturation
+        # An HDR lamp keeps saturation in a register of its own, but still expects this byte back unchanged.
+        hdmi["video_mode_saturation" if model.video.hdmi_hdr else "video_saturation"] = body.saturation
         return hdmi
     if model.video is not None and model.video.layout is not VideoLayout.STANDARD:
         normalised = model.video.layout is VideoLayout.PICTURE_CAPTURE_NORMALISED
@@ -560,7 +566,7 @@ def _video_settings(model: Model, data: Any) -> dict[FieldKey, object]:
                 int(body.source),
                 min(PERCENT_MAX, max(1, body.saturation)),
                 body.sound_effects == 1,
-                min(PERCENT_MAX - 1, body.softness),
+                int(body.softness),
                 (zones[0], zones[1], zones[2], zones[3]),
             )
         }

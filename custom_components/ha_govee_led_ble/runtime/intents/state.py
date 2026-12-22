@@ -411,6 +411,8 @@ def complete[I: Intent](
                 if getattr(intent, name) is None
                 and (video is None or not (video.fresh_mode or (video.hdmi_hdr and name == "saturation")))
             }
+            if video is not None and video.hdmi_hdr and intent.mode_saturation is None:
+                kept["mode_saturation"] = reported("video_mode_saturation")
             settings = tuple(complete(setting, reported, model=model) for setting in intent.settings)
             repeated = intent.reported | {name for name, value in kept.items() if value is not None}
             return replace(intent, **kept, settings=settings, reported=repeated)  # type: ignore[arg-type]

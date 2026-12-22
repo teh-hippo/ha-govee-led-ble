@@ -391,7 +391,7 @@ def _video_setting(model: Model, setting: VideoSetting) -> dict[str, Any]:
     if setting is VideoSetting.HDMI_INPUT:
         return scalar("HDMI input", number(setting.value, "Input", 1, 1, 4))
     if setting is VideoSetting.VIDEO_SENSITIVITY:
-        return scalar("Sensitivity", number(setting.value, "Sensitivity", 50, 0, _DEFAULT_PERCENT))
+        return scalar("Sensitivity", number(setting.value, "Sensitivity", 50, 1, _DEFAULT_PERCENT))
     if setting is VideoSetting.HDMI_BOX_LIGHT:
         return scalar(
             "Box light",

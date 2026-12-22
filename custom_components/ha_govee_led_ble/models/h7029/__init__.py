@@ -60,8 +60,8 @@ _SUPPORTED = Outcome(
         EffectKind.LAYERED: WORKSHOP_ROUTE,
     },
     layered_presets=(
-        LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((3, 1, 3, 1)), scene_code=510),
-        LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3)), scene_code=510),
+        LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((3, 1, 3, 1), brightness_order=2), scene_code=510),
+        LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3), brightness_order=2), scene_code=510),
         LayeredPreset(19, "Ribbon", "advanced", BULB_RIBBON, scene_code=509),
     ),
     music=Music(modes=STANDARD_MUSIC_MODES),

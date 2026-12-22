@@ -174,13 +174,13 @@ BULB_RIBBON = (
 )
 
 
-def bulb_spin_layers(directions: tuple[int, ...]) -> tuple[LayeredLayerSpec, ...]:
+def bulb_spin_layers(directions: tuple[int, ...], *, brightness_order: int = 3) -> tuple[LayeredLayerSpec, ...]:
     size = len(directions)
     return tuple(
         LayeredLayerSpec(
             area=LayeredAreaSpec(index * 2, 2),
             brightness_gradient=True,
-            brightness_blocks=(LayeredBrightnessBlock(10, 128, 10, 3, 255, scope),),
+            brightness_blocks=(LayeredBrightnessBlock(10, 128, 10, brightness_order, 255, scope),),
             colour_retention=20,
             colour_speed=speed,
             distribution=LayeredDistributionSpec(False, 0),

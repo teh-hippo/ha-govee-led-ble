@@ -277,11 +277,17 @@ def test_hdmi_selection_keeps_mode_settings_without_rewriting_independent_satura
     model = MODELS["H8604"]
     assert model.video is not None
     model = replace(model, video=replace(model.video, hdmi_hdr=hdr))
-    reported = {"video_whole_screen": True, "video_saturation": 73, "video_sound_effects": True, "video_softness": 27}
+    reported = {
+        "video_whole_screen": True,
+        "video_saturation": 73,
+        "video_mode_saturation": 41,
+        "video_sound_effects": True,
+        "video_softness": 27,
+    }
     intent = complete(VideoIntent("movie"), reported.get, model=model)
 
     assert [packet for step in steps(model, intent, reported.get) for packet in frames(model, step)] == [
-        video_settings.hdmi_mode(whole_screen=True, level=100 if hdr else 73, sound_effects=True, softness=27)
+        video_settings.hdmi_mode(whole_screen=True, level=41 if hdr else 73, sound_effects=True, softness=27)
     ]
 
 
