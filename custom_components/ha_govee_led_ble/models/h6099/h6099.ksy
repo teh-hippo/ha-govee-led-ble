@@ -124,9 +124,6 @@ types:
         valid: 4
       - id: edges
         type: u1
-        valid:
-          min: 1
-          max: 100
         repeat: expr
         repeat-expr: num_edges
       - id: unknown_tail
@@ -442,8 +439,6 @@ types:
     seq:
       - id: percent
         type: u1
-        valid:
-          max: 100
       - id: mask
         type: segment_mask
         size-eos: true

@@ -338,6 +338,7 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
 
 - **Blank-screen timers:** select `Video.blank_screen_timer_choices` only where the reachable editor offers those
   delays. This limits explicit profile authoring, not observed values or restoration.
+- **Blank-screen detection:** 1 is low brightness; the reference reads every other value as same tone and sends 2.
 - **White balance calibration:** `Model.calibrate_white_balance` exposes a one-shot configuration button.
   A write acknowledgement is not completion; only the separate completion report finishes the request.
   With no completion after 30 seconds, the result remains unknown and the action is not replayed.

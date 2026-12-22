@@ -78,7 +78,6 @@ types:
       - id: percent
         type: u1
         valid:
-          min: 1
           max: 100
       - id: padding
         type: u1

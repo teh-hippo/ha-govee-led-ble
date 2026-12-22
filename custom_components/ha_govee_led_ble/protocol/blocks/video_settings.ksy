@@ -62,7 +62,6 @@ types:
         type: u1
         valid:
           min: 1
-          max: 100
       - id: manual
         type: u1
         valid:
@@ -70,8 +69,7 @@ types:
       - id: selection
         type: u1
         valid:
-          min: manual
-          max: 10
+          expr: manual == 0 or (_ >= 1 and _ <= 10)
       - id: tail
         size-eos: true
   display_setting:
@@ -133,6 +131,7 @@ types:
       - id: level
         type: u1
         valid:
+          min: 1
           max: 100
   white_balance:
     doc: >
@@ -209,8 +208,6 @@ types:
         type: u1
         repeat: expr
         repeat-expr: num_edges
-        valid:
-          max: 100
       - id: unknown_tail
         size-eos: true
   relative_brightness_query:

@@ -1,6 +1,7 @@
 """Validate requests and guard outgoing frames against the model schema."""
 
-from ...models.vocab import Model
+from ...models.vocab import Model, PartDialect
+from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import guard
 from .controls import _device_frames, _dreamview, _source_frames
 from .controls import brightness_segments as brightness_segments
@@ -104,12 +105,21 @@ def frames(m: Model, intent: Intent, *, defer_edges: bool = False) -> list[bytes
     kind = effect_kind(intent)
     if kind is not None and kind not in m.effects:
         raise ValueError(f"{m.sku} with this identity takes no {kind.replace('_', ' ')} effects")
+    if isinstance(intent, SegmentBrightness):
+        _check_section_level(m, intent)
     if isinstance(intent, EdgeBrightness):
         built = intent.frames(m)
         if not built and not defer_edges:
             raise ValueError("relative brightness requires a fresh edge reply")
         return built
     return guard(m.schema, _build(m, intent), m.transfers)
+
+
+def _check_section_level(m: Model, intent: SegmentBrightness) -> None:
+    """Limit what was asked for. A level repeated from the lamp was not."""
+    low = 1 if m.status.part_dialect is PartDialect.SOURCE else 0
+    if not intent.reported and not low <= intent.percent <= PERCENT_MAX:
+        raise ValueError(f"section brightness must be between {low} and {PERCENT_MAX}")
 
 
 def _build(m: Model, intent: Intent) -> list[bytes]:

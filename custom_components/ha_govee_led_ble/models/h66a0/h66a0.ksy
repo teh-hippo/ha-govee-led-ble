@@ -143,9 +143,6 @@ types:
       type: u1
       repeat: expr
       repeat-expr: 4
-      valid:
-        min: 1
-        max: 100
     - id: retained_edge_pair
       size: 2
     - id: padding
@@ -460,8 +457,6 @@ types:
     seq:
       - id: percent
         type: u1
-        valid:
-          max: 100
       - id: mask
         type: segment_mask
         size-eos: true

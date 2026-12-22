@@ -7,6 +7,7 @@ from typing import Any
 
 from ...models.vocab import (
     ACK,
+    HDMI_INPUTS,
     HDR_POSITIONS,
     RETAINED_MUSIC,
     Capability,
@@ -183,14 +184,20 @@ def settings(m: Model, reported: Callable[[FieldKey], object]) -> dict[FieldKey,
     return found | {key: value for key in video if (value := reported(key)) is not None}
 
 
+def _separate_saturation(m: Model) -> bool:
+    """An HDR HDMI lamp keeps saturation in a register of its own, not in its video mode."""
+    return m.video is not None and m.video.hdmi_hdr
+
+
 def _written(m: Model, key: FieldKey, value: Any) -> Intent | None:
+    """The write that puts a reported setting back; None where the reference never sends that value."""
     match key:
         case "brightness":
             return Brightness(value)
         case Read.WHITE_BALANCE.value if VideoSetting.WHITE_BALANCE in m.video_settings:
             return WhiteBalance(value)
-        case Read.RELATIVE_BRIGHTNESS.value:
-            return EdgeBrightness(value)
+        case Read.RELATIVE_BRIGHTNESS.value if m.video is not None and len(value) == len(m.video.brightness_zones):
+            return EdgeBrightness(value, reported=True)
         case Read.WHOLE_RELATIVE_BRIGHTNESS.value if type(value) is int and 1 <= value <= PERCENT_MAX:
             return WholeRelativeBrightness(value)
         case Read.BLANK_SCREEN.value:
@@ -199,13 +206,16 @@ def _written(m: Model, key: FieldKey, value: Any) -> Intent | None:
             return HdrContrast(value)
         case Read.BLACK_BORDER.value if isinstance(value, bool):
             return BlackBorder(value)
-        case (
-            Read.HDMI_INPUT.value
-            | Read.HDMI_BOX_LIGHT.value
-            | Read.VIDEO_SENSITIVITY.value
-            | Read.COLOUR_CALIBRATION.value
-        ):
-            return HdmiSetting(Read(key), value)
+        case Read.HDMI_BOX_LIGHT.value:
+            return HdmiSetting(Read.HDMI_BOX_LIGHT, value, reported=True)
+        case Read.COLOUR_CALIBRATION.value:
+            return HdmiSetting(Read.COLOUR_CALIBRATION, tuple(min(PERCENT_MAX, max(1, level)) for level in value))
+        case Read.HDMI_INPUT.value if value in HDMI_INPUTS:
+            return HdmiSetting(Read.HDMI_INPUT, value)
+        case Read.VIDEO_SENSITIVITY.value if 1 <= value <= PERCENT_MAX:
+            return HdmiSetting(Read.VIDEO_SENSITIVITY, value)
+        case Read.VIDEO_SATURATION.value if _separate_saturation(m) and 1 <= value <= PERCENT_MAX:
+            return HdmiSetting(Read.VIDEO_SATURATION, value)
         case str() if key in Register:
             register = Register(key)
             if isinstance(value, int) and not isinstance(value, bool) and value in m.register_values(register):
@@ -227,7 +237,9 @@ def put_back(m: Model, snapshot: Snapshot, reported: Callable[[FieldKey], object
         if current != value and (write := _written(m, key, value)) is not None:
             writes.append(write)
     video: dict[str, Any] = {
-        name: snapshot.settings[f"video_{name}"] for name in VIDEO_MODE_FIELDS if f"video_{name}" in snapshot.settings
+        name: snapshot.settings[f"video_{name}"]
+        for name in VIDEO_MODE_FIELDS
+        if f"video_{name}" in snapshot.settings and not (name == "saturation" and _separate_saturation(m))
     }
     running = resumed(m, reported("mode"), reported)
     changed = any(reported(f"video_{name}") != value for name, value in video.items())
@@ -248,6 +260,10 @@ def put_back(m: Model, snapshot: Snapshot, reported: Callable[[FieldKey], object
     return [*writes, *restore(m, snapshot.appearance)]
 
 
+def _is_percentage(value: object) -> bool:
+    return isinstance(value, int) and 0 <= value <= PERCENT_MAX
+
+
 def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
     """Intents that write a complete static appearance back, keeping Kelvin intent as Kelvin."""
     if not m.capabilities & {Capability.RGB, Capability.SEGMENT_RGB, Capability.COLOUR_TEMP}:
@@ -263,6 +279,8 @@ def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
         elif isinstance(key, tuple) and (
             key[0] == "level" or (key[0] == "colour" and ("gradient", key[1]) not in baseline)
         ):
+            if key[0] == "level" and not (m.commands.repeats_section_levels or _is_percentage(value)):
+                continue
             (colours if key[0] == "colour" else levels)[value].append(key[1])
     out: list[Intent] = [
         SegmentColourTemp(tuple(colours.pop(colour)), colour.kelvin, colour.companion)
@@ -285,7 +303,10 @@ def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
         for value, segments in colours.items()
     ]
     out += [SegmentGradient(tuple(segments), value) for value, segments in gradients.items()]  # type: ignore[arg-type]
-    out += [SegmentBrightness(tuple(segments), value) for value, segments in levels.items()]  # type: ignore[arg-type]
+    out += [
+        SegmentBrightness(tuple(segments), value, reported=True)  # type: ignore[arg-type]
+        for value, segments in levels.items()
+    ]
     if m.status.part_dialect is PartDialect.SOURCE:
         temperature = baseline.get(("white_kelvin", 3))
         level = baseline.get(("white_level", 3))

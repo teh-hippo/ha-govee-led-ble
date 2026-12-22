@@ -48,7 +48,7 @@ from ..protocol.transport import (
     word_indexed_uploads,
     xor_checksum,
 )
-from ..protocol.writers import projector, scene_groups, whole_music
+from ..protocol.writers import projector, scene_groups, video_settings, whole_music
 from ..protocol.writers.standard_commands import CaptureRegion, Cmd
 from ..protocol.writers.standard_commands import music_selector as standard_music_selector
 
@@ -59,6 +59,7 @@ type ReplyKey = tuple[str, int | str] | AckKey
 WHITE_WITHOUT_TEMPERATURE = object()
 REPORT = "report"  # the first part of a ReplyKey for what the lamp sends unasked
 SCENE_ASSIGNMENTS = "scene_assignments"
+BlankScreenDetection = video_settings.Video.BlankScreenDetection
 CALIBRATION_COMPLETE = (REPORT, "white_balance_complete")
 _VERSION_TRIM = "".join(map(chr, range(0x21)))
 _STYLED_WRITERS = {whole_music.WholeMusic.Selector.styled: WHOLE_MUSIC, Cmd.MultiSub.music: standard_music_selector}
@@ -614,7 +615,9 @@ def _display_setting(model: Model, data: Any) -> dict[FieldKey, object]:
             else None
         }
     if name == Read.BLANK_SCREEN:
-        policy = BlankScreenPolicy(int(payload.detection), payload.low_brightness_seconds, payload.same_tone_seconds)
+        low_brightness, same_tone = BlankScreenDetection.low_brightness, BlankScreenDetection.same_tone
+        detection = low_brightness if payload.detection == low_brightness else same_tone
+        policy = BlankScreenPolicy(int(detection), payload.low_brightness_seconds, payload.same_tone_seconds)
         return {name: (payload.is_on == 1, policy)}
     if name == Read.WHITE_BALANCE and model.video is not None and isinstance(scale, tuple):
         # Gains the lamp chose itself, or off the model's scale, have no position.

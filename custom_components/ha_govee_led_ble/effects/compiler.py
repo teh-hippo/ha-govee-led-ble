@@ -8,6 +8,7 @@ from ..models.catalogue import Scene
 from ..models.music import MusicMode, check_music_palette, check_music_parameters
 from ..models.vocab import (
     BLUE,
+    HDMI_INPUTS,
     HDR_POSITIONS,
     INLINE_VIDEO_ZONES,
     BlankScreenPolicy,
@@ -597,7 +598,9 @@ def _hdmi_settings(content: Mapping[str, Any], video: Video) -> list[intents.Vid
         )
         settings.append(intents.HdmiSetting(Read.HDMI_BOX_LIGHT, box))
     if content.get("hdmi_input") is not None:
-        settings.append(intents.HdmiSetting(Read.HDMI_INPUT, integer(content, "hdmi_input", 1, 4)))
+        settings.append(
+            intents.HdmiSetting(Read.HDMI_INPUT, integer(content, "hdmi_input", HDMI_INPUTS.start, HDMI_INPUTS[-1]))
+        )
     if content.get("video_sensitivity") is not None:
         settings.append(
             intents.HdmiSetting(Read.VIDEO_SENSITIVITY, integer(content, "video_sensitivity", 1, PERCENT_MAX))
@@ -632,9 +635,7 @@ def _video_zones(video: Video, levels: object) -> tuple[int | None, ...] | None:
     if video.inline_zones and any(zone not in video.brightness_zones for zone in levels):
         raise EffectError("relative brightness contains an unknown zone")
     return tuple(
-        None
-        if video.inline_zones and zone not in levels
-        else integer(levels, zone, 1 if video.inline_zones else 0, PERCENT_MAX)
+        None if video.inline_zones and zone not in levels else integer(levels, zone, 1, PERCENT_MAX)
         for zone in video.brightness_zones
     )
 

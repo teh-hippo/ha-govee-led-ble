@@ -88,6 +88,9 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   firmware `1.00.25`. From `1.00.25`, it replaces `56` with `78` and adds `79`. Applying a custom effect
   needs a `0x41` upload before the `0x13` selector. The selector alone can adjust sensitivity but cannot
   supply the custom effect.
+- **Out-of-range reports are not seen on a lamp (#960).** Cancel and Effect Off repeat a reported section, edge or
+  box-light level unchanged, as the reference does.  They leave out section levels past 100 on H6046, H6053 and H6144,
+  and H8604 sensitivity, saturation and input it could not have been asked for.  How a lamp takes them is unverified.
 - **The white-balance reply's reset gains are unused.** The reply carries the reset gains and the gains in use.
   Only the second is read, and no reset is offered.
 - **No general protocol ID query fallback.** Identity normally uses advertisements, with an existing entry's

@@ -10,6 +10,7 @@ from ..effects.templates import layered_template, native_template_id, section_te
 from ..models.music import MUSIC_PALETTE_MAX, MusicParameterSpec
 from ..models.vocab import (
     DEFAULT_BLANK_LAYER,
+    HDMI_INPUTS,
     HDR_POSITIONS,
     NATIVE_BODIES,
     Capability,
@@ -389,7 +390,7 @@ def _video_setting(model: Model, setting: VideoSetting) -> dict[str, Any]:
         return {"key": key, "label": label, "section": section, "control": {"kind": "switch", "default": default}}
 
     if setting is VideoSetting.HDMI_INPUT:
-        return scalar("HDMI input", number(setting.value, "Input", 1, 1, 4))
+        return scalar("HDMI input", number(setting.value, "Input", 1, HDMI_INPUTS.start, HDMI_INPUTS[-1]))
     if setting is VideoSetting.VIDEO_SENSITIVITY:
         return scalar("Sensitivity", number(setting.value, "Sensitivity", 50, 1, _DEFAULT_PERCENT))
     if setting is VideoSetting.HDMI_BOX_LIGHT:

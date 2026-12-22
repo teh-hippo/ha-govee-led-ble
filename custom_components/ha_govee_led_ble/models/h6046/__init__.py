@@ -46,6 +46,7 @@ MODEL = Model(
     commands=StandardCommands(
         kelvin=KelvinRange(2000, 9000),
         writers=Writers(music_selector=PAIRED_MUSIC, part_mask=COMBINED_PARTS, swap_parts=SWAP_PARTS),
+        repeats_section_levels=False,
     ),
     status=StandardStatus(
         segment_group_size=4,

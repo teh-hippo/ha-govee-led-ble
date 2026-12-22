@@ -47,8 +47,7 @@ types:
         type: u1
         if: operation != setting::colour
         valid:
-          min: 'operation == setting::ripple ? 0 : 1'
-          max: 100
+          expr: 'operation == setting::ripple ? _ <= 100 : source != light::white or (_ >= 1 and _ <= 100)'
       - id: mask
         type: u2le
         if: source == light::side
