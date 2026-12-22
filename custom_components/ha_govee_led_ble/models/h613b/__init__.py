@@ -23,11 +23,14 @@ from ..vocab import (
     StandardStatus,
 )
 
-_PROTOCOL_IDS = frozenset({ProtocolId(10, 1), ProtocolId(10, 2)})
+_PROTOCOL_IDS = frozenset({ProtocolId(10, 1), ProtocolId(10, 2), ProtocolId(0xFFFF, 0xFF)})
 
 MODEL = Model(
     sku="H613B",
     protocol_ids=_PROTOCOL_IDS,
+    protocol_routes=((("ihoment_", "Govee_", "Minger_", "GBK_", "GV"), _PROTOCOL_IDS),),
+    require_named_protocol_id=True,
+    require_listed_protocol_id=True,
     capabilities=frozenset(
         {
             Capability.POWER,

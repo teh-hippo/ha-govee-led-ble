@@ -37,6 +37,9 @@ To roll back, restore the full pre-upgrade backup rather than installing older c
 
 ### Breaking changes
 
+H613B now requires a complete Bluetooth advertisement with controller ID 10/1, 10/2 or 65535/255.
+If an existing strip is unavailable, check that the adapter or proxy receives the manufacturer data, not just the name.
+
 Search scripts and automations for these removed `ha_govee_led_ble` actions:
 
 - **H6099:** Replace `set_installation_direction` and `read_installation_controls` with the
