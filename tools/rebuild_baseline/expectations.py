@@ -1785,6 +1785,11 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H6179", "", "scene.sunrise", "refused", H6179_LOCAL_SCENES),
     ("H6179", "pact", "effect.single-layer.template:single:0:0", "refused", DIY_DESTINATION_FROM_ONE),
     *(
+        ("H7029", "pact", f"{prefix}{name}", "refused", "the reference offers this light no music modes of its own")
+        for prefix in ("", "geometry.strings8.", "geometry.strings16.", "geometry.strings23.", "geometry.strings24.")
+        for name in ("music.", "effect.music.")
+    ),
+    *(
         (
             "H7029",
             "pact",

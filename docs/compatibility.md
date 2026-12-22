@@ -143,6 +143,8 @@ dividing by 12, not by the four lights used for a colour section.  The catalogue
 H7029 protocol 1/1 retains all 80 scene ID pairs.  The installed bulb count (8, 16, 23 or 24) is read-only.
 Automations that changed the configured strings must stop writing that setting.  Spin presets use four layers
 and start through scene 510 rather than a DIY slot.
+H7029 no longer offers music.  The light has no music modes of its own; the reference uses the phone's microphone.
+Remove H7029 music effects from automations.
 New H7020, H7029 and H705A Spin effects use the editor's seven colours and movement speed 248.
 H7020 and H7029 reverse direction between presets.  H705A starts both presets with the same directions.
 
