@@ -144,13 +144,42 @@ types:
         type:
           switch-on: sub
           cases:
-            'standard_commands::multi_sub::video': selectors::video_selector
+            'standard_commands::multi_sub::video': video_command
             'standard_commands::multi_sub::scene': selectors::scene_with_music
             'standard_commands::multi_sub::diy': selectors::diy_selector
             'standard_commands::multi_sub::music': selectors::music_selector
             'standard_commands::multi_sub::static': standard_commands::static_cmd
             'standard_commands::multi_sub::early_static_colour': early_commands::static_colour
             'standard_commands::multi_sub::early_music': early_commands::music_selector
+  video_command:
+    doc: >
+      Every setting travels together, so an edit repeats the others as the lamp reported them. The fields repeated
+      unchanged carry no limit here; what a user may ask for is limited by the model's video contract.
+    seq:
+      - id: capture
+        doc: Part of the screen (0) or the whole screen (1).
+        type: u1
+      - id: source
+        type: u1
+        enum: selectors::video_source
+        valid:
+          any-of: [selectors::video_source::movie, selectors::video_source::game]
+      - id: saturation
+        type: u1
+        valid:
+          min: 1
+          max: 100
+      - id: sound_effects
+        type: u1
+        valid:
+          max: 1
+      - id: softness
+        type: u1
+      - id: brightness
+        doc: A brightness for the whole strip in video mode; lamps that do not offer it keep what they report.
+        type: u1
+      - id: padding
+        size: 10
   status_query:
     seq:
       - id: domain
@@ -262,7 +291,7 @@ types:
           cases:
             'standard_status::domain::power': standard_status::power_body
             'standard_status::domain::brightness': standard_status::brightness_body
-            'standard_status::domain::colour_mode': standard_status::colour_mode_with_music_reply(standard_status::colour_mode::early_music)
+            'standard_status::domain::colour_mode': colour_mode_reply
             'standard_status::domain::firmware': standard_status::version_body
             'standard_status::domain::hardware': standard_status::hardware_version_body
             'standard_status::domain::segments': segment_page(segment_count, segment_group_size, false)
@@ -282,6 +311,41 @@ types:
             'standard_status::domain::dreamview_sound': dreamview::sound
             'standard_status::domain::dreamview': dreamview::flag
             'standard_status::domain::dreamview_module': dreamview::module_state
+  colour_mode_reply:
+    doc: The modes this lamp reports. Any other mode is left opaque.
+    seq:
+      - id: mode
+        type: u1
+        enum: standard_status::colour_mode
+      - id: mode_body
+        size: 16
+        type:
+          switch-on: mode
+          cases:
+            'standard_status::colour_mode::video': video_reply
+            'standard_status::colour_mode::static': standard_status::static_mode
+            'standard_status::colour_mode::scene': standard_status::scene_mode
+            'standard_status::colour_mode::diy': standard_status::diy_mode
+            'standard_status::colour_mode::music': selectors::music_selector
+            'standard_status::colour_mode::early_music': early_commands::music_reply
+  video_reply:
+    doc: Values as reported. Saturation is signed, and sound is on only for 1.
+    seq:
+      - id: capture
+        type: u1
+      - id: source
+        type: u1
+        enum: selectors::video_source
+      - id: saturation
+        type: s1
+      - id: sound_effects
+        type: u1
+      - id: softness
+        type: u1
+      - id: brightness
+        type: u1
+      - id: unread
+        size-eos: true
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:

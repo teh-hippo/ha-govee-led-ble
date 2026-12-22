@@ -13,6 +13,7 @@ from ...models.vocab import (
     Model,
     PictureStyle,
     Read,
+    VideoContract,
     VideoLayout,
     VideoSetting,
     VideoSubmode,
@@ -135,7 +136,7 @@ def _hdmi_mode(m: Model, intent: VideoIntent) -> list[bytes]:
     if type(settings.softness) is not int or not 0 <= settings.softness < PERCENT_MAX:
         raise ValueError("HDMI softness must be 0 to 99")
     mode = video_settings.hdmi_mode(
-        whole_screen=settings.whole_screen,
+        whole_screen=bool(settings.whole_screen),
         level=PERCENT_MAX if m.video.hdmi_hdr else settings.saturation,
         sound_effects=settings.sound_effects,
         softness=settings.softness,
@@ -145,21 +146,37 @@ def _hdmi_mode(m: Model, intent: VideoIntent) -> list[bytes]:
     return [mode]
 
 
+def _check_requested(contract: VideoContract, intent: VideoIntent) -> None:
+    """Limit what was asked for. A value repeated from the lamp was not."""
+    for name in ("whole_screen", "sound_effects"):
+        if name not in intent.reported and (value := getattr(intent, name)) is not None and type(value) is not bool:
+            raise ValueError(f"video {name} must be Boolean")
+    for name in ("saturation", "softness", "brightness"):
+        low, high = getattr(contract, name)
+        value = getattr(intent, name)
+        if name not in intent.reported and value is not None and (type(value) is not int or not low <= value <= high):
+            raise ValueError(f"video {name} must be between {low} and {high}")
+
+
 def _video(m: Model, intent: VideoIntent) -> bytes:
     assert m.video is not None
     if m.video.fresh_mode:
         raise ValueError("this video layout requires a fresh mode reply")
     if intent.submode is not None or intent.inline_zones is not None or intent.picture_style is not None:
         raise ValueError("this video layout does not support inline settings")
+    if m.video.contract is not None:
+        _check_requested(m.video.contract, intent)
     defaults = m.video.defaults
     settings = replace(
         defaults, **{name: value for name in VIDEO_MODE_FIELDS if (value := getattr(intent, name)) is not None}
     )
     if settings.sound_effects:  # off is what a lamp without them does
         _require(m, VideoSetting.SOUND_EFFECTS)
+    if m.video.contract is not None:
+        return m.video.contract.compose(video_source(m, intent.mode), settings)
     return standard_commands.video_selector(
         video_source(m, intent.mode),
-        whole_screen=settings.whole_screen,
+        whole_screen=bool(settings.whole_screen),
         saturation=settings.saturation,
         sound_effects=settings.sound_effects,
         softness=settings.softness,
@@ -191,7 +208,7 @@ def initial_video(m: Model, intent: VideoIntent) -> InlineVideoState | PictureSe
             defaults.softness,
             (0, 0, 0, 0),
         )
-    capture = PictureStyle.VIVID if m.video.layout is VideoLayout.FOUR_STYLE else defaults.whole_screen
+    capture = PictureStyle.VIVID if m.video.layout is VideoLayout.FOUR_STYLE else bool(defaults.whole_screen)
     return PictureSettings(capture, defaults.saturation, defaults.sound_effects, defaults.softness)
 
 

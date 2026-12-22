@@ -144,7 +144,7 @@ class VideoIntent:
     """A setting left None keeps the current value where applicable."""
 
     mode: str
-    whole_screen: bool | None = None
+    whole_screen: bool | int | None = None
     saturation: int | None = None
     sound_effects: bool | None = None
     softness: int | None = None
@@ -153,6 +153,8 @@ class VideoIntent:
     submode: VideoSubmode | None = None
     inline_zones: tuple[int | None, int | None, int | None, int | None] | None = None
     picture_style: PictureStyle | None = None
+    # Fields repeated from the lamp rather than asked for.
+    reported: frozenset[str] = field(default=frozenset(), compare=False)
 
 
 VIDEO_MODE_FIELDS = tuple(f.name for f in fields(VideoSettings))

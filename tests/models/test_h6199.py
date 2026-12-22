@@ -99,3 +99,60 @@ def test_video_level(protocol, firmware, wifi, board, route, zones) -> None:
         payload = bytes.fromhex("aa a9 02 01 25").ljust(19, b"\0")
         reply = decode(model, payload + bytes([xor_checksum(payload)]))
         assert isinstance(reply, Reply) and reply.fields["whole_relative_brightness"] == 37
+
+
+def _mode_reply(body: str) -> bytes:
+    payload = bytes.fromhex("aa 05 00" + body).ljust(19, b"\0")
+    return payload + bytes([xor_checksum(payload)])
+
+
+@pytest.mark.parametrize("protocol", [1, 2, 3, 4])
+@pytest.mark.parametrize(
+    ("reported", "repeated"),
+    [
+        ("01 00 46 01 32 32", "01 01 46 01 32 32"),
+        ("02 00 46 02 65 fe", "02 01 46 00 65 fe"),
+        ("00 00 00 00 00 00", "00 01 01 00 00 00"),
+        ("01 00 65 00 32 32", "01 01 64 00 32 32"),
+        ("01 00 c8 00 32 32", "01 01 01 00 32 32"),
+    ],
+)
+def test_changing_the_picture_repeats_the_reported_video_settings(protocol, reported, repeated) -> None:
+    model = resolve(MODEL, "1.10.04", "3.02.01", (protocol, 1))
+    reply = decode(model, _mode_reply(reported))
+    assert isinstance(reply, Reply) and reply.fields["mode"] == ("video", 0)
+    game = intents.complete(intents.VideoIntent("game"), reply.fields.get, model=model)
+    (sent,) = intents.frames(model, game)
+    assert sent[:3] == bytes.fromhex("33 05 00") and sent[3:9] == bytes.fromhex(repeated) and not any(sent[9:19])
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        {"whole_screen": 2},
+        {"sound_effects": 2},
+        {"saturation": 0},
+        {"saturation": 101},
+        {"softness": 0},
+        {"softness": 101},
+        {"brightness": 254},
+    ],
+)
+def test_a_reported_video_value_outside_the_limits_cannot_be_asked_for(asked) -> None:
+    model = resolve(MODEL, "1.10.04", "3.02.01", (2, 1))
+    reply = decode(model, _mode_reply("02 00 46 02 65 fe"))
+    assert isinstance(reply, Reply)
+    with pytest.raises(ValueError, match=f"video {next(iter(asked))} must be"):
+        intents.frames(model, intents.complete(intents.VideoIntent("game", **asked), reply.fields.get, model=model))
+
+
+def test_cancelling_a_preview_restores_unusual_video_settings() -> None:
+    model = resolve(MODEL, "1.10.04", "3.02.01", (2, 1))
+    before, after = (decode(model, _mode_reply(body)) for body in ("02 00 46 00 65 fe", "01 01 32 00 32 fe"))
+    assert isinstance(before, Reply) and isinstance(after, Reply)
+    effect = intents.resumed(model, before.fields["mode"], before.fields.get)
+    assert isinstance(effect, intents.VideoIntent)
+    snapshot = intents.Snapshot(None, effect, intents.settings(model, before.fields.get))
+    (restore,) = intents.put_back(model, snapshot, after.fields.get)
+    (sent,) = intents.frames(model, restore)
+    assert sent[3:9] == bytes.fromhex("02 00 46 00 65 fe")

@@ -162,9 +162,17 @@ def test_models_import_only_data_and_protocol_dependencies() -> None:
         modules = _source_imports(path)
         relative = path.relative_to(PACKAGE)
         if len(relative.parts) == 3 and relative.name == "__init__.py":
-            if not modules <= vocabulary or ("models", "vocab") not in modules:
+            own = {module for module in modules if module[:2] == relative.parts[:2]}
+            if not modules - own <= vocabulary or ("models", "vocab") not in modules:
                 invalid.append((str(relative), sorted(".".join(module) for module in modules)))
             continue
+        if len(relative.parts) == 3:  # a model's own extension never borrows from another model
+            folders = {model.folder for model in MODELS.values()} - {relative.parts[1]}
+            invalid.extend(
+                (str(relative), ".".join(module))
+                for module in modules
+                if module[0] == "models" and folders & set(module[1:])
+            )
         invalid.extend(
             (str(relative), ".".join(module))
             for module in modules

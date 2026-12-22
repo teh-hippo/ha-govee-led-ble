@@ -417,7 +417,7 @@ def _video_setting(model: Model, setting: VideoSetting) -> dict[str, Any]:
             choices = tuple((value, value.title()) for value in modes)
         else:
             field_label = "Capture area"
-            key, default, partial = "full_screen", defaults.whole_screen, video.fresh_mode
+            key, default, partial = "full_screen", bool(defaults.whole_screen), video.fresh_mode
             choices = ((True, "Full screen"), (False, "Part screen"))
         return scalar(
             label,
