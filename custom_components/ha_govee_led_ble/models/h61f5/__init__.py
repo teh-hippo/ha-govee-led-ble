@@ -71,10 +71,18 @@ MODEL = Model(
                 "ripple", CountedPaletteMusic.StripMode.ripple, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True
             ),
             MusicMode(
-                "spring", CountedPaletteMusic.StripMode.spring, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True
+                "spring",
+                CountedPaletteMusic.StripMode.spring,
+                MusicPreset(MUSIC_PALETTE, {}),
+                counted_palette=True,
+                palette_range=(2, 8),
             ),
             MusicMode(
-                "meteor", CountedPaletteMusic.StripMode.meteor, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True
+                "meteor",
+                CountedPaletteMusic.StripMode.meteor,
+                MusicPreset(MUSIC_PALETTE, {}),
+                counted_palette=True,
+                palette_range=(4, 8),
             ),
         ),
         recipe=Recipe.RGBIC,

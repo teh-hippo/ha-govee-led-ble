@@ -58,11 +58,11 @@ _MUSIC = Music(
     body_format="counted_palette",
     modes=(
         MusicMode("stippling", CountedPaletteMusic.SideMode.stippling, _PALETTE),
-        MusicMode("bloom", CountedPaletteMusic.SideMode.bloom, _CALM, parameters=_STYLE),
+        MusicMode("bloom", CountedPaletteMusic.SideMode.bloom, _CALM, parameters=_STYLE, palette_range=(2, 8)),
         MusicMode("shiny", CountedPaletteMusic.SideMode.shiny, _CALM, parameters=_STYLE),
         MusicMode("rhythm", CountedPaletteMusic.SideMode.rhythm, MusicPreset(MUSIC_PALETTE, {"gradient": 1})),
-        MusicMode("flowing_light", CountedPaletteMusic.SideMode.flowing_light, _PALETTE),
-        MusicMode("luminous", CountedPaletteMusic.SideMode.luminous, _PALETTE),
+        MusicMode("flowing_light", CountedPaletteMusic.SideMode.flowing_light, _PALETTE, palette_range=(2, 8)),
+        MusicMode("luminous", CountedPaletteMusic.SideMode.luminous, _PALETTE, palette_range=(4, 8)),
         MusicMode(
             "hopping",
             CountedPaletteMusic.SideMode.hopping,

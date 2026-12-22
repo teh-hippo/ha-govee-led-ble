@@ -1042,6 +1042,8 @@ CATALOGUE_MARKER = (
     "master sent the catalogue's leading 50; the reference checks it, drops it and sends the rest.  An H60A6 owner "
     "saw paint drawn one byte early with it and correctly without it (#862)"
 )
+ENERGETIC_BODY = "the reference uploads the energetic colours before selecting the mode; master only selected it"
+_LIGHT_COUNTS = ("geometry.ic29.", "geometry.ic30.", "geometry.ic60.")
 SLEEP_SCENE_UPLOAD = "master only selected the eight sleep scenes; the reference uploads each one first"
 PICKER_KELVIN = (
     "the reachable whole-colour picker repeats its temperature-table RGB in the direct and companion fields; "
@@ -2064,6 +2066,33 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
         for name in ("awaken c", "dracarys", "green reign", "halloween-a")
     ),
     ("H1771", "", "scene.tranquility", "differs", SLEEP_SCENE_UPLOAD),
+    *(
+        (sku, "", f"{prefix}{name}", "differs", ENERGETIC_BODY)
+        for sku, prefixes in (("H6099", ("", *_LIGHT_COUNTS)), ("H70C2", ("",)))
+        for prefix in prefixes
+        for name in ("music.energetic", "effect.music.template:music:energetic")
+    ),
+    *(
+        (
+            "H61E5",
+            "pact",
+            name,
+            "differs",
+            "the reference scales these defaults to 36 lights; master did not",
+        )
+        for name in (
+            "music.day_and_night",
+            "music.piano_keys",
+            "geometry.ic1.music.day_and_night",
+            "geometry.ic30.music.day_and_night",
+            "geometry.ic30.music.piano_keys",
+        )
+    ),
+    *(
+        ("H7020", "pact", f"{prefix}{name}", "differs", "the reference sends 0 for dynamic rhythm; master sent 1")
+        for prefix in ("", "geometry.strings1.", "geometry.strings2.")
+        for name in ("music.rhythm", "effect.music.template:music:rhythm")
+    ),
     *(
         ("H60A6", "", name, "differs", CATALOGUE_MARKER)
         for name in (

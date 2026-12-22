@@ -72,7 +72,9 @@ MODEL = Model(
     effects=effects.editor_routes,
     music=Music(
         recipe=Recipe.RGBIC,
-        rgbic=RgbicMusicOptions(scaled_piano=True, scaled_day_and_night=True, positional_day_and_night=True),
+        rgbic=RgbicMusicOptions(
+            scaled_piano=True, scaled_day_and_night=True, positional_day_and_night=True, energetic_companion=True
+        ),
     ),
     dreamview=DreamView(max_members=7, enabled=True, same_brightness=True, module_addressed=True),
     paint=PHYSICAL_IC_PAINT,

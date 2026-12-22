@@ -146,6 +146,11 @@ and start through scene 510 rather than a DIY slot.
 New H7020, H7029 and H705A Spin effects use the editor's seven colours and movement speed 248.
 H7020 and H7029 reverse direction between presets.  H705A starts both presets with the same directions.
 
+Some music modes now need more colours, as in the reference: Spring (2) and Meteor (4) on H61F5, H1A42 and H1A43;
+Skittles, Fusion and Separation (2), Candy crush (3) and Shiny (4) on H6072 and H6076; Bloom and Flowing light (2)
+and Luminous (4) on H60B0; Sprawl and Graffiti (2) on H70C2.  Add colours to saved profiles that have fewer.
+H7020 rhythm was sending Calm for Dynamic and Dynamic for Calm.
+
 On H6125, protocol 10/3 uses 2000–9000 K even on [unconfirmed early firmware](known-problems.md).
 Other registered protocols change from 2700–6500 K to 2000–9000 K at firmware 1.03.01.
 On protocol 1/1 the local scene list then includes Sunrise and Sunset, but not Halloween or Work [Legacy].
