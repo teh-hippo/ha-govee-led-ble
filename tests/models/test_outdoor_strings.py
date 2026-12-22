@@ -187,6 +187,10 @@ async def test_h7046_restores_the_three_colours_of_each_bulb(hass, lamp) -> None
         assert frame(0x33, 5, 0x15, 5, *red, *green, *blue, 0x04, 0x00, 0x08) in lamp.written
         assert lamp.segments == [(100, red)] * 20
         assert lamp.lower_colours == {2: (green, blue), 19: (green, blue)}
+        device.state.delivered({("colour", 3): red})
+        unconfirmed = device.state.baseline
+        assert unconfirmed is not None
+        assert ("gradient", 3) not in unconfirmed and ("gradient", 20) in unconfirmed
     finally:
         await device.release()
 
