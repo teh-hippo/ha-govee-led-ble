@@ -150,7 +150,7 @@ def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
     ],
 )
 def test_hdmi_refuses_profile_fields_from_other_video_layouts(intent) -> None:
-    with pytest.raises(ValueError, match="HDMI|video"):
+    with pytest.raises(ValueError, match=r"HDMI|video"):
         intents.frames(resolve(MODELS[LAMP_SKU], None, None, (1, 1)), intent)
 
 

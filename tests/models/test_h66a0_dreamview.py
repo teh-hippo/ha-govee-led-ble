@@ -135,7 +135,7 @@ async def test_old_observation_and_other_setting_reply_do_not_confirm(hass, lamp
         await device.release()
 
 
-def test_unknown_selector_and_unsolicited_module_reports_are_not_replies():
+def test_unknown_selector_and_damaged_frames_are_not_replies():
     valid = frame(0xAA, 0x60, 9, 41)
-    for invalid in (valid[:-1], valid[:-1] + bytes([valid[-1] ^ 1]), frame(0xEE, 0x60, 1, 1), frame(0xAA, 0x60, 13)):
+    for invalid in (valid[:-1], valid[:-1] + bytes([valid[-1] ^ 1]), frame(0xAA, 0x60, 13)):
         assert decode(MODEL, invalid) is None

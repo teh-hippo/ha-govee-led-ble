@@ -207,7 +207,7 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
         case Read.POWER if isinstance(data, projector.Wire.Status):
             return Reply((domain, 0), _projector_status(model, data))
         case Read.POWER:
-            return Reply((domain, 0), {"power": bool(data.is_on)})
+            return Reply((domain, 0), {"power": data.is_on == 1})
         case Read.BRIGHTNESS:
             return Reply((domain, 0), {"brightness": model.commands.brightness_reply(data.percent)})
         case Read.COLOUR_MODE:
@@ -246,12 +246,10 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
         case "colour_segments" if Read.SEGMENTS in model.reads:
             colours = enumerate(data.colours, _first(model, data.group))
             return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
-        case Read.STRIP_DIRECTION | Read.CAMERA_POSITION | Read.GRADUAL | Read.CURTAIN_DIRECTION if hasattr(
-            data, "value"
-        ):
+        case Read.STRIP_DIRECTION | Read.CAMERA_POSITION | Read.CURTAIN_DIRECTION if hasattr(data, "value"):
             return Reply((domain, 0), {domain: data.value})
-        case "gradual_early":
-            return Reply((domain, 0), {Read.GRADUAL.value: data.value})
+        case Read.GRADUAL | "gradual_early":
+            return Reply((domain, 0), {Read.GRADUAL.value: int(data.value == 1)})
         case Read.CURRENT_LIMIT if Read.CURRENT_LIMIT in model.reads:
             return Reply((domain, 0), {domain: int(data.value == 1)})
         case Read.LOGO if Read.LOGO in model.reads:
@@ -356,13 +354,18 @@ def _report(model: Model, body: Any) -> dict[FieldKey, object]:
         return _packed_switches(model, body.body)
     if report == Read.BRIGHTNESS:
         return {"brightness": model.commands.brightness_reply(body.body.value)}
+    if (
+        report == "detail"
+        and getattr(body.body.kind, "name", None) == "hdmi_input"
+        and model.video
+        and model.video.hdmi
+    ):
+        return {Read.HDMI_INPUT.value: body.body.body.port, "hdmi_connected": body.body.body.connected}
     if report == "detail" and getattr(body.body.kind, "name", None) == "light_status":
         status = body.body.body
-        reported = len(status.parts)
+        parts = getattr(status, "parts", ())
         fields: dict[FieldKey, object] = {"power": bool(status.is_on)}
-        fields.update(
-            (("part", p.enable), bool(status.parts[p.enable].enabled)) for p in model.parts if p.enable < reported
-        )
+        fields.update((("part", p.enable), bool(parts[p.enable].enabled)) for p in model.parts if p.enable < len(parts))
         return fields
     if report == "members" and model.dreamview is not None and model.dreamview.enabled:
         return {"dreamview_members": tuple(body.body.connected)}

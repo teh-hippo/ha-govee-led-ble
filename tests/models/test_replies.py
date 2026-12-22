@@ -213,6 +213,48 @@ def test_h70b1_is_never_sent_a_mode_it_does_not_have(mode: int) -> None:
         guard("h70b1", [frame(0x33, 0x05, mode)])
 
 
+_MEMBERS = {"dreamview_members": (1, 2, 0, 0, 0, 0, 0, 0, 0, 0)}
+
+
+@pytest.mark.parametrize(
+    ("sku", "reply", "fields"),
+    [
+        *(
+            (sku, reply, fields)
+            for sku in ("H6097", "H6099", "H605C", "H6199", "H607C", "H8604", "H66A0")
+            for reply, fields in (
+                ("ee 40 01 02", _MEMBERS),
+                ("ee 60 01 01", {"dreamview": True}),
+                ("ee 60 01 00", {"dreamview": False}),
+            )
+        ),
+        ("H8604", "ee 30 03 02 04 f5", {"hdmi_input": 4, "hdmi_connected": 245}),
+        ("H6020", "ee 30 01 00 01", {"power": True}),
+        ("H6020", "ee 30 01 01 00", {"power": True}),
+        ("H6020", "ee 30 01 00 00", {"power": False}),
+        ("H617A", "aa 01 02", {"power": False}),
+        ("H617E", "aa a3 02", {"gradual": 0}),
+        ("H617E", "aa a3 01", {"gradual": 1}),
+        *(
+            (sku, "aa 05 15 ff 89 0e 01 ff 89 12", {"mode": ("static", 511)})
+            for sku in ("H6006", "H600A", "H600B", "H601C")
+        ),
+    ],
+)
+def test_corrected_reports_and_replies(sku: str, reply: str, fields: dict[str, object]) -> None:
+    model = resolve(MODELS[sku], "2.05.00", "3.02.10", ProtocolId(1, 1))
+    decoded = decode(model, frame(*bytes.fromhex(reply)))
+    assert isinstance(decoded, Reply)
+    assert {key: decoded.fields.get(key) for key in fields} == fields
+
+
+def test_h6042_has_one_white_only_while_its_bars_agree() -> None:
+    for reply, kelvin in (("aa 05 15 01 0a 8c 0a 8c", 2700), ("aa 05 15 01 0a 8c 19 64", 0)):
+        decoded = decode(MODELS["H6042"], frame(*bytes.fromhex(reply)))
+        assert isinstance(decoded, Reply)
+        assert decoded.fields["mode"] == ("static", kelvin)
+
+
 @pytest.mark.parametrize(
     ("sku", "protocol", "minimums"),
     [
