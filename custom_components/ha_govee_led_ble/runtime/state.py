@@ -311,7 +311,11 @@ class DeviceState:
 
     def delivered(self, values: Mapping[FieldKey, object]) -> None:
         """A delivered and acknowledged static write becomes the baseline, keeping Kelvin intent as Kelvin."""
-        self._baseline.update((key, value) for key, value in values.items() if isinstance(key, tuple))
+        for key, value in values.items():
+            if isinstance(key, tuple):
+                if key[0] == "colour":
+                    self._baseline.pop(("gradient", key[1]), None)  # one colour replaces all three
+                self._baseline[key] = value
 
     def invalidate_appearance(self) -> None:
         for key in list(self._baseline):
