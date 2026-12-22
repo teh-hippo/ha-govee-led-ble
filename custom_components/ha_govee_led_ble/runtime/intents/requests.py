@@ -55,6 +55,14 @@ class SegmentColour:
 
 
 @dataclass(frozen=True)
+class SegmentGradient:
+    """Three colours down each bulb, top first."""
+
+    segments: tuple[int, ...]
+    colours: tuple[Rgb, Rgb, Rgb]
+
+
+@dataclass(frozen=True)
 class SegmentBrightness:
     segments: tuple[int, ...]
     percent: int
@@ -421,6 +429,7 @@ type Intent = (
     | Colour
     | ColourTemp
     | SegmentColour
+    | SegmentGradient
     | SegmentBrightness
     | SegmentColourTemp
     | PartPower

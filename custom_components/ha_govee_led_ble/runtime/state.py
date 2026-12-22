@@ -7,7 +7,7 @@ from ..models.vocab import Capability, Model, PartDialect, Read, WhiteBalanceSca
 from ..protocol.converters import KelvinRange, PaletteTemperature
 from .status import SCENE_ASSIGNMENTS, WHITE_WITHOUT_TEMPERATURE, FieldKey, InlineMusicObservation
 
-_APPEARANCE_FIELDS = frozenset({"colour", "level", "white_kelvin", "white_level", "ripple_speed"})
+_APPEARANCE_FIELDS = frozenset({"colour", "gradient", "level", "white_kelvin", "white_level", "ripple_speed"})
 
 
 @dataclass
@@ -285,7 +285,7 @@ class DeviceState:
     def _prune_segments(self) -> None:
         """Drop segment entries past the current segment count so shrunk strips never keep or restore stale segments."""
         if not any(
-            isinstance(key, tuple) and key[0] in ("colour", "level")
+            isinstance(key, tuple) and key[0] in ("colour", "gradient", "level")
             for store in (self._baseline, self.fields)
             for key in store
         ):
@@ -296,7 +296,9 @@ class DeviceState:
             return
         for store in (self._baseline, self.fields):
             stale = [
-                key for key in store if isinstance(key, tuple) and key[0] in ("colour", "level") and key[1] > limit
+                key
+                for key in store
+                if isinstance(key, tuple) and key[0] in ("colour", "gradient", "level") and key[1] > limit
             ]
             for key in stale:
                 del store[key]
@@ -349,6 +351,10 @@ class DeviceState:
             key: value for key, value in self._baseline.items() if isinstance(key, tuple) and key[0] == "part"
         }
         appearance = {**{key: self._baseline[key] for key in keys}, **known_parts}
+        for n in range(1, self.segments + 1):
+            gradient = self._baseline.get(("gradient", n))
+            if isinstance(gradient, tuple) and gradient[0] == appearance.get(("colour", n)):
+                appearance["gradient", n] = gradient
         if self.kelvin.palette_aliases:
             for n in range(1, self.segments + 1):
                 key = ("colour", n)

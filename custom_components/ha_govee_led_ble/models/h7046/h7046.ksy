@@ -313,6 +313,7 @@ types:
           any-of:
             - standard_commands::static_sub::colour
             - standard_commands::static_sub::brightness
+            - standard_commands::static_sub::gradient
       - id: static_body
         size: 15
         type:
@@ -320,6 +321,7 @@ types:
           cases:
             'standard_commands::static_sub::colour': static_colour
             'standard_commands::static_sub::brightness': static_brightness
+            'standard_commands::static_sub::gradient': static_gradient
   static_colour:
     doc: >
       A Kelvin write carries constant white as its direct RGB; the device stores the preview colour as the rendered companion.
@@ -339,6 +341,16 @@ types:
       few segments leaves the high bytes zero.
     seq:
       - id: bits
+        size-eos: true
+  static_gradient:
+    doc: Three colours down each selected bulb, top first.
+    seq:
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: 3
+      - id: mask
+        type: segment_mask
         size-eos: true
   static_brightness:
     doc: >
@@ -877,6 +889,11 @@ types:
         type: u1
       - id: colour
         type: shared_values::rgb
+      - id: lower_colours
+        doc: The middle and bottom of the bulb.  A plain bulb repeats its one colour.
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: 2
   lamp_reports_reply:
     doc: |
       What the lamp sends unasked after a change.

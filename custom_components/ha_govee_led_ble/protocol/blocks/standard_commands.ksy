@@ -83,6 +83,7 @@ enums:
   static_sub:
     0x01: colour
     0x02: brightness
+    0x05: gradient
 types:
   logo_cmd:
     seq:
@@ -187,6 +188,7 @@ types:
           any-of:
             - static_sub::colour
             - static_sub::brightness
+            - static_sub::gradient
       - id: static_body
         size: 15
         type:
@@ -194,6 +196,7 @@ types:
           cases:
             'static_sub::colour': static_colour
             'static_sub::brightness': static_brightness
+            'static_sub::gradient': static_gradient
   segment_mask:
     doc: >
       Least-significant-bit-first selection of logical segments, little endian over every byte
@@ -212,6 +215,16 @@ types:
         type: u2be
       - id: rgb_preview
         type: shared_values::rgb
+      - id: mask
+        type: segment_mask
+        size-eos: true
+  static_gradient:
+    doc: Three colours down each selected bulb, top first.
+    seq:
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: 3
       - id: mask
         type: segment_mask
         size-eos: true

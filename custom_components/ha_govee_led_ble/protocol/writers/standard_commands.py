@@ -16,6 +16,7 @@ CaptureRegion = Selectors.CaptureRegion
 # The bytes a static body's segment mask fills, up to the checksum.
 _COLOUR_MASK = 7
 _BRIGHTNESS_MASK = 14
+_GRADIENT_MASK = 6
 _VIDEO_TAIL = 10  # zero bytes after a video selector, up to the checksum
 _FLAG_PADDING = 16  # validated zero bytes after the register value, up to the checksum
 
@@ -132,6 +133,13 @@ def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> byte
     body.kelvin = kelvin
     body.rgb_preview = rgb_node(body, preview)
     body.mask = _mask(body, mask, _COLOUR_MASK)
+    return serialize_frame(root)
+
+
+def static_gradient(colours: Sequence[Rgb], mask: int) -> bytes:
+    root, body = _static(Cmd.StaticSub.gradient, Cmd.StaticGradient)
+    body.colours = [rgb_node(body, colour) for colour in colours]
+    body.mask = _mask(body, mask, _GRADIENT_MASK)
     return serialize_frame(root)
 
 

@@ -54,6 +54,7 @@ from .requests import SceneGroups as SceneGroups
 from .requests import SegmentBrightness as SegmentBrightness
 from .requests import SegmentColour as SegmentColour
 from .requests import SegmentColourTemp as SegmentColourTemp
+from .requests import SegmentGradient as SegmentGradient
 from .requests import SetLightCount as SetLightCount
 from .requests import SetLogo as SetLogo
 from .requests import SetLowBlueLight as SetLowBlueLight

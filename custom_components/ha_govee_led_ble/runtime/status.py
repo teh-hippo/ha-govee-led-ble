@@ -310,6 +310,9 @@ def _segment_fields(model: Model, data: Any) -> dict[FieldKey, object]:
     fields: dict[FieldKey, object] = {}
     for n, record in enumerate(data.segments, _first(model, data.group)):
         fields["level", n], fields["colour", n] = record.brightness, _rgb(record.colour)
+        if hasattr(record, "lower_colours"):
+            colours = (_rgb(record.colour), *map(_rgb, record.lower_colours))
+            fields["gradient", n] = colours if len(set(colours)) > 1 else None
     return fields
 
 
