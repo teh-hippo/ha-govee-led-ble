@@ -619,8 +619,11 @@ class Commands:
     async def _read_identity(self) -> None:
         """The connect reads that say who the lamp is, in their order."""
         self.link.trace.stage("identity")
-        self.identity.wifi_firmware = self.identity.wifi_hardware = None
-        self.identity.queried_protocol_id = None
+        identity = self.identity
+        previous = identity.wifi_firmware, identity.wifi_hardware, identity.queried_protocol_id
+        identity.wifi_firmware = identity.wifi_hardware = None
+        identity.queried_protocol_id = None
+        complete = False
         try:
             if self.identity.model.status.bulk_connect:
                 await self.read([Query(Read.BULK_STATUS)], identity=True)
@@ -648,9 +651,15 @@ class Commands:
                 and self.identity.firmware is None
             ):
                 await self.read(self._queries(self.identity.current, Read.FIRMWARE), once=True)
+            complete = True
         except asyncio.CancelledError:
             await self.link.release()
             raise
+        finally:
+            if not complete:  # a read that dies keeps the last known identity; the next link asks again
+                identity.wifi_firmware = identity.wifi_firmware or previous[0]
+                identity.wifi_hardware = identity.wifi_hardware or previous[1]
+                identity.queried_protocol_id = identity.queried_protocol_id or previous[2]
 
     def _next_state_read(self, done: set[Read]) -> ConnectRead | None:
         return next(

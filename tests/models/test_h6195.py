@@ -141,3 +141,21 @@ async def test_power_on_select_uses_ack_without_readback(hass, setup_entry, lamp
     assert state.state == "off"
     assert _packet("33 41 02 02") in lamp.written
     assert not any(frame[:2] == bytes.fromhex("aa 41") for frame in lamp.written)
+
+
+@pytest.mark.parametrize("lamp", ["H6195"], indirect=True)
+async def test_a_check_that_dies_during_identity_keeps_the_rules(hass, setup_entry, lamp, quick_reads) -> None:
+    lamp.versions[0x06] = b"1.07.00"  # the firmware whose music menu has palettes
+    entry = await setup_entry(MODEL.sku)
+    coordinator, entity = entry.runtime_data, "light.govee_h6195"
+    await call(hass, entity)
+    await coordinator.device.link.release()
+    protocol_id = lamp.versions.pop(0xEF)
+
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).state == "on"
+
+    lamp.versions[0xEF] = protocol_id
+    effect = next(name for name in hass.states.get(entity).attributes["effect_list"] if "bloom" in name.lower())
+    assert (await call(hass, entity, effect=effect)).attributes["effect"] == effect

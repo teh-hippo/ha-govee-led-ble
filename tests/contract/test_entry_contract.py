@@ -9,6 +9,7 @@ import probatio as vol
 import pytest
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -160,6 +161,15 @@ async def test_the_poll_follows_the_connection_mode(hass, setup_entry, lamp, mod
     assert entry.runtime_data.update_interval.total_seconds() == seconds
 
 
+async def test_setup_reports_a_lamp_that_has_not_been_seen(setup_entry, lamp) -> None:
+    with patch("homeassistant.components.bluetooth.async_address_present", return_value=False):
+        entry = await setup_entry(MODEL.sku)
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.error_reason_translation_key == "not_seen"
+    assert not lamp.clients
+
+
 async def test_a_lamp_out_of_range_is_not_connected_to(hass, setup_entry, lamp, caplog) -> None:
     entry = await setup_entry(MODEL.sku)
     await entry.runtime_data.device.release()
@@ -170,14 +180,13 @@ async def test_a_lamp_out_of_range_is_not_connected_to(hass, setup_entry, lamp, 
         await entry.runtime_data.async_refresh()
         await entry.runtime_data.async_refresh()
 
-    assert not entry.runtime_data.last_update_success
-    assert "was not seen by any connectable Bluetooth scanner" in str(entry.runtime_data.last_exception)
+    assert hass.states.get(f"light.govee_{MODEL.sku.lower()}").state == STATE_UNAVAILABLE
     assert len(lamp.clients) == clients  # no connection was attempted
     await entry.runtime_data.async_refresh()
     await entry.runtime_data.async_refresh()
-    assert entry.runtime_data.last_update_success
-    assert sum("was not seen" in message for message in caplog.messages) == 1
-    assert sum("data recovered" in message for message in caplog.messages) == 1
+    assert hass.states.get(f"light.govee_{MODEL.sku.lower()}").state != STATE_UNAVAILABLE
+    assert sum("not seen by any connectable scanner" in message for message in caplog.messages) == 1
+    assert sum("seen again" in message for message in caplog.messages) == 1
 
 
 async def test_a_held_link_reconnects_when_the_lamp_ends_it(hass, setup_entry, lamp) -> None:

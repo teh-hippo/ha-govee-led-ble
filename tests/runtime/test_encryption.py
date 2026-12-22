@@ -243,7 +243,7 @@ async def test_failed_reconnect_translates_service_and_poll_errors_cleanly(
     async_fire_time_changed(hass, utcnow() + timedelta(seconds=31))
     await hass.async_block_till_done()
     state = hass.states.get(ENTITY)
-    assert state is not None and state.state == STATE_UNAVAILABLE
+    assert state is not None and state.state != STATE_UNAVAILABLE  # the lamp is still in range
     assert [packet for client in lamp.clients[before:] for packet in client.raw_written] == []
 
 

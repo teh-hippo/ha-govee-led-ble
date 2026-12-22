@@ -9,9 +9,11 @@ from bleak_retry_connector import BleakOutOfConnectionSlotsError
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.setup import async_setup_component
 from homeassistant.util.json import SerializationError
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.coordinator import GoveeCoordinator
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND
 from custom_components.ha_govee_led_ble.models.vocab import ProtocolConflictError
 from custom_components.ha_govee_led_ble.runtime.commands import (
@@ -22,6 +24,7 @@ from custom_components.ha_govee_led_ble.runtime.commands import (
 )
 from custom_components.ha_govee_led_ble.storage import Document, StorageError
 from custom_components.ha_govee_led_ble.studio import get_studio
+from tests.conftest import govee_entry
 from tests.fake_lamp import ADDRESS
 from tests.lamps import HRGBIC
 from tests.studio_client import saved, ws
@@ -72,8 +75,14 @@ async def test_entity_command_error_keeps_translation_and_cause(hass, setup_entr
         (UnansweredError, "update_unanswered"),
     ],
 )
-async def test_coordinator_update_reports_observed_failure(setup_entry, lamp, exception, key) -> None:
-    coordinator = (await setup_entry(HRGBIC.sku)).runtime_data
+async def test_coordinator_update_reports_observed_failure(hass, lamp, exception, key) -> None:
+    entry = govee_entry(HRGBIC.sku)
+    entry.add_to_hass(hass)
+    coordinator = GoveeCoordinator(hass, entry, HRGBIC)  # not yet set up: a failed first check is reported
+    speaks = lamp.speaks
+    coordinator.device.advertisement(speaks.advertised, speaks.name)
+    coordinator.device.identity.update({"firmware": speaks.firmware.decode(), "hardware": "1.00.05"})
+    assert await async_setup_component(hass, DOMAIN, {})  # for its translated messages
     cause = exception(_PRIVATE)
     with patch.object(coordinator.device, "refresh", AsyncMock(side_effect=cause)):
         await coordinator.async_refresh()
@@ -83,6 +92,17 @@ async def test_coordinator_update_reports_observed_failure(setup_entry, lamp, ex
     assert HRGBIC.sku in str(error)
     assert error.__cause__ is cause
     assert _PRIVATE not in str(error)
+
+
+@pytest.mark.parametrize(
+    ("exception", "reported"),
+    [(UnansweredError, False), (TimeoutError, False), (BleakError, False), (ProtocolConflictError, True)],
+)
+async def test_only_an_identity_conflict_fails_a_check_after_setup(setup_entry, lamp, exception, reported) -> None:
+    coordinator = (await setup_entry(HRGBIC.sku)).runtime_data
+    with patch.object(coordinator.device, "refresh", AsyncMock(side_effect=exception(_PRIVATE))):
+        await coordinator.async_refresh()
+    assert coordinator.last_update_success is not reported
 
 
 @pytest.mark.parametrize("exception", [UnansweredError, TimeoutError, BleakError, ProtocolConflictError])
@@ -171,7 +191,7 @@ async def test_identity_changes_after_a_poll_cannot_publish_an_unresolved_model(
     with patch.object(coordinator.device, "refresh"):
         identity.firmware = None
         await coordinator.async_refresh()
-        assert "firmware" in str(coordinator.last_exception)
+        assert coordinator.last_update_success and coordinator.resolved is previous  # a skipped check
         identity.firmware = "1.06.10"
         identity.observe_advertisement(frozenset({(1, 1), (10, 1)}))
         coordinator.device.on_change()

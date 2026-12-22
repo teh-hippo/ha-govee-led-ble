@@ -229,7 +229,8 @@ listed ones on the newest rules.  The reported ID stays in diagnostics; no repai
    disconnect never clears it. Every new connection reads it before a command can use it. An invalid installed
    count leaves the required read unanswered; a queued mask is built under the device lock for the geometry
    confirmed by any calibration ahead of it, even on a held link. A firmware update
-   reboots the lamp, which ends the link. If the new identity changes what the rules give, or the lamp reports a
+   reboots the lamp, which ends the link. A connection that dies during the identity reads keeps the last
+   known values until the next connection reads them again. If the new identity changes what the rules give, or the lamp reports a
    different protocol ID from the one first seen, the entry reloads, as HA does when a device's capabilities change.
 
 **Identity is complete before any action (a deliberate return to the reference).** The
@@ -535,6 +536,11 @@ parameters the compiler accepts.
   change. A connected lamp is polled even when it stops advertising. Otherwise HA must see it on a connectable scanner.
   On an established held link, a background refresh yields to queued requests between exchanges, including before a read retry.
   Deferred reads remain due. An in-flight GATT write is not interrupted, and command confirmation still requires its own evidence.
+- **Availability:** setup needs a successful check.  After it, a check that cannot reach the lamp or gets no
+  usable reply is skipped and the entities keep their last state; only an identity conflict still fails it.
+  Availability then follows Bluetooth: a lamp HA can see stays available, and a command that cannot reach it
+  reports its own error.  This differs from the reference's "disconnected" label on purpose, because HA sends no
+  commands to an unavailable entity.
 - **Model inference from title and advertised-model auto-switch** are kept, isolated in the config-entry setup path.
 - **Home Assistant norms for BLE lights** ([Bluetooth](https://contributors.home-assistant.io/core/integrations/bluetooth/), [adapters](https://www.home-assistant.io/connectivity/bluetooth/), [ESPHome proxy](https://esphome.io/components/bluetooth_proxy/)): list `bluetooth_adapters` as a dependency; never start our own scanner; look the
   device up with `async_ble_device_from_address(..., connectable=True)`; do not reuse a `BleakClient` between
