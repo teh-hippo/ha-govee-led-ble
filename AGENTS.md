@@ -4,6 +4,8 @@
 
 - Before changing an area, check its [known problems](docs/known-problems.md), [architecture](docs/architecture.md#1-principles)
   and applicable [development and review standards](CONTRIBUTING.md#development).
+- Start any fault from the failing user action with the [investigation guide](docs/evidence.md#start-here), and
+  check [compatibility](docs/compatibility.md) when existing users could be affected.
 - For model work on any platform, follow [govee-model](.github/skills/govee-model/SKILL.md).
 - For [issue triage](CONTRIBUTING.md#requesting-support-or-suggesting-fixes), [closure](.github/skills/govee-resolve/SKILL.md)
   or [candidate publication](.github/skills/govee-rc/SKILL.md), use the corresponding procedure.
@@ -30,7 +32,7 @@ Remove superseded guidance and verify against the original case.  For read-only 
 ## Public communication
 
 Write to the reporter as the maintainer: what happened, what changed and what they can check.
-Skip stock greetings, internal workflows and test names.  Omit the reference from issue discussions.
+Keep technical detail that helps them.  Skip stock greetings, internal workflows and test names.  Omit the reference from issue discussions.
 Elsewhere use only "the reference".  Never publish its name, study methods, vendor code or identifiers,
 private notes, external filesystem paths or credentials, including in files and commits.
 Obtain approval before pushing and for the exact public text of issues, PRs and comments before posting.
