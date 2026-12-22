@@ -99,8 +99,8 @@ def test_no_mode_reply_breaks_the_decoder(sku: str, filler: int) -> None:
 @pytest.mark.parametrize(
     ("sku", "reply", "fields"),
     [
-        ("H8604", "aa 07 08 00 00 02 65 02 0b", {"hdmi_box_light": (False, 101, False, 11)}),
-        ("H8604", "aa 07 08 00 00 01 00 00 00", {"hdmi_box_light": (True, 0, True, 0)}),
+        ("H8604", "aa 07 08 00 00 02 65 02 0b", {"hdmi_box_light": (False, 101, False, 9)}),
+        ("H8604", "aa 07 08 00 00 01 00 00 00", {"hdmi_box_light": (True, 1, True, 0)}),
         ("H8604", "aa a9 0e 01 ff", {"video_saturation": 255}),
         ("H8604", "aa a9 01 01 65", {"video_sensitivity": 101}),
         ("H8604", "aa a9 05 04 0a 65 1e ff", {"colour_calibration": (10, 101, 30, 255)}),

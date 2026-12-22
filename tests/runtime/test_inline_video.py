@@ -55,7 +55,7 @@ SPEAKS = Speaks(MODEL, "HINLINE_EEFF", b"1.10.04", b"3.02.01", "segments", 4)
 pytestmark = pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 INITIAL = bytes([0, 2, 0, 35, 1, 25, 0, 10, 20, 30, 40])
 FULL = VideoIntent(
-    "game", submode=VideoSubmode.TWO, saturation=40, sound_effects=False, softness=0, inline_zones=(12, 23, 34, 45)
+    "game", submode=VideoSubmode.TWO, saturation=40, sound_effects=False, softness=1, inline_zones=(12, 23, 34, 45)
 )
 
 
@@ -156,7 +156,7 @@ async def test_complete_explicit_video_enters_from_fresh_non_video(device, lamp,
     intent = replace(FULL, inline_zones=None, settings=(EdgeBrightness((12, 23, 34, 45)),)) if zone_setting else FULL
 
     assert await device.submit(intent)
-    assert lamp.mode == bytes([0, 2, 1, 40, 0, 0, 0, 12, 23, 34, 45])
+    assert lamp.mode == bytes([0, 2, 1, 40, 0, 1, 0, 12, 23, 34, 45])
     assert device.state.field("video_inline").confirmed
     mode_queries = [i for i, item in enumerate(lamp.written) if item[:2] == bytes([QUERY_PREFIX, Domain.colour_mode])]
     mode_writes = [i for i, item in enumerate(lamp.written) if item[:2] == bytes([COMMAND_PREFIX, Domain.colour_mode])]
@@ -170,7 +170,7 @@ async def test_two_submode_boolean_request_can_enter_video(device, lamp) -> None
     lamp.mode = None
 
     assert await device.submit(replace(FULL, submode=None, whole_screen=False))
-    assert lamp.mode == bytes([0, 0, 1, 40, 0, 0, 0, 12, 23, 34, 45])
+    assert lamp.mode == bytes([0, 0, 1, 40, 0, 1, 0, 12, 23, 34, 45])
 
 
 async def test_complete_profile_can_enter_video(device, lamp) -> None:
@@ -180,12 +180,12 @@ async def test_complete_profile_can_enter_video(device, lamp) -> None:
         "capture_mode": "smooth",
         "saturation": 40,
         "sound_effects": False,
-        "sound_effects_softness": 0,
+        "sound_effects_softness": 1,
         "relative_brightness": {"left": 12, "top": 23, "right": 34, "bottom": 45},
     }
 
     assert await device.submit(compile_content(MODEL, content).intent)
-    assert lamp.mode == bytes([0, 2, 1, 40, 0, 0, 0, 12, 23, 34, 45])
+    assert lamp.mode == bytes([0, 2, 1, 40, 0, 1, 0, 12, 23, 34, 45])
 
 
 async def test_queued_partial_after_complete_entry_uses_new_video_state(device, lamp) -> None:
@@ -196,7 +196,7 @@ async def test_queued_partial_after_complete_entry_uses_new_video_state(device, 
     )
 
     assert results[0] is True and results[1] is True
-    assert lamp.mode == bytes([0, 2, 1, 40, 0, 0, 0, 12, 55, 34, 45])
+    assert lamp.mode == bytes([0, 2, 1, 40, 0, 1, 0, 12, 55, 34, 45])
 
 
 @pytest.mark.parametrize(
@@ -260,7 +260,8 @@ async def test_mode_only_profile_does_not_use_inline_video_history_from_static(d
         {"mode": "unknown"},
         {"sound_effects": 1},
         {"saturation": 0},
-        {"softness": 100},
+        {"softness": 101},
+        {"softness": 0},
         {"submode": 3},
         {"whole_screen": False},
         {"inline_zones": (50, 50, 50)},
@@ -373,7 +374,7 @@ async def test_non_video_or_invalid_reply_never_writes(device, lamp, mode) -> No
     [
         ("00 02 00 23 01 19 00 0a 14 1e 65", "00 02 00 4b 01 19 00 0a 14 1e 65"),
         ("00 03 00 23 01 19 01 0a 14 1e ff 01", "00 03 00 4b 01 19 00 0a 14 1e ff"),
-        ("00 01 00 00 02 64 00 00 14 1e 28", "00 01 00 4b 00 63 00 00 14 1e 28"),
+        ("00 01 00 00 02 64 00 00 14 1e 28", "00 01 00 4b 00 64 00 00 14 1e 28"),
     ],
 )
 async def test_an_edit_repeats_unusual_values_as_the_lamp_reported_them(device, lamp, reported, repeated) -> None:
@@ -647,6 +648,6 @@ def test_inline_profile_bounds_follow_its_wire_fields(lamp) -> None:
     saturation = settings[VideoSetting.SATURATION]["fields"][0]["control"]
     softness = settings[VideoSetting.SOUND_EFFECTS]["fields"][1]["control"]
     assert (saturation["min"], saturation["max"]) == (1, 100)
-    assert (softness["min"], softness["max"]) == (0, 99)
+    assert (softness["min"], softness["max"]) == (1, 100)
     assert settings[VideoSetting.SOUND_EFFECTS]["partial"] is True
     assert settings[VideoSetting.RELATIVE_BRIGHTNESS]["partial"] is True

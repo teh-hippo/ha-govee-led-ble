@@ -600,7 +600,7 @@ def _hdmi_settings(content: Mapping[str, Any], video: Video) -> list[intents.Vid
         settings.append(intents.HdmiSetting(Read.HDMI_INPUT, integer(content, "hdmi_input", 1, 4)))
     if content.get("video_sensitivity") is not None:
         settings.append(
-            intents.HdmiSetting(Read.VIDEO_SENSITIVITY, integer(content, "video_sensitivity", 0, PERCENT_MAX))
+            intents.HdmiSetting(Read.VIDEO_SENSITIVITY, integer(content, "video_sensitivity", 1, PERCENT_MAX))
         )
     if any(content.get(key) is not None for key in _CALIBRATION_KEYS):
         if not video.hdmi_hdr and content.get("calibration_red") is not None:

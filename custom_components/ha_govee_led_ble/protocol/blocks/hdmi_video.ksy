@@ -21,8 +21,6 @@ types:
           any-of: [8, 9]
       - id: saturation
         type: u1
-        valid:
-          max: 100
       - id: sound_effects
         type: u1
         valid:
@@ -31,5 +29,3 @@ types:
         contents: [2]
       - id: softness
         type: u1
-        valid:
-          max: 100

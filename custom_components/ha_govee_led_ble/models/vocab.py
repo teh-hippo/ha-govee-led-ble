@@ -198,6 +198,8 @@ POWER_ON_STATE_QUERY = standard_queries.power_on_state
 BRANDED_AND_GBK_NAMES = ("ihoment_", "Govee_", "Minger_", "GBK_")  # GVH and GV names carry no ID for type 0
 
 
+HDMI_BOX_SELECTIONS = range(1, 11)
+HDMI_BOX_FALLBACK = 9  # what the reference selects when the box reports a selection it does not list
 HDR_POSITIONS = range(
     int(video_settings.Video.HdrPositionLimit.minimum), int(video_settings.Video.HdrPositionLimit.maximum) + 1
 )
@@ -700,13 +702,13 @@ class Video:
     def saturation_bounds(self) -> tuple[int, int]:
         if self.contract is not None:
             return self.contract.saturation
-        return (1 if self.fresh_mode else 0, PERCENT_MAX)
+        return (1, PERCENT_MAX)
 
     @property
     def softness_bounds(self) -> tuple[int, int]:
         if self.contract is not None:
             return self.contract.softness
-        return (0, PERCENT_MAX - 1) if self.inline_zones or self.hdmi else (1, PERCENT_MAX)
+        return (1, PERCENT_MAX)
 
     @property
     def picture_field(self) -> str:

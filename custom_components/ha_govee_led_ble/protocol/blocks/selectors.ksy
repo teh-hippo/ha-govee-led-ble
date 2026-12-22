@@ -81,8 +81,6 @@ types:
           max: 1
       - id: softness
         type: u1
-        valid:
-          max: 99
       - id: reserved
         contents: [0]
       - id: zones

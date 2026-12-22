@@ -153,6 +153,7 @@ class VideoIntent:
     submode: VideoSubmode | None = None
     inline_zones: tuple[int | None, int | None, int | None, int | None] | None = None
     picture_style: PictureStyle | None = None
+    mode_saturation: int | None = None  # HDR lamps repeat this byte; their saturation is a separate setting
     # Fields repeated from the lamp rather than asked for.
     reported: frozenset[str] = field(default=frozenset(), compare=False)
 
