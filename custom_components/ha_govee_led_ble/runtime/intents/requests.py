@@ -39,6 +39,9 @@ class Brightness:
     percent: int
 
 
+type BulbColours = tuple[Rgb, Rgb, Rgb]
+
+
 @dataclass(frozen=True)
 class Colour:
     rgb: Rgb
@@ -51,15 +54,8 @@ class ColourTemp:
 
 @dataclass(frozen=True)
 class SegmentColour:
-    groups: tuple[tuple[tuple[int, ...], Rgb], ...]  # one write per (segments, colour) group
-
-
-@dataclass(frozen=True)
-class SegmentGradient:
-    """Three colours down each bulb, top first."""
-
-    segments: tuple[int, ...]
-    colours: tuple[Rgb, Rgb, Rgb]
+    # One write per (segments, colour) group; three colours run down each bulb, top first.
+    groups: tuple[tuple[tuple[int, ...], Rgb | BulbColours], ...]
 
 
 @dataclass(frozen=True)
@@ -432,7 +428,6 @@ type Intent = (
     | Colour
     | ColourTemp
     | SegmentColour
-    | SegmentGradient
     | SegmentBrightness
     | SegmentColourTemp
     | PartPower

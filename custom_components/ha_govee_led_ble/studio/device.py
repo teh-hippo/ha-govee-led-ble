@@ -9,6 +9,7 @@ from ..const import EFFECT_CATEGORIES, EFFECT_CUSTOM
 from ..effects.compiler import content_route, reported_signatures
 from ..effects.content import Item
 from ..models.vocab import Start
+from ..runtime.state import DeviceState
 from ..storage import Document
 from . import projection as model_studio
 from .live import Live
@@ -55,6 +56,19 @@ def source(item: Item, kind: SourceKind) -> dict[str, Any]:
         "item_id": item.id if saved else None,
         "item_version": item.version if saved else None,
     }
+
+
+def _colours(saved: list[Any]) -> tuple[Any, ...]:
+    return tuple(tuple(part) if isinstance(part, list) else part for part in saved)
+
+
+def _observed_colours(state: DeviceState, segment: int) -> object:
+    """All three colours of a bulb where they differ, otherwise its one colour."""
+    for key in ("gradient", "colour"):
+        item = state.fields.get((key, segment))
+        if item is not None and item.observed is not None:
+            return item.observed
+    return None
 
 
 class DeviceView:
@@ -132,10 +146,9 @@ class DeviceView:
             return None
         expected = active.get("static_rgb")
         if isinstance(expected, list):
-            fields = [state.fields.get(("colour", n)) for n in range(1, len(expected) + 1)]
-            observed = [item.observed if item is not None else None for item in fields]
+            observed = [_observed_colours(state, n) for n in range(1, len(expected) + 1)]
             if all(isinstance(colour, tuple) and len(colour) == _RGB_CHANNELS for colour in observed) and any(
-                colour is not None and tuple(colour) != observed[index] for index, colour in enumerate(expected)
+                colour is not None and _colours(colour) != observed[index] for index, colour in enumerate(expected)
             ):
                 return None
         if active.get("source_kind") == SourceKind.SNAPSHOT:

@@ -39,12 +39,13 @@ def _plain_design(group: dict[str, Any]) -> dict[str, Any]:
         child = drawing.defaults("bulb")["content"]
         child["background"] = WARM_WHITE
         child["layers"][0]["pixels"][0] = WARM_WHITE
-    elif isinstance(child.get("palette"), list):
-        child = {**child, "palette": [WARM_WHITE for _ in child["palette"]]}
-        if isinstance(child.get("secondary"), list):
-            child["secondary"] = [WARM_WHITE for _ in child["secondary"]]
     else:
-        raise EffectError("expected a saved palette")
+        colours = {
+            key: [WARM_WHITE for _ in child[key]]
+            for key in ("palette", "secondary")
+            if isinstance(child.get(key), list)
+        }
+        child = {**child, **colours}
     return {"bulbs": group["bulbs"], "name": "Warm white", "child": child}
 
 

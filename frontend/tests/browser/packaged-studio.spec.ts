@@ -73,6 +73,47 @@ test.describe("bulb designs", () => {
     await expect(editor.getByRole("button", { name: /Bulb \d+, Evening/ })).toHaveCount(3);
   });
 
+  test("previews move only in the direction the effect defines", async ({ page }) => {
+    const first = page.locator(".string .bulb").first();
+    const motion = () => first.locator(".motion").evaluate(element => ({
+      arrow: getComputedStyle(element, "::after").content,
+      name: getComputedStyle(element.firstElementChild!).animationName,
+    }));
+    expect(await motion()).toEqual({ arrow: '"↓"', name: "fall" });
+    await page.getByRole("combobox", { name: "Variation" }).selectOption({ label: "Up" });
+    await expect.poll(motion).toEqual({ arrow: '"↑"', name: "rise" });
+    await page.getByRole("combobox", { name: "Effect", exact: true }).selectOption({ label: "Chase" });
+    await expect.poll(async () => (await motion()).arrow).toBe('""');
+    await expect(first.locator(".motion")).toHaveClass(/still/);
+  });
+
+  test("the destination row leaves the bulbs in view on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const box = page.getByRole("note", { name: "DIY destination" });
+    expect((await box.boundingBox())!.height).toBeLessThan(130);
+    await box.getByLabel("Destination").fill("24");
+    await box.getByLabel("Destination").blur();
+    await box.getByRole("button", { name: "Allow overwrite" }).tap();
+    await expect(box.getByRole("button", { name: "Overwrite allowed" })).toBeDisabled();
+  });
+
+  test("Canvas paints top, middle and bottom colours on each bulb", async ({ page }) => {
+    await page.getByRole("button", { name: "Canvas", exact: true }).tap();
+    await page.getByRole("button", { name: /^Patio User-created effect/ }).tap();
+    const bulbs = page.locator("govee-painted-segment-editor .bulb");
+    await expect(bulbs).toHaveCount(20);
+    await page.getByRole("button", { name: "Three colours" }).tap();
+    await page.getByRole("button", { name: "Bottom", exact: true }).tap();
+    await page.getByRole("group", { name: "Bottom colour" }).getByLabel("Custom colour").fill("#0000ff");
+    await bulbs.nth(2).tap();
+    await expect(bulbs.nth(2)).toHaveAccessibleName("Bulb 3, top #ff453a, middle #ff9f0a, bottom #0000ff");
+    await page.getByRole("button", { name: "One colour" }).tap();
+    await bulbs.nth(2).tap();
+    await expect(bulbs.nth(2)).toHaveAccessibleName("Bulb 3, #ff453a");
+    await page.getByRole("button", { name: "Undo", exact: true }).tap();
+    await expect(bulbs.nth(2)).toHaveAccessibleName(/^Bulb 3, top /);
+  });
+
   test("deleting a linked drawing names every effect that switches to warm white", async ({ page }) => {
     await page.getByRole("button", { name: "Canvas", exact: true }).tap();
     await page.getByRole("button", { name: /^Dusk User-created effect/ }).tap();
@@ -268,7 +309,7 @@ for (const legacyCss of [false, true]) {
     const apply = panel.getByRole("button", { name: "Apply", exact: true });
     await expect(apply).toHaveCount(0);
     expect(await panel.getAttribute("data-applied")).toBeNull();
-    await panel.getByRole("button", { name: "Approve overwrite of 37" }).tap();
+    await panel.getByRole("button", { name: "Allow overwrite" }).tap();
     await apply.tap();
     await expect(panel).toHaveAttribute("data-applied", /saved-paint/);
     const applied = JSON.parse((await panel.getAttribute("data-applied"))!);

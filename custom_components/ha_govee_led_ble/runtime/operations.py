@@ -71,11 +71,14 @@ def requested_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
         case intents.ColourTemp(kelvin):
             return {("colour", n): cmd.kelvin(kelvin)[0] for n in every}
         case intents.SegmentColour(groups):
-            return {("colour", n): rgb for segments, rgb in groups for n in segments}
-        case intents.SegmentGradient(segments, colours):
-            return {
-                key: value for n in segments for key, value in ((("colour", n), colours[0]), (("gradient", n), colours))
-            }
+            fields: dict[FieldKey, object] = {}
+            for segments, colour in groups:
+                for n in segments:
+                    if isinstance(colour[0], tuple):
+                        fields["colour", n], fields["gradient", n] = colour[0], colour
+                    else:
+                        fields["colour", n] = colour
+            return fields
         case intents.SegmentBrightness(segments, percent):
             return {("level", n): percent for n in intents.brightness_segments(m, segments)}
         case intents.SegmentColourTemp(segments, kelvin):
@@ -177,8 +180,6 @@ def control(m: Model, intent: Intent) -> tuple[object, ...]:
             return intents.SegmentColour, tuple(segments for segments, _rgb in groups)
         case intents.SegmentColourTemp(segments):
             return intents.SegmentColour, (intents.kelvin_segments(m, segments),)
-        case intents.SegmentGradient(segments):
-            return intents.SegmentColour, (segments,)
         case intents.SegmentBrightness(segments):
             return intents.SegmentBrightness, intents.brightness_segments(m, segments)
         case intents.WhiteSource(kelvin):

@@ -63,7 +63,6 @@ from .requests import (
     SegmentBrightness,
     SegmentColour,
     SegmentColourTemp,
-    SegmentGradient,
     SetLightCount,
     SetLogo,
     SetLowBlueLight,
@@ -87,7 +86,6 @@ CAPABILITIES = {
     Colour: Capability.RGB,
     ColourTemp: Capability.COLOUR_TEMP,
     SegmentColour: Capability.SEGMENT_RGB,
-    SegmentGradient: Capability.SEGMENT_RGB,
     SegmentBrightness: Capability.SEGMENT_BRIGHTNESS,
     SegmentColourTemp: Capability.SEGMENT_COLOUR_TEMP,
     Scene: Capability.SCENE,
@@ -131,7 +129,7 @@ def effect_kind(intent: Intent) -> EffectKind | None:
 def leaves(m: Model, intent: Intent) -> tuple[str, int | None] | None:
     """The colour mode and code a request leaves the lamp reporting, where it starts an effect."""
     match intent:
-        case SegmentColour() | SegmentGradient():
+        case SegmentColour():
             return "static", None
         case Scene(key) if m.scenes is not None and (scene := m.scenes.by_name.get(key)) is not None:
             return Start.SCENE, scene.code
@@ -302,7 +300,7 @@ def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
         else SegmentColour(((tuple(segments), value),))  # type: ignore[arg-type]
         for value, segments in colours.items()
     ]
-    out += [SegmentGradient(tuple(segments), value) for value, segments in gradients.items()]  # type: ignore[arg-type]
+    out += [SegmentColour(((tuple(segments), value),)) for value, segments in gradients.items()]  # type: ignore[arg-type]
     out += [
         SegmentBrightness(tuple(segments), value, reported=True)  # type: ignore[arg-type]
         for value, segments in levels.items()
@@ -340,11 +338,11 @@ def also_changed(m: Model, intent: Intent, mode: object) -> list[Read]:
     """What a write may change besides what it names, read back after it: a static write leaves a running effect, a
     lit section may switch the lamp on, and a DreamView member write moves what the members report."""
     found = []
-    static = Colour | ColourTemp | SegmentColour | SegmentColourTemp | SegmentGradient | SegmentBrightness
+    static = Colour | ColourTemp | SegmentColour | SegmentColourTemp | SegmentBrightness
     if isinstance(intent, static) and isinstance(mode, tuple) and mode[0] != "static":
         found.append(Read.COLOUR_MODE)
     dark = isinstance(intent, SegmentColour) and all(rgb == (0, 0, 0) for _segments, rgb in intent.groups)
-    if isinstance(intent, SegmentColour | SegmentColourTemp | SegmentGradient | SegmentBrightness) and not dark:
+    if isinstance(intent, SegmentColour | SegmentColourTemp | SegmentBrightness) and not dark:
         found.append(Read.POWER)
     if isinstance(intent, DreamviewMemberBrightness) and evidence(m, intent) != Read.DREAMVIEW_BRIGHTNESS:
         found.append(Read.DREAMVIEW_BRIGHTNESS)  # the positions are read back, not guessed

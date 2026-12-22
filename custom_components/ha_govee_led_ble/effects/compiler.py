@@ -54,6 +54,7 @@ _DIY_CODE_MAX = 0xFFFF  # DIY codes travel as two bytes
 _BLOOM_SCENE = 506
 _BLOOM_LAYERS = 4
 _SECTION_LIMIT = 2
+_BULB_COLOURS = 3
 _SOURCE_KINDS = frozenset({EffectKind.SOURCE_FADE, EffectKind.SECTION_FADE, EffectKind.RIPPLE_COMPOSE})
 _MIN_SOURCE_COLOURS, _MAX_SOURCE_COLOURS = 2, 8
 _SECONDS_MAX = 0xFFFF  # blank-screen delays travel as two bytes
@@ -834,6 +835,21 @@ def _native(model: Model, content: Mapping[str, Any], diy_code: int | None) -> i
     return intents.NativeEffect(body, code, family, scene, speeds)
 
 
+def _segment_colour(model: Model, value: object, scale: int) -> Rgb | intents.BulbColours:
+    def scaled(colour: object) -> Rgb:
+        red, green, blue = rgb(colour, "static RGB segment")
+        return (red * scale + 50) // 100, (green * scale + 50) // 100, (blue * scale + 50) // 100
+
+    if not isinstance(value, Sequence) or not value or not isinstance(value[0], Sequence):
+        return scaled(value)
+    if not model.commands.bulb_colours:
+        raise EffectError(f"{model.sku} takes one colour for each segment")
+    if len(value) != _BULB_COLOURS:
+        raise EffectError(f"a bulb needs one colour or {_BULB_COLOURS}")
+    top, middle, bottom = map(scaled, value)
+    return top if top == middle == bottom else (top, middle, bottom)
+
+
 def _static_rgb(content: Mapping[str, Any], model: Model) -> intents.SegmentColour:
     if Capability.SEGMENT_RGB not in model.capabilities:
         raise EffectError(f"{model.sku} cannot render static RGB segments")
@@ -841,16 +857,10 @@ def _static_rgb(content: Mapping[str, Any], model: Model) -> intents.SegmentColo
     if not isinstance(segments, Sequence) or len(segments) != model.segments:
         raise EffectError(f"static RGB needs {model.segments} segments")
     scale = integer(content, "rgb_scale", 0, 100)
-    groups: dict[Rgb, list[int]] = {}
+    groups: dict[Rgb | intents.BulbColours, list[int]] = {}
     for index, value in enumerate(segments, 1):
         if value is not None:
-            channels = rgb(value, "static RGB segment")
-            scaled = (
-                (channels[0] * scale + 50) // 100,
-                (channels[1] * scale + 50) // 100,
-                (channels[2] * scale + 50) // 100,
-            )
-            groups.setdefault(scaled, []).append(index)
+            groups.setdefault(_segment_colour(model, value, scale), []).append(index)
     if not groups:
         raise EffectError("static RGB needs at least one segment")
     return intents.SegmentColour(tuple((tuple(indices), colour) for colour, indices in groups.items()))

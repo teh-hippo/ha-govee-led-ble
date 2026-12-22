@@ -5,7 +5,8 @@ import "./custom-effect-browser";
 import "./custom-effect-editor";
 import "./info-control";
 import "./music-profile-editor";
-import { fillActions } from "./painted-segment-editor";
+import { bulbGlobe, fillActions } from "./painted-segment-editor";
+import "./segmented-control";
 import "./scene-browser";
 import "./single-colour-field";
 import "./slider-control";
@@ -72,6 +73,7 @@ import {
   showHomeAssistantHeader,
 } from "./ui-utils";
 const PAINTED_EFFECT_KIND = "painted";
+const BULB_ZONES = ["Top", "Middle", "Bottom"] as const;
 const isPaintedEffectContent = (content: unknown): content is PaintedContent =>
   typeof content === "object" && content !== null && "kind" in content && content.kind === "painted";
 const isSinglePaletteEffectContent = (content: unknown): content is import("./types").PaletteContent =>
@@ -1611,6 +1613,21 @@ export class GoveeLedEffectStudio extends LitElement {
     `;
   }
 
+  private renderBulbBrush(blend: boolean) {
+    return html`
+      <govee-segmented-control label="Each bulb" .value=${blend} .disabled=${this.editorDisabled}
+        .options=${[{ value: false, label: "One colour" }, { value: true, label: "Three colours" }]}
+        @value-changed=${(event: CustomEvent<{ value: boolean }>) =>
+          this.model.patch({ paintBlend: event.detail.value, paintBrushOff: false })}></govee-segmented-control>
+      ${blend ? html`<div class="bulb-brush">
+        ${bulbGlobe(this.model.paintBlendColours)}
+        <govee-segmented-control label="Part of the bulb" .value=${this.model.paintZone} .disabled=${this.editorDisabled}
+          .options=${BULB_ZONES.map((label, value) => ({ value, label }))}
+          @value-changed=${(event: CustomEvent<{ value: number }>) =>
+            this.model.patch({ paintZone: event.detail.value })}></govee-segmented-control>
+      </div>` : nothing}`;
+  }
+
   private renderPaintedEditor() {
     if (!isPaintedEffectContent(this.content) && this.content.kind !== "static_rgb") {
       return nothing;
@@ -1618,6 +1635,7 @@ export class GoveeLedEffectStudio extends LitElement {
     const content = this.content;
     const isStatic = content.kind === "static_rgb";
     const physical = isPaintedEffectContent(content) && content.addressing === "lights";
+    const blend = this.model.paintBlendActive;
     return html`
       ${this.renderEditorHeading()}
 
@@ -1627,6 +1645,7 @@ export class GoveeLedEffectStudio extends LitElement {
         .segments=${this.content.segments}
         .background=${isPaintedEffectContent(content) ? content.background ?? [0, 0, 0] : [0, 0, 0]}
         .physical=${physical}
+        .bulbs=${this.model.bulbColoursAvailable}
         .disabled=${this.editorDisabled}
         @segment-selected=${(
           event: CustomEvent<{
@@ -1639,16 +1658,17 @@ export class GoveeLedEffectStudio extends LitElement {
             event.detail.interaction,
           );
           if (changed && !this.model.paintBrushOff) {
-            rememberRecentColour(this.model.paintColour);
+            for (const colour of blend ? this.model.paintBlendColours : [this.model.paintColour]) rememberRecentColour(colour);
           }
         }}
       ></govee-painted-segment-editor>
 
       <div class="controls">
         <section class="card">
+          ${this.model.bulbColoursAvailable ? this.renderBulbBrush(blend) : nothing}
           <govee-single-colour-field
-            label="Paint colour"
-            .colour=${this.model.paintColour}
+            label=${blend ? `${BULB_ZONES[this.model.paintZone]} colour` : "Paint colour"}
+            .colour=${blend ? this.model.paintBlendColours[this.model.paintZone] : this.model.paintColour}
             .disabled=${this.editorDisabled}
             .selectionActive=${!this.model.paintBrushOff}
             .rememberOnCommit=${false}
@@ -1815,66 +1835,32 @@ export class GoveeLedEffectStudio extends LitElement {
     const minimum = this.model.diyDestinationRange?.min ?? 0;
     const maximum = this.model.diyDestinationRange?.max ?? 0xffff;
     return html`
-      <section class="card diy-destination-consent" role="note">
-        <h3 class="section-title">Choose a DIY destination</h3>
-        <p>
-          Apply and Live preview overwrite the selected device DIY destination.
-          This approval is sent only with the action and is not saved with the
-          effect.
-        </p>
-        <div class="diy-destination-controls">
-          <label>
-            Destination
-            <input
-              type="number"
-              min=${minimum}
-              max=${maximum}
-              step="1"
-              .value=${destination === undefined ? "" : String(destination)}
-              ?disabled=${this.editorDisabled}
-              @change=${(event: Event) =>
-                void this.controller.setDiyDestination(
-                  (event.target as HTMLInputElement).value,
-                )}
-            />
-          </label>
-          <button
-            class="warning"
-            type="button"
-            ?disabled=${this.editorDisabled ||
-            destination === undefined ||
-            destination < minimum ||
-            destination > maximum ||
-            approved}
-            @click=${() => void this.controller.approveDiyDestination()}
-          >
-            ${approved
-              ? `Overwrite of ${destination} approved`
-              : `Approve overwrite of ${destination ?? "destination"}`}
-          </button>
-        </div>
-        ${observed === undefined
-          ? html`<p class="approval-status">
-              No allowed active DIY destination is available as a suggestion.
-              The active destination is not used as permission to overwrite.
-            </p>`
-          : html`
-              <div class="observed-diy-destination">
-                <p class="approval-status">
-                  Currently active DIY destination (suggestion only):
-                  <code>${observed}</code>
-                </p>
-                <button
-                  class="secondary"
-                  type="button"
-                  ?disabled=${this.editorDisabled}
-                  @click=${() =>
-                    void this.controller.useObservedDiyDestination()}
-                >
-                  Use ${observed} as destination
-                </button>
-              </div>
-            `}
+      <section class="card diy-destination-consent" role="note" aria-label="DIY destination">
+        <label>
+          Destination
+          <input
+            type="number"
+            min=${minimum}
+            max=${maximum}
+            step="1"
+            .value=${destination === undefined ? "" : String(destination)}
+            ?disabled=${this.editorDisabled}
+            @change=${(event: Event) =>
+              void this.controller.setDiyDestination((event.target as HTMLInputElement).value)}
+          />
+        </label>
+        ${observed === undefined || observed === destination ? nothing : html`<button class="paint-off" type="button"
+          ?disabled=${this.editorDisabled} @click=${() => void this.controller.useObservedDiyDestination()}>
+          Use ${observed} (active now)</button>`}
+        <button
+          class="paint-off"
+          type="button"
+          ?disabled=${this.editorDisabled || destination === undefined || destination < minimum || destination > maximum || approved}
+          @click=${() => void this.controller.approveDiyDestination()}
+        >
+          ${approved ? "Overwrite allowed" : "Allow overwrite"}
+        </button>
+        <small>Apply and Live replace what the light has saved at this number (${minimum}–${maximum}).</small>
       </section>
     `;
   }

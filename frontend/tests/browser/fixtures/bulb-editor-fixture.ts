@@ -15,12 +15,13 @@ const drawing = (pattern: number): Extract<EffectContent, { kind: "drawing" }> =
   }],
 });
 const catalogue: DeviceCatalogue = {
-  grouped_positions: 10,
-  custom_kinds: ["grouped", "drawing", "palette"], destinations: {}, painted: null, music: null, video: null, layered: null,
+  grouped_positions: 10, bulb_colours: true,
+  custom_kinds: ["grouped", "drawing", "palette", "static_rgb"], destinations: { grouped: { min: 1, max: 240 } }, painted: null, music: null, video: null, layered: null,
   drawing: { format: "bulb", width: 10, height: 6, max_layers: 3, duration_max: 30000, content: drawing(0) },
   palette: {
     effects: ["Flow", "Chase"].map((label, i) => ({
-      id: label.toLowerCase(), label, family: i + 1, variations: [{ id: "base", label: "Base", variant: 0 }],
+      id: label.toLowerCase(), label, family: i + 1, variations: i ? [{ id: "cycle", label: "Cycle", variant: 0 }]
+        : [{ id: "down", label: "Down", variant: 0 }, { id: "up", label: "Up", variant: 3 }],
       supports_multi: false, rate: "speed", rate_min: 0, multi_rate_min: 0, rate_max: 100, category: "single_layer",
     })),
     default_palette: [[38, 215, 197], [51, 103, 238]], palette_min: 1, palette_max: 8, multi_max: 5, speed_min: 0, speed_max: 100,
@@ -37,7 +38,7 @@ function item(id: string, name: string, content: EffectContent, version = 1): Li
     origin: { kind: "authored", source_id: null }, extensions: {} };
 }
 const items = [item("string", "Garden lights", grouped), item("dusk", "Dusk", drawing(0)), item("sunrise", "Sunrise", drawing(1)),
-  item("other", "Porch", grouped)];
+  item("other", "Porch", grouped), item("canvas", "Patio", { kind: "static_rgb", rgb_scale: 100, segments: Array.from({ length: 20 }, () => [0, 0, 0]) })];
 const snapshot = () => ({ generation: items.reduce((sum, entry) => sum + entry.version, 0),
   items: items.map(({ content, ...entry }) => ({ ...entry, kind: content.kind,
     design_ids: content.kind === "grouped" ? content.groups.flatMap(group => group.design_id ?? []) : [] })) });
