@@ -148,6 +148,7 @@ and **Canvas → Effect per bulb** gives bulbs their own effects.  Canvases of 2
 
 The H705F Govee Permanent Outdoor Lights 2 (150 ft) is a string of RGB and white lights for mounting along eaves.
 Nine strings of 12 lights form up to 27 colour sections.  Use **Paint** for individual lights, or **Canvas** for static section colours.
+The **Gradual** switch blends neighbouring sections.
 The **Brightness mode** configuration select chooses Fixed or Smart brightness, independently of the light's brightness level.
 Where the light reports a compatible controller and layout, choose **Multi-Layered → Scene groups** in Effect Studio to run a built-in scene on each group at the same time.
 Choose a scene for every reported group.  The list uses the lamp's scene groups, not its 27 colour sections, and saved assignments stay in Home Assistant.
