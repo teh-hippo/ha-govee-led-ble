@@ -19,9 +19,9 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
 )
 from custom_components.ha_govee_led_ble.storage import Document
-from custom_components.ha_govee_led_ble.studio import Studio
+from custom_components.ha_govee_led_ble.studio import SavedNameError, Studio
 from custom_components.ha_govee_led_ble.studio.recovery import restores_settings
-from custom_components.ha_govee_led_ble.studio.store import LIBRARY, STORES, Library
+from custom_components.ha_govee_led_ble.studio.store import LIBRARY, STORES, ConflictError, Library, NotFoundError
 from tests.lamps import HRGBIC, HVIDEO
 
 
@@ -98,3 +98,41 @@ async def test_concurrent_library_writes_keep_every_item(hass) -> None:
 
     assert set(document.data["items"]) == {item.id for item in items}
     assert document.data["generation"] == 3
+
+
+async def test_racing_saved_effect_edits_are_checked_against_the_latest_library(hass) -> None:
+    studio = Studio(hass)
+    await studio.load()
+    save = studio.library.document.store.async_save
+
+    async def slow_save(data):
+        await asyncio.sleep(0)
+        await save(data)
+
+    studio.library.document.store.async_save = slow_save  # type: ignore[method-assign]
+    paint = {"kind": "static_rgb", "segments": [[1, 0, 0]], "rgb_scale": 100}
+
+    created = await asyncio.gather(
+        *(studio.saved.create("Paint", paint, None) for _ in range(2)), return_exceptions=True
+    )
+    assert [type(result) for result in created] == [Item, SavedNameError]
+    item = created[0]
+    assert isinstance(item, Item)
+
+    stamp = (item.version, item.updated_at)
+    edited = await asyncio.gather(
+        studio.saved.update(item.id, "One", paint, *stamp, None),
+        studio.saved.update(item.id, "Two", paint, *stamp, None),
+        return_exceptions=True,
+    )
+    assert [type(result) for result in edited] == [Item, ConflictError]
+    latest = studio.library.get(item.id)
+    assert (latest.name, latest.version) == ("One", 2)
+
+    deleted = await asyncio.gather(
+        studio.saved.delete(latest.id, latest.version, latest.updated_at),
+        studio.saved.update(latest.id, "Back", paint, latest.version, latest.updated_at, None),
+        return_exceptions=True,
+    )
+    assert [type(result) for result in deleted] == [type(None), NotFoundError]
+    assert not studio.library.items()

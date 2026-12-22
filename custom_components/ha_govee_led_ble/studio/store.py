@@ -85,16 +85,25 @@ class Library:
             raise ConflictError(f"effect version conflict; current version is {item.version}")
         return item
 
-    async def put(self, item: Item, *, new: bool) -> None:
+    async def put(self, item: Item, *, new: bool, check: Callable[[], object] | None = None) -> None:
+        """`check` refuses the write against the latest library, after every write queued before it."""
+
         def change(items: dict[str, Any]) -> dict[str, Any]:
+            if check is not None:
+                check()
             if new and (item.id in items or len(items) >= MAX_LIBRARY_ITEMS):
                 raise LimitError(f"effect library must not exceed {MAX_LIBRARY_ITEMS} items")
             return {**items, item.id: item.to_dict()}
 
         await self._commit(change)
 
-    async def delete(self, item_id: str) -> None:
-        await self._commit(lambda items: {k: v for k, v in items.items() if k != item_id})
+    async def delete(self, item_id: str, check: Callable[[], object] | None = None) -> None:
+        def change(items: dict[str, Any]) -> dict[str, Any]:
+            if check is not None:
+                check()
+            return {k: v for k, v in items.items() if k != item_id}
+
+        await self._commit(change)
 
     async def _commit(self, change: Callable[[dict[str, Any]], dict[str, Any]]) -> None:
         def apply(data: Doc) -> Doc:
