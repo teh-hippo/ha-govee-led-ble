@@ -10,9 +10,10 @@ import yaml  # type: ignore[import-untyped]
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import resolve
-from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
+from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from custom_components.ha_govee_led_ble.runtime.unexpected import explain
 from tests.fake_lamp import frame
 
 MODELS_DIR = Path(registry.__file__).parent
@@ -184,3 +185,28 @@ def test_original_h6199_rhythm_style(calm: bool, style: int) -> None:
 def test_packed_report_ignores_byte_two_and_upper_bits(lamp: str, packet: str, expected: tuple[bool, ...]) -> None:
     status = parse(schema_root(lamp).Notify, bytes.fromhex(packet), 1, 1).body.body
     assert (status.is_on, status.part_0, status.part_1, status.part_2) == expected
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "reply", "mode"),
+    [
+        ("H6117", (1, 1), "aa 05 01 01 32 11 22 33", ("music", 1)),
+        ("H6072", (1, 1), "aa 05 14 01 0f a0", ("static", 4000)),
+        ("H60B0", (1, 1), "aa 05 2c", ("static", None)),
+        ("H6199", (1, 1), "aa 05 0b", ("static", None)),
+    ],
+)
+def test_a_lamp_reads_back_the_modes_it_is_sent(
+    sku: str, protocol: tuple[int, int], reply: str, mode: tuple[str, int | None]
+) -> None:
+    model = resolve(MODELS[sku], "1.00.01", "1.00.00", protocol)
+    received = frame(*bytes.fromhex(reply))
+    event = decode(model, received)
+    assert isinstance(event, Reply) and event.fields["mode"] == mode
+    assert explain(model, received) is None
+
+
+@pytest.mark.parametrize("mode", [0x00, 0x0F, 0x15, 0x47, 0x7B])
+def test_h70b1_is_never_sent_a_mode_it_does_not_have(mode: int) -> None:
+    with pytest.raises(RefusedFrameError):
+        guard("h70b1", [frame(0x33, 0x05, mode)])

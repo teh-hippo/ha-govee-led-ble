@@ -171,7 +171,7 @@ types:
       - id: selector
         type: u1
         valid:
-          any-of: [0x02, 0x0b, 0x0d, 0x15, 0x04, 0x0a, 0x03, 0x11, 0x13]
+          any-of: [0x01, 0x02, 0x03, 0x04, 0x0a, 0x0b, 0x0d, 0x11, 0x13, 0x15]
       - id: mode_body
         size: 16
         type:
@@ -183,6 +183,7 @@ types:
             0x15: static_reply
             0x04: scene_reply
             0x0a: diy_reply
+            0x01: music_reply
             0x03: music_reply
             0x11: music_reply
             0x13: music_reply

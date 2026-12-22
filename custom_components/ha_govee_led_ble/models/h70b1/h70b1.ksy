@@ -13,7 +13,6 @@ meta:
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/counted_palette_music
-    - ../../protocol/blocks/scene_groups
 doc: A curtain of 20 strands with 26 lights each. Set brightness, colour or white temperature across the curtain or play scenes.
 types:
   write:
@@ -164,109 +163,31 @@ types:
       - id: sub
         type: u1
         enum: standard_commands::multi_sub
+        valid:
+          any-of:
+            - standard_commands::multi_sub::scene
+            - standard_commands::multi_sub::diy
+            - standard_commands::multi_sub::music
+            - standard_commands::multi_sub::whole_static
       - id: sub_body
         size: 16
         type:
           switch-on: sub
           cases:
-            'standard_commands::multi_sub::video': video_selector
             'standard_commands::multi_sub::scene': scene_activate
-            'standard_commands::multi_sub::scene_groups': selector
             'standard_commands::multi_sub::diy': diy_selector
-            'standard_commands::multi_sub::rhythm_flag_music': rhythm_flag_music_selector
             'standard_commands::multi_sub::music': music_selector
             'standard_commands::multi_sub::whole_static': colour
-            'standard_commands::multi_sub::static': static_cmd
-  video_selector:
-    doc: >
-      The lamp follows the picture its camera sees. The same body is read back while the mode runs; the uninterpreted suffix
-      stays opaque.
-    seq:
-      - id: whole_screen
-        type: u1
-        valid:
-          max: 1
-      - id: source
-        type: u1
-        enum: selectors::video_source
-      - id: saturation
-        type: u1
-        valid:
-          max: 100
-      - id: sound_effects
-        type: u1
-        valid:
-          max: 1
-      - id: softness
-        type: u1
-        valid:
-          max: 100
-      - id: brightness
-        doc: A brightness for the whole strip in video mode; lamps that do not offer it keep what they report.
-        type: u1
-        valid:
-          max: 100
-      - id: unknown_tail
-        size-eos: true
   scene_activate:
     seq:
       - id: code
         type: u2le
       - id: scene_type
         type: u1
-  selector:
-    instances:
-      padding_size:
-        value: 16 - sizeof<u2> - scene_groups::limit::max_groups.to_i
-    seq:
-      - id: composite_id
-        type: u2
-        valid: 0
-      - id: enabled
-        type: u1
-        valid:
-          max: 1
-        repeat: expr
-        repeat-expr: scene_groups::limit::max_groups.to_i
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
   diy_selector:
     seq:
       - id: code
         type: u2le
-  rhythm_flag_music_selector:
-    doc: >
-      Music selector carried under sub-command 0x0f. Inline modes carry their fixed-colour flag and optional RGB inline (rhythm
-      also carries a leading dynamic flag: 1 dynamic, 0 calm); companion-backed modes carry only mode and sensitivity.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::rhythm_flag_music_mode
-      - id: sensitivity
-        type: u1
-        valid:
-          max: 99
-      - id: dynamic
-        type: u1
-        valid:
-          max: 1
-        if: mode_id == selectors::rhythm_flag_music_mode::rhythm
-      - id: has_fixed_colour
-        type: u1
-        valid:
-          max: 1
-        if: has_inline_colour
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_colour and has_fixed_colour != 0
-    instances:
-      has_inline_colour:
-        value: >-
-          mode_id == selectors::rhythm_flag_music_mode::energetic or mode_id == selectors::rhythm_flag_music_mode::hopping
-          or mode_id == selectors::rhythm_flag_music_mode::rhythm or mode_id == selectors::rhythm_flag_music_mode::beat or
-          mode_id == selectors::rhythm_flag_music_mode::spray or mode_id == selectors::rhythm_flag_music_mode::bounce
   music_selector:
     doc: >
       Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
@@ -303,53 +224,6 @@ types:
         type: shared_values::rgb
       - id: unknown_tail
         size: 8
-  static_cmd:
-    seq:
-      - id: static_sub
-        type: u1
-        enum: standard_commands::static_sub
-        valid:
-          any-of:
-            - standard_commands::static_sub::colour
-            - standard_commands::static_sub::brightness
-      - id: static_body
-        size: 15
-        type:
-          switch-on: static_sub
-          cases:
-            'standard_commands::static_sub::colour': static_colour
-            'standard_commands::static_sub::brightness': static_brightness
-  static_colour:
-    doc: >
-      A Kelvin write carries constant white as its direct RGB; the device stores the preview colour as the rendered companion.
-    seq:
-      - id: rgb_direct
-        type: shared_values::rgb
-      - id: kelvin
-        type: u2be
-      - id: rgb_preview
-        type: shared_values::rgb
-      - id: mask
-        type: segment_mask
-        size-eos: true
-  segment_mask:
-    doc: >
-      Least-significant-bit-first selection of logical segments, little endian over every byte the body has left; a lamp with
-      few segments leaves the high bytes zero.
-    seq:
-      - id: bits
-        size-eos: true
-  static_brightness:
-    doc: >
-      Segment-relative brightness, not the level of a white colour-temperature mode. It compounds with master brightness.
-    seq:
-      - id: percent
-        type: u1
-        valid:
-          max: 100
-      - id: mask
-        type: segment_mask
-        size-eos: true
   flag_cmd:
     doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
     seq:
