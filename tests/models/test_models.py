@@ -1041,7 +1041,7 @@ async def test_bluetooth_advertisement_admission(hass, enable_bluetooth, name, m
         assert result["description_placeholders"] == {"model": model}
 
 
-@pytest.mark.parametrize("sku", ["H613C", "H613D", "H613E"])
+@pytest.mark.parametrize("sku", ["H613B", "H613C", "H613D", "H613E"])
 @pytest.mark.parametrize("name_format", ["GBK_{}_EEFF", "ihoment_{}_EEFF", "GV{}EEFF"])
 async def test_whole_strip_discovery_requires_a_supported_controller(hass, enable_bluetooth, sku, name_format) -> None:
     address = "AA:BB:CC:DD:EE:01"

@@ -54,7 +54,7 @@ def test_product_type_chooses_brightness_scale_and_colour_writer(declared, proto
     identity = Identity(declared)
     identity.update({"firmware": "1.07.00", "hardware": "1.00.00"})
     name = f"ihoment_{declared.sku}_EEFF" if protocol_id is None else f"GBK_{declared.sku}_EEFF"
-    pair = declared.newest_protocol_id if protocol_id is None and declared in LONGER_STRIPS else protocol_id
+    pair = ProtocolId(65535, 255) if protocol_id is None and declared in [H613B, *LONGER_STRIPS] else protocol_id
     identity.observe_advertisement(frozenset() if pair is None else frozenset({pair}), name)
     model = identity.current
 
