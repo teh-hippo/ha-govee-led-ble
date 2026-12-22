@@ -768,3 +768,17 @@ async def test_disabled_studio_option_drops_the_deep_link(hass, setup_entry) -> 
     device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
     assert device is not None and device.configuration_url is None
     assert er.async_get(hass).async_get_entity_id("light", DOMAIN, "aabbccddeeff") is not None
+
+
+async def test_panel_follows_the_studio_option(hass, setup_entry) -> None:
+    entry = await setup_entry(MODEL.sku, options={"register_effect_studio": False})
+    for registered in (True, False):
+        form = await hass.config_entries.options.async_init(entry.entry_id)
+        values = {str(key): key.default() for key in form["data_schema"].schema}
+        await hass.config_entries.options.async_configure(
+            form["flow_id"], values | {"register_effect_studio": registered}
+        )
+        await hass.async_block_till_done()
+        assert ("ha-govee-led-ble" in hass.data.get("frontend_panels", {})) is registered
+        device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
+        assert device is not None and (device.configuration_url is not None) is registered

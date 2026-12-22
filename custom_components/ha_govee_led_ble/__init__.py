@@ -85,6 +85,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
 
     coordinator = GoveeCoordinator(hass, entry, model)
     entry.runtime_data = coordinator
+    await async_update_panel(hass, studio=get_studio(hass) is not None)
     await coordinator.async_config_entry_first_refresh()
     _flag_unlisted_protocol_id(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -103,7 +104,9 @@ def _link_studio(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> bool:
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    await async_update_panel(hass, studio=get_studio(hass) is not None)
+    return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

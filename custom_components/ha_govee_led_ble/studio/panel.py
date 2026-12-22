@@ -50,9 +50,11 @@ async def async_update_panel(hass: HomeAssistant, *, studio: bool, excluding: st
         frontend.async_remove_panel(hass, PANEL_PATH, warn_if_unknown=False)
         return
     if not hass.data.get(_REGISTERED):
-        await hass.http.async_register_static_paths([StaticPathConfig(STATIC_URL, str(_STATIC), cache_headers=True)])
         hass.data[_REGISTERED] = True
+        await hass.http.async_register_static_paths([StaticPathConfig(STATIC_URL, str(_STATIC), cache_headers=True)])
     module_url = await hass.async_add_executor_job(_module_url) if studio else _FALLBACK
+    if not studio_visible(hass, excluding):  # another entry changed while this one waited
+        return
     frontend.async_register_built_in_panel(
         hass,
         component_name="custom",
