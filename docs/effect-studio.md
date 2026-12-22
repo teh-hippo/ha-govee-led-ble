@@ -39,6 +39,7 @@ For Blinking, choose Whole strip or Cycle.
 Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
 For **Bulb groups**, select bulbs by number and choose an effect for each group.  Selecting a bulb in another group moves it there.
 The group picker lists only effects available on selected bulbs.
+An H7046 group has ten positions; each one is the matching bulb on both strings.
 
 ### Canvas
 

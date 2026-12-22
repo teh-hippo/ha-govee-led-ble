@@ -10,6 +10,7 @@ meta:
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/upload
+    - ../../protocol/blocks/upload16
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/power_on
     - ../../protocol/blocks/bulk_status
@@ -62,15 +63,16 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::bulk]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::word_index_upload, framing::prefix::bulk]
       - id: body
-        size: 18
+        size: _io.size - 2
         type:
           switch-on: header
           cases:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::byte_index_upload': upload::frame_body
+            'framing::prefix::word_index_upload': upload16::frame_body
             'framing::prefix::bulk': combined_query
       - id: checksum
         type: u1
@@ -93,7 +95,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::report, framing::prefix::byte_index_upload, framing::prefix::bulk]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::report, framing::prefix::byte_index_upload, framing::prefix::word_index_upload, framing::prefix::bulk]
       - id: body
         size: 18
         type:
@@ -243,7 +245,6 @@ types:
             - effect_bodies::upload_subtype::layered_effect
             - effect_bodies::upload_subtype::native_layers
             - effect_bodies::upload_subtype::music_body
-            - effect_bodies::upload_subtype::grouped_effect
       - id: body
         size-eos: true
         type:
@@ -252,18 +253,26 @@ types:
             'effect_bodies::upload_subtype::layered_effect': layered_effect
             'effect_bodies::upload_subtype::native_layers': native_body
             'effect_bodies::upload_subtype::music_body': chromatic_music_body
-            'effect_bodies::upload_subtype::grouped_effect': grouped_effect_body
+  word_indexed_upload_body:
+    seq:
+      - id: header
+        type: upload16::header
+      - id: subtype
+        type: u1
+        enum: effect_bodies::upload_subtype
+        valid: effect_bodies::upload_subtype::grouped_effect
+      - id: body
+        type: grouped_effect_body
   native_body:
     instances:
-      marker:
+      kind:
         pos: 0
         type: u1
     seq:
       - id: effect
         type:
-          switch-on: marker
+          switch-on: kind
           cases:
-            0x50: chromatic_scene_body
             0x5a: bulb_drawing_body
             _: chromatic_palette_body
   power_cmd:
@@ -544,16 +553,6 @@ types:
         type: b1
       - id: direction
         type: b2
-  chromatic_scene_body:
-    seq:
-      - id: marker
-        contents: [0x50]
-      - id: effect
-        type: u1
-      - id: speed
-        type: u1
-      - id: settings
-        size-eos: true
   bulb_drawing_body:
     seq:
       - id: marker
@@ -787,8 +786,8 @@ types:
           min: 1
       - id: mask_size
         type: u1
-        valid:
-          min: 1
+        valid: 2
+        doc: Ten bulb positions.  Each one is the matching bulb on both strings.
       - id: groups
         type: group
         repeat: expr

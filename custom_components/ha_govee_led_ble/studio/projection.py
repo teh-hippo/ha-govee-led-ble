@@ -48,6 +48,7 @@ def catalogue(model: Model) -> dict[str, Any]:
     groups = scene_groups(model)
     canvas = model.effects.get(EffectKind.DRAWING)
     motion = model.effects.get(EffectKind.SPATIAL)
+    grouped = model.effects.get(EffectKind.GROUPED)
     custom_kinds = [
         kind.value
         for kind in EffectKind
@@ -103,6 +104,7 @@ def catalogue(model: Model) -> dict[str, Any]:
         **({"accumulation": accumulation} if accumulation else {}),
         **({"fades": fades} if fades else {}),
         **({"drawing": drawing.defaults(canvas.encoding)} if canvas and canvas.encoding else {}),
+        **({"grouped_positions": grouped.positions} if grouped else {}),
         **(
             {"spatial": matrix_motion.defaults(), "spatial_controls": matrix_motion.controls()}
             if motion and motion.encoding == "matrix_motion"

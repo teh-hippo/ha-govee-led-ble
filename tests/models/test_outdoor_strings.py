@@ -179,8 +179,10 @@ def test_h7046_drawing_gate_applies_to_group_children() -> None:
         assert isinstance(intent, AuthoredUpload)
         assert intent.payload == bytes.fromhex("5affffff64000114000307000102ff0000003632640001d00700000000")
         assert frames(model, intent)[0][4:6] == b"\x58\x5a"
-        grouped = {"kind": "grouped", "groups": [{"bulbs": [20], "child": drawing}]}
-        assert frames(model, compile_content(model, grouped, diy_code=23).intent)[0][4] == 0x62
+        grouped = {"kind": "grouped", "groups": [{"bulbs": [10], "child": drawing}]}
+        assert frames(model, compile_content(model, grouped, diy_code=23).intent)[0][:7] == bytes.fromhex(
+            "a40000 01 0300 62"
+        )
         with pytest.raises(EffectError):
             compile_content(early, grouped, diy_code=23)
 
@@ -225,7 +227,7 @@ def test_chromatic_group_admission_and_child_bounds() -> None:
         ([], "at least one"),
         ([{"child": child}], "bulb selection"),
         ([{"bulbs": [2], "child": content}], "palette or drawing"),
-        ([{"bulbs": [21], "child": child}], "out of range"),
+        ([{"bulbs": [11], "child": child}], "out of range"),
     ):
         with pytest.raises(EffectError, match=reason):
             compile_content(model, {"kind": "grouped", "groups": groups}, diy_code=23)
@@ -253,13 +255,14 @@ def test_dyeing_width_is_independent_of_direction() -> None:
 def test_grouped_palette_reuses_child_settings() -> None:
     base = MODELS["H7025"]
     model = MODELS["H7046"]
-    child = {"kind": "palette", "family": 10, "variant": 3, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
+    child = {"kind": "palette", "family": 110, "variant": 3, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
+    assert catalogue(model)["grouped_positions"] == 10
     content = {"kind": "grouped", "groups": [{"bulbs": [1, 9], "child": child}]}
     compiled = compile_content(model, content, diy_code=23)
     assert isinstance(compiled.intent, AuthoredUpload)
-    assert compiled.intent.payload == bytes.fromhex("0001030101000a00000b000a32030202010203040506")
+    assert compiled.intent.payload == bytes.fromhex("00010201010a00000b000a32030202010203040506")
     packets = frames(model, compiled.intent)
-    assert packets[0][4] == 0x62
+    assert packets[0][:7] == bytes.fromhex("a40000 01 0200 62")
     assert packets[-1][:5] == bytes.fromhex("33050a1700")
     with pytest.raises(EffectError):
         compile_content(base, content, diy_code=23)

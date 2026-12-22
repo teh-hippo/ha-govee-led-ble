@@ -427,6 +427,8 @@ def _bulb_groups(model: Model, content: Mapping[str, Any], code: int) -> intents
     groups = content.get("groups")
     if not isinstance(groups, list) or not groups:
         raise EffectError("select at least one bulb group")
+    positions = model.effects[EffectKind.GROUPED].positions
+    assert positions is not None
     assignments = []
     for group in groups:
         if not isinstance(group, Mapping) or not isinstance(group.get("bulbs"), list):
@@ -447,7 +449,7 @@ def _bulb_groups(model: Model, content: Mapping[str, Any], code: int) -> intents
             raise EffectError("unsupported bulb effect")
         assignments.append((group["bulbs"], body))
     try:
-        payload = effect_bodies.grouped_body(model.segments, assignments)
+        payload = effect_bodies.grouped_body(positions, assignments)
     except ValueError as err:
         raise EffectError(str(err)) from err
     return intents.AuthoredUpload(EffectKind.GROUPED, code, payload)

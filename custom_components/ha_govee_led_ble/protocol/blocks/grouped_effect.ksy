@@ -23,7 +23,10 @@ types:
       - id: mask
         size: _root.mask_size
       - id: mode
-        contents: [0x0a, 0, 0]
+        contents: [0x0a]
+      - id: unknown_extra
+        type: u2
+        doc: Some catalogue scenes fill this in; it is always sent as zero.
       - id: len_effect
         type: u2
         valid:

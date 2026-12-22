@@ -21,7 +21,7 @@ Accumulation = load_generated_class("accumulation", "Accumulation")
 SUBTYPE = Subtype.native_layers
 _LENGTH_SIZE = 2
 _KIND_SIZE = 1
-_DIY_HEAD = 3
+_DIY_HEAD = 2
 _PAINT_HEAD = 7
 _PALETTE_HEAD = 1
 _CHANNELS = 3
@@ -217,8 +217,6 @@ def decode(data: bytes, *, body_type: type[DiyBody] | type[PaintBody] | type[Acc
         )
     if body_type is PaintBody:
         root = parse(Points, data)
-        if root.marker != Points.Format.imported:
-            raise ValueError("native paint body requires the import marker")
         if root._io.pos() != len(data):
             raise ValueError("native paint body has trailing bytes")
         paint_layers: tuple[PaintLayer | OpaqueLayer, ...] = tuple(
@@ -462,21 +460,13 @@ def _diy_fields(value: object, names: str) -> dict[str, object]:
     return {name: getattr(value, name) for name in names.split()}
 
 
-def direct_paint(content: PaintBody) -> bytes:
-    """Encode an editor upload without the native import marker."""
-    return _paint(content, direct=True)
-
-
-def _paint(content: PaintBody, *, direct: bool = False) -> bytes:
+def _paint(content: PaintBody) -> bytes:
     root = Points()
-    root.marker = Points.Format.direct if direct else Points.Format.imported
-    if not direct:
-        root.imported_marker = Points.Format.direct
     root.background = rgb_node(root, content.background)
     root.background_brightness, root.show_type = content.background_brightness, content.show_type
     root.num_layers, root.unknown_tail = len(content.layers), content.unknown_tail
     root.layers = []
-    size = _PAINT_HEAD + int(not direct) + len(content.unknown_tail)
+    size = _PAINT_HEAD + len(content.unknown_tail)
     for value in content.layers:
         layer = child(Points.Layer, root)
         if isinstance(value, OpaqueLayer):

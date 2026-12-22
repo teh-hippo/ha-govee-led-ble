@@ -54,7 +54,7 @@ def test_spatial_reuse_requires_exact_support() -> None:
     ],
 )
 def test_basic_records(controls: dict[str, Any], payload: str) -> None:
-    assert encode(body(_BASE | controls))[3:] == bytes.fromhex(payload)
+    assert encode(body(_BASE | controls))[2:] == bytes.fromhex(payload)
 
 
 def test_line_replay() -> None:

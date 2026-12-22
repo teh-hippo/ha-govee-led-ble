@@ -332,11 +332,8 @@ types:
         repeat: eos
   native_layers_body:
     doc: |
-      Length-bounded layers retain unknown parameters and extension bytes. The
-      marker is part of the effect body, separate from the upload envelope.
+      Length-bounded layers retain unknown parameters and extension bytes.
     seq:
-      - id: marker
-        contents: [0x50]
       - id: len_payload
         type: u2
         doc: Byte length of the complete body following this field.
@@ -551,19 +548,10 @@ types:
         size-eos: true
   point_layers_body:
     doc: |
-      Length-bounded layers retain unknown parameters and extension bytes. The
-      marker is part of the effect body, separate from the upload envelope.
+      Length-bounded layers retain unknown parameters and extension bytes.
     seq:
-      - id: marker
-        type: u1
-        enum: point_layers::format
-        valid:
-          in-enum: true
-      - id: imported_marker
-        type: u1
-        enum: point_layers::format
-        valid: point_layers::format::direct
-        if: marker == point_layers::format::imported
+      - id: format
+        contents: [0x20]
       - id: background
         type: shared_values::rgb
       - id: background_brightness

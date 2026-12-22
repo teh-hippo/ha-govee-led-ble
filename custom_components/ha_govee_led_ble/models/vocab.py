@@ -18,7 +18,7 @@ from ..protocol.converters import (
     segment_mask_lsb,
     segment_mask_pair,
 )
-from ..protocol.transport import Transfer, fragment_byte_indexed
+from ..protocol.transport import Transfer
 from ..protocol.writers import (
     early_commands,
     native_bodies,
@@ -35,7 +35,13 @@ from ..protocol.writers.big_endian_colour import direct_colour as BIG_ENDIAN_DIR
 from ..protocol.writers.compact_music import CompactMusic
 from ..protocol.writers.counted_palette_music import BulbMusic, ChromaticMusic, CountedPaletteMusic
 from ..protocol.writers.early_whole_colour import static_colour as FLAGGED_WHOLE_COLOUR  # noqa: N812 - model data names the selected callable.
-from ..protocol.writers.effect_bodies import FIXED_DIY_DESTINATION, ChromaticPalette, QuantitySelection, RandomSelection
+from ..protocol.writers.effect_bodies import (
+    FIXED_DIY_DESTINATION,
+    ChromaticPalette,
+    QuantitySelection,
+    RandomSelection,
+    Subtype,
+)
 from ..protocol.writers.effect_bodies import curtain_scene as CURTAIN_SCENE  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.effect_bodies import matrix_scene as MATRIX_SCENE  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.masked_colour import static_colour as MASKED_COLOUR  # noqa: N812 - model data names the selected callable.
@@ -173,13 +179,13 @@ from .versions import Version, parse
 
 NATIVE_BODIES = native_bodies
 NATIVE_BODY_SUBTYPE = native_bodies.SUBTYPE
+GROUPED_BODY_SUBTYPE = Subtype.grouped_effect
 SizedEffect = Sized.Effect
 PAIRED_MUSIC = paired_colour.music
 COMBINED_PARTS = parts.combined
 SWAP_PARTS = parts.swap
 WHOLE_COLOUR = whole_colour.static_colour
 PROJECTOR_POWER = projector.power
-CHROMATIC_SCENE = partial(fragment_byte_indexed, native_bodies.SUBTYPE)
 PROJECTOR_SCENE = projector.scene
 PICKER_WHOLE_COLOUR = whole_colour.picker_static_colour
 EARLY_COMMANDS = early_commands
@@ -1243,7 +1249,6 @@ __all__ = [
     "BLUE",
     "BRANDED_AND_GBK_NAMES",
     "BULB_RIBBON",
-    "CHROMATIC_SCENE",
     "COLOUR_SEGMENTS",
     "COMBINED_PARTS",
     "COMPANION_WHOLE_COLOUR",
@@ -1268,6 +1273,7 @@ __all__ = [
     "GAME",
     "GRAFFITI_MUSIC_MODE",
     "GREEN",
+    "GROUPED_BODY_SUBTYPE",
     "IDENTITY_READS",
     "INLINE_VIDEO_ZONES",
     "INSTALLATION_DIAGRAMS",

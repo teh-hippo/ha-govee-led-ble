@@ -5,19 +5,10 @@ meta:
   imports:
     - shared_values
 doc: |
-  Length-bounded layers retain unknown parameters and extension bytes. The
-  marker is part of the effect body, separate from the upload envelope.
+  Length-bounded layers retain unknown parameters and extension bytes.
 seq:
-  - id: marker
-    type: u1
-    enum: format
-    valid:
-      in-enum: true
-  - id: imported_marker
-    type: u1
-    enum: format
-    valid: format::direct
-    if: marker == format::imported
+  - id: format
+    contents: [0x20]
   - id: background
     type: shared_values::rgb
   - id: background_brightness
@@ -96,9 +87,6 @@ types:
       - id: data
         size-eos: true
 enums:
-  format:
-    0x20: direct
-    0x50: imported
   layer_kind:
     3: point_groups
   action_code:

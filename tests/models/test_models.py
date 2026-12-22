@@ -252,8 +252,35 @@ def test_h7046_music_reports_do_not_interpret_palette_bytes_as_inline_style() ->
 
 def test_h7046_grouped_ack_has_no_native_scene_prefix() -> None:
     model = registry.MODELS["H7046"]
-    assert status.decode(model, frame(0xA3, 0x62, 0, 1)) == status.Ack(("ack", 0xA3, 0x62), True)
-    assert status.decode(model, frame(0xA3, 0x62, 1, 0)) == status.Ack(("ack", 0xA3, 0x62), False)
+    assert status.decode(model, frame(0xA4, 0x62, 0, 1)) == status.Ack(("ack", 0xA4, 0x62), True)
+    assert status.decode(model, frame(0xA4, 0x62, 1, 0)) == status.Ack(("ack", 0xA4, 0x62), False)
+
+
+@pytest.mark.parametrize(
+    ("sku", "scene", "start"),
+    [
+        ("H60A6", "sunrise", "a40000 01 0c00 58 20 010101"),
+        ("H60A6", "graffiti", "a300 01 06 58 5400 02"),
+        ("H7046", "peach blossom", "a300 01 02 58 09 64 04"),
+        ("H7046", "lilac blossom b", "a300 01 02 58 0b 50 00"),
+        ("H7046", "spring morning glow", "a40000 01 1c00 62 00 04 02"),
+        ("H7046", "meteor", "a300 01 06 02 03 1a00"),
+        ("H1771", "tranquility", "a300 01 02 58 1600 0600"),
+    ],
+)
+def test_native_scenes_leave_out_the_catalogue_marker(sku: str, scene: str, start: str) -> None:
+    model = resolve(registry.MODELS[sku], "1.01.26", "3.07.01", ProtocolId(1, 2))
+    assert model.scenes is not None
+    sent = frames(model, Scene(scene))
+    assert sent[0].startswith(bytes.fromhex(start))
+    assert sent[-1] == standard_commands.scene_selector(model.scenes.by_name[scene].code)
+
+
+def test_a_native_scene_without_its_marker_is_refused() -> None:
+    family = registry.MODELS["H60A6"].native_families[797]
+    assert family.from_catalogue(family.to_catalogue(b"\x01")) == b"\x01"
+    with pytest.raises(ValueError, match="no marker"):
+        family.from_catalogue(b"\x01")
 
 
 def test_combined_installed_count_uses_factory_limit_after_reconnect() -> None:
@@ -636,19 +663,19 @@ def test_physical_paint_upload_uses_direction_not_catalogue_id(
     assert sent[-1][:5] == bytes((0x33, 5, 0x0A, start, 0))
 
 
-def test_h60a6_native_paint_uses_its_own_family_and_import_selector() -> None:
+def test_h60a6_native_paint_uses_its_own_family() -> None:
     model = registry.MODELS["H60A6"]
     preset = projection.templates(model)["template:native:15"]
     assert preset["family"] == 798
     sent = frames(model, compile_content(model, preset).intent)
     [(_, envelope)] = word_indexed_uploads(sent)
-    parse(schema_root(model.schema).WordIndexedUploadBody, envelope)
+    assert envelope[3:].startswith(bytes.fromhex("58 20 000000 64 01 01"))
     assert sent[-1] == standard_commands.diy_selector(254)
     with pytest.raises(EffectError, match="native effect family"):
         compile_content(model, {**preset, "family": 774})
 
 
-def test_direct_paint_maps_the_centre_and_each_ring_without_the_import_marker() -> None:
+def test_paint_maps_the_centre_and_each_ring() -> None:
     model = registry.MODELS["H60A6"]
     paint = projection.catalogue(model)["painted"]
     assert paint["count"] == 133

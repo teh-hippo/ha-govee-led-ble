@@ -11,6 +11,8 @@ from ..protocol.writers import native_bodies
 from ..protocol.writers.single_palette_diy import SIZED_PALETTE_MAX, SIZED_VARIANT_MAX, SizedVariant
 from .layered_presets import LayeredReply
 
+_CATALOGUE_MARKER = b"\x50"
+
 
 @dataclass(frozen=True)
 class NativePreset:
@@ -59,6 +61,7 @@ class EffectRoute:
     fixed_code: int | None = field(default=None, kw_only=True)
     destination_range: tuple[int, int] | None = field(default=None, kw_only=True)
     upload_destination: bool = field(default=False, kw_only=True)
+    positions: int | None = field(default=None, kw_only=True)  # the bulbs a group's mask covers
     upload_reply: LayeredReply = field(default="status", kw_only=True)
     encoding: Literal["matrix_motion", "raster", "coordinates", "curtain", "projection", "bulb"] | None = field(
         default=None, kw_only=True
@@ -96,6 +99,17 @@ class NativeFamily:
     subtype: int  # the upload subtype the body travels under
     variants: tuple[SizedPaletteVariant, ...] = ()
     spatial_variants: tuple[int, ...] = ()
+    marked: bool = False  # its catalogue bodies start with a marker that the lamp is never sent
+
+    def from_catalogue(self, body: bytes) -> bytes:
+        if not self.marked:
+            return body
+        if body[:1] != _CATALOGUE_MARKER:
+            raise ValueError("native catalogue body has no marker")
+        return body[1:]
+
+    def to_catalogue(self, body: bytes) -> bytes:
+        return _CATALOGUE_MARKER + body if self.marked else body
 
     def __post_init__(self) -> None:
         if self.body is EffectKind.SIZED_PALETTE:
