@@ -41,6 +41,7 @@ def _music_update(session: Session, model: Model, revision: int, intent: intents
 
 # A Live session nobody watches for this long releases ownership without a write.
 LIVE_IDLE_SECONDS = 300.0
+CHANGED_OUTSIDE = "changed_outside"  # why Live ended: something else changed the light
 _COMMAND_MESSAGES = {
     "calibration_uncertain": "White balance calibration may have started, but completion was not reported.",
     "device_command_rejected": "The light refused the requested operation.",
@@ -176,8 +177,8 @@ class Live:
                 if not queued() or device.commands.owner is not owner:
                     return
             elif owner is not session or session.appearance_revision != device.state.appearance_revision:
-                self.recovery_changed(session)
-                return  # something else changed the light since our last write: Live is over
+                self._end(session, CHANGED_OUTSIDE)
+                return
             submission.check(model := coordinator.resolved)
             snapshot = session.snapshot if restores_settings(model, compiled.intent, session.snapshot) else None
             self._status(
@@ -211,6 +212,7 @@ class Live:
             )
             revision = device.observation_revision
             outgoing = _music_update(session, model, revision, intent)
+            session.note_outside_changes(device.state.reported)
             session.begin_write(submission)
             session.appearance_revision = None
             try:
@@ -226,6 +228,7 @@ class Live:
                 if submission.attempted:
                     session.snapshot = snapshot
                 session.appearance_revision = device.state.appearance_revision
+                session.settled = intents.settings(model, device.state.reported)
                 if not session.written and device.commands.owner is session:
                     device.commands.owner = None
             if confirmed and not session.closed and device.commands.owner is session:
@@ -283,7 +286,8 @@ class Live:
         coordinator = entry.runtime_data
         if coordinator.device.commands.owner is not session:
             return {**outcome, "outcome": "superseded"}
-        snapshot = session.snapshot
+        session.note_outside_changes(coordinator.device.state.reported)
+        snapshot = session.restorable_snapshot()
         if snapshot is None or not self.recovery.can_restore(session, entry):
             self._release_owner(session)
             return {**outcome, "outcome": "not_restorable"}
@@ -312,6 +316,11 @@ class Live:
             return {**outcome, "outcome": "failed", "error_code": code, "error_message": message}
         finally:
             self._release_owner(session)
+
+    def _end(self, session: Session, reason: str) -> None:
+        """Release from within the session's own preview, which release waits for."""
+        self.recovery_changed(session)
+        self.hass.async_create_task(self.release(session, reason), f"{DOMAIN} end Live session")
 
     async def supersede(self, entry_id: str, reason: str) -> None:
         """A foreground action takes ownership without restoring."""

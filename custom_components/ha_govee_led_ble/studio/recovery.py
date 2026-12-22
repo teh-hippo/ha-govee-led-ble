@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -14,7 +14,7 @@ from ..models.vocab import Model, Read, WhiteBalanceScale
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission, DeviceCommandError
 from ..runtime.state import DeviceState
-from ..runtime.status import SCENE_ASSIGNMENTS
+from ..runtime.status import SCENE_ASSIGNMENTS, FieldKey
 from ..storage import Document
 from .saved import ACTIVATION_MATCH, SavedEffects, SourceKind
 
@@ -40,6 +40,8 @@ class Session:
     applying: bool = False
     unsubscribe_device: CALLBACK_TYPE | None = None
     appearance_revision: int | None = None
+    settled: dict[FieldKey, object] = field(default_factory=dict)  # settings as our last write left them
+    changed_outside: set[FieldKey] = field(default_factory=set)  # settings something else has changed since
     recovery_available: bool = False
     task: asyncio.Task[None] | None = None
     listeners: set[Callable[[dict[str, Any]], None]] = field(default_factory=set)
@@ -52,6 +54,16 @@ class Session:
     @property
     def written(self) -> bool:
         return self.first_submission is not None and self.first_submission.attempted
+
+    def note_outside_changes(self, reported: Callable[[FieldKey], object]) -> None:
+        self.changed_outside.update(key for key, value in self.settled.items() if reported(key) != value)
+
+    def restorable_snapshot(self) -> intents.Snapshot | None:
+        """The original without the settings something else changed: the newer change keeps them."""
+        if self.snapshot is None:
+            return None
+        kept = {key: value for key, value in self.snapshot.settings.items() if key not in self.changed_outside}
+        return replace(self.snapshot, settings=kept)
 
     def begin_write(self, submission: CompiledSubmission) -> None:
         if not self.written:

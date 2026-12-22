@@ -885,3 +885,43 @@ test("rejected Live requests explain the recovery action", () => {
     message: "Could not apply the latest Live change: offline",
   });
 });
+
+test("Live explains an outside change and ignores an older edit's result", async () => {
+  vi.stubGlobal("window", globalThis);
+  let subscribed!: (value: PreviewStatus) => void;
+  const api = {
+    subscribePreview: vi.fn().mockImplementation(
+      async (_sessionId: string, callback: (value: PreviewStatus) => void) => {
+        subscribed = callback;
+        return () => undefined;
+      },
+    ),
+    onConnectionReady: vi.fn().mockReturnValue(() => undefined),
+    releasePreview: vi.fn().mockResolvedValue(undefined),
+    cancelPreview: vi.fn().mockResolvedValue(undefined),
+  } as unknown as EffectStudioApi;
+  const model = new PanelModel(() => undefined);
+  model.selectedDeviceId = "entry-a";
+  model.liveApplyEnabled = true;
+  const reportError = vi.spyOn(model, "reportError");
+  const preview = new PanelPreviewController(model);
+  await preview.open(api, vi.fn());
+
+  subscribed({ ...status(2, "queued", "session-a", "entry-a"), revision: 2 });
+  subscribed({ ...status(1, "failed", "session-a", "entry-a"), revision: 3 });
+  expect(model.previewStatus).toMatchObject({ sequence: 2, phase: "queued" });
+  expect(reportError).not.toHaveBeenCalled();
+
+  subscribed({
+    ...status(2, "cancelled", "session-a", "entry-a"),
+    error_code: "changed_outside",
+    revision: 4,
+  });
+  expect(model.liveApplyEnabled).toBe(false);
+  expect(reportError).toHaveBeenCalledWith(
+    expect.stringContaining("changed outside Studio"),
+    expect.objectContaining({ title: "Live stopped" }),
+  );
+  preview.dispose();
+  vi.unstubAllGlobals();
+});

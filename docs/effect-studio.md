@@ -15,7 +15,9 @@ Shared library and default changes remain administrator-only.
 Live preview runs only while the light is on.
 Turning Live off stops previewing and leaves both the light and draft as they are.
 If Studio can recover the original appearance, Cancel restores it without changing power or discarding the draft.
+Cancel keeps a brightness or setting that something else changed during the preview.
 Leaving the editor does not restore the light.
+If something else changes the light's colour or effect, the next Live edit stops Live and Studio says why.
 A successful Apply or newer light command takes precedence, and Studio reports a failed restore if the light does not confirm it.
 **Effect off** restores a known static appearance only when the light accepts a static colour command.
 
