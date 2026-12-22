@@ -12,15 +12,6 @@ seq:
   - id: checksum
     type: u1
 types:
-  ambiguous_reply:
-    doc: The same mode tag can carry either a companion flag or a signed Kelvin value.
-    instances:
-      flagged:
-        pos: 0
-        type: flagged_reply
-      signed_kelvin:
-        pos: 0
-        type: signed_kelvin_reply
   colour:
     seq:
       - id: rgb_direct
@@ -31,26 +22,3 @@ types:
         type: shared_values::rgb
       - id: unknown_tail
         size: 8
-  flagged_reply:
-    seq:
-      - id: rgb
-        type: shared_values::rgb
-      - id: kelvin_flag
-        type: u1
-      - id: companion
-        type: shared_values::rgb
-      - id: unknown_tail
-        size-eos: true
-    instances:
-      is_kelvin:
-        value: kelvin_flag == 1
-  signed_kelvin_reply:
-    seq:
-      - id: rgb
-        type: shared_values::rgb
-      - id: kelvin
-        type: s2
-      - id: companion
-        type: shared_values::rgb
-      - id: unknown_tail
-        size-eos: true

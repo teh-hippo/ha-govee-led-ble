@@ -3,6 +3,7 @@ meta:
   title: Test-only whole-light colour replies
   imports:
     - /protocol/blocks/standard_status
+    - /protocol/blocks/shared_values
     - /protocol/blocks/whole_colour
 types:
   notify:
@@ -35,7 +36,41 @@ types:
           any-of: [0x02, 0x0d]
       - id: mode_body
         size: 16
-        type: whole_colour::ambiguous_reply
+        type: ambiguous_reply
     instances:
       mode:
         value: standard_status::colour_mode::whole_static
+  ambiguous_reply:
+    doc: The same mode tag can carry either a companion flag or a signed Kelvin value.
+    instances:
+      flagged:
+        pos: 0
+        type: flagged_reply
+      signed_kelvin:
+        pos: 0
+        type: signed_kelvin_reply
+  flagged_reply:
+    seq:
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin_flag
+        type: u1
+      - id: companion
+        type: shared_values::rgb
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_kelvin:
+        value: kelvin_flag == 1
+  signed_kelvin_reply:
+    meta:
+      endian: be
+    seq:
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin
+        type: s2
+      - id: companion
+        type: shared_values::rgb
+      - id: unknown_tail
+        size-eos: true

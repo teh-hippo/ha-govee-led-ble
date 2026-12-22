@@ -3,12 +3,13 @@ meta:
   title: A test-only lamp with independently switched indexed parts
   imports:
     - /protocol/blocks/parts
+    - /protocol/blocks/effect_bodies
+    - /protocol/blocks/framing
     - /protocol/blocks/indexed_parts
     - /protocol/blocks/standard_commands
     - /protocol/blocks/standard_queries
     - /protocol/blocks/standard_status
     - /protocol/blocks/lamp_reports
-    - /protocol/blocks/command_ack
 types:
   write:
     seq:
@@ -73,7 +74,7 @@ types:
         type:
           switch-on: header
           cases:
-            0x33: command_ack::ack(header)
+            0x33: ack_reply(header)
             0xaa: status_reply
             0xee: packed_report
       - id: checksum
@@ -93,9 +94,9 @@ types:
         type:
           switch-on: domain
           cases:
-            'standard_status::domain::indexed_parts': indexed_parts::flags(3)
-            'standard_status::domain::firmware': standard_status::version_body
-            'standard_status::domain::hardware': standard_status::payload_version_body
+            'standard_status::domain::indexed_parts': flags_reply(3)
+            'standard_status::domain::firmware': version_reply
+            'standard_status::domain::hardware': payload_version_reply
   packed_report:
     seq:
       - id: report
@@ -104,7 +105,88 @@ types:
         valid: lamp_reports::report::detail
       - id: body
         size: 17
-        type: indexed_parts::packed_status
+        type: packed_status_reply
+  ack_reply:
+    params:
+      - id: protocol
+        type: u1
+    seq:
+      - id: opcode
+        type: u1
+      - id: unknown_upload_prefix
+        type: u1
+        if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
+      - id: status
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_upload:
+        value: protocol == framing::prefix::byte_index_upload.to_i
+      is_success:
+        value: status == 0
+      template_status:
+        doc: Absolute byte 3 when byte 2 is a template upload prefix.
+        value: unknown_tail[0]
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+      template_success:
+        value: template_status == 0
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+  flags_reply:
+    params:
+      - id: num_parts
+        type: u1
+    seq:
+      - id: parts
+        type: flag_reply
+        repeat: expr
+        repeat-expr: num_parts
+      - id: unknown_tail
+        size-eos: true
+  flag_reply:
+    seq:
+      - id: value
+        type: u1
+    instances:
+      enabled:
+        value: value == 1
+  version_reply:
+    seq:
+      - id: text_bytes
+        size-eos: true
+  payload_version_reply:
+    seq:
+      - id: version_bytes
+        size-eos: true
+  packed_status_reply:
+    seq:
+      - id: unknown_prefix
+        type: u1
+      - id: switches
+        type: switches_reply
+    instances:
+      part_2:
+        value: switches.part_2
+      part_1:
+        value: switches.part_1
+      part_0:
+        value: switches.part_0
+      is_on:
+        value: switches.is_on
+  switches_reply:
+    seq:
+      - id: unknown_flags
+        type: b4
+      - id: part_2
+        type: b1
+      - id: part_1
+        type: b1
+      - id: part_0
+        type: b1
+      - id: is_on
+        type: b1
+      - id: unknown_tail
+        size-eos: true
 enums:
   command_op:
     0x01: power

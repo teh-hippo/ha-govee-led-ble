@@ -701,14 +701,11 @@ async def test_black_border_unknown_state_and_firmware_admission_do_not_write(ha
 
 @pytest.mark.parametrize("length", [0, 1, 255])
 @pytest.mark.parametrize("value", [0, 1, 2, 255])
-def test_black_border_reply_uses_fixed_offset_and_rejects_unknown_boolean(length, value) -> None:
+def test_black_border_reply_uses_fixed_offset_and_is_on_only_for_one(length, value) -> None:
     event = decode(BORDER_VIDEO, frame(QUERY_PREFIX, Domain.display_setting, 0x0B, length, value))
-    if value in (0, 1):
-        assert isinstance(event, Reply)
-        assert event.key == ("display_setting", 0x0B)
-        assert event.fields == {"black_border": bool(value)}
-    else:
-        assert event is None
+    assert isinstance(event, Reply)
+    assert event.key == ("display_setting", 0x0B)
+    assert event.fields == {"black_border": value == 1}
 
 
 @pytest.mark.parametrize(

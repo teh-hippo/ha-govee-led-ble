@@ -106,27 +106,3 @@ types:
         if: mode_id != music_mode::energetic
       - id: unknown_tail
         size: tail_size
-  music_reply:
-    doc: Keep reported sensitivity and flags raw; an unrecognised mode's suffix stays opaque.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: music_mode
-      - id: sensitivity
-        type: u1
-      - id: is_calm
-        type: u1
-        if: mode_id == music_mode::rhythm
-      - id: has_fixed_colour
-        type: u1
-        if: has_colour_fields
-      - id: rgb
-        type: shared_values::rgb
-        if: has_colour_fields
-      - id: unknown_tail
-        size-eos: true
-    instances:
-      has_colour_fields:
-        value: >-
-          mode_id == music_mode::rolling or mode_id == music_mode::spectrum or
-          mode_id == music_mode::rhythm_without_style or mode_id == music_mode::rhythm

@@ -12,17 +12,6 @@ seq:
   - id: checksum
     type: u1
 types:
-  ambiguous_reply:
-    seq:
-      - id: data
-        size: 16
-    instances:
-      legacy:
-        pos: 0
-        type: colour_reply
-      modern:
-        pos: 0
-        type: segmented_reply
   colour_write:
     seq:
       - id: mask
@@ -36,27 +25,3 @@ types:
         type: u2
       - id: padding
         size: 10
-  colour_reply:
-    seq:
-      - id: sources
-        type: source_colour
-        repeat: expr
-        repeat-expr: 2
-      - id: unknown_tail
-        size-eos: true
-  source_colour:
-    seq:
-      - id: rgb
-        type: shared_values::rgb
-      - id: kelvin
-        type: s2
-  segmented_reply:
-    seq:
-      - id: unknown
-        type: u1
-      - id: left_kelvin
-        type: s2
-      - id: right_kelvin
-        type: s2
-      - id: unknown_tail
-        size-eos: true

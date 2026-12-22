@@ -4,6 +4,7 @@ meta:
   endian: le
   imports:
     - ../../protocol/blocks/framing
+    - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
@@ -11,7 +12,6 @@ meta:
     - ../../protocol/blocks/whole_colour
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/selectors
-    - ../../protocol/blocks/command_ack
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/early_upload
     - ../../protocol/blocks/effect_bodies
@@ -61,7 +61,7 @@ types:
           cases:
             'framing::prefix::query': status_reply
             'framing::prefix::report': unsolicited
-            _: command_ack::ack(header.to_i)
+            _: ack_reply(header.to_i)
       - id: checksum
         type: u1
   unsolicited:
@@ -164,11 +164,11 @@ types:
         type:
           switch-on: domain
           cases:
-            'standard_status::domain::power': standard_status::power_body
+            'standard_status::domain::power': power_reply
             'standard_status::domain::brightness': brightness_reply
             'standard_status::domain::colour_mode': colour_mode_body
-            'standard_status::domain::firmware': standard_status::version_body
-            'standard_status::domain::hardware': standard_status::hardware_version_body
+            'standard_status::domain::firmware': version_reply
+            'standard_status::domain::hardware': hardware_version_reply
   brightness_reply:
     doc: A zero readback is retained as raw data but represents the minimum brightness.
     seq:
@@ -192,8 +192,8 @@ types:
           cases:
             0x02: static_colour_reply
             0x0d: static_colour_reply
-            0x04: standard_status::scene_mode
-            0x0a: standard_status::diy_mode
+            0x04: scene_reply
+            0x0a: diy_reply
             0x13: reported_music
     instances:
       mode:
@@ -203,7 +203,7 @@ types:
     seq:
       - id: colour
         size-eos: true
-        type: whole_colour::ambiguous_reply
+        type: ambiguous_reply
     instances:
       flagged:
         pos: 0
@@ -213,7 +213,7 @@ types:
   flagged_colour_reply:
     seq:
       - id: colour
-        type: whole_colour::flagged_reply
+        type: flagged_reply
     instances:
       rgb:
         value: colour.rgb
@@ -281,3 +281,96 @@ types:
           expr: >-
             (1 <= _.num_palette and _.num_palette <= 8) and
             (_.mode == selectors::music_mode::bloom or _.mode == selectors::music_mode::shiny)
+  power_reply:
+    doc: Only the first byte is power.
+    seq:
+      - id: is_on
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  ambiguous_reply:
+    doc: The same mode tag can carry either a companion flag or a signed Kelvin value.
+    instances:
+      flagged:
+        pos: 0
+        type: flagged_reply
+      signed_kelvin:
+        pos: 0
+        type: signed_kelvin_reply
+  flagged_reply:
+    seq:
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin_flag
+        type: u1
+      - id: companion
+        type: shared_values::rgb
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_kelvin:
+        value: kelvin_flag == 1
+  signed_kelvin_reply:
+    meta:
+      endian: be
+    seq:
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin
+        type: s2
+      - id: companion
+        type: shared_values::rgb
+      - id: unknown_tail
+        size-eos: true
+  scene_reply:
+    seq:
+      - id: scene_id
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  diy_reply:
+    doc: The reference reads a signed number. Keep its unsigned wire identity for comparison with outgoing selectors.
+    seq:
+      - id: signed_code
+        type: s2le
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      code:
+        value: signed_code & 0xffff
+  version_reply:
+    seq:
+      - id: text_bytes
+        size-eos: true
+  hardware_version_reply:
+    seq:
+      - id: prefix
+        contents: [0x03]
+      - id: text_bytes
+        size-eos: true
+  ack_reply:
+    params:
+      - id: protocol
+        type: u1
+    seq:
+      - id: opcode
+        type: u1
+      - id: unknown_upload_prefix
+        type: u1
+        if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
+      - id: status
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_upload:
+        value: protocol == framing::prefix::byte_index_upload.to_i
+      is_success:
+        value: status == 0
+      template_status:
+        doc: Absolute byte 3 when byte 2 is a template upload prefix.
+        value: unknown_tail[0]
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+      template_success:
+        value: template_status == 0
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i

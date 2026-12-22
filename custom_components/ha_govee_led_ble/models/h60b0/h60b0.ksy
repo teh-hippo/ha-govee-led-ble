@@ -3,8 +3,8 @@ meta:
   title: Govee H60B0 BLE protocol
   imports:
     - ../../protocol/blocks/framing
+    - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/bulk_status
-    - ../../protocol/blocks/command_ack
     - ../../protocol/blocks/counted_palette_music
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/lamp_reports
@@ -48,12 +48,12 @@ types:
         type:
           switch-on: domain
           cases:
-            'bulk_status::domain::power': bulk_status::power_body
-            'bulk_status::domain::brightness': bulk_status::brightness_body
+            'bulk_status::domain::power': bulk_status_power_reply
+            'bulk_status::domain::brightness': bulk_status_brightness_reply
             'bulk_status::domain::colour_mode': colour_mode
-            'bulk_status::domain::device_info': bulk_status::device_info_body
-            'bulk_status::domain::power_on_behaviour': power_on::reply_body
-            'bulk_status::domain::segments': segment_page(segment_count, group_size, false)
+            'bulk_status::domain::device_info': device_info_reply
+            'bulk_status::domain::power_on_behaviour': power_on_reply
+            'bulk_status::domain::segments': segment_page_reply(segment_count, group_size)
             'bulk_status::domain::source_parts': source_parts::detail
   upload_body:
     seq:
@@ -210,8 +210,8 @@ types:
             'framing::prefix::query': status_reply(segment_count, segment_group_size)
             'framing::prefix::report': report
             'framing::prefix::byte_index_upload': upload_ack
-            'framing::prefix::bulk': bulk_status::frame_body
-            _: command_ack::ack(header.to_i)
+            'framing::prefix::bulk': bulk_status_frame_reply
+            _: ack_reply(header.to_i)
       - id: checksum
         type: u1
   upload_ack:
@@ -251,12 +251,12 @@ types:
         type:
           switch-on: domain
           cases:
-            'standard_status::domain::power': standard_status::power_body
-            'standard_status::domain::brightness': standard_status::brightness_body
+            'standard_status::domain::power': power_reply
+            'standard_status::domain::brightness': brightness_reply
             'standard_status::domain::colour_mode': colour_mode
-            'standard_status::domain::segments': segment_page(segment_count, segment_group_size, false)
+            'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
             'standard_status::domain::source_parts': source_parts::detail
-            'standard_status::domain::power_on_behaviour': power_on::reply_body
+            'standard_status::domain::power_on_behaviour': power_on_reply
   colour_mode:
     seq:
       - id: selector
@@ -270,8 +270,8 @@ types:
           switch-on: selector
           cases:
             'read_mode::music': music_reply
-            'read_mode::scene': standard_status::scene_mode
-            'read_mode::diy': standard_status::diy_mode
+            'read_mode::scene': scene_reply
+            'read_mode::diy': diy_reply
     instances:
       mode:
         value: 'selector == read_mode::whole ? read_mode::static : selector'
@@ -295,8 +295,190 @@ types:
         type:
           switch-on: report
           cases:
-            'lamp_reports::report::brightness': lamp_reports::brightness
+            'lamp_reports::report::brightness': lamp_reports_brightness_reply
             'lamp_reports::report::detail': source_parts::report
+  power_reply:
+    doc: Only the first byte is power.
+    seq:
+      - id: is_on
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  brightness_reply:
+    doc: Only the first byte is the level.
+    seq:
+      - id: percent
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  scene_reply:
+    seq:
+      - id: scene_id
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  diy_reply:
+    doc: The reference reads a signed number. Keep its unsigned wire identity for comparison with outgoing selectors.
+    seq:
+      - id: signed_code
+        type: s2le
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      code:
+        value: signed_code & 0xffff
+  segment_page_reply:
+    doc: |
+      Brightness and colour by segment. A page can have more slots than segments;
+      the unused bytes are kept but never read as segments.
+    params:
+      - id: segment_count
+        type: u1
+      - id: group_size
+        type: u1
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+          max: (segment_count + group_size - 1) / group_size
+      - id: segments
+        type: segment_record_reply
+        repeat: expr
+        repeat-expr: num_segments
+      - id: unused
+        doc: Bytes of the slots without a segment, zero or not.
+        type: u1
+        repeat: expr
+        repeat-expr: (4 - num_segments) * 4
+    instances:
+      num_segments:
+        doc: Meaningful record count, independent of unused wire slots and record values.
+        value: 'group * group_size <= segment_count ? group_size : segment_count - (group - 1) * group_size'
+  segment_record_reply:
+    seq:
+      - id: brightness
+        type: u1
+      - id: colour
+        type: shared_values::rgb
+  power_on_reply:
+    seq:
+      - id: unknown_prefix
+        type: u1
+      - id: state
+        type: u1
+        enum: power_on::power_on_state
+      - id: unknown_tail
+        size-eos: true
+  lamp_reports_brightness_reply:
+    seq:
+      - id: value
+        doc: As the model's brightness reply carries it.
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  bulk_status_frame_reply:
+    seq:
+      - id: index
+        type: u1
+      - id: body
+        size: 17
+        type:
+          switch-on: index
+          cases:
+            0: first_frame_reply
+  first_frame_reply:
+    meta:
+      endian: le
+    seq:
+      - id: frame_count
+        type: u2
+      - id: final_size
+        type: u1
+      - id: command
+        contents: [0x03]
+      - id: discriminator
+        contents: [0x00]
+      - id: payload
+        size: 12
+  ack_reply:
+    params:
+      - id: protocol
+        type: u1
+    seq:
+      - id: opcode
+        type: u1
+      - id: unknown_upload_prefix
+        type: u1
+        if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
+      - id: status
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_upload:
+        value: protocol == framing::prefix::byte_index_upload.to_i
+      is_success:
+        value: status == 0
+      template_status:
+        doc: Absolute byte 3 when byte 2 is a template upload prefix.
+        value: unknown_tail[0]
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+      template_success:
+        value: template_status == 0
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+  bulk_status_power_reply:
+    seq:
+      - id: is_on
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  bulk_status_brightness_reply:
+    seq:
+      - id: percent
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  device_info_reply:
+    seq:
+      - id: selector
+        type: u1
+        enum: bulk_status::device_info_kind
+      - id: detail
+        size-eos: true
+        type:
+          switch-on: selector
+          cases:
+            'bulk_status::device_info_kind::ble': ble_info_reply
+            'bulk_status::device_info_kind::wifi': wifi_info_reply
+  ble_info_reply:
+    meta:
+      endian: le
+    seq:
+      - id: device_id
+        size: 8
+      - id: firmware
+        type: version_triplet_reply
+      - id: hardware
+        type: version_triplet_reply
+      - id: dsp
+        type: u2
+  version_triplet_reply:
+    seq:
+      - id: major
+        type: s1
+      - id: minor
+        type: s1
+      - id: patch
+        type: s1
+  wifi_info_reply:
+    seq:
+      - id: mac
+        size: 6
+      - id: firmware
+        type: version_triplet_reply
+      - id: hardware
+        type: version_triplet_reply
 enums:
   subcommand:
     0x04: scene

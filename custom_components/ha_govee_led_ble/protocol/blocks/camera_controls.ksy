@@ -37,11 +37,3 @@ types:
         type: u1
       - id: unknown_tail
         size-eos: true
-  camera_state:
-    doc: Whether the camera is connected and one the lamp can use. Only healthy has been seen on a lamp.
-    seq:
-      - id: status
-        type: u1
-        enum: camera_status
-      - id: unknown_tail
-        size-eos: true

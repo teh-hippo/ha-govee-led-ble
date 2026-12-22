@@ -113,14 +113,6 @@ types:
         valid:
           min: 1
           max: 4
-  hdmi_input_state:
-    seq:
-      - id: port
-        type: u1
-      - id: reserved
-        type: b4
-      - id: connected
-        type: b4
   hdmi_blank_screen:
     seq:
       - id: is_on
@@ -165,46 +157,6 @@ types:
         type: u1
         valid: 0
         repeat: eos
-  display_setting_state:
-    doc: A display setting as the lamp reports it.
-    seq:
-      - id: setting
-        type: u1
-        enum: display_setting_id
-      - id: len
-        type: u1
-      - id: payload
-        size: 'setting == display_setting_id::hdr_contrast ? 2 : setting == display_setting_id::white_balance_calibrated or setting == display_setting_id::black_border or setting == display_setting_id::white_balance_position ? 1 : len'
-        type:
-          switch-on: setting
-          cases:
-            'display_setting_id::white_balance_calibrated': calibration_state
-            'display_setting_id::video_saturation': saturation
-            'display_setting_id::video_sensitivity': saturation
-            'display_setting_id::hdmi_input': hdmi_input_state
-            'display_setting_id::colour_calibration': colour_calibration
-            'display_setting_id::hdmi_blank_screen': hdmi_blank_screen
-            'display_setting_id::white_balance': white_balance_state
-            'display_setting_id::whole_relative_brightness': whole_relative_brightness
-            'display_setting_id::white_balance_position': white_balance_position_state
-            'display_setting_id::blank_screen': blank_screen
-            'display_setting_id::hdr_contrast': hdr_contrast_state
-            'display_setting_id::black_border': black_border
-      - id: unknown_tail
-        size-eos: true
-  calibration_state:
-    seq:
-      - id: calibrated
-        type: u1
-        valid:
-          max: 1
-  white_balance_state:
-    doc: The gains a reset restores, then the gains in use.
-    seq:
-      - id: reset
-        type: white_balance
-      - id: current
-        type: white_balance
   white_balance_position:
     doc: A directly reported position, independent of manual red and blue gains.
     seq:
@@ -213,11 +165,6 @@ types:
         valid:
           min: white_balance_position_limit::minimum.to_i
           max: white_balance_position_limit::maximum.to_i
-  white_balance_position_state:
-    doc: The raw position; a value outside the writable scale stays unknown.
-    seq:
-      - id: position
-        type: u1
   hdr_contrast:
     seq:
       - id: enabled
@@ -228,14 +175,6 @@ types:
         valid:
           min: hdr_position_limit::minimum.to_i
           max: hdr_position_limit::maximum.to_i
-  hdr_contrast_state:
-    seq:
-      - id: enabled
-        type: u1
-        valid:
-          max: 1
-      - id: position
-        type: u1
   black_border:
     doc: >
       Whether picture borders are ignored. The reply's preceding length byte is not

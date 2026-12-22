@@ -59,12 +59,12 @@ types:
       - id: unknown_tail
         size-eos: true
   inline_zone_video_selector:
-    doc: Video mode with a three-value submode and four inline zone levels.
+    doc: >
+      Video mode with a submode and four zone levels. An edit repeats the submode and zones it does not change as the
+      lamp reported them, so neither carries a limit here.
     seq:
       - id: submode
         type: u1
-        valid:
-          max: 2
       - id: source
         type: u1
         enum: video_source
@@ -87,8 +87,6 @@ types:
         contents: [0]
       - id: zones
         type: u1
-        valid:
-          max: 100
         repeat: expr
         repeat-expr: 4
       - id: padding
@@ -154,28 +152,10 @@ types:
           max: 100
       - id: unknown_tail
         size-eos: true
-  picture_capture_video_state:
-    doc: Signed reported parameters stay raw; the fixed byte is not interpreted or validated.
-    seq:
-      - id: source
-        type: s1
-      - id: capture_region
-        type: s1
-      - id: saturation
-        type: s1
-      - id: sound_effects
-        type: s1
-      - id: unknown_fixed
-        type: u1
-      - id: softness
-        type: s1
-      - id: unknown_tail
-        size-eos: true
   music_selector:
     doc: >
-      Modes whose parameters travel in an uploaded companion body carry only mode and
-      sensitivity; the others carry their style inline. The fixed colour is a zero/nonzero flag, not a palette count.
-      The uninterpreted suffix stays opaque.
+      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when
+      the fixed-colour flag is not zero.
     seq:
       - id: mode_id
         type: u1
@@ -224,31 +204,6 @@ types:
       - id: rgb
         type: shared_values::rgb
         if: has_inline_colour and has_fixed_colour != 0
-    instances:
-      has_inline_colour:
-        value: >-
-          mode_id == rhythm_flag_music_mode::energetic or mode_id == rhythm_flag_music_mode::hopping or
-          mode_id == rhythm_flag_music_mode::rhythm or mode_id == rhythm_flag_music_mode::beat or
-          mode_id == rhythm_flag_music_mode::spray or mode_id == rhythm_flag_music_mode::bounce
-  rhythm_flag_music_reply:
-    doc: Reply sensitivity is unrestricted and any nonzero colour flag selects RGB.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: rhythm_flag_music_mode
-      - id: sensitivity
-        type: u1
-      - id: dynamic
-        type: u1
-        if: mode_id == rhythm_flag_music_mode::rhythm
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_colour
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_colour and has_fixed_colour != 0
-      - id: unknown_tail
-        size-eos: true
     instances:
       has_inline_colour:
         value: >-

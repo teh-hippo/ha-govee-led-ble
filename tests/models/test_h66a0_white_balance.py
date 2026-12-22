@@ -74,7 +74,9 @@ def test_independent_calibration_gates(ble, firmware, hardware, action, diagnost
         for value in (0, 1):
             event = decode(model, frame(0xAA, 0xA9, 0x13, 0, value))
             assert isinstance(event, Reply) and event.fields[DIAGNOSTIC.value] is bool(value)
-        assert decode(model, frame(0xAA, 0xA9, 0x13, 1, 2)) is None
+        assert decode(model, frame(0xAA, 0xA9, 0x13, 1, 2)) == Reply(
+            ("display_setting", 0x13), {"white_balance_calibrated": False}
+        )
     else:
         with pytest.raises(ValueError, match="cannot read"):
             frames(model, Query(DIAGNOSTIC))

@@ -31,23 +31,6 @@ enums:
     0x03: single
     0x0e: styled
 types:
-  single_music_reply:
-    doc: The only music mode, so its reply carries no mode code; it is dynamic, code 0.
-    seq:
-      - id: colour_flag
-        type: u1
-      - id: raw_sensitivity
-        type: u1
-      - id: rgb
-        type: shared_values::rgb
-        if: colour_flag != 0
-      - id: unknown_tail
-        size-eos: true
-    instances:
-      sensitivity:
-        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
-      mode_id:
-        value: 0
   single_music:
     seq:
       - id: colour_flag
@@ -86,25 +69,6 @@ types:
       - id: rgb
         type: shared_values::rgb
         if: has_inline_colour and has_fixed_colour == 1
-      - id: unknown_tail
-        size-eos: true
-    instances:
-      has_inline_colour:
-        value: mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
-  styled_music_reply:
-    doc: Reply form. Preserve reported values without applying command-side limits.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::music_mode
-      - id: sensitivity
-        type: u1
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_colour
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_colour and has_fixed_colour != 0
       - id: unknown_tail
         size-eos: true
     instances:

@@ -30,9 +30,8 @@ types:
         type: u1
         valid:
           any-of: [3, 8]
-      - id: text
-        type: strz
-        encoding: ASCII
+      - id: text_bytes
+        size-eos: true
         if: selector == 3
       - id: status
         type: indexed_parts::packed_status

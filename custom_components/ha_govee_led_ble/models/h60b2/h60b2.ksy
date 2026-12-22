@@ -3,7 +3,7 @@ meta:
   title: Govee H60B2 BLE protocol
   imports:
     - ../../protocol/blocks/framing
-    - ../../protocol/blocks/command_ack
+    - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/counted_palette_music
     - ../../protocol/blocks/sized_palette_diy
     - ../../protocol/blocks/effect_bodies
@@ -154,7 +154,7 @@ types:
           cases:
             'framing::prefix::query': status_reply(segment_count, segment_group_size)
             'framing::prefix::report': report
-            _: command_ack::ack(header.to_i)
+            _: ack_reply(header.to_i)
       - id: checksum
         type: u1
   status_reply:
@@ -182,14 +182,14 @@ types:
         type:
           switch-on: domain
           cases:
-            'standard_status::domain::indexed_parts': indexed_parts::flags(3)
+            'standard_status::domain::indexed_parts': flags_reply(3)
             'standard_status::domain::power': power_reply
-            'standard_status::domain::brightness': standard_status::brightness_body
+            'standard_status::domain::brightness': brightness_reply
             'standard_status::domain::colour_mode': colour_mode
-            'standard_status::domain::power_on_behaviour': power_on::reply_body
-            'standard_status::domain::segments': segment_page(segment_count, segment_group_size, false)
-            'standard_status::domain::firmware': standard_status::version_body
-            'standard_status::domain::hardware': standard_status::payload_version_body
+            'standard_status::domain::power_on_behaviour': power_on_reply
+            'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
+            'standard_status::domain::firmware': version_reply
+            'standard_status::domain::hardware': payload_version_reply
   power_reply:
     seq:
       - id: value
@@ -211,8 +211,8 @@ types:
         type:
           switch-on: selector
           cases:
-            'read_mode::scene': standard_status::scene_mode
-            'read_mode::diy': standard_status::diy_mode
+            'read_mode::scene': scene_reply
+            'read_mode::diy': diy_reply
             'read_mode::rhythm_flag_music': legacy_music_code
             'read_mode::big_endian_static': static_mode
             'read_mode::static': static_mode
@@ -256,8 +256,8 @@ types:
         type:
           switch-on: report
           cases:
-            'lamp_reports::report::brightness': lamp_reports::brightness
-            'lamp_reports::report::detail': indexed_parts::packed_status
+            'lamp_reports::report::brightness': lamp_reports_brightness_reply
+            'lamp_reports::report::detail': packed_status_reply
   upload_body:
     seq:
       - id: header
@@ -284,6 +284,160 @@ types:
         type: sized_palette_diy
       - id: padding
         type: standard_queries::zero_body
+  flags_reply:
+    params:
+      - id: num_parts
+        type: u1
+    seq:
+      - id: parts
+        type: flag_reply
+        repeat: expr
+        repeat-expr: num_parts
+      - id: unknown_tail
+        size-eos: true
+  flag_reply:
+    seq:
+      - id: value
+        type: u1
+    instances:
+      enabled:
+        value: value == 1
+  brightness_reply:
+    doc: Only the first byte is the level.
+    seq:
+      - id: percent
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  scene_reply:
+    seq:
+      - id: scene_id
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  diy_reply:
+    doc: The reference reads a signed number. Keep its unsigned wire identity for comparison with outgoing selectors.
+    seq:
+      - id: signed_code
+        type: s2le
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      code:
+        value: signed_code & 0xffff
+  power_on_reply:
+    seq:
+      - id: unknown_prefix
+        type: u1
+      - id: state
+        type: u1
+        enum: power_on::power_on_state
+      - id: unknown_tail
+        size-eos: true
+  segment_page_reply:
+    doc: |
+      Brightness and colour by segment. A page can have more slots than segments;
+      the unused bytes are kept but never read as segments.
+    params:
+      - id: segment_count
+        type: u1
+      - id: group_size
+        type: u1
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+          max: (segment_count + group_size - 1) / group_size
+      - id: segments
+        type: segment_record_reply
+        repeat: expr
+        repeat-expr: num_segments
+      - id: unused
+        doc: Bytes of the slots without a segment, zero or not.
+        type: u1
+        repeat: expr
+        repeat-expr: (4 - num_segments) * 4
+    instances:
+      num_segments:
+        doc: Meaningful record count, independent of unused wire slots and record values.
+        value: 'group * group_size <= segment_count ? group_size : segment_count - (group - 1) * group_size'
+  segment_record_reply:
+    seq:
+      - id: brightness
+        type: u1
+      - id: colour
+        type: shared_values::rgb
+  version_reply:
+    seq:
+      - id: text_bytes
+        size-eos: true
+  payload_version_reply:
+    seq:
+      - id: version_bytes
+        size-eos: true
+  lamp_reports_brightness_reply:
+    seq:
+      - id: value
+        doc: As the model's brightness reply carries it.
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  packed_status_reply:
+    seq:
+      - id: unknown_prefix
+        type: u1
+      - id: switches
+        type: switches_reply
+    instances:
+      part_2:
+        value: switches.part_2
+      part_1:
+        value: switches.part_1
+      part_0:
+        value: switches.part_0
+      is_on:
+        value: switches.is_on
+  switches_reply:
+    seq:
+      - id: unknown_flags
+        type: b4
+      - id: part_2
+        type: b1
+      - id: part_1
+        type: b1
+      - id: part_0
+        type: b1
+      - id: is_on
+        type: b1
+      - id: unknown_tail
+        size-eos: true
+  ack_reply:
+    params:
+      - id: protocol
+        type: u1
+    seq:
+      - id: opcode
+        type: u1
+      - id: unknown_upload_prefix
+        type: u1
+        if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
+      - id: status
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_upload:
+        value: protocol == framing::prefix::byte_index_upload.to_i
+      is_success:
+        value: status == 0
+      template_status:
+        doc: Absolute byte 3 when byte 2 is a template upload prefix.
+        value: unknown_tail[0]
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+      template_success:
+        value: template_status == 0
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
 enums:
   read_mode:
     0x04: scene

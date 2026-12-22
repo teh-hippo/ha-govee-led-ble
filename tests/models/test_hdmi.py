@@ -46,7 +46,16 @@ async def device(hass, lamp):
     await device.release()
 
 
-@pytest.mark.parametrize(("effect", "voice", "confirmed"), [(8, 0, True), (7, 0, False), (8, 2, False), (9, 0, False)])
+@pytest.mark.parametrize(
+    ("effect", "voice", "confirmed"),
+    [
+        (8, 0, True),
+        (7, 0, True),
+        (8, 2, True),
+        (8, 1, False),
+        (9, 0, False),
+    ],
+)
 async def test_hdmi_apply_requires_valid_matching_mode(device, lamp, effect, voice, confirmed) -> None:
     lamp.mode = bytes([0, 0, effect, 50, voice, 2, 50])
     assert await device.submit(intents.VideoIntent("movie", whole_screen=False, sound_effects=False)) is confirmed

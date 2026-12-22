@@ -165,18 +165,12 @@ def test_whole_strip_limits(firmware: str, wifi: str, hardware: str | None, avai
     [replace(lamp_for("H605C"), firmware=b"1.00.11", wifi=(b"1.00.08", b"1.03.30"))],
     indirect=True,
 )
-@pytest.mark.parametrize("mode", [None, bytes.fromhex("000001250118006500354a")], ids=["static", "malformed-video"])
-async def test_cold_movie_entry_uses_non_adjustable_zone_defaults(lamp, setup_entry, mode) -> None:
+async def test_cold_movie_entry_uses_non_adjustable_zone_defaults(lamp, setup_entry) -> None:
     entry = await setup_entry("H605C")
     device = entry.runtime_data.device
-    lamp.mode = mode
+    lamp.mode = None
     lamp.written.clear()
     intent = VideoIntent("movie", whole_screen=False, saturation=37, sound_effects=True, softness=24)
-    if mode is not None:
-        with pytest.raises(ValueError, match="recognised non-video mode"):
-            await device.submit(intent)
-        assert not any(packet[0] == 0x33 for packet in lamp.written)
-        return
     with pytest.raises(ValueError, match="does not support video relative_brightness"):
         await device.submit(replace(intent, inline_zones=(1, 1, 1, 1)))
     with pytest.raises(ValueError, match="fresh complete video reply"):

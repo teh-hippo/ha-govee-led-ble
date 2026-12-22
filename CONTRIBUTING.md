@@ -119,6 +119,7 @@ Review computed names, aliases and overrides separately against documented APIs.
   `max(SharedValues.SelectType)`, never `3`). Stored versions are named for what they hold. `0`, `1`, halving and
   test data are exempt.
 - **One source of truth.** Each fact and rule lives in one place; a second copy of a check becomes one function.
+  A command and its reply are two facts, even when their bytes match.
   Keep documentation and agent guidance short, accurate and current.
 - **Closed sets are types.** A fixed set of values is an enum or a `Literal`, not loose strings or numbers.
 - **Names say what they hold**, spelled out (`firmware`, not `fw`), in the terms of the
@@ -191,8 +192,8 @@ The suite tests the foundations; `tests/models/` holds what models own. The rule
 
 A review also asks, by area. Each question points at the standard that answers it:
 
-- **Shared code:** What existing operation or recipe did you reuse? Which consumers should change together
-  if it changes, and why? ([Architecture §1](docs/architecture.md#1-principles))
+- **Shared code:** What existing operation or recipe did you reuse? Is the change correct for
+  every model using it, with evidence for each? ([What is common](docs/architecture.md#what-is-common-and-what-belongs-to-a-model))
 - **A model:** Is each rule one reference check, with the evidence recorded? ([Evidence](docs/evidence.md))
 - **Tests:** Does the test fail without the change, and would it survive replacing the lamp? ([Tests](#tests))
 - **Documents:** Does exactly one document own each fact, and is it still true? ([Code standards](#code-standards))
