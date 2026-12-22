@@ -14,7 +14,7 @@ Preserve closed-thread history, link it from the survivor and update feedback li
 New bugs and features for listed models use fresh issues, retaining historical feedback links.
 
 Describe problems through observed behaviour and sanitised diagnostics.
-Correct message layouts in the model's `.ksy` or the shared block that defines them.
+Correct message layouts in the model's `.ksy`, and in the writer's block if the bytes we send were wrong too.
 Keep Bluetooth addresses, serial numbers, account details and other unique identifiers private.
 
 ## Adding a model
@@ -181,7 +181,8 @@ The suite tests the foundations; `tests/models/` holds what models own. The rule
 
 ## Review and change design
 
-- Trace every caller and fix the cause once.  Prefer platform facilities, shared code and model data.
+- Trace every caller and fix the cause.  Prefer platform facilities, shared code and model data.  A fault in one model's
+  `.ksy` may be repeated in others: check each against the reference, fix those it affects and cover them with one test.
   Remove obsolete paths and redundant tests without losing distinct guarantees.  Report unrelated findings separately.
 - Characterise surprising device behaviour against evidence before changing it, and record what was measured.
 - Review a new model against the [implementation scope](docs/models.md#approval-boundaries) and

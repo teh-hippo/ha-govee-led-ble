@@ -2,18 +2,16 @@ meta:
   id: h6020
   title: Govee H6020 BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
-    - ../../protocol/blocks/bulk_status
     - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
-    - ../../protocol/blocks/segment_page
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/upload16
     - ../../protocol/blocks/effect_bodies
-    - ../../protocol/blocks/selectors
     - ../../protocol/blocks/shared_values
 doc: A colour-changing table lamp with a built-in JBL speaker.
 enums:
@@ -38,7 +36,7 @@ types:
             'framing::prefix::word_index_upload': upload16::frame_body
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
-            'framing::prefix::bulk': bulk_status::touch_key_query_body
+            'framing::prefix::bulk': touch_key_query_body
       - id: checksum
         type: u1
   notify:
@@ -107,11 +105,11 @@ types:
         type:
           switch-on: opcode
           cases:
-            'standard_commands::command_op::power': standard_commands::power_cmd
-            'standard_commands::command_op::brightness': standard_commands::brightness_cmd
+            'standard_commands::command_op::power': power_cmd
+            'standard_commands::command_op::brightness': brightness_cmd
             'standard_commands::command_op::multi': multi
-            'standard_commands::command_op::gradual': standard_commands::flag_cmd
-            'standard_commands::command_op::strip_direction': standard_commands::touch_key_cmd
+            'standard_commands::command_op::gradual': flag_cmd
+            'standard_commands::command_op::strip_direction': touch_key_cmd
   multi:
     seq:
       - id: sub
@@ -127,9 +125,9 @@ types:
         type:
           switch-on: sub
           cases:
-            'standard_commands::multi_sub::static': standard_commands::static_cmd
-            'standard_commands::multi_sub::scene': selectors::scene_with_music
-            'standard_commands::multi_sub::diy': selectors::diy_selector
+            'standard_commands::multi_sub::static': static_cmd
+            'standard_commands::multi_sub::scene': scene_with_music
+            'standard_commands::multi_sub::diy': diy_selector
   status_query:
     seq:
       - id: domain
@@ -149,13 +147,13 @@ types:
         type:
           switch-on: domain
           cases:
-            'standard_queries::domain::power': standard_queries::zero_body
-            'standard_queries::domain::brightness': standard_queries::zero_body
-            'standard_queries::domain::colour_mode': standard_queries::colour_mode_query_body
-            'standard_queries::domain::firmware': standard_queries::zero_body
-            'standard_queries::domain::hardware': standard_queries::hardware_query_body
-            'standard_queries::domain::gradual': standard_queries::zero_body
-            'standard_queries::domain::segments': standard_queries::segment_query_body(2)
+            'standard_queries::domain::power': zero_body
+            'standard_queries::domain::brightness': zero_body
+            'standard_queries::domain::colour_mode': colour_mode_query_body
+            'standard_queries::domain::firmware': zero_body
+            'standard_queries::domain::hardware': hardware_query_body
+            'standard_queries::domain::gradual': zero_body
+            'standard_queries::domain::segments': segment_query_body(2)
   colour_mode_body:
     seq:
       - id: mode
@@ -331,6 +329,145 @@ types:
         type: u2
       - id: transitions
         size: 2
+  power_cmd:
+    seq:
+      - id: is_on
+        type: u1
+  brightness_cmd:
+    seq:
+      - id: percent
+        type: u1
+        valid:
+          max: 100
+  static_cmd:
+    seq:
+      - id: static_sub
+        type: u1
+        enum: standard_commands::static_sub
+        valid:
+          any-of:
+            - standard_commands::static_sub::colour
+            - standard_commands::static_sub::brightness
+      - id: static_body
+        size: 15
+        type:
+          switch-on: static_sub
+          cases:
+            'standard_commands::static_sub::colour': static_colour
+            'standard_commands::static_sub::brightness': static_brightness
+  static_colour:
+    doc: >
+      A Kelvin write carries constant white as its direct RGB; the device stores the preview colour as the rendered companion.
+    seq:
+      - id: rgb_direct
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2be
+      - id: rgb_preview
+        type: shared_values::rgb
+      - id: mask
+        type: segment_mask
+        size-eos: true
+  segment_mask:
+    doc: >
+      Least-significant-bit-first selection of logical segments, little endian over every byte the body has left; a lamp with
+      few segments leaves the high bytes zero.
+    seq:
+      - id: bits
+        size-eos: true
+  static_brightness:
+    doc: >
+      Segment-relative brightness, not the level of a white colour-temperature mode. It compounds with master brightness.
+    seq:
+      - id: percent
+        type: u1
+        valid:
+          max: 100
+      - id: mask
+        type: segment_mask
+        size-eos: true
+  scene_with_music:
+    seq:
+      - id: code
+        type: u2le
+      - id: music_code
+        doc: Zero when scene audio is disabled.
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  diy_selector:
+    seq:
+      - id: code
+        type: u2le
+  flag_cmd:
+    doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
+    seq:
+      - id: value
+        type: u1
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  touch_key_cmd:
+    seq:
+      - id: selector
+        contents: [0x0a]
+      - id: value
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  zero_body:
+    seq:
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  colour_mode_query_body:
+    seq:
+      - id: selector
+        type: u1
+        enum: standard_queries::colour_request
+        valid:
+          in-enum: true
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  hardware_query_body:
+    seq:
+      - id: selector
+        contents: [0x03]
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  segment_query_body:
+    doc: Selects one of the model's segment reply groups.
+    params:
+      - id: group_count
+        type: u1
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+          max: group_count
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  touch_key_query_body:
+    seq:
+      - id: command
+        contents: [0x03, 0x07]
+      - id: domains
+        contents: [0x42, 0x36, 0x7a, 0x71, 0x79, 0xa5, 0x41]
+      - id: padding
+        size: 9
   power_reply:
     doc: Only the first byte is power.
     seq:

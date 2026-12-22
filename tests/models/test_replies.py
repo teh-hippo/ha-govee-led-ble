@@ -1,9 +1,8 @@
-"""Each lamp's file owns how its replies are read, and no reply is refused over a value the app would read."""
+"""Each lamp's file owns its messages, and no reply is refused over a value the app would read."""
 
-import re
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import yaml  # type: ignore[import-untyped]
@@ -11,13 +10,20 @@ import yaml  # type: ignore[import-untyped]
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import resolve
+from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
 
 MODELS_DIR = Path(registry.__file__).parent
-# Values without a meaning of their own, and blocks only one lamp reads.
-SHARED = {"shared_values", "projector", "scene_groups", "source_parts", "part_info", "retained_music", "indexed_parts"}
+FOLDERS = sorted({model.folder for model in MODELS.values()})
+# How bytes travel, and a colour's three bytes.
+COMMON = {"framing", "upload", "upload16", "early_upload"}
+COMMON_TYPES = {"shared_values::rgb"}
+# Reply blocks that a single lamp reads.
+ONE_LAMP = {"projector", "scene_groups", "source_parts", "part_info", "retained_music"}
+MESSAGES = ("write", "upload_body", "word_indexed_upload_body", "early_upload_body", "notify", "bulk_payload")
+REPLIES = ("notify", "bulk_payload")
 # What tells one message from another may refuse a frame; a value may not.
 TELLS_MESSAGES_APART = {
     *("header", "domain", "report", "opcode", "selector", "setting", "mode", "group", "command", "discriminator"),
@@ -30,33 +36,53 @@ def _types(field: dict[str, Any]) -> Iterator[str]:
     yield from [kind] if isinstance(kind, str) else map(str, kind["cases"].values()) if isinstance(kind, dict) else []
 
 
-def _reply_problems(schema: dict[str, Any]) -> list[str]:
-    types, seen, problems = schema["types"], set(), []
-    waiting = [name for name in ("notify", "bulk_payload") if name in types]
+def _reached(types: dict[str, Any], entries: tuple[str, ...]) -> Iterator[tuple[str, dict[str, Any], list[str]]]:
+    """Each field of the types those messages use, and the block types it names."""
+    seen, waiting = set(), [name for name in entries if name in types]
     while waiting:
         if (name := waiting.pop()) in seen:
             continue
         seen.add(name)
         node = types[name]
-        fields = [*node.get("seq", ()), *({"id": key, **value} for key, value in node.get("instances", {}).items())]
-        for field in fields:
-            if field["id"] not in TELLS_MESSAGES_APART and field.keys() & {"valid", "contents"}:
-                problems.append(f"{name}.{field['id']} refuses a value")
-            for used in _types(field):
-                head = used.split("(")[0].strip()
-                if head in types:
-                    waiting.append(head)
-                elif ("::" in head and head.split("::")[0] not in SHARED) or (
-                    "::" not in head and not re.fullmatch(r"[usb]\d\w*|strz?", head)
-                ):
-                    problems.append(f"{name}.{field['id']} is read by the shared {head}")
-    return problems
+        for field in (
+            *node.get("seq", ()),
+            *({"id": key, **value} for key, value in node.get("instances", {}).items()),
+        ):
+            heads = [used.split("(")[0].strip() for used in _types(field)]
+            waiting.extend(head for head in heads if head in types)
+            yield name, field, [head for head in heads if "::" in head and head not in COMMON_TYPES]
+
+
+def _schema_types(folder: str) -> dict[str, Any]:
+    text = (MODELS_DIR / folder / f"{folder}.ksy").read_text(encoding="utf-8")
+    return cast(dict[str, Any], yaml.safe_load(text)["types"])
 
 
 @pytest.mark.parametrize("sku", MODELS)
-def test_a_lamp_owns_its_replies(sku: str) -> None:
-    folder = MODELS[sku].folder
-    assert _reply_problems(yaml.safe_load((MODELS_DIR / folder / f"{folder}.ksy").read_text(encoding="utf-8"))) == []
+def test_a_lamp_owns_its_messages(sku: str) -> None:
+    types = _schema_types(MODELS[sku].folder)
+    borrowed = [
+        f"{name}.{field['id']} uses {head}"
+        for name, field, heads in _reached(types, MESSAGES)
+        for head in heads
+        if head.split("::")[0] not in COMMON | ONE_LAMP
+    ]
+    refused = [
+        f"{name}.{field['id']} refuses a value"
+        for name, field, _heads in _reached(types, REPLIES)
+        if field["id"] not in TELLS_MESSAGES_APART and field.keys() & {"valid", "contents"}
+    ]
+    assert borrowed + refused == []
+
+
+def test_a_block_for_one_lamp_stays_with_one_lamp() -> None:
+    users: dict[str, set[str]] = {}
+    for folder in FOLDERS:
+        for _name, _field, heads in _reached(_schema_types(folder), MESSAGES):
+            for head in heads:
+                users.setdefault(head.split("::")[0], set()).add(folder)
+    assert {block: lamps for block, lamps in users.items() if block in ONE_LAMP and len(lamps) > 1} == {}
+    assert users.keys() >= ONE_LAMP
 
 
 @pytest.mark.parametrize("sku", MODELS)
@@ -145,3 +171,16 @@ def test_original_h6199_rhythm_style(calm: bool, style: int) -> None:
     model = resolve(MODELS["H6199"], "1.07.02", "1.00.01", (1, 1))
     (sent,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=50, calm=calm, power_on=False))
     assert sent[:6] == bytes([0x33, 0x05, 0x0C, 0x05, 50, style])
+
+
+@pytest.mark.parametrize(
+    ("packet", "expected"),
+    [
+        ("ee30ff95000000000000000000000000000000b4", (True, False, True, False)),
+        ("ee30006a9900000000000000000000000000002d", (False, True, False, True)),
+    ],
+)
+@pytest.mark.parametrize("lamp", ["h1771", "h607c", "h60b2"])
+def test_packed_report_ignores_byte_two_and_upper_bits(lamp: str, packet: str, expected: tuple[bool, ...]) -> None:
+    status = parse(schema_root(lamp).Notify, bytes.fromhex(packet), 1, 1).body.body
+    assert (status.is_on, status.part_0, status.part_1, status.part_2) == expected

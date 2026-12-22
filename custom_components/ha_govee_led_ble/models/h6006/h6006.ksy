@@ -10,7 +10,6 @@ meta:
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/selectors
-    - ../../protocol/blocks/whole_colour
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
 doc: >
@@ -71,7 +70,7 @@ types:
         type:
           switch-on: opcode
           cases:
-            'standard_commands::command_op::power': standard_commands::power_cmd
+            'standard_commands::command_op::power': power_cmd
             'standard_commands::command_op::brightness': brightness_cmd
             'standard_commands::command_op::multi': multi
   brightness_cmd:
@@ -100,9 +99,9 @@ types:
         type:
           switch-on: sub
           cases:
-            'standard_commands::multi_sub::scene': selectors::scene_with_music
-            'standard_commands::multi_sub::diy': selectors::diy_selector
-            'standard_commands::multi_sub::whole_static': whole_colour::colour
+            'standard_commands::multi_sub::scene': scene_with_music
+            'standard_commands::multi_sub::diy': diy_selector
+            'standard_commands::multi_sub::whole_static': colour
   status_query:
     seq:
       - id: domain
@@ -120,9 +119,9 @@ types:
         type:
           switch-on: domain
           cases:
-            'standard_queries::domain::colour_mode': standard_queries::colour_mode_query_body
-            'standard_queries::domain::hardware': standard_queries::hardware_query_body
-            _: standard_queries::zero_body
+            'standard_queries::domain::colour_mode': colour_mode_query_body
+            'standard_queries::domain::hardware': hardware_query_body
+            _: zero_body
   status_reply:
     seq:
       - id: domain
@@ -161,8 +160,205 @@ types:
         type:
           switch-on: subtype
           cases:
-            'effect_bodies::upload_subtype::palette_scene': effect_bodies::palette_scene
-            'effect_bodies::upload_subtype::palette_diy': effect_bodies::palette_diy
+            'effect_bodies::upload_subtype::palette_scene': palette_scene
+            'effect_bodies::upload_subtype::palette_diy': palette_diy
+  power_cmd:
+    seq:
+      - id: is_on
+        type: u1
+  scene_with_music:
+    seq:
+      - id: code
+        type: u2le
+      - id: music_code
+        doc: Zero when scene audio is disabled.
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  diy_selector:
+    seq:
+      - id: code
+        type: u2le
+  colour:
+    meta:
+      endian: be
+    seq:
+      - id: rgb_direct
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2
+      - id: rgb_preview
+        type: shared_values::rgb
+      - id: unknown_tail
+        size: 8
+  colour_mode_query_body:
+    seq:
+      - id: selector
+        type: u1
+        enum: standard_queries::colour_request
+        valid:
+          in-enum: true
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  hardware_query_body:
+    seq:
+      - id: selector
+        contents: [0x03]
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  zero_body:
+    seq:
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  palette_scene:
+    doc: Type-1 catalogue scene body (upload subtype 1).
+    seq:
+      - id: brightness_flag
+        type: b1
+      - id: layout
+        type: b3
+        doc: >
+          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
+          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
+          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+      - id: unknown_flag
+        type: b1
+      - id: colour_stride
+        type: b3
+        valid:
+          expr: 'layout <= 1 and (colour_stride == 3 or (layout == 1 and colour_stride == 5))'
+      - id: num_steps
+        type: u1
+      - id: steps
+        type:
+          switch-on: layout
+          cases:
+            0: palette_step
+            1: palette_step_inline_colour
+        repeat: expr
+        repeat-expr: num_steps
+      - id: num_palette
+        type: u1
+        if: layout == 0
+      - id: palette
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_palette
+        if: layout == 0
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  palette_step:
+    seq:
+      - id: colour
+        type: shared_values::rgb
+      - id: value
+        type: u2
+  palette_step_inline_colour:
+    seq:
+      - id: param
+        type: palette_step
+      - id: colour
+        type: shared_values::rgb
+      - id: unknown_extra
+        type: u2
+        if: _parent.colour_stride == 5
+  palette_diy:
+    doc: Single-family (family != 0xff) and combined-family DIY bodies (upload subtype 4).
+    seq:
+      - id: family
+        type: u1
+        enum: effect_bodies::diy_family
+      - id: body
+        type:
+          switch-on: family
+          cases:
+            'effect_bodies::diy_family::combined': combined_diy
+            'effect_bodies::diy_family::strike': strike_diy
+            _: single_diy
+  combined_diy:
+    seq:
+      - id: variant
+        type: u1
+      - id: speed
+        type: u1
+      - id: len_palette
+        type: u1
+        valid:
+          expr: _ % 3 == 0
+      - id: palette
+        type: diy_palette
+        size: len_palette
+      - id: seqlen
+        type: u1
+        valid:
+          expr: _ % 2 == 0
+      - id: pairs
+        type: family_variant
+        repeat: expr
+        repeat-expr: seqlen / 2
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  diy_palette:
+    seq:
+      - id: colours
+        type: shared_values::rgb
+        repeat: eos
+  family_variant:
+    seq:
+      - id: family
+        type: u1
+      - id: variant
+        type: u1
+  strike_diy:
+    seq:
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: len_palette
+        type: u1
+        valid:
+          expr: _ % 3 == 0 and _ <= 24
+      - id: palette
+        type: diy_palette
+        size: len_palette
+      - id: parameter_min
+        type: u1
+        valid: 20
+      - id: parameter_max
+        type: u1
+        valid: 80
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  single_diy:
+    seq:
+      - id: variant
+        type: u1
+      - id: speed
+        type: u1
+      - id: len_palette
+        type: u1
+        valid:
+          expr: _ % 3 == 0
+      - id: palette
+        type: diy_palette
+        size: len_palette
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   power_reply:
     doc: Only the first byte is power.
     seq:

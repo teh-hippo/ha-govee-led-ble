@@ -11,16 +11,12 @@ meta:
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/selectors
-    - ../../protocol/blocks/segment_page
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/power_on
-    - ../../protocol/blocks/parts
     - ../../protocol/blocks/part_info
-    - ../../protocol/blocks/indexed_parts
     - ../../protocol/blocks/counted_palette_music
     - ../../protocol/blocks/dreamview_module
-    - ../../protocol/blocks/music_group
     - ../../protocol/blocks/section_palette
 doc: A floor lamp with separately controlled lighting in the pole and base.
 enums:
@@ -98,15 +94,15 @@ types:
         type:
           switch-on: opcode
           cases:
-            'command_op::power': standard_commands::power_cmd
-            'command_op::brightness': standard_commands::brightness_cmd
+            'command_op::power': power_cmd
+            'command_op::brightness': brightness_cmd
             'command_op::multi': multi
-            'command_op::part_enable': parts::enable
-            'command_op::power_on_behaviour': power_on::setting
-            'command_op::dreamview_module': music_group::command
-            'command_op::gradual': standard_commands::flag_cmd
+            'command_op::part_enable': enable
+            'command_op::power_on_behaviour': setting
+            'command_op::dreamview_module': command
+            'command_op::gradual': flag_cmd
         valid:
-          expr: 'opcode != command_op::part_enable or _.as<parts::enable>.part <= 1'
+          expr: 'opcode != command_op::part_enable or _.as<enable>.part <= 1'
   multi:
     seq:
       - id: sub
@@ -123,10 +119,10 @@ types:
         type:
           switch-on: sub
           cases:
-            'standard_commands::multi_sub::scene': selectors::scene_with_music
-            'standard_commands::multi_sub::diy': selectors::diy_selector
+            'standard_commands::multi_sub::scene': scene_with_music
+            'standard_commands::multi_sub::diy': diy_selector
             'standard_commands::multi_sub::music': music_selector
-            'standard_commands::multi_sub::static': standard_commands::static_cmd
+            'standard_commands::multi_sub::static': static_cmd
   music_selector:
     seq:
       - id: mode
@@ -137,7 +133,7 @@ types:
       - id: sensitivity
         type: u1
       - id: padding
-        type: standard_queries::zero_body
+        type: zero_body
   status_query:
     seq:
       - id: domain
@@ -159,15 +155,15 @@ types:
         type:
           switch-on: domain
           cases:
-            'standard_queries::domain::power': standard_queries::zero_body
-            'standard_queries::domain::brightness': standard_queries::zero_body
-            'standard_queries::domain::colour_mode': standard_queries::colour_mode_query_body
-            'standard_queries::domain::firmware': standard_queries::zero_body
-            'standard_queries::domain::hardware': part_info::query
-            'standard_queries::domain::power_on_behaviour': standard_queries::zero_body
-            'standard_queries::domain::dreamview_module': music_group::query
-            'standard_queries::domain::gradual': standard_queries::zero_body
-            'standard_queries::domain::segments': standard_queries::segment_query_body(4)
+            'standard_queries::domain::power': zero_body
+            'standard_queries::domain::brightness': zero_body
+            'standard_queries::domain::colour_mode': colour_mode_query_body
+            'standard_queries::domain::firmware': zero_body
+            'standard_queries::domain::hardware': query
+            'standard_queries::domain::power_on_behaviour': zero_body
+            'standard_queries::domain::dreamview_module': music_group_query
+            'standard_queries::domain::gradual': zero_body
+            'standard_queries::domain::segments': segment_query_body(4)
   status_reply:
     params:
       - id: segment_count
@@ -222,9 +218,9 @@ types:
         type:
           switch-on: subtype
           cases:
-            'effect_bodies::upload_subtype::compose_scene': effect_bodies::layered_effect
-            'effect_bodies::upload_subtype::section_palette': section_palette
-            'effect_bodies::upload_subtype::paint_diy': effect_bodies::paint_diy
+            'effect_bodies::upload_subtype::compose_scene': layered_effect
+            'effect_bodies::upload_subtype::section_palette': section_palette_body
+            'effect_bodies::upload_subtype::paint_diy': paint_diy
             'effect_bodies::upload_subtype::music_body': music_body
   music_body:
     seq:
@@ -232,13 +228,581 @@ types:
         type:
           switch-on: mode
           cases:
-            'counted_palette_music::pole_mode::paired': counted_palette_music::pole_pair
-            _: counted_palette_music::pole
+            'counted_palette_music::pole_mode::paired': pole_pair
+            _: pole
     instances:
       mode:
         pos: 0
         type: u1
         enum: counted_palette_music::pole_mode
+  power_cmd:
+    seq:
+      - id: is_on
+        type: u1
+  brightness_cmd:
+    seq:
+      - id: percent
+        type: u1
+        valid:
+          max: 100
+  scene_with_music:
+    seq:
+      - id: code
+        type: u2le
+      - id: music_code
+        doc: Zero when scene audio is disabled.
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  diy_selector:
+    seq:
+      - id: code
+        type: u2le
+  zero_body:
+    seq:
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  static_cmd:
+    seq:
+      - id: static_sub
+        type: u1
+        enum: standard_commands::static_sub
+        valid:
+          any-of:
+            - standard_commands::static_sub::colour
+            - standard_commands::static_sub::brightness
+      - id: static_body
+        size: 15
+        type:
+          switch-on: static_sub
+          cases:
+            'standard_commands::static_sub::colour': static_colour
+            'standard_commands::static_sub::brightness': static_brightness
+  static_colour:
+    doc: >
+      A Kelvin write carries constant white as its direct RGB; the device stores the preview colour as the rendered companion.
+    seq:
+      - id: rgb_direct
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2be
+      - id: rgb_preview
+        type: shared_values::rgb
+      - id: mask
+        type: segment_mask
+        size-eos: true
+  segment_mask:
+    doc: >
+      Least-significant-bit-first selection of logical segments, little endian over every byte the body has left; a lamp with
+      few segments leaves the high bytes zero.
+    seq:
+      - id: bits
+        size-eos: true
+  static_brightness:
+    doc: >
+      Segment-relative brightness, not the level of a white colour-temperature mode. It compounds with master brightness.
+    seq:
+      - id: percent
+        type: u1
+        valid:
+          max: 100
+      - id: mask
+        type: segment_mask
+        size-eos: true
+  enable:
+    seq:
+      - id: part
+        type: u1
+      - id: enabled
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: unknown_tail
+        size-eos: true
+  setting:
+    seq:
+      - id: selector
+        type: u1
+        enum: power_on::request
+        valid: power_on::request::state
+      - id: state
+        type: u1
+        enum: power_on::power_on_state
+        valid:
+          in-enum: true
+      - id: unknown_tail
+        size: 15
+  command:
+    seq:
+      - id: setting
+        type: u1
+        enum: dreamview_module::selector
+        valid:
+          any-of:
+            - dreamview_module::selector::switch
+            - dreamview_module::selector::brightness
+            - dreamview_module::selector::same_brightness
+      - id: body
+        size-eos: true
+        type:
+          switch-on: setting
+          cases:
+            'dreamview_module::selector::brightness': member_level
+            _: flag
+  member_level:
+    doc: Sets one position's brightness; position 0 is the lamp itself, or the whole group with one brightness.
+    seq:
+      - id: level
+        type: u1
+      - id: position
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  flag:
+    doc: DreamView off (0) or on (1); also saturation as a percentage.
+    seq:
+      - id: value
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  flag_cmd:
+    doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
+    seq:
+      - id: value
+        type: u1
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  colour_mode_query_body:
+    seq:
+      - id: selector
+        type: u1
+        enum: standard_queries::colour_request
+        valid:
+          in-enum: true
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  query:
+    instances:
+      light_status:
+        value: selector == 8
+    seq:
+      - id: selector
+        type: u1
+        valid:
+          any-of: [3, 8]
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  music_group_query:
+    seq:
+      - id: setting
+        type: u1
+        enum: dreamview_module::selector
+        valid:
+          any-of:
+            - dreamview_module::selector::switch
+            - dreamview_module::selector::brightness
+            - dreamview_module::selector::same_brightness
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  segment_query_body:
+    doc: Selects one of the model's segment reply groups.
+    params:
+      - id: group_count
+        type: u1
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+          max: group_count
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  layered_effect:
+    instances:
+      header_size:
+        value: sizeof<u1>
+    doc: >
+      Layer-record container used by type-2 catalogue scenes and by Workshop uploads. Both use upload subtype 2.
+    seq:
+      - id: num_records
+        type: u1
+      - id: records
+        type: layer_record
+        repeat: expr
+        repeat-expr: num_records
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  layer_record:
+    instances:
+      encoded_size:
+        value: sizeof<u1> + len_body
+    seq:
+      - id: len_body
+        type: u1
+      - id: body
+        type: effect_layer
+        size: len_body
+  effect_layer:
+    instances:
+      encoded_size:
+        value: 17 + num_brightness_blocks * sizeof<brightness_block> + num_palette * sizeof<shared_values::rgb> + excess.size
+    seq:
+      - id: applied_area
+        type: applied_area
+      - id: selection
+        type: layer_selection
+      - id: layer_flags
+        type: layer_flags
+      - id: num_brightness_blocks
+        type: u1
+      - id: brightness_blocks
+        type: brightness_block
+        repeat: expr
+        repeat-expr: num_brightness_blocks
+      - id: distribution
+        type: distribution
+      - id: colour_speed
+        type: u1
+      - id: colour_retention
+        type: u1
+      - id: num_palette
+        type: u1
+      - id: palette
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_palette
+      - id: selected_area_movement
+        type: movement
+      - id: overall_movement
+        type: movement
+      - id: priority
+        type: u1
+      - id: excess
+        size-eos: true
+  applied_area:
+    doc: >
+      Width 0 is the canonical encoding for width 10; 0x00 and 0xa0 are therefore both full width at index 0 but stay byte-distinct
+      and must round-trip unchanged.
+    seq:
+      - id: width_tenths
+        type: b4
+      - id: start_tenths
+        type: b4
+        doc: Zero-based area index.
+  layer_selection:
+    seq:
+      - id: select_type
+        type: u1
+        enum: shared_values::select_type
+      - id: parameters
+        type:
+          switch-on: select_type
+          cases:
+            'shared_values::select_type::segment': quantity_selection
+            'shared_values::select_type::select_ic_continuously': quantity_selection
+            'shared_values::select_type::select_ic_randomly': random_selection
+            'shared_values::select_type::customize_segment': custom_selection
+            _: unknown_selection
+  quantity_selection:
+    seq:
+      - id: quantity
+        type: u2be
+  random_selection:
+    seq:
+      - id: maximum
+        type: u1
+      - id: minimum
+        type: u1
+  custom_selection:
+    seq:
+      - id: piece_ics
+        type: u1
+      - id: gap_ics
+        type: u1
+  unknown_selection:
+    seq:
+      - id: parameters
+        size: 2
+  layer_flags:
+    doc: 'Brightness algorithm 0..2 and brightness type 0..3; other values are preserved.'
+    seq:
+      - id: brightness_algorithm
+        type: b4
+      - id: unknown_type_high
+        type: b2
+      - id: brightness_gradient
+        type: b1
+      - id: unknown_type_low
+        type: b1
+  brightness_block:
+    seq:
+      - id: scope_start
+        type: u1
+      - id: scope_end
+        type: u1
+      - id: order
+        type: u1
+        enum: shared_values::brightness_order
+      - id: speed
+        type: u1
+      - id: brightest_retention
+        type: u1
+      - id: darkest_retention
+        type: u1
+  distribution:
+    seq:
+      - id: backwards
+        type: b1
+      - id: unknown_extensions
+        type: b3
+      - id: method
+        type: b4
+        doc: A colour_distribution value; other values are preserved.
+  movement:
+    seq:
+      - id: flags
+        type: movement_flags
+      - id: interval
+        type: u1
+      - id: speed
+        type: u1
+  movement_flags:
+    seq:
+      - id: unknown_high
+        type: b3
+      - id: enabled
+        type: b1
+      - id: unknown_middle
+        type: b1
+      - id: enter_exit_effect
+        type: b1
+      - id: direction
+        type: b2
+  section_palette_body:
+    seq:
+      - id: marker
+        contents: [0x0b]
+      - id: family
+        type: u1
+      - id: single
+        type: settings(family)
+        if: family != section_palette::layout::paired.to_i
+      - id: sections
+        type: section
+        if: family == section_palette::layout::paired.to_i
+        repeat: expr
+        repeat-expr: section_count
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+    instances:
+      section_count:
+        value: 2
+      encoded_size:
+        value: '2 + (family == section_palette::layout::paired.to_i ? sections[0].encoded_size + sections[1].encoded_size
+          : single.encoded_size) + padding.size'
+  settings:
+    instances:
+      has_secondary:
+        value: family == 110 or family == 113
+      encoded_size:
+        value: '2 + primary.encoded_size + (has_secondary ? secondary.encoded_size : 0)'
+    params:
+      - id: family
+        type: u1
+    seq:
+      - id: variant
+        type: u1
+      - id: speed
+        type: u1
+        valid:
+          expr: '_ >= 1 and _ <= 100 and (family != 113 or _ == 50)'
+      - id: secondary
+        type: palette
+        if: has_secondary
+      - id: primary
+        type: palette
+  palette:
+    instances:
+      encoded_size:
+        value: 1 + num_colours * sizeof<shared_values::rgb>
+    seq:
+      - id: num_colours
+        type: u1
+        valid:
+          min: 1
+          max: 8
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_colours
+  section:
+    instances:
+      encoded_size:
+        value: 2 + len_body
+    seq:
+      - id: family
+        type: u1
+      - id: len_body
+        type: u1
+        valid:
+          expr: '(family == 0 and _ == 0) or (family != 0 and _ >= 6)'
+      - id: body
+        type: settings(family)
+        size: len_body
+        if: family != 0
+  paint_diy:
+    doc: Painted DIY body (upload subtype 3).
+    seq:
+      - id: effect
+        type: u1
+        enum: effect_bodies::paint_effect
+      - id: speed
+        type: u1
+      - id: brightness
+        type: u1
+      - id: background
+        type: shared_values::rgb
+      - id: num_groups
+        type: u1
+      - id: groups
+        type: paint_group
+        repeat: expr
+        repeat-expr: num_groups
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  paint_group:
+    seq:
+      - id: num_segment_indices
+        type: u1
+      - id: fill
+        type: shared_values::rgb
+      - id: segment_indices
+        type: u1
+        repeat: expr
+        repeat-expr: num_segment_indices
+  pole_pair:
+    seq:
+      - id: mode
+        type: u1
+        enum: counted_palette_music::pole_mode
+        valid: counted_palette_music::pole_mode::paired
+      - id: pole
+        type: pole_part
+      - id: base
+        type: pole_part
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  pole_part:
+    seq:
+      - id: mode
+        type: u1
+        enum: counted_palette_music::pole_mode
+        valid:
+          in-enum: true
+      - id: len_body
+        type: u1
+      - id: body
+        type: pole_palette(mode, true)
+        size: len_body
+  pole_palette:
+    params:
+      - id: mode
+        type: u1
+        enum: counted_palette_music::pole_mode
+      - id: paired
+        type: bool
+    seq:
+      - id: num_palette
+        type: u1
+        valid:
+          expr: mode != counted_palette_music::pole_mode::paired and _ >= 1 and _ <= 8
+      - id: palette
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_palette
+      - id: tail
+        type:
+          switch-on: mode
+          cases:
+            'counted_palette_music::pole_mode::touching': touching
+            'counted_palette_music::pole_mode::rhythm': pole_rhythm
+            'counted_palette_music::pole_mode::hopping': hopping_range
+            'counted_palette_music::pole_mode::fusion': empty
+            'counted_palette_music::pole_mode::luminous': pole_luminous
+            'counted_palette_music::pole_mode::fantasy': empty
+            'counted_palette_music::pole_mode::stippling': empty
+            'counted_palette_music::pole_mode::splash': empty
+            'counted_palette_music::pole_mode::spring': empty
+      - id: padding
+        type: u1
+        valid:
+          expr: not paired and _ == 0
+        repeat: eos
+  touching:
+    seq:
+      - id: style
+        type: u1
+  pole_rhythm:
+    seq:
+      - id: style
+        type: u1
+      - id: gradient
+        type: u1
+      - id: colour
+        type: u1
+  hopping_range:
+    seq:
+      - id: base_colour
+        type: shared_values::rgb
+      - id: relative_brightness
+        type: u1
+      - id: speed
+        type: u1
+      - id: length_min
+        type: u1
+      - id: length_max
+        type: u1
+      - id: count_min
+        type: u1
+      - id: count_max
+        type: u1
+  empty:
+    seq: []
+  pole_luminous:
+    seq:
+      - id: point
+        type: u1
+      - id: gradient
+        type: u1
+  pole:
+    seq:
+      - id: mode
+        type: u1
+        enum: counted_palette_music::pole_mode
+        valid:
+          in-enum: true
+      - id: body
+        type: pole_palette(mode, false)
   power_reply:
     doc: Only the first byte is power.
     seq:

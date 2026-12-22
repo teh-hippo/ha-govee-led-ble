@@ -160,22 +160,6 @@ types:
         type: u1
         valid: 0
         repeat: eos
-  segmented_multi:
-    seq:
-      - id: sub
-        type: u1
-        enum: multi_sub
-        valid:
-          any-of: [multi_sub::scene, multi_sub::diy, multi_sub::music, multi_sub::static]
-      - id: sub_body
-        size: 16
-        type:
-          switch-on: sub
-          cases:
-            'multi_sub::scene': selectors::scene_with_music
-            'multi_sub::diy': selectors::diy_selector
-            'multi_sub::music': selectors::music_selector
-            'multi_sub::static': static_cmd
   multi_cmd:
     seq:
       - id: sub

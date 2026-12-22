@@ -8,16 +8,10 @@ meta:
     - ../../protocol/blocks/counted_palette_music
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/lamp_reports
-    - ../../protocol/blocks/parts
     - ../../protocol/blocks/power_on
-    - ../../protocol/blocks/segment_page
-    - ../../protocol/blocks/selectors
     - ../../protocol/blocks/source_parts
-    - ../../protocol/blocks/source_fade
-    - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
-    - ../../protocol/blocks/whole_colour
     - ../../protocol/blocks/upload
 doc: A floor lamp that projects ripples onto the ceiling and lights the room below.
 types:
@@ -73,16 +67,16 @@ types:
           switch-on: subtype
           cases:
             'effect_bodies::upload_subtype::music_body': music_body
-            'effect_bodies::upload_subtype::ripple_scene': effect_bodies::ripple_upload
-            'effect_bodies::upload_subtype::native_layers': source_fade
+            'effect_bodies::upload_subtype::ripple_scene': ripple_upload
+            'effect_bodies::upload_subtype::native_layers': source_fade_body
   music_body:
     seq:
       - id: effect
         type:
           switch-on: mode
           cases:
-            'counted_palette_music::side_mode::combined': counted_palette_music::side_pair
-            _: counted_palette_music::side
+            'counted_palette_music::side_mode::combined': side_pair
+            _: side
     instances:
       mode:
         pos: 0
@@ -113,7 +107,7 @@ types:
       - id: domains
         contents: [0x41, 0xa5, 0x42, 0x2c]
       - id: padding
-        type: standard_queries::zero_body
+        type: zero_body
   command_write:
     seq:
       - id: opcode
@@ -126,13 +120,13 @@ types:
         type:
           switch-on: opcode
           cases:
-            'command_op::power': standard_commands::power_cmd
-            'command_op::brightness': standard_commands::brightness_cmd
+            'command_op::power': power_cmd
+            'command_op::brightness': brightness_cmd
             'command_op::multi': multi
-            'command_op::part_enable': parts::enable
-            'command_op::power_on_behaviour': power_on::setting
+            'command_op::part_enable': enable
+            'command_op::power_on_behaviour': setting
         valid:
-          expr: 'opcode != command_op::part_enable or (_.as<parts::enable>.part >= 1 and _.as<parts::enable>.part <= 3)'
+          expr: 'opcode != command_op::part_enable or (_.as<enable>.part >= 1 and _.as<enable>.part <= 3)'
   multi:
     seq:
       - id: sub
@@ -145,10 +139,10 @@ types:
         type:
           switch-on: sub
           cases:
-            'subcommand::whole_static': whole_colour::colour
-            'subcommand::source': source_parts::command
+            'subcommand::whole_static': colour
+            'subcommand::source': command
             'subcommand::music': music_selector
-            'subcommand::scene': selectors::scene_with_music
+            'subcommand::scene': scene_with_music
             'subcommand::diy': fade_selector
   fade_selector:
     seq:
@@ -158,7 +152,7 @@ types:
           min: 1
           max: 240
       - id: padding
-        type: standard_queries::zero_body
+        type: zero_body
   music_selector:
     seq:
       - id: mode
@@ -169,7 +163,7 @@ types:
       - id: sensitivity
         type: u1
       - id: padding
-        type: standard_queries::zero_body
+        type: zero_body
   status_query:
     seq:
       - id: domain
@@ -188,8 +182,527 @@ types:
         type:
           switch-on: domain
           cases:
-            'standard_queries::domain::segments': standard_queries::segment_query_body(3)
-            _: standard_queries::zero_body
+            'standard_queries::domain::segments': segment_query_body(3)
+            _: zero_body
+  power_cmd:
+    seq:
+      - id: is_on
+        type: u1
+  brightness_cmd:
+    seq:
+      - id: percent
+        type: u1
+        valid:
+          max: 100
+  colour:
+    meta:
+      endian: be
+    seq:
+      - id: rgb_direct
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2
+      - id: rgb_preview
+        type: shared_values::rgb
+      - id: unknown_tail
+        size: 8
+  command:
+    seq:
+      - id: source
+        type: u1
+        enum: source_parts::light
+        valid:
+          in-enum: true
+      - id: operation
+        type: u1
+        enum: source_parts::setting
+        valid:
+          expr: _ == source_parts::setting::colour or _ == source_parts::setting::brightness or (_ == source_parts::setting::ripple
+            and source == source_parts::light::top)
+      - id: rgb
+        type: shared_values::rgb
+        if: source != source_parts::light::white and operation == source_parts::setting::colour
+      - id: kelvin
+        type: u2be
+        if: operation == source_parts::setting::colour
+      - id: level
+        type: u1
+        if: operation != source_parts::setting::colour
+        valid:
+          min: 'operation == source_parts::setting::ripple ? 0 : 1'
+          max: 100
+      - id: mask
+        type: u2le
+        if: source == source_parts::light::side
+        valid:
+          min: 1
+          max: source_parts::positions::side.to_i
+      - id: padding
+        size: len_padding
+    instances:
+      len_padding:
+        value: '14 - (operation == source_parts::setting::colour ? (source == source_parts::light::white ? 2 : 5) : 1) - (source
+          == source_parts::light::side ? 2 : 0)'
+  zero_body:
+    seq:
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  scene_with_music:
+    seq:
+      - id: code
+        type: u2le
+      - id: music_code
+        doc: Zero when scene audio is disabled.
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  enable:
+    seq:
+      - id: part
+        type: u1
+      - id: enabled
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: unknown_tail
+        size-eos: true
+  setting:
+    seq:
+      - id: selector
+        type: u1
+        enum: power_on::request
+        valid: power_on::request::state
+      - id: state
+        type: u1
+        enum: power_on::power_on_state
+        valid:
+          in-enum: true
+      - id: unknown_tail
+        size: 15
+  segment_query_body:
+    doc: Selects one of the model's segment reply groups.
+    params:
+      - id: group_count
+        type: u1
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+          max: group_count
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  side_pair:
+    seq:
+      - id: mode
+        type: u1
+        enum: counted_palette_music::side_mode
+        valid: counted_palette_music::side_mode::combined
+      - id: side
+        type: side_part
+      - id: top
+        type: side_part
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  side_part:
+    seq:
+      - id: mode
+        type: u1
+        enum: counted_palette_music::side_mode
+        valid:
+          in-enum: true
+      - id: len_body
+        type: u1
+      - id: body
+        type: side_palette(mode, true)
+        size: len_body
+  side_palette:
+    params:
+      - id: mode
+        type: u1
+        enum: counted_palette_music::side_mode
+      - id: paired
+        type: bool
+    seq:
+      - id: num_palette
+        type: u1
+        valid:
+          expr: mode != counted_palette_music::side_mode::combined and _ >= 1 and _ <= 8
+      - id: palette
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_palette
+      - id: tail
+        type:
+          switch-on: mode
+          cases:
+            'counted_palette_music::side_mode::stippling': empty
+            'counted_palette_music::side_mode::bloom': style
+            'counted_palette_music::side_mode::shiny': style
+            'counted_palette_music::side_mode::rhythm': side_rhythm
+            'counted_palette_music::side_mode::flowing_light': empty
+            'counted_palette_music::side_mode::luminous': empty
+            'counted_palette_music::side_mode::hopping': hopping_range
+      - id: padding
+        type: u1
+        valid:
+          expr: not paired and _ == 0
+        repeat: eos
+  empty:
+    seq: []
+  style:
+    seq:
+      - id: style
+        type: u1
+        enum: counted_palette_music::music_style
+        valid:
+          in-enum: true
+  side_rhythm:
+    seq:
+      - id: gradient
+        type: u1
+  hopping_range:
+    seq:
+      - id: base_colour
+        type: shared_values::rgb
+      - id: relative_brightness
+        type: u1
+      - id: speed
+        type: u1
+      - id: length_min
+        type: u1
+      - id: length_max
+        type: u1
+      - id: count_min
+        type: u1
+      - id: count_max
+        type: u1
+  side:
+    seq:
+      - id: mode
+        type: u1
+        enum: counted_palette_music::side_mode
+        valid:
+          in-enum: true
+      - id: body
+        type: side_palette(mode, false)
+  ripple_upload:
+    seq:
+      - id: len_side
+        type: u2be
+      - id: side
+        type: layered_effect
+        size: len_side
+      - id: len_top
+        type: u2be
+      - id: top
+        type: ripple_section
+        size: len_top
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  layered_effect:
+    instances:
+      header_size:
+        value: sizeof<u1>
+    doc: >
+      Layer-record container used by type-2 catalogue scenes and by Workshop uploads. Both use upload subtype 2.
+    seq:
+      - id: num_records
+        type: u1
+      - id: records
+        type: layer_record
+        repeat: expr
+        repeat-expr: num_records
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  layer_record:
+    instances:
+      encoded_size:
+        value: sizeof<u1> + len_body
+    seq:
+      - id: len_body
+        type: u1
+      - id: body
+        type: effect_layer
+        size: len_body
+  effect_layer:
+    instances:
+      encoded_size:
+        value: 17 + num_brightness_blocks * sizeof<brightness_block> + num_palette * sizeof<shared_values::rgb> + excess.size
+    seq:
+      - id: applied_area
+        type: applied_area
+      - id: selection
+        type: layer_selection
+      - id: layer_flags
+        type: layer_flags
+      - id: num_brightness_blocks
+        type: u1
+      - id: brightness_blocks
+        type: brightness_block
+        repeat: expr
+        repeat-expr: num_brightness_blocks
+      - id: distribution
+        type: distribution
+      - id: colour_speed
+        type: u1
+      - id: colour_retention
+        type: u1
+      - id: num_palette
+        type: u1
+      - id: palette
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_palette
+      - id: selected_area_movement
+        type: movement
+      - id: overall_movement
+        type: movement
+      - id: priority
+        type: u1
+      - id: excess
+        size-eos: true
+  applied_area:
+    doc: >
+      Width 0 is the canonical encoding for width 10; 0x00 and 0xa0 are therefore both full width at index 0 but stay byte-distinct
+      and must round-trip unchanged.
+    seq:
+      - id: width_tenths
+        type: b4
+      - id: start_tenths
+        type: b4
+        doc: Zero-based area index.
+  layer_selection:
+    seq:
+      - id: select_type
+        type: u1
+        enum: shared_values::select_type
+      - id: parameters
+        type:
+          switch-on: select_type
+          cases:
+            'shared_values::select_type::segment': quantity_selection
+            'shared_values::select_type::select_ic_continuously': quantity_selection
+            'shared_values::select_type::select_ic_randomly': random_selection
+            'shared_values::select_type::customize_segment': custom_selection
+            _: unknown_selection
+  quantity_selection:
+    seq:
+      - id: quantity
+        type: u2be
+  random_selection:
+    seq:
+      - id: maximum
+        type: u1
+      - id: minimum
+        type: u1
+  custom_selection:
+    seq:
+      - id: piece_ics
+        type: u1
+      - id: gap_ics
+        type: u1
+  unknown_selection:
+    seq:
+      - id: parameters
+        size: 2
+  layer_flags:
+    doc: 'Brightness algorithm 0..2 and brightness type 0..3; other values are preserved.'
+    seq:
+      - id: brightness_algorithm
+        type: b4
+      - id: unknown_type_high
+        type: b2
+      - id: brightness_gradient
+        type: b1
+      - id: unknown_type_low
+        type: b1
+  brightness_block:
+    seq:
+      - id: scope_start
+        type: u1
+      - id: scope_end
+        type: u1
+      - id: order
+        type: u1
+        enum: shared_values::brightness_order
+      - id: speed
+        type: u1
+      - id: brightest_retention
+        type: u1
+      - id: darkest_retention
+        type: u1
+  distribution:
+    seq:
+      - id: backwards
+        type: b1
+      - id: unknown_extensions
+        type: b3
+      - id: method
+        type: b4
+        doc: A colour_distribution value; other values are preserved.
+  movement:
+    seq:
+      - id: flags
+        type: movement_flags
+      - id: interval
+        type: u1
+      - id: speed
+        type: u1
+  movement_flags:
+    seq:
+      - id: unknown_high
+        type: b3
+      - id: enabled
+        type: b1
+      - id: unknown_middle
+        type: b1
+      - id: enter_exit_effect
+        type: b1
+      - id: direction
+        type: b2
+  ripple_section:
+    seq:
+      - id: num_records
+        type: u1
+      - id: records
+        type: ripple_record
+        repeat: expr
+        repeat-expr: num_records
+      - id: suffix
+        size-eos: true
+  ripple_record:
+    seq:
+      - id: len_body
+        type: u1
+      - id: body
+        type: ripple_parameters
+        size: len_body
+  ripple_parameters:
+    seq:
+      - id: effect
+        type: u1
+      - id: duration
+        type: u2be
+      - id: movement_speed
+        type: u1
+      - id: movement
+        type: u1
+      - id: colour_mode
+        type: u1
+      - id: colour_speed
+        type: u1
+      - id: suffix
+        size-eos: true
+  source_fade_body:
+    seq:
+      - id: layout
+        type: u1
+      - id: body
+        type:
+          switch-on: layout
+          cases:
+            1: whole
+            13: advanced
+            _: sections
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  whole:
+    seq:
+      - id: variant
+        contents: [0]
+      - id: fade
+        type: palette
+  palette:
+    seq:
+      - id: speed
+        type: u1
+        valid:
+          min: 1
+          max: 100
+      - id: num_colours
+        type: u1
+        valid:
+          min: 2
+          max: 8
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_colours
+  advanced:
+    seq:
+      - id: top_disabled
+        contents: [0, 0]
+      - id: side_family
+        contents: [1]
+      - id: len_side
+        type: u1
+      - id: side
+        size: len_side
+        type: whole
+        valid:
+          expr: len_side == 3 + _.fade.num_colours * 3
+  sections:
+    seq:
+      - id: length_high
+        contents: [0]
+      - id: len_top
+        type: u1
+      - id: top
+        type: ripple
+        size: len_top
+        valid:
+          expr: 'len_top == (_.enabled == 1 ? 6 + _.fade.num_colours * 3 : 3)'
+      - id: len_side
+        type: u1
+        valid:
+          expr: _parent.layout == len_top + _ + 4
+      - id: side
+        type: side_zone
+        size: len_side
+        valid:
+          expr: '_.family == 2 - top.enabled and len_side == (top.enabled == 1 ? 1 : 3 + _.fade.num_colours * 3)'
+      - id: bottom_disabled
+        contents: [1, 1]
+  ripple:
+    seq:
+      - id: flow_speed
+        type: u1
+        valid:
+          max: 100
+      - id: direction
+        contents: [1]
+      - id: enabled
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: family
+        contents: [2]
+        if: enabled == 1
+      - id: fade
+        type: palette
+        if: enabled == 1
+  side_zone:
+    seq:
+      - id: family
+        type: u1
+        valid:
+          any-of: [1, 2]
+      - id: fade
+        type: palette
+        if: family == 2
   notify:
     params:
       - id: segment_count

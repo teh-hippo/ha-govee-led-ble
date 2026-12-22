@@ -7,10 +7,7 @@ meta:
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/standard_queries
-    - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
-    - ../../protocol/blocks/selectors
-    - ../../protocol/blocks/whole_colour
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/projector
 doc: A projector that casts stars and moving colours onto walls and ceilings.
@@ -42,7 +39,7 @@ types:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::byte_index_upload': upload::frame_body
-            'framing::prefix::bulk': projector::appearance_request
+            'framing::prefix::bulk': appearance_request
       - id: checksum
         type: u1
   notify:
@@ -108,9 +105,9 @@ types:
         type:
           switch-on: opcode
           cases:
-            'projector::command_op::projection': projector::setting
-            'projector::command_op::playback': projector::playback
-            'projector::command_op::volume': projector::volume
+            'projector::command_op::projection': setting
+            'projector::command_op::playback': playback
+            'projector::command_op::volume': volume
             'projector::command_op::brightness': brightness_cmd
             'projector::command_op::multi': multi
   brightness_cmd:
@@ -136,10 +133,10 @@ types:
         type:
           switch-on: sub
           cases:
-            'mode::scene': selectors::scene_with_music
-            'mode::diy': selectors::diy_selector
+            'mode::scene': scene_with_music
+            'mode::diy': diy_selector
             'mode::appearance': appearance_selector
-            'mode::whole_static': whole_colour::colour
+            'mode::whole_static': colour
   appearance_selector:
     seq:
       - id: padding
@@ -163,11 +160,11 @@ types:
         type:
           switch-on: domain
           cases:
-            'domain::power': standard_queries::zero_body
-            'domain::brightness': standard_queries::zero_body
-            'domain::colour_mode': standard_queries::colour_mode_query_body
-            'domain::firmware': standard_queries::zero_body
-            'domain::hardware': standard_queries::hardware_query_body
+            'domain::power': zero_body
+            'domain::brightness': zero_body
+            'domain::colour_mode': colour_mode_query_body
+            'domain::firmware': zero_body
+            'domain::hardware': hardware_query_body
   status_reply:
     seq:
       - id: domain
@@ -214,6 +211,107 @@ types:
           in-enum: true
       - id: body
         size-eos: true
+  setting:
+    seq:
+      - id: selector
+        type: u1
+        valid:
+          any-of: [1, 3, 4, 6, 7]
+      - id: enabled
+        type: u1
+        valid:
+          max: 1
+      - id: padding
+        type: u1
+        repeat: expr
+        repeat-expr: 15
+        valid: 0
+  playback:
+    seq:
+      - id: playing
+        type: u1
+        valid:
+          max: 1
+      - id: track
+        type: u1
+        valid:
+          min: 1
+          max: 18
+      - id: padding
+        type: u1
+        repeat: expr
+        repeat-expr: 15
+        valid: 0
+  volume:
+    seq:
+      - id: level
+        type: u1
+        valid:
+          max: 100
+      - id: padding
+        type: u1
+        repeat: expr
+        repeat-expr: 16
+        valid: 0
+  scene_with_music:
+    seq:
+      - id: code
+        type: u2le
+      - id: music_code
+        doc: Zero when scene audio is disabled.
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  diy_selector:
+    seq:
+      - id: code
+        type: u2le
+  colour:
+    meta:
+      endian: be
+    seq:
+      - id: rgb_direct
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2
+      - id: rgb_preview
+        type: shared_values::rgb
+      - id: unknown_tail
+        size: 8
+  zero_body:
+    seq:
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  colour_mode_query_body:
+    seq:
+      - id: selector
+        type: u1
+        enum: standard_queries::colour_request
+        valid:
+          in-enum: true
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  hardware_query_body:
+    seq:
+      - id: selector
+        contents: [0x03]
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  appearance_request:
+    seq:
+      - id: selector
+        contents: [3, 5, 12]
+      - id: padding
+        type: u1
+        repeat: expr
+        repeat-expr: 15
+        valid: 0
   upload_ack:
     seq:
       - id: opcode

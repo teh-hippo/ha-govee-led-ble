@@ -122,11 +122,10 @@ including role restrictions.  If the dependency is unclear, name the missing evi
 
 ### Writes and replies
 
-Before reporting a missing write, follow the opcode through the model's command dispatch into the imported block
+Before reporting a missing write, follow the opcode through the model's command dispatch in its `.ksy`
 and check the selector and allowed values.  A matching query or reply does not prove a write.
 
-For readback, follow the reply dispatch and imported blocks, including every model and identity that uses a block
-you change.  Check how the reference handles each field: keeps it raw, clamps it, treats it as zero or nonzero,
+For readback, follow the reply dispatch.  Check how the reference handles each field: keeps it raw, clamps it, treats it as zero or nonzero,
 ignores it or rejects it.  Kaitai can reject an entire reply over a field the runtime never consumes.
 
 #### How the reference reads a value
@@ -139,9 +138,6 @@ A light's page is everything that reads its replies: the connection reads, the r
 any parser the page swaps in after connecting.  Two pages can read the same message differently.
 Name the messages this light is expected to send.  A general parser that could read another mode does not show that
 the light uses it.  List replies for features outside our scope once, as opaque, rather than modelling them.
-
-Auditing one model can only show that a shared type fits *that* model.  Whether it may stay shared is decided
-afterwards, by comparing the results of every model that uses it.
 
 Give every reply its own type, [separate from the command](architecture.md#what-is-common-and-what-belongs-to-a-model).
 Limit a reply value only where the reference rejects it.  Keep unsupported replies opaque;

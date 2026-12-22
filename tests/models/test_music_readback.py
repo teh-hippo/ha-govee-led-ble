@@ -1,7 +1,7 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root, serialize
+from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
 
@@ -89,4 +89,4 @@ def test_music_readback_preserves_known_fields_and_opaque_suffix(sku: str, prefi
 
     assert (music.rgb.red, music.rgb.green, music.rgb.blue) == (18, 52, 86)
     assert {name: getattr(music, name) for name in flags} == flags
-    assert serialize(notify, len(packet)) == packet
+    assert music.unknown_tail == packet[2 + len(bytes.fromhex(prefix)) + 3 : -1]

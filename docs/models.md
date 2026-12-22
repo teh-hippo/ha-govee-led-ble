@@ -37,13 +37,13 @@ Reuse a preset list only when the variants, order, defaults and geometry agree.
 Where a preset overrides the route, declare its editor and saved scene codes and reply layout.
 Do not infer a reply layout from the upload number or a scene code from the preset ID.
 
-A model's own files are declarative.  The registry finds `models/<sku>/` and `make protocol` finds its
+A model's own files are declarative, apart from an [extension file](architecture.md#what-is-common-and-what-belongs-to-a-model).  The registry finds `models/<sku>/` and `make protocol` finds its
 `.ksy` automatically.  For new SKUs, add the [required baseline evidence](compatibility.md#the-byte-baseline).
 
 | File | What it holds |
 |---|---|
 | `models/<sku>/__init__.py` | `MODEL`: compose typed values from `vocab` and the [model modules](architecture.md#3-a-model-on-disk). |
-| `models/<sku>/<sku>.ksy` | Every frame the lamp takes and sends, built from `protocol/blocks/`. |
+| `models/<sku>/<sku>.ksy` | Every message the lamp takes and sends, [in its own words](architecture.md#what-is-common-and-what-belongs-to-a-model). |
 | `models/<sku>/scenes.json` | Its scene catalogue, or none: `Scenes.catalogue` may name a model it shares one with. |
 | `manifest.json` | Its Bluetooth name matchers. The discovery test in [`tests/models/test_models.py`](../tests/models/test_models.py) prints the exact lines. |
 | `README.md` | Its SKU in the matching device-support group, added by hand when the model ships. |
@@ -133,13 +133,12 @@ generic and name it for what it does, never for a model. No SKU appears in `prot
 `studio/`, the HA layer or the panel.  Give each shared change its own small commit with a focused test.
 
 **Start with a declaration.** [H617A](../custom_components/ha_govee_led_ble/models/h617a) illustrates the normal
-shape: a model schema, a typed declaration selecting building blocks, and its scene catalogue. It is an example of
-composition, not evidence that another model behaves like it. A different value, gate or combination expressible
+shape: a model schema, a typed declaration selecting building blocks, and its scene catalogue. Copying a similar
+lamp's `.ksy` is a fine start, but not evidence: check each message against the reference for the new lamp. A different value, gate or combination expressible
 in the declaration is model data, not a reason to change a building block.
 
 Reuse an existing setting or geometry source only when the evidence supports it.  Never invent options to make it fit.
-If a block was hard to find, improve its pointer instead of duplicating it.  Prefer composing simpler blocks over
-adding conditionals for ordinary variation.
+If an existing writer was hard to find, improve its pointer.  Add a second writer rather than a condition inside one.
 
 ## Layout of `__init__.py`
 
