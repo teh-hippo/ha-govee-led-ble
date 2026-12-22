@@ -13,7 +13,7 @@ from custom_components.ha_govee_led_ble.effects.content import EffectError, Item
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Register, resolve
-from custom_components.ha_govee_led_ble.protocol.transport import uploads
+from custom_components.ha_govee_led_ble.protocol.transport import uploads, word_indexed_uploads
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
@@ -32,7 +32,7 @@ from custom_components.ha_govee_led_ble.runtime.status import Ack, decode
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.conftest import call, govee_entry
 from tests.fake_lamp import ADDRESS, BYTE_INDEX_UPLOAD_PREFIX, FINAL_BYTE_INDEX, Domain, frame, lamp_for
-from tests.studio_client import ws
+from tests.studio_client import apply_custom_effect, live, saved, ws
 
 LAMP_SKU = "H7020"
 
@@ -194,6 +194,82 @@ async def test_h7046_restores_the_three_colours_of_each_bulb(hass, lamp) -> None
         assert ("gradient", 3) not in unconfirmed and ("gradient", 20) in unconfirmed
     finally:
         await device.release()
+
+
+@pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
+async def test_linked_bulb_designs_follow_library_on_live_and_apply(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    entry = await setup_entry(lamp.speaks.model.sku)
+    model = entry.runtime_data.resolved
+    client = await hass_ws_client(hass)
+    child = {"kind": "palette", "family": 114, "variant": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
+    design = await saved(client, "Ocean", child)
+    group = {"bulbs": [1, 2], "design_id": design["id"]}
+    effect = await saved(client, "Garden", {"kind": "grouped", "groups": [group]})
+    revised = {**child, "palette": [[91, 62, 73], [1, 2, 3]]}
+    update = await ws(
+        client,
+        "library/update",
+        item_id=design["id"],
+        expected_version=1,
+        expected_updated_at=design["updated_at"],
+        name="Ocean",
+        content=revised,
+    )
+    assert update["success"], update
+    changed = update["result"]["item"]
+    assert any(item.get("design_ids") == [design["id"]] for item in update["result"]["library"]["items"])
+    expected = {"kind": "grouped", "groups": [{"bulbs": [1, 2], "child": revised}]}
+    intent = compile_content(model, expected, diy_code=23).intent
+    assert isinstance(intent, AuthoredUpload)
+    consent = {
+        "config_entry_id": entry.entry_id,
+        "destination": 23,
+        "minimum": 1,
+        "maximum": 240,
+        "overwrite_confirmed": True,
+    }
+    mark = len(lamp.written)
+    preview = await live(client, entry, 1, effect["content"], diy_destination_consent=consent)
+    assert preview["success"], preview
+    await hass.async_block_till_done()
+    assert intent.payload in next(word_indexed_uploads(lamp.written[mark:]))[1]
+    mark = len(lamp.written)
+    await apply_custom_effect(
+        hass, f"light.govee_{model.sku.lower()}", effect="Garden", diy_destination=23, overwrite_confirmed=True
+    )
+    assert intent.payload in next(word_indexed_uploads(lamp.written[mark:]))[1]
+    nested = await ws(
+        client,
+        "library/create",
+        name="Nested",
+        content={"kind": "grouped", "groups": [{"bulbs": [1], "design_id": effect["id"]}]},
+    )
+    assert nested["error"]["code"] == "invalid_format"
+    invalid = await ws(
+        client,
+        "library/update",
+        item_id=design["id"],
+        expected_version=changed["version"],
+        expected_updated_at=changed["updated_at"],
+        name="Ocean",
+        content=effect["content"],
+    )
+    assert invalid["error"]["code"] == "invalid_format"
+    deleted = await ws(
+        client,
+        "library/delete",
+        item_id=changed["id"],
+        expected_version=changed["version"],
+        expected_updated_at=changed["updated_at"],
+    )
+    assert deleted["success"]
+    replacement = (await ws(client, "library/get", item_id=effect["id"]))["result"]["item"]
+    assert replacement["version"] == 2
+    plain = replacement["content"]["groups"][0]
+    assert "design_id" not in plain and plain["bulbs"] == group["bulbs"]
+    assert plain["child"]["palette"] == [[255, 214, 170]] * 2
+    assert frames(model, compile_content(model, replacement["content"], diy_code=23).intent)
 
 
 def test_h7046_drawing_gate_applies_to_group_children() -> None:

@@ -10,7 +10,60 @@ import type { PaintedSegmentDraft } from "./effect-editor-model";
 import { rgbToHex } from "./ui-utils";
 import type { RGB } from "./types";
 
-export class GoveePaintedSegmentEditor extends LitElement {
+export function fillActions(disabled: boolean, fill: () => void, clear: () => void) {
+  return html`
+    <button class="paint-off" type="button" ?disabled=${disabled} @click=${fill}>Fill all</button>
+    <button class="paint-off" type="button" ?disabled=${disabled} @click=${clear}>Clear all</button>`;
+}
+
+export abstract class PaintedStrip extends LitElement {
+  @property({ type: Boolean }) public disabled = false;
+  private pointer?: number;
+  private last?: number;
+
+  protected abstract selectSegment(index: number, interaction: LivePreviewInteraction): void;
+
+  private hit(event: MouseEvent) {
+    return (event.target as Element).closest<HTMLElement>("[data-segment]");
+  }
+
+  protected pointerStarted(event: PointerEvent) {
+    const target = this.hit(event);
+    if (!target || this.disabled || !event.isPrimary || this.pointer !== undefined ||
+        (event.button !== 0 && event.pointerType !== "touch")) return;
+    event.preventDefault();
+    this.pointer = event.pointerId;
+    this.last = Number(target.dataset.segment);
+    target.setPointerCapture(event.pointerId);
+    this.selectSegment(this.last, "changing");
+  }
+
+  protected pointerMoved(event: PointerEvent) {
+    if (event.pointerId !== this.pointer || this.disabled) return;
+    const target = this.shadowRoot?.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-segment]");
+    const index = Number(target?.dataset.segment);
+    if (Number.isInteger(index) && index !== this.last) {
+      this.last = index;
+      this.selectSegment(index, "changing");
+    }
+  }
+
+  protected pointerCompleted(event: PointerEvent) {
+    if (event.pointerId !== this.pointer) return;
+    const target = this.hit(event);
+    if (target?.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+    this.pointer = undefined;
+    if (this.last !== undefined && !this.disabled) this.selectSegment(this.last, "committed");
+    this.last = undefined;
+  }
+
+  protected segmentClicked(event: MouseEvent) {
+    const target = this.hit(event);
+    if (target && !this.disabled && event.detail === 0) this.selectSegment(Number(target.dataset.segment), "committed");
+  }
+}
+
+export class GoveePaintedSegmentEditor extends PaintedStrip {
   @property({ attribute: false })
   public segments: PaintedSegmentDraft[] = [];
 
@@ -20,15 +73,8 @@ export class GoveePaintedSegmentEditor extends LitElement {
   @property({ type: Boolean })
   public physical = false;
 
-  @property({ type: Boolean })
-  public disabled = false;
-
   @state()
   private columns = 0;
-
-  private paintingPointerId?: number;
-  private paintingPointerTarget?: HTMLElement;
-  private lastPaintedSegment?: number;
 
   private readonly layoutChanged = (): void => {
     const grid = this.shadowRoot?.querySelector<HTMLElement>(".segments");
@@ -54,7 +100,8 @@ export class GoveePaintedSegmentEditor extends LitElement {
         <h3 class="section-title" id="painted-segments-heading">
           ${this.physical ? "Physical ICs" : "Painted segments"}
         </h3>
-        <div class="segments">
+        <div class="segments" @pointerdown=${this.pointerStarted} @pointermove=${this.pointerMoved}
+          @pointerup=${this.pointerCompleted} @pointercancel=${this.pointerCompleted} @click=${this.segmentClicked}>
           ${this.segments.map(
             (colour, index) => {
               const off = colour === null;
@@ -69,13 +116,6 @@ export class GoveePaintedSegmentEditor extends LitElement {
                   ? `${this.physical ? "IC" : "Segment"} ${index + 1}, ${this.physical ? "background" : "off"}`
                   : `${this.physical ? "IC" : "Segment"} ${index + 1}, ${rendered}`}
                 ?disabled=${this.disabled}
-                @pointerdown=${(event: PointerEvent) =>
-                  this.pointerStarted(index, event)}
-                @pointermove=${this.pointerMoved}
-                @pointerup=${this.pointerCompleted}
-                @pointercancel=${this.pointerCancelled}
-                @click=${(event: MouseEvent) =>
-                  this.segmentClicked(index, event)}
               ><span class="segment-number" aria-hidden="true">${index + 1}</span></button>
               ${this.columns > 0 && (index + 1) % this.columns === 0 && index + 1 < this.segments.length
                 ? html`<span class="flow-wrap" aria-hidden="true">${index + 1} &#8629; ${index + 2}</span>`
@@ -88,79 +128,7 @@ export class GoveePaintedSegmentEditor extends LitElement {
     `;
   }
 
-  private pointerStarted(index: number, event: PointerEvent): void {
-    if (
-      this.disabled ||
-      !event.isPrimary ||
-      this.paintingPointerId !== undefined ||
-      (event.button !== 0 && event.pointerType !== "touch")
-    ) {
-      return;
-    }
-    event.preventDefault();
-    const target = event.currentTarget as HTMLElement;
-    this.paintingPointerId = event.pointerId;
-    this.paintingPointerTarget = target;
-    this.lastPaintedSegment = index;
-    target.setPointerCapture(event.pointerId);
-    this.selectSegment(index, "changing");
-  }
-
-  private pointerMoved(event: PointerEvent): void {
-    if (event.pointerId !== this.paintingPointerId || !this.shadowRoot) {
-      return;
-    }
-    const target = this.shadowRoot
-      .elementFromPoint(event.clientX, event.clientY)
-      ?.closest<HTMLElement>("[data-segment]");
-    const index = Number(target?.dataset.segment);
-    if (
-      Number.isInteger(index) &&
-      index !== this.lastPaintedSegment
-    ) {
-      this.lastPaintedSegment = index;
-      this.selectSegment(index, "changing");
-    }
-  }
-
-  private pointerCompleted(event: PointerEvent): void {
-    if (event.pointerId !== this.paintingPointerId) {
-      return;
-    }
-    const index = this.lastPaintedSegment;
-    this.finishPointer(event);
-    if (index !== undefined) {
-      this.selectSegment(index, "committed");
-    }
-  }
-
-  private pointerCancelled(event: PointerEvent): void {
-    if (event.pointerId !== this.paintingPointerId) {
-      return;
-    }
-    const index = this.lastPaintedSegment;
-    this.finishPointer(event);
-    if (index !== undefined) {
-      this.selectSegment(index, "committed");
-    }
-  }
-
-  private finishPointer(event: PointerEvent): void {
-    if (this.paintingPointerTarget?.hasPointerCapture(event.pointerId)) {
-      this.paintingPointerTarget.releasePointerCapture(event.pointerId);
-    }
-    this.paintingPointerId = undefined;
-    this.paintingPointerTarget = undefined;
-    this.lastPaintedSegment = undefined;
-  }
-
-  private segmentClicked(index: number, event: MouseEvent): void {
-    if (!this.disabled && event.detail === 0) {
-      this.selectSegment(index, "committed");
-    }
-  }
-
-  private selectSegment(
+  protected selectSegment(
     index: number,
     interaction: LivePreviewInteraction,
   ): void {

@@ -249,7 +249,10 @@ export type FadeContent = { speed: number; palette: RGB[] } & (
 
 export interface GroupedContent {
   kind: "grouped";
-  groups: { bulbs: number[]; child: PaletteContent | DrawingContent }[];
+  groups: {
+    bulbs: number[]; child: PaletteContent | DrawingContent; name?: string;
+    design_id?: string; design_version?: number; designDraft?: boolean;
+  }[];
 }
 export interface SceneGroupsContent {
   kind: "scene_groups";
@@ -492,6 +495,7 @@ export type EffectContent = KnownEffectContent | OpaqueContent;
 
 export interface LibraryOrigin { kind: string; source_id: string | null }
 export interface LibrarySummary {
+  design_ids?: string[];
   id: string;
   version: number;
   updated_at: string;

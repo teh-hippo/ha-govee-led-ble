@@ -5,7 +5,7 @@ import "./custom-effect-browser";
 import "./custom-effect-editor";
 import "./info-control";
 import "./music-profile-editor";
-import "./painted-segment-editor";
+import { fillActions } from "./painted-segment-editor";
 import "./scene-browser";
 import "./single-colour-field";
 import "./slider-control";
@@ -964,8 +964,13 @@ export class GoveeLedEffectStudio extends LitElement {
     }
     if (this.content.kind === "grouped" && this.model.editorCatalogue) {
       return html`${this.renderEditorHeading()}${renderBulbGroups(
-        this.content, this.model.editorCatalogue, this.editorDisabled,
+        this.content, this.model.editorCatalogue, this.model.selectedDevice?.segment_count ?? 0, this.editorDisabled,
         (content, interaction) => this.editor.customContentChanged(content, interaction),
+        this.controller.api && {
+          api: this.controller.api, admin: this.isAdmin && !this.model.stateUpdatesUnavailable,
+          items: this.model.library.items, available: item => this.libraryItemAvailable(item),
+          effectId: this.currentItem?.id,
+        },
       )}`;
     }
     if (this.content.kind === "drawing") {
@@ -1287,6 +1292,7 @@ export class GoveeLedEffectStudio extends LitElement {
 
   private renderDeleteConfirmation() {
     const candidate = this.model.deleteCandidate!;
+    const affected = this.model.library.items.filter(item => item.design_ids?.includes(candidate.id));
     const discardsOpenEdits =
       candidate.discardsOpenEdits === true ||
       (this.currentItem?.id === candidate.id && this.model.dirty);
@@ -1306,6 +1312,7 @@ export class GoveeLedEffectStudio extends LitElement {
             <strong>${candidate.name}</strong> will be permanently removed
             from the shared Effect Studio library. This cannot be undone.
           </p>
+          ${affected.length ? html`<p>${affected.map(item => item.name).join(", ")} will use warm white instead.</p>` : nothing}
           ${discardsOpenEdits
             ? html`<p>Unsaved changes in the open effect will be discarded.</p>`
             : nothing}
@@ -1661,12 +1668,8 @@ export class GoveeLedEffectStudio extends LitElement {
               <span class="paint-off-swatch" aria-hidden="true"></span>
               ${physical ? "Background" : "Off"}
             </button>
-            ${isStatic ? html`
-              <button class="paint-off" type="button" ?disabled=${this.editorDisabled}
-                @click=${() => this.editor.fillStaticSegments(this.model.activePaintBrush)}>Fill all</button>
-              <button class="paint-off" type="button" ?disabled=${this.editorDisabled}
-                @click=${() => this.editor.fillStaticSegments([0, 0, 0])}>Clear all</button>
-            ` : nothing}
+            ${isStatic ? fillActions(this.editorDisabled, () => this.editor.fillStaticSegments(this.model.activePaintBrush),
+              () => this.editor.fillStaticSegments([0, 0, 0])) : nothing}
           </div>
         </section>
 
@@ -1975,6 +1978,8 @@ export class GoveeLedEffectStudio extends LitElement {
   private renderEditorHeading(
     options: { save?: boolean; title?: unknown } = {},
   ) {
+    const id = this.currentItem?.id;
+    const affected = id ? this.model.library.items.filter(item => item.design_ids?.includes(id)) : [];
     return html`
       <div class="editor-heading">
         <div class="editor-heading-title">
@@ -1995,6 +2000,7 @@ export class GoveeLedEffectStudio extends LitElement {
             .map((action) => this.renderEditorAction(action))}
         </div>
       </div>
+      ${affected.length ? html`<p>Saving updates ${affected.map(item => item.name).join(", ")} on their next run.</p>` : nothing}
       ${this.renderDiyDestinationConsent()}
     `;
   }

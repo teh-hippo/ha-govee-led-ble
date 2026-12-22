@@ -11,14 +11,41 @@ from homeassistant.core import HomeAssistant
 
 from ..const import DOMAIN, EFFECT_CATEGORIES, EFFECT_CUSTOM, EFFECT_OFF
 from ..effect_names import entries, normalise, reserved_template_names
-from ..effects import grouped
-from ..effects.compiler import compile_content, content_route
+from ..effects import drawing, grouped
+from ..effects.compiler import Compiled, compile_content, content_route
 from ..effects.content import EffectError, Item
-from ..models.vocab import Model
-from .store import Library
+from ..models.vocab import EffectKind, Model
+from .store import Library, NotFoundError
 
 EDITOR_EXTENSION_KEY = f"{DOMAIN}.editor"
 ACTIVATION_MATCH = "activation_match"
+WARM_WHITE = [255, 214, 170]
+
+
+def _design_ids(content: Mapping[str, Any]) -> list[str]:
+    if content.get("kind") != EffectKind.GROUPED:
+        return []
+    groups = content.get("groups")
+    return (
+        [group["design_id"] for group in groups if isinstance(group, dict) and isinstance(group.get("design_id"), str)]
+        if isinstance(groups, list)
+        else []
+    )
+
+
+def _plain_design(group: dict[str, Any]) -> dict[str, Any]:
+    child = group["child"]
+    if child["kind"] == EffectKind.DRAWING:
+        child = drawing.defaults("bulb")["content"]
+        child["background"] = WARM_WHITE
+        child["layers"][0]["pixels"][0] = WARM_WHITE
+    elif isinstance(child.get("palette"), list):
+        child = {**child, "palette": [WARM_WHITE for _ in child["palette"]]}
+        if isinstance(child.get("secondary"), list):
+            child["secondary"] = [WARM_WHITE for _ in child["secondary"]]
+    else:
+        raise EffectError("expected a saved palette")
+    return {"bulbs": group["bulbs"], "name": "Warm white", "child": child}
 
 
 class SourceKind(StrEnum):
@@ -56,7 +83,13 @@ class SavedEffects:
             return None
         if stored.get("version") != active.get("item_version") or stored.get("content_hash") != active["content_hash"]:
             return None
+        if self.design_versions(stored["content"]) != active.get("design_versions", {}):
+            return None
         return stored
+
+    def design_versions(self, content: Mapping[str, Any]) -> dict[str, int]:
+        items = self.library.document.data["items"]
+        return {key: items[key]["version"] for key in _design_ids(content) if key in items}
 
     def summary(self, item: Item) -> dict[str, Any]:
         summary: dict[str, Any] = {
@@ -69,6 +102,8 @@ class SavedEffects:
             "origin": item.origin,
         }
         template = item.content.get("template")
+        if item.kind == EffectKind.GROUPED:
+            summary["design_ids"] = _design_ids(item.content)
         if isinstance(template, dict):
             summary["template"] = template
         return summary
@@ -93,11 +128,74 @@ class SavedEffects:
         if kind == "saved":
             raise SavedNameError("name_conflict", f"another saved effect is named {name!r}")
 
+    def resolve_designs(self, content: dict[str, Any]) -> dict[str, Any]:
+        """Read one library generation. Only drawing and palette leaves can be linked."""
+        if content.get("kind") != EffectKind.GROUPED:
+            return content
+        if not isinstance(content.get("groups"), list):
+            raise EffectError("expected bulb groups")
+        groups = []
+        for group in content["groups"]:
+            if not isinstance(group, dict) or not isinstance(group.get("bulbs"), list):
+                raise EffectError("expected a bulb selection")
+            if "design_id" not in group:
+                child = group.get("child")
+                if not isinstance(child, dict) or child.get("kind") not in (EffectKind.PALETTE, EffectKind.DRAWING):
+                    raise EffectError("expected a palette or drawing")
+                groups.append(group)
+                continue
+            if not isinstance(group["design_id"], str):
+                raise EffectError("expected a saved design ID")
+            try:
+                design = self.library.get(group["design_id"])
+            except NotFoundError as err:
+                raise EffectError("the linked design was deleted; reload the effect") from err
+            if design.kind not in (EffectKind.PALETTE, EffectKind.DRAWING):
+                raise EffectError("a saved bulb design must be a palette or drawing")
+            groups.append(
+                {
+                    "bulbs": group["bulbs"],
+                    "design_id": design.id,
+                    "name": design.name,
+                    "child": design.content,
+                    "design_version": design.version,
+                }
+            )
+        return {**content, "groups": groups}
+
+    def compile(self, model: Model, content: dict[str, Any], diy_code: int | None, *, draft: bool = False) -> Compiled:
+        """Use the embedded design only when its current revision cannot run on this identity."""
+        resolved = self.resolve_designs(content)
+        if resolved is not content:
+            for saved, current in zip(content["groups"], resolved["groups"], strict=True):
+                if "design_id" not in current or "child" not in saved or current["child"] == saved["child"]:
+                    continue
+                try:
+                    compile_content(model, {"kind": EffectKind.GROUPED, "groups": [current]}, diy_code)
+                except EffectError:
+                    current["child"] = saved["child"]
+        return compile_content(model, resolved, diy_code, draft=draft)
+
+    def _check_links(self, item: Item) -> None:
+        if item.id in _design_ids(item.content):
+            raise EffectError("a bulb effect cannot link to itself")
+        if item.kind not in (EffectKind.PALETTE, EffectKind.DRAWING) and any(
+            item.id in _design_ids(other.content) for other in self.library.items()
+        ):
+            raise EffectError("a linked design must remain a palette or drawing")
+        if self.resolve_designs(item.content) != item.content:
+            raise EffectError("a linked design changed; refresh the effect")
+
     async def create(self, name: str, content: dict[str, Any], labels: list[int] | None) -> Item:
         self._check_name(name)
-        item = Item.new(name, grouped.materialise(content))
+        item = Item.new(name, self.resolve_designs(grouped.materialise(content)))
         item = replace(item, extensions=_labels(item, {}, labels))
-        await self.library.put(item, new=True, check=lambda: self._check_name(name))
+
+        def check() -> None:
+            self._check_name(name)
+            self._check_links(item)
+
+        await self.library.put(item, new=True, check=check)
         return item
 
     async def update(
@@ -105,7 +203,7 @@ class SavedEffects:
     ) -> Item:
         current = self.library.expect(item_id, version, updated_at)
         self._check_name(name, item_id, current.name)
-        draft = Item.new(name, grouped.materialise(content))
+        draft = Item.new(name, self.resolve_designs(grouped.materialise(content)))
         item = Item(
             id=current.id,
             version=current.version + 1,
@@ -120,12 +218,35 @@ class SavedEffects:
         def check() -> None:
             self.library.expect(item_id, version, updated_at)
             self._check_name(name, item_id, current.name)
+            self._check_links(item)
 
         await self.library.put(item, new=False, check=check)
         return item
 
     async def delete(self, item_id: str, version: int, updated_at: str) -> None:
-        await self.library.delete(item_id, lambda: self.library.expect(item_id, version, updated_at))
+        def replacements() -> list[Item]:
+            changed = []
+            for item in self.library.items():
+                if item_id not in _design_ids(item.content):
+                    continue
+                groups = [
+                    _plain_design(group) if group.get("design_id") == item_id else group
+                    for group in item.content["groups"]
+                ]
+                changed.append(
+                    replace(
+                        item,
+                        content={**item.content, "groups": groups},
+                        content_hash=None,
+                        version=item.version + 1,
+                        updated_at=_after(item.updated_at),
+                    )
+                )
+            return changed
+
+        await self.library.delete(
+            item_id, lambda: self.library.expect(item_id, version, updated_at), replacements=replacements
+        )
 
     def compatibility(self, entry: ConfigEntry, item: Item) -> dict[str, Any]:
         """Whether this lamp's identity runs the item: it compiles, and the lamp's rules build every frame."""
@@ -134,7 +255,7 @@ class SavedEffects:
             content = item.content
             route = content_route(coordinator.resolved, content)
             diy_code = route.destination_range[0] if route is not None and route.destination_range is not None else None
-            coordinator.device.check(compile_content(coordinator.resolved, content, diy_code).intent)
+            coordinator.device.check(self.compile(coordinator.resolved, content, diy_code).intent)
         except (EffectError, KeyError, TypeError, ValueError) as err:
             return {"state": "incompatible", "reasons": [str(err)], "version": item.version}
         return {"state": "compatible", "reasons": [], "version": item.version}

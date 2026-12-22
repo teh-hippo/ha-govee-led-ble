@@ -895,6 +895,11 @@ export class PanelController {
       return false;
     }
     this.model.patch({ library: snapshot });
+    if (this.model.content.kind === "grouped" && snapshot.items.some(item =>
+      (item.kind === "drawing" || item.kind === "palette") &&
+      this.model.selectedDevice?.effect_compatibilities?.[item.id]?.version !== item.version)) {
+      void this.refreshSelectedDevice(this.model.editorTransitionEpoch);
+    }
     if (this.model.saving) {
       return true;
     }
@@ -1431,6 +1436,7 @@ export class PanelController {
 
   public async saveAs(name: string): Promise<boolean> {
     if (
+      !this.model.completeDraft ||
       !this.api ||
       !this.model.isAdmin ||
       this.model.stateUpdatesUnavailable ||

@@ -18,7 +18,6 @@ from homeassistant.util.hass_dict import HassKey
 
 from ..const import DOMAIN
 from ..defaults import get_defaults
-from ..effects.compiler import compile_content
 from ..effects.content import STATIC_RGB_KIND, check_document
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission
@@ -88,7 +87,8 @@ class Studio:
         """Compile, take ownership from any Live session, deliver, then read back activation."""
         coordinator = entry.runtime_data
         submission = CompiledSubmission(coordinator.resolved)
-        compiled = compile_content(
+        design_versions = self.saved.design_versions(content)
+        compiled = self.saved.compile(
             submission.model, content, diy_code, draft=source.get("source_kind") == SourceKind.SNAPSHOT
         )
         if entry.entry_id in self.live.applying:
@@ -158,6 +158,8 @@ class Studio:
             "item_id": record["item_id"],
             "item_version": record["item_version"],
         }
+        if design_versions:
+            active_effect["design_versions"] = design_versions
         if compiled.kind == STATIC_RGB_KIND and isinstance(compiled.intent, intents.SegmentColour):
             expected: list[list[int] | None] = [None] * submission.model.segments
             for segments, colour in compiled.intent.groups:

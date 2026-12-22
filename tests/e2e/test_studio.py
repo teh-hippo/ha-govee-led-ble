@@ -696,7 +696,7 @@ async def test_apply_refuses_changed_identity_before_upload(hass, setup_entry, l
         return compiled
 
     if during == "compile":
-        monkeypatch.setattr("custom_components.ha_govee_led_ble.studio.compile_content", compile_changed)
+        monkeypatch.setattr("custom_components.ha_govee_led_ble.studio.saved.compile_content", compile_changed)
     else:
         lamp.versions[Domain.firmware] = b"1.05.00"
     with pytest.raises(ValueError, match="effect identity changed"):

@@ -9,6 +9,7 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError, Item
+from custom_components.ha_govee_led_ble.effects.drawing import defaults
 from custom_components.ha_govee_led_ble.models.vocab import Recipe, resolve
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.runtime.intents import (
@@ -42,6 +43,27 @@ async def test_removing_a_device_forgets_only_its_music(hass) -> None:
     studio.live.retained_music.update({("first", "rhythm"): {}, ("second", "rhythm"): {}})
     await studio.forget_entry("first")
     assert set(studio.live.retained_music) == {("second", "rhythm")}
+
+
+async def test_linked_drawing_cannot_link_to_itself_and_deletes_atomically(hass) -> None:
+    studio = Studio(hass)
+    await studio.load()
+    design = await studio.saved.create("Stars", defaults("bulb")["content"], None)
+    content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
+    with pytest.raises(EffectError, match="itself"):
+        await studio.saved.update(design.id, design.name, content, design.version, design.updated_at, None)
+    effects = [await studio.saved.create(name, content, None) for name in ("Patio", "Garden")]
+    generation = studio.library.generation
+    await studio.saved.delete(design.id, design.version, design.updated_at)
+    reopened = Studio(hass)
+    await reopened.load()
+    assert reopened.library.generation == generation + 1
+    for effect in effects:
+        replacement = reopened.library.get(effect.id)
+        assert replacement.version == effect.version + 1 and replacement.content_hash != effect.content_hash
+        group = replacement.content["groups"][0]
+        assert "design_id" not in group
+        assert group["child"]["background"] == group["child"]["layers"][0]["pixels"][0] == [255, 214, 170]
 
 
 async def test_offline_grouped_create_and_update_reopen_as_expanded_records(hass) -> None:

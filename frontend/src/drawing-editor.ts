@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { property, state } from "lit/decorators.js";
 import { advancedEffectEditorStyles } from "./advanced-effect-editor-styles";
+import { bulbStyles } from "./bulb-styles";
 import {
   actions, adjacentDuration, banks, blankDrawing, capacity, composition, durationAt, durationPosition, editable, paintLine, reorder, retarget,
   rowOffset, type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
@@ -191,7 +192,15 @@ class DrawingEditor extends LitElement {
       const behind = pixel ? null : others.find(layer => layer.pixels[index])?.pixels[index];
       context.fillStyle = rgbToHex(pixel ?? behind ?? background);
       context.globalAlpha = behind ? 0.45 : 1;
-      context.fillRect(x + 1, y + 1, size - 2, size - 2);
+      if (this.catalogue.format === "bulb") {
+        context.beginPath();
+        context.arc(x + size / 2, y + size / 2, size * 0.45, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = "#ffffff55";
+        context.stroke();
+      } else {
+        context.fillRect(x + 1, y + 1, size - 2, size - 2);
+      }
       context.globalAlpha = 1;
       if (!pixel && !playing) {
         context.fillStyle = "#8888";
@@ -391,23 +400,28 @@ class DrawingEditor extends LitElement {
 
   protected override render() {
     const { width, height } = this.catalogue;
-    return html`
-      ${this.settings()}
-      ${this.composition()}
-      <div class="workspace">
-        ${this.drawingTools()}
+    const bulb = this.catalogue.format === "bulb";
+    const workspace = html`
+      <div class="workspace ${bulb ? "bulb" : ""}">
+        ${bulb ? nothing : this.drawingTools()}
         <section class="card">
+          <div class=${bulb ? "globe" : ""}>
           <canvas width=${width * 36} height=${height * 36} aria-label="Drawing grid" aria-disabled=${this.disabled || this.previewFrame !== undefined}
             @pointerdown=${this.begin} @pointermove=${this.move} @pointerup=${this.finish}
             @pointercancel=${this.finish} @lostpointercapture=${this.finish}></canvas>
+          </div>
         </section>
+        ${bulb ? this.drawingTools() : nothing}
       </div>`;
+    return html`${bulb ? workspace : nothing}${this.settings()}${this.composition()}${bulb ? nothing : workspace}`;
   }
 
-  static override styles = [advancedEffectEditorStyles, css`
+  static override styles = [advancedEffectEditorStyles, bulbStyles, css`
     :host { container: drawing / inline-size; }
     :host, .workspace, .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--studio-section-gap); align-items: start; }
     .workspace > .stack { container-type: inline-size; }
+    .globe { width: min(100%, 420px); margin: 12% auto 0; }
+    .globe canvas { background: transparent; }
     @container drawing (min-width: 720px) {
       .workspace { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
     }

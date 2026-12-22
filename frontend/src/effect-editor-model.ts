@@ -124,13 +124,14 @@ export function blankCustomEffect(
     if (!catalogue.layered) throw new Error("The device catalogue has no layered effect capability.");
     return { kind, layers: [cloneLayer(catalogue.layered.default_layer)] };
   }
-  const palette = catalogue.palette;
-  if (!palette) throw new Error("The device catalogue has no palette effect capability.");
   if (kind === "grouped") {
-    const child = blankCustomEffect("palette", catalogue);
-    if (child.kind !== "palette") throw new Error("Expected a bulb palette.");
+    const first = catalogue.palette?.effects.find(effect => effect.grouped !== false);
+    const child = first ? blankCustomEffect("palette", catalogue, first.family) : blankCustomEffect("drawing", catalogue);
+    if (child.kind !== "palette" && child.kind !== "drawing") throw new Error("Expected a bulb design.");
     return { kind, groups: [{ bulbs: [1], child }] };
   }
+  const palette = catalogue.palette;
+  if (!palette) throw new Error("The device catalogue has no palette effect capability.");
   if (kind === "palette_combined" && palette.section_effects?.length) {
     const first = palette.section_effects[0];
     const effects = Array.from({ length: palette.multi_max }, () => ({
@@ -357,6 +358,7 @@ export function upsertSummary(summaries: LibrarySnapshot["items"], item: Library
       updated_at: item.updated_at,
       name: item.name,
       kind: item.content.kind,
+      ...(item.content.kind === "grouped" ? { design_ids: item.content.groups.flatMap(group => group.design_id ?? []) } : {}),
       content_hash: item.content_hash,
       origin: item.origin,
       ...(template ? { template } : {}),

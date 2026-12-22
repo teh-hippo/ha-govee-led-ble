@@ -97,11 +97,20 @@ class Library:
 
         await self._commit(change)
 
-    async def delete(self, item_id: str, check: Callable[[], object] | None = None) -> None:
+    async def delete(
+        self,
+        item_id: str,
+        check: Callable[[], object] | None = None,
+        *,
+        replacements: Callable[[], list[Item]] | None = None,
+    ) -> None:
         def change(items: dict[str, Any]) -> dict[str, Any]:
             if check is not None:
                 check()
-            return {k: v for k, v in items.items() if k != item_id}
+            remaining = {k: v for k, v in items.items() if k != item_id}
+            if replacements:
+                remaining.update((item.id, item.to_dict()) for item in replacements())
+            return remaining
 
         await self._commit(change)
 
