@@ -114,3 +114,4 @@ _.aurora_speed
 _.effect_speed
 _.opaque_tail  # projector.ksy retains the extension on source edits
 _.flow_speed  # source_fade.ksy writes the top flow speed
+_.zero  # h8604.ksy sends it between the music style and the fixed-colour flag

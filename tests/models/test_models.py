@@ -439,7 +439,8 @@ def test_indexed_part_checker_keeps_combined_contract_separate(combined) -> None
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
 def test_brightness_reports_use_the_resolved_register(model: Model) -> None:
     for resolved in outcomes(model):
-        raw = bytes([0xEE, 0x20, resolved.commands.brightness(50)]) + bytes(16)
+        offset = b"\x02" if model.sku == "H607C" else b""  # its report puts another byte first
+        raw = (bytes([0xEE, 0x20]) + offset + bytes([resolved.commands.brightness(50)])).ljust(19, b"\0")
         packet = raw + bytes([xor_checksum(raw)])
         assert status.decode(resolved, packet) == status.Reply((status.REPORT, 0x20), {"brightness": 50})
 

@@ -143,7 +143,7 @@ types:
           standard_commands::multi_sub::static: standard_commands::static_cmd
           standard_commands::multi_sub::video: hdmi_video::selector
           standard_commands::multi_sub::diy: selectors::diy_selector
-          standard_commands::multi_sub::music: selectors::music_selector
+          standard_commands::multi_sub::music: music_command
           standard_commands::multi_sub::scene: selectors::scene_with_music
   status_query:
     seq:
@@ -179,6 +179,35 @@ types:
           standard_queries::domain::power_on_behaviour: power_on::query_body
           standard_queries::domain::segments: standard_queries::segment_query_body(4)
           _: standard_queries::zero_body
+  music_command:
+    doc: Energetic carries only its sensitivity. The rest add a style and an optional fixed colour.
+    seq:
+      - id: mode_id
+        type: u1
+        enum: selectors::music_mode
+      - id: sensitivity
+        type: u1
+        valid:
+          max: 99
+      - id: style
+        type: u1
+        valid:
+          max: 1
+        if: has_settings
+      - id: zero
+        contents: [0]
+        if: has_settings
+      - id: has_fixed_colour
+        type: u1
+        valid:
+          max: 1
+        if: has_settings
+      - id: rgb
+        type: shared_values::rgb
+        if: has_settings
+    instances:
+      has_settings:
+        value: mode_id != selectors::music_mode::energetic
   status_reply:
     params:
     - id: segment_count
@@ -453,9 +482,6 @@ types:
       code:
         value: signed_code & 0xffff
   music_reply:
-    doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
     seq:
       - id: mode_id
         type: u1
@@ -464,18 +490,14 @@ types:
         type: u1
       - id: style
         type: u1
-        if: has_inline_style
+      - id: unread
+        type: u1
       - id: has_fixed_colour
         type: u1
-        if: has_inline_style
       - id: rgb
         type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
-    instances:
-      has_inline_style:
-        value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
-          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
+      - id: unknown_tail
+        size-eos: true
   version_reply:
     seq:
       - id: text_bytes

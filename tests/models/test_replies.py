@@ -11,6 +11,7 @@ import yaml  # type: ignore[import-untyped]
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import resolve
+from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
 
@@ -100,3 +101,47 @@ def test_bytes_after_the_last_segment_are_ignored() -> None:
     event = decode(model, frame(0xAA, 0xA5, last, *range(1, 17)))
     assert isinstance(event, Reply) and event.fields
     assert max(key[1] for key in event.fields if isinstance(key, tuple)) == model.segments
+
+
+@pytest.mark.parametrize(
+    ("mode", "calm", "colour", "sent"),
+    [
+        ("rhythm", True, (0x11, 0x22, 0x33), "33 05 13 03 32 01 00 01 11 22 33"),
+        ("rhythm", False, None, "33 05 13 03 32 00 00 00 00 00 00"),
+        ("rolling", None, (0x11, 0x22, 0x33), "33 05 13 06 32 00 00 01 11 22 33"),
+        ("energetic", None, None, "33 05 13 05 32"),
+    ],
+)
+def test_h8604_music_keeps_a_zero_before_the_fixed_colour(mode: str, calm: bool | None, colour: Any, sent: str) -> None:
+    model = resolve(MODELS["H8604"], "1.01.02", "3.04.13", (2, 1), wifi_firmware="2.02.11", wifi_hardware="2.01.11")
+    (frame_sent,) = intents.frames(
+        model, intents.MusicIntent(mode, sensitivity=50, calm=calm, colour=colour, power_on=False)
+    )
+    assert frame_sent == frame(*bytes.fromhex(sent))
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "low", "high"),
+    [("H70B1", 1, 2000, 9000), ("H7046", 1, 2700, 6500), ("H7046", 2, 2700, 6500), ("H7046", 3, 1000, 10000)],
+)
+def test_colour_temperature_range(sku: str, protocol: int, low: int, high: int) -> None:
+    kelvin = resolve(MODELS[sku], "1.01.26", "1.00.00", (1, protocol)).commands.kelvin
+    assert (kelvin.low, kelvin.high) == (low, high)
+
+
+def test_h607c_brightness_report_is_its_second_byte() -> None:
+    model = resolve(MODELS["H607C"], "3.02.01", "3.04.01", (2, 1))
+    event = decode(model, frame(0xEE, 0x20, 0x02, 0x3C))
+    assert isinstance(event, Reply) and event.fields == {"brightness": 60}
+
+
+def test_h60b0_switch_report_without_a_known_protocol_reports_power() -> None:
+    event = decode(MODELS["H60B0"], frame(0xEE, 0x30, 0x01, 0xE1))
+    assert isinstance(event, Reply) and set(event.fields) == {"power"}
+
+
+@pytest.mark.parametrize(("calm", "style"), [(True, 0), (False, 1)])
+def test_original_h6199_rhythm_style(calm: bool, style: int) -> None:
+    model = resolve(MODELS["H6199"], "1.07.02", "1.00.01", (1, 1))
+    (sent,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=50, calm=calm, power_on=False))
+    assert sent[:6] == bytes([0x33, 0x05, 0x0C, 0x05, 50, style])

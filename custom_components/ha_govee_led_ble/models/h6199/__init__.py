@@ -42,6 +42,7 @@ from ..vocab import (
     Writers,
     replace,
 )
+from .music import early_selector
 from .video import VIDEO
 
 _EARLY = frozenset({ProtocolId(1, 1)})
@@ -79,7 +80,7 @@ _COMMANDS_EARLY = replace(
     writers=Writers(
         brightness=EARLY_COMMANDS.brightness,
         static_colour=EARLY_COMMANDS.static_colour,
-        music_selector=EARLY_COMMANDS.music_selector,
+        music_selector=early_selector,
     ),
 )
 

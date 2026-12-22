@@ -33,7 +33,9 @@ from ..vocab import (
     VideoSetting,
     VideoSettings,
     When,
+    Writers,
 )
+from . import music
 
 MODEL = Model(
     sku="H8604",
@@ -59,7 +61,7 @@ MODEL = Model(
     palette=STANDARD_PALETTE,
     paint=PHYSICAL_IC_PAINT,
     effects=effects.editor_routes,
-    commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
+    commands=StandardCommands(kelvin=KelvinRange(2000, 9000), writers=Writers(music_selector=music.selector)),
     status=StandardStatus(
         segment_group_size=4,
         connect=(

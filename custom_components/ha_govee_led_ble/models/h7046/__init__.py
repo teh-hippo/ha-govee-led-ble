@@ -165,6 +165,16 @@ MODEL = Model(
     effects={EffectKind.PALETTE: EDITOR_ROUTE, EffectKind.GROUPED: EDITOR_ROUTE},
     rules=(
         Rule(
+            "colour temperature range",
+            cases=(
+                Case(
+                    (When(protocol_ids=frozenset({ProtocolId(1, 3)})),),
+                    Outcome(commands_kelvin=KelvinRange(1000, 10000)),
+                ),
+            ),
+            otherwise=Outcome(commands_kelvin=KelvinRange(2700, 6500)),
+        ),
+        Rule(
             "bulb drawing",
             cases=(
                 Case(
