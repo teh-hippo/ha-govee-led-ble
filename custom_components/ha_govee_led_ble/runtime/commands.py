@@ -549,28 +549,40 @@ class Commands:
                 built.append(operations.Operation.from_frames(m, step, intents.frames(m, step, defer_edges=True)))
         return built
 
-    async def refresh(self) -> None:
+    async def refresh(self, *, give_way: bool = True) -> None:
         """The routine poll. A new connection reads everything, identity first, as the reference does: a firmware
         update reboots the lamp, which ends the link. A held one reads what is due, and everything once power changed
-        outside the integration."""
+        outside the integration. Queued requests go ahead of the state reads unless the caller needs all of them."""
         if self.model.require_listed_protocol_id and Read.PROTOCOL_ID not in self.model.reads:
             _ = self.identity.protocol_id
         async with self._lock, self.link.session() as new:
             if new:
                 await self._read_identity()
-                await self._recover_state(bulk_read=True)
+                if not await self._recover_unless_queued(bulk_read=True, poll=give_way):
+                    self._schedule_recovery()
+                    return
             elif not self.identity.missing:
                 try:
-                    if self._full_refresh_requested or await self._rereads(poll=self.link.hold):
-                        try:
-                            await self._recover_state(poll=self.link.hold)
-                        except _PollYieldError:
-                            self._full_refresh_requested = True
-                            raise
+                    due = self._full_refresh_requested or await self._rereads(poll=give_way)
                 except _PollYieldError:
-                    self.link.trace.record(self.link.generation, "poll_yielded", reason="request_queued")
+                    self._record_yield()
+                    return
+                if due and not await self._recover_unless_queued(poll=give_way):
                     return
         self.state.settle()
+
+    async def _recover_unless_queued(self, *, bulk_read: bool = False, poll: bool) -> bool:
+        """Read the state; False where a queued request cut the reads short, so they are still due."""
+        try:
+            await self._recover_state(bulk_read=bulk_read, poll=poll)
+        except _PollYieldError:
+            self._full_refresh_requested = True
+            self._record_yield()
+            return False
+        return True
+
+    def _record_yield(self) -> None:
+        self.link.trace.record(self.link.generation, "poll_yielded", reason="request_queued")
 
     async def _recover_state(self, *, bulk_read: bool = False, poll: bool = False) -> None:
         """Read the model's connect state in order after identity is known."""
@@ -753,20 +765,29 @@ class Commands:
         command lands; the caller reads identity first."""
         async with self.link.session() as new:
             yield new
-            if new and (self._recovery is None or self._recovery.done()):
-                # Let queued commands take the lock before recovery.
-                self._recovery = self.link.hass.async_create_task(
-                    self._recover_after(), "govee state recovery", eager_start=False
-                )
+            if new:
+                self._schedule_recovery()
+
+    def _schedule_recovery(self) -> None:
+        if self._recovery is None or self._recovery.done():
+            # Let queued commands take the lock before recovery.
+            self._recovery = self.link.hass.async_create_task(
+                self._recover_after(), "govee state recovery", eager_start=False
+            )
 
     async def _recover_after(self) -> None:
-        """Queued behind the lock, so waiting commands go first; a link closed meanwhile is not reopened for it."""
+        """Queued behind the lock, so waiting commands go first, again after each that cuts the reads short; a link
+        closed meanwhile is not reopened for it."""
         try:
-            async with self._lock:
-                if not self.link.connected:
-                    return  # Reconnecting will refresh state.
-                async with self.link.session():
-                    await self._recover_state(bulk_read=True)
+            while True:
+                async with self._lock:
+                    if not self.link.connected:
+                        return  # Reconnecting will refresh state.
+                    async with self.link.session():
+                        if await self._recover_unless_queued(bulk_read=True, poll=True):
+                            return
+                # A request cancelled as the reads woke is still queued: let it leave, or this loop never suspends.
+                await asyncio.sleep(0)
         except (BleakError, TimeoutError) as err:
             self.link.trace.failure(self.link.generation, "state_recovery_failed", exception_outcome(err), err)
 

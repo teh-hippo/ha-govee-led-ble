@@ -2159,3 +2159,187 @@ async def test_queued_masks_use_the_confirmed_calibration_on_a_held_link(hass, l
         assert lamp.clients == [client] and client.connected
     finally:
         await device.release()
+
+
+BRIGHTNESS_QUERY = bytes([QUERY_PREFIX, Domain.brightness])
+POWER_COMMAND = bytes([COMMAND_PREFIX, 0x01])
+
+
+def _queries(lamp) -> list[bytes]:
+    return [data[:2] for data in lamp.written if data[0] == QUERY_PREFIX]
+
+
+@pytest.mark.parametrize("silent", [False, True], ids=["answered", "silent"])
+@pytest.mark.parametrize("reading", ["refresh", "after_command"])
+async def test_a_command_goes_ahead_of_the_reads_on_a_new_link(hass, lamp, reading: str, silent: bool) -> None:
+    device = Device(hass, ADDRESS, replace(MODEL, pacing=SLOW.pacing))
+    commands: list[asyncio.Task[bool]] = []
+
+    def queue_a_command(data: bytes) -> None:
+        if data[:2] == BRIGHTNESS_QUERY and not commands:
+            commands.append(asyncio.create_task(device.submit(Power(False))))
+
+    lamp.drop = {Domain.brightness: int(silent)}
+    lamp.on_write = queue_a_command
+    try:
+        if reading == "refresh":
+            await device.refresh()
+        else:
+            await device.submit(Power(True))
+            await hass.async_block_till_done()
+        assert await commands[0]
+        await hass.async_block_till_done()
+
+        asked = next(n for n, data in enumerate(lamp.written) if data[:2] == BRIGHTNESS_QUERY)
+        assert lamp.written[asked + 1][:2] == bytes([COMMAND_PREFIX, 0x01])
+        later = [data[:2] for data in lamp.written[asked + 2 :]]
+        assert BRIGHTNESS_QUERY in later and bytes([QUERY_PREFIX, Domain.segments]) in later
+        assert device.state.reported("brightness") == lamp.brightness
+        assert len(lamp.clients) == 1
+    finally:
+        await device.release()
+
+
+async def test_reads_resume_after_each_queued_command(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, replace(MODEL, pacing=SLOW.pacing))
+    commands: list[asyncio.Task[bool]] = []
+
+    def queue_commands(data: bytes) -> None:
+        if data[:2] == BRIGHTNESS_QUERY and len(commands) < 3:
+            commands.append(asyncio.create_task(device.submit(Power(len(commands) % 2 == 0))))
+
+    lamp.on_write = queue_commands
+    try:
+        await device.refresh()
+        await hass.async_block_till_done()
+        assert len(commands) == 3 and all([await command for command in commands])
+        assert _queries(lamp).count(BRIGHTNESS_QUERY) == len(commands) + 1
+        assert bytes([QUERY_PREFIX, Domain.segments]) in _queries(lamp)
+    finally:
+        await device.release()
+
+
+async def test_reads_left_by_a_command_do_not_reopen_a_lost_link(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, replace(MODEL, pacing=SLOW.pacing))
+    commands: list[asyncio.Task[bool]] = []
+
+    def queue_then_lose(data: bytes) -> None:
+        if data[:2] == BRIGHTNESS_QUERY and not commands:
+            commands.append(asyncio.create_task(device.submit(Power(False))))
+        elif data[0] == COMMAND_PREFIX:
+            lamp.clients[-1].lost(lamp.clients[-1])
+
+    lamp.on_write = queue_then_lose
+    try:
+        await device.refresh()
+        with pytest.raises(BleakError):
+            await commands[0]
+        await hass.async_block_till_done()
+        assert len(lamp.clients) == 1
+    finally:
+        await device.release()
+
+
+async def test_an_explicit_read_finishes_before_a_queued_command(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, replace(MODEL, pacing=SLOW.pacing))
+    commands: list[asyncio.Task[bool]] = []
+
+    def queue_a_command(data: bytes) -> None:
+        if data[:2] == BRIGHTNESS_QUERY and not commands:
+            commands.append(asyncio.create_task(device.submit(Power(False))))
+
+    lamp.on_write = queue_a_command
+    try:
+        await device.refresh(give_way=False)
+        assert await commands[0]
+        written = [data[:2] for data in lamp.written]
+        command = written.index(bytes([COMMAND_PREFIX, 0x01]))
+        assert bytes([QUERY_PREFIX, Domain.segments]) in written[:command]
+    finally:
+        await device.release()
+
+
+@pytest.mark.parametrize("due", ["everything", "routine"])
+async def test_a_check_on_an_open_released_link_gives_way(hass, lamp, due: str) -> None:
+    device = Device(hass, ADDRESS, replace(MODEL, pacing=replace(SLOW.pacing, state_poll=0)))  # brightness always due
+    await device.refresh()
+    if due == "everything":
+        device.commands.power_changed_outside()
+    commands: list[asyncio.Task[bool]] = []
+
+    def queue_a_command(data: bytes) -> None:
+        if data[:2] == BRIGHTNESS_QUERY and not commands:
+            commands.append(asyncio.create_task(device.submit(Power(False))))
+
+    lamp.drop = {Domain.brightness: 1}
+    lamp.on_write = queue_a_command
+    mark = len(lamp.written)
+
+    try:
+        await device.refresh()
+
+        assert await commands[0]
+        written = [data[:2] for data in lamp.written[mark:]]
+        assert written[written.index(BRIGHTNESS_QUERY) + 1] == POWER_COMMAND
+        assert len(lamp.clients) == 1
+    finally:
+        await device.release()
+
+
+@pytest.mark.parametrize("link", ["new", "open"])
+async def test_reads_that_give_way_do_not_settle_an_unconfirmed_request(device, lamp, link: str) -> None:
+    await device.refresh()
+    lamp.ignore_writes = True
+    assert not await device.submit(Brightness(40))
+    lamp.ignore_writes = False
+    if link == "new":
+        await device.release()
+    else:
+        device.commands.power_changed_outside()
+    commands: list[asyncio.Task[bool]] = []
+
+    def queue_a_command(data: bytes) -> None:
+        if data[:2] == BRIGHTNESS_QUERY and not commands:
+            commands.append(asyncio.create_task(device.submit(Power(False))))
+
+    lamp.on_write = queue_a_command
+
+    await device.refresh()
+
+    assert device.state.field("brightness").requested == 40  # settled only by a pass that read everything
+    assert await commands[0]
+
+
+async def test_a_command_cancelled_as_the_reads_wake_does_not_stall_them(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, replace(MODEL, pacing=SLOW.pacing))
+    commands: list[asyncio.Task[bool]] = []
+    record, passes = device.link.trace.record, []
+
+    def bounded(connection: int, event: str, **fields):
+        if event == "poll_yielded":
+            passes.append(event)
+            assert len(passes) < 10, "the reads give way without ever letting the cancelled request leave"
+        return record(connection, event, **fields)
+
+    def answer_and_cancel() -> None:
+        reply = lamp.query_reply(Domain.brightness, 0)
+        assert reply is not None
+        lamp.clients[-1].notify(reply)
+        commands[0].cancel()
+
+    def queue_then_cancel(data: bytes) -> None:
+        if data[:2] == BRIGHTNESS_QUERY and not commands:
+            commands.append(asyncio.create_task(device.submit(Power(False))))
+            asyncio.get_running_loop().call_soon(answer_and_cancel)
+
+    lamp.drop = {Domain.brightness: 1}  # only the reply sent with the cancel arrives
+    lamp.on_write = queue_then_cancel
+    try:
+        with patch.object(device.link.trace, "record", bounded):
+            await device.submit(Power(True))
+            await hass.async_block_till_done()
+        with pytest.raises(asyncio.CancelledError):
+            await commands[0]
+        assert bytes([QUERY_PREFIX, Domain.segments]) in _queries(lamp)
+    finally:
+        await device.release()

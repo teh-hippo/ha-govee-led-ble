@@ -537,8 +537,11 @@ parameters the compiler accepts.
   The reference's recurring read is power only; the extra reads let HA follow changes made with a wired remote.
   HA applies unsolicited power and brightness reports at once and rereads state and settings after an outside power
   change. A connected lamp is polled even when it stops advertising. Otherwise HA must see it on a connectable scanner.
-  On an established held link, a background refresh yields to queued requests between exchanges, including before a read retry.
-  Deferred reads remain due. An in-flight GATT write is not interrupted, and command confirmation still requires its own evidence.
+  State reads, on a new link or an open one in either mode, yield to queued requests between
+  exchanges, including before a read retry, so a command waits for at most the reply in progress.  Identity reads
+  never yield, nor does the explicit read behind a recovery snapshot.  Reads cut short on a new link resume behind
+  the queued requests, unless the link has closed; those on an open link stay due for the next poll.  An in-flight
+  GATT write is not interrupted, and command confirmation still requires its own evidence.
 - **Availability:** setup needs a successful check.  After it, a check that cannot reach the lamp or gets no
   usable reply is skipped and the entities keep their last state; only an identity conflict still fails it.
   Availability then follows Bluetooth: a lamp HA can see stays available, and a command that cannot reach it

@@ -221,7 +221,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         try:
             snapshot = self.device.snapshot(verified_custom=verified_custom)
             if snapshot is None and verified_custom is None and self.resolved.restorable:
-                await self.device.refresh()
+                await self.device.refresh(give_way=False)  # a snapshot needs every read
                 snapshot = self.device.snapshot(verified_custom=verified_custom)
         except DeviceCommandError:
             raise

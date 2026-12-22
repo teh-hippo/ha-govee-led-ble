@@ -136,8 +136,8 @@ class Device:
             return None
         return Snapshot(appearance if static_mode else None, effect, intents.settings(m, reported))
 
-    async def refresh(self) -> None:
-        await self.commands.refresh()
+    async def refresh(self, *, give_way: bool = True) -> None:
+        await self.commands.refresh(give_way=give_way)
 
     async def release(self) -> None:
         self.commands.cancel()
