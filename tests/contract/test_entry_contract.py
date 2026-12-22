@@ -35,7 +35,7 @@ def _lamp_in_range(lamp) -> None:
 
 
 async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry) -> None:
-    """A version-8 entry and the light row it created keep their ids; nothing else is created."""
+    """An entry from an earlier release and the light row it created keep their ids; nothing else is created."""
     entry = govee_entry(MODEL.sku, options={"register_effect_studio": True, "connection_mode": "hold"})
     entry.add_to_hass(hass)
     registry = er.async_get(hass)

@@ -926,7 +926,7 @@ class NewModelEvidence:
 
 NEW_MODELS: dict[str, NewModelEvidence] = {
     "H705F": NewModelEvidence(
-        release_history="No H705F registration in v7.41.0 or v9.0.0-rc.4.",
+        release_history="No H705F registration in v7.41.0 or an earlier release candidate.",
         branch_history="No H705F registration on master at 3543eb96 or in the local branch history.",
         reference="The reference groups four physical lights per colour section, with up to 27 sections.",
         firmware="1.02.04",
@@ -938,7 +938,7 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refusal_reason="segment 28 out of range 1..27",
     ),
     "H6006": NewModelEvidence(
-        release_history="No H6006 registration in v7.41.0 or v9.0.0-rc.4.",
+        release_history="No H6006 registration in v7.41.0 or an earlier release candidate.",
         branch_history="No H6006 registration on master at 73a02ccf.",
         reference="The bulb uploads Forest over A3 subtype 01, then selects scene 0x0064. It has no segment selector.",
         firmware="1.00.59",
@@ -958,7 +958,7 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refusal_reason="H6006 does not support segment_rgb",
     ),
     "H6195": NewModelEvidence(
-        release_history="No H6195 registration in v7.41.0 or v9.0.0-rc.4.",
+        release_history="No H6195 registration in v7.41.0 or an earlier release candidate.",
         branch_history="No H6195 registration on master at a94657c7 or in the local branch history.",
         reference="Mode 0D has zero Kelvin and companion for RGB. Both strips share one colour without a mask.",
         firmware="1.07.01",
@@ -970,7 +970,7 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refusal_reason="H6195 does not support segment_rgb",
     ),
     "H613B": NewModelEvidence(
-        release_history="No H613B registration in v9.0.0-rc.4.",
+        release_history="No H613B registration in an earlier release candidate.",
         branch_history="No H613B registration on master at a94657c7.",
         reference="Protocol 10/2 selects whole-strip RGB with zero Kelvin and companion, not a section mask.",
         firmware="2.04.00",
@@ -982,7 +982,7 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refusal_reason="H613B does not support segment_rgb",
     ),
     "H6042": NewModelEvidence(
-        release_history="No H6042 registration in v7.41.0 or v9.0.0-rc.4.",
+        release_history="No H6042 registration in v7.41.0 or an earlier release candidate.",
         branch_history="No H6042 registration on master at a94657c7.",
         reference="Both protocols expose five colour sections, not the 14 physical lights.  The fifth uses bit four.",
         firmware="1.00.06",
@@ -994,7 +994,7 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refusal_reason="segment 6 out of range 1..5",
     ),
     "H600B": NewModelEvidence(
-        release_history="No H600B registration in v7.41.0 or v9.0.0-rc.4.",
+        release_history="No H600B registration in v7.41.0 or an earlier release candidate.",
         branch_history="No H600B registration on master through 70db191c.",
         reference="Both bulb protocols write whole-light RGB under selector 0x0d without a section mask.",
         firmware="1.00.11",
@@ -1006,7 +1006,7 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refusal_reason="H600B does not support segment_rgb",
     ),
     "H6144": NewModelEvidence(
-        release_history="No H6144 registration in v9.0.0-rc.4.",
+        release_history="No H6144 registration in an earlier release candidate.",
         branch_history="No H6144 registration on master at a94657c7.",
         reference="Fifteen colour sections use a two-byte mask; Telink selects colour dialect 15 at firmware 1.08.06.",
         firmware="1.08.06",
@@ -1018,7 +1018,7 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refusal_reason="segment 16 out of range 1..15",
     ),
     "H7046": NewModelEvidence(
-        release_history="No H7046 registration in v9.0.0-rc.4.",
+        release_history="No H7046 registration in an earlier release candidate.",
         branch_history="No H7046 registration on master at b4e257ad.",
         reference="Each bulb occupies one selection bit, not 55.  The 1100-light string ends at bulb 20.",
         firmware="1.01.26",
@@ -1030,7 +1030,7 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refusal_reason="segment 21 out of range 1..20",
     ),
     "H70B1": NewModelEvidence(
-        release_history="No H70B1 registration in v9.0.0-rc.4.",
+        release_history="No H70B1 registration in an earlier release candidate.",
         branch_history="No H70B1 registration on master at 7def26b4.",
         reference="Both protocols select whole-curtain RGB with zero Kelvin and companion, not a strand mask.",
         firmware="1.00.28",
