@@ -26,6 +26,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     PartDialect,
     Read,
     SectionLayout,
+    WholeColourLayout,
     required,
     resolve,
 )
@@ -176,7 +177,11 @@ def lamp_for(sku: str) -> Speaks:
         else None
     )
     queried = Read.PROTOCOL_ID in model.reads
-    advertised = {0x8803: bytes([0xEC, 0, *protocol_id])} if protocol_id is not None and not queried else {}
+    advertised = (
+        {0x8803: b"\xec" + protocol_id[0].to_bytes(2, "big") + bytes([protocol_id[1]])}
+        if protocol_id is not None and not queried
+        else {}
+    )
     wifi = (b"1.00.30", b"1.03.00") if video else None
     firmware = b"1.10.04" if video else b"1.06.10"
     hardware = b"3.02.01" if video else b"3.08.01" if protocol_id == (3, 1) else b"1.00.05"
@@ -647,6 +652,12 @@ class Lamp:
             self.kelvin = body.kelvin
             rgb = body.rgb_preview if self.kelvin else body.rgb_direct
             self.segments = [(level, (rgb.red, rgb.green, rgb.blue)) for level, _ in self.segments]
+        elif multi.sub == 0x02 and self.speaks.model.status.mode_colour_layout is WholeColourLayout.FLAGGED:
+            self.mode, body = None, multi.sub_body
+            rgb = body.rgb_preview if body.is_temperature else body.rgb_direct
+            colour = (rgb.red, rgb.green, rgb.blue)
+            self.kelvin = (self.speaks.model.commands.kelvin.kelvin_of(colour) or 0) if body.is_temperature else 0
+            self.segments = [(level, colour) for level, _ in self.segments]
         elif multi.sub == Cmd.MultiSub.early_static_colour:
             self.mode, body = None, multi.sub_body
             self.kelvin = body.kelvin
@@ -689,6 +700,8 @@ class Lamp:
         if self.speaks.whole_colour:
             colour = bytes(self.segments[0][1])
             direct, companion = (bytes(WHITE), colour) if self.kelvin else (colour, bytes(3))
+            if self.speaks.model.status.mode_colour_layout is WholeColourLayout.FLAGGED:
+                return b"\x02" + direct + bytes([bool(self.kelvin)]) + companion
             return bytes([Cmd.MultiSub.whole_static]) + direct + self.kelvin.to_bytes(2) + companion
         if self.speaks.early:
             return bytes([Cmd.MultiSub.early_static_colour]) + self.kelvin.to_bytes(2)

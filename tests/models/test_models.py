@@ -326,7 +326,8 @@ def test_catalogue_refuses_misidentified_or_malformed_scenes(monkeypatch, change
     "sku",
     (
         "H1771 H1A42 H1A43 H1AB2 H6006 H600A H600B H601C H6020 H6022 H6046 H6053 H605C H6072 H6076 H607C H6093 H6097 "
-        "H6099 H60A1 H60A6 H60B0 H60B2 H6102 H6117 H6125 H6127 H612A H6138 H6139 H613B H6159 H617A H617C H617E H617F "
+        "H6099 H60A1 H60A6 H60B0 H60B2 H6102 H6117 H6125 H6127 H612A H6138 H6139 H613B H613C H613D H613E "
+        "H6159 H617A H617C H617E H617F "
         "H6181 H6182 H618A H6199 H619A H61E5 H61F5 H66A0 H7020 H7025 H7029 H705A H70C2 H8604"
     ).split(),
 )
@@ -1038,6 +1039,24 @@ async def test_bluetooth_advertisement_admission(hass, enable_bluetooth, name, m
         assert result["type"] is FlowResultType.FORM
         assert result["step_id"] == "bluetooth_confirm"
         assert result["description_placeholders"] == {"model": model}
+
+
+@pytest.mark.parametrize("sku", ["H613C", "H613D", "H613E"])
+@pytest.mark.parametrize("name_format", ["GBK_{}_EEFF", "ihoment_{}_EEFF", "GV{}EEFF"])
+async def test_whole_strip_discovery_requires_a_supported_controller(hass, enable_bluetooth, sku, name_format) -> None:
+    address = "AA:BB:CC:DD:EE:01"
+    name = name_format.format(sku)
+    for manufacturer in ({}, {0x8801: b"\xec\x00\x02\x01"}, {0x8801: b"\xec\x00\x0a\x03"}):
+        info = BluetoothServiceInfo(name, address, -60, manufacturer, {}, [], "local")
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
+        assert result["type"] is FlowResultType.ABORT
+        assert result["reason"] == "unsupported_protocol_id"
+    for advertisement in (b"\xec\x00\x0a\x01", b"\xec\x00\x0a\x02", b"\xec\xff\xff\xff"):
+        info = BluetoothServiceInfo(name, address, -60, {0x8801: advertisement}, {}, [], "local")
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
+        assert result["type"] is FlowResultType.FORM
+        assert result["description_placeholders"] == {"model": sku}
+        hass.config_entries.flow.async_abort(result["flow_id"])
 
 
 async def test_compact_discovery_waits_for_complete_advertisement(hass, enable_bluetooth) -> None:

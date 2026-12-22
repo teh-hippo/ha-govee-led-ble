@@ -8,6 +8,7 @@ from custom_components.ha_govee_led_ble.models import whole_light
 from custom_components.ha_govee_led_ble.models.h613b import MODEL as H613B
 from custom_components.ha_govee_led_ble.models.h6138 import MODEL as H6138
 from custom_components.ha_govee_led_ble.models.h6139 import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import EffectKind, ProtocolId, Transfer, resolve
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import early_uploads, uploads, xor_checksum
@@ -24,6 +25,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 
 TYPE_39 = ProtocolId(10, 1)
+LONGER_STRIPS = [MODELS[sku] for sku in ("H613C", "H613D", "H613E")]
 
 
 def _packet(prefix: str) -> bytes:
@@ -47,12 +49,13 @@ def test_only_a_gbk_name_reads_the_advertised_protocol_id(name: str, expected: f
     [None, TYPE_39, ProtocolId(10, 2)],
     ids=["original", "10-1", "10-2"],
 )
-@pytest.mark.parametrize("declared", [H6138, MODEL, H613B], ids=lambda model: model.sku)
+@pytest.mark.parametrize("declared", [H6138, MODEL, H613B, *LONGER_STRIPS], ids=lambda model: model.sku)
 def test_product_type_chooses_brightness_scale_and_colour_writer(declared, protocol_id: ProtocolId | None) -> None:
     identity = Identity(declared)
     identity.update({"firmware": "1.07.00", "hardware": "1.00.00"})
     name = f"ihoment_{declared.sku}_EEFF" if protocol_id is None else f"GBK_{declared.sku}_EEFF"
-    identity.observe_advertisement(frozenset() if protocol_id is None else frozenset({protocol_id}), name)
+    pair = declared.newest_protocol_id if protocol_id is None and declared in LONGER_STRIPS else protocol_id
+    identity.observe_advertisement(frozenset() if pair is None else frozenset({pair}), name)
     model = identity.current
 
     if protocol_id is None:
@@ -107,7 +110,7 @@ def test_music_selector_follows_product_type_and_firmware(
         (TYPE_39, "aa 05 0d ff ee de 15 7c ff ee de", 5500),
     ],
 )
-@pytest.mark.parametrize("declared", [MODEL, H613B], ids=lambda model: model.sku)
+@pytest.mark.parametrize("declared", [MODEL, H613B, *LONGER_STRIPS], ids=lambda model: model.sku)
 def test_colour_reply_layout_follows_product_type(
     declared, protocol_id: ProtocolId | None, prefix: str, colour: object
 ) -> None:
@@ -163,7 +166,7 @@ def test_single_music_snapshot_restores_observed_settings_not_saved_defaults(lis
 @pytest.mark.parametrize("pair", [None, TYPE_39, ProtocolId(10, 2)])
 @pytest.mark.parametrize("destination", [1, 37, 240])
 @pytest.mark.parametrize("combined", [False, True])
-@pytest.mark.parametrize("declared", [H6138, MODEL, H613B], ids=lambda model: model.sku)
+@pytest.mark.parametrize("declared", [H6138, MODEL, H613B, *LONGER_STRIPS], ids=lambda model: model.sku)
 def test_new_palette_effect_upload_precedes_its_authored_start(declared, pair, destination, combined) -> None:
     model = resolve(declared, "1.07.02", "1.00.01", pair)
     family = {"family": 0, "variant": 0}
