@@ -89,11 +89,26 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             translation_placeholders={"model": self.model.sku, **details},
         )
 
+    def _setup_failure(self, err: Exception) -> UpdateFailed:
+        if isinstance(err, UpdateFailed):
+            return err
+        if isinstance(err, UnansweredError):
+            if missing := self.device.identity.missing:
+                return self._update_failure("missing_identity", missing=" and ".join(missing))
+            return self._update_failure("update_unanswered")
+        key = "update_timed_out" if isinstance(err, TimeoutError) else "update_communication_failed"
+        return self._update_failure(key)
+
     async def _async_update_data(self) -> None:
         """Read the device: at setup, on each poll and on explicit refresh. Setup waits for the lamp's firmware and
         hardware, and its protocol ID where a rule names it, as the reference does; HA retries until they arrive."""
-        if not self.device.link.connected and not bluetooth.async_address_present(self.hass, self.address):
-            raise self._update_failure("not_seen")
+        seen = bluetooth.async_address_present(self.hass, self.address)
+        if self._resolved is not None:
+            self._set_present(seen)  # after setup, availability follows Bluetooth
+        if not (seen or self.device.link.connected):
+            if self._resolved is None:
+                raise self._update_failure("not_seen")
+            return
         try:
             await self.device.refresh()
             identity = self.device.identity
@@ -101,16 +116,14 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
                 raise self._update_failure("missing_identity", missing=" and ".join(missing))
             resolved, protocol_id = identity.current, identity.protocol_id
             base = self._rule_outcome(protocol_id)
-        except UnansweredError as err:
-            if missing := self.device.identity.missing:
-                raise self._update_failure("missing_identity", missing=" and ".join(missing)) from err
-            raise self._update_failure("update_unanswered") from err
-        except TimeoutError as err:
-            raise self._update_failure("update_timed_out") from err
-        except BleakError as err:
-            raise self._update_failure("update_communication_failed") from err
         except ProtocolConflictError as err:
             raise self._update_failure("protocol_conflict", reason=str(err)) from err
+        except (BleakError, TimeoutError, UpdateFailed) as err:
+            # A failed check after setup is skipped: a command shows its own error.
+            if self._resolved is None:
+                raise self._setup_failure(err) from err
+            _LOGGER.debug("%s: check skipped: %s", self.address, type(err).__name__)
+            return
         if self._protocol_id is None:
             self._protocol_id = protocol_id  # a first advertisement after setup is not a change
         if self._resolved is None:
@@ -290,11 +303,16 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
     @callback
     def _seen(self, info: bluetooth.BluetoothServiceInfoBleak, _change: bluetooth.BluetoothChange) -> None:
         self.device.advertisement(info.manufacturer_data, info.name)
-        if not self._present:
-            self._present = True
-            self.async_update_listeners()
+        self._set_present(True)
 
     @callback
     def _gone(self, _info: bluetooth.BluetoothServiceInfoBleak) -> None:
-        self._present = False
+        self._set_present(False)
+
+    @callback
+    def _set_present(self, present: bool) -> None:
+        if present == self._present:
+            return
+        self._present = present
+        _LOGGER.info("%s is %s", self.address, "seen again" if present else "not seen by any connectable scanner")
         self.async_update_listeners()

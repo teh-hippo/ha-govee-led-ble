@@ -24,7 +24,7 @@ from custom_components.ha_govee_led_ble.runtime.intents.scene_groups import resu
 from custom_components.ha_govee_led_ble.runtime.status import SCENE_ASSIGNMENTS
 from custom_components.ha_govee_led_ble.studio import projection
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
-from tests.fake_lamp import ADDRESS, frame, lamp_for
+from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
 from tests.studio_client import saved, ws
 
 SCENE_GROUP_MODEL = replace(MODELS["H705F"], controls=frozenset(), pacing=Pacing(reply=0.02, read=0.02))
@@ -330,3 +330,20 @@ async def test_installation_change_rereads_the_scene_group_layout(hass, lamp) ->
     assert frame(0xAA, 0x48) in lamp.written
     assert device.identity.current.scene_groups == ((108, False),)
     await device.release()
+
+
+@SCENE_GROUP_LAMP
+async def test_a_check_that_dies_during_identity_keeps_the_wifi_rules(hass, setup_entry, lamp, quick_reads) -> None:
+    lamp.versions[0x48] = GROUP_LAYOUT
+    coordinator = (await setup_entry("H705F")).runtime_data
+    await coordinator.device.release()
+    hardware = lamp.versions.pop(Domain.hardware)
+
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator.device.identity.current.scene_groups_enabled
+    assert coordinator.last_update_success
+
+    lamp.versions[Domain.hardware] = hardware
+    assert await coordinator.submit(Brightness(50))
+    assert lamp.brightness == 50

@@ -1,28 +1,33 @@
 """A synthetic segmented lamp driven through Home Assistant services: frames out, replies in, entity state."""
 
+import logging
 from dataclasses import replace
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from bleak.exc import BleakError
+from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth import BluetoothServiceInfo
 from homeassistant.components.light import ColorMode
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ASSUMED_STATE, STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import Event, State, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event
-from pytest_homeassistant.common import mock_restore_cache_with_extra_data
+from homeassistant.util.dt import utcnow
+from pytest_homeassistant.common import async_fire_time_changed, mock_restore_cache_with_extra_data
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
-from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Capability, Case, Outcome, Rule, When
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
-from tests.conftest import call
+from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, Domain, frame
 from tests.lamps import HRGBIC as MODEL
 
@@ -425,3 +430,63 @@ async def test_the_light_offers_each_colour_mode_the_lamp_takes(hass, setup_entr
     state = hass.states.get(ENTITY)
     assert state.attributes["supported_color_modes"] == modes
     assert state.attributes["color_mode"] in (*modes, None)
+
+
+@pytest.mark.parametrize("hold", [True, False], ids=["hold", "release"])
+async def test_a_failed_check_after_setup_leaves_the_light_usable(hass, setup_entry, lamp, hold: bool) -> None:
+    await setup_loaded(setup_entry, MODEL, **({CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD} if hold else {}))
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    await call(hass, ENTITY)
+    lamp.fail["notify"] = BleakError("no route")
+    await coordinator.device.link.release()
+
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY).state == STATE_ON
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await call(hass, ENTITY, "turn_off")
+    assert not isinstance(raised.value, ServiceValidationError)
+
+    lamp.fail.clear()
+    if hold:  # the routine poll keeps trying
+        before = len(lamp.clients)
+        async_fire_time_changed(hass, utcnow() + timedelta(seconds=MODEL.pacing.hold_poll + 1))
+        await hass.async_block_till_done()
+        assert len(lamp.clients) > before and lamp.clients[-1].connected
+    mark = len(lamp.written)
+    assert (await call(hass, ENTITY, "turn_off")).state == STATE_OFF
+    assert "3301000000" in writes(lamp, mark)
+
+
+async def test_a_light_out_of_range_returns_with_its_next_advertisement(hass, setup_entry, lamp) -> None:
+    entry = await setup_entry(MODEL.sku)
+    coordinator = entry.runtime_data
+    await coordinator.device.link.release()
+    with patch("custom_components.ha_govee_led_ble.coordinator.bluetooth.async_address_present", return_value=False):
+        await coordinator.async_refresh()
+    assert hass.states.get(ENTITY).state == STATE_UNAVAILABLE
+
+    speaks = lamp.speaks
+    uuids = ["0000180f-0000-1000-8000-00805f9b34fb"]  # HA passes on only a changed advertisement
+    info = BluetoothServiceInfo(speaks.name, ADDRESS, -55, speaks.advertised, {}, uuids, "local")
+    inject_bluetooth_service_info(hass, info)
+    await hass.async_block_till_done()
+    assert hass.states.get(ENTITY).state != STATE_UNAVAILABLE
+
+
+async def test_a_held_light_no_longer_advertising_leaves_when_its_link_drops(hass, setup_entry, lamp, caplog) -> None:
+    with patch.object(bluetooth, "async_track_unavailable") as track:
+        await setup_loaded(setup_entry, MODEL, **{CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+    caplog.set_level(logging.INFO, logger="custom_components.ha_govee_led_ble.coordinator")
+
+    with patch.object(bluetooth, "async_address_present", return_value=False):
+        track.call_args.args[1](None)  # HA's Bluetooth no longer hears the light
+        await coordinator.async_refresh()
+        assert hass.states.get(ENTITY).state != STATE_UNAVAILABLE  # the held link still reaches it
+        assert not any("seen again" in message for message in caplog.messages)
+
+        lamp.clients[-1].lost(lamp.clients[-1])
+        assert hass.states.get(ENTITY).state == STATE_UNAVAILABLE
+        await hass.async_block_till_done()
