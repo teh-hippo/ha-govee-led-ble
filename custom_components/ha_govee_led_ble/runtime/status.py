@@ -401,7 +401,13 @@ def _first(model: Model, group: int) -> int:
 CAMERA_UNKNOWN = "unknown"
 _HDMI_WHOLE_SCREEN = 9
 _VIDEO_SUBMODES = frozenset(VideoSubmode)
-_MODE_NAMES = {"early_static": "static", "whole_static": "static", "early_music": "music", "rhythm_flag_music": "music"}
+_MODE_NAMES = {
+    "early_static": "static",
+    "big_endian_static": "static",
+    "whole_static": "static",
+    "early_music": "music",
+    "rhythm_flag_music": "music",
+}
 
 
 def _rgb(colour: Any) -> tuple[int, int, int]:

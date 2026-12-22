@@ -200,6 +200,12 @@ types:
             'mode::scene': scene_reply
             'mode::diy': diy_reply
             'mode::whole_static': whole_static_reply
+            'mode::appearance': named_mode_reply
+  named_mode_reply:
+    doc: What the lamp shows arrives in the combined reply.
+    seq:
+      - id: unknown_tail
+        size-eos: true
   upload_body:
     seq:
       - id: header

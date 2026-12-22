@@ -785,9 +785,16 @@ types:
             'read_mode::music': music_reply
             'read_mode::scene': scene_reply
             'read_mode::diy': diy_reply
+            'read_mode::whole': named_mode_reply
+            'read_mode::static': named_mode_reply
     instances:
       mode:
         value: 'selector == read_mode::whole ? read_mode::static : selector'
+  named_mode_reply:
+    doc: The colours of each light source arrive in their own reply.
+    seq:
+      - id: unknown_tail
+        size-eos: true
   music_reply:
     seq:
       - id: mode_id
