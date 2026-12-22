@@ -1,5 +1,6 @@
 """A lamp's saved defaults: a named effect runs as the user saved it, from the light and from Cancel alike."""
 
+import asyncio
 from dataclasses import replace
 from typing import Any
 
@@ -204,3 +205,23 @@ async def test_a_template_default_is_saved_and_reset_but_not_persisted_by_live(
     await hass.async_block_till_done(wait_background_tasks=True)
     assert (await ws(client, "template/default/get", **target))["result"]["has_default"] is False
     await cancel(client)
+
+
+async def test_forgetting_a_lamp_removes_a_default_still_being_saved(hass) -> None:
+    defaults = Defaults(hass)
+    await defaults.load()
+
+    async def slow_save(_data):
+        await asyncio.sleep(0)
+
+    for document in defaults.docs.values():
+        document.store.async_save = slow_save  # type: ignore[method-assign]
+    model = next(m for m in outcomes(MODEL) if m.scenes and m.scenes.accepts(FOREST))
+    assert FOREST.template is not None
+    content = {**catalogue_content(model, FOREST), "speed_index": SAVED_SPEED}
+
+    await asyncio.gather(
+        defaults.set_scene("desk", model, *FOREST.template, content, UPDATED_AT), defaults.forget_entry("desk")
+    )
+
+    assert defaults.saved_scene("desk", "forest", FOREST) is None

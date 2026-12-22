@@ -183,8 +183,7 @@ class Defaults:
             devices = {key: value for key, value in data["devices"].items() if key != entry_id}
             return {**data, "devices": devices | ({entry_id: lamp} if lamp else {})}
 
-        if identity in self._lamp(SCENE_DEFAULTS, entry_id):
-            await self.docs[SCENE_DEFAULTS].update(change)
+        await self.docs[SCENE_DEFAULTS].update(change)
 
     async def reset_template(self, entry_id: str, template_id: str) -> None:
         """Forget the user's own version: the next run takes the catalogue's."""
@@ -194,20 +193,17 @@ class Defaults:
             devices = {k: v for k, v in data["devices"].items() if k != entry_id}
             return {**data, "devices": devices | ({entry_id: lamp} if lamp else {})}
 
-        if template_id in self._lamp(TEMPLATE_DEFAULTS, entry_id):
-            await self.docs[TEMPLATE_DEFAULTS].update(change)
+        await self.docs[TEMPLATE_DEFAULTS].update(change)
 
     def _lamp(self, key: str, entry_id: str) -> dict[str, Any]:
         lamp: dict[str, Any] = self.docs[key].data["devices"].get(entry_id, {})
         return lamp
 
     async def forget_entry(self, entry_id: str) -> None:
-        """A removed lamp, or one that became another model, takes its defaults with it."""
+        """A removed lamp, or one that became another model, takes its defaults with it, including any a save
+        already under way is about to store."""
         for document in self.docs.values():
-            if entry_id in document.data["devices"]:
-                await document.update(
-                    lambda d: {**d, "devices": {k: v for k, v in d["devices"].items() if k != entry_id}}
-                )
+            await document.update(lambda d: {**d, "devices": {k: v for k, v in d["devices"].items() if k != entry_id}})
 
 
 def catalogue_template(model: Model, template_id: str) -> dict[str, Any]:
