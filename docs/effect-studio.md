@@ -33,22 +33,24 @@ See [known limits](known-problems.md) for what the light cannot report.
 **Speed** has no unit.  Higher is faster, but the light sets the real timing for each effect, so previews show only a relative pace.
 Frame durations are real seconds.
 
-### Palettes and bulb groups
+### Palettes and bulb looks
 
 H1AB2 has the same fourteen choices in Basic and Mixed.  Replace Music, Chase or Blinking with Sections in older drafts before applying.
 For Blinking, choose Whole strip or Cycle.
 
 Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
-To give each bulb its own effect, open **Multi-Layered → New**.  Choose **New bulb**, design it with moving colours or a drawing,
-then tap or drag across the string to place it.  **Pick design** finds the design on a bulb without changing the string.
-An H7046 shows ten bulbs; each is the matching bulb on both strings.
-Editing a design changes all bulbs using it.  **Duplicate** makes a separate design.  Designs you have not placed are dropped when you save.
 
-**Add from saved** links a compatible drawing or palette from the shared library.  **Add to library** shares a local design.
-Use **Update shared design** to publish an edit to all linked effects, or **Unlink** to keep the edit local.
-**Save** and **Save As** save the effect, not unpublished edits to shared designs.  **Undo** cannot reverse a library write.
-Live, Apply and automations use the latest compatible design.  If a revision is incompatible, the effect uses its embedded copy.
-Deleting a shared design lists the affected effects and replaces that design with local warm white in each.
+On H7046, open **Canvas → New** to give each bulb its own look.  The editor shows ten bulbs; each is the matching bulb on both strings.
+
+1. Select a bulb to edit it.  Tick more bulbs, drag across a run of them or tick **All** to change several together.
+2. Choose **Off**, **One colour**, **Three colours**, **Effect** or **Draw**.  Its settings appear underneath.
+3. Choose **+** under **Saved looks** to keep a look, or pick one listed there to use it.  Each type lists its own.
+
+A saved look you change is marked `*`.  Its save button updates it everywhere it is used; saving only the effect keeps the change in that effect.
+Deleting a look leaves the open effect as it is.  Other saved effects that used it show warm white instead.
+Saved **Effect** looks also appear under **Effects**, where they run on the whole light.
+**Undo** cannot reverse saving, renaming or deleting a look.
+Live, Apply and automations use the latest compatible look.  If a revision is incompatible, the effect uses its embedded copy.
 
 ### Canvas
 
@@ -131,9 +133,10 @@ Piano Keys and Day and Night move faster on two strings.
 **Flow** offers forward or reverse movement in one to three groups, and **Day and Night** offers one to three pieces.
 
 On H7046, numbered palettes offer preset variations.  Choose **Twinkle** to set a background colour and synchronise the bulbs.
-On H7046, **Canvas** gives each of the 20 bulbs one still colour, or three blended from top to bottom.
 Bulb previews move up, down or both ways as the chosen variation does; other effects only change colour in the preview.
-On H7046 controllers with protocol 1/2 or 1/3, **Drawing** lets you paint the 55 lights inside a bulb and combine up to three layers or animation frames.
+On H7046 controllers with protocol 1/2 or 1/3, **Draw** lets you paint the 55 lights inside a bulb and combine up to three layers or animation frames.
+Protocol 1/1 cannot draw.  There, **Canvas → New** gives each of the 20 bulbs one still colour, or three blended from top to bottom,
+and **Canvas → Effect per bulb** gives bulbs their own effects.  Canvases of 20 separate bulbs saved earlier still work on every protocol.
 
 The H705F Govee Permanent Outdoor Lights 2 (150 ft) is a string of RGB and white lights for mounting along eaves.
 Nine strings of 12 lights form up to 27 colour sections.  Use **Paint** for individual lights, or **Canvas** for static section colours.

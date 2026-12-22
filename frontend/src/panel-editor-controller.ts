@@ -252,13 +252,13 @@ export class PanelEditorController {
           kind === "painted" ? this.model.paintedSegmentCount : undefined) : undefined
     );
     if (!content) return;
-    const name = initial?.name ?? (kind === "static_rgb" ? "New Canvas" : `New ${customKindLabel(kind)} effect`);
+    const name = initial?.name ?? (kind === "static_rgb" || kind === "grouped" ? "New Canvas" : `New ${customKindLabel(kind)} effect`);
     this.model.patch({
       currentItem: undefined,
       editorSource: { kind: "new", owner: {
         section: "custom",
-        category: kind === "static_rgb" ? "static" :
-          kind === "music" ? "music" : kind === "palette_combined" || kind === "grouped" || kind === "scene_groups" ? "multi-layer" :
+        category: kind === "static_rgb" || kind === "grouped" ? "static" :
+          kind === "music" ? "music" : kind === "palette_combined" || kind === "scene_groups" ? "multi-layer" :
             kind === "layered" ? "advanced" : "single-layer",
       } },
       name,
@@ -483,7 +483,7 @@ export class PanelEditorController {
     this.model.patch(draft);
   }
 
-  private clearUndo(): void {
+  public clearUndo(): void {
     this.previousDraft = this.changingDraft = undefined;
     this.historySource = undefined;
   }

@@ -961,12 +961,13 @@ export class GoveeLedEffectStudio extends LitElement {
     }
     if (this.content.kind === "grouped" && this.model.editorCatalogue) {
       return html`${this.renderEditorHeading()}${renderBulbGroups(
-        this.content, this.model.editorCatalogue, this.model.selectedDevice?.segment_count ?? 0, this.editorDisabled,
+        this.content, this.model.editorCatalogue, this.editorDisabled,
         (content, interaction) => this.editor.customContentChanged(content, interaction),
         this.controller.api && {
           api: this.controller.api, admin: this.isAdmin && !this.model.stateUpdatesUnavailable,
           items: this.model.library.items, available: item => this.libraryItemAvailable(item),
-          effectId: this.currentItem?.id,
+          effectId: this.currentItem?.id, remove: (look, shown) => this.controller.deleteLook(look, shown),
+          saved: () => { this.editor.clearUndo(); this.requestUpdate(); },
         },
       )}`;
     }
@@ -1941,7 +1942,7 @@ export class GoveeLedEffectStudio extends LitElement {
             .map((action) => this.renderEditorAction(action))}
         </div>
       </div>
-      ${affected.length ? html`<p>Saving updates ${affected.map(item => item.name).join(", ")} on their next run.</p>` : nothing}
+      ${affected.length ? html`<p>Also used in ${affected.map(item => item.name).join(", ")}.  Saving changes it there too.</p>` : nothing}
     `;
   }
 

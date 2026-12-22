@@ -23,6 +23,7 @@ export interface CustomEffectListContext {
 }
 export type CustomEffectListEntry =
   | { kind: "drawing"; key: string; label: string; category: "static" | "advanced" }
+  | { kind: "grouped"; key: string; label: string; category: "static" }
   | { kind: "scene_groups"; key: string; label: string; category: "multi-layer" }
   | { kind: "projection"; key: string; label: string; category: "single-layer" | "advanced"; preset: ProjectionContent }
   | { kind: "paint"; key: string; label: string; category: "single-layer" }
@@ -40,8 +41,9 @@ function spatialCategory(context: CustomEffectListContext, motion: string) {
 export function buildCustomEffectEntries(context: CustomEffectListContext, category: CustomEffectCategory): CustomEffectListEntry[] {
   const catalogue = context.catalogue;
   const entries: CustomEffectListEntry[] = [
-    { kind: "drawing", key: "draft:drawing:static", label: context.catalogue?.drawing?.format === "bulb" ? "Draw a bulb" : "Draw on grid", category: "static" },
+    { kind: "drawing", key: "draft:drawing:static", label: "Draw on grid", category: "static" },
     { kind: "drawing", key: "draft:drawing:advanced", label: "Canvas layers and frames", category: "advanced" },
+    { kind: "grouped", key: "draft:grouped", label: "Effect per bulb", category: "static" },
     { kind: "scene_groups", key: SCENE_GROUPS_ENTRY, label: "New scene composition", category: "multi-layer" },
     ...catalogue?.projection?.map(preset => ({
       kind: "projection" as const, preset, label: projectionLabel(preset),
@@ -123,7 +125,7 @@ export function customEffectCategoryAvailable(context: CustomEffectListContext, 
       context.catalogue?.accumulation?.length || context.catalogue?.sized_palette?.variants.length || context.catalogue?.dual_sections?.length || context.catalogue?.fades?.length);
   }
   if (category === "multi-layer") {
-    return ["grouped", "palette_combined", "scene_groups"].some(kind => customEffectKindAvailable(context, kind));
+    return ["palette_combined", "scene_groups"].some(kind => customEffectKindAvailable(context, kind));
   }
   if (category === "advanced") return context.catalogue?.custom_kinds.includes("layered") === true;
   return false;
@@ -141,10 +143,16 @@ export function customEffectKindAvailable(context: CustomEffectListContext, kind
   return catalogue.custom_kinds.includes(kind as CustomEffectKind);
 }
 
+/** A light that draws inside each bulb sets its still colours there too, so its Canvas edits bulbs rather than the whole string. */
+function drawsBulbs(context: CustomEffectListContext): boolean {
+  return context.catalogue?.drawing?.format === "bulb";
+}
+
 export function newEffectKindForCategory(
   context: CustomEffectListContext,
   category: CustomEffectCategory,
 ): NewEffectKind | undefined {
+  if (category === "static" && drawsBulbs(context) && customEffectKindAvailable(context, "grouped")) return "grouped";
   if (category === "static") return customEffectKindAvailable(context, "static_rgb") ? "static_rgb" : undefined;
   if (category === "single-layer") {
     if (customEffectKindAvailable(context, "palette")) return "palette";
@@ -153,15 +161,15 @@ export function newEffectKindForCategory(
     if (customEffectKindAvailable(context, "spatial")) return "spatial";
     return customEffectKindAvailable(context, "painted") ? "painted" : undefined;
   }
-  if (category === "multi-layer" && customEffectKindAvailable(context, "grouped")) return "grouped";
   if (category === "multi-layer") return customEffectKindAvailable(context, "palette_combined") ? "palette_combined" : undefined;
   if (category === "advanced") return customEffectKindAvailable(context, "layered") ? "layered" : undefined;
   return undefined;
 }
 
 function customEffectEntryAvailable(context: CustomEffectListContext, entry: CustomEffectListEntry): boolean {
-  if (entry.kind === "saved") return libraryItemAvailable(context, entry.item);
-  if (entry.kind === "drawing") return customEffectKindAvailable(context, "drawing");
+  if (entry.kind === "saved") return !(entry.item.kind === "drawing" && drawsBulbs(context)) && libraryItemAvailable(context, entry.item);
+  if (entry.kind === "drawing") return !drawsBulbs(context) && customEffectKindAvailable(context, "drawing");
+  if (entry.kind === "grouped") return !drawsBulbs(context) && customEffectKindAvailable(context, "grouped");
   if (entry.kind === "scene_groups") return customEffectKindAvailable(context, "scene_groups");
   if (entry.kind === "projection") return customEffectKindAvailable(context, "projection");
   if (entry.kind === "spatial") return customEffectKindAvailable(context, "spatial");
