@@ -4,11 +4,13 @@ meta:
   endian: be
   imports:
     - /protocol/blocks/paired_colour
+    - /protocol/blocks/effect_bodies
+    - /protocol/blocks/framing
+    - /protocol/blocks/shared_values
     - /protocol/blocks/paired_music
     - /protocol/blocks/standard_status
     - /protocol/blocks/standard_commands
     - /protocol/blocks/standard_queries
-    - /protocol/blocks/command_ack
     - /protocol/blocks/segment_page
 types:
   upload_body:
@@ -83,7 +85,7 @@ types:
         type:
           switch-on: header
           cases:
-            0x33: command_ack::ack(header)
+            0x33: ack_reply(header)
             0xaa: reply(segment_count, segment_group_size)
       - id: checksum
         type: u1
@@ -107,7 +109,7 @@ types:
           switch-on: domain
           cases:
             'standard_status::domain::colour_mode': mode
-            'standard_status::domain::segments': segment_page(segment_count, segment_group_size, true)
+            'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
   mode:
     seq:
       - id: mode
@@ -118,5 +120,100 @@ types:
         type:
           switch-on: mode
           cases:
-            'standard_status::colour_mode::whole_static': paired_colour::ambiguous_reply
-            'standard_status::colour_mode::static': paired_colour::segmented_reply
+            'standard_status::colour_mode::whole_static': ambiguous_reply
+            'standard_status::colour_mode::static': segmented_reply
+  ack_reply:
+    params:
+      - id: protocol
+        type: u1
+    seq:
+      - id: opcode
+        type: u1
+      - id: unknown_upload_prefix
+        type: u1
+        if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
+      - id: status
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_upload:
+        value: protocol == framing::prefix::byte_index_upload.to_i
+      is_success:
+        value: status == 0
+      template_status:
+        doc: Absolute byte 3 when byte 2 is a template upload prefix.
+        value: unknown_tail[0]
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+      template_success:
+        value: template_status == 0
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+  ambiguous_reply:
+    seq:
+      - id: data
+        size: 16
+    instances:
+      legacy:
+        pos: 0
+        type: colour_reply
+      modern:
+        pos: 0
+        type: segmented_reply
+  colour_reply:
+    seq:
+      - id: sources
+        type: source_colour_reply
+        repeat: expr
+        repeat-expr: 2
+      - id: unknown_tail
+        size-eos: true
+  source_colour_reply:
+    seq:
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin
+        type: s2
+  segmented_reply:
+    seq:
+      - id: unknown
+        type: u1
+      - id: left_kelvin
+        type: s2
+      - id: right_kelvin
+        type: s2
+      - id: unknown_tail
+        size-eos: true
+  segment_page_reply:
+    doc: |
+      Brightness and colour by segment. A page can have more slots than segments;
+      the unused bytes are kept but never read as segments.
+    params:
+      - id: segment_count
+        type: u1
+      - id: group_size
+        type: u1
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+          max: (segment_count + group_size - 1) / group_size
+      - id: segments
+        type: segment_record_reply
+        repeat: expr
+        repeat-expr: num_segments
+      - id: unused
+        doc: Bytes of the slots without a segment, zero or not.
+        type: u1
+        repeat: expr
+        repeat-expr: (4 - num_segments) * 4
+    instances:
+      num_segments:
+        doc: Meaningful record count, independent of unused wire slots and record values.
+        value: 'group * group_size <= segment_count ? group_size : segment_count - (group - 1) * group_size'
+  segment_record_reply:
+    seq:
+      - id: brightness
+        type: u1
+      - id: colour
+        type: shared_values::rgb

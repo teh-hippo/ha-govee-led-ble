@@ -2,6 +2,15 @@
 
 ## 1. Principles
 
+**What this project is.** A bridge between Govee lights and Home Assistant.  The reference is the authority on what a
+light can do and how to talk to it.  Home Assistant is the authority on how a light is found, represented and
+controlled.  We match the reference's protocol and behaviour, not its app: where Home Assistant works differently,
+or we can manage a light better, we do so on purpose and record it as a deliberate deviation.
+
+**What adding a model should take.** Its Kaitai records, a small typed Python declaration, and tests for whatever it
+does not share.  Bluetooth, Home Assistant entities and Studio are common code and need no change for an ordinary
+model.  If one does, either the light does something new or the common code is wrong.
+
 **How we establish correctness.** These are four responsibilities, not four software layers.
 
 | Responsibility | Question | Check against |
@@ -19,7 +28,9 @@ Tests preserve independently established expectations; they do not establish dev
    colour-temperature bounds and versioned storage. The integration handles what is specific to Govee lights.
 2. Kaitai schemas define message layouts: one `.ksy` per SKU, built from shared blocks named for what they describe.
    The integration checks every outgoing frame against the model's schema before sending it.
-3. A model is data only. Its `Model` declaration grants capabilities; importing a block grants nothing.
+   [What is common and what belongs to a model](#what-is-common-and-what-belongs-to-a-model) decides what a block may hold.
+3. A model declares, and holds code only for an ability of its own. Its `Model` declaration grants capabilities;
+   importing a block grants nothing.
    The model chooses which presets it offers, their order, editor limits and activation route.
    Shared code performs operations such as building a layer pattern. Sharing a pattern does not share a menu.
    Generalise the capability, not the wire format. Two lamps can share a power intent and confirmation pipeline
@@ -33,6 +44,41 @@ Tests preserve independently established expectations; they do not establish dev
 6. Use [compatibility](compatibility.md) to assess upgrade impact, not to preserve incorrect behaviour
    or add legacy handling to normal readers.  Only the temporary `migration/` setup bridge may convert
    pre-9 profiles.  Remove it and its setup call together once the upgrade window closes.
+
+### What is common and what belongs to a model
+
+A model is a contract: what the lamp can do, how each ability works and which versions it applies to.
+Changing one model must not change another, even where two are identical today.
+
+| Common | The model's own |
+|---|---|
+| Bluetooth, framing, checksum, encryption and splitting uploads | Every message it sends or reads, and what each field means |
+| Connection, scheduling, confirmation and state | Which modes it has and how it treats an unknown one |
+| Values with no meaning of their own, such as RGB, and plain arithmetic | Limits, defaults, presets and version rules |
+| Home Assistant entities and Studio | Code for an ability no other lamp has |
+
+**Sharing.** Share only what is common across the models by its nature.  Two lamps being alike is not enough, and
+there are no families: a look-alike can still read one byte differently.  When in doubt, repeat it in the model.
+A change to common code must be right for every model using it, with evidence for each.
+
+**Extension files.** Most models need only `__init__.py` and the `.ksy`.  A special ability gets a file named after it,
+such as `video.py`.  It imports only `models`, `protocol` and its own files, never another model, Home Assistant or
+Bluetooth, and holds no state.
+
+**Commands and replies are different messages,** even where their bytes match.  A model's `.ksy` has a type for each.
+
+| | Command | Reply |
+|---|---|---|
+| Purpose | Stop us sending something wrong | Learn what the lamp says |
+| What may refuse it | Structure, and any value the reference never sends | Only what tells one message from another |
+| Values | What a user asks for is limited where they ask | Read [as the reference reads them](evidence.md#how-the-reference-reads-a-value) |
+
+When the reference repeats a reported value in a later command, so do we, unchanged.  That field carries no limit in the
+command, and the user's limit applies to what they ask for.  [One test](../tests/models/test_replies.py) checks every model.
+
+Commands still use shared blocks.  Moving them into each model is under way.
+
+**Unexpected replies.** A mode the `.ksy` does not describe leaves the light available and its effect unknown.
 
 ## 2. Layers
 
@@ -82,8 +128,8 @@ models/
   per axis, not free dicts.
 - **How a capability becomes bytes:** each shared Kaitai block has one shared Python writer (`protocol/writers/`).
   The model maps a capability to a writer and converter. Every outgoing command, query and upload frame is parsed back
-  with the SKU's own root schema before sending, and refused if it doesn't parse. The SKU schema both documents the
-  device and guards it, with no per-model admission code.
+  with the SKU's own root schema before sending, and refused if it doesn't parse. The schema's `write` type guards
+  what we send, with no per-model admission code. Its `notify` type only describes what the lamp sends.
 - **Entity existence uses the model-wide union of capabilities**, never the current rules' outcome, so entities don't flap
   with identity timing (#373, #569). Rules (§3.1) only
   decide what a lamp may do now.

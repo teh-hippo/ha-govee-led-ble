@@ -38,12 +38,6 @@ types:
           any-of: [0, 1]
       - id: unknown_tail
         size: 16
-  boolean_reply:
-    seq:
-      - id: enabled
-        type: u1
-      - id: unknown_tail
-        size-eos: true
   setting:
     seq:
       - id: selector

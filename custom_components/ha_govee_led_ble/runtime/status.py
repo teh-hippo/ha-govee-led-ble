@@ -29,7 +29,6 @@ from ..models.vocab import (
     WhiteBalanceScale,
     part_mask_bits,
 )
-from ..protocol import load_generated_class
 from ..protocol.converters import PAIR_SIZE, PERCENT_MAX
 from ..protocol.frame import parse, schema_root
 from ..protocol.transport import (
@@ -217,14 +216,14 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
             return Reply((Read.PARTS.value, 0), _packed_switches(model, data.status))
         case Read.HARDWARE if model.video and model.video.hdmi and hasattr(data, "box_light"):
             box = data.box_light
-            box_value = (bool(box.enabled), box.brightness, not box.manual, box.selection)
+            box_value = (box.enabled == 1, box.brightness, box.manual == 0, box.selection)
             return Reply((Read.HDMI_BOX_LIGHT.value, 0), {Read.HDMI_BOX_LIGHT.value: box_value})
         case Read.FIRMWARE | Read.HARDWARE | Read.WIFI_FIRMWARE | Read.WIFI_HARDWARE:
             if (payload := getattr(data, "version_bytes", None)) is not None:
-                text = payload.partition(b"\0")[0].decode("utf-8", errors="replace").strip(_VERSION_TRIM)
+                text = _version_text(payload)
                 return Reply((domain, 0), identity={domain: text} if text else {})
-            if (text := getattr(data, "text", None)) is not None:
-                return Reply((domain, 0), identity={domain: text})
+            if (reported := getattr(data, "text_bytes", None)) is not None:
+                return Reply((domain, 0), identity={domain: _version_text(reported)})
             return Reply((domain, int(data.selector)))
         case Read.PHYSICAL_IC_COUNT:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
@@ -289,6 +288,11 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
                 edge_fields["retained_edge_pair"] = data.retained_edge_pair
             return Reply((domain, 0), edge_fields)
     return Reply((domain, 0))
+
+
+def _version_text(reported: bytes) -> str:
+    """Text up to the first zero byte; the reference never reads past it."""
+    return reported.partition(b"\0")[0].decode("utf-8", errors="replace").strip(_VERSION_TRIM)
 
 
 def _scene_group_layout(model: Model, data: Any) -> Reply | None:
@@ -393,6 +397,7 @@ def _first(model: Model, group: int) -> int:
 
 CAMERA_UNKNOWN = "unknown"
 _HDMI_WHOLE_SCREEN = 9
+_VIDEO_SUBMODES = frozenset(VideoSubmode)
 _MODE_NAMES = {"early_static": "static", "whole_static": "static", "early_music": "music", "rhythm_flag_music": "music"}
 
 
@@ -409,6 +414,8 @@ def _mode(model: Model, mode: Any, body: Any) -> tuple[str, int | None]:
         "music": "mode_id",
         "video": "source",
     }
+    if isinstance(body, bytes) and name != "early_static":  # a mode this lamp's schema does not describe
+        return name, None
     # Early static replies identify the mode but carry no colour temperature.
     normalised = _MODE_NAMES.get(name, name)
     value = None if name == "early_static" else fields.get(normalised)
@@ -502,14 +509,14 @@ def _bar_kelvin(model: Model, data: Any) -> dict[FieldKey, object]:
 
 
 def _video_settings(model: Model, data: Any) -> dict[FieldKey, object]:
-    if getattr(data.mode, "name", None) != "video":
-        return {}
     body = data.mode_body
+    if getattr(data.mode, "name", None) != "video" or isinstance(body, bytes):
+        return {}
     if model.video is not None and model.video.contract is not None:
         return {f"video_{name}": value for name, value in model.video.contract.observe(body).items()}
     if model.video is not None and model.video.hdmi:
         hdmi: dict[FieldKey, object] = {
-            "video_whole_screen": body.effect == _HDMI_WHOLE_SCREEN,
+            "video_whole_screen": body.effect >= _HDMI_WHOLE_SCREEN,
             "video_sound_effects": body.sound_effects == 1,
             "video_softness": body.softness,
         }
@@ -540,11 +547,11 @@ def _video_settings(model: Model, data: Any) -> dict[FieldKey, object]:
             return {}
         return {
             "video_inline": InlineVideoState(
-                VideoSubmode(body.submode),
+                VideoSubmode(body.submode) if body.submode in _VIDEO_SUBMODES else body.submode,
                 int(body.source),
-                body.saturation,
-                bool(body.sound_effects),
-                body.softness,
+                min(PERCENT_MAX, max(1, body.saturation)),
+                body.sound_effects == 1,
+                min(PERCENT_MAX - 1, body.softness),
                 (zones[0], zones[1], zones[2], zones[3]),
             )
         }
@@ -556,7 +563,7 @@ def _display_setting(model: Model, data: Any) -> dict[FieldKey, object]:
     scale = model.video.white_balance if model.video is not None else ()
     if model.video and model.video.hdmi:
         if name == "hdmi_blank_screen":
-            return {Read.BLANK_SCREEN.value: (bool(payload.is_on), BlankScreenPolicy(1, payload.seconds, 0))}
+            return {Read.BLANK_SCREEN.value: (payload.is_on == 1, BlankScreenPolicy(1, payload.seconds, 0))}
         if name == Read.HDMI_INPUT:
             return {name: payload.port, "hdmi_connected": payload.connected}
         if name == Read.COLOUR_CALIBRATION:
@@ -565,15 +572,15 @@ def _display_setting(model: Model, data: Any) -> dict[FieldKey, object]:
     if name in model.reads:
         match name:
             case Read.WHITE_BALANCE_CALIBRATED:
-                return {name: bool(payload.calibrated)}
+                return {name: payload.calibrated == 1}
             case Read.HDR_CONTRAST:
                 return {name: payload.position if payload.enabled and payload.position in HDR_POSITIONS else None}
             case Read.BLACK_BORDER:
-                return {name: bool(payload.is_on)}
+                return {name: payload.is_on == 1}
             case Read.WHOLE_RELATIVE_BRIGHTNESS:
-                return {name: payload.level} if data.len == 1 else {}
+                return {name: payload.level}
             case Read.VIDEO_SENSITIVITY | Read.VIDEO_SATURATION if model.video and model.video.hdmi:
-                return {name: payload.level} if data.len == 1 else {}
+                return {name: payload.level}
     if (
         name == "white_balance_position"
         and scale is WhiteBalanceScale.DIRECT_POSITION
@@ -587,7 +594,7 @@ def _display_setting(model: Model, data: Any) -> dict[FieldKey, object]:
         }
     if name == Read.BLANK_SCREEN:
         policy = BlankScreenPolicy(int(payload.detection), payload.low_brightness_seconds, payload.same_tone_seconds)
-        return {name: (bool(payload.is_on), policy)}
+        return {name: (payload.is_on == 1, policy)}
     if name == Read.WHITE_BALANCE and model.video is not None and isinstance(scale, tuple):
         # Gains the lamp chose itself, or off the model's scale, have no position.
         current = payload.current
@@ -688,8 +695,8 @@ def _bulk_reply(model: Model, payload: Any, factory_geometry: Callable[[], Geome
         name, body = getattr(record.domain, "name", None), record.body
         if name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
-            count = parse(load_generated_class("standard_status", "StandardStatus").PhysicalIcCountBody, body)
-            if installed := _installed_lights(geometry, count.count, (name, 0)):
+            count = int.from_bytes(body[:2], "big", signed=True)
+            if installed := _installed_lights(geometry, count, (name, 0)):
                 fields.update(installed.fields)
                 identity.update(installed.identity)
         elif name == "device_info" and model.status.bulk_connect:

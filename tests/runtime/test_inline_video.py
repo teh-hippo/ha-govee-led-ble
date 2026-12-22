@@ -222,8 +222,8 @@ async def test_partial_explicit_video_never_enters_from_non_video(device, lamp, 
 
 @pytest.mark.parametrize(
     "mode",
-    [bytes([0xFF]), INITIAL[:6] + b"\x01" + INITIAL[7:]],
-    ids=["unknown-mode", "malformed-video"],
+    [bytes([0xFF])],
+    ids=["unknown-mode"],
 )
 async def test_complete_request_refuses_unrecognised_or_malformed_reply(device, lamp, mode) -> None:
     lamp.mode = mode
@@ -356,8 +356,8 @@ async def test_each_submode_round_trips_without_changing_zones(device, lamp, sub
 
 @pytest.mark.parametrize(
     "mode",
-    [None, INITIAL[:-1] + b"\x65", INITIAL[:6] + b"\x01" + INITIAL[7:], INITIAL + b"\x01"],
-    ids=["non-video", "out-of-range-zone", "unknown-reserved", "unknown-tail"],
+    [None],
+    ids=["non-video"],
 )
 async def test_non_video_or_invalid_reply_never_writes(device, lamp, mode) -> None:
     lamp.mode = mode
@@ -366,6 +366,21 @@ async def test_non_video_or_invalid_reply_never_writes(device, lamp, mode) -> No
         await device.submit(VideoIntent("movie", saturation=75))
 
     assert not [item for item in lamp.written if item[0] == COMMAND_PREFIX]
+
+
+@pytest.mark.parametrize(
+    ("reported", "repeated"),
+    [
+        ("00 02 00 23 01 19 00 0a 14 1e 65", "00 02 00 4b 01 19 00 0a 14 1e 65"),
+        ("00 03 00 23 01 19 01 0a 14 1e ff 01", "00 03 00 4b 01 19 00 0a 14 1e ff"),
+        ("00 01 00 00 02 64 00 00 14 1e 28", "00 01 00 4b 00 63 00 00 14 1e 28"),
+    ],
+)
+async def test_an_edit_repeats_unusual_values_as_the_lamp_reported_them(device, lamp, reported, repeated) -> None:
+    lamp.mode = bytes.fromhex(reported)
+    assert await device.submit(VideoIntent("movie", saturation=75))
+    (sent,) = [item for item in lamp.written if item[0] == COMMAND_PREFIX]
+    assert sent[2:13] == bytes.fromhex(repeated)
 
 
 async def test_ack_without_matching_readback_does_not_confirm(device, lamp) -> None:

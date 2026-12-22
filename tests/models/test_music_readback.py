@@ -24,10 +24,17 @@ def test_rhythm_flag_music_readback_ignores_write_limits(sku: str, body: tuple[i
     assert reply.fields["mode"] == ("music", body[0])
 
 
-def test_unrelated_rhythm_flag_reply_keeps_its_existing_rejection() -> None:
-    reply = decode(MODELS["H61F5"], frame(0xAA, 0x05, 0x0F, 0x04, 100, 1, 0))
+@pytest.mark.parametrize("mode", [0x00, 0x0C, 0x0F, 0x47, 0x7E])
+def test_a_mode_the_lamp_does_not_have_is_reported_without_details(mode: int) -> None:
+    reply = decode(MODELS["H61F5"], frame(0xAA, 0x05, mode, 0x04, 100, 1, 0))
 
-    assert reply is None
+    if mode == 0x47:
+        assert reply is None
+        return
+    assert isinstance(reply, Reply) and set(reply.fields) == {"mode"}
+    reported = reply.fields["mode"]
+    assert isinstance(reported, tuple)
+    assert reported[0] not in {"static", "scene", "diy", "music"} and reported[1] is None
 
 
 def test_plain_music_readback_accepts_unknown_mode_and_reported_sensitivity() -> None:

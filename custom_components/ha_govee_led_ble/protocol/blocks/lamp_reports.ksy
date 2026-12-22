@@ -4,9 +4,7 @@ meta:
   endian: le
   bit-endian: be
 doc: |
-  A 20-byte frame the lamp sends on its own after a change: header 0xee, the report,
-  its body, then the XOR of bytes 0 through 18. The root admits the standard lamp
-  reports (brightness and light status); `with_dreamview` adds DreamView group reports.
+  What the lamp sends unasked after a change.
 seq:
   - id: report
     type: u1
@@ -35,34 +33,6 @@ enums:
   dreamview_kind:
     0x01: switch
 types:
-  brightness_only:
-    seq:
-      - id: report
-        type: u1
-        enum: report
-        valid: report::brightness
-      - id: body
-        type: brightness
-  with_dreamview:
-    seq:
-      - id: report
-        type: u1
-        enum: report
-        valid:
-          any-of:
-            - report::brightness
-            - report::detail
-            - report::members
-            - report::dreamview
-      - id: body
-        size-eos: true
-        type:
-          switch-on: report
-          cases:
-            'report::brightness': brightness
-            'report::detail': detail
-            'report::members': members
-            'report::dreamview': dreamview_report
   brightness:
     seq:
       - id: value
@@ -81,25 +51,6 @@ types:
           switch-on: kind
           cases:
             'detail_kind::light_status': light_status
-  members:
-    doc: Each DreamView member's connection, one byte per slot in group order; zero means not connected.
-    seq:
-      - id: connected
-        type: u1
-        repeat: expr
-        repeat-expr: 10
-      - id: unknown_tail
-        size-eos: true
-  dreamview_report:
-    seq:
-      - id: kind
-        type: u1
-        enum: dreamview_kind
-      - id: is_on
-        type: u1
-        if: kind == dreamview_kind::switch
-      - id: unknown_tail
-        size-eos: true
   light_status:
     seq:
       - id: unknown_flags

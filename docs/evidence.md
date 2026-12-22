@@ -30,7 +30,7 @@ Use the local Git setting `govee.evidenceRoot` to locate the private guide.  Ope
 printing the setting or including it in reports.  Follow its model index for the exact SKU, its fallback for a missing
 brief, then the relevant operation guide.  Check version coverage.  Navigation notes are leads, not proof.
 If the location is unset, inaccessible or ambiguous, request the guide from the operator.  Mark dependent claims
-`unchecked`; do not substitute a similar model.  Keep reusable navigation updates private and only make them when authorised.
+[not traced](#say-what-is-missing); do not substitute a similar model.  Keep reusable navigation updates private and only make them when authorised.
 
 ## Identity fundamentals
 
@@ -62,9 +62,25 @@ reference handles the same way for existing fixes, and apply each correction to 
 **Start with the reference, not a guess.**  Trace what it reads, writes and accepts as confirmation.
 When evidence disagrees, prefer observed behaviour on a real lamp, then reachable code in the reference, then our
 code and tests.  A passing test proves what we send or read, not what a lamp does.  Compare the bytes before calling
-anything a match; without evidence, report `unchecked`.  State how and why any deliberate change from the reference
+anything a match; without evidence, it is [not traced](#say-what-is-missing).  State how and why any deliberate change from the reference
 helps users.  Reachable reference behaviour is enough to implement and test a capability without a lamp or owner
 report; report hardware observations separately from software results.
+
+### Say what is missing
+
+Do not write "unchecked": it hides which of these is meant.
+
+| Say | Meaning | Status |
+|---|---|---|
+| **No limit** | The reference applies none to this value. | A finding |
+| **Not traced** | We have not followed the reference to an answer. | Unfinished work; blocks sign-off |
+| **Not seen on a lamp** | The reference is traced, but no lamp has shown it. | Acceptable; record it in known problems |
+
+The reference works for the lights it supports, so an answer exists.  "It cannot be traced" is not a result.
+A garbled or missing method is a limit of the readable copy, not of the reference: read the original package's
+instructions for that method, resolve named constants to their numbers, then try the other versions we hold.
+Data the reference downloads comes from a service, so compare what that service returns.
+Say what you tried and what you will try next.  Ask the operator only when a real lamp is the only source left.
 
 ### Find the active page
 
@@ -112,7 +128,23 @@ and check the selector and allowed values.  A matching query or reply does not p
 For readback, follow the reply dispatch and imported blocks, including every model and identity that uses a block
 you change.  Check how the reference handles each field: keeps it raw, clamps it, treats it as zero or nonzero,
 ignores it or rejects it.  Kaitai can reject an entire reply over a field the runtime never consumes.
-Use separate validation when a reply accepts values the writer cannot send.  Keep unsupported replies opaque;
+
+#### How the reference reads a value
+
+Record one of these for every reply field, and copy it: **as reported**, **clamped** (give both ends, or only the
+floor), **on only when 1**, **on when not zero**, **ignored**, or **rejects the reply**.  Signed and unsigned bytes
+differ above 127, so record that too.
+
+A light's page is everything that reads its replies: the connection reads, the routine refresh, unasked reports and
+any parser the page swaps in after connecting.  Two pages can read the same message differently.
+Name the messages this light is expected to send.  A general parser that could read another mode does not show that
+the light uses it.  List replies for features outside our scope once, as opaque, rather than modelling them.
+
+Auditing one model can only show that a shared type fits *that* model.  Whether it may stay shared is decided
+afterwards, by comparing the results of every model that uses it.
+
+Give every reply its own type, [separate from the command](architecture.md#what-is-common-and-what-belongs-to-a-model).
+Limit a reply value only where the reference rejects it.  Keep unsupported replies opaque;
 a shared selector does not establish the same meaning on another model.
 
 A reported speed or scene number alone does not identify rendered content, prove recall without upload or
@@ -356,8 +388,8 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
 ### Wire layouts and validation
 
 - **Schema:** `write` admits the commands and `Read` queries the model may send (as `guard()` enforces it).
-  Standalone `0xaa` `status_reply` uses `standard_status::domain` and selects the body for each read, reusing
-  `standard_status::colour_mode_body` where its layout and validation match.  `notify` documents unsolicited
+  Standalone `0xaa` `status_reply` uses `standard_status::domain` and selects the body for each read.  List
+  the modes this model reports, each with its own reply type.  `notify` documents unsolicited
   `lamp_reports` and combined `bulk_status`, leaving non-goal records opaque.  `doc:` describes wire framing,
   not model rules.  Keep unknown bytes opaque (`unknown_*`), without invented validation.  Never edit `protocol/generated/`.
 - **Writers and queries:** where a command or standalone read has more than one frame layout, pick its writer in

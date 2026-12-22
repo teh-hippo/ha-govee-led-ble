@@ -4,6 +4,7 @@ meta:
   endian: le
   imports:
     - ../../protocol/blocks/framing
+    - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
@@ -14,7 +15,6 @@ meta:
     - ../../protocol/blocks/segment_page
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/lamp_reports
-    - ../../protocol/blocks/command_ack
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/early_upload
     - ../../protocol/blocks/effect_bodies
@@ -57,7 +57,7 @@ types:
           cases:
             'framing::prefix::query': status_reply(segment_count, segment_group_size)
             'framing::prefix::report': report
-            _: command_ack::ack(header.to_i)
+            _: ack_reply(header.to_i)
       - id: checksum
         type: u1
   command_write:
@@ -156,13 +156,13 @@ types:
         type:
           switch-on: domain
           cases:
-            'standard_status::domain::power': standard_status::power_body
-            'standard_status::domain::brightness': standard_status::brightness_body
+            'standard_status::domain::power': power_reply
+            'standard_status::domain::brightness': brightness_reply
             'standard_status::domain::colour_mode': colour_mode
-            'standard_status::domain::firmware': standard_status::version_body
-            'standard_status::domain::hardware': standard_status::hardware_version_body
-            'standard_status::domain::parts': standard_status::parts_body
-            'standard_status::domain::segments': segment_page(segment_count, segment_group_size, false)
+            'standard_status::domain::firmware': version_reply
+            'standard_status::domain::hardware': hardware_version_reply
+            'standard_status::domain::parts': parts_reply
+            'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
   colour_mode:
     seq:
       - id: mode
@@ -173,12 +173,12 @@ types:
         type:
           switch-on: mode
           cases:
-            'standard_status::colour_mode::whole_static': paired_colour::ambiguous_reply
-            'standard_status::colour_mode::static': paired_colour::segmented_reply
+            'standard_status::colour_mode::whole_static': ambiguous_reply
+            'standard_status::colour_mode::static': segmented_reply
             'standard_status::colour_mode::early_music': music_mode
             'standard_status::colour_mode::music': music_mode
-            'standard_status::colour_mode::scene': standard_status::scene_mode
-            'standard_status::colour_mode::diy': standard_status::diy_mode
+            'standard_status::colour_mode::scene': scene_reply
+            'standard_status::colour_mode::diy': diy_reply
   music_mode:
     seq:
       - id: mode_id
@@ -197,7 +197,7 @@ types:
         type:
           switch-on: report
           cases:
-            'report_kind::brightness': lamp_reports::brightness
+            'report_kind::brightness': lamp_reports_brightness_reply
             'report_kind::diagnostic': diagnostic
   diagnostic:
     seq:
@@ -229,6 +229,158 @@ types:
     seq:
       - id: palette
         type: effect_bodies::early_palette(effect_bodies::destination_policy::fixed)
+  power_reply:
+    doc: Only the first byte is power.
+    seq:
+      - id: is_on
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  brightness_reply:
+    doc: Only the first byte is the level.
+    seq:
+      - id: percent
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  ambiguous_reply:
+    seq:
+      - id: data
+        size: 16
+    instances:
+      legacy:
+        pos: 0
+        type: colour_reply
+      modern:
+        pos: 0
+        type: segmented_reply
+  colour_reply:
+    seq:
+      - id: sources
+        type: source_colour_reply
+        repeat: expr
+        repeat-expr: 2
+      - id: unknown_tail
+        size-eos: true
+  source_colour_reply:
+    meta:
+      endian: be
+    seq:
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin
+        type: s2
+  segmented_reply:
+    meta:
+      endian: be
+    seq:
+      - id: unknown
+        type: u1
+      - id: left_kelvin
+        type: s2
+      - id: right_kelvin
+        type: s2
+      - id: unknown_tail
+        size-eos: true
+  scene_reply:
+    seq:
+      - id: scene_id
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  diy_reply:
+    doc: The reference reads a signed number. Keep its unsigned wire identity for comparison with outgoing selectors.
+    seq:
+      - id: signed_code
+        type: s2le
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      code:
+        value: signed_code & 0xffff
+  version_reply:
+    seq:
+      - id: text_bytes
+        size-eos: true
+  hardware_version_reply:
+    seq:
+      - id: prefix
+        contents: [0x03]
+      - id: text_bytes
+        size-eos: true
+  parts_reply:
+    seq:
+      - id: mask
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  segment_page_reply:
+    doc: |
+      Brightness and colour by segment. A page can have more slots than segments;
+      the unused bytes are kept but never read as segments.
+    params:
+      - id: segment_count
+        type: u1
+      - id: group_size
+        type: u1
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+          max: (segment_count + group_size - 1) / group_size
+      - id: segments
+        type: segment_record_reply
+        repeat: expr
+        repeat-expr: num_segments
+      - id: unused
+        doc: Bytes of the slots without a segment, zero or not.
+        type: u1
+        repeat: expr
+        repeat-expr: (4 - num_segments) * 4
+    instances:
+      num_segments:
+        doc: Meaningful record count, independent of unused wire slots and record values.
+        value: 'group * group_size <= segment_count ? group_size : segment_count - (group - 1) * group_size'
+  segment_record_reply:
+    seq:
+      - id: brightness
+        type: u1
+      - id: colour
+        type: shared_values::rgb
+  lamp_reports_brightness_reply:
+    seq:
+      - id: value
+        doc: As the model's brightness reply carries it.
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  ack_reply:
+    params:
+      - id: protocol
+        type: u1
+    seq:
+      - id: opcode
+        type: u1
+      - id: unknown_upload_prefix
+        type: u1
+        if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
+      - id: status
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_upload:
+        value: protocol == framing::prefix::byte_index_upload.to_i
+      is_success:
+        value: status == 0
+      template_status:
+        doc: Absolute byte 3 when byte 2 is a template upload prefix.
+        value: unknown_tail[0]
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+      template_success:
+        value: template_status == 0
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
 enums:
   report_kind:
     0x20: brightness

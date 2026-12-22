@@ -5,16 +5,13 @@ meta:
   imports:
     - shared_values
 doc: |
-  Brightness/RGB records with model-declared cardinality. Wire slots need not
-  all represent segments. Unused octets are retained, never inferred from black
-  or off records. Only models with evidenced zero padding enforce zeroes.
+  Brightness and colour by segment. A page can have more slots than segments;
+  the unused bytes are kept but never read as segments.
 params:
   - id: segment_count
     type: u1
   - id: group_size
     type: u1
-  - id: unused_must_be_zero
-    type: bool
 seq:
   - id: group
     type: u1
@@ -26,12 +23,10 @@ seq:
     repeat: expr
     repeat-expr: num_segments
   - id: unused
-    doc: Opaque unused slot octets, including unexpected nonzero values where allowed.
+    doc: Bytes of the slots without a segment, zero or not.
     type: u1
     repeat: expr
     repeat-expr: (4 - num_segments) * 4
-    valid:
-      expr: not unused_must_be_zero or _ == 0
 instances:
   num_segments:
     doc: Meaningful record count, independent of unused wire slots and record values.

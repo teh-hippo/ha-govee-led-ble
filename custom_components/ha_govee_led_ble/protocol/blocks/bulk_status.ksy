@@ -68,44 +68,6 @@ types:
         contents: [0x00]
       - id: payload
         size: 12
-  device_info_body:
-    seq:
-      - id: selector
-        type: u1
-        enum: device_info_kind
-      - id: detail
-        size-eos: true
-        type:
-          switch-on: selector
-          cases:
-            'device_info_kind::ble': ble_info
-            'device_info_kind::wifi': wifi_info
-  ble_info:
-    seq:
-      - id: device_id
-        size: 8
-      - id: firmware
-        type: version_triplet
-      - id: hardware
-        type: version_triplet
-      - id: dsp
-        type: u2
-  wifi_info:
-    seq:
-      - id: mac
-        size: 6
-      - id: firmware
-        type: version_triplet
-      - id: hardware
-        type: version_triplet
-  version_triplet:
-    seq:
-      - id: major
-        type: s1
-      - id: minor
-        type: s1
-      - id: patch
-        type: s1
   query:
     seq:
       - id: header
@@ -174,17 +136,6 @@ types:
             'domain::power_on_behaviour': power_on::reply_body
             'domain::gradual': flag_body
             'domain::segments': segments_body(segment_count, group_size)
-  touch_key_body:
-    seq:
-      - id: other_flags
-        size: 3
-      - id: flags
-        type: u1
-      - id: tail
-        size-eos: true
-    instances:
-      enabled:
-        value: (flags & 0x80) != 0
   flag_body:
     seq:
       - id: value

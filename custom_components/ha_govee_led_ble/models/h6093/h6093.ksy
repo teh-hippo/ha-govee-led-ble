@@ -4,12 +4,13 @@ meta:
   endian: le
   imports:
     - ../../protocol/blocks/framing
+    - ../../protocol/blocks/effect_bodies
+    - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/whole_colour
-    - ../../protocol/blocks/command_ack
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/projector
 doc: A projector that casts stars and moving colours onto walls and ceilings.
@@ -64,7 +65,7 @@ types:
             'framing::prefix::query': status_reply
             'framing::prefix::report': report
             'framing::prefix::bulk': projector::appearance_reply
-            'framing::prefix::command': command_ack::ack(header.to_i)
+            'framing::prefix::command': ack_reply(header.to_i)
             'framing::prefix::byte_index_upload': upload_ack
       - id: checksum
         type: u1
@@ -80,7 +81,7 @@ types:
         type:
           switch-on: report
           cases:
-            'lamp_reports::report::brightness': lamp_reports::brightness
+            'lamp_reports::report::brightness': lamp_reports_brightness_reply
             'lamp_reports::report::detail': projection_change
   projection_change:
     seq:
@@ -185,10 +186,10 @@ types:
           switch-on: domain
           cases:
             'domain::power': projector::status
-            'domain::brightness': standard_status::brightness_body
+            'domain::brightness': brightness_reply
             'domain::colour_mode': colour_mode
-            'domain::firmware': standard_status::version_body
-            'domain::hardware': standard_status::device_info_body
+            'domain::firmware': version_reply
+            'domain::hardware': device_info_reply
   colour_mode:
     seq:
       - id: mode
@@ -199,9 +200,9 @@ types:
         type:
           switch-on: mode
           cases:
-            'mode::scene': standard_status::scene_mode
-            'mode::diy': standard_status::diy_mode
-            'mode::whole_static': standard_status::whole_static_mode
+            'mode::scene': scene_reply
+            'mode::diy': diy_reply
+            'mode::whole_static': whole_static_reply
   upload_body:
     seq:
       - id: header
@@ -233,3 +234,88 @@ types:
       template_success:
         value: tail[0] == 0
         if: opcode == projector::upload_kind::scene
+  brightness_reply:
+    doc: Only the first byte is the level.
+    seq:
+      - id: percent
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  scene_reply:
+    seq:
+      - id: scene_id
+        type: u2le
+      - id: unknown_tail
+        size-eos: true
+  diy_reply:
+    doc: The reference reads a signed number. Keep its unsigned wire identity for comparison with outgoing selectors.
+    seq:
+      - id: signed_code
+        type: s2le
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      code:
+        value: signed_code & 0xffff
+  whole_static_reply:
+    seq:
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2be
+      - id: companion
+        type: shared_values::rgb
+      - id: unknown_tail
+        size-eos: true
+  version_reply:
+    seq:
+      - id: text_bytes
+        size-eos: true
+  device_info_reply:
+    doc: Selector 0x02 carries an 8-byte serial; selector 0x03 carries the ASCII hardware version.
+    seq:
+      - id: selector
+        type: u1
+        valid:
+          any-of: [0x02, 0x03]
+      - id: serial
+        size: 8
+        if: selector == 0x02
+      - id: text_bytes
+        if: selector == 0x03
+        size-eos: true
+      - id: unknown_tail
+        size-eos: true
+  lamp_reports_brightness_reply:
+    seq:
+      - id: value
+        doc: As the model's brightness reply carries it.
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  ack_reply:
+    params:
+      - id: protocol
+        type: u1
+    seq:
+      - id: opcode
+        type: u1
+      - id: unknown_upload_prefix
+        type: u1
+        if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
+      - id: status
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_upload:
+        value: protocol == framing::prefix::byte_index_upload.to_i
+      is_success:
+        value: status == 0
+      template_status:
+        doc: Absolute byte 3 when byte 2 is a template upload prefix.
+        value: unknown_tail[0]
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+      template_success:
+        value: template_status == 0
+        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
