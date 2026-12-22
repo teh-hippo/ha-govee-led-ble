@@ -1,5 +1,6 @@
 import { css } from "lit";
 
+import { bulbStyles } from "./bulb-styles";
 import {
   studioActionStyles,
   studioBaseStyles,
@@ -13,6 +14,7 @@ import {
 } from "./studio-styles";
 
 export const effectStudioPanelStyles = [
+  bulbStyles,
   studioTokenStyles,
   studioBaseStyles,
   studioCardStyles,
@@ -672,39 +674,57 @@ export const effectStudioPanelStyles = [
     }
 
     .diy-destination-consent {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--studio-compact-gap);
       margin-bottom: var(--studio-section-gap);
+      padding: var(--studio-control-gap);
       border-color: var(--warning-color, #ff9800);
     }
 
-    .diy-destination-consent p {
-      line-height: var(--studio-muted-line-height);
-    }
-
-    .diy-destination-controls,
-    .observed-diy-destination {
+    .diy-destination-consent label {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: var(--studio-control-gap);
-      margin-bottom: var(--studio-field-margin);
+      gap: var(--studio-compact-gap);
     }
 
-    .approval-status {
-      margin-bottom: var(--studio-field-margin);
+    .diy-destination-consent input {
+      box-sizing: border-box;
+      width: 4em;
+      min-height: var(--studio-control-height);
+      padding: 0 var(--studio-compact-gap);
+      border: var(--studio-border-width) solid var(--studio-border);
+      border-radius: var(--studio-control-radius);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+    }
+
+    .diy-destination-consent button {
+      min-height: var(--studio-control-height);
+      padding: 0 var(--studio-compact-gap);
+    }
+
+    .diy-destination-consent small {
+      flex: 1 1 16em;
       color: var(--studio-muted);
+      line-height: var(--studio-label-line-height);
     }
 
-    .diy-destination-controls label {
+    .bulb-brush {
+      display: flex;
+      align-items: end;
+      gap: var(--studio-control-gap);
+      margin: var(--studio-field-margin) 0;
+    }
+
+    .bulb-brush .globe {
+      flex: 0 0 var(--studio-control-height);
+    }
+
+    .bulb-brush govee-segmented-control {
       flex: 1;
-    }
-
-    .observed-diy-destination .approval-status {
-      margin-bottom: 0;
-    }
-
-    .observed-diy-destination code {
-      color: var(--primary-text-color);
-      font-weight: var(--studio-font-weight-semibold);
     }
 
     /* Accommodates Home Assistant's docked sidebar on common 1024px and 1280px desktops. */

@@ -30,3 +30,22 @@ export const bulbStyles = css`
   }
   .globe > svg, .globe > canvas { width: 86%; }
 `;
+
+export const bulbStringStyles = css`
+  .card { container-type: inline-size; }
+  .string { touch-action: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(10%, var(--studio-touch-target-size)), 1fr)); margin: var(--studio-section-gap) 0; }
+  .string:last-child { margin-bottom: 0; }
+  @container (width < 440px) {
+    .string { grid-template-columns: repeat(auto-fit, minmax(max(20%, var(--studio-touch-target-size)), 1fr)); }
+  }
+  .bulb {
+    position: relative; display: grid; justify-items: center; gap: var(--studio-micro-gap);
+    padding: var(--studio-spacing-2xl) 0 var(--studio-spacing-sm); border: none; cursor: crosshair;
+    background: transparent; color: var(--primary-text-color); font-size: var(--studio-parameter-label-size);
+  }
+  .bulb::before, .bulb::after { content: ""; position: absolute; top: var(--studio-spacing-xxs); background: var(--studio-muted); }
+  .bulb::before { width: 100%; height: var(--studio-strong-border-width); }
+  .bulb::after { width: var(--studio-micro-gap); height: var(--studio-spacing-lg); }
+  .bulb .globe { width: min(82%, 86px); pointer-events: none; }
+  .globe.off { background: var(--studio-blue-soft); }
+`;

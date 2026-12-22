@@ -66,6 +66,69 @@ async def test_linked_drawing_cannot_link_to_itself_and_deletes_atomically(hass)
         assert group["child"]["background"] == group["child"]["layers"][0]["pixels"][0] == [255, 214, 170]
 
 
+async def test_linked_palettes_delete_to_plain_colours_even_without_a_palette(hass) -> None:
+    studio = Studio(hass)
+    await studio.load()
+    content = {"kind": "palette", "family": 54, "palette": [[1, 2, 3]], "secondary": [[4, 5, 6]]}
+    designs = [
+        await studio.saved.create("Glitter", content, None),
+        await studio.saved.create("Unfinished", {"kind": "palette", "family": 54}, None),
+    ]
+    groups = [{"bulbs": [n], "design_id": design.id} for n, design in enumerate(designs, 1)]
+    effect = await studio.saved.create("Patio", {"kind": "grouped", "groups": groups}, None)
+    for design in designs:
+        await studio.saved.delete(design.id, design.version, design.updated_at)
+    first, second = studio.library.get(effect.id).content["groups"]
+    assert first["child"]["palette"] == first["child"]["secondary"] == [[255, 214, 170]]
+    assert second["child"] == {"kind": "palette", "family": 54}
+    assert "design_id" not in first and "design_id" not in second
+
+
+async def test_editing_a_linked_design_ends_the_confirmed_match(hass) -> None:
+    studio = Studio(hass)
+    await studio.load()
+    design = await studio.saved.create("Stars", defaults("bulb")["content"], None)
+    content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
+    effect = await studio.saved.create("Patio", content, None)
+    active = {
+        "item_id": effect.id,
+        "item_version": effect.version,
+        "content_hash": effect.content_hash,
+        "design_versions": {design.id: 1},
+    }
+    assert studio.saved.matching_item(active) is not None
+    await studio.saved.update(design.id, "Stars", design.content, design.version, design.updated_at, None)
+    assert studio.saved.matching_item(active) is None
+
+
+@pytest.mark.parametrize(
+    ("groups", "reason"),
+    [
+        (None, "expected bulb groups"),
+        ([{"design_id": "x"}], "bulb selection"),
+        ([{"bulbs": [1], "child": {"kind": "music"}}], "palette or drawing"),
+        ([{"bulbs": [1], "design_id": 7}], "saved design ID"),
+        ([{"bulbs": [1], "design_id": "gone"}], "was deleted"),
+    ],
+)
+async def test_unusable_bulb_groups_are_refused(hass, groups, reason) -> None:
+    studio = Studio(hass)
+    await studio.load()
+    with pytest.raises(EffectError, match=reason):
+        studio.saved.resolve_designs({"kind": "grouped", "groups": groups})
+
+
+async def test_a_linked_design_cannot_become_another_kind(hass) -> None:
+    studio = Studio(hass)
+    await studio.load()
+    design = await studio.saved.create("Stars", defaults("bulb")["content"], None)
+    content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
+    await studio.saved.create("Patio", content, None)
+    music = {"kind": "music", "mode": "fire"}
+    with pytest.raises(EffectError, match="must remain a palette or drawing"):
+        await studio.saved.update(design.id, "Stars", music, design.version, design.updated_at, None)
+
+
 async def test_offline_grouped_create_and_update_reopen_as_expanded_records(hass) -> None:
     studio = Studio(hass)
     await studio.load()

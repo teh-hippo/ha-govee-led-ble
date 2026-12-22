@@ -1,6 +1,6 @@
 """Build light controls, device settings and status queries."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 
 from ...models.vocab import (
@@ -40,6 +40,7 @@ from .requests import (
     DREAMVIEW_MODULE,
     DREAMVIEW_SAME_BRIGHTNESS,
     Brightness,
+    BulbColours,
     CalibrateWhiteBalance,
     Colour,
     ColourTemp,
@@ -60,7 +61,6 @@ from .requests import (
     SegmentBrightness,
     SegmentColour,
     SegmentColourTemp,
-    SegmentGradient,
     SetLightCount,
     SetLogo,
     SetLowBlueLight,
@@ -101,7 +101,7 @@ def _source_frames(m: Model, intent: Intent) -> list[bytes] | None:
                 return [
                     frame
                     for positions, rgb in groups
-                    for frame in source_parts.palette(cmd.mask(positions, m.segments), 0, rgb)
+                    for frame in source_parts.palette(cmd.mask(positions, m.segments), 0, _one_colour(m, rgb))
                 ]
             case SegmentColourTemp(positions, kelvin):
                 value, preview = cmd.kelvin(kelvin)
@@ -125,9 +125,7 @@ def _device_frames(m: Model, intent: Intent) -> list[bytes]:
         case ColourTemp(kelvin):
             return [_kelvin(m, every, kelvin)]
         case SegmentColour(groups):
-            return [write.static_colour(rgb, 0, (0, 0, 0), cmd.mask(segments, m.segments)) for segments, rgb in groups]
-        case SegmentGradient(segments, colours):
-            return [standard_commands.static_gradient(colours, cmd.mask(segments, m.segments))]
+            return [_segment_colour(m, segments, colour) for segments, colour in groups]
         case SegmentBrightness(segments, percent):
             return [write.static_brightness(percent, cmd.mask(brightness_segments(m, segments), m.segments))]
         case SegmentColourTemp(segments, kelvin, companion):
@@ -170,6 +168,21 @@ def _device_frames(m: Model, intent: Intent) -> list[bytes]:
         case SetLowBlueLight(enabled, level):
             return [_low_blue_light(m, enabled, level)]
     raise ValueError(f"unknown intent {intent!r}")
+
+
+def _one_colour(m: Model, colour: Rgb | BulbColours) -> Rgb:
+    match colour:
+        case (int(), int(), int()):
+            return colour
+    raise ValueError(f"{m.sku} takes one colour for each segment")
+
+
+def _segment_colour(m: Model, segments: Iterable[int], colour: Rgb | BulbColours) -> bytes:
+    mask = m.commands.mask(segments, m.segments)
+    match colour:
+        case ((_, _, _), _, _) if m.commands.bulb_colours:
+            return standard_commands.static_gradient(colour, mask)
+    return m.commands.writers.static_colour(_one_colour(m, colour), 0, (0, 0, 0), mask)
 
 
 def _low_blue_light(m: Model, enabled: bool, level: int | None) -> bytes:

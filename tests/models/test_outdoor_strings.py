@@ -10,6 +10,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN, address_id
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError, Item
+from custom_components.ha_govee_led_ble.effects.drawing import defaults
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Register, resolve
@@ -29,6 +30,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
 )
 from custom_components.ha_govee_led_ble.runtime.status import Ack, decode
+from custom_components.ha_govee_led_ble.studio import Studio
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.conftest import call, govee_entry
 from tests.fake_lamp import ADDRESS, BYTE_INDEX_UPLOAD_PREFIX, FINAL_BYTE_INDEX, Domain, frame, lamp_for
@@ -196,6 +198,49 @@ async def test_h7046_restores_the_three_colours_of_each_bulb(hass, lamp) -> None
         await device.release()
 
 
+def test_h7046_canvas_takes_one_or_three_colours_for_each_bulb() -> None:
+    model = MODELS["H7046"]
+    assert catalogue(model)["bulb_colours"] is True
+    red, green, blue = [255, 0, 0], [0, 255, 0], [0, 0, 255]
+    segments = [[red, green, blue], red, [red, red, red], *[None] * 16, [red, green, blue]]
+    content = {"kind": "static_rgb", "segments": segments, "rgb_scale": 100}
+    assert frames(model, compile_content(model, content).intent) == [
+        frame(0x33, 5, 0x15, 5, *red, *green, *blue, 0x01, 0x00, 0x08),
+        frame(0x33, 5, 0x15, 1, *red, 0, 0, 0, 0, 0, 0x06),
+    ]
+    dimmed = compile_content(model, {**content, "rgb_scale": 50}).intent
+    assert frames(model, dimmed)[0][4:13] == bytes((128, 0, 0, 0, 128, 0, 0, 0, 128))
+    with pytest.raises(EffectError, match="one colour or 3"):
+        compile_content(model, {**content, "segments": [[red, green], *[None] * 19]})
+    plain = MODELS["H617A"]
+    assert "bulb_colours" not in catalogue(plain)
+    with pytest.raises(EffectError, match="takes one colour"):
+        compile_content(plain, {**content, "segments": [[red, green, blue], *[None] * (plain.segments - 1)]})
+
+
+@pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
+async def test_saved_bulb_colours_stay_named_until_a_lower_colour_changes(
+    hass, setup_entry, lamp, hass_ws_client
+) -> None:
+    lamp.power = True
+    entry = await setup_entry("H7046")
+    entity = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    light = next(item.entity_id for item in entity if item.domain == "light")
+    colours = [[255, 0, 0], [0, 255, 0], [0, 0, 255]]
+    client = await hass_ws_client(hass)
+    item = await saved(
+        client, "Bulb blend", {"kind": "static_rgb", "segments": [colours, *[None] * 19], "rgb_scale": 100}
+    )
+    await apply_custom_effect(hass, light, effect_id=item["id"])
+    assert hass.states.get(light).attributes["effect"] == "Bulb blend"
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get(light).attributes["effect"] == "Bulb blend"
+    lamp.lower_colours[0] = ((0, 255, 0), (9, 9, 9))
+    lamp.clients[-1].lost(lamp.clients[-1])
+    await entry.runtime_data.async_refresh()
+    assert hass.states.get(light).attributes["effect"] == "off"
+
+
 @pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
 async def test_linked_bulb_designs_follow_library_on_live_and_apply(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
@@ -270,6 +315,20 @@ async def test_linked_bulb_designs_follow_library_on_live_and_apply(hass, setup_
     assert "design_id" not in plain and plain["bulbs"] == group["bulbs"]
     assert plain["child"]["palette"] == [[255, 214, 170]] * 2
     assert frames(model, compile_content(model, replacement["content"], diy_code=23).intent)
+
+
+async def test_a_design_edit_the_light_cannot_run_keeps_the_previous_design(hass) -> None:
+    studio = Studio(hass)
+    await studio.load()
+    model = resolve(MODELS["H7046"], "1.01.26", "3.07.01", (1, 1))
+    palette = {"kind": "palette", "family": 114, "variant": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
+    design = await studio.saved.create("Ocean", palette, None)
+    content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
+    effect = await studio.saved.create("Patio", content, None)
+    before = studio.saved.compile(model, effect.content, 23).intent
+    drawing = defaults("bulb")["content"]
+    await studio.saved.update(design.id, "Ocean", drawing, design.version, design.updated_at, None)
+    assert studio.saved.compile(model, effect.content, 23).intent == before
 
 
 def test_h7046_drawing_gate_applies_to_group_children() -> None:

@@ -21,6 +21,7 @@ import {
   type CustomEffectCategory,
   type EditableEffectContent,
   type NewEffectKind,
+  type StaticSegmentDraft,
 } from "./effect-editor-model";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import { PanelModalController } from "./panel-modal-controller";
@@ -359,7 +360,11 @@ export class PanelEditorController {
     }
   }
   public paintColourChanged(colour: RGB): void {
-    this.model.patch({ paintColour: [...colour], paintBrushOff: false });
+    if (this.model.paintBlendActive) {
+      const colours = structuredClone(this.model.paintBlendColours);
+      colours[this.model.paintZone] = [...colour];
+      this.model.patch({ paintBlendColours: colours, paintBrushOff: false });
+    } else this.model.patch({ paintColour: [...colour], paintBrushOff: false });
   }
   public selectPaintOff(): void { this.model.patch({ paintBrushOff: true }); }
   public selectSingleEffect(selected: string): void {
@@ -389,17 +394,14 @@ export class PanelEditorController {
     const content = this.model.content;
     if (content.kind !== "painted" && content.kind !== "static_rgb") return false;
     if (!Number.isInteger(index) || index < 0 || index >= content.segments.length) return false;
-    const segments = content.segments.map(segment => segment ? [...segment] as RGB : null);
+    const next = structuredClone(content);
     const brush = this.model.activePaintBrush;
-    const current = segments[index];
-    const unchanged = current === null ? brush === null :
-      brush !== null && current.every((channel, channelIndex) => channel === brush[channelIndex]);
-    if (unchanged) {
-      if (interaction === "committed") this.installEditedContent({ ...content, segments }, interaction);
+    if (JSON.stringify(next.segments[index]) === JSON.stringify(brush)) {
+      if (interaction === "committed") this.installEditedContent(next, interaction);
       return false;
     }
-    segments[index] = brush ? [...brush] : null;
-    this.installEditedContent({ ...content, segments }, interaction);
+    next.segments[index] = brush as RGB | null;
+    this.installEditedContent(next, interaction);
     return true;
   }
   public resetContent(): void {
@@ -413,10 +415,10 @@ export class PanelEditorController {
   public updatePaintedContent(update: Partial<PaintedContent>, interaction: LivePreviewInteraction = "changing"): void {
     if (this.model.content.kind === "painted") this.installEditedContent({ ...this.model.content, ...update }, interaction);
   }
-  public fillStaticSegments(colour: RGB | null): void {
+  public fillStaticSegments(colour: StaticSegmentDraft): void {
     if (this.model.content.kind === "static_rgb") {
       this.installEditedContent({ ...this.model.content,
-        segments: this.model.content.segments.map(() => colour ? [...colour] as RGB : null) });
+        segments: this.model.content.segments.map(() => structuredClone(colour)) });
     }
   }
 

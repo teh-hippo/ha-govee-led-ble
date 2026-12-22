@@ -20,7 +20,7 @@ import {
   serialiseEditable,
   type CustomEffectCategory,
   type EditableEffectContent,
-  type PaintedSegmentDraft,
+  type StaticSegmentDraft,
 } from "./effect-editor-model";
 import type { SceneInitialSelection } from "./scene-browser";
 import { sceneGroupDraftError, sceneGroupsCatalogue } from "./scene-groups-editor";
@@ -31,7 +31,7 @@ import {
   type StudioSection,
 } from "./studio-navigation";
 import type {
-  DeviceCapabilities, DiyEffectFamily, EffectContent, EffectUserState, LibraryItem, LibrarySnapshot,
+  BulbColours, DeviceCapabilities, DiyEffectFamily, EffectContent, EffectUserState, LibraryItem, LibrarySnapshot,
   LibrarySummary, HomeAssistant, ModelEffectCatalogue, ModelSku, PreviewStatus, RGB,
   DiyDestination, DiyDestinationConsent, CustomEffectKind,
 } from "./types";
@@ -125,6 +125,9 @@ export class PanelModel {
   public diyDestinationApproval?: DiyDestinationConsent;
   public paintColour: RGB = [255, 69, 58];
   public paintBrushOff = false;
+  public paintBlend = false;
+  public paintZone = 0;
+  public paintBlendColours: BulbColours = [[255, 69, 58], [255, 159, 10], [255, 214, 10]];
   public saving = false;
   public applying = false;
   public modalState?: PanelModalState;
@@ -624,8 +627,16 @@ export class PanelModel {
     return customEffectKindAvailable(this.customEffectListContext, kind);
   }
 
-  public get activePaintBrush(): PaintedSegmentDraft {
-    if (!this.paintBrushOff) return [...this.paintColour];
+  public get bulbColoursAvailable(): boolean {
+    return this.content.kind === "static_rgb" && this.modelCatalogue?.bulb_colours === true;
+  }
+
+  public get paintBlendActive(): boolean {
+    return this.paintBlend && this.bulbColoursAvailable;
+  }
+
+  public get activePaintBrush(): StaticSegmentDraft {
+    if (!this.paintBrushOff) return structuredClone(this.paintBlendActive ? this.paintBlendColours : this.paintColour);
     return this.content.kind === "static_rgb" ? [0, 0, 0] : null;
   }
 

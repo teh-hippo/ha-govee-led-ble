@@ -6,14 +6,33 @@ import {
   studioCardStyles,
 } from "./studio-styles";
 import type { LivePreviewInteraction } from "./live-preview-controller";
-import type { PaintedSegmentDraft } from "./effect-editor-model";
+import { bulbStringStyles, bulbStyles } from "./bulb-styles";
+import type { StaticSegmentDraft } from "./effect-editor-model";
 import { rgbToHex } from "./ui-utils";
-import type { RGB } from "./types";
+import type { BulbColours, RGB } from "./types";
 
 export function fillActions(disabled: boolean, fill: () => void, clear: () => void) {
   return html`
     <button class="paint-off" type="button" ?disabled=${disabled} @click=${fill}>Fill all</button>
     <button class="paint-off" type="button" ?disabled=${disabled} @click=${clear}>Clear all</button>`;
+}
+
+export function isBulbColours(value: RGB | BulbColours): value is BulbColours {
+  return Array.isArray(value[0]);
+}
+
+export function bulbGlobe(value: StaticSegmentDraft) {
+  const lit = value?.flat().some(channel => channel > 0);
+  const colours = value ? (isBulbColours(value) ? value : [value, value]).map(rgbToHex) : [];
+  return html`<span aria-hidden="true" class="globe ${lit ? "" : "off"}"
+    style=${lit ? `background: linear-gradient(${colours.join(", ")})` : ""}></span>`;
+}
+
+function bulbLabel(value: StaticSegmentDraft): string {
+  if (!value?.flat().some(channel => channel > 0)) return "off";
+  if (!isBulbColours(value)) return rgbToHex(value);
+  const [top, middle, bottom] = value.map(rgbToHex);
+  return `top ${top}, middle ${middle}, bottom ${bottom}`;
 }
 
 export abstract class PaintedStrip extends LitElement {
@@ -65,13 +84,16 @@ export abstract class PaintedStrip extends LitElement {
 
 export class GoveePaintedSegmentEditor extends PaintedStrip {
   @property({ attribute: false })
-  public segments: PaintedSegmentDraft[] = [];
+  public segments: StaticSegmentDraft[] = [];
 
   @property({ attribute: false })
   public background: RGB = [0, 0, 0];
 
   @property({ type: Boolean })
   public physical = false;
+
+  @property({ type: Boolean })
+  public bulbs = false;
 
   @state()
   private columns = 0;
@@ -95,6 +117,15 @@ export class GoveePaintedSegmentEditor extends PaintedStrip {
   }
 
   protected override render() {
+    if (this.bulbs) return html`
+      <section class="card" aria-labelledby="painted-bulbs-heading">
+        <h3 class="section-title" id="painted-bulbs-heading">Bulbs</h3>
+        <div class="string" @pointerdown=${this.pointerStarted} @pointermove=${this.pointerMoved}
+          @pointerup=${this.pointerCompleted} @pointercancel=${this.pointerCompleted} @click=${this.segmentClicked}>
+          ${this.segments.map((value, index) => html`<button class="bulb" type="button" data-segment=${index}
+            aria-label="Bulb ${index + 1}, ${bulbLabel(value)}" ?disabled=${this.disabled}>${bulbGlobe(value)}${index + 1}</button>`)}
+        </div>
+      </section>`;
     return html`
       <section class="card" aria-labelledby="painted-segments-heading">
         <h3 class="section-title" id="painted-segments-heading">
@@ -105,7 +136,7 @@ export class GoveePaintedSegmentEditor extends PaintedStrip {
           ${this.segments.map(
             (colour, index) => {
               const off = colour === null;
-              const rendered = rgbToHex(off ? this.background : colour);
+              const rendered = rgbToHex(off ? this.background : isBulbColours(colour) ? colour[0] : colour);
               return html`
               <button
                 type="button"
@@ -144,7 +175,7 @@ export class GoveePaintedSegmentEditor extends PaintedStrip {
     );
   }
 
-  static override styles = [studioBaseStyles, studioCardStyles, css`
+  static override styles = [studioBaseStyles, studioCardStyles, bulbStyles, bulbStringStyles, css`
     :host {
       display: block;
     }
@@ -156,7 +187,7 @@ export class GoveePaintedSegmentEditor extends PaintedStrip {
       touch-action: none;
     }
 
-    button {
+    .segments button {
       position: relative;
       min-width: 0;
       min-height: var(--studio-paint-segment-height);
@@ -206,18 +237,18 @@ export class GoveePaintedSegmentEditor extends PaintedStrip {
       outline-offset: var(--studio-focus-offset);
     }
 
-    button.off {
+    .segments button.off {
       border-color: color-mix(in srgb, #000 70%, var(--studio-border));
       box-shadow: inset 0 0 0 var(--studio-border-width)
         rgb(255 255 255 / 12%);
     }
 
     @supports not (color: color-mix(in srgb, black, white)) {
-      button {
+      .segments button {
         border: var(--studio-border-width) solid var(--segment-colour);
       }
 
-      button.off {
+      .segments button.off {
         border-color: #000;
       }
     }

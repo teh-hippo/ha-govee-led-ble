@@ -2,7 +2,7 @@ import { css, html, nothing, svg } from "lit";
 import { property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import type { EffectStudioApi } from "./api";
-import { bulbStyles } from "./bulb-styles";
+import { bulbStringStyles, bulbStyles } from "./bulb-styles";
 import "./custom-effect-editor";
 import { renderDrawing } from "./drawing-editor";
 import { editable, rowOffset } from "./drawing-model";
@@ -32,10 +32,25 @@ function preview(child: Group["child"] | undefined, catalogue: DeviceCatalogue) 
   return html`<span aria-hidden="true" class="globe ${child ? "" : "off"}">${child ? face(child, catalogue) : nothing}</span>`;
 }
 
+const ARROWS = { up: "↑", down: "↓", both: "↕", still: "" };
+
+/** Only directions the light defines are drawn as movement; other effects change colour in place. */
+export function motionDirection(child: PaletteContent, catalogue: DeviceCatalogue): keyof typeof ARROWS {
+  const id = catalogue.palette?.effects.find(effect => effect.family === child.family)
+    ?.variations.find(variation => variation.variant === child.variant)?.id;
+  return id === "up" || id === "down" || id === "both" ? id : "still";
+}
+
 function face(child: Group["child"], catalogue: DeviceCatalogue) {
   if (child.kind === "palette") {
-    const colours = child.palette.map(colour => html`<i style="background:${rgbToHex(colour)}"></i>`);
-    return html`<span class="motion"><span>${colours}${colours}</span></span>`;
+    const direction = motionDirection(child, catalogue);
+    const still = direction === "still";
+    const loop = (still ? child.palette : [...child.palette, ...child.palette]).map(rgbToHex);
+    const hold = still ? 0.7 : 1;
+    const stops = loop.map((colour, i) => `${colour} ${i * 100 / loop.length}% ${(i + hold) * 100 / loop.length}%`);
+    if (still) stops.push(loop[0]);
+    const band = html`<span style="background-image:linear-gradient(${stops.join(",")})"></span>`;
+    return html`<span class="motion ${direction}" data-arrow=${ARROWS[direction]}>${band}${direction === "both" ? band : nothing}</span>`;
   }
   if (!catalogue.drawing) return nothing;
   const { width, height } = catalogue.drawing;
@@ -291,30 +306,23 @@ class BulbEditor extends PaintedStrip {
           : html`<p>Drawing is unavailable on this controller.</p>`}`;
   }
 
-  static override styles = [studioBaseStyles, studioCardStyles, studioActionStyles, studioFormStyles, bulbStyles, css`
+  static override styles = [studioBaseStyles, studioCardStyles, studioActionStyles, studioFormStyles, bulbStyles, bulbStringStyles, css`
     :host { display: grid; gap: var(--studio-section-gap); min-width: 0; }
-    .card { container-type: inline-size; }
-    .string { touch-action: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(10%, var(--studio-touch-target-size)), 1fr)); margin: var(--studio-section-gap) 0; }
-    @container (width < 440px) {
-      .string { grid-template-columns: repeat(auto-fit, minmax(max(20%, var(--studio-touch-target-size)), 1fr)); }
-    }
-    .bulb {
-      position: relative; display: grid; justify-items: center; gap: var(--studio-micro-gap);
-      padding: var(--studio-spacing-2xl) 0 var(--studio-spacing-sm); border: none; cursor: crosshair;
-      background: transparent; color: var(--primary-text-color); font-size: var(--studio-parameter-label-size);
-    }
-    .bulb::before, .bulb::after { content: ""; position: absolute; top: var(--studio-spacing-xxs); background: var(--studio-muted); }
-    .bulb::before { width: 100%; height: var(--studio-strong-border-width); }
-    .bulb::after { width: var(--studio-micro-gap); height: var(--studio-spacing-lg); }
     .globe { width: var(--studio-swatch-size); pointer-events: none; }
-    .bulb .globe { width: min(82%, 86px); }
-    .globe.off { background: var(--studio-blue-soft); }
-    .motion { position: absolute; inset: 3%; border-radius: inherit; overflow: hidden; }
-    .motion > span { display: flex; width: 200%; height: 100%; animation: drift 4s linear infinite; }
-    @keyframes drift { to { transform: translateX(-50%); } }
-    @media (prefers-reduced-motion: reduce) { .motion > span { animation: none; } }
-    .motion::after { content: "›"; position: absolute; inset: 0; display: grid; place-items: center; color: white; text-shadow: 0 1px 3px #111; font-size: var(--studio-page-heading-size); }
-    i { flex: 1; }
+    .motion, .motion span { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+    .motion span { border-radius: 0; background-size: 100% 200%; animation: 4s linear infinite; }
+    .up span, .both span { animation-name: rise; }
+    .down span, .both span + span { animation-name: fall; }
+    .both span { bottom: 50%; }
+    .both span + span { inset: 50% 0 0; }
+    .still span { background-size: 100% 4000%; animation-name: rise; animation-duration: 8s; }
+    @keyframes rise { from { background-position-y: 0; } to { background-position-y: 100%; } }
+    @keyframes fall { from { background-position-y: 100%; } to { background-position-y: 0; } }
+    .motion::after { content: attr(data-arrow); position: absolute; inset: 0; display: grid; place-items: center; color: white; text-shadow: 0 1px 3px #111; font-size: var(--studio-page-heading-size); }
+    @media (prefers-reduced-motion: reduce) {
+      .motion span { animation: none; }
+      .still span { background-size: 100% 100%; }
+    }
     .choices, .secondary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--studio-compact-gap); }
     .choices { align-items: end; }
     .tools .section-title { margin: 0 auto 0 0; align-self: center; }

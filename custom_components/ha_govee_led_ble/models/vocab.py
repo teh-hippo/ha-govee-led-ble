@@ -540,6 +540,7 @@ class StandardCommands:
     writers: Writers = Writers()
     boolean_power_on: bool = False
     kelvin_direct_rgb: Rgb = RGB_WHITE
+    bulb_colours: bool = False  # a segment takes three colours, top first, as well as one
     brightness_groups: tuple[tuple[int, ...], ...] = ()  # selecting one section dims its entire group
     repeats_section_levels: bool = True  # the reference sends a reported section brightness back, even past 100
 

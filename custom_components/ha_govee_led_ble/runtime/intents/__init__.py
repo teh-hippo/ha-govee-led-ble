@@ -22,6 +22,7 @@ from .requests import AuthoredUpload as AuthoredUpload
 from .requests import BlackBorder as BlackBorder
 from .requests import BlankScreen as BlankScreen
 from .requests import Brightness as Brightness
+from .requests import BulbColours as BulbColours
 from .requests import CalibrateWhiteBalance as CalibrateWhiteBalance
 from .requests import Colour as Colour
 from .requests import ColourTemp as ColourTemp
@@ -55,7 +56,6 @@ from .requests import SceneGroups as SceneGroups
 from .requests import SegmentBrightness as SegmentBrightness
 from .requests import SegmentColour as SegmentColour
 from .requests import SegmentColourTemp as SegmentColourTemp
-from .requests import SegmentGradient as SegmentGradient
 from .requests import SetLightCount as SetLightCount
 from .requests import SetLogo as SetLogo
 from .requests import SetLowBlueLight as SetLowBlueLight

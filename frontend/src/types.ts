@@ -63,6 +63,7 @@ export interface DeviceCatalogue {
   spatial_controls?: Record<string, SpatialControls>;
   projection?: ProjectionContent[];
   drawing?: DrawingCatalogue;
+  bulb_colours?: boolean;
   grouped_positions?: number;
   sized_palette?: SizedPaletteCatalogue;
   scene_groups?: SceneGroupsCatalogue;
@@ -152,9 +153,11 @@ export interface DiyDestinationConsent {
   overwrite_confirmed: true;
 }
 
+/** Colours down one bulb: top, middle and bottom. */
+export type BulbColours = [RGB, RGB, RGB];
 export interface StaticRgbContent {
   kind: "static_rgb";
-  segments: (RGB | null)[];
+  segments: (RGB | BulbColours | null)[];
   rgb_scale: number;
 }
 export interface PaintedContent {

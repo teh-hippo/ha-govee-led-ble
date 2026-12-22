@@ -25,7 +25,6 @@ def build_under_lock(model: Model, intent: Intent) -> bool:
         intents.Colour
         | intents.ColourTemp
         | intents.SegmentColour
-        | intents.SegmentGradient
         | intents.SegmentColourTemp
         | intents.SegmentBrightness
         | intents.LayeredEffect

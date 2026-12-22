@@ -161,10 +161,10 @@ class Studio:
         if design_versions:
             active_effect["design_versions"] = design_versions
         if compiled.kind == STATIC_RGB_KIND and isinstance(compiled.intent, intents.SegmentColour):
-            expected: list[list[int] | None] = [None] * submission.model.segments
+            expected: list[list[Any] | None] = [None] * submission.model.segments
             for segments, colour in compiled.intent.groups:
                 for segment in segments:
-                    expected[segment - 1] = list(colour)
+                    expected[segment - 1] = [list(c) if isinstance(c, tuple) else c for c in colour]
             active_effect["static_rgb"] = expected
         observed = {
             "mode": record["target_mode"],

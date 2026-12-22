@@ -40,6 +40,7 @@ export type LibraryItemSyncResult =
   | { action: "reload"; summary: LibrarySummary };
 export const PAINTED_SEGMENT_COUNT = 15;
 export type PaintedSegmentDraft = PaintedContent["segments"][number];
+export type StaticSegmentDraft = StaticRgbContent["segments"][number];
 
 export function reactiveParameterValueText(parameter: string, value: number): string | undefined {
   return ["point", "key_count", "segment_count"].includes(parameter) ? String(value) : undefined;
@@ -238,7 +239,7 @@ export function cloneCustomEffect(content: CustomEffectContent): CustomEffectCon
 }
 
 export function cloneEditableEffect(content: EditableEffectContent): EditableEffectContent {
-  if (content.kind === "static_rgb") return { ...content, segments: content.segments.map(colour => colour ? cloneRgb(colour) : null) };
+  if (content.kind === "static_rgb") return structuredClone(content);
   if (isCustomEffectContent(content)) {
     return cloneCustomEffect(content);
   }

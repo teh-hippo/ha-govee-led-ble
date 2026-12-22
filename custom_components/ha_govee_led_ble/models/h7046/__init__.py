@@ -118,7 +118,7 @@ MODEL = Model(
     require_listed_protocol_id=True,
     capabilities=capabilities.segmented_rgbic,
     geometry=Geometry(SectionLayout(55, 20, round_up=False), lights=1100),
-    commands=StandardCommands(kelvin=KelvinRange(2700, 6500)),
+    commands=StandardCommands(kelvin=KelvinRange(2700, 6500), bulb_colours=True),
     status=StandardStatus(
         connect=(),
         bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.PHYSICAL_IC_COUNT, Read.SEGMENTS),

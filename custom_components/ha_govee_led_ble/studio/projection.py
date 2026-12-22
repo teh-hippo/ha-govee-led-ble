@@ -105,6 +105,7 @@ def catalogue(model: Model) -> dict[str, Any]:
         **({"accumulation": accumulation} if accumulation else {}),
         **({"fades": fades} if fades else {}),
         **({"drawing": drawing.defaults(canvas.encoding)} if canvas and canvas.encoding else {}),
+        **({"bulb_colours": True} if model.commands.bulb_colours else {}),
         **({"grouped_positions": grouped.positions} if grouped else {}),
         **(
             {"spatial": matrix_motion.defaults(), "spatial_controls": matrix_motion.controls()}
