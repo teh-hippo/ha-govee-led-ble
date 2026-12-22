@@ -56,6 +56,10 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
                 "protocol_ids": sorted(device.identity.protocol_ids),
                 "advertised_protocols": device.advertised_protocols,
                 "connection_evidence": device.connection_evidence(),
+                "unexpected": [
+                    {"message": found.message, "reason": found.reason, "count": seen.count}
+                    for found, seen in device.unexpected.seen.items()
+                ],
                 "runtime_trace": device.link.trace.snapshot(),
                 "firmware": device.identity.firmware,
                 "hardware": device.identity.hardware,

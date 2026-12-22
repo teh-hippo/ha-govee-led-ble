@@ -85,6 +85,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
 
     coordinator = GoveeCoordinator(hass, entry, model)
     entry.runtime_data = coordinator
+    coordinator.device.on_unexpected = lambda: _flag_unexpected(hass, entry, coordinator)
     await async_update_panel(hass, studio=get_studio(hass) is not None)
     await coordinator.async_config_entry_first_refresh()
     _flag_unlisted_protocol_id(hass, entry, coordinator)
@@ -112,6 +113,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> bo
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, f"unsupported_model_{entry.entry_id}")
     ir.async_delete_issue(hass, DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
+    ir.async_delete_issue(hass, DOMAIN, f"unexpected_messages_{entry.entry_id}")
     if entry.unique_id is not None:
         hass.data.get(ENCRYPTION_LATCHES, {}).pop(entry.unique_id, None)
     entry_removed(hass, entry.entry_id)
@@ -138,7 +140,6 @@ def _flag_unlisted_protocol_id(hass: HomeAssistant, entry: ConfigEntry, coordina
         "hardware": str(identity.hardware),
     }
     title = f"{model.sku}: unlisted protocol ID {facts['protocol_id']}"
-    body = "\n".join(f"- {name.replace('_', ' ').capitalize()}: {value}" for name, value in facts.items())
     ir.async_create_issue(
         hass,
         DOMAIN,
@@ -149,5 +150,39 @@ def _flag_unlisted_protocol_id(hass: HomeAssistant, entry: ConfigEntry, coordina
         severity=ir.IssueSeverity.WARNING,
         translation_key="unlisted_protocol_id",
         translation_placeholders=facts,
-        learn_more_url=f"{ISSUES_URL}/new?{urlencode({'title': title, 'body': body})}",
+        learn_more_url=_report_url(title, facts),
+    )
+
+
+def _report_url(title: str, facts: dict[str, str]) -> str:
+    body = "\n".join(f"- {name.replace('_', ' ').capitalize()}: {value}" for name, value in facts.items())
+    return f"{ISSUES_URL}/new?{urlencode({'title': title, 'body': body})}"
+
+
+def _flag_unexpected(hass: HomeAssistant, entry: ConfigEntry, coordinator: GoveeCoordinator) -> None:
+    """One notice per light, listing everything it did that its model should cover."""
+    issue_id = f"unexpected_messages_{entry.entry_id}"
+    identity, sku = coordinator.device.identity, coordinator.model.sku
+    if not (found := coordinator.device.unexpected.reportable):
+        issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+        if issue is not None and issue.dismissed_version is None:  # deleting it would forget that it was ignored
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    messages = ", ".join(sorted({item.message for item in found}))
+    facts = {
+        "model": sku,
+        "protocol_id": str(identity.protocol_id),
+        "firmware": str(identity.firmware),
+        "hardware": str(identity.hardware),
+        "messages": messages,
+    }
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="unexpected_messages",
+        translation_placeholders={"name": entry.title, **facts},
+        learn_more_url=_report_url(f"{sku}: unexpected {messages}", facts),
     )

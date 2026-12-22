@@ -18,6 +18,7 @@ from .intents import Intent, Snapshot
 from .link import Link
 from .state import DeviceState
 from .status import REPORT, Reply
+from .unexpected import MODE_REPLY, UnexpectedMessages, explain, kind
 
 
 class Device:
@@ -51,6 +52,8 @@ class Device:
         self.advertised_protocols: list[tuple[int, int]] = []
         self.on_change: Callable[[], None] = lambda: None  # observed state or identity changed
         self.on_lost: Callable[[], None] = lambda: None
+        self.unexpected = UnexpectedMessages()
+        self.on_unexpected: Callable[[], None] = lambda: None  # what is worth reporting changed
 
     async def submit(
         self,
@@ -158,8 +161,8 @@ class Device:
         except ProtocolConflictError:
             self.link.trace.record(self.link.generation, "notification_ignored", reason="identity_conflict")
             return  # No schema is available to decode this notification.
+        self._note_unexpected(model, frame, decoded=event is not None)
         if event is None:
-            self.link.trace.record(self.link.generation, "notification_undecoded")
             return
         if isinstance(event, Reply):
             if self._reply_generation != self.link.generation:
@@ -179,6 +182,24 @@ class Device:
                 self.commands.power_changed_outside()
         self.commands.observe(event)
         self.on_change()
+
+    def _note_unexpected(self, model: Model, frame: bytes, *, decoded: bool) -> None:
+        before = self.unexpected.reportable
+        # A mode can be read by name while the rest of it is not.
+        found = explain(model, frame) if not decoded or frame.startswith(MODE_REPLY) else None
+        if found is not None:
+            self.unexpected.add(found, self.link.generation)
+        elif decoded:
+            self.unexpected.clear(frame)
+        if found is not None or not decoded:
+            self.link.trace.record(
+                self.link.generation,
+                "notification_undecoded",
+                message=kind(frame) if found is None else found.message,
+                reason="unused" if found is None else found.reason,
+            )
+        if self.unexpected.reportable != before:
+            self.on_unexpected()
 
     def _subscribed(self) -> None:
         self._bulk.reset()
