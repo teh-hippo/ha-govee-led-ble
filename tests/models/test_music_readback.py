@@ -2,7 +2,7 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
-from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from custom_components.ha_govee_led_ble.runtime.status import UNKNOWN_MODE, Reply, decode
 from tests.fake_lamp import frame
 
 
@@ -28,11 +28,11 @@ def test_rhythm_flag_music_readback_ignores_write_limits(sku: str, body: tuple[i
 def test_a_mode_the_lamp_does_not_have_is_reported_without_details(mode: int) -> None:
     reply = decode(MODELS["H61F5"], frame(0xAA, 0x05, mode, 0x04, 100, 1, 0))
 
-    if mode == 0x47:
-        assert reply is None
-        return
     assert isinstance(reply, Reply) and set(reply.fields) == {"mode"}
     reported = reply.fields["mode"]
+    if mode in (0x47, 0x7E):
+        assert reported == UNKNOWN_MODE
+        return
     assert isinstance(reported, tuple)
     assert reported[0] not in {"static", "scene", "diy", "music"} and reported[1] is None
 

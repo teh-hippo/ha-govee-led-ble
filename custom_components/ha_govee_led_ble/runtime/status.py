@@ -1,7 +1,7 @@
 """Decode notifications with the model's own schema into normalised fields, and key replies to writes."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from kaitaistruct import KaitaiStructError
@@ -51,6 +51,7 @@ from ..protocol.transport import (
 from ..protocol.writers import projector, scene_groups, video_settings, whole_music
 from ..protocol.writers.standard_commands import CaptureRegion, Cmd
 from ..protocol.writers.standard_commands import music_selector as standard_music_selector
+from .unexpected import MODE_REPLY, explain, without_mode_record
 
 # A named observation, optionally indexed by segment, part, zone or member.
 type FieldKey = str | tuple[str, int]
@@ -60,6 +61,8 @@ WHITE_WITHOUT_TEMPERATURE = object()
 REPORT = "report"  # the first part of a ReplyKey for what the lamp sends unasked
 SCENE_ASSIGNMENTS = "scene_assignments"
 BlankScreenDetection = video_settings.Video.BlankScreenDetection
+# A mode the lamp named that its model cannot read: a mode like any other, so it replaces what was asked before.
+UNKNOWN_MODE: tuple[str, None] = ("unknown", None)
 CALIBRATION_COMPLETE = (REPORT, "white_balance_complete")
 _VERSION_TRIM = "".join(map(chr, range(0x21)))
 _STYLED_WRITERS = {whole_music.WholeMusic.Selector.styled: WHOLE_MUSIC, Cmd.MultiSub.music: standard_music_selector}
@@ -110,7 +113,8 @@ def decode(
     *,
     factory_geometry: Callable[[], Geometry] | None = None,
 ) -> Ack | Reply | None:
-    """None for anything the model's notify type does not accept."""
+    """None for anything the model's notify type does not accept, except that an unreadable mode reply still answers
+    with an unknown mode."""
     if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1]:
         if bulk is not None and frame and frame[0] == BULK_PREFIX:
             bulk.reset()
@@ -120,7 +124,9 @@ def decode(
     except KaitaiStructError, EOFError, TypeError, UnicodeDecodeError, ValueError:
         if bulk is not None and frame[0] == BULK_PREFIX:
             bulk.reset()
-        return None
+        # Reportable: the model has this mode reply but cannot read what it says.
+        found = explain(model, frame) if frame.startswith(MODE_REPLY) else None
+        return _unknown_mode() if found is not None and found.reportable else None
     if notify.header == BULK_PREFIX:
         return _decode_bulk(model, notify.body, bulk, factory_geometry)
     body = notify.body
@@ -164,13 +170,23 @@ def _decode_bulk(
             return Reply((Read.BULK_STATUS.value, 0), dict(projector.observed(data).items()))
         if not (model.status.bulk or model.status.bulk_connect):
             return None
-        return _bulk_reply(
-            model,
-            parse(schema_root(model.schema).BulkPayload, data, model.segments, model.status.segment_group_size),
-            factory_geometry,
-        )
+        payload_type = schema_root(model.schema).BulkPayload
+        try:
+            payload = parse(payload_type, data, model.segments, model.status.segment_group_size)
+        except KaitaiStructError, EOFError, TypeError, UnicodeDecodeError, ValueError:
+            # Only an unreadable mode record may be set aside: every other record must still parse.
+            if (rest := without_mode_record(data)) is None:
+                raise
+            payload = parse(payload_type, rest, model.segments, model.status.segment_group_size)
+            reply = _bulk_reply(model, payload, factory_geometry)
+            return replace(reply, fields={**reply.fields, "mode": UNKNOWN_MODE})
+        return _bulk_reply(model, payload, factory_geometry)
     except KaitaiStructError, EOFError, TypeError, UnicodeDecodeError, ValueError:
         return None
+
+
+def _unknown_mode() -> Reply:
+    return Reply((Read.COLOUR_MODE.value, 0), {"mode": UNKNOWN_MODE})
 
 
 def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | None:
@@ -435,7 +451,8 @@ def _rgb(colour: Any) -> tuple[int, int, int]:
 
 
 def _mode(model: Model, mode: Any, body: Any) -> tuple[str, int | None]:
-    name = getattr(mode, "name", str(mode))
+    if (name := getattr(mode, "name", None)) is None:  # a number the schema does not name
+        return UNKNOWN_MODE
     fields = {
         "static": "kelvin",
         Start.SCENE: "legacy_scene_id" if model.status.legacy_scene_id else "scene_id",
@@ -452,11 +469,11 @@ def _mode(model: Model, mode: Any, body: Any) -> tuple[str, int | None]:
     return normalised, None if raw is None else int(getattr(raw, "value", raw))
 
 
-def _colour_mode_reply(model: Model, data: Any) -> Reply | None:
+def _colour_mode_reply(model: Model, data: Any) -> Reply:
     mode, body = data.mode, data.mode_body
     if getattr(mode, "name", None) == Read.SCENE_GROUPS:
         if not model.scene_groups_enabled or not isinstance(body, scene_groups.Wire.Mode):
-            return None
+            return _unknown_mode()
         return Reply(
             (Read.COLOUR_MODE.value, 0),
             {"mode": (Read.SCENE_GROUPS.value, body.composite_id), SCENE_ASSIGNMENTS: tuple(body.codes)},
@@ -465,7 +482,7 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply | None:
         try:
             body = getattr(body, layout.value)
         except KaitaiStructError, EOFError:
-            return None
+            return _unknown_mode()
     fields: dict[FieldKey, object] = {"mode": _mode(model, mode, body), **_video_settings(model, data)}
     if hasattr(body, "unknown_retained"):
         fields["music_retained"] = body.unknown_retained

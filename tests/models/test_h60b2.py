@@ -8,7 +8,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import PartPower, Power, frames
-from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from custom_components.ha_govee_led_ble.runtime.status import UNKNOWN_MODE, Reply, decode
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
 
@@ -45,17 +45,14 @@ def test_sized_palette_activates_the_selected_destination() -> None:
         ("14 01 0c 80", ("static", 3200)),
         ("15 00 ff ff", ("static", 0)),
         ("16 34 12 58", ("music", 0x1234)),
-        ("13 34 12 58", None),
+        ("13 34 12 58", UNKNOWN_MODE),
     ],
 )
-def test_colour_mode_readback(body: str, expected: tuple[str, int] | None) -> None:
+def test_colour_mode_readback(body: str, expected: tuple[str, int | None]) -> None:
     payload = bytes.fromhex("aa 05 " + body).ljust(19, b"\x00")
     reply = decode(MODEL, payload + bytes([xor_checksum(payload)]))
-    if expected is None:
-        assert reply is None
-    else:
-        assert isinstance(reply, Reply)
-        assert reply.fields["mode"] == expected
+    assert isinstance(reply, Reply)
+    assert reply.fields["mode"] == expected
 
 
 @LAMP
