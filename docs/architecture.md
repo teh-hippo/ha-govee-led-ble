@@ -342,6 +342,10 @@ Bluetooth-name and handshake-marker rule conditions are [not built](known-proble
 
 Entities subscribe to a `DataUpdateCoordinator`. HA selects the Bluetooth adapter or proxy and manages connection slots.
 The integration uses characteristics from the connected lamp's light service. A write returning does not confirm the lamp applied it.
+A subscribe or write that takes more than 10 s fails and ends the link; the reference allows 0.8 s, too short for a
+Bluetooth proxy.  A write Bluetooth refuses while the link stays up, other than for a stale service cache, sends the
+same packet again as the reference does: up to three more times, 0.1 s apart.  A write that timed out or lost the link
+may have arrived, so it is never repeated.
 V2 selects framing from the write characteristic's reported capacity, not a private adapter API.
 At 50 bytes or more it uses single packets with 16-byte tags. At 20 to 49 bytes it uses fragments with 12-byte tags.
 Capacity is a hint, not proof of delivery. A failed handshake never falls back to plaintext.

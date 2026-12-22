@@ -8,12 +8,19 @@ from itertools import count
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
-from bleak.exc import BleakCharacteristicNotFoundError, BleakError
+from bleak.exc import BleakCharacteristicNotFoundError, BleakDBusError, BleakError
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
 
-from ..protocol.transport import BYTE_INDEX_UPLOAD_PREFIX, ENCRYPTION_UUID, LIGHT_SERVICE_UUID, READ_UUID, WRITE_UUID
+from ..protocol.transport import (
+    BYTE_INDEX_UPLOAD_PREFIX,
+    ENCRYPTION_UUID,
+    LIGHT_SERVICE_UUID,
+    READ_UUID,
+    WRITE_UUID,
+)
 from .ble_connection import (
+    DBUS_NO_REPLY,
     DISCONNECT_TIMEOUT,
     async_clear_gatt_cache,
     async_establish_ble_connection,
@@ -24,6 +31,8 @@ from .trace import Trace, exception_outcome
 
 _CONNECTIONS = count(1)
 _WRITE_RESPONSE = False
+GATT_TIMEOUT = 10  # seconds a subscribe or write may take; the reference's 0.8 is too short for a Bluetooth proxy
+_RESENDS, _RESEND_INTERVAL = 3, 0.1  # a send Bluetooth refuses on a live link, as the reference
 
 
 class Link:
@@ -154,7 +163,8 @@ class Link:
             reader = await self._prepare(client)
             stage = "subscribe"
             self._on_subscribe()
-            await client.start_notify(reader, partial(self._receive, client, generation=self.generation))
+            async with asyncio.timeout(GATT_TIMEOUT):
+                await client.start_notify(reader, partial(self._receive, client, generation=self.generation))
             self._ensure_current(client)
             if not self.encryption.ready:
                 stage = "handshake_setup"
@@ -216,13 +226,29 @@ class Link:
             stage = "gatt_write"
             self.trace.record(generation, "write_start", write_stage=stage, **write)
             for packet in packets:
-                await client.write_gatt_char(writer, packet, response=_WRITE_RESPONSE)
+                await self._send_packet(client, writer, packet)
                 self._ensure_current(client)
             self.trace.record(generation, "write_return", write_stage=stage, **write)
         except BaseException as err:
             self.trace.failure(generation, "write_error", exception_outcome(err), err, write_stage=stage, **write)
             await self._fail(client, err)
             raise
+
+    async def _send_packet(self, client: BleakClient, writer: BleakGATTCharacteristic, packet: bytes) -> None:
+        """Send again, unchanged, what Bluetooth refused while the link stayed up; a send that timed out or lost
+        the link may have arrived, so it is never repeated."""
+        for attempt in count():
+            try:
+                async with asyncio.timeout(GATT_TIMEOUT):
+                    await client.write_gatt_char(writer, packet, response=_WRITE_RESPONSE)
+                return
+            except BleakError as err:
+                live = self._client is client and client.is_connected
+                unanswered = isinstance(err, BleakDBusError) and err.dbus_error == DBUS_NO_REPLY
+                if attempt == _RESENDS or not live or unanswered or is_stale_gatt_error(err):
+                    raise
+            await asyncio.sleep(_RESEND_INTERVAL)
+            self._ensure_current(client)
 
     async def release(self) -> None:
         """Disconnect because we are done with the link."""
