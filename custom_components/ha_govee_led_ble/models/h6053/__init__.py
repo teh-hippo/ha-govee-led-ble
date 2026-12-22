@@ -108,6 +108,7 @@ MODEL = Model(
     geometry=Geometry(sections=2),
     commands=StandardCommands(
         kelvin=KelvinRange(2200, 6500),
+        repeats_section_levels=False,
         writers=Writers(
             part_mask=PART_COMMANDS.combined,
             swap_parts=PART_COMMANDS.swap,

@@ -6,6 +6,7 @@ from typing import cast
 
 from ...models.vocab import (
     HDMI_BOX_SELECTIONS,
+    HDMI_INPUTS,
     HDR_POSITIONS,
     INLINE_VIDEO_ZONES,
     BlankScreenPolicy,
@@ -100,9 +101,9 @@ def _hdmi_setting(m: Model, intent: HdmiSetting) -> bytes:
     match read, value:
         case Read.HDMI_BOX_LIGHT, (bool() as enabled, int() as brightness, bool() as automatic, int() as selection) if (
             type(brightness) is int
-            and 1 <= brightness <= PERCENT_MAX
+            and (intent.reported or 1 <= brightness <= PERCENT_MAX)
             and type(selection) is int
-            and (automatic or selection in HDMI_BOX_SELECTIONS)
+            and (selection in HDMI_BOX_SELECTIONS or (automatic and (intent.reported or selection == 0)))
         ):
             return video_settings.hdmi_box_light(enabled, brightness, automatic, selection)
     if (
@@ -112,8 +113,8 @@ def _hdmi_setting(m: Model, intent: HdmiSetting) -> bytes:
         and all(type(v) is int and 1 <= v <= PERCENT_MAX for v in value)
     ):
         return video_settings.colour_calibration(value)
-    if type(value) is int and 0 <= value <= PERCENT_MAX:
-        if read is Read.HDMI_INPUT and value in range(1, 5):
+    if type(value) is int and 1 <= value <= PERCENT_MAX:
+        if read is Read.HDMI_INPUT and value in HDMI_INPUTS:
             return video_settings.hdmi_input(value)
         if read is Read.VIDEO_SENSITIVITY:
             return video_settings.sensitivity(value)
@@ -171,7 +172,7 @@ def _video(m: Model, intent: VideoIntent) -> bytes:
     settings = replace(
         defaults, **{name: value for name in VIDEO_MODE_FIELDS if (value := getattr(intent, name)) is not None}
     )
-    if settings.sound_effects:  # off is what a lamp without them does
+    if settings.sound_effects and "sound_effects" not in intent.reported:  # off is what a lamp without them does
         _require(m, VideoSetting.SOUND_EFFECTS)
     if m.video.contract is not None:
         return m.video.contract.compose(video_source(m, intent.mode), settings)

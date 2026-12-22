@@ -1068,7 +1068,9 @@ H6181_NO_ID = (
     "and whole-light colour and offers built-in scenes on first-generation hardware. Master required an ID."
 )
 HDMI_GATE = "Master transposed Wi-Fi firmware and hardware; only hardware 2.01.11 with firmware >=2.02.11 adds HDR."
+REPORTED_ZERO = "the reference sends a reported brightness of zero back; Home Assistant still asks for at least one"
 KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
+    *((sku, "", "=brightness.0", "extra", REPORTED_ZERO) for sku in ("H600A", "H6093")),
     ("H6093", "", "color_temp.", "refused", "master exposed compatibility Kelvin without a native projector control"),
     ("H6093", "", "effect.advanced.template:projector:", "refused", "projector layer authoring is not implemented"),
     ("H6093", "", "effect.single-layer.template:projector:", "refused", "projector layer authoring is not implemented"),

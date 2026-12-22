@@ -45,7 +45,7 @@ _NORMAL_DIY = (
     When("0.00.01", "2.00.00", protocol_ids=_BK),
 )
 _BRIGHTNESS = BrightnessRegister(20, 254)
-_COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000))
+_COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000), repeats_section_levels=False)
 
 MODEL = Model(
     sku="H6144",

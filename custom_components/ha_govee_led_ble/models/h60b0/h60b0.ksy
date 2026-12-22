@@ -229,8 +229,7 @@ types:
         type: u1
         if: operation != source_parts::setting::colour
         valid:
-          min: 'operation == source_parts::setting::ripple ? 0 : 1'
-          max: 100
+          expr: 'operation == source_parts::setting::ripple ? _ <= 100 : source != source_parts::light::white or (_ >= 1 and _ <= 100)'
       - id: mask
         type: u2le
         if: source == source_parts::light::side

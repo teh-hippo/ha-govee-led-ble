@@ -381,8 +381,6 @@ types:
     seq:
       - id: percent
         type: u1
-        valid:
-          max: 100
       - id: mask
         type: segment_mask
         size-eos: true

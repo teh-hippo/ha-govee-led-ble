@@ -127,6 +127,9 @@ Only protocol 2/1 grants DreamView laser participation.  Track selection starts 
 pause and resume read the current selection independently of speaker volume and sound enable.
 The historical Kelvin commands and layered authoring templates remain recorded but are not exposed.
 
+H6199 and H8604 Video profiles must give each edge a relative brightness of 1 through 100, as the editor offers.
+A saved or imported profile with 0 is refused until it is edited.
+
 H8604 has a 240-entry catalogue and replays both HDMI video encodings.
 The six historical Wi-Fi identities reverse firmware and hardware in the saturation gate.
 None exercises the positive case of firmware 2.02.11 or later with hardware 2.01.11.

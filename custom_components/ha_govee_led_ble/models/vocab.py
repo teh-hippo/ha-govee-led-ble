@@ -199,6 +199,7 @@ BRANDED_AND_GBK_NAMES = ("ihoment_", "Govee_", "Minger_", "GBK_")  # GVH and GV 
 
 
 HDMI_BOX_SELECTIONS = range(1, 11)
+HDMI_INPUTS = range(1, 5)
 HDMI_BOX_FALLBACK = 9  # what the reference selects when the box reports a selection it does not list
 HDR_POSITIONS = range(
     int(video_settings.Video.HdrPositionLimit.minimum), int(video_settings.Video.HdrPositionLimit.maximum) + 1
@@ -540,6 +541,7 @@ class StandardCommands:
     boolean_power_on: bool = False
     kelvin_direct_rgb: Rgb = RGB_WHITE
     brightness_groups: tuple[tuple[int, ...], ...] = ()  # selecting one section dims its entire group
+    repeats_section_levels: bool = True  # the reference sends a reported section brightness back, even past 100
 
 
 # What a part's light can take: its colour and Kelvin are its own segments'; its brightness is its own segments'

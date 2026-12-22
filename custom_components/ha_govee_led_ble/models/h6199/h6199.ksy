@@ -464,8 +464,6 @@ types:
     seq:
       - id: percent
         type: u1
-        valid:
-          max: 100
       - id: mask
         type: segment_mask
         size-eos: true
@@ -559,8 +557,6 @@ types:
         type: u1
         repeat: expr
         repeat-expr: num_edges
-        valid:
-          max: 100
       - id: unknown_tail
         size-eos: true
   control_value:

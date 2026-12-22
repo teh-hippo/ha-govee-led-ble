@@ -476,8 +476,6 @@ types:
     seq:
       - id: percent
         type: u1
-        valid:
-          max: 100
       - id: mask
         type: segment_mask
         size-eos: true
@@ -536,8 +534,6 @@ types:
         type: u1
         repeat: expr
         repeat-expr: num_edges
-        valid:
-          max: 100
       - id: unknown_tail
         size-eos: true
   hdmi_input:
@@ -552,6 +548,7 @@ types:
       - id: level
         type: u1
         valid:
+          min: 1
           max: 100
   colour_calibration:
     seq:
@@ -596,7 +593,6 @@ types:
         type: u1
         valid:
           min: 1
-          max: 100
       - id: manual
         type: u1
         valid:
@@ -604,8 +600,7 @@ types:
       - id: selection
         type: u1
         valid:
-          min: manual
-          max: 10
+          expr: manual == 0 or (_ >= 1 and _ <= 10)
       - id: tail
         size-eos: true
   query:
