@@ -42,6 +42,7 @@ from ..vocab import (
     Writers,
     replace,
 )
+from .video import VIDEO
 
 _EARLY = frozenset({ProtocolId(1, 1)})
 _STANDARD = frozenset({ProtocolId(2, 1)})
@@ -107,6 +108,7 @@ MODEL = Model(
     palette=STANDARD_PALETTE,
     video=Video(
         modes=(MOVIE, GAME),
+        contract=VIDEO,
         authoring_defaults=VideoSettings(whole_screen=True),
         white_balance=(
             WhiteBalanceGains(7, 10),

@@ -1,0 +1,48 @@
+"""Video mode as the H6199 reports and accepts it."""
+
+from collections.abc import Mapping
+from typing import Any
+
+from ...protocol.converters import PERCENT_MAX
+from ...protocol.frame import child, schema_root, serialize_frame
+from ..vocab import VideoContract, VideoSettings
+
+
+def _observe(reply: Any) -> Mapping[str, object]:
+    """Only saturation and sound are normalised; the rest is kept as reported, because a later write repeats it."""
+    capture = reply.capture
+    return {
+        "whole_screen": bool(capture) if capture in (0, 1) else capture,
+        "saturation": min(PERCENT_MAX, max(1, reply.saturation)),
+        "sound_effects": reply.sound_effects == 1,
+        "softness": reply.softness,
+        "brightness": reply.brightness,
+    }
+
+
+def _compose(source: int, settings: VideoSettings) -> bytes:
+    wire = schema_root("h6199")
+    commands = schema_root("standard_commands")
+    root = wire.Write()
+    root.header = schema_root("framing").Prefix.command
+    root.body = child(wire.CommandWrite, root)
+    root.body.opcode = commands.CommandOp.multi
+    multi = root.body.body = child(wire.Multi, root.body)
+    multi.sub = commands.MultiSub.video
+    video = multi.sub_body = child(wire.VideoCommand, multi)
+    video.capture = int(settings.whole_screen)
+    video.source = schema_root("selectors").VideoSource(source)
+    video.saturation = settings.saturation
+    video.sound_effects = int(settings.sound_effects)
+    video.softness = settings.softness
+    video.brightness = settings.brightness
+    return serialize_frame(root)
+
+
+VIDEO = VideoContract(
+    observe=_observe,
+    compose=_compose,
+    saturation=(1, PERCENT_MAX),
+    softness=(1, PERCENT_MAX),
+    brightness=(1, PERCENT_MAX),
+)

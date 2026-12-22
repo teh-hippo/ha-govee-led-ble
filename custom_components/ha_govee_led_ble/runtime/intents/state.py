@@ -231,9 +231,9 @@ def put_back(m: Model, snapshot: Snapshot, reported: Callable[[FieldKey], object
     changed = any(reported(f"video_{name}") != value for name, value in video.items())
     if changed and not isinstance(snapshot.effect, VideoIntent) and m.video is not None and m.video.modes:
         previous = (
-            replace(running, **video)
+            replace(running, **video, reported=frozenset(video))
             if isinstance(running, VideoIntent)
-            else VideoIntent(m.video.modes[0].slug, **video)
+            else VideoIntent(m.video.modes[0].slug, **video, reported=frozenset(video))
         )
         writes.append(previous)
     if snapshot.effect is not None:
@@ -412,7 +412,8 @@ def complete[I: Intent](
                 and (video is None or not (video.fresh_mode or (video.hdmi_hdr and name == "saturation")))
             }
             settings = tuple(complete(setting, reported, model=model) for setting in intent.settings)
-            return replace(intent, **kept, settings=settings)  # type: ignore[arg-type]
+            repeated = intent.reported | {name for name, value in kept.items() if value is not None}
+            return replace(intent, **kept, settings=settings, reported=repeated)  # type: ignore[arg-type]
         case Scene(_key, speed, None) if isinstance(default := saved(intent), Scene):
             return replace(intent, speed=default.speed if speed is None else speed, body=default.body)
         case MusicIntent() if isinstance(default := saved(intent), MusicIntent):

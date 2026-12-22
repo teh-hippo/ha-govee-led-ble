@@ -5,7 +5,7 @@ from dataclasses import KW_ONLY, dataclass, field, replace
 from enum import Enum, IntEnum, StrEnum, auto
 from functools import partial
 from types import MappingProxyType
-from typing import Literal, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 from ..protocol.advertisement import ProtocolId
 from ..protocol.converters import (
@@ -583,11 +583,22 @@ _VIDEO_START = 50  # the reference's saturation, softness and brightness before 
 class VideoSettings:
     """What a video mode command carries besides its source: the reference's values until the lamp reports its own."""
 
-    whole_screen: bool = False
+    whole_screen: bool | int = False  # a number only where the lamp reported something other than 0 or 1
     saturation: int = _VIDEO_START
     sound_effects: bool = False
     softness: int = _VIDEO_START
     brightness: int = _VIDEO_START
+
+
+@dataclass(frozen=True)
+class VideoContract:
+    """How a model reads its video mode, writes it, and which values a user may ask for."""
+
+    observe: Callable[[Any], Mapping[str, object]]  # its schema's video reply to `VideoSettings` fields
+    compose: Callable[[int, VideoSettings], bytes]  # a source and complete settings to a command frame
+    saturation: tuple[int, int]
+    softness: tuple[int, int]
+    brightness: tuple[int, int]
 
 
 class VideoSubmode(IntEnum):
@@ -658,6 +669,7 @@ class WhiteBalanceScale(StrEnum):
 @dataclass(frozen=True)
 class Video:
     modes: tuple[VideoMode, ...]
+    contract: VideoContract | None = None
     defaults: VideoSettings = VideoSettings()
     authoring_defaults: VideoSettings = VideoSettings()
     white_balance: tuple[WhiteBalanceGains, ...] | WhiteBalanceScale = ()
@@ -682,10 +694,14 @@ class Video:
 
     @property
     def saturation_bounds(self) -> tuple[int, int]:
+        if self.contract is not None:
+            return self.contract.saturation
         return (1 if self.fresh_mode else 0, PERCENT_MAX)
 
     @property
     def softness_bounds(self) -> tuple[int, int]:
+        if self.contract is not None:
+            return self.contract.softness
         return (0, PERCENT_MAX - 1) if self.inline_zones or self.hdmi else (1, PERCENT_MAX)
 
     @property
@@ -1398,6 +1414,7 @@ __all__ = [
     "Transfer",
     "Version",
     "Video",
+    "VideoContract",
     "VideoLayout",
     "VideoMode",
     "VideoSetting",

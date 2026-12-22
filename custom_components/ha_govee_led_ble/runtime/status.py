@@ -505,6 +505,8 @@ def _video_settings(model: Model, data: Any) -> dict[FieldKey, object]:
     if getattr(data.mode, "name", None) != "video":
         return {}
     body = data.mode_body
+    if model.video is not None and model.video.contract is not None:
+        return {f"video_{name}": value for name, value in model.video.contract.observe(body).items()}
     if model.video is not None and model.video.hdmi:
         hdmi: dict[FieldKey, object] = {
             "video_whole_screen": body.effect == _HDMI_WHOLE_SCREEN,

@@ -545,7 +545,9 @@ def intent(model: Model, name: str, args: dict[str, Any]) -> Intent:
             intent_ = compiled.intent
             if model.video and model.video.inline_zones:
                 return intent_
-            return replace(intent_, brightness=BUILDER_BRIGHTNESS) if isinstance(intent_, VideoIntent) else intent_
+            if not isinstance(intent_, VideoIntent):
+                return intent_
+            return replace(intent_, brightness=BUILDER_BRIGHTNESS, reported=frozenset({"brightness"}))
         case "video", _:
             return _video_intent(model, kind, args)
     raise AssertionError(f"unmapped baseline record {name}")
@@ -571,6 +573,7 @@ def _video_intent(model: Model, kind: str, args: dict[str, Any]) -> Intent:
                 sound_effects=args["sound_effects"],
                 softness=args["softness"],
                 brightness=None if model.video and model.video.fresh_mode else BUILDER_BRIGHTNESS,
+                reported=frozenset({"brightness"}),
             )
         case "relative_brightness":
             return EdgeBrightness(tuple(args["levels"]))
