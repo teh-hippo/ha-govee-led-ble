@@ -443,6 +443,8 @@ types:
         type: shared_values::rgb
   lamp_reports_brightness_reply:
     seq:
+      - id: unread
+        type: u1
       - id: value
         doc: As the model's brightness reply carries it.
         type: u1

@@ -107,7 +107,7 @@ MODEL = Model(
         ),
     ),
     geometry=Geometry(sections=1, lights=520),
-    commands=StandardCommands(kelvin=KelvinRange(1000, 10000), writers=Writers(static_colour=COMPANION_WHOLE_COLOUR)),
+    commands=StandardCommands(kelvin=KelvinRange(2000, 9000), writers=Writers(static_colour=COMPANION_WHOLE_COLOUR)),
     status=StandardStatus(
         connect=(*VERSION_READS, *status.connection_reads),
         polled=STANDARD_POLLED[:-1],

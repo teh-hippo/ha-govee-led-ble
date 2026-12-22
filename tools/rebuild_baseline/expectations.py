@@ -2058,6 +2058,16 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
         )
         for name in ("awaken c", "dracarys", "green reign", "halloween-a")
     ),
+    *(
+        (
+            "H6199",
+            label,
+            "music.rhythm",
+            "differs",
+            "the reference sends 1 for dynamic rhythm on protocol 1/1 and 0 on later ones; master sent 0 on all",
+        )
+        for label in ("pact1-telink", "pact1.1-")
+    ),
     ("H6199", "pact1-telink-fw1.6.1", "video.mode.part_sound_sat50", "extra", PACT_1_1_NO_SOUND),
     ("H6199", "pact1.1-fw1.07.02-hw3.02.01", "video.mode.part_sound_sat50", "extra", PACT_1_1_NO_SOUND),
     ("H6199", "pact1.1-fw1.10.04-hw3.03.99", "video.mode.part_sound_sat50", "extra", PACT_1_1_NO_SOUND),

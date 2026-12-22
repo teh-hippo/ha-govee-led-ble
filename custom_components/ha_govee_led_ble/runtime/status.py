@@ -341,8 +341,11 @@ def _report(model: Model, body: Any) -> dict[FieldKey, object]:
     report = getattr(body.report, "name", None)
     if report == "detail" and hasattr(body.body, "projection_on"):
         return {"power": bool(body.body.projection_on)}
-    if report == "detail" and model.status.part_dialect is PartDialect.SOURCE:
-        return _packed_switches(model, body.body.switches)
+    if report == "detail" and hasattr(body.body, "switches") and not hasattr(body.body, "is_on"):
+        switches = body.body.switches
+        if model.status.part_dialect is None:  # an identity without its part switches still reports power
+            return {"power": bool(switches.is_on)}
+        return _packed_switches(model, switches)
     if report == "detail" and model.status.part_dialect is not None:
         return _packed_switches(model, body.body)
     if report == Read.BRIGHTNESS:

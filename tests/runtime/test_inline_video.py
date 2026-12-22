@@ -383,6 +383,13 @@ async def test_an_edit_repeats_unusual_values_as_the_lamp_reported_them(device, 
     assert sent[2:13] == bytes.fromhex(repeated)
 
 
+async def test_checking_an_effect_judges_its_settings_without_writing(device, lamp) -> None:
+    device.check(VideoIntent("movie", saturation=75))
+    with pytest.raises(ValueError, match="saturation must be between"):
+        device.check(VideoIntent("movie", saturation=101))
+    assert not [item for item in lamp.written if item[0] == COMMAND_PREFIX]
+
+
 async def test_ack_without_matching_readback_does_not_confirm(device, lamp) -> None:
     lamp.ignore_writes = True
 
