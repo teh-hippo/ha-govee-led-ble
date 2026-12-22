@@ -1,6 +1,6 @@
 ---
 name: govee-model
-description: Add, repair, affirm or assess Govee BLE models against reachable reference behaviour.
+description: Investigate, assess, repair or add Govee BLE models against reachable reference behaviour.
 license: MIT
 ---
 
@@ -17,10 +17,10 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
 - `add <SKU>`: implement the [whole in-scope model](../../../docs/models.md#approval-boundaries) from
   [reference evidence](../../../docs/evidence.md#reference-code-that-counts) without waiting for owner testing.  Follow
   [model policy](../../../CONTRIBUTING.md#adding-a-model).
-- `repair <SKU>`: trace the reported operation, prerequisites and affected callers to the first discrepancy.
-- `affirm <SKU>`: assess the whole model read-only, including review.  Report rather than fix.
-- `assess <scope>`: compare existing models by distinct behaviour across the requested identities.
-  Fix confirmed defects.  Do not merge two models' messages because they look alike.
+- `investigate <issue or SKU>`: read-only.  Trace the reported operation to its cause and establish validity.
+- `assess <scope>`: read-only.  Review every distinct behaviour across the requested identities, including
+  the whole model for a SKU without a narrower scope.
+- `repair <scope>`: investigate and correct confirmed defects across affected callers.
 
 ## Compare and act
 
@@ -30,7 +30,7 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
    including its feature check before proposing a new control or excluding a feature.  If the owner's protocol ID is
    unknown, trace every registered route through the reference to its selection conditions, commands and replies.
    Do not wait for the owner to identify a route.
-   Declare each applicable capability as [the evidence guide](../../../docs/evidence.md#evidence-for-each-part) requires.
+   Check each applicable capability against [the evidence guide](../../../docs/evidence.md#evidence-for-each-part).
 2. Compare the declaration, schema and callers.  Match each reference check to one rule.
    Check [mode transitions](../../../docs/evidence.md#mode-transitions) before and after changes.
    Trace [effect capabilities](../../../docs/evidence.md#effect-capabilities) and [preset ownership](../../../docs/evidence.md#tracing-preset-ownership).

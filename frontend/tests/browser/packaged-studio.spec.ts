@@ -19,6 +19,12 @@ test.describe("bulb looks", () => {
     await page.getByRole("button", { name: /^Garden lights/ }).tap();
   });
 
+  test("simulated editing cannot control a light", async ({ page }) => {
+    await expect(page.getByText(/Simulated editor/)).toBeVisible();
+    await expect(page.locator("govee-bulb-editor")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(Live|Apply)$/, disabled: false })).toHaveCount(0);
+  });
+
   const parts = (page: Page) => {
     const editor = page.locator("govee-bulb-editor");
     return {

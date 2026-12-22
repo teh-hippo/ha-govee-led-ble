@@ -189,7 +189,6 @@ The suite tests the foundations; `tests/models/` holds what models own. The rule
   [evidence requirements](docs/evidence.md).
 - Independently review every change against these standards and the [architecture](docs/architecture.md) before push.
   Review related changes together; revisit only affected conclusions.  Fix findings or record why not.
-  Report lines added and removed per commit.
 
 A review also asks, by area. Each question points at the standard that answers it:
 
@@ -198,9 +197,6 @@ A review also asks, by area. Each question points at the standard that answers i
 - **A model:** Is each rule one reference check, with the evidence recorded? ([Evidence](docs/evidence.md))
 - **Tests:** Does the test fail without the change, and would it survive replacing the lamp? ([Tests](#tests))
 - **Documents:** Does exactly one document own each fact, and is it still true? ([Code standards](#code-standards))
-
-When a review finds a failure the standards should have caught, fix the standard or the check that should have caught
-it; do not add a line to this list.
 
 ## From a local change to a release candidate
 
@@ -244,5 +240,7 @@ Only verified release metadata may reuse its validated parent.
 Keep `master` release-quality.
 Python Semantic Release owns versions, release commits, tags and notes from Conventional Commits.
 `feat`, `fix`, `perf`, `build` and breaking changes drive releases; documentation and maintenance alone leave versions unchanged.
+Reserve `!` and `BREAKING CHANGE` for incompatible user behaviour, configuration, stored content or supported interfaces.
+Describe what users lose or must change.  Internal restructuring alone is not breaking.
 Publication is operator-controlled; contributors and successful validation do not authorise a release.
 Use [release candidates](docs/release-candidates.md) to qualify a published candidate and [release publication](docs/release-publication.md) for maintainer-only publication and recovery procedures.

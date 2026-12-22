@@ -1,22 +1,17 @@
 ---
 name: govee-resolve
-description: >-
-  Close a shipped, verified Govee bug or a shipped new-model request.
+description: Verify Govee issue resolution and close only on explicit approval.
 license: MIT
 ---
 
 # govee-resolve
 
-Argument: an exact SKU, support request or bug issue.
-Inspect the issue and release evidence first; open device evidence only if needed to resolve a discrepancy.
-Treat invocation as approval for routine local implementation, generated output, git housekeeping, commits and validation.
-Obtain operator approval before pushing, releasing, publishing public comments or reactions, or changing issue state.
-One approval may cover an explicit named sequence of those public actions.
-If checks or merge fail, stop before further public changes.
+Inspect the exact SKU or issue and release evidence.  A question about closure asks for a recommendation,
+not action.  Obtain explicit approval for named closures and any public text or reactions.
 
-- **Model request:** confirm the model is listed on `master` and shipped in a published candidate, following [Adding a model](../../../CONTRIBUTING.md#adding-a-model).
-  Verify the request closed when its PR merged; otherwise close it with a link to that candidate.
-- **Bug:** confirm the fix is merged into an exact published release containing the fix, and the maintainer or operator verifies it.
-  Maintainer-verified bugs need no extra reporter confirmation, comment, reaction or proof.
-- **Unclear report:** keep the issue open and identify the specific clarification needed.
-  Track reported defects separately under [issue policy](../../../CONTRIBUTING.md#requesting-support-or-suggesting-fixes).
+- **Model request:** check it closed with the [adding PR](../../../CONTRIBUTING.md#adding-a-model).
+  If missed, confirm listing on master and shipment, then propose closure with the candidate link.
+- **Bug:** verify the merged fix is in an exact published release and the maintainer or operator has
+  verified the reported fault.  Software reproduction can establish a parser fix, not physical behaviour.
+  No extra reporter confirmation or comment is required.
+- **Unclear:** leave open and identify the missing evidence.  Track distinct defects separately.
