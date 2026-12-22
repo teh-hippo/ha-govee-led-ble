@@ -721,6 +721,20 @@ async def test_scene_and_template_uploads_check_their_own_ack_byte(
     assert lamp.mode == bytes.fromhex(f"04{selector}")
 
 
+@pytest.mark.parametrize("lamp", ["H705F"], indirect=True)
+async def test_blending_is_read_and_switched(hass, setup_entry, lamp) -> None:
+    lamp.camera[Domain.gradual] = 1
+    await setup_entry("H705F")
+    entity = er.async_get(hass).async_get_entity_id("switch", DOMAIN, f"{address_id(ADDRESS)}_gradual")
+    assert entity is not None and hass.states.get(entity).state == "on"
+
+    for on in (False, True):
+        state = await call(hass, entity, "turn_on" if on else "turn_off", domain="switch")
+        assert state.state == ("on" if on else "off")
+        assert frame(0x33, 0xA3, int(on)) in lamp.written
+    assert frame(0xAA, 0xA3) in lamp.written
+
+
 @pytest.mark.parametrize(("reported", "sent"), [(0, True), (0x7FFF, True), (None, False)])
 @pytest.mark.parametrize("lamp", ["H705A", "H705F"], indirect=True)
 async def test_a_string_count_guessed_from_an_odd_count_is_still_written(setup_entry, lamp, reported, sent) -> None:

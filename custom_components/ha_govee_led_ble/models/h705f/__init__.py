@@ -55,7 +55,9 @@ MODEL = Model(
     paint=PHYSICAL_IC_PAINT,
     palette=outdoor_lights.PALETTE,
     layered_presets=outdoor_lights.LAYERED_PRESETS,
-    controls=frozenset({Control.POWER_ON_BEHAVIOUR, Control.BRIGHTNESS_MODE, Control.CONFIGURED_STRINGS}),
+    controls=frozenset(
+        {Control.POWER_ON_BEHAVIOUR, Control.BRIGHTNESS_MODE, Control.CONFIGURED_STRINGS, Control.GRADUAL}
+    ),
     rules=(
         Rule(
             "Scene groups require a compatible protocol and one of two Wi-Fi controller revisions",

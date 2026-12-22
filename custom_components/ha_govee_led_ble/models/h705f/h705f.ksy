@@ -29,6 +29,7 @@ enums:
     0x45: brightness_mode
     0x46: scene_group_editor
     0x48: scene_group_layout
+    0xa3: gradual
 types:
   write:
     seq:
@@ -89,6 +90,7 @@ types:
             'command_op::brightness_mode': brightness_mode_cmd
             'command_op::scene_group_editor': editor
             'command_op::scene_group_layout': layout
+            'command_op::gradual': flag_cmd
   multi_command:
     seq:
       - id: sub
@@ -129,6 +131,7 @@ types:
             - standard_queries::domain::power_on_behaviour
             - standard_queries::domain::brightness_mode
             - standard_queries::domain::scene_groups
+            - standard_queries::domain::gradual
             - standard_queries::domain::segments
       - id: body
         size: 17
@@ -146,6 +149,7 @@ types:
             'standard_queries::domain::power_on_behaviour': zero_body
             'standard_queries::domain::brightness_mode': zero_body
             'standard_queries::domain::scene_groups': zero_body
+            'standard_queries::domain::gradual': zero_body
             'standard_queries::domain::segments': segment_query_body(7)
   status_reply:
     params:
@@ -170,6 +174,7 @@ types:
             - standard_status::domain::power_on_behaviour
             - standard_status::domain::brightness_mode
             - standard_status::domain::scene_groups
+            - standard_status::domain::gradual
             - standard_status::domain::segments
       - id: body
         size: 17
@@ -187,6 +192,7 @@ types:
             'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::brightness_mode': brightness_mode_reply
             'standard_status::domain::scene_groups': scene_groups::geometry
+            'standard_status::domain::gradual': flag_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
@@ -337,6 +343,15 @@ types:
           max: maximum
       - id: padding
         contents: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  flag_cmd:
+    doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
+    seq:
+      - id: value
+        type: u1
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   setting:
     seq:
       - id: selector
@@ -973,6 +988,13 @@ types:
     seq:
       - id: count
         type: s2be
+      - id: unknown_tail
+        size-eos: true
+  flag_reply:
+    doc: Only the first byte is the value.
+    seq:
+      - id: value
+        type: u1
       - id: unknown_tail
         size-eos: true
   power_on_reply:

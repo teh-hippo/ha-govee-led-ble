@@ -38,6 +38,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   restoring 3 m from locating the 3 m mark on a cut 5 m strip.  The original length and the user's visual confirmation
   of the final IC cannot be inferred from the installed count read by `AA 40`.
 
+- **H705F blending is untested on hardware.** The **Gradual** switch follows the reference's register, read and write.
 - **A zero or negative installed-light count is untested.** No owner has reported one.  A lamp that answers the
   `AA 40` query with either uses its model's normal count, so segment controls may not match the strip.
 - **H7025 hardware identification and effect editing.** Firmware 1.03.13 reportedly did not answer the hardware
