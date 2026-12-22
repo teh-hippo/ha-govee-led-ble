@@ -757,13 +757,19 @@ types:
       - id: unknown_tail
         size-eos: true
   static_reply:
+    doc: Each bar has its own white temperature.  The lamp has one only while both agree.
     seq:
       - id: sub
         type: u1
-      - id: kelvin
+      - id: left_kelvin
+        type: u2be
+      - id: right_kelvin
         type: u2be
       - id: unknown_tail
         size-eos: true
+    instances:
+      kelvin:
+        value: 'left_kelvin == right_kelvin ? left_kelvin : 0'
   scene_reply:
     seq:
       - id: scene_id

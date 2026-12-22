@@ -1387,6 +1387,8 @@ types:
           any-of:
             - lamp_reports::report::brightness
             - lamp_reports::report::detail
+            - lamp_reports::report::members
+            - lamp_reports::report::dreamview
       - id: body
         size-eos: true
         type:
@@ -1394,6 +1396,27 @@ types:
           cases:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
             'lamp_reports::report::detail': detail_reply
+            'lamp_reports::report::members': members_reply
+            'lamp_reports::report::dreamview': dreamview_report_reply
+  members_reply:
+    doc: Each DreamView member's connection, one byte per slot in group order; zero means not connected.
+    seq:
+      - id: connected
+        type: u1
+        repeat: expr
+        repeat-expr: 10
+      - id: unknown_tail
+        size-eos: true
+  dreamview_report_reply:
+    seq:
+      - id: kind
+        type: u1
+        enum: lamp_reports::dreamview_kind
+      - id: is_on
+        type: u1
+        if: kind == lamp_reports::dreamview_kind::switch
+      - id: unknown_tail
+        size-eos: true
   lamp_reports_brightness_reply:
     seq:
       - id: value
