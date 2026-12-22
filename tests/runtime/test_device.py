@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import sys
 from contextvars import Context
 from dataclasses import replace
 from itertools import pairwise
@@ -73,7 +74,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.runtime.trace import Trace
-from tests.fake_lamp import ADDRESS, WRITE_UUID, Domain, Lamp, Speaks, frame, lamp_for
+from tests.fake_lamp import ADDRESS, WRITE_UUID, Domain, FakeClient, Lamp, Speaks, frame, lamp_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO, HVIDEO, PAIRED_MUSIC, PARTS
 from tests.lamps import HRGBIC as MODEL
 
@@ -2343,3 +2344,119 @@ async def test_a_command_cancelled_as_the_reads_wake_does_not_stall_them(hass, l
         assert bytes([QUERY_PREFIX, Domain.segments]) in _queries(lamp)
     finally:
         await device.release()
+
+
+def _refusing(lamp, error: BaseException, times: int, opcode: bytes):
+    """A write that fails `times` times for frames starting `opcode`, and records each attempt at them."""
+    send, attempts = FakeClient.write_gatt_char, []
+
+    async def write(client, characteristic, data, response=False):
+        if bytes(data[:2]) == opcode:
+            attempts.append(bytes(data))
+            if len(attempts) <= times:
+                raise error
+        await send(client, characteristic, data, response)
+
+    return patch.object(FakeClient, "write_gatt_char", write), attempts
+
+
+FIRMWARE_QUERY = bytes([QUERY_PREFIX, Domain.firmware])
+
+
+@pytest.mark.parametrize(
+    "refusal", [BleakError("refused"), BleakDBusError("org.bluez.Error.Failed", [])], ids=["plain", "bluez"]
+)
+async def test_a_send_refused_on_a_live_link_is_sent_again(device, lamp, refusal: BleakError) -> None:
+    await device.refresh()
+    refuse, attempts = _refusing(lamp, refusal, 2, POWER_COMMAND)
+    mark = len(lamp.written)
+
+    with refuse:
+        assert await device.submit(Power(True))
+
+    assert len(attempts) == 3 and len(set(attempts)) == 1
+    assert [data[:2] for data in lamp.written[mark:]].count(POWER_COMMAND) == 1
+
+
+@pytest.mark.parametrize("opcode", [POWER_COMMAND, FIRMWARE_QUERY], ids=["command", "read"])
+async def test_a_send_always_refused_fails_after_its_resends(device, lamp, opcode: bytes) -> None:
+    refuse, attempts = _refusing(lamp, BleakError("refused"), sys.maxsize, opcode)
+
+    with refuse, pytest.raises(BleakError, match="refused"):
+        await device.submit(Power(True))
+
+    assert len(attempts) == 4
+    assert not device.link.connected
+
+
+async def test_a_refusal_for_a_stale_service_cache_is_not_resent(device, lamp) -> None:
+    await device.refresh()
+    refuse, attempts = _refusing(lamp, BleakCharacteristicNotFoundError(WRITE_UUID), sys.maxsize, POWER_COMMAND)
+
+    with refuse, pytest.raises(BleakCharacteristicNotFoundError):
+        await device.submit(Power(True))
+
+    assert len(attempts) == 1
+
+
+async def test_a_resend_stops_when_the_link_changes_while_it_waits(device, lamp) -> None:
+    await device.refresh()
+    send, attempts = FakeClient.write_gatt_char, []
+
+    async def refuse_as_the_link_drops(client, characteristic, data, response=False):
+        if bytes(data[:2]) != POWER_COMMAND:
+            return await send(client, characteristic, data, response)
+        attempts.append(data)
+        asyncio.get_running_loop().call_soon(client.lost, client)  # during the wait before the resend
+        raise BleakError("refused")
+
+    with patch.object(FakeClient, "write_gatt_char", refuse_as_the_link_drops), pytest.raises(BleakError):
+        await device.submit(Power(True))
+
+    assert len(attempts) == 1
+
+
+@pytest.mark.parametrize("failure", ["timeout", "disconnect", "no_reply"])
+async def test_a_send_that_may_have_arrived_is_not_repeated(device, lamp, failure: str) -> None:
+    await device.refresh()
+    send, attempts = FakeClient.write_gatt_char, []
+
+    async def write(client, characteristic, data, response=False):
+        if bytes(data[:2]) != POWER_COMMAND:
+            return await send(client, characteristic, data, response)
+        attempts.append(data)
+        if failure == "timeout":
+            raise TimeoutError
+        if failure == "no_reply":  # the link stays up
+            raise BleakDBusError("org.freedesktop.DBus.Error.NoReply", [])
+        client.connected = False
+        raise BleakError("gone")
+
+    with patch.object(FakeClient, "write_gatt_char", write), pytest.raises((BleakError, TimeoutError)):
+        await device.submit(Power(True))
+
+    assert len(attempts) == 1
+
+
+@pytest.mark.parametrize("stuck", ["start_notify", "write_gatt_char"])
+async def test_a_stuck_send_frees_the_light_for_the_next_command(device, lamp, stuck: str) -> None:
+    await device.refresh()
+    await device.release()
+    send = getattr(FakeClient, stuck)
+    hung: list[FakeClient] = []
+
+    async def hang_once(client, *args, **kwargs):
+        if not hung:
+            hung.append(client)
+            await asyncio.get_running_loop().create_future()
+        await send(client, *args, **kwargs)
+
+    with (
+        patch.object(FakeClient, stuck, hang_once),
+        patch("custom_components.ha_govee_led_ble.runtime.link.GATT_TIMEOUT", 0.05),
+    ):
+        async with asyncio.timeout(2):
+            with pytest.raises(TimeoutError):
+                await device.submit(Power(True))
+            assert await device.submit(Power(True))
+    assert not hung[0].connected

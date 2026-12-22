@@ -99,7 +99,7 @@ async def test_hardware_send_failure_propagates(hass, lamp, monkeypatch) -> None
     monkeypatch.setattr(FakeClient, "write_gatt_char", fail_write)
     with pytest.raises(BleakError, match="send failed"):
         await device.refresh()
-    assert attempts == 1
+    assert attempts == 4  # the send and its resends, then no further identity interval
     await device.release()
 
 
@@ -321,7 +321,8 @@ async def test_interrupted_head_attempt_stays_requested_until_fresh_observation(
         async def accepted_write(uuid, packet, response=False) -> None:
             await write(uuid, packet, response=response)
             if phase == "gatt_failure":
-                raise BleakError("write failed after transmission")
+                client.connected = False  # a refusal on a live link would be sent again
+                raise BleakError("disconnected after transmission")
             await gate.wait()
 
         monkeypatch.setattr(client, "write_gatt_char", accepted_write)

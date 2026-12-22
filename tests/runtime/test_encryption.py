@@ -3,6 +3,7 @@
 import asyncio
 from dataclasses import replace
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from bleak.exc import BleakError
@@ -22,7 +23,7 @@ from custom_components.ha_govee_led_ble.protocol.encryption_v2 import HANDSHAKE_
 from custom_components.ha_govee_led_ble.protocol.transport import READ_UUID, REPORT_PREFIX, WRITE_UUID
 from custom_components.ha_govee_led_ble.runtime.encryption import EncryptionLatch, EncryptionSession, SessionError
 from tests.conftest import call, setup_loaded
-from tests.fake_lamp import ADDRESS, Speaks, frame, lamp_for
+from tests.fake_lamp import ADDRESS, FakeClient, Speaks, frame, lamp_for
 from tests.lamps import SYNTHETIC_MODELS
 
 MODEL = next(
@@ -346,3 +347,22 @@ async def test_v1_lamps_connect_and_round_trip_encrypted_frames(hass, lamp, spea
     assert state.state == STATE_ON
     assert state.attributes["brightness"] == round(40 * 255 / 100)
     assert lamp.brightness == 40
+
+
+@pytest.mark.parametrize("lamp", [_speaks(marker=V2_MARKER)], indirect=True)
+async def test_a_refused_encrypted_packet_is_resent_unchanged(hass, lamp, setup_entry) -> None:
+    await setup_loaded(setup_entry, MODEL, **{CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    send = FakeClient.write_gatt_char
+    refused: list[bytes] = []
+
+    async def refuse_once(client, characteristic, data, response=False):
+        if not refused:
+            refused.append(bytes(data))
+            raise BleakError("refused")
+        refused.append(bytes(data))
+        await send(client, characteristic, data, response)
+
+    with patch.object(FakeClient, "write_gatt_char", refuse_once):
+        assert (await call(hass, ENTITY, brightness_pct=40)).attributes["brightness"] == round(40 * 255 / 100)
+
+    assert refused[0] == refused[1]  # the lamp accepts only the next packet count, so nothing was encrypted again

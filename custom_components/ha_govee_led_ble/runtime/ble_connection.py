@@ -22,6 +22,7 @@ VALIDATION_CONNECT_TIMEOUT = 30
 _STALE_CODES = frozenset({0x01, 0x0A, 0x12})
 # BlueZ errors for a GATT object that has gone from its cached tree.
 _STALE_DBUS_ERRORS = frozenset({"org.bluez.Error.DoesNotExist", "org.freedesktop.DBus.Error.UnknownObject"})
+DBUS_NO_REPLY = "org.freedesktop.DBus.Error.NoReply"  # the call timed out, so it may have run
 _STALE_BLUEZ_KEY = ("org.bluez.GattService1",)  # bleak's KeyError for a vanished service
 
 
