@@ -19,6 +19,9 @@ import type { PreviewStatus } from "./types";
 export function previewStatusMessage(
   status: PreviewStatus | undefined,
 ): string | undefined {
+  if (status?.phase === "cancelled" && status.error_code === "changed_outside") {
+    return "The light was changed outside Studio, so Live stopped. Turn Live on to preview again.";
+  }
   if (
     status === undefined ||
     (status.phase !== "failed" && status.phase !== "unconfirmed")
@@ -106,6 +109,8 @@ export class PanelPreviewController {
       api,
       (status) => {
         if (status !== undefined) {
+          const current = this.deviceStatuses.get(status.config_entry_id);
+          if (current?.session_id === status.session_id && status.sequence < current.sequence) return;
           this.deviceStatuses.set(status.config_entry_id, status);
           if (status.config_entry_id !== this.model.selectedDeviceId) {
             return;
@@ -159,6 +164,7 @@ export class PanelPreviewController {
       model.previewStatus = status;
     });
     if (status?.phase === "cancelled") {
+      if (status.error_code === "changed_outside") this.model.patch({ liveApplyEnabled: false });
       void this.finish();
     }
     const message = previewStatusMessage(status);
@@ -167,7 +173,7 @@ export class PanelPreviewController {
       if (!this.reportedPreviewErrors.has(key)) {
         this.reportedPreviewErrors.add(key);
         this.model.reportError(message, {
-          title: "Live change failed",
+          title: status.phase === "cancelled" ? "Live stopped" : "Live change failed",
           key,
         });
       }

@@ -574,8 +574,12 @@ async def test_compact_live_does_not_write_after_ownership_loss(hass, setup_entr
         content["sensitivity"] = 60
         assert (await live(client, entry, 2, content))["success"]
         await compact_live_status(hass)
+        await hass.async_block_till_done()
         assert not [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
-        assert [device["outcome"] for device in await cancel(client)] == ["superseded"]
+        status = await compact_live_status(hass)
+        assert (status["phase"], status["error_code"], status["sequence"]) == ("cancelled", "changed_outside", 2)
+        assert not await cancel(client)
+        assert not [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
 
 
 async def test_scene_apply_falls_back_without_defaults(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -887,6 +891,28 @@ async def test_live_then_cancel_restores_the_static_appearance(hass, setup_entry
     assert lamp.mode is None
     assert lamp.segments == [(100, (0, 255, 0))] * 7 + [(50, WHITE)] * 8
     assert (lamp.power, lamp.brightness) == (True, 60)
+
+
+@pytest.mark.parametrize("edit_again", [False, True])
+async def test_cancel_keeps_a_brightness_changed_outside_the_preview(
+    hass, setup_entry, lamp, hass_ws_client, edit_again
+) -> None:
+    lamp.power, lamp.brightness = True, 70
+    lamp.segments = [(100, (0, 255, 0))] * MODEL.segments
+    entry = await setup_entry(MODEL.sku, options={"register_effect_studio": True, "connection_mode": "hold"})
+    client = await hass_ws_client(hass)
+    assert (await live(client, entry, 1, PAINT))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+
+    lamp.brightness = 25
+    lamp.clients[-1].notify(frame(REPORT_PREFIX, BRIGHTNESS_REPORT, 25))
+    if edit_again:
+        assert (await live(client, entry, 2, FADE))["success"]
+        assert (await compact_live_status(hass))["phase"] == "confirmed"
+
+    assert [device["outcome"] for device in await cancel(client)] == ["restored"]
+    assert lamp.segments == [(100, (0, 255, 0))] * MODEL.segments
+    assert lamp.brightness == 25
 
 
 async def test_live_status_stays_scoped_to_its_preview_job(hass, setup_entry, lamp, hass_ws_client) -> None:

@@ -451,7 +451,8 @@ async def test_live_only_ownership_and_cancellation_keep_foreground_write(
         before = len(lamp.written)
         assert (await live(client, entry, 2, {**first, "saturation": 90}))["success"]
         await hass.async_block_till_done(wait_background_tasks=True)
-        assert (await cancel(client))[0]["outcome"] == "superseded"
+        assert session.status["error_code"] == "changed_outside"
+        assert not await cancel(client)
         assert len(lamp.written) == before
         assert lamp.mode == bytes([0, 2, 0, 45, 1, 25, 0, 10, 20, 30, 40])
 
