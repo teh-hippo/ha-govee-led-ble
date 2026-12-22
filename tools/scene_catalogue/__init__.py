@@ -42,6 +42,8 @@ def _resolved_effect(effect: dict[str, Any], sku: str) -> dict[str, Any]:
         resolved["scenceParamId"] = special["scenceParamId"]
     if special.get("sceneCode", 0) > 0 or (special.get("sceneType", 0) > 0 and special.get("scenceParam")):
         resolved["sceneType"] = special.get("sceneType", 0)
+    elif not special.get("scenceParam") and effect.get("scenceParamId", 0) > 0:
+        resolved["sceneType"] = SceneType.PLAIN
     return resolved
 
 
@@ -197,17 +199,18 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                     entry["command_version"] = command_version
                 if variant:
                     entry["variant"] = variant
-                if param := str(effect.get("scenceParam") or ""):
-                    entry["param"] = param
-                if codes := effect.get("diyEffectCode"):
-                    entry["diy_effect_codes"] = [int(code) for code in codes]
-                if speed := _speed(
-                    effect,
-                    scene_type,
-                    f"{name}-{variant}" if variant else name,
-                    inherited=param != source.get("scenceParam"),
-                ):
-                    entry["speed"] = speed
+                if scene_type != SceneType.PLAIN:
+                    if param := str(effect.get("scenceParam") or ""):
+                        entry["param"] = param
+                    if codes := effect.get("diyEffectCode"):
+                        entry["diy_effect_codes"] = [int(code) for code in codes]
+                    if speed := _speed(
+                        effect,
+                        scene_type,
+                        f"{name}-{variant}" if variant else name,
+                        inherited=param != source.get("scenceParam"),
+                    ):
+                        entry["speed"] = speed
                 effects.append(entry)
     normalise(sku, categories, effects)
     if not effects:

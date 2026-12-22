@@ -138,6 +138,18 @@ def test_shorter_variant_uses_only_matching_inherited_speed_pages() -> None:
     assert build_catalogue(raw, SKU)["effects"][0]["speed"]["pages"] == [{"page": 0, "move_in": [1, 2]}]
 
 
+def test_exact_sku_empty_body_override_is_a_direct_scene() -> None:
+    raw = _raw()
+    entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
+    entry["specialEffect"] = [{"supportSku": [SKU], "scenceParamId": 12, "scenceParam": "", "sceneType": 2}]
+    direct = build_catalogue(raw, SKU)["effects"][0]
+    assert (direct["effect_id"], direct["code"], direct["scene_type"]) == (12, 111, 0)
+    assert "param" not in direct and "speed" not in direct
+    entry["specialEffect"][0]["supportSku"] = ["H0002"]
+    inherited = build_catalogue(raw, SKU)["effects"][0]
+    assert inherited["effect_id"] == 11 and inherited["param"] == entry["scenceParam"]
+
+
 def test_builds_the_catalogue_the_loader_reads(tmp_path: Path) -> None:
     catalogue = build_catalogue(_raw(), SKU)
     effects = catalogue["effects"]
