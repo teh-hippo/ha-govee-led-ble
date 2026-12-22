@@ -19,7 +19,7 @@ from homeassistant.loader import async_get_integration
 from ..const import DOMAIN, address_id
 from ..defaults import Defaults, catalogue_template, get_defaults
 from ..effects import scenes as scene_content
-from ..effects.compiler import compile_content, content_route
+from ..effects.compiler import compile_content
 from ..effects.content import (
     MAX_EFFECT_NAME_LENGTH,
     MAX_SAFE_INTEGER,
@@ -97,15 +97,6 @@ LABELS = vol.All([_strict_int(1, 0xFF)], vol.Length(max=1024))
 SCENE_GROUP_LAYOUT = vol.All(
     [vol.Schema({vol.Required("lights"): _strict_int(1, 0xFFFF), vol.Required("reversed"): bool})],
     vol.Length(min=1, max=MAX_GROUPS),
-)
-CONSENT = vol.Schema(
-    {
-        vol.Required("config_entry_id"): IDENTIFIER,
-        vol.Required("destination"): CODE,
-        vol.Required("minimum"): CODE,
-        vol.Required("maximum"): CODE,
-        vol.Required("overwrite_confirmed"): True,
-    }
 )
 
 
@@ -503,34 +494,7 @@ _APPLY = {
     vol.Required("updated_at"): vol.All(str, _timestamp),
     vol.Optional("operation_id"): UUID_TEXT,
     vol.Optional("diy_code"): CODE,
-    vol.Optional("diy_destination_consent"): CONSENT,
 }
-
-
-def _diy_code(entry: ConfigEntry, content: dict[str, Any], msg: dict[str, Any]) -> int | None:
-    """The DIY destination asked for; a consent must be for this light, its model's route and its range."""
-    consent = msg.get("diy_destination_consent")
-    code = msg.get("diy_code")
-    model = entry.runtime_data.resolved
-    route = content_route(model, content)
-    destination = None if route is None else route.destination_range
-    if destination is None:
-        if consent is not None:
-            raise EffectError("this effect has no DIY destinations to overwrite")
-        return code
-    if consent is None:
-        low, high = destination
-        raise EffectError(f"this effect needs confirmed DIY destination consent from {low} to {high}")
-    if code is not None and consent["destination"] != code:
-        raise EffectError("DIY destination consent conflicts with the requested selector")
-    if (
-        consent["config_entry_id"] != entry.entry_id
-        or destination != (consent["minimum"], consent["maximum"])
-        or consent["overwrite_confirmed"] is not True
-        or not destination[0] <= consent["destination"] <= destination[1]
-    ):
-        raise EffectError("DIY destination consent is not for this light's destinations")
-    return int(consent["destination"])
 
 
 async def _run_apply(
@@ -542,11 +506,11 @@ async def _run_apply(
             entry,
             content,
             source(item, kind),
-            diy_code=_diy_code(entry, content, msg),
+            diy_code=msg.get("diy_code"),
             operation_id=msg.get("operation_id"),
         )
     except EffectError as err:
-        raise CommandError("unsupported_model", "The effect or its destination is not valid for this light.") from err
+        raise CommandError("unsupported_model", "This effect is not valid for this light.") from err
     except ValueError as err:
         raise CommandError(*operation_error(err)) from err
     except StorageError as err:
@@ -604,7 +568,6 @@ def _snapshot_item(msg: dict[str, Any]) -> Item:
         vol.Optional("origin_id"): IDENTIFIER,
         vol.Optional("operation_id"): UUID_TEXT,
         vol.Optional("diy_code"): CODE,
-        vol.Optional("diy_destination_consent"): CONSENT,
         vol.Optional("scene_id"): SAFE_INTEGER,
         vol.Optional("effect_id"): SAFE_INTEGER,
         vol.Optional("speed_index"): _strict_int(0, 0xFF),
@@ -621,10 +584,7 @@ async def _preview(studio: Studio, hass: HomeAssistant, connection: ActiveConnec
     if content_branch:
         if any(key in msg for key in ("scene_id", "effect_id", "speed_index")):
             raise EffectError("content preview does not take scene fields")
-        try:
-            diy_code = _diy_code(entry, msg["content"], msg)
-        except EffectError as err:
-            raise CommandError("unsupported_model", str(err)) from err
+        diy_code = msg.get("diy_code")
         content = Item.new(msg.get("name") or "Draft", msg["content"]).content
     else:
         rejected = (
@@ -634,7 +594,6 @@ async def _preview(studio: Studio, hass: HomeAssistant, connection: ActiveConnec
             "origin_id",
             "operation_id",
             "diy_code",
-            "diy_destination_consent",
         )
         if any(key in msg for key in rejected) or "effect_id" not in msg:
             raise EffectError("scene preview requires scene_id and effect_id only")

@@ -228,22 +228,6 @@ export class PanelPreviewController {
     this.submit(scenePreviewRequest(request, deviceId));
   }
 
-  public async destinationConsentChanged(): Promise<void> {
-    this.deferredPreviewRequest = undefined;
-    const draft = this.model.content;
-    try {
-      await this.session?.stop();
-    } catch (error) {
-      this.model.reportError(errorMessage(error), { title: "Could not stop Live" });
-      return;
-    }
-    if (draft !== this.model.content) return;
-    const request = this.currentRequest();
-    if (request) {
-      this.submit(request);
-    }
-  }
-
   public toggle(scene?: ScenePreviewRequest): void {
     if (this.model.liveApplyEnabled) {
       this.model.update((model) => {
@@ -320,18 +304,6 @@ export class PanelPreviewController {
   public submit(request: PanelPreviewRequest): void {
     if (request.kind === "snapshot" && request.content.kind === "scene_groups" &&
         (request.content !== this.model.content || !this.model.canApplyCurrentContent)) return;
-    if (request.kind === "snapshot" && this.model.destinationRangeFor(request.content) !== undefined) {
-      const current = this.model.destinationConsentFor(request.content);
-      if (
-        current === undefined ||
-        request.destinationConsent?.config_entry_id !== current.config_entry_id ||
-        request.destinationConsent?.destination !== current.destination ||
-        request.destinationConsent?.minimum !== current.minimum ||
-        request.destinationConsent?.maximum !== current.maximum
-      ) {
-        return;
-      }
-    }
     if (this.cancellation) {
       this.deferredPreviewRequest = request;
       return;
@@ -368,8 +340,6 @@ export class PanelPreviewController {
       this.model.name.trim() || "Live preview",
       this.model.content,
       editorSnapshotProvenance(this.model.editorSource),
-      undefined,
-      this.model.diyDestinationConsent,
     );
   }
 
@@ -379,8 +349,6 @@ export class PanelPreviewController {
       this.model.canControlSelectedDevice &&
       !this.model.deletingCurrentItem &&
       this.model.previewCapability === "supported" &&
-      (!this.model.diyDestinationRequired ||
-        this.model.diyDestinationConsent !== undefined) &&
       this.model.selectedDevice !== undefined &&
       this.session?.ready === true
     );

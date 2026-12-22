@@ -63,8 +63,6 @@ export class PanelEditorController {
   public beginTransition(cancelPreview = true): number {
     this.clearUndo();
     this.modal.closeForEditorTransition();
-    this.model.diyDestination = undefined;
-    this.model.diyDestinationApproval = undefined;
     return this.preview.beginEditorTransition(cancelPreview);
   }
   public beginSelectionTransition(): number { return this.beginTransition(false); }

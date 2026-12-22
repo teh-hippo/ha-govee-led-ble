@@ -275,14 +275,6 @@ class SavedEffects:
         compatible = self.compatibilities(entry)
         return [item for item in self.library.items() if compatible[item.id]["state"] == "compatible"]
 
-    def selectable_items(self, entry: ConfigEntry) -> list[Item]:
-        return [
-            item
-            for item in self.compatible_items(entry)
-            if (route := content_route(entry.runtime_data.resolved, item.content)) is None
-            or route.destination_range is None
-        ]
-
     def saved_item(self, entry: ConfigEntry, name: str | None, item_id: str | None) -> Item | None:
         """A saved item by its id, or by its name among those this light runs."""
         if name is not None:

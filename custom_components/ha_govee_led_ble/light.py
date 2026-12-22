@@ -483,7 +483,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             effect=effect,
             effect_id=effect_id,
             code=diy_destination if diy_destination is not None else diy_code,
-            overwrite_confirmed=overwrite_confirmed,
         )
 
     async def _apply_saved(
@@ -492,7 +491,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         effect: str | None = None,
         effect_id: str | None = None,
         code: int | None = None,
-        overwrite_confirmed: bool = False,
     ) -> dict[str, Any]:
         studio = get_studio(self.hass)
         entry = self.coordinator.config_entry
@@ -505,11 +503,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             raise invalid
         content = item.content
         route = content_route(entry.runtime_data.resolved, content)
-        destination = None if route is None else route.destination_range
-        if destination is not None and (
-            overwrite_confirmed is not True or code is None or not destination[0] <= code <= destination[1]
-        ):
-            raise invalid
         metadata = source(item, SourceKind.SAVED_EFFECT)
         if prelude:
             await self._submit(*prelude)

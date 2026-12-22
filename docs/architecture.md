@@ -489,7 +489,7 @@ reference offers that lamp, nothing invented.
 painted effect, a single or multi DIY, an authored layered effect, and a model's own effect bodies are each a separate
 fact on the mapping, each varied by rules, each with its own upload route and start code where it has one. A model can
 play scenes and music with no DIY, or take single but not multi DIY (H6022). Where an upload lands (a
-temporary start code or a slot the user consents to overwrite, and the slot range) is a lamp fact on its route; a mode
+temporary start code or a number from a range, which the integration derives and never asks for) is a lamp fact on its route; a mode
 reply that names a start code does not prove what content is there.
 
 `Model.effects` maps each uploaded effect kind the lamp takes (painted, palette, combined palette, layered) to its

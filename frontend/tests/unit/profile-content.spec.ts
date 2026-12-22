@@ -76,7 +76,7 @@ test("partial video settings do not invent sibling values", () => {
     key: "relative_brightness", zones: ["left", "top", "right", "bottom"], min: 1, max: 100, default: 100,
   };
   const catalogue = {
-    custom_kinds: [], destinations: {}, painted: null, palette: null, layered: null, music: null,
+    custom_kinds: [], painted: null, palette: null, layered: null, music: null,
     video: { modes: [], settings: [sound, zones] },
   };
   expect(decodeModelEffectCatalogue(catalogue).video?.settings).toEqual([sound, zones]);
@@ -182,7 +182,7 @@ test("direct white balance keeps an unknown default through decoding and profile
       control: { kind: "number", default: null, min: 1, max: 100 } }],
   };
   const catalogue = {
-    custom_kinds: [], destinations: {}, painted: null, palette: null, layered: null, music: null,
+    custom_kinds: [], painted: null, palette: null, layered: null, music: null,
     video: { modes: [], settings: [setting] },
   };
   expect(decodeModelEffectCatalogue(catalogue).video?.settings).toEqual([setting]);
@@ -198,8 +198,7 @@ test("direct white balance keeps an unknown default through decoding and profile
 test("model catalogues require the optional capability block shape", () => {
   const catalogue = {
     custom_kinds: [],
-    destinations: {},
-    painted: null,
+      painted: null,
     palette: null,
     layered: null,
     music: null,

@@ -4,7 +4,6 @@ import type { ScenePreviewRequest } from "./scene-browser";
 import type { EditorSource } from "./editor-state";
 import type {
   EffectContent,
-  DiyDestinationConsent,
   PreviewSnapshotProvenance,
   PreviewStatus,
 } from "./types";
@@ -18,8 +17,6 @@ export type PanelPreviewRequest = LivePreviewRequest &
         name: string;
         content: EffectContent;
         provenance?: PreviewSnapshotProvenance;
-        diyCode?: number;
-        destinationConsent?: DiyDestinationConsent;
       }
     | {
         kind: "scene";
@@ -33,8 +30,6 @@ export function snapshotPreviewRequest(
   name: string,
   content: EffectContent,
   provenance?: PreviewSnapshotProvenance,
-  diyCode?: number,
-  destinationConsent?: DiyDestinationConsent,
 ): PanelPreviewRequest {
   return {
     kind: "snapshot",
@@ -42,15 +37,11 @@ export function snapshotPreviewRequest(
     name,
     content,
     ...(provenance ? { provenance } : {}),
-    ...(diyCode === undefined ? {} : { diyCode }),
-    ...(destinationConsent === undefined ? {} : { destinationConsent }),
     fingerprint: JSON.stringify({
       configEntryId,
       name,
       content,
       provenance,
-      diyCode,
-      destinationConsent,
     }),
   };
 }
@@ -341,27 +332,14 @@ export class EffectStudioPreviewSession {
       );
       return;
     }
-    if (request.destinationConsent === undefined && request.diyCode === undefined) {
-      await this.api.previewSnapshot(
-        this.sessionId,
-        sequence,
-        request.configEntryId,
-        request.name,
-        request.content,
-        request.provenance,
-      );
-    } else {
-      await this.api.previewSnapshot(
-        this.sessionId,
-        sequence,
-        request.configEntryId,
-        request.name,
-        request.content,
-        request.provenance,
-        request.diyCode,
-        request.destinationConsent,
-      );
-    }
+    await this.api.previewSnapshot(
+      this.sessionId,
+      sequence,
+      request.configEntryId,
+      request.name,
+      request.content,
+      request.provenance,
+    );
   }
 
   private acceptStatus(status: PreviewStatus): void {

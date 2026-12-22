@@ -266,7 +266,7 @@ test("preview cancellation returns restoration outcomes and still rejects failur
   await expect(api.cancelPreview("session-a")).rejects.toThrow("Restore failed");
 });
 
-test("API forwards neutral content and destination consent unchanged", async () => {
+test("API forwards neutral content unchanged", async () => {
   const callWS = vi.fn().mockResolvedValue({ compatibility: {
     state: "compatible", reasons: [], version: 1,
   } });
@@ -275,18 +275,9 @@ test("API forwards neutral content and destination consent unchanged", async () 
     callService: vi.fn(),
     connection: { subscribeMessage: vi.fn() },
   } as unknown as HomeAssistant);
-  const consent = {
-    config_entry_id: "entry-a",
-    destination: 24,
-    minimum: 1,
-    maximum: 240,
-    overwrite_confirmed: true as const,
-  };
-  await api.applySnapshot("entry-a", "Test", content[2], undefined, 24, consent);
+  await api.applySnapshot("entry-a", "Test", content[2]);
   expect(callWS).toHaveBeenCalledWith(expect.objectContaining({
     content: content[2],
-    diy_code: 24,
-    diy_destination_consent: consent,
   }));
 });
 

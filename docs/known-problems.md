@@ -68,7 +68,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   not the top segment brightness.  That brightness comes from the final `A5` page.  The `2C` record remains opaque.
   Studio edits whole and side fades on protocol 1/1 and 1/2, and top and side fades on 1/3.
   Choose a single-layer template, two to eight colours and speed 1–100.  Combined templates have no editor.
-  Fade playback requires an explicit DIY destination (1–240); combined templates use scene 510.
+  Combined templates use scene 510.
   Family 8, advanced ripple and protocol 1/3 bottom colour-temperature layers remain unsupported.
   Physical ripple speed and bottom illumination during combined scenes remain unverified.
 - **An effect name alone does not establish its settings.** Scene speed or music settings may be unknown.

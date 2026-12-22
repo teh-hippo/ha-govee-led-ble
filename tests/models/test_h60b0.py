@@ -38,11 +38,11 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
     model = resolve(BASE, "1.00.12", "3.05.01", (1, revision))
     studio = catalogue(model)
     kind = "section_fade" if revision == 3 else "source_fade"
-    assert studio["destinations"] == {kind: {"min": 1, "max": 240}}
     assert "ripple_compose" not in studio["custom_kinds"]
     templates = source_templates(model)
     fades = [templates[item["id"]] for item in studio["fades"]]
     assert fades == [catalogue_template(model, item["id"]) for item in studio["fades"]]
+    assert {fade["kind"] for fade in fades} == {kind}
     assert [fade["target"] for fade in fades] == ["top" if revision == 3 else "whole", "side"]
     for content in fades:
         first = compile_content(model, content, diy_code=1)

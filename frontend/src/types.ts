@@ -45,14 +45,8 @@ export interface DeviceLiveState {
   retained_music_edit: RetainedMusicEdit | null;
 }
 
-export interface DiyDestination {
-  min: number;
-  max: number;
-}
-
 export interface DeviceCatalogue {
   custom_kinds: CustomEffectKind[];
-  destinations: Partial<Record<CustomEffectKind, DiyDestination>>;
   painted: PaintedCatalogue | null;
   palette: PaletteCatalogue | null;
   layered: LayeredCatalogue | null;
@@ -143,14 +137,6 @@ export interface MusicCatalogue {
 export interface VideoCatalogue {
   modes: EffectStudioModeOption[];
   settings: VideoSettingDescriptor[];
-}
-
-export interface DiyDestinationConsent {
-  config_entry_id: string;
-  destination: number;
-  minimum: number;
-  maximum: number;
-  overwrite_confirmed: true;
 }
 
 /** Colours down one bulb: top, middle and bottom. */

@@ -71,17 +71,9 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
   const catalogue = record(value, name);
   const kindChoices = ["static_rgb", "painted", "palette", "palette_combined", "grouped", "layered", "native_diy", "native_paint", "accumulation", "sized_palette",
     "dual_section", "source_fade", "section_fade", "spatial", "projection", "drawing", "scene_groups"] as const;
-  const destinations = record(catalogue.destinations, `${name}.destinations`);
-  for (const [kind, destination] of Object.entries(destinations)) {
-    choice(kind, kindChoices, `${name}.destinations kind`);
-    const range = record(destination, `${name}.destinations.${kind}`);
-    number(range.min, `${name}.destinations.${kind}.min`);
-    number(range.max, `${name}.destinations.${kind}.max`);
-  }
   return {
     custom_kinds: array(catalogue.custom_kinds, `${name}.custom_kinds`).map((kind, index) =>
       choice(kind, kindChoices, `${name}.custom_kinds[${index}]`)),
-    destinations: destinations as DeviceCatalogue["destinations"],
     painted: catalogue.painted === null ? null : decodePaintedCatalogue(catalogue.painted, `${name}.painted`),
     palette: catalogue.palette === null ? null : decodePaletteCatalogue(catalogue.palette, `${name}.palette`),
     layered: catalogue.layered === null ? null : decodeLayeredCatalogue(catalogue.layered, `${name}.layered`),

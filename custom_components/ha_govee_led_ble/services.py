@@ -132,18 +132,12 @@ def async_register_services(hass: HomeAssistant) -> None:
         _register(hass, name, schema)
 
 
-def _confirmed(value: object) -> bool:
-    if value is not True:
-        raise vol.Invalid("DIY destination overwrite must be explicitly confirmed")
-    return True
-
-
 _APPLY_CUSTOM_EFFECT: dict[Any, Any] = {
     vol.Exclusive("effect", "effect_reference"): cv.string,
     vol.Exclusive("effect_id", "effect_reference"): cv.string,
     vol.Optional("diy_code"): _whole(0, 0xFFFF),
     vol.Optional("diy_destination"): _whole(0, 0xFFFF),
-    vol.Optional("overwrite_confirmed"): _confirmed,
+    vol.Optional("overwrite_confirmed"): bool,  # accepted for existing automations; it changes nothing
 }
 
 

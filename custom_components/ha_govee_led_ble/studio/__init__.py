@@ -18,6 +18,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from ..const import DOMAIN
 from ..defaults import get_defaults
+from ..effects.compiler import automatic_code
 from ..effects.content import STATIC_RGB_KIND, check_document
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission
@@ -87,6 +88,8 @@ class Studio:
         """Compile, take ownership from any Live session, deliver, then read back activation."""
         coordinator = entry.runtime_data
         submission = CompiledSubmission(coordinator.resolved)
+        if diy_code is None:
+            diy_code = automatic_code(submission.model, content, source.get("item_id") or entry.entry_id)
         design_versions = self.saved.design_versions(content)
         compiled = self.saved.compile(
             submission.model, content, diy_code, draft=source.get("source_kind") == SourceKind.SNAPSHOT

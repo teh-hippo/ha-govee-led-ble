@@ -286,7 +286,6 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
     assert {"workflows", "supports", "apply"} & device["catalogue"].keys() == set()
     assert set(device["catalogue"]) == {
         "custom_kinds",
-        "destinations",
         "painted",
         "palette",
         "layered",
@@ -295,7 +294,6 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
     }
     expected_kinds = [kind.value for kind in EffectKind if kind in entry.runtime_data.resolved.effects]
     assert device["catalogue"]["custom_kinds"] == [*expected_kinds, "static_rgb"]
-    assert device["catalogue"]["destinations"] == {}
     assert device["catalogue"]["painted"]["defaults"] == {
         "effect": "clockwise",
         "speed": 50,
@@ -623,90 +621,41 @@ async def test_apply_custom_effect_requires_primary_light_control(
 
 
 @pytest.mark.parametrize("lamp", [HVIDEO.sku], indirect=True)
-async def test_resolved_diy_destination_consent_uses_the_device_route(hass, setup_entry, lamp, hass_ws_client) -> None:
+async def test_each_saved_effect_keeps_its_own_diy_number(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     entry = await setup_entry(HVIDEO.sku)
-    assert entry.runtime_data.resolved.effects[EffectKind.PALETTE].destination_range == (1, 240)
+    light = f"light.govee_{HVIDEO.sku.lower()}"
     client = await hass_ws_client(hass)
-    item = await saved(
-        client,
-        "Blue fade",
-        {"kind": PALETTE_KIND, "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]},
-    )
-    consent = {
-        "config_entry_id": entry.entry_id,
-        "destination": 24,
-        "minimum": 1,
-        "maximum": 240,
-        "overwrite_confirmed": True,
-    }
-    apply = {
-        "config_entry_id": entry.entry_id,
-        "item_id": item["id"],
-        "expected_version": 1,
-        "updated_at": item["updated_at"],
-    }
-    content = item["content"]
-    studio = get_studio(hass)
-    assert studio is not None
-    assert studio.saved.compatibility(entry, studio.library.get(item["id"]))["state"] == "compatible"
-    assert "Blue fade" not in hass.states.get(f"light.govee_{HVIDEO.sku.lower()}").attributes["effect_list"]
+    content = {"kind": PALETTE_KIND, "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]}
+    item = await saved(client, "Blue fade", content)
+    assert "Blue fade" in hass.states.get(light).attributes["effect_list"]
 
+    def number() -> int:
+        assert lamp.mode is not None
+        return int.from_bytes(lamp.mode[-2:], "little")
+
+    first = await apply_custom_effect(hass, light, effect_id=item["id"])
+    assert first["phase"] == "confirmed" and 1 <= first["diy_code"] <= 240
+    assert number() == first["diy_code"]
+    assert hass.states.get(light).attributes["effect"] == "Blue fade"
+
+    draft = {**content, "palette": [[255, 0, 0]]}
+    assert (await live(client, entry, 1, draft))["success"]
+    await hass.async_block_till_done()
+    drafted = number()
+    assert (await live(client, entry, 2, {**draft, "speed": 60}))["success"]
+    await hass.async_block_till_done()
+    assert number() == drafted
+    assert_custom_playback(hass, lamp)
+    assert [device["outcome"] for device in await cancel(client, SESSION)] == ["restored"]
+    assert number() == first["diy_code"]
+
+    await hass.services.async_call("light", "turn_on", {"entity_id": light, "effect": "Blue fade"}, blocking=True)
+    assert number() == first["diy_code"]
+    chosen = await apply_custom_effect(hass, light, effect_id=item["id"], diy_destination=24, overwrite_confirmed=True)
+    assert chosen["diy_code"] == number() == 24
     with pytest.raises(ServiceValidationError):
-        await apply_custom_effect(hass, f"light.govee_{HVIDEO.sku.lower()}", effect_id=item["id"], diy_code=24)
-    assert (
-        await apply_custom_effect(
-            hass,
-            f"light.govee_{HVIDEO.sku.lower()}",
-            effect_id=item["id"],
-            diy_destination=24,
-            overwrite_confirmed=True,
-        )
-    )["phase"] == "confirmed"
-    mark = len(lamp.written)
-    bare_preview = await live(client, entry, 1, content, diy_code=consent["destination"])
-    assert bare_preview["error"]["code"] == "unsupported_model"
-    rejected_preview = await live(
-        client,
-        entry,
-        1,
-        content,
-        diy_destination_consent={**consent, "maximum": 239},
-    )
-    assert rejected_preview["error"]["code"] == "unsupported_model"
-    assert not [frame for frame in lamp.written[mark:] if frame[0] != 0xEE]
-
-    preview_consent = {**consent, "destination": 25}
-    accepted_preview = await live(client, entry, 1, content, diy_destination_consent=preview_consent)
-    assert accepted_preview["success"], accepted_preview
-    await hass.async_block_till_done()
-    assert lamp.mode is not None
-    assert int.from_bytes(lamp.mode[-2:], "little") == preview_consent["destination"]
-    assert_custom_playback(hass, lamp)
-    session = studio.live.sessions[SESSION]
-    assert session.status is not None and not session.status["can_cancel"]
-    mark = len(lamp.written)
-    assert [device["outcome"] for device in await cancel(client, SESSION)] == ["not_restorable"]
-    await hass.async_block_till_done()
-    assert not [frame for frame in lamp.written[mark:] if frame[0] != 0xEE]
-    assert int.from_bytes(lamp.mode[-2:], "little") == preview_consent["destination"]
-
-    bare = await ws(client, "apply", **apply, diy_code=consent["destination"])
-    assert bare["error"]["code"] == "unsupported_model"
-    conflict = await ws(client, "apply", **apply, diy_code=25, diy_destination_consent=consent)
-    assert conflict["error"]["code"] == "unsupported_model"
-    rejected = await ws(
-        client,
-        "apply",
-        **apply,
-        diy_destination_consent={**consent, "maximum": 239},
-    )
-    assert rejected["error"]["code"] == "unsupported_model"
-
-    accepted = await ws(client, "apply", **apply, diy_destination_consent=consent)
-    assert accepted["success"], accepted
-    assert accepted["result"]["deployment"]["phase"] == "confirmed"
-    assert_custom_playback(hass, lamp)
+        await apply_custom_effect(hass, light, effect_id=item["id"], diy_destination=241)
     await _check_scene_and_video_defaults(client, entry, item)
 
 

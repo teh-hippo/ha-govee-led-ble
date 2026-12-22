@@ -235,35 +235,20 @@ async def test_layered_effects_use_the_resolved_scene_selector(
     ],
     indirect=["lamp"],
 )
-async def test_combined_palette_requires_destination_consent_and_uses_the_command_language_transfer(
+async def test_combined_palette_uses_the_command_language_transfer(
     hass, setup_entry, lamp: Lamp, hass_ws_client, transfer: int
 ) -> None:
     lamp.power = True
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
-    (device,) = (await ws(client, "devices"))["result"]["devices"]
-    assert device["catalogue"]["destinations"]["palette_combined"] == {"min": 1, "max": 240}
     content = {
         "kind": "palette_combined",
         "effects": [{"family": 0, "variant": 0}],
         "speed": 50,
         "palette": [[255, 0, 0]],
     }
-    consent = {
-        "config_entry_id": entry.entry_id,
-        "destination": 1,
-        "minimum": 1,
-        "maximum": 240,
-        "overwrite_confirmed": True,
-    }
-
     mark = len(lamp.written)
-    bare = await live(client, entry, 1, content, diy_code=consent["destination"])
-    rejected = await live(client, entry, 2, content, diy_destination_consent={**consent, "maximum": 239})
-    accepted = await live(client, entry, 3, content, diy_destination_consent=consent)
-
-    assert bare["error"]["code"] == "unsupported_model"
-    assert rejected["error"]["code"] == "unsupported_model"
+    accepted = await live(client, entry, 1, content)
     assert accepted["success"], accepted
     await hass.async_block_till_done(wait_background_tasks=True)
     assert {
@@ -273,19 +258,14 @@ async def test_combined_palette_requires_destination_consent_and_uses_the_comman
 
 
 @_lamps(UPLOADS)
-async def test_saved_palette_in_a_consented_slot_reports_custom(hass, setup_entry, lamp: Lamp, hass_ws_client) -> None:
+async def test_saved_palette_is_listed_named_and_reports_custom_after_a_restart(
+    hass, setup_entry, lamp: Lamp, hass_ws_client
+) -> None:
     lamp.power, lamp.brightness = True, 20
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     content = {"kind": "palette", "family": 0, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
     item = await saved(client, "Saved chase", content)
-    consent = {
-        "config_entry_id": entry.entry_id,
-        "minimum": 1,
-        "maximum": 240,
-        "destination": 240,
-        "overwrite_confirmed": True,
-    }
     result = await ws(
         client,
         "apply",
@@ -293,15 +273,13 @@ async def test_saved_palette_in_a_consented_slot_reports_custom(hass, setup_entr
         expected_version=item["version"],
         updated_at=item["updated_at"],
         item_id=item["id"],
-        diy_destination_consent=consent,
+        diy_code=240,
     )
     assert result["result"]["deployment"]["phase"] == "confirmed"
     assert lamp.mode == bytes.fromhex("0af000")
     attrs = hass.states.get(ENTITY).attributes
-    assert (attrs["effect"], attrs["color_mode"], attrs["brightness"]) == ("Custom", ColorMode.BRIGHTNESS, 51)
-    assert "Custom" in attrs["effect_list"] and item["name"] not in attrs["effect_list"]
-    with pytest.raises(ServiceValidationError):
-        await call(hass, ENTITY, effect=item["name"])
+    assert (attrs["effect"], attrs["color_mode"], attrs["brightness"]) == (item["name"], ColorMode.BRIGHTNESS, 51)
+    assert item["name"] in attrs["effect_list"]
     lamp.mode = bytes.fromhex("0aef00")
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()

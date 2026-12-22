@@ -145,8 +145,8 @@ test("top-level transitions use the registered scene-work saver", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;
-  const first = device("entry-a", "TEST-DEST");
-  const second = device("entry-b", "TEST-DEST");
+  const first = device("entry-a", "TEST-PALETTE");
+  const second = device("entry-b", "TEST-PALETTE");
   model.devices = [first, second];
   model.selectedDeviceId = first.config_entry_id;
   model.section = "scenes";
@@ -463,80 +463,18 @@ test("saved scene callbacks cannot enqueue older content after a newer Live edit
   expect(model.library.items).toEqual([expect.objectContaining({ id: saved.id, version: saved.version })]);
 });
 
-test.each(["palette", "palette_combined"] as const)("saved %s Live rechecks DIY destination consent after loading the item", async (kind) => {
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  model.liveApplyEnabled = true;
-  const target = device("entry-a", "TEST-DEST");
-  model.devices = [target];
-  model.selectedDeviceId = target.config_entry_id;
-  installTestCatalogue(model);
-  model.modelCatalogue!.destinations.palette = { min: 1, max: 240 };
-  model.modelCatalogue!.destinations.palette_combined = { min: 1, max: 240 };
-  const saved: LibraryItem = {
-    ...item(painted()),
-    content: kind === "palette"
-      ? {
-        kind,
-        family: 1,
-        variant: 0,
-        speed: 50,
-        palette: [[255, 0, 0]],
-      }
-      : {
-        kind,
-        effects: [{ family: 1, variant: 0 }],
-        speed: 50,
-        palette: [[255, 0, 0]],
-      },
-  };
-  target.effect_compatibilities = {
-    [saved.id]: {version: saved.version, state: "compatible", reasons: []},
-  };
-  model.content = saved.content;
-  model.diyDestination = 24;
-  model.diyDestinationApproval = {
-    config_entry_id: target.config_entry_id,
-    destination: 24,
-    minimum: 1,
-    maximum: 240,
-    overwrite_confirmed: true,
-  };
-  const { controller, preview } = panelControllerHarness(model);
-  const submit = vi.spyOn(preview, "submit");
-  let entered!: () => void;
-  let finish!: (result: LibraryItem) => void;
-  const waiting = new Promise<void>(resolve => {entered = resolve;});
-  const loading = new Promise<LibraryItem>(resolve => {finish = resolve;});
-  const applySavedEffect = vi.fn().mockResolvedValue(undefined);
-  controller.api = {
-    item: vi.fn(() => {entered(); return loading;}),
-    applySavedEffect,
-  } as unknown as EffectStudioApi;
-
-  const selection = controller.selectItem(saved.id);
-  await waiting;
-  await controller.setDiyDestination("25");
-  finish(saved);
-  await selection;
-
-  expect(submit).not.toHaveBeenCalled();
-  expect(applySavedEffect).not.toHaveBeenCalled();
-});
-
-test.each(["TEST-PAINT", "TEST-DEST"] as const)("clean saved %s Live uses the cancellable preview session", async (sku) => {
+test.each(["TEST-PAINT", "TEST-PALETTE"] as const)("clean saved %s Live uses the cancellable preview session", async (sku) => {
   const selected = device("entry-a", sku);
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
   installPaintCatalogue(model);
-  if (sku === "TEST-DEST") model.modelCatalogue!.destinations.palette = { min: 1, max: 240 };
   model.liveApplyEnabled = false;
   const { controller, editorController, preview } = panelControllerHarness(model);
   const saved: LibraryItem = {
     ...item(painted()),
-    content: sku === "TEST-DEST"
+    content: sku === "TEST-PALETTE"
       ? { kind: "palette", family: 1, variant: 0, speed: 50, palette: [[255, 0, 0], [0, 0, 255]] }
       : painted(),
   };
@@ -554,10 +492,6 @@ test.each(["TEST-PAINT", "TEST-DEST"] as const)("clean saved %s Live uses the ca
     device: vi.fn().mockResolvedValue(selected),
   } as unknown as EffectStudioApi;
   controller.api = api;
-  if (sku === "TEST-DEST") {
-    model.diyDestination = 73;
-    await controller.approveDiyDestination();
-  }
   await preview.open(api, vi.fn());
 
   await controller.toggleLive();
@@ -571,7 +505,6 @@ test.each(["TEST-PAINT", "TEST-DEST"] as const)("clean saved %s Live uses the ca
     saved.name,
     saved.content,
     undefined,
-    ...(sku === "TEST-DEST" ? [undefined, model.diyDestinationConsent] : []),
   );
   expect(applySavedEffect).not.toHaveBeenCalled();
 
@@ -873,7 +806,7 @@ test("Save As keeps video profile copies in the Video section", async () => {
     version: 2,
     updated_at: "2026-08-18T00:00:00Z",
     name: "Cinema",
-    content: videoProfile("TEST-DEST", "movie"),
+    content: videoProfile("TEST-PALETTE", "movie"),
     content_hash: "video-hash",
     origin: { kind: "authored", source_id: null },
     extensions: {},
@@ -1034,51 +967,3 @@ test("music compatibility is refreshed before explicit Apply", async () => {
   expect(applySnapshot).not.toHaveBeenCalled();
 });
 
-test("clearing DIY destination consent during pending cancellation drops deferred preview", async () => {
-  const target = device("entry-a", "TEST-DEST");
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  model.liveApplyEnabled = true;
-  model.devices = [target];
-  model.selectedDeviceId = target.config_entry_id;
-  installTestCatalogue(model);
-  model.modelCatalogue!.destinations.palette = { min: 1, max: 240 };
-  const saved: LibraryItem = {
-    ...item(painted()),
-    content: { kind: "palette", family: 1, variant: 0, speed: 50, palette: [[255, 0, 0]] },
-  };
-  target.effect_compatibilities = {
-    [saved.id]: { version: saved.version, state: "compatible", reasons: [] },
-  };
-  model.content = saved.content;
-  model.diyDestination = 24;
-  model.diyDestinationApproval = {
-    config_entry_id: target.config_entry_id,
-    destination: 24,
-    minimum: 1,
-    maximum: 240,
-    overwrite_confirmed: true,
-  };
-  const { controller, editorController, preview } = panelControllerHarness(model);
-  editorController.applyLibraryItem(saved);
-  let resolveCancel!: (outcomes: string[]) => void;
-  const cancelPromise = new Promise<string[]>(resolve => { resolveCancel = resolve; });
-  const previewSnapshot = vi.fn().mockResolvedValue(undefined);
-  const api = {
-    previewSnapshot,
-    cancelPreview: vi.fn().mockReturnValue(cancelPromise),
-    subscribePreview: vi.fn().mockResolvedValue(vi.fn()),
-    onConnectionReady: vi.fn().mockReturnValue(vi.fn()),
-  } as unknown as EffectStudioApi;
-  controller.api = api;
-  await preview.open(api, vi.fn());
-
-  const cancelling = preview.cancel();
-  preview.scheduleEdited();
-  const clearPromise = controller.setDiyDestination("25");
-  resolveCancel([]);
-  await Promise.all([cancelling, clearPromise]);
-
-  expect(previewSnapshot).not.toHaveBeenCalled();
-  preview.dispose();
-});

@@ -25,11 +25,13 @@ A successful Apply or newer light command takes precedence, and Studio reports a
 
 After Studio applies an unsaved effect, the light shows **Custom** if its report matches the confirmed application and no listed native effect names it.
 An uploaded template's selector alone does not identify its contents.
-Saved effects that require permission to overwrite a DIY slot also show **Custom** while their confirmed application matches.
-Their names stay out of the light's effect list because selecting a name cannot grant overwrite permission.
+After Home Assistant restarts, an uploaded saved effect shows **Custom** because the light reports only its number, not its contents.
 See [known limits](known-problems.md) for what the light cannot report.
 
 ## Editors
+
+**Speed** has no unit.  Higher is faster, but the light sets the real timing for each effect, so previews show only a relative pace.
+Frame durations are real seconds.
 
 ### Palettes and bulb groups
 
@@ -37,9 +39,10 @@ H1AB2 has the same fourteen choices in Basic and Mixed.  Replace Music, Chase or
 For Blinking, choose Whole strip or Cycle.
 
 Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
-For **Bulb groups**, choose a design and tap or drag across the bulbs to paint it.  **Pick design** lets you inspect a bulb without painting.
+To give each bulb its own effect, open **Multi-Layered → New**.  Choose **New bulb**, design it with moving colours or a drawing,
+then tap or drag across the string to place it.  **Pick design** finds the design on a bulb without changing the string.
 An H7046 shows ten bulbs; each is the matching bulb on both strings.
-Editing a design changes all bulbs using it.  **Duplicate** makes a separate brush.  Unused designs leave the draft when you save.
+Editing a design changes all bulbs using it.  **Duplicate** makes a separate design.  Designs you have not placed are dropped when you save.
 
 **Add from saved** links a compatible drawing or palette from the shared library.  **Add to library** shares a local design.
 Use **Update shared design** to publish an edit to all linked effects, or **Unlink** to keep the edit local.
@@ -56,8 +59,8 @@ It sets static segment colours rather than starting an animation.
 
 ### Drawings, Spatial motions and projections
 
-Matrix drawings, Spatial motions and projections require a confirmed DIY slot (1–240) when applied.
-Choosing a slot can replace its previous effect.  Saving to the Studio library alone does not write to the light.
+The integration chooses the number a light needs to start an uploaded effect, and each saved effect keeps its own.
+Saving to the Studio library alone does not write to the light.
 
 ## Model notes
 

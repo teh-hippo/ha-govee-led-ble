@@ -38,7 +38,7 @@ Record which build you tested.  Detach development source before checking an ins
    browser errors and Home Assistant logs.  Record disabled controls separately.
 3. Establish a restorable static appearance.  Customise two different kinds of effect, save uniquely named
    copies and reopen each after a page reload.  Check the edited values before applying.
-   Use only explicitly disposable destinations for device uploads.
+   An upload may replace an effect the Govee app stored under the same number; tell the light's owner first.
 4. For each copy, check **Apply** against device readback, then restore and verify the static appearance.
    Preview with **Live** and check the device again.  Use **Cancel** to restore the appearance, not the Live
    toggle.  Verify restoration before another write.  If a result is uncertain, check diagnostics before

@@ -9,6 +9,7 @@ import { editable, rowOffset } from "./drawing-model";
 import { blankCustomEffect } from "./effect-editor-model";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import { fillActions, PaintedStrip } from "./painted-segment-editor";
+import "./segmented-control";
 import { studioActionStyles, studioBaseStyles, studioCardStyles, studioFormStyles } from "./studio-styles";
 import type { DeviceCatalogue, GroupedContent, LibraryItem, LibrarySummary, PaletteContent } from "./types";
 import { errorMessage, rgbToHex } from "./ui-utils";
@@ -34,7 +35,7 @@ function preview(child: Group["child"] | undefined, catalogue: DeviceCatalogue) 
 
 const ARROWS = { up: "↑", down: "↓", both: "↕", still: "" };
 
-/** Only directions the light defines are drawn as movement; other effects change colour in place. */
+/** Speed only sets a relative pace: the light takes a number, not a time. Only directions the light defines are drawn as movement; other effects change colour in place. */
 export function motionDirection(child: PaletteContent, catalogue: DeviceCatalogue): keyof typeof ARROWS {
   const id = catalogue.palette?.effects.find(effect => effect.family === child.family)
     ?.variations.find(variation => variation.variant === child.variant)?.id;
@@ -49,7 +50,8 @@ function face(child: Group["child"], catalogue: DeviceCatalogue) {
     const hold = still ? 0.7 : 1;
     const stops = loop.map((colour, i) => `${colour} ${i * 100 / loop.length}% ${(i + hold) * 100 / loop.length}%`);
     if (still) stops.push(loop[0]);
-    const band = html`<span style="background-image:linear-gradient(${stops.join(",")})"></span>`;
+    const seconds = (still ? 2 : 1) * (8 - child.speed * 0.065);
+    const band = html`<span style="background-image:linear-gradient(${stops.join(",")});animation-duration:${seconds}s"></span>`;
     return html`<span class="motion ${direction}" data-arrow=${ARROWS[direction]}>${band}${direction === "both" ? band : nothing}</span>`;
   }
   if (!catalogue.drawing) return nothing;
@@ -121,9 +123,7 @@ class BulbEditor extends PaintedStrip {
 
   private name(group: Group, index: number) {
     if (group.name !== undefined) return group.name;
-    const child = group.child;
-    const label = child.kind === "drawing" ? "Drawing" : this.catalogue.palette?.effects.find(effect => effect.family === child.family)?.label;
-    return `${label ?? "Palette"} ${index + 1}`;
+    return `Design ${index + 1}`;
   }
 
   private compatible(item: LibraryItem): item is LibraryItem & { content: Group["child"] } {
@@ -207,10 +207,37 @@ class BulbEditor extends PaintedStrip {
     const saved = this.library?.items.filter(item => (item.kind === "palette" || item.kind === "drawing") &&
       this.library?.available(item) && !groups.some(group => group.design_id === item.id));
     if (!active || !bulbs.length) return html`<p>Bulb designs unavailable.</p>`;
+    const name = this.name(active, this.active) || "Untitled";
     return html`
       <section class="card">
+        <h3 class="section-title">Choose or make a bulb</h3>
+        <div class="choices brushes" role="group" aria-label="Designs">
+          ${groups.map((group, i) => html`<button class="secondary" aria-pressed=${this.active === i}
+            ?disabled=${this.locked} @click=${() => this.pick(i)}>
+            ${preview(group.child, this.catalogue)}${this.name(group, i) || "Untitled"}${group.designDraft ? " *" : ""}
+          </button>`)}
+          <button class="secondary new" ?disabled=${this.locked} @click=${() => {
+            const draft = blankCustomEffect("grouped", this.catalogue);
+            if (draft.kind === "grouped") this.add(draft.groups[0]);
+          }}><span aria-hidden="true">+</span>New bulb</button>
+        </div>
+        <div class="choices">
+          <button class="paint-off" ?disabled=${this.locked} @click=${() =>
+            this.add({ bulbs: [], child: structuredClone(active.child), name: `${name} copy` })}>Duplicate</button>
+          ${saved?.length ? html`<label class="field"><select aria-label="Add from saved" ?disabled=${this.locked}
+            @change=${(event: Event) => {
+              const select = event.target as HTMLSelectElement;
+              const item = saved.find(candidate => candidate.id === select.value);
+              select.value = "";
+              if (item) void this.load(item, true);
+            }}><option value="">Add from saved</option>${saved.map(item => html`<option value=${item.id}>${item.name}</option>`)}</select></label>` : nothing}
+        </div>
+        ${this.message ? html`<p role="status">${this.message}</p>` : nothing}
+      </section>
+      ${keyed(this.active, this.editor(active))}
+      <section class="card">
         <div class="choices tools">
-          <h3 class="section-title" aria-live="polite">${this.inspecting ? "Pick a bulb" : `Paint with ${this.name(active, this.active)}`}</h3>
+          <h3 class="section-title" aria-live="polite">${this.inspecting ? "Tap a bulb to edit its design" : `Place ${name} on the string`}</h3>
           <button class="paint-off" aria-pressed=${this.inspecting} ?disabled=${this.locked}
             @click=${() => { this.inspecting = !this.inspecting; }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 7 5-5a3 3 0 0 1 4 4l-5 5M9 5l10 10M11 7 3 15l-1 6 6-1 8-8"/></svg>
@@ -229,31 +256,8 @@ class BulbEditor extends PaintedStrip {
           })}
         </div>
         ${this.segments > bulbs.length ? html`<p>Each bulb here is the matching one on every string.</p>` : nothing}
-        <div class="choices brushes" role="group" aria-label="Designs">
-          ${groups.map((group, i) => html`<button class="secondary" aria-pressed=${this.active === i && !this.inspecting}
-            ?disabled=${this.locked} @click=${() => this.pick(i)}>
-            ${preview(group.child, this.catalogue)}${this.name(group, i) || "Untitled"}${group.designDraft ? " *" : ""}
-          </button>`)}
-        </div>
-        <div class="choices">
-          <button class="paint-off" ?disabled=${this.locked} @click=${() => {
-            const draft = blankCustomEffect("grouped", this.catalogue);
-            if (draft.kind === "grouped") this.add(draft.groups[0]);
-          }}>New design</button>
-          <button class="paint-off" ?disabled=${this.locked} @click=${() =>
-            this.add({ bulbs: [], child: structuredClone(active.child), name: `${this.name(active, this.active)} copy` })}>Duplicate</button>
-          ${saved?.length ? html`<label class="field"><select aria-label="Add from saved" ?disabled=${this.locked}
-            @change=${(event: Event) => {
-              const select = event.target as HTMLSelectElement;
-              const item = saved.find(candidate => candidate.id === select.value);
-              select.value = "";
-              if (item) void this.load(item, true);
-            }}><option value="">Add from saved</option>${saved.map(item => html`<option value=${item.id}>${item.name}</option>`)}</select></label>` : nothing}
-        </div>
-        ${groups.some(group => !group.bulbs.length) ? html`<p>Unused designs stay in this draft only.</p>` : nothing}
-        ${this.message ? html`<p role="status">${this.message}</p>` : nothing}
-      </section>
-      ${keyed(this.active, this.editor(active))}`;
+        ${groups.some(group => !group.bulbs.length) ? html`<p>Designs not placed on a bulb stay in this draft only.</p>` : nothing}
+      </section>`;
   }
 
   private editor(group: Group) {
@@ -267,35 +271,44 @@ class BulbEditor extends PaintedStrip {
     const impact = effects.some(item => !item.design_ids) ? undefined : effects.filter(item => id && item.design_ids?.includes(id));
     const edit = (patch: Partial<Group>, interaction?: LivePreviewInteraction) =>
       this.replaceDesign({ ...group, ...patch, ...(id ? { designDraft: true } : {}) }, interaction);
+    const change = (next: ReturnType<typeof blankCustomEffect>) => {
+      if (next.kind === "palette" || next.kind === "drawing") edit({ child: next });
+    };
     return html`
-      <section class="card">
+      <section class="card design">
+        ${child.kind === "palette" ? html`<div class="stage">${preview(child, catalogue)}</div>` : nothing}
+        <div class="details">
+        <h3 class="section-title">Design this bulb</h3>
+        ${catalogue.drawing ? html`<govee-segmented-control label="This bulb shows" .value=${child.kind} .disabled=${disabled}
+          .options=${[{ value: "palette", label: "Moving colours" }, { value: "drawing", label: "Drawing" }]}
+          @value-changed=${(event: CustomEvent<{ value: string }>) => {
+            if (event.detail.value !== child.kind) change(blankCustomEffect(event.detail.value as "palette" | "drawing", catalogue,
+              event.detail.value === "palette" ? catalogue.palette?.effects.find(effect => effect.grouped !== false)?.family : undefined));
+          }}></govee-segmented-control>` : nothing}
         <div class="choices">
           <label class="field"><span class="parameter-label">Design name</span><input .value=${name} ?disabled=${disabled}
             @input=${(e: Event) => edit({ name: (e.target as HTMLInputElement).value }, "changing")}
             @change=${(e: Event) => edit({ name: (e.target as HTMLInputElement).value }, "committed")}></label>
-          <label class="field"><span class="parameter-label">Effect</span><select ?disabled=${disabled} @change=${(event: Event) => {
-            const value = (event.target as HTMLSelectElement).value;
-            const next = value === "drawing" ? blankCustomEffect("drawing", catalogue) : blankCustomEffect("palette", catalogue, Number(value));
-            if (next.kind === "palette" || next.kind === "drawing") edit({ child: next });
-          }}>
+          ${child.kind === "palette" ? html`<label class="field"><span class="parameter-label">Effect</span><select ?disabled=${disabled}
+            @change=${(event: Event) => change(blankCustomEffect("palette", catalogue, Number((event.target as HTMLSelectElement).value)))}>
             ${catalogue.palette?.effects.filter(effect => effect.grouped !== false).map(effect => html`<option value=${effect.family}
-              .selected=${child.kind === "palette" && child.family === effect.family}>${effect.label}</option>`)}
-            ${catalogue.drawing ? html`<option value="drawing" .selected=${child.kind === "drawing"}>Drawing</option>` : nothing}
-          </select></label>
+              .selected=${child.family === effect.family}>${effect.label}</option>`)}
+          </select></label>` : nothing}
           ${id ? html`<button class="paint-off" ?disabled=${disabled} @click=${() => this.replaceDesign({ bulbs, child, name })}>Unlink</button>` : nothing}
           ${this.library?.admin && !id ? html`<button class="paint-off" ?disabled=${disabled}
             @click=${() => void this.save(group)}>Add to library</button>` : nothing}
         </div>
-        <p>${bulbs.length ? `${bulbs.length} ${bulbs.length === 1 ? "bulb" : "bulbs"}` : "Unused"}
+        <p>${bulbs.length ? `${bulbs.length} ${bulbs.length === 1 ? "bulb" : "bulbs"}` : "Not on a bulb yet"}
           ${id ? html` · ${!linked ? "Design unavailable. Reload this effect." :
           original.version !== group.design_version ? "The library changed. Unlink or save under a new name." :
           impact === undefined ? "Other uses unknown. Unlink to edit." :
-          `Linked to ${original.name}${impact.length ? ` · Used by ${impact.length} more: ${impact.map(item => item.name).join(", ")}` : ""}`}` : " · Local design"}</p>
+          `Linked to ${original.name}${impact.length ? ` · Used by ${impact.length} more: ${impact.map(item => item.name).join(", ")}` : ""}`}` : " · Only in this effect"}</p>
         ${id && group.designDraft ? html`<div class="choices">
           ${this.library?.admin ? html`<button class="secondary" ?disabled=${disabled || !linked || original?.version !== group.design_version || impact === undefined}
             @click=${() => void this.save(group, original)}>Update shared design</button>` : nothing}
           <span>Unlink to change only this effect.</span>
         </div>` : nothing}
+        </div>
       </section>
       ${child.kind === "palette" ? html`<govee-custom-effect-editor .content=${child} .catalogue=${catalogue} .disabled=${disabled}
         @content-changed=${(event: CustomEvent<{ content: PaletteContent; interaction?: LivePreviewInteraction }>) => {
@@ -310,12 +323,12 @@ class BulbEditor extends PaintedStrip {
     :host { display: grid; gap: var(--studio-section-gap); min-width: 0; }
     .globe { width: var(--studio-swatch-size); pointer-events: none; }
     .motion, .motion span { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
-    .motion span { border-radius: 0; background-size: 100% 200%; animation: 4s linear infinite; }
+    .motion span { border-radius: 0; background-size: 100% 200%; animation: linear infinite; }
     .up span, .both span { animation-name: rise; }
     .down span, .both span + span { animation-name: fall; }
     .both span { bottom: 50%; }
     .both span + span { inset: 50% 0 0; }
-    .still span { background-size: 100% 4000%; animation-name: rise; animation-duration: 8s; }
+    .still span { background-size: 100% 4000%; animation-name: rise; }
     @keyframes rise { from { background-position-y: 0; } to { background-position-y: 100%; } }
     @keyframes fall { from { background-position-y: 100%; } to { background-position-y: 0; } }
     .motion::after { content: attr(data-arrow); position: absolute; inset: 0; display: grid; place-items: center; color: white; text-shadow: 0 1px 3px #111; font-size: var(--studio-page-heading-size); }
@@ -323,11 +336,23 @@ class BulbEditor extends PaintedStrip {
       .motion span { animation: none; }
       .still span { background-size: 100% 100%; }
     }
+    .card { container-type: inline-size; }
+    .stage { display: grid; place-items: center; padding: 28px 0 var(--studio-section-gap); }
+    .stage .globe { width: 168px; }
+    .stage .motion::after { font-size: 56px; }
+    .details { display: grid; gap: var(--studio-control-gap); min-width: 0; }
+    .details .section-title, .details p { margin: 0; }
+    .new span { font-size: var(--studio-page-heading-size); line-height: 1; color: var(--studio-blue); }
+    .new { min-height: 50px; border-style: dashed; }
+    :host { container: bulbs / inline-size; }
+    @container bulbs (width >= 640px) {
+      .design:has(.stage) { display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: center; gap: var(--studio-section-gap); }
+    }
     .choices, .secondary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--studio-compact-gap); }
     .choices { align-items: end; }
     .tools .section-title { margin: 0 auto 0 0; align-self: center; }
     .tools svg { width: var(--studio-icon-size); height: var(--studio-icon-size); fill: none; stroke: currentColor; stroke-width: 1.75; }
-    .brushes { margin-top: var(--studio-control-gap); margin-bottom: var(--studio-control-gap); }
+    .brushes { align-items: stretch; margin-top: var(--studio-control-gap); margin-bottom: var(--studio-control-gap); }
     .choices .field { flex: 1 1 auto; }
     .choices .field select { text-overflow: ellipsis; }
     .choices > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; margin: 0; }

@@ -94,11 +94,6 @@ def catalogue(model: Model) -> dict[str, Any]:
         )
     return {
         "custom_kinds": custom_kinds,
-        "destinations": {
-            kind.value: {"min": route.destination_range[0], "max": route.destination_range[1]}
-            for kind, route in model.effects.items()
-            if route.destination_range is not None and kind.value in custom_kinds
-        },
         "painted": _painted(model),
         "palette": _palette(model),
         "layered": _layered(model),
