@@ -582,6 +582,7 @@ function decodeLibrarySummary(value: unknown): LibrarySnapshot["items"][number] 
     updated_at: string(item.updated_at, "library item timestamp"),
     name: string(item.name, "library item name"),
     kind: string(item.kind, "library item kind"),
+    ...(item.design_ids === undefined ? {} : { design_ids: strings(item.design_ids, "linked designs") }),
     content_hash: string(item.content_hash, "library content hash"),
     origin: record(item.origin, "library origin") as unknown as LibraryItem["origin"],
     ...(item.template === undefined ? {} : { template: sceneRef(item.template) }),
@@ -818,6 +819,12 @@ export function decodeEffectContent(value: unknown): EffectContent {
 }
 
 export function effectContentToWire(content: EffectContent): EffectContent {
+  if (content.kind === "grouped") {
+    return { kind: content.kind, groups: content.groups.filter(group => group.bulbs.length).map(group => {
+      const { designDraft, design_id, design_version, ...snapshot } = group;
+      return designDraft || !design_id ? snapshot : { ...snapshot, design_id, design_version };
+    }) };
+  }
   return content.kind === "opaque"
     ? { kind: content.source_kind, ...structuredClone(content.body) } as EffectContent
     : structuredClone(content);

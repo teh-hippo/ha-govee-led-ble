@@ -10,6 +10,77 @@ import { expect, test } from "./test";
 const assets = resolve(import.meta.dirname, "../../../custom_components/ha_govee_led_ble/frontend");
 const bootstrap = "effect-studio-bootstrap.js";
 
+test.describe("bulb designs", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/packaged-studio/**", route => route.fulfill({ path: resolve(assets, bootstrap), contentType: "text/javascript" }));
+    await page.goto("/tests/browser/fixtures/bulb-editor.html?packaged");
+    await page.getByRole("button", { name: /Garden lights/ }).tap();
+  });
+
+  test("drag paints a stroke and panel Undo restores all assignments", async ({ page }) => {
+    const strip = page.locator(".string");
+    await strip.scrollIntoViewIfNeeded();
+    const start = (await strip.locator("button").nth(1).boundingBox())!;
+    const end = (await strip.locator("button").nth(3).boundingBox())!;
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await expect(strip.getByRole("button", { name: /Bulb [234], Tide/ })).toHaveCount(3);
+    await page.getByRole("button", { name: "Undo", exact: true }).tap();
+    await expect(strip.getByRole("button", { name: /Bulb [234], Tide/ })).toHaveCount(0);
+  });
+
+  test("keyboard inspection never paints, duplicates edit independently", async ({ page }) => {
+    const editor = page.locator("govee-bulb-editor");
+    await editor.getByText("Pick design").press("Enter");
+    await editor.getByRole("button", { name: "Bulb 7, Split" }).press("Space");
+    await expect(editor.getByLabel("Design name")).toHaveValue("Split");
+    await editor.getByText("Duplicate").press("Enter");
+    await editor.getByRole("button", { name: "Bulb 7, Split" }).press("Enter");
+    await editor.getByLabel("Design name").fill("New stripes");
+    await editor.getByLabel("Design name").blur();
+    await expect(editor.getByRole("button", { name: "Bulb 7, New stripes" })).toBeAttached();
+    await expect(editor.getByRole("button", { name: "Bulb 3, Split" })).toBeAttached();
+    await page.getByRole("button", { name: "Undo", exact: true }).first().tap();
+    await expect(editor.getByLabel("Design name")).toHaveValue("Split copy");
+  });
+
+  test("linked edits remain drafts until saved or unlinked", async ({ page }) => {
+    const editor = page.locator("govee-bulb-editor");
+    await editor.getByRole("button", { name: "Dusk", exact: true }).tap();
+    await expect(editor.getByText(/Used by 1 more: Porch/)).toBeVisible();
+    await editor.getByLabel("Design name").fill("Twilight");
+    await editor.getByLabel("Design name").blur();
+    await expect(editor.getByRole("button", { name: /Bulb \d+, Twilight/ })).toHaveCount(3);
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    await expect(save).toBeDisabled();
+    await editor.getByText("Unlink", { exact: true }).tap();
+    await expect(save).toBeEnabled();
+    await editor.getByLabel("Add from saved").selectOption("dusk");
+    await expect(editor.getByLabel("Design name")).toHaveValue("Dusk");
+  });
+
+  test("saving a shared design updates the library without saving assignments", async ({ page }) => {
+    const editor = page.locator("govee-bulb-editor");
+    await editor.getByRole("button", { name: "Dusk", exact: true }).tap();
+    await editor.getByLabel("Design name").fill("Evening");
+    await editor.getByLabel("Design name").blur();
+    await editor.getByRole("button", { name: "Update shared design", exact: true }).tap();
+    await expect(editor.getByRole("status")).toContainText("Design saved");
+    await expect(editor.getByText(/Linked to Evening/)).toBeAttached();
+    await page.getByRole("button", { name: "Reset", exact: true }).tap();
+    await expect(editor.getByRole("button", { name: /Bulb \d+, Evening/ })).toHaveCount(3);
+  });
+
+  test("deleting a linked drawing names every effect that switches to warm white", async ({ page }) => {
+    await page.getByRole("button", { name: "Canvas", exact: true }).tap();
+    await page.getByRole("button", { name: /^Dusk User-created effect/ }).tap();
+    await page.getByRole("button", { name: "Delete", exact: true }).tap();
+    await expect(page.getByRole("dialog")).toContainText("Garden lights, Porch will use warm white instead.");
+  });
+});
+
 test("packaged bootstrap is a single Safari 15-compatible bundle", async () => {
   const source = await readFile(resolve(assets, bootstrap), "utf8");
   const blocks: number[] = [];

@@ -1,0 +1,77 @@
+import type { GoveeLedEffectStudio } from "../../../src/panel";
+import type { DeviceCatalogue, EffectContent, GroupedContent, HomeAssistant, LibraryItem } from "../../../src/types";
+import manifest from "../../../../custom_components/ha_govee_led_ble/manifest.json" with { type: "json" };
+
+const packaged = "/packaged-studio/effect-studio-bootstrap.js";
+if (location.search.includes("packaged")) await import(/* @vite-ignore */ packaged);
+else await import("../../../src/panel");
+
+const drawing = (pattern: number): Extract<EffectContent, { kind: "drawing" }> => ({
+  kind: "drawing", mode: "overlay", background: [0, 0, 0], brightness: 100,
+  layers: [{
+    role: "overlay", target: "all", action: 0, speed: 0, duration: 500, priority: 1,
+    pixels: Array.from({ length: 60 }, (_, i) => i >= 55 ? null :
+      (pattern === 0 ? i < 30 : pattern === 1 ? i % 10 < 5 : (i + Math.floor(i / 10)) % 2) ? [255, 184, 45] : [124, 64, 206]),
+  }],
+});
+const catalogue: DeviceCatalogue = {
+  grouped_positions: 10,
+  custom_kinds: ["grouped", "drawing", "palette"], destinations: {}, painted: null, music: null, video: null, layered: null,
+  drawing: { format: "bulb", width: 10, height: 6, max_layers: 3, duration_max: 30000, content: drawing(0) },
+  palette: {
+    effects: ["Flow", "Chase"].map((label, i) => ({
+      id: label.toLowerCase(), label, family: i + 1, variations: [{ id: "base", label: "Base", variant: 0 }],
+      supports_multi: false, rate: "speed", rate_min: 0, multi_rate_min: 0, rate_max: 100, category: "single_layer",
+    })),
+    default_palette: [[38, 215, 197], [51, 103, 238]], palette_min: 1, palette_max: 8, multi_max: 5, speed_min: 0, speed_max: 100,
+  },
+};
+const grouped: GroupedContent = { kind: "grouped", groups: [
+  { bulbs: [1, 5, 9], name: "Tide", child: { kind: "palette", family: 1, variant: 0, speed: 50, palette: [[38, 215, 197], [51, 103, 238]] } },
+  { bulbs: [2, 6, 10], name: "Dusk", child: drawing(0), design_id: "dusk", design_version: 1 },
+  { bulbs: [3, 7], name: "Split", child: drawing(1) },
+  { bulbs: [4, 8], name: "Checks", child: drawing(2) },
+] };
+function item(id: string, name: string, content: EffectContent, version = 1): LibraryItem {
+  return { id, name, content, version, schema_version: 1, updated_at: new Date().toISOString(), content_hash: "a".repeat(64),
+    origin: { kind: "authored", source_id: null }, extensions: {} };
+}
+const items = [item("string", "Garden lights", grouped), item("dusk", "Dusk", drawing(0)), item("sunrise", "Sunrise", drawing(1)),
+  item("other", "Porch", grouped)];
+const snapshot = () => ({ generation: items.reduce((sum, entry) => sum + entry.version, 0),
+  items: items.map(({ content, ...entry }) => ({ ...entry, kind: content.kind,
+    design_ids: content.kind === "grouped" ? content.groups.flatMap(group => group.design_id ?? []) : [] })) });
+const device = () => ({
+  config_entry_id: "entry-a", display_name: "Garden string", model: "TEST", segment_count: 20, light_entity_id: "light.garden",
+  effect_categories: ["effects", "multi_layered", "canvas"], hw_version: null, fw_version: null, wifi_fw_version: null,
+  wifi_hw_version: null, can_control: true, live_restore: true, active_state: null, retained_music_edit: null, catalogue,
+  effect_compatibilities: Object.fromEntries(items.map(entry => [entry.id, { state: "compatible", version: entry.version, reasons: [] }])),
+});
+const user = { owner_id: "test", recent_colours: [], selected_config_entry_id: "entry-a", navigation: { section: "custom", custom_category: "multi-layer" } };
+localStorage.setItem("ha_govee_led_ble/effect_studio/live_apply", "false");
+const panel = document.createElement("ha-govee-led-ble-editor") as GoveeLedEffectStudio;
+panel.hass = {
+  user: { is_admin: true }, states: { "light.garden": { state: "on", attributes: {} } },
+  async callWS<T>(message: Record<string, unknown>): Promise<T> {
+    const type = String(message.type).replace("ha_govee_led_ble/editor/", "");
+    const found = items.find(entry => entry.id === message.item_id);
+    if (type === "library/update" || type === "library/create") {
+      if (type === "library/update" && (!found || found.version !== message.expected_version || found.updated_at !== message.expected_updated_at)) throw Error("Stale design");
+      const saved = item(found?.id ?? `new-${items.length}`, String(message.name), message.content as EffectContent, (found?.version ?? 0) + 1);
+      if (found) items[items.indexOf(found)] = saved;
+      else items.push(saved);
+      return structuredClone({ item: saved, library: snapshot() }) as T;
+    }
+    const responses: Record<string, unknown> = {
+      devices: { integration_version: manifest.version, devices: [device()] }, device: { device: device() },
+      "library/list": snapshot(), "library/get": { item: found }, "user_state/get": { user_state: user }, "user_state/update": { user_state: user },
+      validate: { compatibility: { state: "compatible", reasons: [], version: 1 } }, "preview/release": { released: true },
+      "preview/stop": { stopped: true }, apply: { deployment: { phase: "confirmed" } },
+    };
+    if (!(type in responses)) throw Error(`Unexpected fixture request: ${type}`);
+    return structuredClone(responses[type]) as T;
+  },
+  async callService() { throw Error("No lamp connected"); },
+  connection: { async subscribeMessage() { return () => undefined; } },
+} as HomeAssistant;
+document.body.append(panel);

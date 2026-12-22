@@ -37,9 +37,15 @@ H1AB2 has the same fourteen choices in Basic and Mixed.  Replace Music, Chase or
 For Blinking, choose Whole strip or Cycle.
 
 Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
-For **Bulb groups**, select bulbs by number and choose an effect for each group.  Selecting a bulb in another group moves it there.
-The group picker lists only effects available on selected bulbs.
-An H7046 group has ten positions; each one is the matching bulb on both strings.
+For **Bulb groups**, choose a design and tap or drag across the bulbs to paint it.  **Pick design** lets you inspect a bulb without painting.
+An H7046 shows ten bulbs; each is the matching bulb on both strings.
+Editing a design changes all bulbs using it.  **Duplicate** makes a separate brush.  Unused designs leave the draft when you save.
+
+**Add from saved** links a compatible drawing or palette from the shared library.  **Add to library** shares a local design.
+Use **Update shared design** to publish an edit to all linked effects, or **Unlink** to keep the edit local.
+**Save** and **Save As** save the effect, not unpublished edits to shared designs.  **Undo** cannot reverse a library write.
+Live, Apply and automations use the latest compatible design.  If a revision is incompatible, the effect uses its embedded copy.
+Deleting a shared design lists the affected effects and replaces that design with local warm white in each.
 
 ### Canvas
 
