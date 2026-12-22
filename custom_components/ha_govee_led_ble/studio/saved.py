@@ -97,7 +97,7 @@ class SavedEffects:
         self._check_name(name)
         item = Item.new(name, grouped.materialise(content))
         item = replace(item, extensions=_labels(item, {}, labels))
-        await self.library.put(item, new=True)
+        await self.library.put(item, new=True, check=lambda: self._check_name(name))
         return item
 
     async def update(
@@ -116,12 +116,16 @@ class SavedEffects:
             target_hint=current.target_hint,
             extensions=_labels(draft, current.extensions, labels),
         )
-        await self.library.put(item, new=False)
+
+        def check() -> None:
+            self.library.expect(item_id, version, updated_at)
+            self._check_name(name, item_id, current.name)
+
+        await self.library.put(item, new=False, check=check)
         return item
 
     async def delete(self, item_id: str, version: int, updated_at: str) -> None:
-        self.library.expect(item_id, version, updated_at)
-        await self.library.delete(item_id)
+        await self.library.delete(item_id, lambda: self.library.expect(item_id, version, updated_at))
 
     def compatibility(self, entry: ConfigEntry, item: Item) -> dict[str, Any]:
         """Whether this lamp's identity runs the item: it compiles, and the lamp's rules build every frame."""
