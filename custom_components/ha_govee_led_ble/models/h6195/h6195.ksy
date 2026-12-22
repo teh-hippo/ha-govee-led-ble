@@ -84,7 +84,7 @@ types:
       - id: sub
         type: u1
         valid:
-          any-of: [0x04, 0x0a, 0x0d, 0x0e, 0x13]
+          any-of: [0x04, 0x0a, 0x0d, 0x0e]
       - id: sub_body
         size: 16
         type:
@@ -94,7 +94,6 @@ types:
             0x0a: diy_selector
             0x0d: colour
             0x0e: styled_music(true)
-            0x13: music_selector
   status_query:
     seq:
       - id: domain
@@ -158,12 +157,13 @@ types:
       - id: selector
         type: u1
         valid:
-          any-of: [0x04, 0x0a, 0x0d, 0x0e, 0x13]
+          any-of: [0x02, 0x04, 0x0a, 0x0d, 0x0e, 0x13]
       - id: mode_body
         size: 16
         type:
           switch-on: selector
           cases:
+            0x02: ambiguous_reply
             0x04: scene_reply
             0x0a: diy_reply
             0x0d: ambiguous_reply
@@ -172,7 +172,7 @@ types:
     instances:
       mode:
         value: |
-          selector == 0x0d ? standard_status::colour_mode::whole_static :
+          selector == 0x02 or selector == 0x0d ? standard_status::colour_mode::whole_static :
           selector == 0x0e or selector == 0x13 ? standard_status::colour_mode::music :
           selector == 0x04 ? standard_status::colour_mode::scene : standard_status::colour_mode::diy
   early_upload_body:
@@ -265,30 +265,6 @@ types:
     instances:
       has_inline_colour:
         value: mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
-  music_selector:
-    doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::music_mode
-      - id: sensitivity
-        type: u1
-      - id: style
-        type: u1
-        if: has_inline_style
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_style
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
-    instances:
-      has_inline_style:
-        value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
-          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
   setting:
     seq:
       - id: selector

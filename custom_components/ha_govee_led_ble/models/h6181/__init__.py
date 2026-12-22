@@ -13,7 +13,6 @@ from ..vocab import (
     STANDARD_CONFIRM,
     VERSION_READS,
     WHOLE_BASIC_FAMILIES,
-    WHOLE_COLOUR,
     BrightnessRegister,
     Capability,
     Case,
@@ -90,15 +89,9 @@ MODEL = Model(
             ),
         ),
         Rule(
-            "hardware deviation: owner-confirmed original controller needs flagged colour",
-            cases=(
-                Case((_ADVERTISED_CONTROLLER,), Outcome(commands_writers_static_colour=COMPANION_WHOLE_COLOUR)),
-                Case(
-                    (When(hardware_one_of=frozenset({"1.00.03"}), firmware_one_of=frozenset({"1.03.00"})),),
-                    Outcome(commands_writers_static_colour=FLAGGED_WHOLE_COLOUR),
-                ),
-            ),
-            otherwise=Outcome(commands_writers_static_colour=WHOLE_COLOUR),
+            "original controller uses flagged colour; the advertised controller writes Kelvin",
+            cases=(Case((_ADVERTISED_CONTROLLER,), Outcome(commands_writers_static_colour=COMPANION_WHOLE_COLOUR)),),
+            otherwise=Outcome(commands_writers_static_colour=FLAGGED_WHOLE_COLOUR),
         ),
         Rule(
             "whole-light colour reply by product type",

@@ -13,6 +13,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
     Colour,
     ColourTemp,
+    MusicIntent,
     PaletteDiy,
     Power,
     Query,
@@ -28,23 +29,24 @@ def _packet(prefix: str) -> bytes:
     return body + bytes([xor_checksum(body)])
 
 
-@pytest.mark.parametrize(("pair", "minimum", "maximum"), [((1, 1), 6, 254), ((1, 2), 6, 254), ((2, 1), 1, 100)])
-def test_basic_wire_formats(pair: tuple[int, int], minimum: int, maximum: int) -> None:
+@pytest.mark.parametrize("pair", [(1, 1), (1, 2), (2, 1)])
+def test_basic_wire_formats(pair: tuple[int, int]) -> None:
     model = resolve(MODEL, "1.07.01", "1.00.01", pair)
     assert frames(model, Power(False)) == [_packet("33 01 00")]
     assert frames(model, Power(True)) == [_packet("33 01 01")]
-    assert frames(model, Brightness(1)) == [_packet(f"33 04 {minimum:02x}")]
-    assert frames(model, Brightness(100)) == [_packet(f"33 04 {maximum:02x}")]
+    assert frames(model, Brightness(1)) == [_packet("33 04 06")]
+    assert frames(model, Brightness(100)) == [_packet("33 04 fe")]
+    assert frames(model, MusicIntent("soft", 50, power_on=False)) == [_packet("33 05 0e 01 32")]
+    assert model.music is not None
+    assert [mode.slug for mode in model.music.modes] == ["dynamic", "soft", "bloom", "shiny"]
     assert frames(model, ColourTemp(9000)) == [_packet("33 05 0d ff ff ff 23 28 d9 e1 ff")]
     assert [frames(model, Query(read.read))[0] for read in model.status.connect] == [
         _packet(prefix) for prefix in ("aa 06", "aa 07 03", "aa ef", "aa 01", "aa 04", "aa 05 01")
     ]
 
 
-@pytest.mark.parametrize(
-    ("pair", "maximum", "transfer"), [((1, 1), 254, 0xA1), ((1, 2), 254, 0xA1), ((2, 1), 100, 0xA3)]
-)
-def test_pairless_discovery_uses_live_identity(pair: tuple[int, int], maximum: int, transfer: int) -> None:
+@pytest.mark.parametrize(("pair", "transfer"), [((1, 1), 0xA1), ((1, 2), 0xA1), ((2, 1), 0xA3)])
+def test_pairless_discovery_uses_live_identity(pair: tuple[int, int], transfer: int) -> None:
     identity = Identity(MODEL)
     identity.observe_advertisement(frozenset(), "ihoment_H6195_EEFF")
     identity.update({"firmware": "1.07.01", "hardware": "1.00.01"})
@@ -54,7 +56,6 @@ def test_pairless_discovery_uses_live_identity(pair: tuple[int, int], maximum: i
     identity.update(reply.identity)
     assert not identity.missing
     assert identity.protocol_id == pair
-    assert frames(identity.current, Brightness(100)) == [_packet(f"33 04 {maximum:02x}")]
     fade = PaletteDiy(((0, 0),), 40, ((255, 0, 0), (0, 0, 255)), False, 7)
     first, *rest = frames(identity.current, fade)
     assert first[0] == transfer
@@ -70,6 +71,7 @@ def test_observed_status() -> None:
         ("aa 04 ff", {"brightness": 100}),
         ("aa 05 0d ff 00 00 00 00 00 00 00", {("colour", 1): (255, 0, 0)}),
         ("aa 05 0d ff ff ff 23 28 d2 df ff", {("colour", 1): 9000}),
+        ("aa 05 02 11 22 33", {("colour", 1): (17, 34, 51)}),
     ):
         reply = status.decode(model, _packet(prefix))
         assert isinstance(reply, status.Reply)
@@ -125,8 +127,7 @@ async def test_reconnect_queries_controller_before_write(hass, setup_entry, lamp
     lamp.versions[0xEF] = bytes.fromhex("00 02 01")
     await call(hass, entity, brightness=255)
 
-    assert lamp.written.index(_packet("aa ef")) < lamp.written.index(_packet("33 04 64"))
-    assert _packet("33 04 fe") not in lamp.written
+    assert lamp.written.index(_packet("aa ef")) < lamp.written.index(_packet("33 04 fe"))
 
 
 @pytest.mark.parametrize("lamp", ["H6195"], indirect=True)
