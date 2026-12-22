@@ -187,6 +187,7 @@ class BulkAssembly:
     chunks: list[bytes] = field(default_factory=list)
     count: int = 0
     final_size: int = 0
+    completed: bytes = b""  # the last whole response, until taken
     asking: bool = True  # pieces count only while their question is outstanding
 
     def reset(self) -> None:
@@ -214,6 +215,10 @@ class BulkAssembly:
         self.chunks.append(payload[: self.final_size] if last else payload)
         if not last:
             return None
-        data = b"".join(self.chunks)
+        self.completed = b"".join(self.chunks)
         self.reset()
-        return data
+        return self.completed
+
+    def take(self) -> bytes:
+        completed, self.completed = self.completed, b""
+        return completed

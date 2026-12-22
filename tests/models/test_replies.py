@@ -11,10 +11,11 @@ from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import resolve
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
+from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
-from custom_components.ha_govee_led_ble.runtime.unexpected import explain
-from tests.fake_lamp import frame
+from custom_components.ha_govee_led_ble.runtime.unexpected import UnexpectedMessages, explain, explain_combined
+from tests.fake_lamp import bulk_frames, frame
 
 MODELS_DIR = Path(registry.__file__).parent
 FOLDERS = sorted({model.folder for model in MODELS.values()})
@@ -210,3 +211,24 @@ def test_a_lamp_reads_back_the_modes_it_is_sent(
 def test_h70b1_is_never_sent_a_mode_it_does_not_have(mode: int) -> None:
     with pytest.raises(RefusedFrameError):
         guard("h70b1", [frame(0x33, 0x05, mode)])
+
+
+@pytest.mark.parametrize("sku", ["H6117", "H60A6", "H1771"])
+def test_an_unknown_mode_is_reported_however_the_lamp_sends_it(sku: str) -> None:
+    model, bulk, messages = MODELS[sku], BulkAssembly(), UnexpectedMessages()
+
+    def receive(mode: int, connection: int) -> None:
+        single = [frame(0xAA, 0x05, mode, 1)]
+        for sent in single if sku == "H6117" else bulk_frames(bytes((5, 3, mode, 1, 0))):
+            decoded = decode(model, sent, bulk) is not None
+            messages.note(model, sent, bulk.take(), connection, decoded=decoded)
+
+    for connection in (1, 2):
+        receive(0x7B, connection)
+        receive(0x04, connection)  # another mode read in between does not hide it
+    assert {found.message for found in messages.reportable} == {"mode 0x7b"}
+
+
+def test_an_unreadable_combined_record_is_named() -> None:
+    found = explain_combined(MODELS["H60A6"], bytes.fromhex("0101010528 04"))
+    assert found is not None and (found.message, found.reportable) == ("mode 0x04", True)
