@@ -15,6 +15,7 @@ Only on explicit invocation or publication request, never inferred from merge or
    Breaking markers alone never justify it.  Recheck master before dispatching `Release` with `release_type=rc`.
 2. Verify successful run, source SHA, published prerelease, tag commit, immutability, notes, packaged
    version and downloaded checksum.  Stop on stale, failed or incomplete evidence.
+   Candidates up to `v10.0.0-rc.2` predate immutability; report that rather than failing them.
 3. Compare with the preceding published candidate.  Inspect commits, PRs, notes, issue references and
    exact-SKU requests.  Trace shared changes to affected operations even without explicit references.
 4. Report remaining gaps, owner checks and closure recommendations privately.  Leave closed and unrelated
