@@ -86,6 +86,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
     coordinator = GoveeCoordinator(hass, entry, model)
     entry.runtime_data = coordinator
     coordinator.device.on_unexpected = lambda: _flag_unexpected(hass, entry, coordinator)
+    entry.async_on_unload(lambda: _clear_unexpected(hass, entry))
     await async_update_panel(hass, studio=get_studio(hass) is not None)
     await coordinator.async_config_entry_first_refresh()
     _flag_unlisted_protocol_id(hass, entry, coordinator)
@@ -159,14 +160,18 @@ def _report_url(title: str, facts: dict[str, str]) -> str:
     return f"{ISSUES_URL}/new?{urlencode({'title': title, 'body': body})}"
 
 
+def _clear_unexpected(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    issue_id = f"unexpected_messages_{entry.entry_id}"
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    if issue is not None and issue.dismissed_version is None:  # deleting it would forget that it was ignored
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
+
+
 def _flag_unexpected(hass: HomeAssistant, entry: ConfigEntry, coordinator: GoveeCoordinator) -> None:
     """One notice per light, listing everything it did that its model should cover."""
-    issue_id = f"unexpected_messages_{entry.entry_id}"
     identity, sku = coordinator.device.identity, coordinator.model.sku
     if not (found := coordinator.device.unexpected.reportable):
-        issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
-        if issue is not None and issue.dismissed_version is None:  # deleting it would forget that it was ignored
-            ir.async_delete_issue(hass, DOMAIN, issue_id)
+        _clear_unexpected(hass, entry)
         return
     messages = ", ".join(sorted({item.message for item in found}))
     facts = {
@@ -179,7 +184,7 @@ def _flag_unexpected(hass: HomeAssistant, entry: ConfigEntry, coordinator: Govee
     ir.async_create_issue(
         hass,
         DOMAIN,
-        issue_id,
+        f"unexpected_messages_{entry.entry_id}",
         is_fixable=False,
         severity=ir.IssueSeverity.WARNING,
         translation_key="unexpected_messages",

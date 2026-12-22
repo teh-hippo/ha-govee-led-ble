@@ -1,12 +1,14 @@
 """What a light sent that its model does not describe, by kind of message and never by content."""
 
 from dataclasses import dataclass
+from typing import Any
 
 from ..models.vocab import Model
 from ..protocol.frame import parse_partly, schema_root
 from ..protocol.transport import FRAME_SIZE, QUERY_PREFIX, REPORT_PREFIX, xor_checksum
 
-MODE_REPLY = bytes((QUERY_PREFIX, schema_root("standard_queries").Domain.colour_mode))
+_MODE = schema_root("standard_queries").Domain.colour_mode
+MODE_REPLY = bytes((QUERY_PREFIX, _MODE))
 _LIMIT = 32
 _KINDS = {QUERY_PREFIX: "reply", REPORT_PREFIX: "report"}
 
@@ -26,6 +28,9 @@ class Seen:
 
 
 def kind(frame: bytes) -> str:
+    """What a frame is about: a mode reply is about that mode, so another mode never stands in for it."""
+    if frame.startswith(MODE_REPLY):
+        return _mode(frame[2])
     return f"{_KINDS.get(frame[0], f'message 0x{frame[0]:02x}')} 0x{frame[1]:02x}"
 
 
@@ -44,13 +49,52 @@ def explain(model: Model, frame: bytes) -> Unexpected | None:
     if error is not None:
         if detail is None:  # a kind of message the model leaves alone, such as a timer
             return Unexpected(kind(frame), "not described")
-        return Unexpected(kind(frame), getattr(error, "src_path", None) or type(error).__name__, reportable=True)
-    mode = getattr(detail, "mode", None)
-    if mode is None:
-        return None
-    if isinstance(getattr(detail, "mode_body", None), bytes):
-        return Unexpected(_mode(int(mode)), "not described", reportable=True)
+        return Unexpected(kind(frame), _reason(error), reportable=True)
+    if _is_opaque_mode(detail):
+        return Unexpected(kind(frame), "not described", reportable=True)
     return None
+
+
+def _is_opaque_mode(body: Any) -> bool:
+    return hasattr(body, "mode") and isinstance(getattr(body, "mode_body", None), bytes)
+
+
+def _records(data: bytes) -> list[tuple[int, bytes]]:
+    """The numbered records of a combined reply."""
+    records = []
+    while len(data) > 1:
+        end = 2 + data[1]
+        records.append((data[0], data[2:end]))
+        data = data[end:]
+    return records
+
+
+def _record(number: int, body: bytes) -> str:
+    return _mode(body[0]) if number == _MODE and body else f"record 0x{number:02x}"
+
+
+def combined_kinds(data: bytes) -> set[str]:
+    return {_record(*record) for record in _records(data)}
+
+
+def explain_combined(model: Model, data: bytes) -> Unexpected | None:
+    """As `explain`, for the records of a combined reply."""
+    payload_type = getattr(schema_root(model.schema), "BulkPayload", None)
+    if payload_type is None:
+        return None
+    payload, error = parse_partly(payload_type, data, model.segments, model.status.segment_group_size)
+    records = _records(data)
+    if error is not None:
+        name = _record(*records[len(payload.records) - 1]) if 0 < len(payload.records) <= len(records) else "record"
+        return Unexpected(name, _reason(error), reportable=True)
+    for record, raw in zip(payload.records, records, strict=False):
+        if _is_opaque_mode(record.body):
+            return Unexpected(_record(*raw), "not described", reportable=True)
+    return None
+
+
+def _reason(error: Exception) -> str:
+    return getattr(error, "src_path", None) or type(error).__name__
 
 
 class UnexpectedMessages:
@@ -59,14 +103,25 @@ class UnexpectedMessages:
     def __init__(self) -> None:
         self.seen: dict[Unexpected, Seen] = {}
 
+    def note(self, model: Model, frame: bytes, combined: bytes, connection: int, *, decoded: bool) -> Unexpected | None:
+        """Sort what just arrived; `combined` is the whole combined reply a frame completed."""
+        if combined:
+            found = explain_combined(model, combined)
+        else:  # a mode can be read by name while the rest of it is not
+            found = explain(model, frame) if not decoded or frame.startswith(MODE_REPLY) else None
+        if found is not None:
+            self.add(found, connection)
+        elif decoded:
+            self.clear(combined_kinds(combined) if combined else {kind(frame)})
+        return found
+
     def add(self, found: Unexpected, connection: int) -> None:
         if (seen := self.seen.get(found)) is not None:
             seen.last_connection, seen.count = connection, seen.count + 1
         elif len(self.seen) < _LIMIT:
             self.seen[found] = Seen(connection, connection)
 
-    def clear(self, frame: bytes) -> None:
-        read = {kind(frame), _mode(frame[2])} if frame.startswith(MODE_REPLY) else {kind(frame)}
+    def clear(self, read: set[str]) -> None:
         for found in [found for found in self.seen if found.message in read]:
             del self.seen[found]
 

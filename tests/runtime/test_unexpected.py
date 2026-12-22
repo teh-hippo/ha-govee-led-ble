@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.runtime.unexpected import Unexpected, UnexpectedMessages, explain
+from custom_components.ha_govee_led_ble.runtime.unexpected import Unexpected, UnexpectedMessages, explain, kind
 from tests.fake_lamp import frame
 from tests.lamps import HRGBIC as MODEL
 
@@ -32,18 +32,18 @@ def test_reading_a_message_clears_it_and_out_of_scope_messages_never_count() -> 
             assert found is not None
             messages.add(found, connection)
     assert {item.message for item in messages.reportable} == {"reply 0xa5"}
-    messages.clear(frame(0xAA, 0xA5, 1))
+    messages.clear({kind(frame(0xAA, 0xA5, 1))})
     assert not messages.reportable
 
 
-def test_only_a_mode_reply_clears_a_mode() -> None:
+def test_only_the_same_mode_clears_a_mode() -> None:
     messages = UnexpectedMessages()
     mode = Unexpected("mode 0x15", "not described", reportable=True)
     for connection in (1, 2):
         messages.add(mode, connection)
-    messages.clear(frame(0xAA, 0x04, 0x15))
+    messages.clear({kind(frame(0xAA, 0x04, 0x15)), kind(frame(0xAA, 0x05, 0x04))})
     assert messages.reportable == {mode}
-    messages.clear(frame(0xAA, 0x05, 0x15))
+    messages.clear({kind(frame(0xAA, 0x05, 0x15))})
     assert not messages.reportable
 
 

@@ -321,15 +321,23 @@ async def test_an_unknown_mode_is_reported_once_it_repeats(hass, hass_client, se
     diagnostics = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]["unexpected"]
     assert [(item["message"], item["reason"]) for item in diagnostics] == [("mode 0x7b", "not described")]
 
-    coordinator.device.unexpected.clear(frame(QUERY_PREFIX, Domain.colour_mode, 0x7B))
+    coordinator.device.unexpected.clear({"mode 0x7b"})
     coordinator.device.on_unexpected()
     assert issue() is None  # a later version reads it
     await reconnect()
     await reconnect()
     assert issue() is not None
 
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert issue() is None  # a fresh start counts again
+    coordinator = entry.runtime_data
+    await reconnect()
+    await reconnect()
+    assert issue() is not None
+
     ir.async_ignore_issue(hass, DOMAIN, issue_id, True)
-    coordinator.device.unexpected.clear(frame(QUERY_PREFIX, Domain.colour_mode, 0x7B))
+    coordinator.device.unexpected.clear({"mode 0x7b"})
     coordinator.device.on_unexpected()
     assert issue() is not None  # ignoring it is remembered
     lamp.mode = b"\x7c"

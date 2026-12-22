@@ -18,7 +18,7 @@ from .intents import Intent, Snapshot
 from .link import Link
 from .state import DeviceState
 from .status import REPORT, Reply
-from .unexpected import MODE_REPLY, UnexpectedMessages, explain, kind
+from .unexpected import UnexpectedMessages, kind
 
 
 class Device:
@@ -186,11 +186,7 @@ class Device:
     def _note_unexpected(self, model: Model, frame: bytes, *, decoded: bool) -> None:
         before = self.unexpected.reportable
         # A mode can be read by name while the rest of it is not.
-        found = explain(model, frame) if not decoded or frame.startswith(MODE_REPLY) else None
-        if found is not None:
-            self.unexpected.add(found, self.link.generation)
-        elif decoded:
-            self.unexpected.clear(frame)
+        found = self.unexpected.note(model, frame, self._bulk.take(), self.link.generation, decoded=decoded)
         if found is not None or not decoded:
             self.link.trace.record(
                 self.link.generation,
