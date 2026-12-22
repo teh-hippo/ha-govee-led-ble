@@ -47,7 +47,7 @@ from . import (
     source,
 )
 from . import projection as model_studio
-from .saved import SourceKind
+from .saved import Keep, SourceKind
 from .store import ConflictError, LimitError, NotFoundError
 
 PREFIX = f"{DOMAIN}/editor"
@@ -454,14 +454,24 @@ async def _library_update(
         vol.Required("item_id"): UUID_TEXT,
         vol.Required("expected_version"): SAFE_INTEGER,
         vol.Required("expected_updated_at"): vol.All(str, _timestamp),
+        vol.Optional("keep"): {
+            vol.Required("config_entry_id"): IDENTIFIER,
+            vol.Required("item_id"): UUID_TEXT,
+            vol.Required("expected_version"): SAFE_INTEGER,
+            vol.Required("expected_updated_at"): vol.All(str, _timestamp),
+        },
     },
     admin=True,
 )
 async def _library_delete(
     studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> Any:
-    await studio.saved.delete(msg["item_id"], msg["expected_version"], msg["expected_updated_at"])
-    return {"library": studio.saved.library_payload()}
+    keep = None
+    if (wanted := msg.get("keep")) is not None:
+        model = _entry(hass, connection, wanted, control=False).runtime_data.resolved
+        keep = Keep(wanted["item_id"], wanted["expected_version"], wanted["expected_updated_at"], model)
+    kept = await studio.saved.delete(msg["item_id"], msg["expected_version"], msg["expected_updated_at"], keep)
+    return {"library": studio.saved.library_payload(), "kept": None if kept is None else kept.to_dict()}
 
 
 @_command({"type": "library/name_status", vol.Required("name"): NAME, vol.Optional("excluding_item_id"): UUID_TEXT})

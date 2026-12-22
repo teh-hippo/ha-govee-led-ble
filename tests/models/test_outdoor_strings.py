@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import replace
+from typing import Any
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError
@@ -32,6 +33,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.status import Ack, decode
 from custom_components.ha_govee_led_ble.studio import Studio
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
+from custom_components.ha_govee_led_ble.studio.saved import Keep
 from tests.conftest import call, govee_entry
 from tests.fake_lamp import ADDRESS, BYTE_INDEX_UPLOAD_PREFIX, FINAL_BYTE_INDEX, Domain, frame, lamp_for
 from tests.studio_client import apply_custom_effect, live, saved, ws
@@ -308,6 +310,55 @@ async def test_linked_bulb_designs_follow_library_on_live_and_apply(hass, setup_
     assert frames(model, compile_content(model, replacement["content"], diy_code=23).intent)
 
 
+@pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
+async def test_deleting_a_design_keeps_what_the_open_effect_showed(hass, setup_entry, lamp, hass_ws_client) -> None:
+    entry = await setup_entry(lamp.speaks.model.sku)
+    client = await hass_ws_client(hass)
+    palette = {"kind": "palette", "family": 114, "variant": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
+    design = (await ws(client, "library/create", name="Ocean", content=palette))["result"]["item"]
+    linked = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design["id"]}]}
+    opened, other = [
+        (await ws(client, "library/create", name=name, content=linked))["result"]["item"]
+        for name in ("Patio", "Garden")
+    ]
+    revised = {**palette, "palette": [[7, 8, 9], [10, 11, 12]]}
+    design = (
+        await ws(
+            client,
+            "library/update",
+            item_id=design["id"],
+            expected_version=1,
+            expected_updated_at=design["updated_at"],
+            name="Ocean",
+            content=revised,
+        )
+    )["result"]["item"]
+
+    async def delete(version: int) -> dict[str, Any]:
+        keep = {
+            "config_entry_id": entry.entry_id,
+            "item_id": opened["id"],
+            "expected_version": version,
+            "expected_updated_at": opened["updated_at"],
+        }
+        return await ws(
+            client,
+            "library/delete",
+            item_id=design["id"],
+            expected_version=design["version"],
+            expected_updated_at=design["updated_at"],
+            keep=keep,
+        )
+
+    assert (await delete(2))["error"]["code"] == "conflict"
+    assert (await ws(client, "library/get", item_id=design["id"]))["success"]
+    kept = (await delete(1))["result"]["kept"]
+    stored = [(await ws(client, "library/get", item_id=item["id"]))["result"]["item"] for item in (opened, other)]
+    assert kept == stored[0] and kept["version"] == 2
+    assert kept["content"]["groups"] == [{"bulbs": [1], "child": design["content"]}]
+    assert stored[1]["content"]["groups"][0]["child"]["palette"] == [[255, 214, 170]] * 2
+
+
 async def test_a_design_edit_the_light_cannot_run_keeps_the_previous_design(hass) -> None:
     studio = Studio(hass)
     await studio.load()
@@ -320,6 +371,13 @@ async def test_a_design_edit_the_light_cannot_run_keeps_the_previous_design(hass
     drawing = defaults("bulb")["content"]
     await studio.saved.update(design.id, "Ocean", drawing, design.version, design.updated_at, None)
     assert studio.saved.compile(model, effect.content, 23).intent == before
+    kept = await studio.saved.delete(
+        design.id,
+        design.version + 1,
+        studio.library.get(design.id).updated_at,
+        Keep(effect.id, 1, effect.updated_at, model),
+    )
+    assert kept is not None and studio.saved.compile(model, kept.content, 23).intent == before
 
 
 def test_h7046_drawing_gate_applies_to_group_children() -> None:

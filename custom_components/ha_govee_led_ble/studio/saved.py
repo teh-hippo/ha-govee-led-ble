@@ -1,7 +1,7 @@
 """Saved effects, naming and compatibility with each configured light."""
 
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any
@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from ..const import DOMAIN, EFFECT_CATEGORIES, EFFECT_CUSTOM, EFFECT_OFF
 from ..effect_names import entries, normalise, reserved_template_names
 from ..effects import drawing, grouped
-from ..effects.compiler import Compiled, compile_content, content_route
+from ..effects.compiler import Compiled, automatic_code, compile_content, content_route
 from ..effects.content import EffectError, Item
 from ..models.vocab import EffectKind, Model
 from .store import Library, NotFoundError
@@ -47,6 +47,16 @@ def _plain_design(group: dict[str, Any]) -> dict[str, Any]:
         }
         child = {**child, **colours}
     return {"bulbs": group["bulbs"], "name": "Warm white", "child": child}
+
+
+@dataclass(frozen=True)
+class Keep:
+    """The open effect, at the revision its editor holds, that must not change appearance when a design goes."""
+
+    item_id: str
+    version: int
+    updated_at: str
+    model: Model
 
 
 class SourceKind(StrEnum):
@@ -165,6 +175,9 @@ class SavedEffects:
         return {**content, "groups": groups}
 
     def compile(self, model: Model, content: dict[str, Any], diy_code: int | None, *, draft: bool = False) -> Compiled:
+        return compile_content(model, self._shown(model, content, diy_code), diy_code, draft=draft)
+
+    def _shown(self, model: Model, content: dict[str, Any], diy_code: int | None) -> dict[str, Any]:
         """Use the embedded design only when its current revision cannot run on this identity."""
         resolved = self.resolve_designs(content)
         if resolved is not content:
@@ -175,7 +188,7 @@ class SavedEffects:
                     compile_content(model, {"kind": EffectKind.GROUPED, "groups": [current]}, diy_code)
                 except EffectError:
                     current["child"] = saved["child"]
-        return compile_content(model, resolved, diy_code, draft=draft)
+        return resolved
 
     def _check_links(self, item: Item) -> None:
         if item.id in _design_ids(item.content):
@@ -224,15 +237,30 @@ class SavedEffects:
         await self.library.put(item, new=False, check=check)
         return item
 
-    async def delete(self, item_id: str, version: int, updated_at: str) -> None:
+    async def delete(self, item_id: str, version: int, updated_at: str, keep: Keep | None = None) -> Item | None:
+        """Delete an item, and return the kept effect if its link was replaced by what the design showed."""
+        kept: Item | None = None
+
         def replacements() -> list[Item]:
+            nonlocal kept
             changed = []
             for item in self.library.items():
                 if item_id not in _design_ids(item.content):
                     continue
+                keeping = keep is not None and item.id == keep.item_id
+                groups = item.content["groups"]
+                shown = groups
+                if keep is not None and keeping:
+                    self.library.expect(item.id, keep.version, keep.updated_at)
+                    code = automatic_code(keep.model, item.content, item.id)
+                    shown = self._shown(keep.model, item.content, code)["groups"]
                 groups = [
-                    _plain_design(group) if group.get("design_id") == item_id else group
-                    for group in item.content["groups"]
+                    group
+                    if group.get("design_id") != item_id
+                    else {"bulbs": group["bulbs"], "child": current["child"]}
+                    if keeping
+                    else _plain_design(group)
+                    for group, current in zip(groups, shown, strict=True)
                 ]
                 changed.append(
                     replace(
@@ -243,11 +271,14 @@ class SavedEffects:
                         updated_at=_after(item.updated_at),
                     )
                 )
+                if keeping:
+                    kept = changed[-1]
             return changed
 
         await self.library.delete(
             item_id, lambda: self.library.expect(item_id, version, updated_at), replacements=replacements
         )
+        return kept
 
     def compatibility(self, entry: ConfigEntry, item: Item) -> dict[str, Any]:
         """Whether this lamp's identity runs the item: it compiles, and the lamp's rules build every frame."""

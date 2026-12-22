@@ -1146,30 +1146,28 @@ export class PanelController {
 
   /** Deletes a bulb look.  The open effect keeps how its bulbs look, as unsaved edits on the version the deletion wrote. */
   public async deleteLook(look: LibraryItem, shown: GroupedContent["groups"]): Promise<void> {
-    const { currentItem: current, editorTransitionEpoch: epoch } = this.model;
-    if (!this.api || !this.model.isAdmin || this.model.saving || this.model.stateUpdatesUnavailable) throw new Error("The look cannot be deleted right now.");
+    const { currentItem: current, editorTransitionEpoch: epoch, selectedDevice: device, dirty } = this.model;
+    if (!this.api || !device || !this.model.isAdmin || this.model.saving || this.model.stateUpdatesUnavailable) throw new Error("The look cannot be deleted right now.");
     this.model.patch({ saving: true, notice: undefined });
     try {
-      await this.api.deleteItem(look);
+      const kept = await this.api.deleteItem(look, current && { configEntryId: device.config_entry_id, item: current });
       const { content } = this.model;
       if (epoch !== this.model.editorTransitionEpoch || content.kind !== "grouped") return;
       this.editor.clearUndo();
+      const saved = kept && isEditableEffectContent(kept.content) ? kept.content : undefined;
       this.model.patch({
-        content: { ...content, groups: shown.map(group => group.design_id === look.id ? { bulbs: group.bulbs, child: group.child } : group) },
+        content: saved && !dirty ? cloneEditableEffect(saved)
+          : { ...content, groups: shown.map(group => group.design_id === look.id ? { bulbs: group.bulbs, child: group.child } : group) },
+        ...(kept && saved ? {
+          currentItem: kept, savedBaseline: serialiseEditable(kept.name, saved), resetBaseline: cloneEditableEffect(saved),
+        } : {}),
       });
-      const version = this.model.library.items.find(item => item.id === current?.id)?.version;
-      if (!current || version === current.version) return;
-      const saved = await this.api.item(current.id);
-      if (epoch !== this.model.editorTransitionEpoch) return;
-      if (saved.version !== current.version + 1 || !isEditableEffectContent(saved.content)) {
+      const latest = current && this.model.library.items.find(item => item.id === current.id);
+      if (latest && latest.version !== this.model.currentItem?.version) {
         this.model.patch({ notice: "This effect changed elsewhere. Reload it before saving." });
-        return;
       }
-      this.model.patch({
-        currentItem: saved,
-        savedBaseline: serialiseEditable(saved.name, saved.content),
-        resetBaseline: cloneEditableEffect(saved.content),
-      });
+    } catch (error) {
+      throw errorCode(error) === "conflict" ? new Error("The look or this effect changed elsewhere.  Reload before deleting.") : error;
     } finally {
       this.model.patch({ saving: false });
     }

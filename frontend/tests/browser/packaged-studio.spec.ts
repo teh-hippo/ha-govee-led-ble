@@ -211,7 +211,7 @@ test.describe("bulb looks", () => {
   });
 
   for (const edited of [false, true]) {
-    test(`deleting a look in use keeps the ${edited ? "edited" : "saved"} effect savable`, async ({ page }) => {
+    test(`deleting a look keeps the open ${edited ? "edited" : "saved"} effect, in the library as well`, async ({ page }) => {
       const { bulb, look, saved, editor } = parts(page);
       if (edited) {
         await bulb(3).tap();
@@ -223,16 +223,64 @@ test.describe("bulb looks", () => {
       await editor.getByRole("dialog").getByRole("button", { name: "Delete look" }).tap();
       await expect(editor.getByText(/^Deleted Dusk/)).toBeVisible();
       await expect(bulb(2)).toHaveAccessibleName("Edit bulb 2, Draw");
-      if (edited) await expect(bulb(3)).toHaveAccessibleName("Edit bulb 3, One colour");
       await expect(page.getByRole("button", { name: "Undo", exact: true }).first()).toBeDisabled();
       const save = page.getByRole("button", { name: "Save", exact: true });
-      await expect(save).toBeEnabled();
-      await save.tap();
+      if (edited) {
+        await expect(bulb(3)).toHaveAccessibleName("Edit bulb 3, One colour");
+        await save.tap();
+      }
       await expect(save).toBeDisabled();
       await expect(page.getByText(/changed elsewhere/)).toHaveCount(0);
+      await page.getByRole("button", { name: /^Porch/ }).tap();
+      await expect(bulb(2)).toHaveAccessibleName("Edit bulb 2, Warm white");
+      await page.getByRole("button", { name: /^Garden lights/ }).tap();
       await expect(bulb(2)).toHaveAccessibleName("Edit bulb 2, Draw");
     });
   }
+
+  test("three matching colours can still be changed one at a time", async ({ page }) => {
+    const { bulb, look, editor } = parts(page);
+    await bulb(3).tap();
+    await look("One colour").tap();
+    const custom = editor.locator("govee-single-colour-field").getByLabel("Custom colour");
+    const zone = (name: string) => editor.getByRole("button", { name, exact: true });
+    const set = (colour: string) => custom.evaluate((input: HTMLInputElement, value) => {
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }, colour);
+    await look("Three colours").tap();
+    for (const name of ["Top", "Middle", "Bottom"]) {
+      await zone(name).tap();
+      await set("#ff0000");
+    }
+    await look("Effect").tap();
+    await look("Three colours").tap();
+    await expect(custom).toHaveValue("#ff0000");
+    await set("#0000ff");
+    await expect(custom).toHaveValue("#0000ff");
+    for (const name of ["Top", "Middle"]) {
+      await zone(name).tap();
+      await expect(custom).toHaveValue("#ff0000");
+    }
+  });
+
+  test("looks the effect uses load first and a failed one waits for Try again", async ({ page }) => {
+    const { bulb, saved } = parts(page);
+    const requests = () => page.evaluate(() => (window as unknown as { requests: string[] }).requests.filter(id => id !== "string"));
+    await page.goto(`${url}&fail=sunrise`);
+    await page.getByRole("button", { name: /^Garden lights/ }).tap();
+    await expect.poll(requests).toEqual(["dusk"]);
+    await bulb(4).tap();
+    await expect(saved.getByRole("button", { name: "Dusk" })).toBeVisible();
+    await expect(saved.getByRole("button", { name: "Try again" })).toBeVisible();
+    await bulb(3).tap();
+    await bulb(4).tap();
+    expect(await requests()).toEqual(["dusk", "sunrise"]);
+    await saved.getByRole("button", { name: "Try again" }).tap();
+    await expect(saved.getByRole("button", { name: "Sunrise" })).toBeVisible();
+    await expect(saved.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  });
 
   test("previews move only in the direction the effect defines, at a relative pace", async ({ page }) => {
     const { bulb } = parts(page);

@@ -8,6 +8,7 @@ import { blankDrawing, editable, rowOffset } from "./drawing-model";
 import { blankCustomEffect } from "./effect-editor-model";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import { bulbGlobe, PaintedStrip } from "./painted-segment-editor";
+import { SavedLooks } from "./saved-looks";
 import "./segmented-control";
 import "./single-colour-field";
 import { studioActionStyles, studioBaseStyles, studioCardStyles, studioFormStyles } from "./studio-styles";
@@ -115,8 +116,10 @@ class BulbEditor extends PaintedStrip {
   @state() private newName = "";
   @state() private busy = false;
   @state() private message = "";
-  private readonly originals = new Map<string, LibraryItem>();
-  private readonly loading = new Set<string>();
+  private readonly looks = new SavedLooks(this, () => this.library && {
+    api: this.library.api, items: this.saved, listed: this.chosen.length > 0,
+    linked: new Set(this.content.groups.flatMap(group => group.design_id ?? [])),
+  });
   /** What each look was set to for the chosen bulbs, so trying another look loses nothing. */
   private readonly tried = new Map<Look, Omit<Group, "bulbs">>();
 
@@ -253,12 +256,13 @@ class BulbEditor extends PaintedStrip {
   }
 
   private setLook(look: Look, group: Group | undefined) {
+    const edited = this.look ?? this.lookOf(group);
     this.look = look;
     this.message = "";
-    if ((group ? this.kindOf(group) === look : look === "off")) return;
+    if (look === edited) return;
     if (group) {
       const { bulbs: _bulbs, ...current } = group;
-      this.tried.set(this.kindOf(group), current);
+      this.tried.set(edited, current);
     }
     this.apply(look === "off" ? undefined : this.tried.get(look) ?? { child: this.fresh(look, group) });
   }
@@ -290,28 +294,11 @@ class BulbEditor extends PaintedStrip {
   protected override updated() {
     const dialog = this.renderRoot.querySelector("dialog");
     if (dialog && !dialog.open) dialog.showModal();
-    for (const summary of this.saved) {
-      if (this.originals.get(summary.id)?.version === summary.version || this.loading.has(summary.id)) continue;
-      this.loading.add(summary.id);
-      void this.load(summary);
-    }
-  }
-
-  private async load(summary: LibrarySummary) {
-    try {
-      const item = await this.library!.api.item(summary.id);
-      this.originals.set(item.id, item);
-      this.requestUpdate();
-    } catch (error) {
-      this.message = errorMessage(error);
-    } finally {
-      this.loading.delete(summary.id);
-    }
   }
 
   private resolve(group: Group) {
     if (!group.design_id || group.designDraft) return group;
-    const item = this.originals.get(group.design_id);
+    const item = this.looks.originals.get(group.design_id);
     return item && this.available(item.id)?.version === item.version && this.compatible(item)
       ? { ...group, child: item.content, name: item.name, design_version: item.version } : group;
   }
@@ -324,7 +311,7 @@ class BulbEditor extends PaintedStrip {
     this.busy = true;
     try {
       await this.library!.remove(item, this.groups);
-      this.originals.delete(item.id);
+      this.looks.originals.delete(item.id);
       this.tried.clear();
       this.message = `Deleted ${item.name}.  Bulbs here keep its look.`;
     } catch (error) {
@@ -358,7 +345,7 @@ class BulbEditor extends PaintedStrip {
       const { api } = this.library;
       const content = original && !group.designDraft ? original.content as Group["child"] : group.child;
       const item = original ? await api.updateItem(original, name, content, () => false) : await api.createItem(name, group.child, () => false);
-      this.originals.set(item.id, item);
+      this.looks.originals.set(item.id, item);
       const bulbs = original ? group.bulbs : group.bulbs.filter(n => this.chosen.includes(n));
       this.look ??= this.lookOf(group);
       if (!original || group.designDraft) {
@@ -430,14 +417,15 @@ class BulbEditor extends PaintedStrip {
   /** An edited look whose saved copy has moved on since the edit began. */
   private stale(group: Group | undefined) { return !!group?.designDraft && this.original(group)?.version !== group.design_version; }
 
-  private original(group: Group | undefined) { return group?.design_id ? this.originals.get(group.design_id) : undefined; }
+  private original(group: Group | undefined) { return group?.design_id ? this.looks.originals.get(group.design_id) : undefined; }
 
   private note(group: Group | undefined) {
     if (this.message) return this.message;
     const original = this.original(group);
     const users = original && group?.designDraft ? this.users(original.id) : [];
     if (users.length) return `Also used in ${users.join(", ")}.  Saving changes it there too.`;
-    return this.chosen.some(n => this.groupOf(n)?.bulbs !== group?.bulbs) ? "The selected bulbs differ.  A change applies to all of them." : nothing;
+    return this.chosen.some(n => this.groupOf(n)?.bulbs !== group?.bulbs) ? "The selected bulbs differ.  A change applies to all of them."
+      : this.looks.failed(this.saved) ? "Some saved looks could not be loaded." : nothing;
   }
 
   private renderDialog(group: Group | undefined) {
@@ -488,7 +476,7 @@ class BulbEditor extends PaintedStrip {
       <span class="parameter-label">Saved looks</span>
       <div class="library">
         ${this.saved.map(summary => {
-          const item = this.originals.get(summary.id);
+          const item = this.looks.originals.get(summary.id);
           if (!item || !this.compatible(item)) return nothing;
           const selected = original?.id === item.id;
           if (!selected && this.kindOf({ bulbs: [], child: item.content }) !== look) return nothing;
@@ -496,6 +484,7 @@ class BulbEditor extends PaintedStrip {
             @click=${() => { if (!selected || this.stale(group)) this.link(item); }}>${this.face({ bulbs: [], child: item.content })}${item.name}${
               selected && changed ? html`<span class="changed" aria-label="Unsaved changes">*</span>` : nothing}</button>`;
         })}
+        ${this.looks.failed(this.saved) ? html`<button class="secondary" ?disabled=${this.locked} @click=${() => this.looks.retry()}>Try again</button>` : nothing}
         ${this.library.admin ? html`
           ${action("Save as new look", html`<span class="plus" aria-hidden="true">+</span>`, !group, () => ask("new", original ? `${original.name} copy` : ""))}
           <span class="actions-group">
@@ -506,8 +495,9 @@ class BulbEditor extends PaintedStrip {
       </div></div>`;
   }
 
-  private colourField(look: Look, colours: RGB[]) {
-    const zone = look === "three" ? Math.min(this.zone, colours.length - 1) : 0;
+  private colourField(look: Look, stored: RGB[]) {
+    const colours = look === "three" && stored.length === 1 ? ZONES.map(() => stored[0]) : stored;
+    const zone = look === "three" ? this.zone : 0;
     const set = (colour: RGB, interaction: LivePreviewInteraction) => {
       const next = colours.map((value, i) => i === zone ? colour : value);
       this.look = look;

@@ -198,11 +198,23 @@ export class EffectStudioApi {
     }
   }
 
-  public async deleteItem(item: Pick<LibraryItem, "id" | "version" | "updated_at">): Promise<void> {
+  /** Delete an item.  `keep` is an open effect that must not change appearance; its new revision is returned if it was linked. */
+  public async deleteItem(
+    item: Pick<LibraryItem, "id" | "version" | "updated_at">,
+    keep?: { configEntryId: string; item: LibraryItem },
+  ): Promise<LibraryItem | undefined> {
     const result = await this.call("library/delete", {
       item_id: item.id,
       expected_version: item.version,
       expected_updated_at: item.updated_at,
+      ...(keep ? {
+        keep: {
+          config_entry_id: keep.configEntryId,
+          item_id: keep.item.id,
+          expected_version: keep.item.version,
+          expected_updated_at: keep.item.updated_at,
+        },
+      } : {}),
     });
     const accepted = await this.acceptLibrarySnapshot(
       decodeLibrarySnapshot(resultField(result, "library")),
@@ -210,6 +222,8 @@ export class EffectStudioApi {
     if (accepted === false) {
       throw new StaleLibraryMutationError();
     }
+    const kept = resultField(result, "kept");
+    return kept === null ? undefined : decodeLibraryItem(kept);
   }
 
   public async nameStatus(
