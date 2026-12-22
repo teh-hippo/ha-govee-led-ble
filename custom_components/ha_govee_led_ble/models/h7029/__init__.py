@@ -6,7 +6,6 @@ from ..vocab import (
     EDITOR_ROUTE,
     FLAGGED_COLOUR_QUERY,
     SEGMENT_READS,
-    STANDARD_MUSIC_MODES,
     STANDARD_PALETTE,
     STRIP_NON_MUSIC_FAMILIES,
     VERSION_READS,
@@ -21,7 +20,6 @@ from ..vocab import (
     KelvinRange,
     LayeredPreset,
     Model,
-    Music,
     Outcome,
     PolledRead,
     ProtocolId,
@@ -51,7 +49,6 @@ _SUPPORTED = Outcome(
             Capability.SEGMENT_BRIGHTNESS,
             Capability.SEGMENT_COLOUR_TEMP,
             Capability.SCENE,
-            Capability.MUSIC,
         }
     ),
     effects={
@@ -64,7 +61,6 @@ _SUPPORTED = Outcome(
         LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3), brightness_order=2), scene_code=510),
         LayeredPreset(19, "Ribbon", "advanced", BULB_RIBBON, scene_code=509),
     ),
-    music=Music(modes=STANDARD_MUSIC_MODES),
     palette=replace(STANDARD_PALETTE, families=STRIP_NON_MUSIC_FAMILIES, combined_speed_min=1),
     scenes=Scenes("h7029", scene_formats=frozenset({0, 1})),
     status=StandardStatus(
@@ -97,7 +93,6 @@ MODEL = Model(
                 capabilities=_BASE_CAPABILITIES,
                 effects={},
                 layered_presets=(),
-                music=None,
                 palette=None,
                 scenes=None,
                 status=_BASE_STATUS,

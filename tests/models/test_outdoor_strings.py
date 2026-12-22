@@ -121,6 +121,7 @@ async def test_mixed_length_strings_use_reported_bulbs_and_four_layer_spin(setup
     lamp.configured_strings = 23
     lamp.segments = (lamp.segments * 3)[:23]
     model = (await setup_entry("H7029")).runtime_data.resolved
+    assert model.music is None and catalogue(model)["music"] is None
     assert model.segments == 23
     assert decode(model, frame(0xAA, 0x0F, 22)) is None
     with pytest.raises(ValueError, match="no configured strings setting"):
