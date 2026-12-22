@@ -5,6 +5,7 @@ taken from the integration's rules: a query in a layout the lamp does not speak 
 """
 
 import asyncio
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from contextvars import Context
 from dataclasses import dataclass, field
@@ -233,6 +234,7 @@ class Lamp:
     layered_reply_prefix: int | None = None
     missing_light_characteristic: str | None = None
     defer_notifications = False
+    on_write: Callable[[bytes], None] | None = None  # told each frame as the lamp takes it
 
     def __init__(self, speaks: Speaks) -> None:
         self.speaks = speaks
@@ -371,6 +373,8 @@ class Lamp:
 
     def handle(self, client: FakeClient, data: bytes) -> None:
         self.written.append(data)
+        if self.on_write is not None:
+            self.on_write(data)
         write = parse(self._write, data)
         if write.header == BYTE_INDEX_UPLOAD_PREFIX:
             if write.body.index == 0:
