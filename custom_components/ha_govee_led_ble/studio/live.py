@@ -13,7 +13,7 @@ from ..command_errors import command_error_key
 from ..const import DOMAIN
 from ..effects.compiler import Compiled, automatic_code
 from ..effects.content import EffectError
-from ..models.vocab import Model
+from ..models.vocab import Capability, Model
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission, DeviceCommandError
 from .saved import ACTIVATION_MATCH, SavedEffects, loaded_entry
@@ -234,7 +234,7 @@ class Live:
                 and isinstance(intent, intents.MusicIntent)
                 and model.music is not None
                 and model.music.can_update_sensitivity(intent.mode)
-                and any(mode.slug == intent.mode and mode.preset is not None for mode in model.music.modes)
+                and model.music.has_preset(intent.mode)
                 and coordinator.resolved is model
                 and device.commands.owner is session
             ):
@@ -356,6 +356,22 @@ class Live:
         for listener in tuple(session.listeners):
             listener(status)
 
+    def active_music_edit(self, entry: ConfigEntry) -> dict[str, Any] | None:
+        """Only the active preset on this controller can be edited in place."""
+        coordinator = entry.runtime_data
+        model = coordinator.resolved
+        if Capability.MUSIC not in model.capabilities or model.music is None:
+            return None
+        mode = coordinator.device.state.value("mode")
+        for option in model.music.modes:
+            if (
+                mode == ("music", option.code)
+                and option.preset is not None
+                and (retained := self.retained_music.get((entry.entry_id, option.slug))) is not None
+            ):
+                return self.retained_music_edit(option.slug, retained)
+        return None
+
     def retain_music(
         self,
         entry: ConfigEntry,
@@ -366,27 +382,21 @@ class Live:
         if not isinstance(intent, intents.MusicIntent):
             return None
         model = entry.runtime_data.resolved
-        mode = (
-            None
-            if model.music is None
-            else next((mode for mode in model.music.modes if mode.slug == intent.mode), None)
-        )
-        if mode is None:
+        if Capability.MUSIC not in model.capabilities or model.music is None or not model.music.has_preset(intent.mode):
             return None
-        if mode.preset is None:
-            return None
-        key = (entry.entry_id, mode.slug)
+        key = (entry.entry_id, intent.mode)
         current = self.retained_music.get(key)
         retained = {
             "revision": revision if revision is not None else 0 if current is None else int(current["revision"]) + 1,
             "parameters": dict(intent.parameters),
             "calm": intent.calm,
             "palette": intent.palette,
+            "part_palettes": dict(intent.part_palettes),
             "colour": intent.colour,
             "sensitivity": intent.sensitivity,
         }
         self.retained_music[key] = retained
-        return self.retained_music_edit(mode.slug, retained)
+        return self.retained_music_edit(intent.mode, retained)
 
     @staticmethod
     def retained_music_edit(slug: str, retained: Mapping[str, Any]) -> dict[str, Any]:

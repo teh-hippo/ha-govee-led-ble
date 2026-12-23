@@ -17,7 +17,6 @@ from .live import Live
 from .saved import ACTIVATION_MATCH, SavedEffects, SourceKind
 from .session import Session, observed_scene_assignments
 
-_MODE_FIELDS = 2
 _RGB_CHANNELS = 3
 _PUBLIC = (
     *("operation_id", "config_entry_id", "diy_code", "content_kind", "target_mode", "target_effect", "phase"),
@@ -80,15 +79,7 @@ class DeviceView:
 
     def device_state_payload(self, entry: ConfigEntry, can_control: bool) -> dict[str, Any]:
         model = entry.runtime_data.resolved
-        retained_music_edit = None
         mode = entry.runtime_data.device.state.value("mode")
-        if isinstance(mode, tuple) and len(mode) == _MODE_FIELDS and mode[0] == "music" and model.music is not None:
-            music = next((item for item in model.music.modes if item.code == mode[1]), None)
-            if (
-                music is not None
-                and (retained := self.live.retained_music.get((entry.entry_id, music.slug))) is not None
-            ):
-                retained_music_edit = self.live.retained_music_edit(music.slug, retained)
         active = _public_active_state(self.cache.data["devices"].get(entry.entry_id))
         if (
             active
@@ -104,7 +95,7 @@ class DeviceView:
             "light_count": model.lights,
             "active_state": active,
             "effect_compatibilities": self.saved.compatibilities(entry),
-            "retained_music_edit": retained_music_edit,
+            "retained_music_edit": self.live.active_music_edit(entry),
             "scene_groups": model_studio.scene_groups(model),
         }
 

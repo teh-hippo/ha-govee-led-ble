@@ -50,6 +50,7 @@ from custom_components.ha_govee_led_ble.effects.templates import music_template,
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import outcomes
 from custom_components.ha_govee_led_ble.studio.device import DeviceView
+from custom_components.ha_govee_led_ble.studio.live import Live
 from custom_components.ha_govee_led_ble.studio.saved import SavedEffects
 from custom_components.ha_govee_led_ble.studio.store import Library
 from custom_components.ha_govee_led_ble.studio.websocket import _scene_detail, scene_catalogue
@@ -68,7 +69,7 @@ items = [
 library_doc = SimpleNamespace(data={"generation": len(items), "items": {item.id: item.to_dict() for item in items}})
 hass = SimpleNamespace(data={DEFAULTS_KEY: SimpleNamespace(scene=lambda *_args: None)})
 saved = SavedEffects(hass, Library(library_doc))
-view = DeviceView(saved, SimpleNamespace(data={"devices": {}}), SimpleNamespace(retained_music={}))
+view = DeviceView(saved, SimpleNamespace(data={"devices": {}}), Live(hass, saved, lambda _entry_id: None))
 
 devices = []
 scene_catalogues = []

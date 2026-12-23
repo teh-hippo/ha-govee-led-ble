@@ -173,11 +173,11 @@ class Music:
     body_format: Literal["standard", "compact", "counted_palette"] = "standard"
     companion_sensitivity_only: bool = False
 
+    def has_preset(self, slug: str) -> bool:
+        return any(mode.slug == slug and mode.preset is not None for mode in self.modes)
+
     def can_update_sensitivity(self, slug: str) -> bool:
-        return self.format_for(slug) != "standard" or (
-            self.companion_sensitivity_only
-            and any(mode.slug == slug and mode.preset is not None for mode in self.modes)
-        )
+        return self.format_for(slug) != "standard" or (self.companion_sensitivity_only and self.has_preset(slug))
 
     def __post_init__(self) -> None:
         for mode in self.modes:

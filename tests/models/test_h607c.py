@@ -15,6 +15,7 @@ from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, PartPower, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, FakeClient, frame
+from tests.studio_client import live, ws
 
 MODEL = replace(MODELS["H607C"], pacing=Pacing(reply=0.02, read=0.02))
 PARTS = frame(0xAA, 7, 8)
@@ -61,6 +62,32 @@ def test_dual_music_legacy_shared_palette_and_independent_overrides() -> None:
     assert envelope[2:].startswith(pole + bytes.fromhex("7407 02040506070809"))
     restored = intents.complete(MusicIntent("paired", 11), lambda _: None, lambda _: edited, model=MODEL)
     assert frames(MODEL, restored)[:-1] == frames(MODEL, edited)[:-1]
+
+
+@pytest.mark.parametrize("lamp", [MODEL.sku], indirect=True)
+async def test_retained_music_edit_preserves_independent_palettes(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    entry = await setup_entry(MODEL.sku)
+    client = await hass_ws_client(hass)
+    content = {
+        "kind": "music",
+        "mode": "paired",
+        "sensitivity": 50,
+        "parameters": {"pole": "hopping", "base": "fantasy"},
+        "palette": [[1, 2, 3], [10, 11, 12]],
+        "part_palettes": {"base": [[4, 5, 6], [7, 8, 9]]},
+    }
+    assert (await live(client, entry, 1, content))["success"]
+    await hass.async_block_till_done()
+    retained = (await ws(client, "devices"))["result"]["devices"][0]["retained_music_edit"]
+    assert retained["mode"] == "paired"
+    mark = len(lamp.written)
+    result = await ws(
+        client, "music/edit_retained", config_entry_id=entry.entry_id, mode="paired", parameters={"pole": "fusion"}
+    )
+    assert result["success"], result
+    [(_, body)] = uploads(lamp.written[mark:])
+    assert body[2:].startswith(bytes.fromhex("4182 4f07 020102030a0b0c 7407 02040506070809"))
 
 
 def test_dual_music_checks_each_selected_mode_against_its_own_palette() -> None:

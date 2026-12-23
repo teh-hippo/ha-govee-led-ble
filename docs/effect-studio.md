@@ -31,6 +31,12 @@ See [known limits](known-problems.md) for what the light cannot report.
 **Speed** has no unit.  Higher is faster, but the light sets the real timing for each effect, so previews show only a relative pace.
 Frame durations are real seconds.
 
+### Retained music
+
+**Edit retained device music** changes the last complete preset Studio sent for the active music mode.
+It does not read the preset back from the lamp.  If the mode has changed, reopen the current effect before editing.
+On H607C, changing the pole or base in paired music keeps the separate palettes for both parts.
+
 ### Palettes and bulb looks
 
 H1AB2 has the same fourteen choices in Basic and Mixed.  Replace Music, Chase or Blinking with Sections in older drafts before applying.

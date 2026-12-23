@@ -647,42 +647,41 @@ async def _music_edit_retained(
         or not any(mode.slug == msg["mode"] for mode in model.music.modes)
     ):
         raise NotFoundError("music mode is not in this lamp's catalogue")
+    if not model.music.has_preset(msg["mode"]):
+        raise EffectError("retained music mode has no companion body")
     key = (entry.entry_id, msg["mode"])
     lock = studio.retained_music_locks.setdefault(key, asyncio.Lock())
     async with lock:
-        current = studio.live.retained_music.get(key)
+        retained_body = studio.live.retained_music.get(key)
+
+        def check_current() -> None:
+            if studio.live.retained_music.get(key) is not retained_body:
+                raise ConflictError("the retained music changed during Live preview")
+            if retained_body is not None:
+                active = studio.live.active_music_edit(entry)
+                if active is None or active["mode"] != msg["mode"]:
+                    raise ConflictError("the light is no longer playing this music mode")
+
+        check_current()
+        current = retained_body
         if current is None:
             defaults = get_defaults(hass)
-            record = None if defaults is None else defaults.template(entry.entry_id, f"template:music:{msg['mode']}")
-            content = (
-                catalogue_template(model, f"template:music:{msg['mode']}")
-                if record is None
-                else dict(record["content"])
-            )
-            current = {
-                "revision": 0,
-                "parameters": dict(content.get("parameters", {})),
-                "calm": content.get("calm"),
-                "palette": content.get("palette"),
-                "colour": content.get("colour"),
-                "sensitivity": content.get("sensitivity"),
-            }
+            template = f"template:music:{msg['mode']}"
+            record = None if defaults is None else defaults.template(entry.entry_id, template)
+            current = {**(catalogue_template(model, template) if record is None else record["content"]), "revision": 0}
         expected = msg.get("expected_body_revision")
         if expected is not None and expected != current["revision"]:
             raise ConflictError(f"retained music revision conflict; current revision is {current['revision']}")
-        parameters = {**current["parameters"], **msg["parameters"]}
-        calm = msg.get("calm", current["calm"])
-        palette = msg["parameters"].get("palette", current["palette"])
-        if "palette" in parameters:
-            parameters.pop("palette")
+        parameters = {**current.get("parameters", {}), **msg["parameters"]}
         content = {
             "kind": "music",
             "mode": msg["mode"],
-            "sensitivity": current["sensitivity"],
-            "colour": current["colour"],
-            "calm": calm,
+            "sensitivity": current.get("sensitivity"),
+            "colour": current.get("colour"),
+            "calm": msg.get("calm", current.get("calm")),
+            "palette": parameters.pop("palette", current.get("palette")),
             "parameters": parameters,
-            "palette": palette,
+            **({"part_palettes": current["part_palettes"]} if current.get("part_palettes") else {}),
         }
         compiled = compile_content(model, content)
         if not isinstance(compiled.intent, intents.MusicIntent):
@@ -690,6 +689,7 @@ async def _music_edit_retained(
         await studio.live.supersede(entry.entry_id, "music_edit")
         try:
             submission.check(coordinator.resolved)
+            check_current()
             confirmed = await coordinator.submit(compiled.intent, submission=submission)
         except ValueError as err:
             raise CommandError(*operation_error(err)) from err

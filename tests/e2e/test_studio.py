@@ -355,6 +355,76 @@ async def test_scene_commands_get_set_reset_apply_and_preview(hass, setup_entry,
     assert reset["result"]["has_default"] is False
 
 
+async def test_music_retained_edit_rejects_inline_mode_before_takeover(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    entry = await setup_entry(MODEL.sku)
+    client = await hass_ws_client(hass)
+    assert (await live(client, entry, 1, PAINT))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    owner = entry.runtime_data.device.commands.owner
+    mark = len(lamp.written)
+    result = await ws(client, "music/edit_retained", config_entry_id=entry.entry_id, mode="rhythm", parameters={})
+    assert result["error"]["code"] == "invalid_format"
+    assert lamp.written[mark:] == []
+    assert entry.runtime_data.device.commands.owner is owner
+
+
+async def test_retained_edit_cannot_replace_a_newer_live_effect(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    entry = await setup_entry(MODEL.sku)
+    client = await hass_ws_client(hass)
+    music = music_template(entry.runtime_data.resolved, "day_and_night")
+    assert (await live(client, entry, 1, music))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    assert (await live(client, entry, 2, PAINT))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    owner = entry.runtime_data.device.commands.owner
+    mark = len(lamp.written)
+    result = await ws(
+        client,
+        "music/edit_retained",
+        config_entry_id=entry.entry_id,
+        mode="day_and_night",
+        expected_body_revision=0,
+        parameters={"speed": 40},
+    )
+    assert result["error"]["code"] == "conflict"
+    assert lamp.written[mark:] == []
+    assert entry.runtime_data.device.commands.owner is owner
+
+
+async def test_retained_edit_rechecks_revision_after_draining_live(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    entry = await setup_entry(MODEL.sku)
+    client = await hass_ws_client(hass)
+    studio = get_studio(hass)
+    assert studio is not None
+    content = music_template(entry.runtime_data.resolved, "day_and_night")
+    assert (await live(client, entry, 1, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    supersede = studio.live.supersede
+
+    async def finish_preview(*args):
+        await supersede(*args)
+        content["parameters"]["speed"] = 30
+        studio.live.retain_music(entry, compile_content(entry.runtime_data.resolved, content).intent)
+
+    mark = len(lamp.written)
+    with patch.object(studio.live, "supersede", finish_preview):
+        result = await ws(
+            client,
+            "music/edit_retained",
+            config_entry_id=entry.entry_id,
+            mode="day_and_night",
+            expected_body_revision=0,
+            parameters={"segment_count": 3},
+        )
+    assert result["error"]["code"] == "conflict"
+    assert lamp.written[mark:] == []
+    retained = (await ws(client, "devices"))["result"]["devices"][0]["retained_music_edit"]
+    assert retained["revision"] == 1 and retained["parameters"]["speed"] == 30
+
+
 async def test_music_retained_edit_is_revised_and_applied(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     entry = await setup_entry(MODEL.sku)
