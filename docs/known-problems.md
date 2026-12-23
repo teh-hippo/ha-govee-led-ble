@@ -94,9 +94,9 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   Multi-colour strips with ambiguous colour positions cannot restore externally started music from the name alone.
   White balance cannot be restored from gains with no writable position.
 - **Earlier static modes on shared pages.** H612A, H617A, H617C, H617E, H617F, H618A, H619A, H6006, H6008, H600A,
-  H600B and H601C are currently treated by the integration as static for `02`, `0B`, `0D` and `15`.
-  The expected active mode and recovery behaviour remain unverified.  For H6072 and H6076 we accept `14` as well as `15`.
-  We have no capture of `02` or `0B` from these twelve.
+  H600B and H601C read colour for `02`, `0B`, `0D` and `15`.  `14` selects static mode without a new colour.
+  On the seven strips a positive whole-strip temperature supplies colour, while section replies supply levels.
+  We have no capture of `02` or `0B` from these twelve.  For H6072 and H6076 both `14` and `15` carry colour settings.
   We accept both `0D` and `15` for H60A1, but only `0D` for H70B1.
   We do not treat `0D` as confirmation of a static colour for H1A42, H1A43, H1AB2, H605C, H6072, H6076,
   H607C, H61E5, H61F5, H705A, H705F or H70C2.  An unrecognised mode leaves the mode unknown and can raise an unexpected-message notice.

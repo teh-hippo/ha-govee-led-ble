@@ -29,7 +29,10 @@ MODEL = Model(
     geometry=Geometry(sections=15, lights=30, fit_layered=True),
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
     status=StandardStatus(
-        segment_group_size=3, retained_palette=True, queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY)
+        segment_group_size=3,
+        retained_palette=True,
+        mode_kelvin_over_segments=True,
+        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     music=Music(recipe=Recipe.RGBIC),
     scenes=Scenes("h617e"),

@@ -33,6 +33,7 @@ MODEL = Model(
         segment_group_size=4,
         connect=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT), *status.connection_reads, *SEGMENT_READS),
         retained_palette=True,
+        mode_kelvin_over_segments=True,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     music=Music(recipe=Recipe.RGBIC),

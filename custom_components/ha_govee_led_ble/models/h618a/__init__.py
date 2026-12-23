@@ -29,7 +29,9 @@ MODEL = Model(
     capabilities=capabilities.segmented_rgbic,
     geometry=Geometry(sections=15, lights=15, fit_layered=True),
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
-    status=StandardStatus(retained_palette=True, queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY)),
+    status=StandardStatus(
+        retained_palette=True, mode_kelvin_over_segments=True, queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY)
+    ),
     music=Music(recipe=Recipe.RGBIC),
     scenes=Scenes("h618a"),
     effects=effects.editor_routes,

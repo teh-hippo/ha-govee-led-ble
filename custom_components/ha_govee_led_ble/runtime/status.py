@@ -443,7 +443,10 @@ _MODE_NAMES = {
     "early_static": "static",
     "big_endian_static": "static",
     "whole_static": "static",
+    "single_music": "music",
     "early_music": "music",
+    "styled_music": "music",
+    "masked_music": "music",
     "rhythm_flag_music": "music",
 }
 
@@ -499,10 +502,12 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
         fields["music_colour"] = _rgb(body.rgb) if body.has_rgb else None
     if model.status.mode_colour:
         fields.update(_whole_colour(model, mode, body))
+        if reported == ("static", None) and getattr(mode, "name", None) == "big_endian_static":
+            fields["colour", 1] = None
     if model.status.mode_pair_colour:
         fields.update(_pair_colour(model, data))
-    if model.status.mode_kelvin_over_segments and is_static_mode(reported) and body.kelvin > 0:
-        rgb = model.status.reported_kelvin.reported_rgb(body.kelvin)
+    if model.status.mode_kelvin_over_segments and is_static_mode(reported) and (kelvin := reported[1]) and kelvin > 0:
+        rgb = model.status.reported_kelvin.reported_rgb(kelvin)
         fields.update((("colour", n), rgb) for n in range(1, model.segments + 1))
     if model.status.kelvin_bars:
         fields.update(_bar_kelvin(model, data))

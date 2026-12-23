@@ -824,13 +824,23 @@ types:
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
+            'standard_status::colour_mode::single_music': music_reply
+            'standard_status::colour_mode::early_music': music_reply
+            'standard_status::colour_mode::styled_music': music_reply
+            'standard_status::colour_mode::masked_music': music_reply
             'standard_status::colour_mode::music': music_reply
+            'standard_status::colour_mode::big_endian_static': static_indicator
+  static_indicator:
+    doc: Selects static mode without supplying a colour.
+    seq:
+      - id: unknown_tail
+        size-eos: true
   static_reply:
     seq:
       - id: sub
         type: u1
       - id: kelvin
-        type: u2be
+        type: s2be
       - id: unknown_tail
         size-eos: true
   scene_reply:

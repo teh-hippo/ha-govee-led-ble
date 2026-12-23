@@ -1,5 +1,6 @@
 """Each lamp's file owns its messages, and no reply is refused over a value the app would read."""
 
+import asyncio
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -303,7 +304,8 @@ _STATIC_REPLIES = {
     (0x0D, 0x15): ("H1771", "H6046", "H6053", "H60A1"),
     (0x0D, 0x2C): ("H60B0",),
     (0x14, 0x15): ("H6072", "H6076", "H60B2"),
-    (0x02, 0x0B, 0x0D, 0x15): (*_BULB_PAGE, *_STRIP_PAGE, "H6102", "H6117", "H6127"),
+    (0x02, 0x0B, 0x0D, 0x15): ("H6102", "H6117", "H6127"),
+    (0x02, 0x0B, 0x0D, 0x14, 0x15): (*_BULB_PAGE, *_STRIP_PAGE),
 }
 
 
@@ -374,8 +376,27 @@ def test_ceiling_whole_colour_uses_only_positive_temperature(temperature: bytes,
 @pytest.mark.parametrize("sku", _STRIP_PAGE)
 @pytest.mark.parametrize("mode", [0x02, 0x0B, 0x0D, 0x15])
 def test_strips_read_every_static_mode_with_one_layout(sku: str, mode: int) -> None:
-    event = decode(_current(sku), frame(0xAA, 5, mode, 1, 0x0B, 0xB8))
+    model = _current(sku)
+    event = decode(model, frame(0xAA, 5, mode, 1, 0x0B, 0xB8))
     assert isinstance(event, Reply) and event.fields["mode"] == ("static", 3000)
+    assert event.fields["colour", 1] == (255, 185, 105)
+    negative = decode(model, frame(0xAA, 5, mode, 1, 255, 255))
+    assert isinstance(negative, Reply) and negative.fields == {"mode": ("static", -1)}
+
+
+@pytest.mark.parametrize("sku", [*_STRIP_PAGE, *_BULB_PAGE])
+def test_shared_page_distinguishes_music_and_static_without_colour(sku: str) -> None:
+    for model in outcomes(MODELS[sku]):
+        for selector in (0x03, 0x0C, 0x0E, 0x11, 0x13):
+            packet = frame(0xAA, 5, selector, 7, 50)
+            event = decode(model, packet)
+            assert isinstance(event, Reply) and event.fields == {"mode": ("music", 7)}
+            assert explain(model, packet) is None
+        packet = frame(0xAA, 5, 0x14, 1, 0x0B, 0xB8, 0x0F, 0xA0)
+        event = decode(model, packet)
+        assert isinstance(event, Reply) and event.fields["mode"] == ("static", None)
+        assert event.fields.get(("colour", 1)) is None
+        assert explain(model, packet) is None
 
 
 @pytest.mark.parametrize("sku", _BULB_PAGE)
@@ -389,10 +410,68 @@ def test_bulbs_read_the_colour_in_every_static_mode(sku: str, mode: int) -> None
         assert event.fields["colour", 1] == colour
 
 
+@pytest.mark.parametrize("lamp", _BULB_PAGE, indirect=True)
+def test_static_indicator_does_not_restore_the_bulbs_previous_colour(listening_device, lamp) -> None:
+    device, notify = listening_device
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    notify(frame(0xAA, 5, 0x0B, 10, 20, 30))
+    assert device.static_snapshot() is not None
+    notify(frame(0xAA, 5, 0x11, 7, 50))
+    notify(frame(0xAA, 5, 0x14, 10, 20, 30))
+    assert device.state.value("mode") == ("static", None)
+    assert device.state.value(("colour", 1)) is None
+    assert device.static_snapshot() is None
+
+
+@pytest.mark.parametrize("lamp", _STRIP_PAGE, indirect=True)
+def test_static_temperature_survives_page_colours_until_a_new_colour(listening_device, lamp) -> None:
+    device, notify = listening_device
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    page = frame(0xAA, 0xA5, 1, bytes((31, 1, 2, 3)) * lamp.speaks.group_size)
+    notify(frame(0xAA, 5, 0x0B, 1, 0x0F, 0xA0))
+    notify(frame(0xAA, 5, 0x13, 1, 50))
+    notify(page)
+    assert device.state.value(("colour", 1)) == (255, 213, 161)
+    notify(frame(0xAA, 5, 0x14))
+    notify(page)
+    assert device.state.value(("colour", 1)) == (255, 213, 161)
+    assert device.state.value(("level", 1)) == 31
+    notify(frame(0xAA, 5, 0x15, 1, 255, 255))
+    notify(page)
+    assert device.state.value(("colour", 1)) == (1, 2, 3)
+
+
 @pytest.mark.parametrize("sku", ["H6072", "H6076"])
 def test_floor_lamps_read_the_earlier_static_mode(sku: str) -> None:
     event = decode(_current(sku), frame(0xAA, 5, 0x14, 1, 0x0B, 0xB8))
     assert isinstance(event, Reply) and event.fields["mode"] == ("static", 3000)
+
+
+@pytest.mark.parametrize("lamp", ["H617A", "H60B2"], indirect=True)
+async def test_section_confirmation_uses_the_page_not_a_temperature_tint(hass, setup_entry, lamp, monkeypatch) -> None:
+    device = (await setup_entry(lamp.speaks.model.sku)).runtime_data.device
+    temperature = frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0)
+    tint = (255, 213, 161)
+    device.commands.power_changed_outside()
+    async with lamp.pause_poll(device):
+        edit = asyncio.create_task(device.submit(intents.SegmentColour((((1,), (1, 2, 3)),))))
+        await asyncio.sleep(0)
+        lamp.clients[-1].notify(temperature)
+    assert await edit
+    assert device.state.value(("colour", 1)) == (1, 2, 3)
+
+    handle = lamp.handle
+
+    def temperature_before_page(client, packet):
+        if packet[:2] == b"\xaa\xa5":
+            client.notify(temperature)
+        handle(client, packet)
+
+    monkeypatch.setattr(lamp, "handle", temperature_before_page)
+    lamp.ignore_writes = True
+    assert not await device.submit(intents.SegmentColour((((1,), tint),)))
+    assert not device.state.field(("colour", 1)).confirmed
+    assert device.state.value(("colour", 2)) == tint
 
 
 @pytest.mark.parametrize(
