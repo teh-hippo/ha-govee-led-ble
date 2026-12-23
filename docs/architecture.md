@@ -2,8 +2,8 @@
 
 ## 1. Principles
 
-**What this project is.** A bridge between Govee lights and Home Assistant.  The reference is the authority on what a
-light can do and how to talk to it.  Home Assistant is the authority on how a light is found, represented and
+**What this project is.** A bridge between Govee lights and Home Assistant.  The reference defines the protocol
+behaviour we aim to match.  Home Assistant is the authority on how a light is found, represented and
 controlled.  Match the reference's protocol and behaviour, not its interface.  A different Home Assistant
 control does not justify a different device outcome.  [Deviations require approval](models.md#approval-boundaries).
 
@@ -205,10 +205,9 @@ models/
 Retired: **revision**, **partition**, **variant** (as an identity), **pact**, **goods type**, **profile**, **grammar**, and
 the group names `modern`, `hw102`, `legacy` and `pending`.
 
-**Cover a model completely.** Supporting a model means supporting every protocol ID the
-reference lists for it and every feature its lamps have. A feature is on for all of the model's lamps unless a rule
-backed by evidence says otherwise, and a rule limits only on factors that actually matter: if firmware does not
-matter, nothing waits or blocks on firmware. Models with `require_listed_protocol_id` refuse unlisted
+**Cover a model completely.** Account for each registered identity and the [in-scope features](../CONTRIBUTING.md#repository-non-goals)
+its controller supports.  Gate features only on conditions that affect them.
+Models with `require_listed_protocol_id` refuse unlisted
 pairs before rule resolution, and before connecting when the pair comes from an advertisement.
 When combined with `require_named_protocol_id`, only the designated advertised name route needs a pair;
 an original name can still select the controller without one.
@@ -238,7 +237,8 @@ Do not add a second query, delay or separate Bluetooth stack to reproduce these 
    The integration registers every lamp for HA's active scanning, which lets capable scanners request a scan
    response. The user's proxy settings still apply. Read firmware, hardware and any extra identity values
    on connection, after any encryption handshake.
-2. Check it. Two different protocol IDs at once are a conflict: refuse and log it.
+2. Check the selected source.  Refuse and log conflicting IDs from that source.
+   A query-selected model does not compare its reply with advertised IDs.
    Wait for required identity information.  An incomplete advertisement does not erase a known ID.
    If the model permits operation without an ID, only conditions that do not test it can match.
 3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh makes the model's

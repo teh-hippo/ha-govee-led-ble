@@ -203,8 +203,9 @@ where offered, not the historical generic template IDs 501–507.
 The latter are scene selectors for saved effects.  Variants in the same family share their selector,
 so readback confirms the family but cannot distinguish its variants.
 
-Before replacing the published implementation, account for every model, verify the upgrade paths below and
-independently assess each model against the [regression cases](regression-cases.md) and applicable evidence.
+Before the first stable 10.x release, verify the upgrade paths below and independently assess every model
+against the relevant [regression cases](regression-cases.md).  For routine changes, review affected paths only.
+Specific [release holds](known-problems.md#release-holds) still apply to candidates.
 Include H60A6 identities without a protocol ID.  In particular, do not assume the following are compatible:
 
 - **Effect names:** master's scene aliases (`Scene: X`, `X [Scene]`, `Built-in` forms), legacy music slugs and the
@@ -330,7 +331,7 @@ H6099 Paint addresses 50 physical lights rather than 14 sections.
 
 ## The byte baseline
 
-Run the [historical replay](../tools/rebuild_baseline/README.md) for every recorded identity.
+The [historical replay](../tools/rebuild_baseline/README.md) covers recorded identities as part of `make check`.
 Before waiving a difference, settle that identity's [fundamentals](evidence.md#identity-fundamentals): an ID missing
 from our list is not necessarily unlisted by the reference.  Fix implementation mistakes.  Document proven
 historical disagreements in [`KNOWN_FAILURES`](../tools/rebuild_baseline/expectations.py) with a specific reason.

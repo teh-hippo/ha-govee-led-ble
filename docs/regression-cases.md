@@ -4,7 +4,7 @@ Use these historical cases to check [compatibility](compatibility.md).  They are
 The historical rows retain master's terms, including revision, profile and grammar.
 Where an internal mechanism has changed, such as the all-models Studio response, check the same
 user-visible result through the current design. See [known problems](known-problems.md) for gaps.
-Record the relevant case, result and any missing evidence in the review.  A closed issue is not proof of a pass.
+Use the cases relevant to the change, not the whole list as a checklist.  A closed issue is not proof of a pass.
 
 This snapshot turns 200 GitHub issues (#115 to #839, open and closed, newest first) into acceptance cases.
 Each case says what must be observably true and how to check it.

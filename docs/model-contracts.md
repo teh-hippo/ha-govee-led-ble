@@ -179,7 +179,7 @@ against its schema, including reports the lamp sends without a request.
   pre-building factory values; `resolve()` builds them for the resolved light count alongside any fixed `music.modes`.
   `Recipe.BULB` keeps a bulb string's declared modes and rescales only their count-dependent piano keys and day and
   night settings.
-  For the distinction between the ordinary recipe, normal templates and grouped seeds, see [Tracing preset ownership](evidence.md#tracing-preset-ownership).
+  Normal templates use the current count without free-form fitting.  Grouped seeds keep their saved geometry.
 - **Music variations:** `Music.rgbic.scaled_piano` selects the count-dependent piano key and speed behaviour, and
   `scaled_day_and_night` selects its count, speed and speed limit. Add `positional_day_and_night` when the segment
   picker sets wire speed (clamped to the speed range), the speed picker enables fade only at one, and the gradient
@@ -209,10 +209,8 @@ against its schema, including reports the lamp sends without a request.
   equally displayed fixed and gated families remain distinct because their future admission differs.
   Targeted edits are independent requests, not an automatic multi-colour transaction.
 - **Shared pieces come from `vocab`** (`STANDARD_CONFIRM`, `STANDARD_MUSIC_MODES`, `MUSIC_PALETTE`); never copy them.
-  Keep a model-specific spec or preset in `models/<sku>/__init__.py` (using `vocab` constructors) until a second model
-  uses it unchanged.  Rules several callers of one model need may live in a sibling module under `models/<sku>/`.
-  A second caller is not a second model.  If another model needs the same pattern but a different menu or editor,
-  reuse the pattern rather than importing the first model's catalogue.
+  Share a [common rule](architecture.md#what-is-common-and-what-belongs-to-a-model), not coincidentally equal values.
+  Two models can reuse a pattern without sharing a menu or catalogue.
 
 ## Scenes, installation and palettes
 

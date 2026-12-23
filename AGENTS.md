@@ -1,13 +1,16 @@
 # Agent instructions for `ha-govee-led-ble`
 
-Start from the user's goal.  For faults, follow the [failing action](docs/evidence.md#start-here).
+For faults, start with the [failing action](docs/evidence.md#start-here).
 Use [govee-model](.github/skills/govee-model/SKILL.md) for model behaviour,
 [govee-resolve](.github/skills/govee-resolve/SKILL.md) for issue closure and
 [govee-rc](.github/skills/govee-rc/SKILL.md) for release candidates.
 
 ## Continue through the approved scope
 
-Investigate facts.  Ask when intent, scope or approval is unclear.  Continue independent work.
+Resolve technical questions from evidence.  Ask when the goal or scope is unclear.
+Flag unrelated problems without expanding the task.
+
+Batch related work.  Give agents distinct tasks and reuse their findings unless new evidence challenges them.
 Respect read-only requests and stop at the [requested stage](CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).
 
 ## Public communication

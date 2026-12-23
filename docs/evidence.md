@@ -11,8 +11,8 @@ Keep the location and source material private.  Ask for the guide if it is unava
 
 ## Reference code that counts
 
-Use the newest reachable reference for the behaviour in question.  Say when you rely on an older version.
-The reference shows intended behaviour, a capture shows what travelled over the wire, and a lamp can show the physical result.
+Use the newest version you can trace for the behaviour in question.  Identify older evidence.
+The reference shows what it implements, a capture shows what travelled over the wire, and a lamp can show the physical result.
 Our implementation and tests show what we do, not what the lamp requires.
 
 ### Identity fundamentals
@@ -23,7 +23,7 @@ See [identity and rules](architecture.md#31-identity-and-rules).
 
 ### Find the active page
 
-Follow the action to the controller that actually runs, including any overrides.
+Follow the action to the controller selected for that identity, including any overrides.
 A matching helper, catalogue entry or similar model is a lead, not proof.
 Distinguish Bluetooth behaviour from steps that depend on another transport.
 
@@ -35,7 +35,7 @@ Trace shared behaviour once and check which identities select it.
 ### Prove the outcome
 
 Look for a counterexample.  Prefer evidence that would distinguish two plausible explanations.
-If the evidence conflicts, narrow the claim.  Not traced, not supported and not verified on hardware mean different things.
+Missing evidence does not establish lack of support.  If sources disagree, say which claims remain unresolved.
 
 ### Writes and replies
 
@@ -45,7 +45,7 @@ An unsolicited report may update state without answering a pending query.
 #### How the reference reads a value
 
 Follow the value to its consumer.  Check how it handles signs, limits, flags and unknown values.
-Do not impose a control's input limits on a reply.
+Apply input limits to replies only if the reader does too.
 
 ### Mode transitions
 
@@ -60,17 +60,17 @@ An effect number alone does not identify the uploaded content.
 
 ### Tracing preset ownership
 
-Follow the selected recipe from the editor to activation.  Ordinary RGBIC presets use the model's light count.
-Normal templates resolve at the current count; grouped seeds keep their saved geometry.
-See [model contracts](model-contracts.md) for implementation details.
+Follow the selected recipe from the editor to activation.  Check which settings are saved and which the
+lamp's current configuration supplies.  See [model contracts](model-contracts.md) for implementation details.
 
 ## Check for regressions
 
-Compare the affected behaviour with a useful control.  For upgrade issues, choose revisions that distinguish a regression from an existing defect.
+For upgrade issues, choose revisions that distinguish a regression from an existing defect.
 [Historical replay](compatibility.md#the-byte-baseline) shows what changed, not which behaviour is right.
 
 ## Independent review
 
-An independent reviewer should derive the expected result from evidence, not from the proposed fix.
+When [independent review](../CONTRIBUTING.md#review-and-change-design) is needed, a second reader derives the
+expected result from the evidence rather than the proposed fix.  Check where that expectation applies.
 Resolve disagreements at the step that decides the outcome.  Say what remains uncertain and which conclusions depend on it.
 Follow any specific [release holds](known-problems.md#release-holds).
