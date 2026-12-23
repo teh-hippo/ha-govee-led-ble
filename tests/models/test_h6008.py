@@ -6,10 +6,13 @@ from time import monotonic
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.h6008 import MODEL
+from custom_components.ha_govee_led_ble.models.vocab import Writers
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import Colour, ColourTemp, PaletteDiy, Power, Scene
+from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from tests.fake_lamp import ADDRESS, Domain, frame
 
 LAMP_SKU = "H6008"
@@ -56,6 +59,14 @@ async def test_bulb_leaves_scene_only_with_matching_static_readback(device, lamp
     assert frame(QUERY_PREFIX, 5, 1) in lamp.written
     lamp.ignore_writes = False
     assert await device.submit(intent)
+
+
+def test_kelvin_confirmation_does_not_follow_colour_writer() -> None:
+    commands = replace(MODEL.commands, writers=Writers())
+    model = replace(MODEL, commands=commands)
+    state = DeviceState(lambda: model, False)
+    assert not state.matches(("colour", 1), 2700, commands.kelvin(2700)[1])
+    assert state.matches(("colour", 1), 2700, 2700)
 
 
 @pytest.mark.parametrize("device", [1, 2], indirect=True)

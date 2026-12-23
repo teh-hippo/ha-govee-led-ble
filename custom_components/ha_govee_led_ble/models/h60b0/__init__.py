@@ -102,6 +102,7 @@ _STATUS = StandardStatus(
     polled=(*STANDARD_POLLED, PolledRead(Read.PARTS, Clock.STATE)),
     segment_group_size=4,
     part_dialect=PartDialect.SOURCE,
+    source_kelvin_bounds=(2700, 6500),
 )
 
 MODEL = Model(
