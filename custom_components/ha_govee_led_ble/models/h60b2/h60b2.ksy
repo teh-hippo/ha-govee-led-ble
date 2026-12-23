@@ -210,15 +210,13 @@ types:
             'read_mode::scene': scene_reply
             'read_mode::diy': diy_reply
             'read_mode::rhythm_flag_music': single_byte_music
-            'read_mode::onboard_music': single_byte_music
+            'read_mode::music': single_byte_music
             'read_mode::big_endian_static': static_mode
             'read_mode::static': static_mode
-            'read_mode::music': music_code
+            'read_mode::music_indicator': external_music
     instances:
       mode:
-        value: >-
-          selector == read_mode::big_endian_static ? read_mode::static :
-          selector == read_mode::onboard_music ? read_mode::music : selector
+        value: 'selector == read_mode::big_endian_static ? read_mode::static : selector'
   static_mode:
     seq:
       - id: sub
@@ -235,9 +233,9 @@ types:
         type: u1
       - id: sensitivity
         type: u1
-  music_code:
+  external_music:
     seq:
-      - id: mode_id
+      - id: external_id
         type: u2le
       - id: sensitivity
         type: u1
@@ -800,10 +798,10 @@ enums:
     0x04: scene
     0x0a: diy
     0x0f: rhythm_flag_music
-    0x13: onboard_music
+    0x13: music
     0x14: big_endian_static
     0x15: static
-    0x16: music
+    0x16: music_indicator
   command_op:
     0x01: power
     0x04: brightness

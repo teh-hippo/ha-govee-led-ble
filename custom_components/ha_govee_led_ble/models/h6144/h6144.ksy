@@ -142,25 +142,32 @@ types:
             'standard_status::domain::gradual': flag_reply
   mode_reply:
     seq:
-      - id: selector
+      - id: mode
         type: u1
-        valid:
-          any-of: [0x04, 0x0a, 0x0b, 0x11, 0x13, 0x15]
+        enum: standard_status::colour_mode
       - id: mode_body
         size: 16
         type:
-          switch-on: selector
+          switch-on: mode
           cases:
-            0x04: scene_reply
-            0x0a: diy_reply
-            0x0b: opaque_mode
-            0x11: opaque_mode
-            0x13: opaque_mode
-            0x15: static_reply
-    instances:
-      mode:
-        value: 'selector == 0x0b ? standard_status::colour_mode::early_static : (selector == 0x15 ? standard_status::colour_mode::static : (selector == 0x04 ? standard_status::colour_mode::scene : (selector == 0x0a ? standard_status::colour_mode::diy : standard_status::colour_mode::music)))'
-  opaque_mode:
+            'standard_status::colour_mode::legacy_static': static_reply
+            'standard_status::colour_mode::early_static': static_reply
+            'standard_status::colour_mode::whole_static': static_reply
+            'standard_status::colour_mode::static': static_reply
+            'standard_status::colour_mode::big_endian_static': static_indicator
+            'standard_status::colour_mode::scene': scene_reply
+            'standard_status::colour_mode::diy': diy_reply
+            'standard_status::colour_mode::single_music': music_reply
+            'standard_status::colour_mode::early_music': music_reply
+            'standard_status::colour_mode::styled_music': music_reply
+            'standard_status::colour_mode::masked_music': music_reply
+            'standard_status::colour_mode::music': music_reply
+  static_indicator:
+    doc: Selects static mode without supplying a colour.
+    seq:
+      - id: unknown_tail
+        size-eos: true
+  music_reply:
     seq:
       - id: mode_id
         type: u1
@@ -899,7 +906,7 @@ types:
       - id: sub
         type: u1
       - id: kelvin
-        type: u2be
+        type: s2be
       - id: unknown_tail
         size-eos: true
   version_reply:
@@ -998,11 +1005,13 @@ types:
             'lamp_reports::report::detail': detail_reply
   lamp_reports_brightness_reply:
     seq:
-      - id: value
-        doc: As the model's brightness reply carries it.
+      - id: raw
         type: u1
       - id: unknown_tail
         size-eos: true
+    instances:
+      value:
+        value: 'raw == 0 ? 1 : raw'
   detail_reply:
     seq:
       - id: kind

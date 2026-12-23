@@ -27,14 +27,11 @@ from ..vocab import (
     replace,
 )
 
-_STATUS = StandardStatus(
-    segment_group_size=3, section_colour=SectionColour.RETAIN, queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY)
-)
 _CONTROLS = frozenset({Control.GRADUAL})
 
 MODEL = Model(
     sku="H6020",
-    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)})),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)}), reads=()),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -52,7 +49,13 @@ MODEL = Model(
         EffectKind.DRAWING: replace(EDITOR_ROUTE, encoding="raster", transfer=Transfer.WORD_INDEX),
     },
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500)),
-    status=_STATUS,
+    status=StandardStatus(
+        connect=(),
+        bulk_connect=(Read.TOUCH_KEY, "section_chunk"),
+        segment_group_size=3,
+        section_colour=SectionColour.RETAIN,
+        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
+    ),
     scenes=Scenes("h6020"),
     native_families={
         764: NativeFamily(EffectKind.NATIVE_DIY, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE),
@@ -64,13 +67,10 @@ MODEL = Model(
             cases=(
                 Case(
                     (When(protocol_ids=frozenset({ProtocolId(1, 3)})),),
-                    Outcome(
-                        controls=_CONTROLS | {Control.TOUCH_KEY},
-                        status=replace(_STATUS, bulk=frozenset({Read.TOUCH_KEY})),
-                    ),
+                    Outcome(controls=_CONTROLS | {Control.TOUCH_KEY}),
                 ),
             ),
-            otherwise=Outcome(controls=_CONTROLS, status=_STATUS),
+            otherwise=Outcome(controls=_CONTROLS),
         ),
     ),
 )

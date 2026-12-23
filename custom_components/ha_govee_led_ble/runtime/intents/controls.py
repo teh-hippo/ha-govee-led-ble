@@ -198,7 +198,7 @@ def _low_blue_light(m: Model, enabled: bool, level: int | None) -> bytes:
 
 
 def combined_query(m: Model, read: Read) -> bool:
-    if m.status.bulk_connect or m.status.part_dialect is PartDialect.INDEXED_PALETTE or Read.TOUCH_KEY in m.status.bulk:
+    if m.status.bulk_connect or m.status.part_dialect is PartDialect.INDEXED_PALETTE:
         return read is Read.BULK_STATUS
     return bool(m.status.bulk) and (
         read in {Read.COLOUR_MODE, Read.BULK_STATUS} or (Read.GRADUAL in m.status.bulk and read in m.status.bulk)
@@ -210,7 +210,7 @@ def _query(m: Model, read: Read, group: int) -> bytes:
         raise ValueError(f"{m.sku} cannot read {read}")
     if read is Read.HDMI_BOX_LIGHT:
         return parts.device_info()
-    if Read.TOUCH_KEY in m.status.bulk and read in {Read.TOUCH_KEY, Read.BULK_STATUS}:
+    if Read.TOUCH_KEY in m.status.bulk_connect and read in {Read.TOUCH_KEY, Read.BULK_STATUS}:
         return bulk_status.touch_key_query()
     if combined_query(m, read):
         if m.status.bulk_connect:

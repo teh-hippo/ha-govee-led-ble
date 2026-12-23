@@ -1,6 +1,6 @@
 """H6125 LED Strip."""
 
-from .. import effects
+from .. import early_strips, effects
 from ..vocab import (
     BRANDED_AND_GBK_NAMES,
     COLOUR_SEGMENTS,
@@ -17,7 +17,6 @@ from ..vocab import (
     STANDARD_GRADUAL_FACETS,
     STANDARD_MUSIC_MODES,
     STANDARD_PALETTE,
-    BrightnessRegister,
     Capability,
     Case,
     Control,
@@ -56,8 +55,6 @@ _BUILT_IN_MUSIC_MODES = (
 )
 _CATALOGUE = (When("1.04.00"), When("1.03.01", protocol_ids=_EARLY_CATALOGUE_IDS))
 _STANDARD_COMMAND_VERSIONS = (When("1.03.01", protocol_ids=_TEN_X), When(protocol_ids=frozenset({ProtocolId(10, 3)})))
-_BRIGHTNESS_REGISTER = BrightnessRegister(6, 254)
-_REVISED_BRIGHTNESS_REGISTER = BrightnessRegister(20, 254)
 _COMMANDS = StandardCommands(
     kelvin=KelvinRange(2700, 6500),
 )
@@ -91,32 +88,7 @@ MODEL = Model(
     controls=frozenset({Control.GRADUAL}),
     palette=STANDARD_PALETTE,
     rules=(
-        Rule(
-            "brightness register",
-            cases=(
-                Case(
-                    _STANDARD_COMMAND_VERSIONS,
-                    Outcome(
-                        commands_brightness=_COMMANDS.brightness,
-                        status_brightness_reply=StandardStatus.brightness_reply,
-                        commands_writers_brightness=_COMMANDS.writers.brightness,
-                    ),
-                ),
-                Case(
-                    (When("1.03.01", "1.00.04"),),
-                    Outcome(
-                        commands_brightness=_REVISED_BRIGHTNESS_REGISTER.to_wire,
-                        status_brightness_reply=_REVISED_BRIGHTNESS_REGISTER.from_wire,
-                        commands_writers_brightness=EARLY_COMMANDS.brightness,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
-                status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
-                commands_writers_brightness=EARLY_COMMANDS.brightness,
-            ),
-        ),
+        early_strips.brightness,
         Rule(
             "device page scene selectors",
             cases=(

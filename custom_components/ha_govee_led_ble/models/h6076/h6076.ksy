@@ -862,11 +862,11 @@ types:
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::rhythm_flag_music': rhythm_flag_music_reply
-            'standard_status::colour_mode::music_indicator': music_code
+            'standard_status::colour_mode::music_indicator': external_music
             'standard_status::colour_mode::music': music_reply
-  music_code:
+  external_music:
     seq:
-      - id: mode_id
+      - id: external_id
         type: u2le
       - id: sensitivity
         type: u1

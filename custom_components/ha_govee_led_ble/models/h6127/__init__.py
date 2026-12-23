@@ -1,10 +1,9 @@
 """H6127 RGBIC strip."""
 
-from .. import status
+from .. import early_strips, status
 from ..vocab import (
     BRANDED_AND_GBK_NAMES,
     COLOUR_SEGMENTS,
-    EARLY_COMMANDS,
     EARLY_EDITOR_ROUTE,
     EARLY_GRADUAL_FACETS,
     EDITOR_ROUTE,
@@ -25,7 +24,6 @@ from ..vocab import (
     STANDARD_POLLED,
     STANDARD_READS,
     WORKSHOP_ROUTE,
-    BrightnessRegister,
     Capability,
     Case,
     Clock,
@@ -53,12 +51,11 @@ from ..vocab import (
     replace,
 )
 
-_LATER = frozenset({ProtocolId(10, 1), ProtocolId(10, 2), ProtocolId(10, 3)})
+_LATER = frozenset({ProtocolId(10, 1), ProtocolId(10, 2)}) | early_strips.TEN_THREE
 _EARLY = frozenset({ProtocolId(1, 1), ProtocolId(1, 2)})
 _REMAPPED = When("1.03.01")
 _UPLOADS = (When("1.04.00"), When("1.03.01", protocol_ids=frozenset({ProtocolId(1, 2), ProtocolId(10, 2)})))
 _EXTENDED = (When("1.06.00", "1.00.03"), When("1.03.01", protocol_ids=_LATER))
-_BRIGHTNESS_REGISTER = BrightnessRegister(6, 254)
 _COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000))
 
 MODEL = Model(
@@ -159,24 +156,7 @@ MODEL = Model(
                 paint=None,
             ),
         ),
-        Rule(
-            "brightness register",
-            cases=(
-                Case(
-                    (When("1.03.01", protocol_ids=_LATER),),
-                    Outcome(
-                        commands_brightness=_COMMANDS.brightness,
-                        status_brightness_reply=StandardStatus.brightness_reply,
-                        commands_writers_brightness=_COMMANDS.writers.brightness,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
-                status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
-                commands_writers_brightness=EARLY_COMMANDS.brightness,
-            ),
-        ),
+        early_strips.brightness,
         Rule(
             "music controller",
             cases=(
@@ -217,7 +197,12 @@ MODEL = Model(
         ),
         Rule(
             "section blending",
-            cases=(Case((When("1.03.01", protocol_ids=_EARLY | _LATER),), Outcome(controls_gradual=True)),),
+            cases=(
+                Case(
+                    (When("1.03.01", protocol_ids=_EARLY | _LATER), When(protocol_ids=early_strips.TEN_THREE)),
+                    Outcome(controls_gradual=True),
+                ),
+            ),
             otherwise=Outcome(controls_gradual=False),
         ),
         Rule(

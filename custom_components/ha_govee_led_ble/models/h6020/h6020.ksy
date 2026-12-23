@@ -4,6 +4,7 @@ meta:
   endian: le
   -builds-messages: true
   imports:
+    - ../../protocol/blocks/bulk_status
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/standard_queries
@@ -65,7 +66,10 @@ types:
   device_record:
     enums:
       field:
+        0x01: power
+        0x04: brightness
         0x05: colour_mode
+        0x07: device_info
         0x42: touch_key
         0xa5: section_chunk
     seq:
@@ -79,7 +83,10 @@ types:
         type:
           switch-on: domain
           cases:
+            'field::power': power_reply
+            'field::brightness': brightness_reply
             'field::colour_mode': colour_mode_body
+            'field::device_info': device_info_reply
             'field::touch_key': touch_key_reply
             'field::section_chunk': section_chunk
   section_chunk:
@@ -154,8 +161,6 @@ types:
             - standard_queries::domain::power
             - standard_queries::domain::brightness
             - standard_queries::domain::colour_mode
-            - standard_queries::domain::firmware
-            - standard_queries::domain::hardware
             - standard_queries::domain::gradual
             - standard_queries::domain::segments
       - id: body
@@ -166,8 +171,6 @@ types:
             'standard_queries::domain::power': zero_body
             'standard_queries::domain::brightness': zero_body
             'standard_queries::domain::colour_mode': colour_mode_query_body
-            'standard_queries::domain::firmware': zero_body
-            'standard_queries::domain::hardware': hardware_query_body
             'standard_queries::domain::gradual': zero_body
             'standard_queries::domain::segments': segment_query_body(2)
   colour_mode_body:
@@ -228,8 +231,6 @@ types:
             - standard_status::domain::power
             - standard_status::domain::brightness
             - standard_status::domain::colour_mode
-            - standard_status::domain::firmware
-            - standard_status::domain::hardware
             - standard_status::domain::gradual
             - standard_status::domain::segments
       - id: body
@@ -240,8 +241,6 @@ types:
             'standard_status::domain::power': power_reply
             'standard_status::domain::brightness': brightness_reply
             'standard_status::domain::colour_mode': colour_mode_body
-            'standard_status::domain::firmware': version_reply
-            'standard_status::domain::hardware': hardware_version_reply
             'standard_status::domain::gradual': flag_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
   upload_body:
@@ -466,14 +465,6 @@ types:
         type: u1
         valid: 0
         repeat: eos
-  hardware_query_body:
-    seq:
-      - id: selector
-        contents: [0x03]
-      - id: zeros
-        type: u1
-        valid: 0
-        repeat: eos
   segment_query_body:
     doc: Selects one of the model's segment reply groups.
     params:
@@ -535,16 +526,44 @@ types:
         type: s2be
       - id: unknown_tail
         size-eos: true
-  version_reply:
+  device_info_reply:
     seq:
-      - id: text_bytes
+      - id: selector
+        type: u1
+        enum: bulk_status::device_info_kind
+      - id: detail
         size-eos: true
-  hardware_version_reply:
+        type:
+          switch-on: selector
+          cases:
+            'bulk_status::device_info_kind::ble': ble_info_reply
+            'bulk_status::device_info_kind::wifi': wifi_info_reply
+  ble_info_reply:
     seq:
-      - id: prefix
-        contents: [0x03]
-      - id: text_bytes
-        size-eos: true
+      - id: device_id
+        size: 8
+      - id: firmware
+        type: version_triplet_reply
+      - id: hardware
+        type: version_triplet_reply
+      - id: dsp
+        type: u2
+  wifi_info_reply:
+    seq:
+      - id: mac
+        size: 6
+      - id: firmware
+        type: version_triplet_reply
+      - id: hardware
+        type: version_triplet_reply
+  version_triplet_reply:
+    seq:
+      - id: major
+        type: s1
+      - id: minor
+        type: s1
+      - id: patch
+        type: s1
   flag_reply:
     doc: Only the first byte is the value.
     seq:
@@ -684,12 +703,19 @@ types:
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
   touch_key_reply:
     seq:
+      - id: switches
+        type: u1
       - id: other_flags
-        size: 3
+        size: 2
       - id: flags
         type: u1
+        if: _io.size >= 4
       - id: tail
         size-eos: true
     instances:
+      is_on:
+        doc: Either the lamp or the base is lit.
+        value: (switches & 0x60) != 0
       enabled:
         value: (flags & 0x80) != 0
+        if: _io.size >= 4

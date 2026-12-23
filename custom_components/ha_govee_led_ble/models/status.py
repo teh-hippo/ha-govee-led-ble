@@ -59,7 +59,7 @@ class Read(StrEnum):
     DREAMVIEW_BRIGHTNESS = "dreamview_brightness"  # the lamp's then each member's
 
 
-type BulkReads = tuple[Read | Literal["source_parts", "source_mode"], ...]
+type BulkReads = tuple[Read | Literal["source_parts", "source_mode", "section_chunk"], ...]
 
 COUNT_READS = (Read.PHYSICAL_IC_COUNT, Read.CONFIGURED_STRINGS)
 IDENTITY_READS = (Read.FIRMWARE, Read.HARDWARE, Read.PROTOCOL_ID, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE, *COUNT_READS)

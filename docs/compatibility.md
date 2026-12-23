@@ -154,6 +154,9 @@ Skittles, Fusion and Separation (2), Candy crush (3) and Shiny (4) on H6072 and 
 and Luminous (4) on H60B0; Sprawl and Graffiti (2) on H70C2.  Add colours to saved profiles that have fewer.
 H7020 rhythm was sending Calm for Dynamic and Dynamic for Calm.
 
+H6125 and H6127 use a 6–254 brightness register on 1.x hardware, including 1.00.04.
+On 2.x and later hardware they use percentages from firmware 1.03.01, or earlier with protocol 10/3.
+
 On H6125, protocol 10/3 uses 2000–9000 K even on [unconfirmed early firmware](known-problems.md).
 Other registered protocols change from 2700–6500 K to 2000–9000 K at firmware 1.03.01.
 On protocol 1/1 the local scene list then includes Sunrise and Sunset, but not Halloween or Work [Legacy].
@@ -161,15 +164,17 @@ Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
 Unlisted 10/4 uses the unlisted-ID 10/3 fallback.
 
 The original H6127 controller uses 2700–6500 K.  Firmware 1.03.01 switches to fifteen sections and 2000–9000 K.
+Before that switch, protocol 10/3 supports blending but keeps the original music selector.
 Before firmware 1.01.20, the editor accepts up to four colours per palette rather than eight.
 Music palettes offer Spectrum and Rolling, with Rhythm added at 1.01.20.
 The original editor uses multipart palette transfers, even on firmware
 1.01.16 through 1.01.19 where historical playback used an inline four-colour command.  Mixed palettes
-require 1.01.20.  Protocol 10/3 supports blending.  Unregistered 10/4 uses the unlisted-ID 10/3 fallback,
+require 1.01.20.  Unregistered 10/4 uses the unlisted-ID 10/3 fallback,
 not a verified 10/4 command set.
 
 H60B0 combined scenes still start at scene 510.
-H60B0 now gets both BLE versions in the combined connection reply instead of sending master's standalone reads.
+H6020 and H60B0 now get both BLE versions in the combined connection reply rather than separate queries.
+H6020 still checks section changes with standalone page reads.  Only protocol 1/3 offers the touch-key switch.
 H60B2 sized palettes now store direction as `up` or `down`.  Recreate drafts saved with numeric direction codes; there is no migration.
 On H6117, H6125 and H6127 the A1 upload prefix stays `FE` regardless of the effect's number.  A3 uploads omit that prefix.
 These saved palettes appear by name in the light's effect picker.

@@ -41,6 +41,9 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   reference asks it.
   When one request bootstraps identity and state together, `StandardStatus.bulk_connect` gives the extra selectors in
   wire order. The connection requires the BLE version pair from that reply; set `IdentityPolicy.reads` to `()`.
+  For fixed requests, list the extra records consumed by the model.  `section_chunk` records form a single
+  palette in reply order, not individually addressed `SEGMENTS` pages.  They do not replace standalone page
+  queries for confirmation.
 - **Kept up to date:** `StandardStatus.polled`, what a held connection asks again and on which clock, and `reread_on`,
   the events after which the connect reads are made again. Both are `STANDARD_POLLED` and today's events unless the
   evidence says otherwise; they are separate from the connect reads, and a value may be in either or both.
