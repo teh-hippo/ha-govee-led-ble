@@ -1,6 +1,7 @@
 """Each lamp's file owns its messages, and no reply is refused over a value the app would read."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -9,7 +10,7 @@ import yaml  # type: ignore[import-untyped]
 
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Capability, Model, ProtocolId, outcomes, resolve
+from custom_components.ha_govee_led_ble.models.vocab import Model, ProtocolId, outcomes, resolve
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents
@@ -202,9 +203,7 @@ def test_packed_report_ignores_byte_two_and_upper_bits(lamp: str, packet: str, e
         ("H6181", (10, 2), "aa 05 13 01 25 00 00", ("music", 1)),
     ],
 )
-def test_a_lamp_reads_back_the_modes_it_is_sent(
-    sku: str, protocol: tuple[int, int], reply: str, mode: tuple[str, int | None]
-) -> None:
+def test_named_mode_observations(sku: str, protocol: tuple[int, int], reply: str, mode: tuple[str, int | None]) -> None:
     model = resolve(MODELS[sku], "1.00.01", "1.00.00", protocol)
     received = frame(*bytes.fromhex(reply))
     event = decode(model, received)
@@ -236,21 +235,51 @@ def test_a_mode_is_named_only_where_the_model_describes_it(sku: str) -> None:
             assert event.fields["mode"] == ("unknown", None), hex(mode)
 
 
-@pytest.mark.parametrize("sku", [sku for sku in MODELS if sku != "H60A6"])  # H60A6 reports modes combined
-def test_every_static_mode_sent_is_read_back(sku: str) -> None:
+# Current standalone observations, independent of the commands each lamp accepts.
+_STATIC_REPLIES = {
+    (): ("H60A6",),
+    (0x0D,): ("H6022", "H6093", "H70B1"),
+    (0x15,): (
+        "H1A42",
+        "H1A43",
+        "H1AB2",
+        "H6020",
+        "H6042",
+        "H605C",
+        "H607C",
+        "H6097",
+        "H6099",
+        "H61E5",
+        "H61F5",
+        "H66A0",
+        "H7020",
+        "H7025",
+        "H7029",
+        "H7046",
+        "H705A",
+        "H705F",
+        "H70C2",
+        "H8604",
+    ),
+    (0x02, 0x0D): (*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182", "H6195"),
+    (0x0B, 0x15): ("H6125", "H6144", "H6199"),
+    (0x0D, 0x15): ("H1771", "H6046", "H6053", "H60A1"),
+    (0x0D, 0x2C): ("H60B0",),
+    (0x14, 0x15): ("H6072", "H6076", "H60B2"),
+    (0x02, 0x0B, 0x0D, 0x15): (*_BULB_PAGE, *_STRIP_PAGE, "H6102", "H6117", "H6127"),
+}
+
+
+@pytest.mark.parametrize("sku", MODELS)
+def test_standalone_static_observations(sku: str) -> None:
+    (expected,) = (selectors for selectors, skus in _STATIC_REPLIES.items() if sku in skus)
     for model in outcomes(MODELS[sku]):
-        for wanted, intent in (
-            (Capability.RGB, intents.Colour((1, 2, 3))),
-            (Capability.COLOUR_TEMP, intents.ColourTemp(4000)),
-        ):
-            if wanted not in model.capabilities:
-                continue
-            for sent in intents.frames(model, intent):
-                if sent[:2] == bytes((0x33, 5)):
-                    event = decode(model, frame(0xAA, 5, sent[2], bytes(4)))
-                    assert isinstance(event, Reply)
-                    mode = event.fields["mode"]
-                    assert isinstance(mode, tuple) and mode[0] == "static", hex(sent[2])
+        observed = []
+        for selector in range(256):
+            event = decode(model, frame(0xAA, 5, selector, bytes(4)))
+            if isinstance(event, Reply) and isinstance(mode := event.fields.get("mode"), tuple) and mode[0] == "static":
+                observed.append(selector)
+        assert tuple(observed) == expected
 
 
 @pytest.mark.parametrize(
@@ -380,31 +409,14 @@ def test_mode_reply_identities(sku: str) -> None:
 
     check(bytes.fromhex("04 03 01"), "scene", 259)
     check(bytes.fromhex("0a 03 01"), "diy", 259)
-    whole = (
-        *_ORIGINAL_STRIPS,
-        "H6006",
-        "H6008",
-        "H600A",
-        "H600B",
-        "H601C",
-        "H6022",
-        "H6093",
-        "H70B1",
-        "H60B0",
-        "H6179",
-        "H6181",
-        "H6182",
-        "H6195",
-    )
-    check(bytes((13 if sku in whole else 21,)) + bytes(15), "static")
-    if sku in (*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182", "H6195", "H6102", "H6117", "H6127"):
-        check(bytes.fromhex("02 11 22 33 00 00 00 00"), "static")
+    if sku == "H60A6":
+        check(bytes((0x15,)) + bytes(15), "static")
+    else:
+        (selectors,) = (tags for tags, skus in _STATIC_REPLIES.items() if sku in skus)
+        for tag in selectors:
+            check(bytes((tag, 17, 34, 51, 0, 0, 0, 0)), "static")
     if sku in (*_ORIGINAL_STRIPS, "H6182"):
         check(bytes.fromhex("03 01 25 11 22 33"), "music", 0)
-    if sku in {"H6117", "H6125", "H6127", "H6144"}:
-        check(bytes.fromhex("0b 11 22 33 00 00 00 00"), "static")
-    if sku in {"H6117", "H6127"}:
-        check(bytes.fromhex("0d 11 22 33 00 00 00 00"), "static")
     if sku == "H6042":
         check(bytes.fromhex("13 25 03 00 00 00 00 00"), "music", 3)
     elif sku != "H6093":
@@ -451,6 +463,22 @@ def test_cancel_uses_latest_music_settings(listening_device, advertised: bool) -
         device.identity.update({"firmware": "1.07.00"})
         notify(frame(0xAA, 5, 0x0E, 1, 37, 1, 17, 34, 51))
         assert device.snapshot() is None
+
+
+def test_boolean_observation_is_independent_of_power_on_command() -> None:
+    model = _current("H7020")
+    model = replace(model, commands=replace(model.commands, boolean_power_on=False))
+    assert decode(model, frame(0xAA, 0x41, 2)) == Reply(("power_on_behaviour", 0), {"power_on_behaviour": 1})
+
+
+@pytest.mark.parametrize("sku", _ORIGINAL_STRIPS)
+def test_music_observation_is_independent_of_writer(sku: str) -> None:
+    model = resolve(MODELS[sku], "1.06.99", "1.00.00")
+    packet = frame(0xAA, 5, 14, 0, 37, 1, 17, 34, 51)
+    expected = decode(model, packet)
+    assert isinstance(expected, Reply) and expected.inline_music
+    writers = replace(model.commands.writers, music_selector=lambda *_: b"")
+    assert decode(replace(model, commands=replace(model.commands, writers=writers)), packet) == expected
 
 
 @pytest.mark.parametrize("sku", _ORIGINAL_STRIPS)

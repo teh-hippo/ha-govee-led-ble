@@ -1,5 +1,6 @@
 """Independent whole-light controller rules for original and companion protocols."""
 
+from .status import InlineMusic
 from .vocab import (
     COMPANION_WHOLE_COLOUR,
     EARLY_COMMANDS,
@@ -82,10 +83,11 @@ def music_rules(advertised: When) -> tuple[Rule, Rule]:
     reply = Rule(
         "Dynamic and Soft report colour on advertised and earlier original controllers",
         cases=(
-            Case((advertised,), Outcome(status_inline_music_snapshot=True)),
-            Case((When("1.07.00"),), Outcome(status_inline_music_snapshot=False)),
+            Case((advertised,), Outcome(status_inline_music=InlineMusic.STANDARD)),
+            Case((When("1.07.00"),), Outcome(status_inline_music=InlineMusic.STYLED_SENSITIVITY)),
+            Case((When("1.03.00"),), Outcome(status_inline_music=InlineMusic.STYLED)),
         ),
-        otherwise=Outcome(status_inline_music_snapshot=True),
+        otherwise=Outcome(status_inline_music=InlineMusic.SINGLE),
     )
     return selector, reply
 

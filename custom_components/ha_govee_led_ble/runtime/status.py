@@ -6,14 +6,13 @@ from typing import Any
 
 from kaitaistruct import KaitaiStructError
 
+from ..models.status import InlineMusic
 from ..models.vocab import (
     ACK,
     HDMI_BOX_FALLBACK,
     HDMI_BOX_SELECTIONS,
     HDR_POSITIONS,
     INLINE_VIDEO_ZONES,
-    SINGLE_WHOLE_MUSIC,
-    WHOLE_MUSIC,
     BlankScreenPolicy,
     Geometry,
     InlineVideoState,
@@ -48,9 +47,8 @@ from ..protocol.transport import (
     word_indexed_uploads,
     xor_checksum,
 )
-from ..protocol.writers import projector, scene_groups, video_settings, whole_music
-from ..protocol.writers.standard_commands import CaptureRegion, Cmd
-from ..protocol.writers.standard_commands import music_selector as standard_music_selector
+from ..protocol.writers import projector, scene_groups, video_settings
+from ..protocol.writers.standard_commands import CaptureRegion
 from .unexpected import MODE_REPLY, explain, without_mode_record
 
 # A named observation, optionally indexed by segment, part, zone or member.
@@ -65,23 +63,21 @@ BlankScreenDetection = video_settings.Video.BlankScreenDetection
 UNKNOWN_MODE: tuple[str, None] = ("unknown", None)
 CALIBRATION_COMPLETE = (REPORT, "white_balance_complete")
 _VERSION_TRIM = "".join(map(chr, range(0x21)))
-_STYLED_WRITERS = {whole_music.WholeMusic.Selector.styled: WHOLE_MUSIC, Cmd.MultiSub.music: standard_music_selector}
+_INLINE_SELECTORS = {
+    InlineMusic.SINGLE: 0x03,
+    InlineMusic.STYLED: 0x0E,
+    InlineMusic.STYLED_SENSITIVITY: 0x0E,
+    InlineMusic.STANDARD: 0x13,
+}
 
 
-def needs_inline_music(model: Model, code: object) -> bool:
-    """Whole-light music whose observed settings, not a saved template, must seed Cancel."""
-    writer = model.commands.writers.music_selector
+def _standard_music_mode(model: Model, code: object) -> bool:
     music = model.music
-    return writer is SINGLE_WHOLE_MUSIC or (
-        model.status.inline_music_snapshot
-        and writer in _STYLED_WRITERS.values()
-        and music is not None
-        and any(
-            mode.code == code
-            and mode.slug in {"dynamic", "soft", "bloom", "shiny"}
-            and music.format_for(mode.slug) == "standard"
-            for mode in music.modes
-        )
+    return music is not None and any(
+        mode.code == code
+        and mode.slug in {"dynamic", "soft", "bloom", "shiny"}
+        and music.format_for(mode.slug) == "standard"
+        for mode in music.modes
     )
 
 
@@ -282,8 +278,7 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
         case Read.LOW_BLUE_LIGHT if Read.LOW_BLUE_LIGHT in model.reads:
             return Reply((domain, 0), {"low_blue_light_enabled": data.enabled == 1, "low_blue_light_level": data.blue})
         case Read.POWER_ON_BEHAVIOUR if Read.POWER_ON_BEHAVIOUR in model.reads:
-            value = int(data.enabled != 0) if model.commands.boolean_power_on else int(data.state)
-            return Reply((domain, 0), {domain: value})
+            return Reply((domain, 0), {domain: int(data.state)})
         case Read.BRIGHTNESS_MODE if Read.BRIGHTNESS_MODE in model.reads:
             return Reply((domain, 0), {domain: data.value})
         case Read.SCENE_GROUPS:
@@ -494,25 +489,22 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
         fields.update(_pair_colour(model, data))
     if model.status.kelvin_bars:
         fields.update(_bar_kelvin(model, data))
-    if (
-        model.commands.writers.music_selector is SINGLE_WHOLE_MUSIC
-        and getattr(data, "selector", None) == whole_music.WholeMusic.Selector.single
-    ):
+    inline = model.status.inline_music
+    if inline is None or getattr(data, "selector", None) != _INLINE_SELECTORS[inline]:
+        return Reply((Read.COLOUR_MODE.value, 0), fields)
+    if inline is InlineMusic.SINGLE:
         detail = InlineMusicObservation(body.sensitivity, _rgb(body.rgb) if body.colour_flag else None)
         return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
     if (
-        isinstance(selector := getattr(data, "selector", None), int)
-        and _STYLED_WRITERS.get(selector) is model.commands.writers.music_selector
-        and fields["mode"] in (("music", MusicCode.dynamic), ("music", MusicCode.soft))
+        fields["mode"] in (("music", MusicCode.dynamic), ("music", MusicCode.soft))
         and getattr(body, "has_fixed_colour", None) is not None
         and model.music is not None
     ):
-        if model.commands.writers.music_selector is WHOLE_MUSIC and not model.status.inline_music_snapshot:
-            # The newer original controller reader only takes colour for code 3, not Dynamic or Soft.
+        if inline is InlineMusic.STYLED_SENSITIVITY:
             detail = InlineMusicObservation(body.sensitivity, None, complete=False)
             return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
         if (
-            not needs_inline_music(model, body.mode_id)
+            not _standard_music_mode(model, body.mode_id)
             or getattr(body, "style", False)
             or body.sensitivity > model.music.sensitivity_max
         ):

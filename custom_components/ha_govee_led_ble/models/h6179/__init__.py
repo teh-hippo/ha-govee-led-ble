@@ -66,7 +66,6 @@ MODEL = Model(
             PolledRead(Read.COLOUR_MODE, Clock.STATE),
         ),
         mode_colour=True,
-        inline_music_snapshot=True,
         mode_colour_layout=WholeColourLayout.SIGNED_KELVIN,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
@@ -74,6 +73,11 @@ MODEL = Model(
     scenes=Scenes("h6179"),
     palette=PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0),
     rules=(
+        Rule(
+            "inline music observation",
+            cases=(Case((_ADVERTISED_CONTROLLER,), Outcome(status_inline_music=status.InlineMusic.STANDARD)),),
+            otherwise=Outcome(status_inline_music=status.InlineMusic.STYLED),
+        ),
         Rule(
             "advertised and original controller command profiles",
             cases=(
