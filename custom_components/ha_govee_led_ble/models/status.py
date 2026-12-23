@@ -160,6 +160,7 @@ class StandardStatus:
     mode_pair_colour: bool = False  # the mode reply carries one static colour for each of two lights
     kelvin_bars: tuple[tuple[int, ...], ...] = ()  # the sections each of two mode-reply Kelvin values covers
     part_dialect: PartDialect | None = None
+    part_mask_reply: bool = False
     queries: Queries = Queries()
 
     @property
