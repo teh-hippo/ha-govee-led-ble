@@ -42,7 +42,7 @@ Matching results show that the migration preserved behaviour, not that the old b
 
 **Correct behaviour separately.**  Trace the [reachable operation](evidence.md#reference-code-that-counts) from
 the identity that selects it through the command, reply and resulting state.
-Fix every caller that shares the fault and cover the mismatch with a regression test.
+Fix every caller that shares the confirmed fault.
 Do not change an expected result just to make a migration pass.
 
 Protect observable behaviour rather than the arrangement of fields.
