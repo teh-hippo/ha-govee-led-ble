@@ -13,6 +13,7 @@ from custom_components.ha_govee_led_ble.models.vocab import Capability, Model, P
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents
+from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
 from custom_components.ha_govee_led_ble.runtime.unexpected import UnexpectedMessages, explain, explain_combined
 from tests.fake_lamp import bulk_frames, frame
@@ -275,6 +276,20 @@ def test_unrecognised_static_layout_does_not_confirm_colour(sku: str) -> None:
     event = decode(_current(sku), frame(0xAA, 5, selector, 1, 2, 3, 0x0B, 0xB8))
     assert isinstance(event, Reply)
     assert event.fields == {"mode": ("unknown", None)}
+
+
+@pytest.mark.parametrize("sku", _BULB_PAGE)
+@pytest.mark.parametrize("tag", [0x02, 0x0B, 0x0D, 0x15])
+def test_negative_bulb_temperature_selects_companion_not_direct_rgb(sku: str, tag: int) -> None:
+    model = MODELS[sku]
+    reply = decode(model, frame(0xAA, 5, tag, bytes.fromhex("112233ffff445566")))
+    assert reply == Reply(("colour_mode", 0), {"mode": ("static", -1), ("colour", 1): (68, 85, 102)})
+    state = DeviceState(lambda: model, retained_palette=False)
+    state.observe({("colour", 1): (255, 0, 0), "mode": ("static", 0)})
+    state.observe(reply.fields)
+    assert state.baseline is not None
+    (colour,) = intents.restore(model, state.baseline)
+    assert intents.frames(model, colour)[0][:8] == bytes.fromhex("33050d4455660000")
 
 
 def test_curtain_negative_temperature_keeps_direct_rgb() -> None:
