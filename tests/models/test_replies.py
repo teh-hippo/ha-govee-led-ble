@@ -252,6 +252,38 @@ def test_every_static_mode_sent_is_read_back(sku: str) -> None:
                     assert isinstance(mode, tuple) and mode[0] == "static", hex(sent[2])
 
 
+@pytest.mark.parametrize(
+    "sku",
+    [
+        "H1A42",
+        "H1A43",
+        "H1AB2",
+        "H605C",
+        "H607C",
+        "H6072",
+        "H6076",
+        "H61E5",
+        "H61F5",
+        "H705A",
+        "H705F",
+        "H70C2",
+        "H70B1",
+    ],
+)
+def test_unrecognised_static_layout_does_not_confirm_colour(sku: str) -> None:
+    selector = 0x15 if sku == "H70B1" else 0x0D
+    event = decode(_current(sku), frame(0xAA, 5, selector, 1, 2, 3, 0x0B, 0xB8))
+    assert isinstance(event, Reply)
+    assert event.fields == {"mode": ("unknown", None)}
+
+
+@pytest.mark.parametrize(("temperature", "expected"), [(b"\x0b\xb8", 3000), (b"\xff\xff", 0)])
+def test_ceiling_whole_colour_uses_only_positive_temperature(temperature: bytes, expected: int) -> None:
+    event = decode(_current("H60A1"), frame(0xAA, 5, 0x0D, 1, 2, 3, temperature))
+    assert isinstance(event, Reply)
+    assert event.fields["mode"] == ("static", expected)
+
+
 @pytest.mark.parametrize("sku", _STRIP_PAGE)
 @pytest.mark.parametrize("mode", [0x02, 0x0B, 0x0D, 0x15])
 def test_strips_read_every_static_mode_with_one_layout(sku: str, mode: int) -> None:
@@ -336,6 +368,7 @@ def test_mode_reply_identities(sku: str) -> None:
         "H601C",
         "H6022",
         "H6093",
+        "H70B1",
         "H60B0",
         "H6179",
         "H6181",
@@ -353,7 +386,7 @@ def test_mode_reply_identities(sku: str) -> None:
         check(bytes.fromhex("0d 11 22 33 00 00 00 00"), "static")
     if sku == "H6042":
         check(bytes.fromhex("13 25 03 00 00 00 00 00"), "music", 3)
-    elif sku not in {"H6008", "H6093", "H60B2"}:
+    elif sku not in {"H6008", "H6093"}:
         check(bytes.fromhex("13 01 25 00 00 00 00 00"), "music", 1)
     for selector, skus in (
         (0x01, ("H6102", "H6117", "H6127")),

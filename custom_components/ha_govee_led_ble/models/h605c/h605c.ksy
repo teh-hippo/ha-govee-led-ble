@@ -1089,7 +1089,6 @@ types:
           cases:
             'standard_status::colour_mode::video': inline_zone_video_reply
             'standard_status::colour_mode::early_music': music_reply
-            'standard_status::colour_mode::whole_static': whole_static_reply
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
@@ -1142,16 +1141,6 @@ types:
         if: mode_id != early_commands::music_mode::energetic
       - id: unknown_tail
         size: tail_size
-  whole_static_reply:
-    seq:
-      - id: rgb
-        type: shared_values::rgb
-      - id: kelvin
-        type: u2be
-      - id: companion
-        type: shared_values::rgb
-      - id: unknown_tail
-        size-eos: true
   static_reply:
     seq:
       - id: sub

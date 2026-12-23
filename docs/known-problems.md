@@ -84,8 +84,10 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   White balance cannot be restored from gains with no writable position.
 - **Earlier static modes on shared pages.** H612A, H617A, H617C, H617E, H617F, H618A, H619A, H6006, H6008, H600A,
   H600B and H601C read `02`, `0B`, `0D` and `15` as static.  H6072 and H6076 read `14` as well as `15`.
-  A static mode that a model does not describe leaves the mode unknown and can raise an unexpected-message notice.
   We have no capture of `02` or `0B` from these twelve.
+  H60A1 reads both `0D` and `15`, but H70B1 reads only `0D`.
+  H1A42, H1A43, H1AB2, H605C, H6072, H6076, H607C, H61E5, H61F5, H705A, H705F and H70C2 do not
+  treat `0D` as confirmation of a static colour.  An unrecognised mode leaves the mode unknown and can raise an unexpected-message notice.
 - **Historical replies.** H6022 reported `15` under an older integration (#622), but the reference uses `0D`.
   H6127 `03` and `07` have no established active onboard route.  These replies leave the mode unknown and
   can trigger an unexpected-message notice if repeated on separate connections.
