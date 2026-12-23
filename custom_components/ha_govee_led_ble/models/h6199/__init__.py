@@ -24,6 +24,7 @@ from ..vocab import (
     DreamView,
     EarlyMusicCode,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -97,7 +98,10 @@ _QUERIES_EARLY = Queries(colour_mode=FLAGGED_COLOUR_QUERY, segments=COLOUR_SEGME
 
 MODEL = Model(
     sku="H6199",
-    protocol_ids=_PROTOCOL_IDS,
+    identity=IdentityPolicy(
+        protocol_ids=_PROTOCOL_IDS,
+        reads=(*VERSION_READS, *WIFI_VERSION_READS),
+    ),
     capabilities=_CAPABILITIES,
     geometry=Geometry(sections=15),
     commands=_COMMANDS,
@@ -106,8 +110,6 @@ MODEL = Model(
         mode_kelvin_over_segments=True,
         # Only power is required: some lamps leave the other state reads unanswered.
         connect=(
-            *VERSION_READS,
-            *WIFI_VERSION_READS,
             ConnectRead(Read.POWER),
             ConnectRead(Read.BRIGHTNESS, optional=True),
             ConnectRead(Read.COLOUR_MODE, optional=True),

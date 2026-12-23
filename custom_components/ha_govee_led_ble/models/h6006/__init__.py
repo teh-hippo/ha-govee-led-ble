@@ -6,13 +6,13 @@ from ..vocab import (
     EDITOR_ROUTE,
     FLAGGED_COLOUR_QUERY,
     STANDARD_CONFIRM,
-    VERSION_READS,
     WHOLE_COLOUR,
     WHOLE_LIGHT_PALETTE,
     Capability,
     Clock,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Pacing,
@@ -28,14 +28,14 @@ from ..vocab import (
 
 MODEL = Model(
     sku="H6006",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})),
     capabilities=frozenset(
         {Capability.POWER, Capability.BRIGHTNESS, Capability.RGB, Capability.COLOUR_TEMP, Capability.SCENE}
     ),
     geometry=Geometry(sections=1),
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500), writers=Writers(static_colour=WHOLE_COLOUR)),
     status=StandardStatus(
-        connect=(*VERSION_READS, *status.connection_reads),
+        connect=status.connection_reads,
         polled=(
             PolledRead(Read.POWER, Clock.EVERY_POLL),
             PolledRead(Read.BRIGHTNESS, Clock.STATE),

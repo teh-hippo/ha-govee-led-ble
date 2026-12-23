@@ -9,8 +9,6 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.models.h6099 import MODEL as PICTURE
 from custom_components.ha_govee_led_ble.models.vocab import (
-    VERSION_READS,
-    WIFI_VERSION_READS,
     Case,
     Outcome,
     Pacing,
@@ -26,7 +24,7 @@ PACING = Pacing(reply=0.05, read=0.05)
 CALIBRATION = replace(
     HVIDEO,
     pacing=PACING,
-    status=replace(HVIDEO.status, connect=(*VERSION_READS, *WIFI_VERSION_READS)),
+    status=replace(HVIDEO.status, connect=()),
     rules=(
         Rule(
             "older calibration",

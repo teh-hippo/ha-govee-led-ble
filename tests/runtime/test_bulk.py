@@ -10,7 +10,6 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
-    VERSION_READS,
     Capability,
     Clock,
     ConnectRead,
@@ -36,7 +35,7 @@ GRADUAL_BULK = replace(
     controls=frozenset({Control.GRADUAL}),
     status=replace(
         BULK.status,
-        connect=(*VERSION_READS, ConnectRead(Read.COLOUR_MODE)),
+        connect=(ConnectRead(Read.COLOUR_MODE),),
         polled=(PolledRead(Read.COLOUR_MODE, Clock.STATE),),
         bulk=frozenset({Read.SEGMENTS, Read.GRADUAL}),
         bulk_partial=True,

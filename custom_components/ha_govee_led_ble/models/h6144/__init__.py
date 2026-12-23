@@ -20,6 +20,7 @@ from ..vocab import (
     Control,
     EffectRoute,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -49,8 +50,10 @@ _COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000), repeats_section_lev
 
 MODEL = Model(
     sku="H6144",
-    protocol_ids=_TELINK | _BK,
-    require_listed_protocol_id=True,
+    identity=IdentityPolicy(
+        protocol_ids=_TELINK | _BK,
+        require_listed_protocol_id=True,
+    ),
     capabilities=capabilities.segmented_rgbic - {Capability.SEGMENT_BRIGHTNESS},
     geometry=Geometry(sections=15, lights=50),
     commands=_COMMANDS,

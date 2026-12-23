@@ -1,13 +1,12 @@
 """H605C TV Backlight T2."""
 
-from .. import effects, scenes, status
+from .. import effects, scenes
 from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     GAME,
     INLINE_VIDEO_ZONES,
     MOVIE,
     PHYSICAL_IC_PAINT,
-    SEGMENT_READS,
     STANDARD_MUSIC_MODES,
     STANDARD_PALETTE,
     VERSION_READS,
@@ -19,6 +18,7 @@ from ..vocab import (
     Control,
     DreamView,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -40,8 +40,11 @@ _ZONES = When("1.00.12", wifi_firmware_at_least="1.00.08")
 
 MODEL = Model(
     sku="H605C",
-    protocol_ids=frozenset({ProtocolId(1, 1)}),
-    require_listed_protocol_id=True,
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1)}),
+        require_listed_protocol_id=True,
+        reads=(*VERSION_READS, *WIFI_VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -60,13 +63,6 @@ MODEL = Model(
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
     status=StandardStatus(
         segment_group_size=4,
-        connect=(
-            *VERSION_READS,
-            *WIFI_VERSION_READS,
-            ConnectRead(Read.PHYSICAL_IC_COUNT),
-            *status.connection_reads,
-            *SEGMENT_READS,
-        ),
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     scenes=Scenes("h605c", operations=scenes.operations_with_all_layered_formats),

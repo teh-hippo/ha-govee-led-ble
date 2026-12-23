@@ -173,8 +173,8 @@ def lamp_for(sku: str) -> Speaks:
     model = SYNTHETIC_MODELS[sku] if sku in SYNTHETIC_MODELS else MODELS[sku]
     video = model.video is not None
     protocol_id = (
-        ((2, 1) if video and (2, 1) in model.protocol_ids else max(model.protocol_ids))
-        if IdentityValue.PROTOCOL_ID in required(model) and model.protocol_ids
+        ((2, 1) if video and (2, 1) in model.identity.protocol_ids else max(model.identity.protocol_ids))
+        if IdentityValue.PROTOCOL_ID in required(model) and model.identity.protocol_ids
         else None
     )
     queried = Read.PROTOCOL_ID in model.reads
@@ -201,9 +201,9 @@ def lamp_for(sku: str) -> Speaks:
         wifi_hardware=wifi[1].decode() if wifi else None,
         lights=lights,
     )
-    prefix = (model.protocol_id_names or ("ihoment_",))[0]
-    if model.protocol_routes:
-        prefix = next(prefixes[0] for prefixes, ids in model.protocol_routes if protocol_id in ids)
+    prefix = (model.identity.protocol_id_names or ("ihoment_",))[0]
+    if model.identity.protocol_routes:
+        prefix = next(prefixes[0] for prefixes, ids in model.identity.protocol_routes if protocol_id in ids)
     return Speaks(
         resolved,
         f"{prefix}{sku}_EEFF",

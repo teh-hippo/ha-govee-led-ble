@@ -15,6 +15,7 @@ from ..vocab import (
     EffectKind,
     EffectRoute,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -108,7 +109,10 @@ _STATUS = StandardStatus(
 
 MODEL = Model(
     sku="H60B0",
-    protocol_ids=_IDS,
+    identity=IdentityPolicy(
+        protocol_ids=_IDS,
+        reads=(),
+    ),
     capabilities=_SOURCES,
     geometry=Geometry(sections=9),
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500), writers=Writers(static_colour=WHOLE_COLOUR)),

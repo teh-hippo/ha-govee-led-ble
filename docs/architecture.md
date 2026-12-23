@@ -11,7 +11,21 @@ control does not justify a different device outcome.  [Deviations require approv
 does not share.  Bluetooth, Home Assistant entities and Studio are common code and need no change for an ordinary
 model.  If one does, either the light does something new or the common code is wrong.
 
-**How we establish correctness.** These are four responsibilities, not four software layers.
+**Three responsibilities in the code.** Kaitai describes the wire.  The model maps integration operations to that
+wire and replies back to integration state.  The integration executes the map; it does not interpret the product.
+
+| Owner | Decides | Does not decide |
+|---|---|---|
+| [Kaitai](../custom_components/ha_govee_led_ble/protocol/blocks/) and each SKU's `.ksy` | Message boundaries, fields, signedness, discriminators and valid write layouts | Which controller is present or which features to offer |
+| Each model's `__init__.py` | How to identify the lamp, its capabilities, geometry, writers, converters, reply meanings and confirmation requirements | How to manage a connection, queue a request or publish HA state |
+| [Integration](../custom_components/ha_govee_led_ble/runtime/) | Collect observations, apply the declared rules, execute transactions and reconcile requests with replies | SKU-specific branches, byte offsets or product defaults |
+
+For example, [H617A](../custom_components/ha_govee_led_ble/models/h617a/__init__.py) declares its protocol IDs,
+15 sections, shared capabilities and writable `KelvinRange(2000, 9000)`.  The schema describes the temperature field.
+The range limits the picker and writes, not what the lamp may report.  Studio and HA consume the same resolved
+capabilities; neither reconstructs them from a protocol ID, a packet layout or a similar product.
+
+**How we establish correctness.** Review these four questions separately from the three code responsibilities.
 
 | Responsibility | Question | Check against |
 |---|---|---|
@@ -182,8 +196,9 @@ models/
 | Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. The third number's meaning is unproven. |
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
 | Wi-Fi hardware / firmware version | The Wi-Fi chip's own versions, reported by models with one (H6199, queries `0x20` and `0x21`). Part of identity where a model reads them: the H6199's video settings depend on them, as in the reference. |
-| Identity | Everything known about the lamp: protocol ID, firmware, hardware and any extra versions. |
-| Identity source | Where a model gets each identity value: the advertisement or a query. A query can supply versions, the protocol ID or the physical light count. Declared per model, never assumed. |
+| Observation | What this lamp advertised or returned in a reply.  An entry fallback is configuration, not an observation. |
+| Identity policy | `Model.identity`: the accepted names and IDs, required and optional reads, fallbacks and selection rules.  Fixed before any capability rule runs. |
+| Selected identity | The inputs to the model's rules.  Keep the ID supplied by the lamp or configuration distinct from the effective ID used for rules.  Neither is a universal controller generation. |
 | Rule | A model setting that depends on identity, written as data. |
 | Facet | One thing a rule can set: a whole setting, a field (`scenes.scene_formats`), a mapping entry, or a set member (`capabilities.segment_brightness`). |
 
@@ -212,6 +227,11 @@ H6139: type or code below 10/1), `original_controller_below` resolves those as n
 listed ones on the newest rules.  The reported ID stays in diagnostics; no repair is raised.
 
 **One path for every model:**
+
+**Discover → admit → connect → read identity → resolve capabilities → read state → operate.**
+The declaration is enough to recognise and query the lamp.  It is not permission to operate it.
+When a single combined reply supplies both identity and state, resolve its identity before interpreting dependent fields.
+Do not add a second query, delay or separate Bluetooth stack to reproduce these logical steps.
 
 1. Learn the identity from the sources the model declares. Most protocol IDs come from advertisements.
    Models that declare `Read.PROTOCOL_ID` take the pair from its reply on the current connection instead.
@@ -254,15 +274,13 @@ An unreported optional version satisfies no condition;
 if a later reply changes the rule outcomes, the entry reloads. Rules may change status reads but not identity reads
 or the retained palette read.
 
-**A model's reads.** `StandardStatus` keeps two declarations apart, named for what they are; a
-value may be in one, the other or both:
+**A model's reads.** Keep the fixed identity plan separate from the state it selects:
 
-- `connect`: what a new connection reads once, each read required or optional. The reference determines which reads
-  we make and which replies we need, but we use our own order: all identity reads first, including the physical light
-  count where required, then power, brightness, mode and segment pages. The identity determines how those replies
-  are read and how many segment pages to request. We do not set the clock because we offer no timers.
-  Models using the standard sequence need no declaration.
-- `polled`: which values a held connection asks for again and on which schedule (§6).
+- `identity.reads`: firmware and hardware by default, plus any required or optional identity queries.
+  A model using `status.bulk_connect` instead declares `reads=()` and gets identity in that combined reply.
+- `status.connect`: initial state, usually power, brightness, mode and segment pages.  Rules can change these reads,
+  not the queries needed to select them.  We do not set the clock because we offer no timers.
+- `status.polled`: which values a held connection asks for again and on which schedule (§6).
   `reread_on` names events that repeat the state and settings reads, currently power changing outside the integration.
   Lamp reports and the confirmation reads in `Model.confirm` also keep values current.
 
@@ -271,8 +289,11 @@ Studio categories, the features and effects it offers, the route an effect start
 see) is worked out from that lamp's resolved identity, never from the model as declared and never kept from before
 setup read it. While the entry is loaded, rule and protocol-ID changes reload the entry; a light-count change updates
 the resolved geometry in place without dropping a held connection.
-Choices made before any lamp is known (setup and option forms, whether Studio is registered, which
-entities exist) offer what some identity of the model takes, and the lamp's identity then narrows them.
+`any_identity(model)` returns `ModelAvailability`, the union across rule outcomes for entity creation, setup
+options and Studio registration.  It has no writers.  A feature in that union need not work on this lamp.
+Use the resolved `Model` for entity availability, Studio's device catalogue, validation and transmission.
+Keep `Capability` for light operations, `Control` for settings and `EffectKind` for effect routes.
+Seeing a reply is not by itself a grant to edit or send the corresponding effect.
 
 Diagnostics and the setup retry message name the missing value and its source. The protocol
 ID is checked again on every connection. An advertisement without a protocol ID (no manufacturer data, broadcast

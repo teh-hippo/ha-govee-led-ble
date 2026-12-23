@@ -10,13 +10,13 @@ from ..vocab import (
     FLAGGED_WHOLE_COLOUR,
     RGB_MUSIC,
     RGB_MUSIC_WITH_PALETTE,
-    VERSION_READS,
     WHOLE_BASIC_FAMILIES,
     BrightnessRegister,
     Capability,
     Case,
     Clock,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Outcome,
@@ -42,12 +42,17 @@ _BRIGHTNESS_REGISTER = BrightnessRegister(20, 254)
 
 MODEL = Model(
     sku="H6181",
-    protocol_ids=_PROTOCOL_IDS,
+    identity=IdentityPolicy(
+        protocol_ids=_PROTOCOL_IDS,
+        protocol_id_names=("GBK_",),
+        require_named_protocol_id=True,
+        require_listed_protocol_id=True,
+    ),
     capabilities=frozenset({Capability.POWER, Capability.BRIGHTNESS, Capability.RGB, Capability.COLOUR_TEMP}),
     geometry=Geometry(sections=1),
     commands=_COMMANDS,
     status=StandardStatus(
-        connect=(*VERSION_READS, *status.connection_reads),
+        connect=status.connection_reads,
         polled=(
             PolledRead(Read.POWER, Clock.EVERY_POLL),
             PolledRead(Read.BRIGHTNESS, Clock.STATE),
@@ -146,7 +151,4 @@ MODEL = Model(
             otherwise=Outcome(capabilities_music=False, music=None),
         ),
     ),
-    protocol_id_names=("GBK_",),
-    require_named_protocol_id=True,
-    require_listed_protocol_id=True,
 )

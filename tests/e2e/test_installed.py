@@ -16,10 +16,8 @@ from custom_components.ha_govee_led_ble.const import (
     DOMAIN,
     address_id,
 )
-from custom_components.ha_govee_led_ble.models import status
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
-    SEGMENT_READS,
     VERSION_READS,
     ConnectRead,
     Control,
@@ -40,10 +38,7 @@ COUNTED = replace(
     parts=(),
     geometry=Geometry(SectionLayout(per_section=4, max_sections=56), lights=LIGHTS),
     controls=frozenset({Control.LIGHT_COUNT}),
-    status=replace(
-        PARTS.status,
-        connect=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT), *status.connection_reads, *SEGMENT_READS),
-    ),
+    identity=replace(PARTS.identity, reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT))),
 )
 ADDR = address_id(ADDRESS)
 COUNTING = sorted(
@@ -62,7 +57,7 @@ def test_fixed_sections_report_nominal_lights_only_for_count_read(monkeypatch, r
     model = replace(
         PARTS,
         geometry=Geometry(14, lights=50),
-        status=COUNTED.status if reads_count else PARTS.status,
+        identity=COUNTED.identity if reads_count else PARTS.identity,
     )
     monkeypatch.setitem(SYNTHETIC_MODELS, model.sku, model)
     lamp = Lamp(lamp_for(model.sku))

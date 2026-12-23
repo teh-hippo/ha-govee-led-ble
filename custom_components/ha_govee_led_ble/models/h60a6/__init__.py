@@ -8,7 +8,6 @@ from ..vocab import (
     NATIVE_BODIES,
     NATIVE_BODY_SUBTYPE,
     STANDARD_CONFIRM,
-    VERSION_READS,
     WHOLE_COLOUR,
     Capability,
     Case,
@@ -18,6 +17,7 @@ from ..vocab import (
     EffectKind,
     EffectRoute,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     NativeFamily,
@@ -164,7 +164,7 @@ _PARTS = (
 )
 _STATUS = StandardStatus(
     segment_group_size=4,
-    connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
+    connect=(ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
     polled=(PolledRead(Read.POWER, Clock.EVERY_POLL), PolledRead(Read.COLOUR_MODE, Clock.STATE)),
     bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}),
 )
@@ -189,7 +189,7 @@ _SECTIONS = replace(
 
 MODEL = Model(
     sku="H60A6",
-    protocol_ids=_PROTOCOL_IDS,
+    identity=IdentityPolicy(protocol_ids=_PROTOCOL_IDS),
     capabilities=frozenset({Capability.POWER, Capability.BRIGHTNESS, Capability.SCENE}),
     geometry=Geometry(sections=_SEGMENTS, lights=133),
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500)),

@@ -9,6 +9,7 @@ from ..vocab import (
     Control,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     NativeFamily,
@@ -30,7 +31,7 @@ _CONTROLS = frozenset({Control.GRADUAL})
 
 MODEL = Model(
     sku="H6020",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)})),
     capabilities=frozenset(
         {
             Capability.POWER,

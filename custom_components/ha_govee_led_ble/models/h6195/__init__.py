@@ -10,6 +10,7 @@ from ..vocab import (
     RGB_MUSIC_WITH_PALETTE,
     RGB_SCENE_OPERATIONS,
     STANDARD_CONFIRM,
+    VERSION_READS,
     WHOLE_BASIC_FAMILIES,
     WHOLE_COLOUR,
     WHOLE_MUSIC,
@@ -20,6 +21,7 @@ from ..vocab import (
     ConnectRead,
     Control,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -49,8 +51,11 @@ _NUMBERED_EARLY_EDITOR = replace(EARLY_EDITOR_ROUTE, upload_destination=True)
 
 MODEL = Model(
     sku="H6195",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2)}) | _LATER_IDS,
-    require_listed_protocol_id=True,
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2)}) | _LATER_IDS,
+        require_listed_protocol_id=True,
+        reads=(*VERSION_READS, ConnectRead(Read.PROTOCOL_ID)),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -69,7 +74,7 @@ MODEL = Model(
     ),
     status=StandardStatus(
         brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
-        connect=(*status.VERSION_READS, ConnectRead(Read.PROTOCOL_ID), *status.connection_reads),
+        connect=status.connection_reads,
         polled=(
             PolledRead(Read.POWER, Clock.EVERY_POLL),
             PolledRead(Read.BRIGHTNESS, Clock.STATE),

@@ -1,10 +1,9 @@
 """Govee Permanent Outdoor Lights 2, 150 ft."""
 
-from .. import capabilities, outdoor_lights, status
+from .. import capabilities, outdoor_lights
 from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     PHYSICAL_IC_PAINT,
-    SEGMENT_READS,
     VERSION_READS,
     WIFI_VERSION_READS,
     Case,
@@ -12,6 +11,7 @@ from ..vocab import (
     ConnectRead,
     Control,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Outcome,
@@ -30,7 +30,10 @@ _SCENE_GROUP_PROTOCOLS = frozenset({ProtocolId(1, 2), ProtocolId(2, 1)})
 
 MODEL = Model(
     sku="H705F",
-    protocol_ids=frozenset({ProtocolId(1, 1)}) | _SCENE_GROUP_PROTOCOLS,
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1)}) | _SCENE_GROUP_PROTOCOLS,
+        reads=(*VERSION_READS, *WIFI_VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
+    ),
     capabilities=capabilities.segmented_rgbic,
     geometry=Geometry(
         SectionLayout(4, 27, round_up=False, max_lights=108),
@@ -40,13 +43,6 @@ MODEL = Model(
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500)),
     status=StandardStatus(
         segment_group_size=4,
-        connect=(
-            *VERSION_READS,
-            *WIFI_VERSION_READS,
-            ConnectRead(Read.PHYSICAL_IC_COUNT),
-            *status.connection_reads,
-            *SEGMENT_READS,
-        ),
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     music=outdoor_lights.MUSIC,

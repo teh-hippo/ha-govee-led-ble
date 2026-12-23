@@ -18,7 +18,7 @@ def _settings_queries(sku: str) -> set[bytes]:
     model = lamp_for(sku).model
     needed = {
         frame[1]
-        for step in model.status.connect
+        for step in model.connect_reads
         if step.read is not Read.SEGMENTS
         for frame in frames(model, Query(step.read))
     }

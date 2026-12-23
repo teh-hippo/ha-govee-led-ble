@@ -1,6 +1,5 @@
 """H7025 outdoor bulb strings."""
 
-from .. import status
 from ..vocab import (
     EDITOR_ROUTE,
     FLAGGED_COLOUR_QUERY,
@@ -12,7 +11,6 @@ from ..vocab import (
     PALETTE_JUMPING,
     PALETTE_MARQUEE,
     PALETTE_STREAM,
-    SEGMENT_READS,
     STANDARD_MUSIC_MODES,
     STANDARD_PALETTE,
     BulbMusic,
@@ -22,6 +20,7 @@ from ..vocab import (
     Control,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -75,7 +74,14 @@ _SEPARATION = MusicParameterSpec.choice(BulbMusic.Direction.spread)
 
 MODEL = Model(
     sku="H7025",
-    protocol_ids=frozenset({ProtocolId(1, 1)}),
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1)}),
+        reads=(
+            ConnectRead(Read.FIRMWARE),
+            ConnectRead(Read.HARDWARE, optional=True),
+            ConnectRead(Read.CONFIGURED_STRINGS),
+        ),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -94,13 +100,6 @@ MODEL = Model(
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500)),
     status=StandardStatus(
         segment_group_size=4,
-        connect=(
-            ConnectRead(Read.FIRMWARE),
-            ConnectRead(Read.HARDWARE, optional=True),
-            ConnectRead(Read.CONFIGURED_STRINGS),
-            *status.connection_reads,
-            *SEGMENT_READS,
-        ),
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     scenes=Scenes("h7025", scene_formats=frozenset({0, 1})),

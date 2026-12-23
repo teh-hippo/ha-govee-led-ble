@@ -42,7 +42,7 @@ def test_normal_variants_keep_their_layers_but_change_start_after_saving(sku: st
     if sku == "H6127":
         model = resolve(base, "1.04.00", "1.00.02", (1, 1))
     else:
-        model = resolve(base, "1.06.10", "1.00.05", max(base.protocol_ids), lights=base.lights or 80)
+        model = resolve(base, "1.06.10", "1.00.05", max(base.identity.protocol_ids), lights=base.lights or 80)
     for variant, selector in enumerate((501, 501, 502, 503, 503, 504, 504, 505, 506, 506, 506, 507, 507), 20):
         content = layered_template(model, variant)
         draft = compile_content(model, content, draft=True)
@@ -60,8 +60,8 @@ def test_normal_variants_keep_their_layers_but_change_start_after_saving(sku: st
 def test_bloom_reapplies_saved_edits_at_the_current_light_count(
     variant: int, widths: tuple[int, int], draft: bool
 ) -> None:
-    original = resolve(STRIP, "1.06.10", "1.00.05", max(STRIP.protocol_ids), lights=50)
-    current = resolve(STRIP, "1.06.10", "1.00.05", max(STRIP.protocol_ids), lights=275)
+    original = resolve(STRIP, "1.06.10", "1.00.05", max(STRIP.identity.protocol_ids), lights=50)
+    current = resolve(STRIP, "1.06.10", "1.00.05", max(STRIP.identity.protocol_ids), lights=275)
     content = layered_template(original, variant)
     content["layers"][2]["colour_speed"] = 73
     content["layers"][2]["selection"]["type"] = 2

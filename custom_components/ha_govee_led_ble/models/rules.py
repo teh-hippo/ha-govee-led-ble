@@ -17,7 +17,7 @@ from .normal_presets import normal_presets
 from .versions import Version, parse
 
 if TYPE_CHECKING:
-    from .vocab import Model, Outcome
+    from .vocab import Capability, Control, EffectKind, Model, Outcome, Part
 
 
 class IdentityValue(StrEnum):
@@ -47,12 +47,12 @@ _VERSIONS = (IdentityValue.FIRMWARE, IdentityValue.HARDWARE, IdentityValue.WIFI_
 
 @dataclass(frozen=True)
 class Seen:
-    """What the lamp reported: its versions, and its protocol ID once an advertisement has been seen."""
+    """Inputs to rules after the model has selected the applicable versions and protocol ID."""
 
     firmware: Version | None
     hardware: Version | None
     protocol_id: ProtocolId | None
-    advertised: bool
+    protocol_known: bool
     wifi_firmware: Version | None = None
     wifi_hardware: Version | None = None
 
@@ -93,12 +93,12 @@ class When:
         )
 
     def uses(self) -> frozenset[IdentityValue]:
-        unseen = Seen(None, None, None, advertised=False)
+        unseen = Seen(None, None, None, protocol_known=False)
         versions = {name for name, _value, *bounds in self._bounds(unseen) if bounds != [None, None, None]}
         return frozenset(versions | ({IdentityValue.PROTOCOL_ID} if self.protocol_ids is not None else set()))
 
     def __post_init__(self) -> None:
-        unseen = Seen(None, None, None, advertised=False)
+        unseen = Seen(None, None, None, protocol_known=False)
         for _name, _value, least, below, one_of in self._bounds(unseen):
             for version in (*filter(None, (least, below)), *(one_of or ())):
                 if parse(version) is None:
@@ -106,7 +106,7 @@ class When:
 
     def holds(self, seen: Seen) -> bool:
         """Whether every condition holds. A value the lamp has not reported holds none."""
-        if self.protocol_ids is not None and (not seen.advertised or seen.protocol_id not in self.protocol_ids):
+        if self.protocol_ids is not None and (not seen.protocol_known or seen.protocol_id not in self.protocol_ids):
             return False
         for _name, value, least, below, one_of in self._bounds(seen):
             if least is None and below is None and one_of is None:
@@ -180,28 +180,43 @@ def required(model: Model) -> frozenset[IdentityValue]:
     identity_reads = {value.value: value for value in IdentityValue}
     reads = {
         identity_reads[step.read.value]
-        for step in model.status.connect
+        for step in model.identity.reads
         if not step.optional and step.reply_interval is None and step.read.value in identity_reads
     }
     reads.update(identity_reads[domain] for domain in model.status.bulk_connect if domain in identity_reads)
-    needs_pair = model.require_listed_protocol_id or IdentityValue.PROTOCOL_ID in _uses(model)
-    advertised = {IdentityValue.PROTOCOL_ID} if needs_pair else set()
-    return frozenset(reads | advertised)
+    needs_pair = model.identity.require_listed_protocol_id or IdentityValue.PROTOCOL_ID in _uses(model)
+    if needs_pair:
+        reads.add(IdentityValue.PROTOCOL_ID)
+    return frozenset(reads)
 
 
 def _uses(model: Model) -> frozenset[IdentityValue]:
     return frozenset().union(*(rule.uses() for rule in model.rules))
 
 
-def any_identity(model: Model) -> Model:
-    """The model with what any of its identities shows: each control and part is an entity
-    whatever this lamp's identity."""
+@dataclass(frozen=True)
+class ModelAvailability:
+    """The union for entity and options setup, deliberately without writers or command parameters."""
+
+    capabilities: frozenset[Capability]
+    effects: frozenset[EffectKind]
+    scene_groups_enabled: bool
+    calibrate_white_balance: bool
+    refresh_installation: bool
+    initialise_projector: bool
+    controls: frozenset[Control]
+    parts: tuple[Part, ...]
+
+
+def any_identity(model: Model) -> ModelAvailability:
     found = outcomes(model)
-    return replace(
-        model,
+    return ModelAvailability(
+        capabilities=frozenset().union(*(m.capabilities for m in found)),
+        effects=frozenset(kind for m in found for kind in m.effects),
+        scene_groups_enabled=any(m.scene_groups_enabled for m in found),
         calibrate_white_balance=any(m.calibrate_white_balance for m in found),
         refresh_installation=any(m.refresh_installation for m in found),
-        projector_split=next((m.projector_split for m in found if m.projector_split is not None), None),
+        initialise_projector=any(m.projector_split is not None for m in found),
         controls=frozenset().union(*(m.controls for m in found)),
         parts=tuple({part.key: part for m in found for part in m.parts}.values()),
     )
@@ -309,7 +324,7 @@ def outcomes(model: Model) -> tuple[Model, ...]:
 
 def _samples(model: Model) -> Iterator[Seen]:
     """One identity for each way the rules tell lamps apart."""
-    unseen = Seen(None, None, None, advertised=False)
+    unseen = Seen(None, None, None, protocol_known=False)
     points: dict[IdentityValue, set[Version | None]] = {value: {(0, 0, 0)} for value in _VERSIONS}
     for when in (when for rule in model.rules for case in rule.cases for when in case.when):
         for value, _seen, least, below, one_of in when._bounds(unseen):
@@ -321,5 +336,5 @@ def _samples(model: Model) -> Iterator[Seen]:
     for value in set(_VERSIONS) - required_values:
         points[value].add(None)
     firmware, hardware, wifi_firmware, wifi_hardware = (points[value] for value in _VERSIONS)
-    for found in product(firmware, hardware, (*model.protocol_ids, None), wifi_firmware, wifi_hardware):
+    for found in product(firmware, hardware, (*model.identity.protocol_ids, None), wifi_firmware, wifi_hardware):
         yield Seen(found[0], found[1], found[2], True, found[3], found[4])

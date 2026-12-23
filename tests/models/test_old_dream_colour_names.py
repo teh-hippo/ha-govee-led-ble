@@ -14,16 +14,23 @@ SKUS = ("H6102", "H6117", "H6125", "H6127")
 )
 def test_only_the_names_the_reference_parses_supply_the_protocol_id(sku: str, prefix: str, supplies_id: bool) -> None:
     identity = Identity(MODELS[sku])
-    pair = max(MODELS[sku].protocol_ids)
+    pair = max(MODELS[sku].identity.protocol_ids)
     name = f"{prefix}{sku[1:] if prefix.startswith('GV') else sku}_EEFF"
     identity.observe_advertisement(frozenset({pair}), name)
     identity.firmware, identity.hardware = "1.03.01", "1.00.03"
     assert identity.missing == []
-    expected = resolve(MODELS[sku], "1.03.01", "1.00.03", pair if supplies_id else None, advertised=True)
+    expected = resolve(MODELS[sku], "1.03.01", "1.00.03", pair if supplies_id else None)
     assert identity.current == expected
 
 
-def test_a_restored_legacy_pair_still_applies() -> None:
+def test_configured_identity_is_a_fallback_not_an_advertisement() -> None:
     identity = Identity(MODELS["H6102"])
     identity.configure({"h6102_app_firmware": "1.01.19", "h6102_app_hardware": "1.00.03", "h6102_pact": "10/1"})
-    assert identity.protocol_id == ProtocolId(10, 1)
+    identity.advertisement({}, "Govee_H6102_ABCD")
+    assert not identity.missing and not identity.advertised
+    assert identity.protocol_id == ProtocolId(10, 1) and not identity.protocol_ids
+    assert identity.current.segments == 1
+    identity.advertisement({0x8803: bytes.fromhex("ec000101")}, "GBK_H6102_ABCD")
+    identity.update({"firmware": "1.03.01"})
+    assert identity.protocol_id == (1, 1) and identity.hardware == "1.00.03"
+    assert identity.current.segments == 15

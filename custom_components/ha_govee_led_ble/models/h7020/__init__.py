@@ -19,6 +19,7 @@ from ..vocab import (
     Control,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     LayeredPreset,
     Model,
@@ -39,7 +40,6 @@ from ..vocab import (
 )
 
 _IDS = frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})
-_IDENTITY_READS = (*VERSION_READS, ConnectRead(Read.CONFIGURED_STRINGS))
 
 _SUPPORTED = Outcome(
     capabilities=frozenset(
@@ -71,18 +71,21 @@ _SUPPORTED = Outcome(
     scenes=Scenes("h7020", scene_formats=frozenset({0, 1})),
     status=StandardStatus(
         segment_group_size=3,
-        connect=(*_IDENTITY_READS, *status.connection_reads, *SEGMENT_READS, ConnectRead(Read.GRADUAL, optional=True)),
+        connect=(*status.connection_reads, *SEGMENT_READS, ConnectRead(Read.GRADUAL, optional=True)),
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
 )
 _BASE_CAPABILITIES = frozenset({Capability.POWER, Capability.BRIGHTNESS})
 _BASE_STATUS = StandardStatus(
-    connect=(*_IDENTITY_READS, ConnectRead(Read.POWER), ConnectRead(Read.BRIGHTNESS)),
+    connect=(ConnectRead(Read.POWER), ConnectRead(Read.BRIGHTNESS)),
     polled=(PolledRead(Read.POWER, Clock.EVERY_POLL), PolledRead(Read.BRIGHTNESS, Clock.STATE)),
 )
 MODEL = Model(
     sku="H7020",
-    protocol_ids=_IDS,
+    identity=IdentityPolicy(
+        protocol_ids=_IDS,
+        reads=(*VERSION_READS, ConnectRead(Read.CONFIGURED_STRINGS)),
+    ),
     capabilities=_BASE_CAPABILITIES,
     geometry=Geometry(SectionLayout(1, 30, max_lights=30), lights=30, configured_strings=ConfiguredStrings(15, 2)),
     commands=StandardCommands(

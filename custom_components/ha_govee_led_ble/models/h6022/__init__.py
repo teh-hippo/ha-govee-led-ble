@@ -8,13 +8,13 @@ from ..vocab import (
     MUSIC_PALETTE,
     MUSIC_PALETTE_MAX,
     PICKER_WHOLE_COLOUR,
-    VERSION_READS,
     Capability,
     Clock,
     CompactMusic,
     ConnectRead,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -63,7 +63,7 @@ _VERTICAL = (PaletteSubstyle(13, "up", "Up"), PaletteSubstyle(14, "down", "Down"
 
 MODEL = Model(
     sku="H6022",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1), ProtocolId(2, 2)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1), ProtocolId(2, 2)})),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -127,7 +127,7 @@ MODEL = Model(
         ),
     ),
     status=StandardStatus(
-        connect=(*VERSION_READS, *status.connection_reads, ConnectRead(Read.GRADUAL, optional=True)),
+        connect=(*status.connection_reads, ConnectRead(Read.GRADUAL, optional=True)),
         polled=(
             PolledRead(Read.POWER, Clock.EVERY_POLL),
             PolledRead(Read.BRIGHTNESS, Clock.STATE),

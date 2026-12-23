@@ -19,6 +19,7 @@ from ..vocab import (
     Control,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -114,8 +115,11 @@ def _switched(slug: str, setting: str) -> MusicMode:
 
 MODEL = Model(
     sku="H7046",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)}),
-    require_listed_protocol_id=True,
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)}),
+        require_listed_protocol_id=True,
+        reads=(),
+    ),
     capabilities=capabilities.segmented_rgbic,
     geometry=Geometry(SectionLayout(55, 20, round_up=False), lights=1100),
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500), bulb_colours=True),

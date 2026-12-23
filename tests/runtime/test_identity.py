@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
     Case,
     ConnectRead,
@@ -43,7 +44,10 @@ OLDER_LAMP = {0x8800: bytes.fromhex("ec000a01")}  # broadcast version 0 carries 
 
 @pytest.mark.parametrize("pair", [None, ProtocolId(1, 2), ProtocolId(99, 1)])
 def test_strict_admission_precedes_fallback_and_identity_reads(pair: ProtocolId | None) -> None:
-    model = replace(MODEL, require_listed_protocol_id=True, protocol_ids=frozenset({ProtocolId(1, 1)}))
+    model = replace(
+        MODEL,
+        identity=replace(MODEL.identity, require_listed_protocol_id=True, protocol_ids=frozenset({ProtocolId(1, 1)})),
+    )
     identity = Identity(model)
     identity.observe_advertisement(frozenset() if pair is None else frozenset({pair}))
     with pytest.raises(ProtocolConflictError):
@@ -73,13 +77,34 @@ def test_a_rule_on_the_protocol_id_waits_for_an_advertisement() -> None:
     assert identity.missing == ["protocol ID (from its advertisement)"]
 
 
+@pytest.mark.parametrize("sku", sorted(MODELS))
+def test_listed_controllers_survive_an_incomplete_scan(sku: str) -> None:
+    model = MODELS[sku]
+    policy = model.identity
+    for pair in policy.protocol_ids:
+        prefixes = next((names for names, ids in policy.protocol_routes if pair in ids), policy.protocol_id_names)
+        name = f"{(prefixes or ('ihoment_',))[0]}{sku}_ABCD"
+        identity = Identity(model)
+        identity.advertisement(_advertising(pair), name)
+        if policy.queries_protocol:
+            assert identity.protocol_id is None and identity.missing
+            identity.update({"protocol_id": str(pair)})
+        assert identity.protocol_id == pair
+        identity.advertisement({}, name)
+        assert identity.selection.effective == pair
+        assert not identity.selection.unlisted
+
+
 def test_a_model_without_such_a_rule_does_not_wait() -> None:
     assert _identified(MODEL).missing == []
 
 
 @pytest.mark.parametrize("require_pair", [False, True])
 def test_pairless_named_record_only_delays_opted_in_models(require_pair: bool) -> None:
-    model = replace(BY_PROTOCOL, protocol_id_names=("GBK_",), require_named_protocol_id=require_pair)
+    model = replace(
+        BY_PROTOCOL,
+        identity=replace(BY_PROTOCOL.identity, protocol_id_names=("GBK_",), require_named_protocol_id=require_pair),
+    )
     identity = _identified(model)
     identity.advertisement({0x8803: b"\xec"}, "GBK_test")
     assert identity.advertised is not require_pair
@@ -137,7 +162,7 @@ def test_an_advertisement_without_manufacturer_data_is_an_older_lamp() -> None:
 
 
 def test_a_protocol_id_counts_only_under_the_names_the_model_reads_it_under() -> None:
-    model = replace(BY_PROTOCOL, protocol_id_names=("GBK_",))
+    model = replace(BY_PROTOCOL, identity=replace(BY_PROTOCOL.identity, protocol_id_names=("GBK_",)))
     for name, scenes in (
         (f"ihoment_{MODEL.sku}_EEFF", OTHERWISE),
         (f"GBK_{MODEL.sku}_EEFF", ON_LISTED),
@@ -179,7 +204,7 @@ def test_a_model_counting_installed_lights_waits_for_the_count() -> None:
     counted = replace(
         MODEL,
         geometry=Geometry(SectionLayout(per_section=2, max_sections=10), lights=20),
-        status=replace(MODEL.status, connect=(*MODEL.status.connect, ConnectRead(Read.PHYSICAL_IC_COUNT))),
+        identity=replace(MODEL.identity, reads=(*MODEL.identity.reads, ConnectRead(Read.PHYSICAL_IC_COUNT))),
     )
     identity = _identified(counted)
     assert identity.missing == ["installed light count"]

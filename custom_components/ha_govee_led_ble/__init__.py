@@ -136,7 +136,7 @@ def _flag_unlisted_protocol_id(hass: HomeAssistant, entry: ConfigEntry, coordina
     facts = {
         "model": model.sku,
         "protocol_id": str(identity.protocol_id),
-        "using_protocol_id": str(model.newest_protocol_id),
+        "using_protocol_id": str(identity.selection.effective),
         "firmware": str(identity.firmware),
         "hardware": str(identity.hardware),
     }

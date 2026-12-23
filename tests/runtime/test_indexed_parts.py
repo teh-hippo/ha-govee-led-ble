@@ -61,7 +61,7 @@ def test_indexed_status_needs_explicit_dialect() -> None:
 @INDEXED_LAMP
 async def test_hardware_opcode_waits_through_silence_and_keeps_identity_on_empty(hass, lamp) -> None:
     step = ConnectRead(Read.HARDWARE, reply_interval=0.001)
-    model = replace(MODEL, status=replace(MODEL.status, connect=(step, *MODEL.status.connect)))
+    model = replace(MODEL, identity=replace(MODEL.identity, reads=(step,)))
     device = Device(hass, ADDRESS, model)
     lamp.drop[Domain.hardware] = MAX_CONSECUTIVE_MISSES + 1
     with pytest.raises(UnansweredError, match="hardware"):
@@ -87,7 +87,11 @@ async def test_hardware_opcode_waits_through_silence_and_keeps_identity_on_empty
 @INDEXED_LAMP
 async def test_hardware_send_failure_propagates(hass, lamp, monkeypatch) -> None:
     step = ConnectRead(Read.HARDWARE, reply_interval=0.001)
-    device = Device(hass, ADDRESS, replace(MODEL, status=replace(MODEL.status, connect=(step,))))
+    device = Device(
+        hass,
+        ADDRESS,
+        replace(MODEL, identity=replace(MODEL.identity, reads=(step,)), status=replace(MODEL.status, connect=())),
+    )
     attempts = 0
 
     async def fail_write(client, uuid, data, response=False):
@@ -350,7 +354,7 @@ async def test_interrupted_head_attempt_stays_requested_until_fresh_observation(
 @INDEXED_LAMP
 @pytest.mark.parametrize("cancelled", [False, True])
 async def test_interrupted_identity_read_withdraws_unsent_head_request(hass, lamp, monkeypatch, cancelled) -> None:
-    model = replace(MODEL, status=replace(MODEL.status, connect=(*VERSION_READS, *MODEL.status.connect)))
+    model = replace(MODEL, identity=replace(MODEL.identity, reads=VERSION_READS))
     device = Device(hass, ADDRESS, model)
     device.state.observe({("part", 0): False})
     started = asyncio.Event()

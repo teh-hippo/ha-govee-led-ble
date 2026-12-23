@@ -14,6 +14,7 @@ from ..vocab import (
     CountedPaletteMusic,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -42,7 +43,10 @@ _STYLE_PARAMETERS = {"style": MusicParameterSpec.choice(CountedPaletteMusic.Musi
 
 MODEL = Model(
     sku="H60B2",
-    protocol_ids=frozenset({ProtocolId(1, 1)}),
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1)}),
+        reads=(ConnectRead(Read.FIRMWARE), ConnectRead(Read.HARDWARE, reply_interval=6)),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -63,8 +67,6 @@ MODEL = Model(
     ),
     status=StandardStatus(
         connect=(
-            ConnectRead(Read.FIRMWARE),
-            ConnectRead(Read.HARDWARE, reply_interval=6),
             ConnectRead(Read.POWER),
             ConnectRead(Read.BRIGHTNESS),
             ConnectRead(Read.COLOUR_MODE),

@@ -15,6 +15,7 @@ from ..vocab import (
     Control,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Outcome,
@@ -43,7 +44,7 @@ _STATUS = StandardStatus(
 
 MODEL = Model(
     sku="H6072",
-    protocol_ids=_PROTOCOL_IDS,
+    identity=IdentityPolicy(protocol_ids=_PROTOCOL_IDS),
     capabilities=frozenset(
         {
             Capability.POWER,

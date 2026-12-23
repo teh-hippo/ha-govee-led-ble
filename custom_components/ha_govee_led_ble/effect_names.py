@@ -25,7 +25,8 @@ from .effects.content import (
     SIZED_PALETTE_KIND,
     VIDEO_KIND,
 )
-from .models.vocab import Capability, EffectKind, Model, outcomes
+from .models.rules import ModelAvailability
+from .models.vocab import Capability, EffectKind, Model, any_identity
 
 _LABELS = {
     "scenes": "Scene",
@@ -74,22 +75,21 @@ _SAVED_ID_CHARS = 8  # enough of a saved effect's id to tell two of the same nam
 _QUOTES = "\"'\u201c\u201d\u2018\u2019"
 
 
-def supported_categories(model: Model) -> tuple[str, ...]:
+def supported_categories(model: Model | ModelAvailability) -> tuple[str, ...]:
     native = {"scenes"} if Capability.SCENE in model.capabilities else set()
     native |= {"reactive"} if Capability.MUSIC in model.capabilities else set()
     native |= {"video"} if Capability.VIDEO in model.capabilities else set()
     uploaded = {category for kind, category in _EFFECT_CATEGORIES.items() if kind in model.effects}
     if model.scene_groups_enabled:
         uploaded.add("multi_layered")
-    if model.effects.keys() & {EffectKind.DRAWING, EffectKind.PROJECTION}:
+    if EffectKind.DRAWING in model.effects or EffectKind.PROJECTION in model.effects:
         uploaded.add("advanced")
     return tuple(category for category in EFFECT_CATEGORIES if category in native | uploaded)
 
 
 def every_category(model: Model) -> tuple[str, ...]:
     """What some identity of the model takes: the choices offered before any lamp's identity is known."""
-    found = {category for outcome in outcomes(model) for category in supported_categories(outcome)}
-    return tuple(category for category in EFFECT_CATEGORIES if category in found)
+    return supported_categories(any_identity(model))
 
 
 def categories_from_options(model: Model, options: Mapping[str, Any]) -> frozenset[str]:

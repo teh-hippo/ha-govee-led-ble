@@ -123,11 +123,13 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   Only the second is read, and no reset is offered.
 - **No general protocol ID query fallback.** Identity normally uses advertisements, with an existing entry's
   configured protocol ID as a fallback on H6102. H6195 requires a query reply and does not compare it against
-  the advertisement.
+  the advertisement.  For 2/1 we have not established whether the queried ID also selects the music command.
+  On H6102, H6125 and H6127 below firmware 1.03.01 and H6117 below hardware 1.00.02,
+  the locally observed ID alone may not distinguish every controller the reference can reopen.
 - **Additional identity inputs and rule conditions are not built:** identity from the encryption handshake or
   format-2 protocol ID marker, Bluetooth-name rule conditions, configured values outside H6102, protocol type or code
   ranges, same-family firmware and hardware, and tests for whether a value is known.
-  `Model.protocol_id_names` already filters which names may supply an advertised protocol ID.
+  `IdentityPolicy.protocol_id_names` already filters which names may supply an advertised protocol ID.
 - **The encryption flag comes from advertisements and markers only.** The reference also sets it from the cloud
   and a server SKU list, and keeps it across restarts. We keep it only in memory, so a lamp that advertises no
   flag and declares no version 1 or 2 marker connects as plaintext until it advertises the flag again.

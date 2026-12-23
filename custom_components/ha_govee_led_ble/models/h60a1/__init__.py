@@ -12,13 +12,13 @@ from ..vocab import (
     PALETTE_MARQUEE,
     PALETTE_STREAM,
     STANDARD_CONFIRM,
-    VERSION_READS,
     Capability,
     Case,
     Clock,
     ConnectRead,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Outcome,
@@ -40,14 +40,14 @@ _WHOLE = PaletteSubstyle(0, "whole", "Whole light")
 _PROTOCOL_IDS = frozenset({ProtocolId(1, 1), ProtocolId(2, 1), ProtocolId(2, 2)})
 _STATUS = StandardStatus(
     segment_group_size=4,
-    connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
+    connect=(ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
     polled=(PolledRead(Read.POWER, Clock.EVERY_POLL), PolledRead(Read.COLOUR_MODE, Clock.STATE)),
     queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
 )
 
 MODEL = Model(
     sku="H60A1",
-    protocol_ids=_PROTOCOL_IDS,
+    identity=IdentityPolicy(protocol_ids=_PROTOCOL_IDS),
     capabilities=frozenset({Capability.POWER, Capability.BRIGHTNESS, Capability.SCENE}),
     geometry=Geometry(sections=14, lights=14),
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500)),

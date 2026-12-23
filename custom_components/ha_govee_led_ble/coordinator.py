@@ -35,7 +35,7 @@ ENCRYPTION_LATCHES: HassKey[dict[str, EncryptionLatch]] = HassKey(f"{DOMAIN}_enc
 
 def _poll(model: Model, hold: bool) -> timedelta | None:
     """A lamp reports few outside changes itself, so the poll is how HA sees them; a held poll keeps the link busy."""
-    if not any(outcome.status.reads for outcome in outcomes(model)):
+    if not model.identity.reads and not any(outcome.status.reads for outcome in outcomes(model)):
         return None
     return timedelta(seconds=model.pacing.hold_poll) if hold else _RELEASE_POLL
 
@@ -151,7 +151,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             identity.firmware,
             identity.hardware,
             protocol_id,
-            advertised=identity.advertised or protocol_id is not None,
+            protocol_known=identity.protocol_known,
             wifi_firmware=identity.wifi_firmware,
             wifi_hardware=identity.wifi_hardware,
         )
@@ -164,7 +164,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         try:
             protocol_id = identity.protocol_id
             outcome = self._rule_outcome(protocol_id)
-            if self._protocol_id is None and protocol_id in self.model.protocol_ids and outcome == self._base:
+            if self._protocol_id is None and protocol_id in self.model.identity.protocol_ids and outcome == self._base:
                 self._protocol_id = protocol_id
             if (outcome, protocol_id) != (self._base, self._protocol_id):
                 return
@@ -207,14 +207,9 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
     def unlisted_protocol_id(self) -> bool:
         """A protocol ID the model does not list, run on the newest listed rules: our miss, so it is reported."""
         try:
-            protocol_id = self.device.identity.protocol_id
+            return self.device.identity.selection.unlisted
         except ProtocolConflictError:
             return False
-        return (
-            protocol_id is not None
-            and protocol_id not in self.model.protocol_ids
-            and not self.model.runs_original_controller(protocol_id)
-        )
 
     async def submit(
         self,

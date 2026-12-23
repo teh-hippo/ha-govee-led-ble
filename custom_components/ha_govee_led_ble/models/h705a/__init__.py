@@ -1,10 +1,9 @@
 """H705A permanent outdoor lights."""
 
-from .. import outdoor_lights, status
+from .. import outdoor_lights
 from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     PHYSICAL_IC_PAINT,
-    SEGMENT_READS,
     VERSION_READS,
     Capability,
     Case,
@@ -12,6 +11,7 @@ from ..vocab import (
     ConnectRead,
     Control,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Outcome,
@@ -31,7 +31,10 @@ _MANUAL = ProtocolId(1, 2)
 
 MODEL = Model(
     sku="H705A",
-    protocol_ids=frozenset({_REFRESH, _MANUAL}),
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({_REFRESH, _MANUAL}),
+        reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -52,7 +55,6 @@ MODEL = Model(
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
     status=StandardStatus(
         segment_group_size=4,
-        connect=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT), *status.connection_reads, *SEGMENT_READS),
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     controls=frozenset({Control.GRADUAL}),

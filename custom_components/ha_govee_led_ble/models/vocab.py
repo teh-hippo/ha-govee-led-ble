@@ -1,6 +1,6 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import KW_ONLY, dataclass, field, replace
 from enum import Enum, IntEnum, StrEnum, auto
 from types import MappingProxyType
@@ -93,6 +93,7 @@ from .effects import (
     native_body_kind,
 )
 from .geometry import ConfiguredStrings, Geometry, Recipe, SceneGroupLayout, SectionLayout
+from .identity import IdentityPolicy, ProtocolConflictError
 from .layer_patterns import BULB_RIBBON, bloom_layers, bulb_spin_layers, meteor_layers, shower_layers, stack_layers
 from .layered_presets import (
     DEFAULT_BLANK_LAYER,
@@ -949,26 +950,13 @@ STANDARD_GRADUAL_FACETS = Outcome(
 @dataclass(frozen=True)
 class Model:
     sku: str
-    protocol_ids: frozenset[ProtocolId]
+    identity: IdentityPolicy
     capabilities: frozenset[Capability]
     geometry: Geometry
     commands: StandardCommands
     status: StandardStatus
     rules: tuple[Rule, ...] = ()
     confirm: Mapping[Capability | EffectKind, Evidence] = STANDARD_CONFIRM
-    # Bluetooth name prefixes under which the reference reads the advertised protocol ID; under any other name the lamp
-    # counts as advertising none. None: under every name.
-    protocol_id_names: tuple[str, ...] | None = None
-    protocol_routes: tuple[tuple[tuple[str, ...], frozenset[ProtocolId]], ...] = ()
-    original_controller_names: tuple[str, ...] = ()
-    require_named_protocol_id: bool = False  # a pairless matching name cannot establish a fresh identity
-    require_listed_protocol_id: bool = False  # with the named gate, only that naming route requires a pair
-    unlisted_protocol_id_is_original: bool = False  # the reference runs an unlisted ID as the original controller
-    # The reference runs an ID as the original controller when its type is below this ID's type or its code is below
-    # this ID's code, compared separately (11/0 is below 10/1); other unlisted IDs follow the newest listed rules.
-    original_controller_below: ProtocolId | None = None
-    configured_identity_keys: tuple[str, str, str] | None = None
-    synthetic_hardware_before: str | None = None
     parts: tuple[Part, ...] = ()  # physically separate lights, each its own entity; none: the main light only
     scenes: Scenes | None = None
     scene_groups_enabled: bool = False
@@ -994,27 +982,6 @@ class Model:
     # Effect families (scenes, music, video) an entry lists when its options name none; None: every supported one.
     default_effect_families: frozenset[str] | None = None
     pacing: Pacing = Pacing()
-
-    @property
-    def newest_protocol_id(self) -> ProtocolId:
-        return max(self.protocol_ids)
-
-    def runs_original_controller(self, pair: ProtocolId) -> bool:
-        """Whether the reference runs this unlisted ID as the original controller rather than as a later one we lack."""
-        if pair in self.protocol_ids:
-            return False
-        below = self.original_controller_below
-        return self.unlisted_protocol_id_is_original or (
-            below is not None and (pair.protocol_type < below.protocol_type or pair.protocol_code < below.protocol_code)
-        )
-
-    def check_protocol(self, pair: ProtocolId | None) -> None:
-        if (
-            self.require_listed_protocol_id
-            and (pair is not None or not self.require_named_protocol_id)
-            and pair not in self.protocol_ids
-        ):
-            raise ProtocolConflictError(f"expected a listed protocol ID, got {pair}")
 
     @property
     def segments(self) -> int:
@@ -1139,15 +1106,21 @@ class Model:
         )
 
     @property
+    def connect_reads(self) -> tuple[ConnectRead, ...]:
+        """Individual queries on connection, excluding the combined reply and settings."""
+        return self.identity.reads + self.status.connect
+
+    @property
     def asked_once(self) -> frozenset[Read]:
         """The reads the lamp may leave unanswered."""
-        return frozenset(step.read for step in (*self.status.connect, *self.recovery_settings) if step.optional)
+        return frozenset(step.read for step in (*self.connect_reads, *self.recovery_settings) if step.optional)
 
     @property
     def reads(self) -> frozenset[Read]:
         bulk = {Read.BULK_STATUS, *self.bulk_domains} if self.status.bulk or self.status.bulk_connect else set()
         groups = {Read.SCENE_GROUPS} if self.scene_groups_enabled else set()
-        return (self.status.reads - {Read.SCENE_GROUPS}) | frozenset(self.setting_reads) | bulk | groups
+        identity = frozenset(step.read for step in self.identity.reads)
+        return identity | (self.status.reads - {Read.SCENE_GROUPS}) | frozenset(self.setting_reads) | bulk | groups
 
     @property
     def bulk_domains(self) -> tuple[Read, ...]:
@@ -1183,13 +1156,23 @@ class Model:
         return self.folder
 
 
+def control_specs[T: ControlSpec](model: Model, kind: type[T]) -> Iterator[tuple[Control, T]]:
+    """A control can be a switch on one controller and a select on another."""
+    found = outcomes(model)
+    for control in Control:
+        for resolved in found:
+            if control in resolved.controls and isinstance(spec := resolved.control_spec(control), kind):
+                yield control, spec
+                break
+
+
 def resolve(
     model: Model,
     firmware: str | None,
     hardware: str | None,
     protocol_id: ProtocolId | tuple[int, int] | None = None,
     *,
-    advertised: bool = True,
+    protocol_known: bool = True,
     wifi_firmware: str | None = None,
     wifi_hardware: str | None = None,
     lights: int | None = None,
@@ -1205,7 +1188,7 @@ def resolve(
         firmware,
         hardware,
         protocol_id,
-        advertised=advertised,
+        protocol_known=protocol_known,
         wifi_firmware=wifi_firmware,
         wifi_hardware=wifi_hardware,
     )
@@ -1222,30 +1205,29 @@ def resolve(
     return build(resolved)
 
 
-class ProtocolConflictError(ValueError):
-    """No single admissible protocol ID can be selected."""
-
-
 def resolve_rules(
     model: Model,
     firmware: str | None,
     hardware: str | None,
     protocol_id: ProtocolId | tuple[int, int] | None = None,
     *,
-    advertised: bool = True,
+    protocol_known: bool = True,
     wifi_firmware: str | None = None,
     wifi_hardware: str | None = None,
 ) -> Model:
     """Apply identity rules before installed geometry and recipes are resolved."""
     normalised = None if protocol_id is None else ProtocolId(*protocol_id)
-    model.check_protocol(normalised)
-    unlisted = normalised is not None and normalised not in model.protocol_ids
-    if normalised is not None and model.runs_original_controller(normalised):
-        normalised, unlisted = None, False
-    protocol = model.newest_protocol_id if unlisted else normalised
-    seen = Seen(parse(firmware), parse(hardware), protocol, advertised, parse(wifi_firmware), parse(wifi_hardware))
+    selection = model.identity.select(normalised)
+    seen = Seen(
+        parse(firmware),
+        parse(hardware),
+        selection.effective,
+        protocol_known,
+        parse(wifi_firmware),
+        parse(wifi_hardware),
+    )
     resolved = _given(model, [rule.outcome(seen) for rule in model.rules])
-    if unlisted:
+    if selection.unlisted:
         return replace(resolved, projector_split=None, controls=resolved.controls - {Control.DREAMVIEW_LASER})
     return resolved
 
@@ -1370,6 +1352,7 @@ __all__ = [
     "EffectRoute",
     "Evidence",
     "Geometry",
+    "IdentityPolicy",
     "IdentityValue",
     "InlineVideoState",
     "KelvinRange",
@@ -1445,6 +1428,7 @@ __all__ = [
     "brightness_percent",
     "build",
     "bulb_spin_layers",
+    "control_specs",
     "facet",
     "floor_lamp_music_with_presets",
     "meteor_layers",

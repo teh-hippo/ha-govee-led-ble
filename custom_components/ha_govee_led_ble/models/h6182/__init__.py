@@ -11,13 +11,13 @@ from ..vocab import (
     RGB_MUSIC,
     RGB_MUSIC_WITH_PALETTE,
     SINGLE_WHOLE_MUSIC,
-    VERSION_READS,
     WHOLE_BASIC_FAMILIES,
     BrightnessRegister,
     Capability,
     Case,
     Clock,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -46,7 +46,13 @@ _BUILT_IN_SCENES = frozenset({0, 1, 4, 5, 7, 8, 9, 10, 16})
 
 MODEL = Model(
     sku="H6182",
-    protocol_ids=_STANDARD,
+    identity=IdentityPolicy(
+        protocol_ids=_STANDARD,
+        protocol_id_names=("GBK_",),
+        original_controller_names=("ihoment_H6182_", "Govee_H6182_", "Minger_H6182_", "GVH6182_", "GV6182_", "GV6182"),
+        require_named_protocol_id=True,
+        require_listed_protocol_id=True,
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -60,7 +66,7 @@ MODEL = Model(
     geometry=Geometry(sections=1),
     commands=_COMMANDS,
     status=StandardStatus(
-        connect=(*VERSION_READS, *status.connection_reads),
+        connect=status.connection_reads,
         polled=(
             PolledRead(Read.POWER, Clock.EVERY_POLL),
             PolledRead(Read.BRIGHTNESS, Clock.STATE),
@@ -169,8 +175,4 @@ MODEL = Model(
             ),
         ),
     ),
-    protocol_id_names=("GBK_",),
-    require_named_protocol_id=True,
-    require_listed_protocol_id=True,
-    original_controller_names=("ihoment_H6182_", "Govee_H6182_", "Minger_H6182_", "GVH6182_", "GV6182_", "GV6182"),
 )

@@ -4,6 +4,7 @@ import pkgutil
 import re
 from importlib import import_module
 
+from .identity import discovery_sku
 from .vocab import Model
 
 
@@ -26,10 +27,6 @@ _BLE_NAME = re.compile(
     """,
     re.IGNORECASE | re.VERBOSE,
 )
-_BRANDED_NAME = re.compile(r"(?:ihoment|Govee|Minger|GBK)_(H[0-9A-Z]+)_[^_]+")
-_GVH_SUFFIX = re.compile(r"[0-9A-Z]+", re.IGNORECASE | re.ASCII)
-_COMPACT_GV_MIN_LENGTH = 10
-_COMPACT_GVH_MIN_LENGTH = 11
 
 
 def resolve_model(raw: object) -> str | None:
@@ -49,16 +46,4 @@ def model_from_ble_name(name: str | None) -> str | None:
 
 def discovery_model_from_ble_name(name: str) -> str | None:
     """Identify a candidate for automatic setup from its advertised name."""
-    if not name:
-        return None
-    if match := _BRANDED_NAME.fullmatch(name.rstrip("_")):
-        return resolve_model(match[1])
-    if name.startswith("GVH"):
-        sku, separator, suffix = name[2:].partition("_")
-        if separator:
-            return resolve_model(sku) if _GVH_SUFFIX.fullmatch(suffix) else None
-        if len(name) >= _COMPACT_GVH_MIN_LENGTH:
-            return resolve_model(sku[:5])
-    elif name.startswith("GV") and len(name) >= _COMPACT_GV_MIN_LENGTH:
-        return resolve_model(f"H{name[2:6]}")
-    return None
+    return resolve_model(discovery_sku(name)) if name else None

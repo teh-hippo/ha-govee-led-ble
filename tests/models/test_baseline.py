@@ -133,7 +133,7 @@ DREAMVIEW_INTENTS: dict[str, Callable[[dict[str, Any]], Intent]] = {
 def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
     templates: dict[str, Any] = {}
     candidates = [
-        resolve(replace(m, rules=()), None, None, max(m.protocol_ids), lights=lights)
+        resolve(replace(m, rules=()), None, None, max(m.identity.protocol_ids), lights=lights)
         if lights is not None and Read.PHYSICAL_IC_COUNT in m.reads
         else m
         for m in outcomes(MODELS[sku])
@@ -239,7 +239,7 @@ def _geometry_target(model: Model, name: str, args: dict[str, Any]) -> tuple[Mod
         _, _, rest = name.partition(".")
         _, _, inner = rest.partition(".")
         return resolve(
-            replace(model, rules=()), None, None, max(model.protocol_ids), lights=args["geometry"]["ic_count"]
+            replace(model, rules=()), None, None, max(model.identity.protocol_ids), lights=args["geometry"]["ic_count"]
         ), inner
     return model, name
 
@@ -355,7 +355,7 @@ def _inputs(sku: str, label: str) -> dict[str, Any]:
             inputs["protocol_id"] = _named_protocol_id(sku, inputs["protocol_id"])
         controller = None  # master qualified "versions" from the pact, versions and marker the rules already take
     configured = context.get("configured")
-    if (keys := MODELS[sku].configured_identity_keys) is not None:
+    if (keys := MODELS[sku].identity.configured_identity_keys) is not None:
         identity = Identity(MODELS[sku])
         identity.configure(
             {
@@ -391,7 +391,7 @@ def _missing_required(sku: str, label: str) -> list[IdentityValue]:
     }
     if sku == "H6182" and inputs["protocol_id"] is None:
         needs -= {IdentityValue.FIRMWARE}
-    if MODELS[sku].protocol_routes:
+    if MODELS[sku].identity.protocol_routes:
         needs |= {IdentityValue.PROTOCOL_ID}
     return [value for value in sorted(needs) if inputs[value.value] is None]
 
@@ -446,7 +446,7 @@ def _resolved(sku: str, label: str) -> Model | None:
         return resolve(MODELS[sku], **inputs | {"firmware": READY_VERSION, "hardware": READY_VERSION})
     if not BASELINE[sku]["identity_independent"]:
         return None
-    protocol_ids = MODELS[sku].protocol_ids
+    protocol_ids = MODELS[sku].identity.protocol_ids
     ready = inputs | {"firmware": READY_VERSION, "hardware": READY_VERSION}
     return resolve(MODELS[sku], **ready | {"protocol_id": max(protocol_ids, default=None)})
 
@@ -753,7 +753,7 @@ def test_installed_count_record_requires_a_count_read_not_variable_sections() ->
     record = {"geometry": {"ic_count": 29}}
     name = "geometry.ic29.music.hopping"
     lamp = replace(
-        HRGBIC, status=replace(HRGBIC.status, connect=(*HRGBIC.status.connect, ConnectRead(Read.PHYSICAL_IC_COUNT)))
+        HRGBIC, identity=replace(HRGBIC.identity, reads=(*HRGBIC.identity.reads, ConnectRead(Read.PHYSICAL_IC_COUNT)))
     )
     installed, inner = _geometry_target(lamp, name, record)
     assert (inner, installed.segments, installed.lights) == ("music.hopping", lamp.segments, 29)

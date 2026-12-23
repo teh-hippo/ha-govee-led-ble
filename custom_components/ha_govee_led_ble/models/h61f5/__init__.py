@@ -1,12 +1,11 @@
 """H61F5 Strip Light 2 Pro."""
 
-from .. import effects, status
+from .. import effects
 from ..vocab import (
     FIXED_WORKSHOP_ROUTE,
     FLAGGED_COLOUR_QUERY,
     MUSIC_PALETTE,
     PHYSICAL_IC_PAINT,
-    SEGMENT_READS,
     STANDARD_PALETTE,
     VERSION_READS,
     Capability,
@@ -16,6 +15,7 @@ from ..vocab import (
     CountedPaletteMusic,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -37,7 +37,10 @@ from ..vocab import (
 
 MODEL = Model(
     sku="H61F5",
-    protocol_ids=frozenset({ProtocolId(2, 2), ProtocolId(3, 1), ProtocolId(4, 1)}),
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(2, 2), ProtocolId(3, 1), ProtocolId(4, 1)}),
+        reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -55,7 +58,6 @@ MODEL = Model(
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500)),
     status=StandardStatus(
         segment_group_size=4,
-        connect=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT), *status.connection_reads, *SEGMENT_READS),
         retained_palette=True,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),

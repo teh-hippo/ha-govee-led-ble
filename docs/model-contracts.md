@@ -19,15 +19,17 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 
 ## Status and confirmation
 
-- **Connect reads:** `StandardStatus.connect` lists what a new connection reads once.
+- **Identity reads:** `IdentityPolicy.reads` defaults to `VERSION_READS` (firmware, then hardware).
+  Append only the extra identity reads this lamp needs, such as `WIFI_VERSION_READS` or `Read.PHYSICAL_IC_COUNT`.
+  Declare `Read.PROTOCOL_ID` here only when a query supplies the ID used by the rules.
   Reads used only for network setup or update checks do not belong in the BLE control path.
-  Use the add and control-page reads that supply in-scope identity or state, in [our standard order](architecture.md#31-identity-and-rules):
-  `VERSION_READS`, any extra identity reads (such as `WIFI_VERSION_READS` or `Read.PHYSICAL_IC_COUNT`), then
-  `status.connection_reads` and `SEGMENT_READS`. Use `optional=True` only where the reference goes on without a reply, as for
+  Use `optional=True` only where the reference goes on without a reply, as for
   Wi-Fi versions, or where an owner's lamp is known not to answer. A required identity read whose opcode must answer but whose value can be empty declares a finite,
   positive `reply_interval` in seconds. It repeats on the same connection at that interval; an empty payload version
   preserves the last known identity. Use `standard_status::payload_version_body` only for versions read from the entire reply payload.
-  A model on `STANDARD_READS` needs no declaration. Controls in `Model.setting_reads` are read
+- **Initial state:** `StandardStatus.connect` runs after [identity resolution](architecture.md#31-identity-and-rules).
+  Its default `STANDARD_READS` comprises `status.connection_reads` and `SEGMENT_READS`, not identity reads.
+  Controls in `Model.setting_reads` are read
   automatically after `connect`; do not list them there. Their replies are optional except blending. Use `write_only_registers` when a setting has an
   acknowledged write but no evidenced read. Do not query unused values,
   such as a Wi-Fi MAC, serial numbers, schedules, timers or Wi-Fi versions no rule checks.
@@ -38,7 +40,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   fields unchanged. Confirmation still requires fresh matching values. Each identity declares its own set, as the
   reference asks it.
   When one request bootstraps identity and state together, `StandardStatus.bulk_connect` gives the extra selectors in
-  wire order. The connection requires the BLE version pair from that reply; do not send standalone version reads.
+  wire order. The connection requires the BLE version pair from that reply; set `IdentityPolicy.reads` to `()`.
 - **Kept up to date:** `StandardStatus.polled`, what a held connection asks again and on which clock, and `reread_on`,
   the events after which the connect reads are made again. Both are `STANDARD_POLLED` and today's events unless the
   evidence says otherwise; they are separate from the connect reads, and a value may be in either or both.
