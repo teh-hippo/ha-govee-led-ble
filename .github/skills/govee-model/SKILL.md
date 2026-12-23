@@ -24,28 +24,12 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
 
 ## Compare and act
 
-1. Review the [byte baseline](../../../docs/compatibility.md#the-byte-baseline).  Settle the
-   [identity fundamentals](../../../docs/evidence.md#identity-fundamentals), find the
-   [active page](../../../docs/evidence.md#find-the-active-page) and [scope the comparison](../../../docs/evidence.md#scope-a-comparison),
-   including its feature check before proposing a new control or excluding a feature.  If the owner's protocol ID is
-   unknown, trace every registered route through the reference to its selection conditions, commands and replies.
-   Do not wait for the owner to identify a route.
-2. [Check the claim against the evidence](../../../docs/evidence.md#prove-the-outcome) and look for counterexamples.
-   Say what remains uncertain.
-   Compare the declaration, schema and callers against the trace and [implementation contracts](../../../docs/model-contracts.md).
-   Check [mode transitions](../../../docs/evidence.md#mode-transitions) before and after changes.
-   Trace [effect capabilities](../../../docs/evidence.md#effect-capabilities) and [preset ownership](../../../docs/evidence.md#tracing-preset-ownership).
-3. Use the [approval table](../../../docs/models.md#approval-boundaries) before asking about a change.
-   Prefer model data and schema; remove unrouted domains alongside rule fixes.
-   Treat [checker failures](../../../docs/models.md#done) as evidence alarms.
-4. Obtain [independent expectations](../../../docs/evidence.md#independent-review) before showing the reviewer the change.
-   For changes, [check for regressions](../../../docs/evidence.md#check-for-regressions) against those expectations.
-   One reader may also cover [change review](../../../CONTRIBUTING.md#review-and-change-design).
-5. [Review what the work taught us](../../../AGENTS.md#improve-the-process-as-you-go) before final checks.
-   For changes, update the user instructions for changed controls and entry points, including other models
-   sharing the editor.  Record any requested owner observation with the issue number in the commit or approved PR
-   so it survives a bundled release.  Run [integrated checks](../../../CONTRIBUTING.md#development), commit locally
-   using conventional commits and continue through the requested stage.
+Use [model evidence](../../../docs/evidence.md) to check the claim and challenge assumptions.
+If the protocol ID is unknown, investigate the possible routes rather than waiting for the owner.
+Compare reachable behaviour with the [model contracts](../../../docs/model-contracts.md) and affected callers.
+
+Prefer model data and schemas.  Respect [approval boundaries](../../../docs/models.md#approval-boundaries).
+Update user guidance when controls change and follow the [review guidance](../../../CONTRIBUTING.md#review-and-change-design).
 
 ## Report at handoff
 
