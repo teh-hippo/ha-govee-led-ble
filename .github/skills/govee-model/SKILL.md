@@ -30,7 +30,8 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
    including its feature check before proposing a new control or excluding a feature.  If the owner's protocol ID is
    unknown, trace every registered route through the reference to its selection conditions, commands and replies.
    Do not wait for the owner to identify a route.
-2. [Prove the outcome](../../../docs/evidence.md#prove-the-outcome) before proposing a change.
+2. [Check the claim against the evidence](../../../docs/evidence.md#prove-the-outcome) and look for counterexamples.
+   Say what remains uncertain.
    Compare the declaration, schema and callers against the trace and [implementation contracts](../../../docs/model-contracts.md).
    Check [mode transitions](../../../docs/evidence.md#mode-transitions) before and after changes.
    Trace [effect capabilities](../../../docs/evidence.md#effect-capabilities) and [preset ownership](../../../docs/evidence.md#tracing-preset-ownership).
