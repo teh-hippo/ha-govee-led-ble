@@ -230,7 +230,7 @@ test("per-device, library, preview and scene contracts round-trip", () => {
     session_id: "session-a", revision: 1, sequence: 1, config_entry_id: "entry-a",
     phase: "confirmed", content_kind: "painted", confidence: "write_completed",
     error_code: null, error_message: null, write_disposition: "completed",
-    can_cancel: true, scene_id: null, effect_id: null,
+    scene_id: null, effect_id: null,
   }).phase).toBe("confirmed");
   const scene = {
     scene_id: 1, effect_id: 2, category_id: 1, category: "Test",
@@ -242,28 +242,6 @@ test("per-device, library, preview and scene contracts round-trip", () => {
   expect(catalogue.scenes[0]).toEqual(scene);
   expect(decodeSceneDetail({ scene, content: content[9], catalogue_content: content[9], has_default: false }).has_default)
     .toBe(false);
-});
-
-test("preview cancellation returns restoration outcomes and still rejects failures", async () => {
-  const callWS = vi.fn()
-    .mockResolvedValueOnce({ cancelled: true, devices: [
-      { outcome: "restored" },
-      { outcome: "superseded" },
-    ] })
-    .mockResolvedValueOnce({ cancelled: true, devices: [
-      { outcome: "failed", error_message: "Restore failed" },
-    ] });
-  const api = new EffectStudioApi({
-    callWS,
-    callService: vi.fn(),
-    connection: { subscribeMessage: vi.fn() },
-  } as unknown as HomeAssistant);
-
-  await expect(api.cancelPreview("session-a")).resolves.toEqual([
-    "restored",
-    "superseded",
-  ]);
-  await expect(api.cancelPreview("session-a")).rejects.toThrow("Restore failed");
 });
 
 test("API forwards neutral content unchanged", async () => {

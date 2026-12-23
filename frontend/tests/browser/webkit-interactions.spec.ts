@@ -33,7 +33,7 @@ const makeDevice = (model: string) => ({
   effect_categories: ["scenes", "video", "effects", "multi_layered", "reactive", "advanced"],
   hw_version: "1.00.00", fw_version: "1.00.00",
   wifi_fw_version: null, wifi_hw_version: null, can_control: true,
-  live_restore: true, active_state: null, retained_music_edit: null,
+  active_state: null, retained_music_edit: null,
   effect_compatibilities: {}, catalogue: testCatalogue,
 });
 const sceneCatalogue = {
@@ -459,87 +459,80 @@ test("video-only startup never mounts a hidden scene browser", async ({ page }) 
   expect(errors).toEqual([]);
 });
 
-for (const restorable of [true, false]) {
-  test(`Live off ${restorable ? "retains exact Cancel" : "does not offer Cancel"}`, async ({ page }) => {
-    await page.evaluate(async (canRestore) => {
-      localStorage.setItem("ha_govee_led_ble/effect_studio/live_apply", "false");
-      const modulePath = "/src/panel.ts";
-      const { GoveeLedEffectStudio } = await import(modulePath);
-      const contracts = (window as unknown as { studioContracts: any }).studioContracts;
-      const source = contracts.responses.devices.find((item: { model: string }) => item.model === "TEST-SCENE")!;
-      const device = { ...source, effect_categories: ["video"], live_restore: canRestore };
-      const userState = {
-        owner_id: "video-owner", recent_colours: [], selected_config_entry_id: device.config_entry_id,
-        navigation: { section: "video" },
-      };
-      const content = { kind: "video", mode: "movie", saturation: null };
-      const calls: string[] = [];
-      let previewListener: ((status: unknown) => void) | undefined;
-      const panel = new GoveeLedEffectStudio() as GoveeLedEffectStudio;
-      panel.hass = {
-        user: { is_admin: true },
-        states: { [device.light_entity_id]: { state: "on" } },
-        async callWS<T>(message: Record<string, unknown>): Promise<T> {
-          const type = String(message.type).replace("ha_govee_led_ble/editor/", "");
-          calls.push(type);
-          panel.dataset.calls = JSON.stringify(calls);
-          if (type === "preview/apply") {
-            queueMicrotask(() => previewListener?.({
-              session_id: message.session_id, config_entry_id: device.config_entry_id, revision: 1,
-              sequence: message.sequence, phase: "confirmed", content_kind: "video",
-              confidence: "activation_match", error_code: null, error_message: null,
-              write_disposition: "completed", can_cancel: canRestore, scene_id: null, effect_id: null,
-            }));
-            return {} as T;
-          }
-          const responses: Record<string, unknown> = {
-            devices: { integration_version: contracts.integration_version, devices: [device] },
-            device: { device }, "library/list": { generation: 0, items: [] },
-            "user_state/get": { user_state: userState }, "user_state/update": { user_state: userState },
-            validate: { compatibility: { state: "compatible", reasons: [], version: 1 } },
-            "template/default/get": {
-              template_id: "template:video:movie", content, catalogue_content: content, has_default: false,
-            },
-            "preview/stop": { stopped: true },
-            "preview/release": { released: true },
-            "preview/cancel": { cancelled: true, devices: [{ outcome: "restored" }] },
-          };
-          if (!(type in responses)) throw new Error(`Unexpected WebSocket call: ${type}`);
-          return structuredClone(responses[type]) as T;
-        },
-        async callService() { throw new Error("Live must not call a service"); },
-        connection: {
-          async subscribeMessage(callback, message) {
-            if (String(message.type).endsWith("/preview/subscribe")) {
-              previewListener = callback as (status: unknown) => void;
-              queueMicrotask(() => previewListener?.({ snapshot_complete: true }));
-            }
-            return () => undefined;
+test("Live off stops preview without offering Cancel", async ({ page }) => {
+  await page.evaluate(async () => {
+    localStorage.setItem("ha_govee_led_ble/effect_studio/live_apply", "false");
+    const modulePath = "/src/panel.ts";
+    const { GoveeLedEffectStudio } = await import(modulePath);
+    const contracts = (window as unknown as { studioContracts: any }).studioContracts;
+    const source = contracts.responses.devices.find((item: { model: string }) => item.model === "TEST-SCENE")!;
+    const device = { ...source, effect_categories: ["video"] };
+    const userState = {
+      owner_id: "video-owner", recent_colours: [], selected_config_entry_id: device.config_entry_id,
+      navigation: { section: "video" },
+    };
+    const content = { kind: "video", mode: "movie", saturation: null };
+    const calls: string[] = [];
+    let previewListener: ((status: unknown) => void) | undefined;
+    const panel = new GoveeLedEffectStudio() as GoveeLedEffectStudio;
+    panel.hass = {
+      user: { is_admin: true },
+      states: { [device.light_entity_id]: { state: "on" } },
+      async callWS<T>(message: Record<string, unknown>): Promise<T> {
+        const type = String(message.type).replace("ha_govee_led_ble/editor/", "");
+        calls.push(type);
+        panel.dataset.calls = JSON.stringify(calls);
+        if (type === "preview/apply") {
+          queueMicrotask(() => previewListener?.({
+            session_id: message.session_id, config_entry_id: device.config_entry_id, revision: 1,
+            sequence: message.sequence, phase: "confirmed", content_kind: "video",
+            confidence: "activation_match", error_code: null, error_message: null,
+            write_disposition: "completed", scene_id: null, effect_id: null,
+          }));
+          return {} as T;
+        }
+        const responses: Record<string, unknown> = {
+          devices: { integration_version: contracts.integration_version, devices: [device] },
+          device: { device }, "library/list": { generation: 0, items: [] },
+          "user_state/get": { user_state: userState }, "user_state/update": { user_state: userState },
+          validate: { compatibility: { state: "compatible", reasons: [], version: 1 } },
+          "template/default/get": {
+            template_id: "template:video:movie", content, catalogue_content: content, has_default: false,
           },
+          "preview/stop": { stopped: true },
+          "preview/release": { released: true },
+        };
+        if (!(type in responses)) throw new Error(`Unexpected WebSocket call: ${type}`);
+        return structuredClone(responses[type]) as T;
+      },
+      async callService() { throw new Error("Live must not call a service"); },
+      connection: {
+        async subscribeMessage(callback, message) {
+          if (String(message.type).endsWith("/preview/subscribe")) {
+            previewListener = callback as (status: unknown) => void;
+            queueMicrotask(() => previewListener?.({ snapshot_complete: true }));
+          }
+          return () => undefined;
         },
-      } as HomeAssistant;
-      document.body.replaceChildren(panel);
-    }, restorable);
-    const panel = page.locator("ha-govee-led-ble-editor");
-    await panel.getByRole("button", { name: "Movie", exact: true }).click();
-    await expect(panel.locator("govee-video-profile-editor")).toBeVisible();
-    const live = panel.getByRole("button", { name: "Live", exact: true });
-    await expect(live).toHaveAttribute("aria-pressed", "false");
-    await live.click();
-    await expect.poll(async () => JSON.parse((await panel.getAttribute("data-calls")) ?? "[]")).toContain("preview/apply");
-    await live.click();
-    const calls = async () => JSON.parse((await panel.getAttribute("data-calls")) ?? "[]");
-    await expect.poll(calls).toContain("preview/stop");
-    const cancel = panel.getByRole("button", { name: "Cancel", exact: true });
-    await expect(cancel).toHaveCount(restorable ? 1 : 0);
-    expect(await calls()).not.toContain("preview/cancel");
-    if (restorable) {
-      await cancel.click();
-      await expect.poll(calls).toContain("preview/cancel");
-    }
-    await expect(panel.locator(".error-dialog")).toHaveCount(0);
+      },
+    } as HomeAssistant;
+    document.body.replaceChildren(panel);
   });
-}
+  const panel = page.locator("ha-govee-led-ble-editor");
+  await panel.getByRole("button", { name: "Movie", exact: true }).click();
+  await expect(panel.locator("govee-video-profile-editor")).toBeVisible();
+  const live = panel.getByRole("button", { name: "Live", exact: true });
+  await expect(live).toHaveAttribute("aria-pressed", "false");
+  await live.click();
+  await expect.poll(async () => JSON.parse((await panel.getAttribute("data-calls")) ?? "[]")).toContain("preview/apply");
+  await live.click();
+  const calls = async () => JSON.parse((await panel.getAttribute("data-calls")) ?? "[]");
+  await expect.poll(calls).toContain("preview/stop");
+  const cancel = panel.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toHaveCount(0);
+  expect(await calls()).not.toContain("preview/cancel");
+  await expect(panel.locator(".error-dialog")).toHaveCount(0);
+});
 
 for (const width of [320, 1280]) {
   test(`Canvas saves and recalls in the normal workspace at ${width}px`, async ({ page }) => {

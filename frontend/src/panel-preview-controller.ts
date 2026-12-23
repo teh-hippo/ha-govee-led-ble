@@ -77,7 +77,7 @@ export class PanelPreviewController {
   private rejectedRequestSequence = 0;
   private readonly deviceStatuses = new Map<string, PreviewStatus>();
   private readonly reportedPreviewErrors = new Set<string>();
-  private cancellation?: Promise<void>;
+  private release?: Promise<void>;
   private deferredPreviewRequest?: PanelPreviewRequest;
   private readonly progress = new LivePreviewProgressController({
     changed: (visible) => {
@@ -94,8 +94,7 @@ export class PanelPreviewController {
   }
 
   public canOpen(api: EffectStudioApi): boolean {
-    return typeof api.subscribePreview === "function" &&
-      typeof api.cancelPreview === "function";
+    return typeof api.subscribePreview === "function";
   }
 
   public async open(
@@ -209,7 +208,7 @@ export class PanelPreviewController {
 
   public discardDraftPreview(): void {
     this.deferredPreviewRequest = undefined;
-    if (!this.cancellation) this.session?.transition(true);
+    if (!this.release) this.session?.transition(true);
     this.progress.clear();
   }
 
@@ -249,33 +248,26 @@ export class PanelPreviewController {
     }
   }
 
-  public async cancel(): Promise<void> {
-    if (!this.model.previewStatus?.can_cancel) return;
-    this.model.patch({ liveApplyEnabled: false });
-    this.model.rememberLiveApplyChoice();
-    await this.finish(true);
-  }
-
-  public async finish(restore = false): Promise<void> {
+  public async finish(): Promise<void> {
     const session = this.session;
     if (!session) {
       return;
     }
-    const cancellation = this.cancellation ?? session.finish(restore, this.model.selectedDeviceId);
-    this.cancellation = cancellation;
+    const release = this.release ?? session.finish();
+    this.release = release;
     let succeeded = false;
     try {
-      await cancellation;
+      await release;
       succeeded = true;
     } catch (error) {
       if (errorCode(error) !== "preview_session_not_found") {
-        this.model.reportError(errorMessage(error), { title: restore ? "Could not cancel Live" : "Could not release Live" });
+        this.model.reportError(errorMessage(error), { title: "Could not release Live" });
       } else {
         succeeded = true;
       }
     } finally {
-      if (this.cancellation === cancellation) {
-        this.cancellation = undefined;
+      if (this.release === release) {
+        this.release = undefined;
         const deferred = this.deferredPreviewRequest;
         this.deferredPreviewRequest = undefined;
         if (succeeded && deferred) {
@@ -286,7 +278,7 @@ export class PanelPreviewController {
   }
 
   public async waitForRelease(): Promise<void> {
-    await this.cancellation?.catch(() => undefined);
+    await this.release?.catch(() => undefined);
   }
 
   public dispose(): void {
@@ -304,7 +296,7 @@ export class PanelPreviewController {
   public submit(request: PanelPreviewRequest): void {
     if (request.kind === "snapshot" && request.content.kind === "scene_groups" &&
         (request.content !== this.model.content || !this.model.canApplyCurrentContent)) return;
-    if (this.cancellation) {
+    if (this.release) {
       this.deferredPreviewRequest = request;
       return;
     }

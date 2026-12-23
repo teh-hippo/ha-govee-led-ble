@@ -50,9 +50,7 @@ function decodeDevice(value: unknown, name = "device"): DeviceCapabilities {
   const device = record(value, name);
   for (const key of ["config_entry_id", "display_name", "model"]) string(device[key], `${name}.${key}`);
   number(device.segment_count, `${name}.segment_count`);
-  for (const key of ["can_control", "live_restore"]) {
-    boolean(device[key], `${name}.${key}`);
-  }
+  boolean(device.can_control, `${name}.can_control`);
   nullableString(device.light_entity_id, `${name}.light_entity_id`);
   strings(device.effect_categories, `${name}.effect_categories`);
   nullableString(device.hw_version, `${name}.hw_version`);
@@ -596,7 +594,6 @@ export function decodePreviewStatus(value: unknown): PreviewStatus {
     error_message: nullableString(status.error_message, "preview error message"),
     write_disposition: choice(status.write_disposition,
       ["not_started", "may_have_started", "completed", "unknown"], "preview write disposition"),
-    can_cancel: boolean(status.can_cancel, "preview cancellation availability"),
     scene_id: nullableNumber(status.scene_id, "preview scene ID"),
     effect_id: nullableNumber(status.effect_id, "preview effect ID"),
   };

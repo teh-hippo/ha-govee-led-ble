@@ -131,7 +131,6 @@ test("Live sends complete scene groups without a destination and geometry update
     contentCompatibility: validate,
     subscribePreview: vi.fn().mockResolvedValue(() => undefined),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    cancelPreview: vi.fn().mockResolvedValue([]),
     releasePreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
   } as unknown as EffectStudioApi;

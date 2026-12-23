@@ -203,7 +203,7 @@ export class EffectStudioPreviewSession {
     return sequence;
   }
 
-  public async finish(restore: boolean, configEntryId?: string): Promise<void> {
+  public async finish(): Promise<void> {
     const generation = ++this.generation;
     this.desired = undefined;
     this.waitingForConnection = false;
@@ -211,11 +211,7 @@ export class EffectStudioPreviewSession {
     this.statusChanged(undefined);
     const sessionId = this.sessionId;
     try {
-      if (restore) {
-        await this.api.cancelPreview(sessionId, configEntryId);
-      } else {
-        await this.api.releasePreview(sessionId);
-      }
+      await this.api.releasePreview(sessionId);
     } finally {
       if (generation === this.generation) {
         this.detachSubscription();

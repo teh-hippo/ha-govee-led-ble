@@ -860,15 +860,6 @@ export class GoveeLedEffectStudio extends LitElement {
         >
           Live
         </button>
-        ${this.model.previewStatus?.can_cancel && !this.selectedLightOff
-          ? html`<button
-              class="toolbar-control"
-              type="button"
-              ?disabled=${this.model.applying || this.model.stateUpdatesUnavailable}
-              title="Restore the appearance before Live without discarding edits"
-              @click=${() => void this.preview.cancel()}
-            >Cancel</button>`
-          : nothing}
         ${status
           ? html`<span class="visually-hidden" role="status"
               >${status}</span
