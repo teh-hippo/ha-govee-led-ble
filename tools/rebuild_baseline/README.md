@@ -1,6 +1,7 @@
 # Historical byte baseline
 
-Historical wire bytes and status decoding are regression evidence, not proof of device behaviour.
+The replay grades historical commands only.  Captured status decoding is not graded.
+Check lamp replies separately in [the model tests](../../tests/models/test_replies.py).
 See [compatibility](../../docs/compatibility.md#the-byte-baseline) for grading and retention.
 
 ## Replay the baseline
