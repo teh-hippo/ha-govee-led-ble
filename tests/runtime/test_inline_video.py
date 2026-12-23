@@ -30,7 +30,7 @@ from custom_components.ha_govee_led_ble.studio import DATA_KEY
 from custom_components.ha_govee_led_ble.studio.projection import catalogue, video_settings
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
 from tests.lamps import HVIDEO
-from tests.studio_client import SESSION, cancel, live, ws
+from tests.studio_client import SESSION, live, ws
 
 assert HVIDEO.video is not None
 MODEL = replace(
@@ -399,19 +399,12 @@ async def test_ack_without_matching_readback_does_not_confirm(device, lamp) -> N
     assert lamp.mode == INITIAL
 
 
-async def test_inline_video_snapshot_does_not_promise_unsafe_restoration(device) -> None:
-    assert await device.submit(VideoIntent("movie", saturation=75))
-    assert device.snapshot() is None
-
-
-@pytest.mark.parametrize("restorable", [False, True], ids=["live-only", "restorable"])
-async def test_live_with_inline_video_without_a_snapshot(hass, setup_entry, lamp, hass_ws_client, restorable) -> None:
+async def test_live_with_inline_video(hass, setup_entry, lamp, hass_ws_client) -> None:
     model = replace(
         MODEL,
         status=replace(
             MODEL.status,
             connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
-            mode_colour=restorable,
             polled=(),
         ),
     )
@@ -419,29 +412,18 @@ async def test_live_with_inline_video_without_a_snapshot(hass, setup_entry, lamp
     with patch.dict(MODELS, {model.sku: model}):
         entry = await setup_entry(model.sku)
         assert entry.state.value == "loaded", entry.reason
-        assert entry.runtime_data.resolved.restorable is restorable
         client = await hass_ws_client(hass)
-        (listed,) = (await ws(client, "devices"))["result"]["devices"]
-        assert listed["live_restore"] is restorable
         before = len(lamp.written)
         assert (await live(client, entry, 1, {**video_template(model, "movie"), "saturation": 75}))["success"]
         await hass.async_block_till_done(wait_background_tasks=True)
         session = hass.data[DATA_KEY].live.sessions[SESSION]
-        assert session.snapshot is None
         assert session.status is not None
         assert session.status["phase"] == "confirmed"
-        assert not session.status["can_cancel"]
         assert any(item[0] == COMMAND_PREFIX for item in lamp.written[before:])
         assert lamp.mode == bytes([0, 2, 0, 75, 1, 25, 0, 10, 20, 30, 40])
-        before_cancel = len(lamp.written)
-        assert (await cancel(client))[0]["outcome"] == "not_restorable"
-        assert len(lamp.written) == before_cancel
-        assert lamp.mode == bytes([0, 2, 0, 75, 1, 25, 0, 10, 20, 30, 40])
 
 
-async def test_live_only_ownership_and_cancellation_keep_foreground_write(
-    hass, setup_entry, lamp, hass_ws_client
-) -> None:
+async def test_live_ownership_keep_foreground_write(hass, setup_entry, lamp, hass_ws_client) -> None:
     model = replace(
         MODEL,
         status=replace(
@@ -456,10 +438,8 @@ async def test_live_only_ownership_and_cancellation_keep_foreground_write(
         assert (await live(client, entry, 1, first))["success"]
         await hass.async_block_till_done(wait_background_tasks=True)
         session = hass.data[DATA_KEY].live.sessions[SESSION]
-        assert session.written and session.snapshot is None
+        assert session.written
         assert entry.runtime_data.device.commands.owner is session
-        refused = await ws(rival, "preview/cancel", session_id=SESSION)
-        assert refused["error"]["code"] == "preview_session_unauthorized"
         for command, fields in (("preview/stop", {"sequence": 99}), ("preview/release", {})):
             refused = await ws(rival, command, session_id=SESSION, **fields)
             assert refused["error"]["code"] == "preview_session_unauthorized"
@@ -475,7 +455,6 @@ async def test_live_only_ownership_and_cancellation_keep_foreground_write(
         assert (await live(client, entry, 2, {**first, "saturation": 90}))["success"]
         await hass.async_block_till_done(wait_background_tasks=True)
         assert session.status["error_code"] == "changed_outside"
-        assert not await cancel(client)
         assert len(lamp.written) == before
         assert lamp.mode == bytes([0, 2, 0, 45, 1, 25, 0, 10, 20, 30, 40])
 
@@ -520,7 +499,6 @@ async def test_inline_partial_template_save_and_live_keep_fresh_values(hass, set
         assert defaults is not None
         stored = defaults.template(entry.entry_id, "template:video:movie")
         assert stored is not None and stored["content"] == content
-        await cancel(client)
 
 
 async def test_live_stop_waits_for_active_work_and_drops_queued_update(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -539,7 +517,7 @@ async def test_live_stop_waits_for_active_work_and_drops_queued_update(hass, set
         await hass.async_block_till_done(wait_background_tasks=True)
         studio = hass.data[DATA_KEY]
         session = studio.live.sessions[SESSION]
-        assert session.written and session.snapshot is None
+        assert session.written
         before = len(lamp.written)
         started, release, closing = asyncio.Event(), asyncio.Event(), asyncio.Event()
         submit, stop = entry.runtime_data.submit, studio.live.stop

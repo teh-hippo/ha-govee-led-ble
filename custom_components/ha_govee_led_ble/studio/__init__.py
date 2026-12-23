@@ -30,13 +30,12 @@ from .live import LIVE_IDLE_SECONDS as LIVE_IDLE_SECONDS
 from .live import UNCONFIRMED as UNCONFIRMED
 from .live import Live
 from .live import operation_error as operation_error
-from .recovery import Recovery
-from .recovery import Session as Session
-from .recovery import SessionError as SessionError
 from .saved import ACTIVATION_MATCH, SavedEffects, SourceKind
 from .saved import EDITOR_EXTENSION_KEY as EDITOR_EXTENSION_KEY
 from .saved import SavedNameError as SavedNameError
 from .saved import loaded_entry as loaded_entry
+from .session import Session as Session
+from .session import SessionError as SessionError
 from .store import DEVICE_CACHE, LIBRARY, STORES, USER_STATE, Library
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,7 +63,7 @@ class Studio:
         self.retained_music_locks: dict[tuple[str, str], asyncio.Lock] = {}
         self.saved = SavedEffects(hass, self.library)
         cache = self.docs[DEVICE_CACHE]
-        self.live = Live(hass, Recovery(self.saved, cache), self.device_changed)
+        self.live = Live(hass, self.saved, self.device_changed)
         self.view = DeviceView(self.saved, cache, self.live)
 
     async def load(self) -> None:
@@ -98,8 +97,6 @@ class Studio:
             raise SessionError("preview_target_unavailable", "an Apply is already running on this light")
         self.live.applying.add(entry.entry_id)
         sessions = [s for s in self.live.sessions.values() if s.entry_id == entry.entry_id]
-        for session in sessions:
-            session.applying = True
         try:
             await asyncio.gather(*(self.live.stop(session, session.sequence) for session in sessions))
             submission.check(coordinator.resolved)
@@ -123,9 +120,6 @@ class Studio:
                 await self.live.supersede(entry.entry_id, "committed_apply")
         finally:
             self.live.applying.discard(entry.entry_id)
-            for session in sessions:
-                session.applying = False
-                self.live.recovery_changed(session)
         record = {
             "operation_id": operation_id or str(uuid4()),
             "config_entry_id": entry.entry_id,

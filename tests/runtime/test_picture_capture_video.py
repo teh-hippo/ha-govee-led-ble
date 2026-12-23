@@ -31,7 +31,7 @@ from custom_components.ha_govee_led_ble.studio import DATA_KEY
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
 from tests.lamps import HVIDEO
-from tests.studio_client import SESSION, cancel, live, ws
+from tests.studio_client import SESSION, live, ws
 
 MODEL = replace(
     HVIDEO,
@@ -117,8 +117,6 @@ async def studio(hass, setup_entry, lamp, hass_ws_client, model):
         entry = await setup_entry(model.sku)
         client = await hass_ws_client(hass)
         yield model, entry, client
-        if SESSION in hass.data[DATA_KEY].live.sessions:
-            await cancel(client)
 
 
 @pytest.mark.parametrize(("picture", "whole"), [(0, False), (0, True), (1, False), (1, True)])

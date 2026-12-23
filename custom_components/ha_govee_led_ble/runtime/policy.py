@@ -18,8 +18,6 @@ def build_under_lock(model: Model, intent: Intent) -> bool:
         return True
     if not isinstance(model.geometry.sections, SectionLayout):
         return False
-    if isinstance(intent, intents.PutBack):
-        return intent.snapshot.effect is None or isinstance(intent.snapshot.effect, intents.MusicIntent)
     return isinstance(
         intent,
         intents.Colour
@@ -28,14 +26,13 @@ def build_under_lock(model: Model, intent: Intent) -> bool:
         | intents.SegmentColourTemp
         | intents.SegmentBrightness
         | intents.LayeredEffect
-        | intents.MusicIntent,
+        | intents.MusicIntent
+        | intents.PutBack,
     )
 
 
 def uses_scene_groups(intent: Intent) -> bool:
-    return isinstance(intent, intents.SceneGroups | intents.SetSceneGroupLayout) or (
-        isinstance(intent, intents.PutBack) and isinstance(intent.snapshot.effect, intents.SceneGroups)
-    )
+    return isinstance(intent, intents.SceneGroups | intents.SetSceneGroupLayout)
 
 
 def changes_scene_layout(intent: Intent) -> bool:

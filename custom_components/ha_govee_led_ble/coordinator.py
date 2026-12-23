@@ -25,7 +25,7 @@ from .runtime.commands import CompiledSubmission, DeviceCommandError, Unanswered
 from .runtime.device import Device
 from .runtime.encryption import EncryptionLatch
 from .runtime.identity import ProtocolConflictError
-from .runtime.intents import Intent, Snapshot
+from .runtime.intents import Intent
 from .studio import get_studio
 
 _LOGGER = logging.getLogger(__name__)
@@ -215,21 +215,6 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             and protocol_id not in self.model.protocol_ids
             and not self.model.runs_original_controller(protocol_id)
         )
-
-    async def recovery_snapshot(self, *, verified_custom: Intent | None = None) -> Snapshot | None:
-        """Capture replayable state; Studio supplies compiled content only after verifying its deployment."""
-        try:
-            snapshot = self.device.snapshot(verified_custom=verified_custom)
-            if snapshot is None and verified_custom is None and self.resolved.restorable:
-                await self.device.refresh(give_way=False)  # a snapshot needs every read
-                snapshot = self.device.snapshot(verified_custom=verified_custom)
-        except DeviceCommandError:
-            raise
-        except (BleakError, TimeoutError) as err:
-            raise DeviceCommandError("Could not read the light's appearance") from err
-        except ProtocolConflictError as err:
-            raise DeviceCommandError("The light reported an incompatible or conflicting protocol identity") from err
-        return snapshot
 
     async def submit(
         self,

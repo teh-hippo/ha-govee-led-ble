@@ -46,12 +46,12 @@ Snapshot taken 2026-12-03 from `master`.
 | #752 | H6138 | Discovery | model | closed | #772, #781 | Own H6138 profile, set up from the printed SKU. | I + N |
 | #747 | all (Studio) | Frontend | feature | closed | #748 | Studio starts and stays usable on Safari 15.6 (no class static blocks; CSS fallbacks for colour functions and container queries). | U (bundle smoke) |
 | #745 | H617A, H618A | Connection | bug | closed | #744 | After a reload while a native effect runs, choosing another effect or Off succeeds using the retained static colours and brightness that can be read independently. | I + H |
-| #740 | H6199 | Studio | bug | closed | #741 | Turning Live off after a preview restores the static appearance from before the preview. | I + H |
+| #740 | H6199 | Studio | bug | closed | #741 | Turning Live off stops writes and leaves the last preview on the lamp. | I + H |
 | #732 | none | Docs/process | process | closed | #736 | n/a: tests run on HA 2026.11 with `pytest-homeassistant`. | n/a (CI) |
 | #731 | H61E5 | Controls | model | open | #735, #821 | Own H61E5 profile (not borrowed H61F5) with its own Kelvin scope and static recovery. | I + N |
 | #712 | H6199 | Video | bug (perf) | closed | #714, #718, #725, #726 | Switching Movie and Game sends only the needed BLE exchanges; repeat reads of unchanged policy are avoided and verification is deferred. | I (count frames) + H |
 | #709 | H6199 (Studio) | Storage | bug (perf) | closed | #714 | Updating one Apply record does not copy or recheck unrelated records; storage limits are kept. | U |
-| #708 | H617A | Studio | bug | closed | #719 | A Live preview superseded during preparation is restored when Live is cancelled; the device never stays on an unselected preview. | I + H |
+| #708 | H617A | Studio | bug | closed | #719 | A Live preview superseded during preparation cannot overwrite the newer selection. | I + H |
 | #705 | H6139 | Connection | model | open | #711, #717 | Own profile; switching effects keeps retained recovery state. | I + N |
 | #690 | H618A | Discovery | model | closed | #693, #724, #729 | Own H618A profile; effects restore on protocol ID 3 hardware. | I + H |
 | #688 | H8604 | Video | model | open | #694, #696, #773, #786, #824 | Video controls, HDMI blank-screen policy, valid softness and readback; declared effect workflows admitted. | I + N |
@@ -244,7 +244,7 @@ including irregular names such as `GVH60A1…` with no underscore and names with
 
 | Rank | Issues | Why it is at risk | Minimum guard |
 |---:|---|---|---|
-| 1 | #745, #776, #715/#716, #674, #632, #806, #819, #821 | Capture the previous static appearance and use independently readable retained values across attach, reload, effect exit, Cancel and failures. Do not refuse restoration when those values suffice. | I: per-identity matrix (attach to a running effect, then effect or Off; reload, then effect) + H on H617A/H618A |
+| 1 | #745, #776, #715/#716, #674, #632, #806, #819, #821 | Capture the previous static appearance and use independently readable retained values across attach, reload, effect exit and failures. Do not refuse restoration when those values suffice. | I: per-identity matrix (attach to a running effect, then effect or Off; reload, then effect) + H on H617A/H618A |
 | 2 | #418, #569, #634/#722, #518, #636/#644, #651/#657/#660, #293 | Late, split or missing identity replies mean not ready, not unsupported. Do not mistake unrelated update bytes for encryption markers; keep safe setup controls. | I: fake device that delays, splits, drops and reorders identity replies |
 | 3 | #304, #310, #777/#820, #587, #392, #391, #835 | Encryption selection: plaintext version 0, legacy protocol ID, v1/v2, and handshake failure on a poll. | U crypto vectors + I per encryption mode |
 | 4 | #382, #115, #400, #596, #731 | Migrate entries assigned to the wrong model. Each SKU declares its own facts; shared behaviour follows capabilities and layouts, not the SKU name. | I: config-entry migration tests with a mismatched advertised SKU |

@@ -34,7 +34,7 @@ from tests.conftest import govee_entry
 from tests.fake_lamp import ADDRESS, Domain
 from tests.lamps import ACCUMULATION, HVIDEO
 from tests.lamps import HRGBIC as MODEL
-from tests.studio_client import SESSION, apply_custom_effect, cancel, live, saved, ws
+from tests.studio_client import SESSION, apply_custom_effect, live, saved, ws
 
 LAMP_SKU = MODEL.sku
 ENTITY = f"light.govee_{MODEL.sku.lower()}"
@@ -647,8 +647,6 @@ async def test_each_saved_effect_keeps_its_own_diy_number(hass, setup_entry, lam
     await hass.async_block_till_done()
     assert number() == drafted
     assert_custom_playback(hass, lamp)
-    assert [device["outcome"] for device in await cancel(client, SESSION)] == ["restored"]
-    assert number() == first["diy_code"]
 
     await hass.services.async_call("light", "turn_on", {"entity_id": light, "effect": "Blue fade"}, blocking=True)
     assert number() == first["diy_code"]

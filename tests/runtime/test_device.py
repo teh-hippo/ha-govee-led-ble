@@ -55,7 +55,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     PaletteDiy,
     PartPower,
     Power,
-    PutBack,
     Query,
     Scene,
     SegmentBrightness,
@@ -64,13 +63,11 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetLightCount,
     SetLowBlueLight,
     SetRegister,
-    Snapshot,
     SwapParts,
     VideoIntent,
     WhiteBalance,
     complete,
     frames,
-    steps,
 )
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.runtime.trace import Trace
@@ -476,7 +473,7 @@ async def test_relative_swap_with_incomplete_readback_cannot_restore_stale_colou
     assert device.state.baseline is not None
     lamp.drop[Domain.segments] = 1
     assert await device.submit(SwapParts())
-    assert device.snapshot(static=True) is None
+    assert device.static_snapshot() is None
     assert device.state.value(("colour", 1)) is None
     await device.release()
 
@@ -764,13 +761,6 @@ def test_video_does_not_inherit_a_saved_profile() -> None:
     intent = VideoIntent("movie", softness=45)
     completed = VideoIntent("movie", saturation=60, softness=45)
     assert complete(intent, reported, saved, model=DIRECT_VIDEO) == completed
-    restore = steps(DIRECT_VIDEO, PutBack(Snapshot(None, intent, {})), reported, saved)
-    assert not any(isinstance(step, WhiteBalance) for step in restore)
-    assert not any(
-        packet[:3] == bytes([COMMAND_PREFIX, Domain.display_setting, 6])
-        for step in restore
-        for packet in frames(DIRECT_VIDEO, step)
-    )
     assert complete(intent, reported, saved, model=HVIDEO) == completed
     assert complete(VideoIntent("movie"), reported, saved, model=HVIDEO) == VideoIntent("movie", saturation=60)
 
@@ -813,94 +803,10 @@ async def test_direct_white_balance_queued_reply_cannot_confirm_a_later_write(ha
         await device.release()
 
 
-async def test_snapshot_requires_mode_readback_after_reconnect(device, lamp) -> None:
-    await device.refresh()
-    assert device.snapshot() is not None
-    await device.release()
-    async with device.link.session():
-        assert device.snapshot() is None
-
-
-async def test_snapshot_replays_verified_upload_after_the_same_slot_is_overwritten(device, lamp) -> None:
-    original = PaletteDiy(((0, 0),), 50, ((255, 0, 0),), combined=False, code=1)
-    preview = replace(original, palette=((0, 255, 0),))
-    assert await device.submit(original)
-    assert device.snapshot() is None
-    assert device.snapshot(verified_custom=preview) is None
-    snapshot = device.snapshot(verified_custom=original)
-    assert snapshot is not None and snapshot.effect == original
-
-    assert await device.submit(preview)
-    assert device.snapshot(verified_custom=original) is None
-    lamp.written.clear()
-    assert await device.submit(PutBack(snapshot))
-    assert [packet for packet in lamp.written if packet[0] == BYTE_INDEX_UPLOAD_PREFIX] == [
-        packet for packet in frames(device.identity.current, original) if packet[0] == BYTE_INDEX_UPLOAD_PREFIX
-    ]
-    assert device.snapshot(verified_custom=original) is not None
-
-    device.state.observe({"mode": ("scene", 12345)})
-    device.state.observe({"mode": ("diy", 1)})
-    assert device.snapshot(verified_custom=original) is None
-
-
-async def test_snapshot_freezes_confirmed_music_and_ignores_new_saved_default(device, lamp) -> None:
-    await device.refresh()
-    original = MusicIntent(device.identity.current.music.modes[0].slug, sensitivity=30, power_on=False)
-    device.commands.saved = lambda _: original
-    assert await device.submit(MusicIntent(original.mode, power_on=False))
-    snapshot = device.snapshot()
-    assert snapshot is not None and snapshot.effect == original
-
-    device.commands.saved = lambda _: replace(original, sensitivity=75)
-    await device.submit(Colour((10, 20, 30)))
-    lamp.written.clear()
-    assert await device.submit(PutBack(snapshot))
-    expected = frames(device.identity.current, original)
-    assert [packet for packet in lamp.written if packet[0] == COMMAND_PREFIX] == expected[-1:]
-
-
 async def test_preflight_guard_can_stop_a_command_after_link_setup(device, lamp) -> None:
     assert not await device.submit(Brightness(40), when=lambda: True, still_current=lambda: False)
     assert not any(packet[0] == COMMAND_PREFIX for packet in lamp.written)
     assert device.state.field("brightness").requested is None
-
-
-def test_snapshot_requires_mode_readback_after_a_request(hass) -> None:
-    device = Device(hass, ADDRESS, DIRECT_VIDEO)
-    device.state.observe({"mode": ("video", 0)})
-    assert device.snapshot() is not None
-    request = device.state.request({"mode": ("static", None)})
-    assert device.snapshot() is None
-    device.state.confirm(request)
-    assert device.snapshot() is None
-    device.state.observe({"mode": ("video", 0)})
-    assert device.snapshot() is not None
-
-
-@pytest.mark.parametrize("observed", [None, 50])
-@pytest.mark.parametrize("reply", [False, True])
-def test_direct_white_balance_snapshot_refuses_an_unconfirmed_position(hass, observed, reply) -> None:
-    device = Device(hass, ADDRESS, DIRECT_VIDEO)
-    device.state.observe({"mode": ("video", 0), "white_balance": observed})
-    device.state.remembered["white_balance"] = 100
-    generations = device.state.request({"white_balance": 100})
-    if reply:
-        device.state.observe({"white_balance": observed})
-    device.state.settle()
-    assert device.state.reported("white_balance") == 100
-    snapshot = device.snapshot()
-    assert snapshot is not None
-    assert "white_balance" not in snapshot.settings
-    device.state.confirm(generations)
-    device.state.finish(generations)
-    device.state.observe({"white_balance": observed})
-    snapshot = device.snapshot()
-    assert snapshot is not None
-    if observed is None:
-        assert "white_balance" not in snapshot.settings
-    else:
-        assert snapshot.settings["white_balance"] == observed
 
 
 @pytest.mark.parametrize(
@@ -909,9 +815,7 @@ def test_direct_white_balance_snapshot_refuses_an_unconfirmed_position(hass, obs
     indirect=True,
 )
 @pytest.mark.parametrize("prewrite_reply", [False, True])
-async def test_direct_white_balance_live_refuses_snapshot_while_a_write_awaits_confirmation(
-    hass, lamp, prewrite_reply
-) -> None:
+async def test_direct_white_balance_awaits_confirmation(hass, lamp, prewrite_reply) -> None:
     device = Device(hass, ADDRESS, DIRECT_VIDEO)
     lamp.mode = bytes([0, 0, 0, 30, 0, 40, 70])
     lamp.white_balance_position = bytes([50])
@@ -933,15 +837,12 @@ async def test_direct_white_balance_live_refuses_snapshot_while_a_write_awaits_c
                 assert lamp.white_balance_position == bytes([100])
                 if prewrite_reply:
                     lamp.clients[-1].notify(frame(QUERY_PREFIX, Domain.display_setting, 6, 1, 50))
-                snapshot = device.snapshot()
-                assert snapshot is not None
-                assert "white_balance" not in snapshot.settings
+                assert not device.state.field("white_balance").confirmed
             finally:
                 resume.set()
                 assert await pending
         assert lamp.white_balance_position == bytes([100])
-        snapshot = device.snapshot()
-        assert snapshot is not None and snapshot.settings["white_balance"] == 100
+        assert device.state.field("white_balance").observed == 100
     finally:
         await device.release()
 
@@ -979,8 +880,6 @@ async def test_direct_white_balance_refresh_cannot_settle_a_queued_or_running_wr
             try:
                 device.state.settle()
                 assert item.pending and not item.confirmed and item.requested == 100
-                snapshot = device.snapshot()
-                assert snapshot is not None and "white_balance" not in snapshot.settings
             finally:
                 resume_confirm.set()
                 assert await pending is matches
@@ -992,8 +891,7 @@ async def test_direct_white_balance_refresh_cannot_settle_a_queued_or_running_wr
             await device.refresh()
             item = device.state.field("white_balance")
             assert item.confirmed and item.requested is None
-        snapshot = device.snapshot()
-        assert snapshot is not None and snapshot.settings["white_balance"] == (100 if matches else 50)
+        assert device.state.field("white_balance").observed == (100 if matches else 50)
     finally:
         await device.release()
 
@@ -1088,8 +986,6 @@ async def test_direct_white_balance_cancel_newer_request_preserves_an_older_infl
                 item = device.state.field("white_balance")
                 assert item.pending == {older_generation} and item.requested is None
                 device.state.settle()
-                snapshot = device.snapshot()
-                assert snapshot is not None and "white_balance" not in snapshot.settings
             finally:
                 resume.set()
                 if outcome == "failure":
@@ -1100,12 +996,9 @@ async def test_direct_white_balance_cancel_newer_request_preserves_an_older_infl
         item = device.state.field("white_balance")
         assert not item.pending and item.stale
         device.state.settle()
-        snapshot = device.snapshot()
-        assert snapshot is not None and "white_balance" not in snapshot.settings
         device.commands.power_changed_outside()
         await device.refresh()
-        snapshot = device.snapshot()
-        assert snapshot is not None and snapshot.settings["white_balance"] == (50 if outcome == "mismatch" else 100)
+        assert device.state.field("white_balance").observed == (50 if outcome == "mismatch" else 100)
     finally:
         await device.release()
 
@@ -1146,14 +1039,11 @@ async def test_direct_white_balance_error_after_write_keeps_uncertainty_until_la
         assert not item.pending and not item.confirmed and item.requested == 100
         device.state.settle()
         assert not device.state.confirmed({"white_balance": item.generation})
-        snapshot = device.snapshot()
-        assert snapshot is not None and "white_balance" not in snapshot.settings
         device.commands.power_changed_outside()
         await device.refresh()
         item = device.state.field("white_balance")
         assert item.confirmed and item.requested is None
-        snapshot = device.snapshot()
-        assert snapshot is not None and snapshot.settings["white_balance"] == 100
+        assert device.state.field("white_balance").observed == 100
     finally:
         await device.release()
 
@@ -1575,27 +1465,6 @@ async def test_a_late_early_upload_ack_cannot_answer_a_later_upload(hass, lamp, 
         assert not any(data[0] == COMMAND_PREFIX for data in lamp.written)
     finally:
         await device.release()
-
-
-async def test_snapshot_cannot_infer_scene_speed_from_selector(device, lamp, monkeypatch) -> None:
-    scene = CatalogueScene("one", 402, SceneType.PLAIN, b"", speed_range=(1, 100))
-    monkeypatch.setattr("custom_components.ha_govee_led_ble.models.scenes.scenes", lambda _: {"one": scene})
-    lamp.mode = bytes.fromhex("049201")
-    await device.refresh()
-    assert device.state.reported("mode") == ("scene", 402)
-    assert device.snapshot() is None
-
-
-async def test_snapshot_does_not_guess_between_scenes_sharing_a_selector(device, lamp, monkeypatch) -> None:
-    scenes = {name: CatalogueScene(name, 402, SceneType.PLAIN, b"") for name in ("one", "two")}
-    monkeypatch.setattr("custom_components.ha_govee_led_ble.models.scenes.scenes", lambda _: scenes)
-    lamp.mode = bytes.fromhex("049201")
-    await device.refresh()
-    assert device.state.reported("mode") == ("scene", 402)
-    assert device.snapshot() is None
-    assert await device.submit(Scene("one"))
-    snapshot = device.snapshot()
-    assert snapshot is not None and snapshot.effect == Scene("one")
 
 
 @pytest.mark.parametrize("arrives", ["before", "while_waiting"])

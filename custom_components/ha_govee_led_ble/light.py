@@ -414,7 +414,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     def _put_back(self) -> Intent:
         """Leave an effect by writing back the last complete static appearance."""
-        if (snapshot := self.coordinator.device.snapshot(static=True)) is None:
+        if (snapshot := self.coordinator.device.static_snapshot()) is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recovery_not_ready")
         return intents.PutBack(snapshot)
 

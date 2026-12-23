@@ -114,9 +114,8 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   firmware `1.00.25`. From `1.00.25`, it replaces `56` with `78` and adds `79`. Applying a custom effect
   needs a `0x41` upload before the `0x13` selector. The selector alone can adjust sensitivity but cannot
   supply the custom effect.
-- **Out-of-range reports are not seen on a lamp (#960).** Cancel and Effect Off repeat a reported section, edge or
-  box-light level unchanged, as the reference does.  They leave out section levels past 100 on H6046, H6053 and H6144,
-  and H8604 sensitivity, saturation and input it could not have been asked for.  How a lamp takes them is unverified.
+- **Out-of-range reports are not seen on a lamp (#960).** Effect Off omits section levels past 100 on H6046, H6053 and H6144.
+  How a lamp handles out-of-range levels sent back unchanged remains unverified.
 - **The white-balance reply's reset gains are unused.** The reply carries the reset gains and the gains in use.
   Only the second is read, and no reset is offered.
 - **No general protocol ID query fallback.** Identity normally uses advertisements, with an existing entry's
@@ -210,7 +209,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 - **H605C independent zone read.** [One H605C controller](https://github.com/teh-hippo/ha-govee-led-ble/issues/897)
   (protocol 1/1, BLE firmware 1.01.00 and hardware 3.02.01, Wi-Fi firmware 1.00.18 and hardware 1.03.30)
   did not answer `AA AE 01` but reported all four zones in `AA 05`.
-  The owner verified setup and Movie/Game switches on a patched RC.  Hardware Live/Cancel was not tested.
+  The owner verified setup and Movie/Game switches on a patched RC.  Live was not tested on hardware.
 
 - **H6195 hardware evidence covers one controller.** The [owner's strip](https://github.com/teh-hippo/ha-govee-led-ble/issues/855)
   (protocol 1/1, firmware 1.07.01, hardware 1.00.01) confirmed basic Bluetooth controls and reported `FF` at
@@ -273,15 +272,13 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   White balance gains outside the model's scale show as unknown.
 - **Inline four-zone video is untested on a lamp.** Partial writes require a complete current video reply; a complete
   explicit request can enter video from a fresh non-video reply. Both require matching read-back.
-  A mode report alone does not establish a replayable Live snapshot.
   Replies have no transaction ID. Another controller can change the lamp between the read and write; the integration's
   lock cannot prevent that protocol race.
-- **Picture/capture video has no new hardware qualification or exact Live snapshot.**
+- **Picture/capture video has no new hardware qualification.**
   Its six-byte selector and raw versus normalised capture policies have fake-lamp coverage only.
   Unknown picture or out-of-range softness prevents a partial write; only a complete explicit selection can
   replace unknown parameters.
   The fixed byte's meaning, physical defaults and persistence remain unknown.
-  Like inline video, Live cannot promise an exact restoration snapshot while this mode is running.
 - **What a lamp reports unasked is untested.** The brightness report and the H6199's power report come from the
   reference alone. Power is the lowest bit of the light-status detail, as the reference reads it, and other lamps'
   captures show the same frame start (`ee 30 01`). An H6199 (firmware 1.10.04) sent neither when the integration

@@ -13,10 +13,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
     ColourTemp,
     MusicIntent,
-    PutBack,
     Scene,
     frames,
-    steps,
 )
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, lamp_for
@@ -69,26 +67,23 @@ def _frame(payload: str) -> bytes:
 
 @pytest.mark.parametrize("lamp", ["H6179"], indirect=True)
 @pytest.mark.parametrize(("pair", "code", "detail"), [((10, 1), 0, "01 12 34 56"), ((10, 2), 1, "00")])
-def test_advertised_music_cancel_uses_latest_inline_settings(listening_device, pair, code, detail) -> None:
+def test_advertised_music_reports_latest_inline_settings(listening_device, pair, code, detail) -> None:
     device, notify = listening_device
     device.identity.observe_advertisement(frozenset({pair}), "GBK_H6179_EEFF")
     device.identity.update({"firmware": "2.04.00", "hardware": "2.01.00"})
-    model = device.identity.current
     notify(_frame("aa 05 13 00 07 00 01 98 76 54"))
     body = f"05 13 {code:02x} 25 00 {detail}"
     notify(_frame(f"aa {body}"))
     assert device.state.reported("mode") == ("music", code)
-    snapshot = device.snapshot()
-    assert snapshot is not None
-    cancel = steps(model, PutBack(snapshot), device.state.reported)
-    assert [frame for intent in cancel for frame in frames(model, intent)] == [_frame(f"33 {body}")]
+    observation = device.state.inline_music
+    assert observation is not None and observation.sensitivity == 37
     notify(_frame("aa 05 13 00 ff 00 00"))
-    assert device.snapshot() is None
+    assert device.state.inline_music is None
     notify(_frame("aa 05 13 30 20"))
     assert device.state.reported("mode") == ("music", 0x30)
-    assert device.snapshot() is None
+    assert device.state.inline_music is None
     notify(_frame("aa 05 0e 01 20 00"))
-    assert device.snapshot() is None
+    assert device.state.inline_music is None
 
 
 @pytest.mark.parametrize(

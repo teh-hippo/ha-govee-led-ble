@@ -140,8 +140,6 @@ async def test_scene_groups_needs_full_fresh_mode_reply(
     assert relevant[6][:2] == b"\xaa\x05"
     assert device.state.field("mode").confirmed is (readback == "match")
     assert device.state.field(SCENE_ASSIGNMENTS).confirmed is (readback == "match")
-    snapshot = device.snapshot()
-    assert (snapshot.effect if snapshot else None) == (GROUP_SCENES if readback == "match" else None)
     await device.release()
 
 

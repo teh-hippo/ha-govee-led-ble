@@ -47,7 +47,7 @@ class Operation:
 def expected_state(m: Model, intent: Intent, steps: list[Operation]) -> dict[FieldKey, object]:
     """Later steps override earlier requests for the same field."""
     values = {key: value for op in steps for key, value in requested_fields(m, op.intent).items()}
-    if isinstance(intent, intents.PutBack) and intent.snapshot.effect is None and Read.COLOUR_MODE in m.reads:
+    if isinstance(intent, intents.PutBack) and Read.COLOUR_MODE in m.reads:
         values["mode"] = ("static", None)
     return values
 

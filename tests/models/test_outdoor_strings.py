@@ -183,7 +183,7 @@ async def test_h7046_restores_the_three_colours_of_each_bulb(hass, lamp) -> None
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     try:
         await device.refresh()
-        snapshot = device.snapshot(static=True)
+        snapshot = device.static_snapshot()
         assert snapshot is not None
         assert await device.submit(SegmentColour(((tuple(range(1, 21)), blue),)))
         assert not lamp.lower_colours

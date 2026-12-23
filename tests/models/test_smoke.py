@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Capability, Read, WhiteBalanceScale
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
+from tests.models.check import supports_static_restore
 
 UNLISTED_MODE = b"\x7b\x01"
 
@@ -48,7 +49,7 @@ async def test_every_model_sets_up_controls_and_unloads(hass, setup_entry, model
 
     state = await call(hass, entity)
     assert state.state == STATE_ON and not state.attributes.get("assumed_state")
-    if resolved.restorable:
+    if supports_static_restore(resolved):
         assert state.attributes["segment_state_source"] == "observed"
     if Capability.RGB in resolved.capabilities:
         assert not (await call(hass, entity, rgb_color=[255, 0, 0])).attributes.get("assumed_state")
@@ -60,13 +61,13 @@ async def test_every_model_sets_up_controls_and_unloads(hass, setup_entry, model
         resolved = entry.runtime_data.resolved
         state = hass.states.get(entity)
         assert state is not None and not state.attributes.get("assumed_state")
-        if resolved.restorable:
+        if supports_static_restore(resolved):
             assert state.attributes["segment_state_source"] == "observed"
             assert state.attributes["color_temp_kelvin"] == kelvin
     if entries := [e.display_label for e in entry.runtime_data.effect_entries() if e.source != "saved"]:
         state = await call(hass, entity, effect=entries[0])
         assert not state.attributes.get("assumed_state") and state.attributes.get("effect") == entries[0]
-        if resolved.restorable:
+        if supports_static_restore(resolved):
             state = await call(hass, entity, effect="off")
             assert not state.attributes.get("assumed_state") and state.attributes.get("effect") == "off"
     assert (await call(hass, entity, "turn_off")).state == STATE_OFF
@@ -90,7 +91,6 @@ async def test_an_unlisted_mode_leaves_only_the_mode_unknown(hass, setup_entry, 
     assert state is not None and state.state == STATE_ON
     assert state.attributes["color_mode"] in (ColorMode.UNKNOWN, ColorMode.BRIGHTNESS, ColorMode.ONOFF)
     assert state.attributes.get("effect") is None and state.attributes.get("segment_colors") is None
-    assert entry.runtime_data.device.snapshot() is None  # never put back as a static colour
     await _reconnect(hass, entry)
     issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unexpected_messages_{entry.entry_id}")
     assert issue is not None and issue.translation_placeholders is not None
@@ -124,7 +124,6 @@ async def test_an_unlisted_mode_replaces_a_confirmed_effect(hass, setup_entry, l
     state = hass.states.get(entity)
     assert state.attributes.get("effect") is None and state.attributes["color_mode"] == ColorMode.UNKNOWN
     assert state.attributes.get("segment_colors") is None
-    assert entry.runtime_data.device.snapshot() is None  # the old effect is not put back
 
 
 @pytest.mark.parametrize("lamp", ["H617A", "H6099", "H6117"], indirect=True)

@@ -14,7 +14,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import call
 from tests.e2e.test_studio import compact_live_status
 from tests.fake_lamp import Domain, frame, lamp_for
-from tests.studio_client import cancel, live
+from tests.studio_client import live
 
 ENTITY = f"light.govee_{MODEL.sku.lower()}"
 INSTALLED = {  # AA 40 replies as the lamp sends them: lights, segments, piano keys, day-and-night pieces
@@ -100,4 +100,3 @@ async def test_studio_sensitivity_edit_sends_only_the_selector(
     assert (await compact_live_status(hass))["phase"] == "confirmed"
     writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
     assert [write[:5] for write in writes] == [bytes((0x33, 0x05, 0x13, code, 60))]
-    await cancel(client)

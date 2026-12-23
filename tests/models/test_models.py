@@ -123,7 +123,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetLogo,
     SetRegister,
     SetSceneGroupLayout,
-    Snapshot,
     SwapParts,
     VideoIntent,
     cancel_light_count,
@@ -131,8 +130,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
     inline_video,
     picture_capture_video,
-    put_back,
-    settings,
 )
 from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import bulk_frames, frame
@@ -568,9 +565,8 @@ def test_h6179_styled_report_identifies_music_and_its_settings(listening_device)
     raw = bytes.fromhex("aa 05 0e 01 25 01 12 34 56").ljust(19, b"\x00")
     notify(raw + bytes([xor_checksum(raw)]))
     assert device.state.reported("mode") == ("music", 1)
-    snapshot = device.snapshot()
-    assert snapshot is not None
-    assert snapshot.effect == MusicIntent("soft", sensitivity=37, colour=(18, 52, 86), whole_colour=True)
+    observed = device.state.inline_music
+    assert observed is not None and observed.sensitivity == 37 and observed.colour == (18, 52, 86)
 
 
 @pytest.mark.parametrize("body", [b"", b"\x01", bytes(range(256))])
@@ -1723,12 +1719,6 @@ def test_standalone_power_on_queries_and_replies_decode_valid_and_unknown_values
         body = bytes([0xAA, 0x41, 0x02, state_byte]) + bytes(15)
         reply = status.decode(standalone_0, body + bytes((xor_checksum(body),)))
         assert reply == status.Reply(("power_on_behaviour", 0), {"power_on_behaviour": state_byte})
-    assert "power_on_behaviour" not in settings(standalone_0, lambda k: 0xFF if k == "power_on_behaviour" else None)
-    saved = settings(standalone_0, lambda k: 2 if k == "power_on_behaviour" else None)
-    assert put_back(standalone_0, Snapshot(None, effect=Scene("sunrise"), settings=saved), lambda _k: 0) == [
-        SetRegister(Register.POWER_ON_BEHAVIOUR, 2),
-        Scene("sunrise"),
-    ]
 
 
 def test_brightness_mode_round_trips_as_its_own_register() -> None:
@@ -1756,7 +1746,6 @@ def test_brightness_mode_round_trips_as_its_own_register() -> None:
 
     unknown = status.decode(model, frame(0xAA, 0x45, 0xFF))
     assert unknown == status.Reply(("brightness_mode", 0), {"brightness_mode": 0xFF})
-    assert "brightness_mode" not in settings(model, unknown.fields.get)
 
 
 def test_memory_dialect_writes_the_flag_directly_and_cannot_replay_three_state_off() -> None:
@@ -1770,7 +1759,6 @@ def test_memory_dialect_writes_the_flag_directly_and_cannot_replay_three_state_o
     assert power_on.boolean_setting(0).hex() == "3341000000000000000000000000000000000072"
     with pytest.raises(ValueError, match="does not accept 2"):
         frames(memory, SetRegister(register, 2))
-    assert "power_on_behaviour" not in settings(memory, lambda k: 2 if k == "power_on_behaviour" else None)
 
 
 @pytest.mark.parametrize("sections", [SectionLayout(1, 30), 14])

@@ -124,7 +124,7 @@ HA requires platform modules at the integration root, so the HA layer stays ther
 - **Connection, identity and state:** `runtime/link.py`, `identity.py`, `state.py`, `device.py`.
 - **Command planning and execution:** `runtime/intents/` builds frames, `operations.py` defines expected results,
   `commands.py` coordinates operations, `policy.py` holds command decisions, `exchange.py` correlates writes and replies, and `status.py` decodes replies.
-- **Studio:** `studio/saved.py` manages saved effects, `device.py` builds device views, `live.py` owns preview sessions and `recovery.py` restores appearances.
+- **Studio:** `studio/saved.py` manages saved effects, `device.py` builds device views and `live.py` owns preview sessions.
 - **Effect compilation and model-derived templates:** `effects/`; category mapping lives with effect names in `effect_names.py`.
 - **Entities, services and translations:** the platform modules and `services.py` at the integration root, plus `strings.json` and `translations/en.json` for each new `Part`, register entity, service or error key.
 
@@ -429,12 +429,7 @@ and reload. It holds only what this identity can be told: section colours where 
 else its one colour; section levels only where it takes section brightness; part flags only once the lamp has
 reported them.
 
-**Putting a lamp back.** Studio's Cancel and the light's effect off share a runtime request (`PutBack`),
-not a restoration target.  The request never touches power. A snapshot (`Device.snapshot`)
-holds what the lamp reports and a request can write again: the scene, music or video it ran, where one request starts
-it again exactly (a scene selector must identify one admitted scene), else its static appearance; and its
-brightness, registers, display settings and video mode settings, each written back only where it changed. The light's
-effect off puts back the static appearance alone. Leaving an effect for the static appearance is refused before
+**Effect off** restores the static appearance without changing power. Leaving an effect for the static appearance is refused before
 anything is sent where the identity has no static colour write, and is confirmed by the mode read reporting static.
 Effect off with a colour sends only the colour, which leaves the effect itself. Every request a call makes is checked
 before any is sent, so a refused part sends nothing.
@@ -457,23 +452,20 @@ same check against the library version and content hash.  A numbered upload can 
 Live confirmation belongs to the current command owner, not the saved library.  A matching preview can
 show Custom without replacing the committed record.  The next preview clears the previous confirmation.
 
-**Live preview.** Live requires power on, not a guarantee of recovery.  Capture the original appearance before
-the first write.  Turning Live off stops preview writes without changing the draft or restoring the lamp.
-Cancel requires a replayable original and continued ownership.  Static colours cannot stand in for a running effect.
+**Live preview.** Live requires power on.  Turning Live off stops preview writes without changing the draft or restoring the lamp.
 Undo edits the draft only.  Save persists content; Apply changes the lamp.
-A newer Apply or light command can take over (`superseded`), so Cancel does not overwrite it.
-If the lamp does not confirm the restore, Cancel fails with `device_state_unconfirmed`.
+A newer Apply or light command can take over (`superseded`).
 
 ## 5. Effect Studio
 
-The coordinator translates Bluetooth failures into device errors and obtains the recovery snapshot for Live.
+The coordinator translates Bluetooth failures into device errors.
 Studio reports the outcome to the user. It does not handle Bluetooth exceptions or decide when to refresh the lamp.
 An observed refusal, a missing required reply and a completed request without confirmation are distinct outcomes.
 Failure to save an operation's result does not imply the light operation failed.
 
 Studio owns only what HA cannot provide: canvas painting, effect authoring, requesting uploads and customising a built-in
 mode's or scene's defaults. Everything else (power, colour, brightness, plain scene selection) goes through HA entities
-and services. Studio has no device logic of its own: applying, refusing and putting a lamp back are the runtime's,
+and services. Studio has no device logic of its own: applying and refusing requests belong to the runtime,
 which Studio calls as the light does, and `apply_custom_effect` reports `applied` only after activation (#684). Saved
 data loads only at the current version of each HA `Store`, and the panel path (`ha-govee-led-ble/editor/<entry_id>`) stays
 stable.
@@ -549,7 +541,7 @@ parameters the compiler accepts.
   change. A connected lamp is polled even when it stops advertising. Otherwise HA must see it on a connectable scanner.
   State reads, on a new link or an open one in either mode, yield to queued requests between
   exchanges, including before a read retry, so a command waits for at most the reply in progress.  Identity reads
-  never yield, nor does the explicit read behind a recovery snapshot.  Reads cut short on a new link resume behind
+  never yield.  Reads cut short on a new link resume behind
   the queued requests, unless the link has closed; those on an open link stay due for the next poll.  An in-flight
   GATT write is not interrupted, and command confirmation still requires its own evidence.
 - **Availability:** setup needs a successful check.  After it, a check that cannot reach the lamp or gets no

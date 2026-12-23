@@ -174,8 +174,9 @@ Compare selectable ranges separately from the [wire constraints](#writes-and-rep
 Trace where each omitted value comes from, including first use and reconnect.  Exercise the public action at
 capability boundaries and compare actual bytes, untouched settings and confirmation with the independent trace.
 Include missing replies and refusals.  Reuse cases across identities; test model selection separately.
-For changed reply fields, follow a value beyond the user limit through read, retention, partial edit and
-Cancel or Effect Off.  Verify whether recovery repeats, converts or omits it without losing other settings.
+For changed reply fields, follow a value beyond the user limit through its actual consumers.
+Trace partial edits, mode re-entry and Effect Off separately where applicable.
+Check which values each action repeats, converts or omits.  Do not infer a write from a read.
 
 ### Effect capabilities
 
@@ -259,10 +260,10 @@ Use counterexamples that distinguish plausible implementations:
   a sharing command does not establish what the editor sends.
 - Test a transition, not just its final state.
 - For connection reads, identify the consumer and transport separately for setup and normal control.
-- For signed temperature layouts, compare positive, zero and negative inputs through Cancel.
+- For signed temperature layouts, compare positive, zero and negative inputs through display and applicable mode changes.
 - Compare bare Movie/Game entry from a recognised non-video mode with switching during playback.
 - **Inline video:** test the inline zone bytes and the separate zone query independently, including a missing
-  separate reply and Live cancel.
+  separate reply and partial edits.
   Test both first use and re-entry after static RGB: the same non-video reply can follow different video histories.
   Use non-default saturation and capture region and check all inline fields on the wire.
   Check re-entry after optional version reads go silent, after a reported revision change, and from a profile with every setting omitted.

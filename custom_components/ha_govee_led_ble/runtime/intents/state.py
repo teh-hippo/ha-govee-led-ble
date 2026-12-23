@@ -7,8 +7,6 @@ from typing import Any
 
 from ...models.vocab import (
     ACK,
-    HDMI_INPUTS,
-    HDR_POSITIONS,
     RETAINED_MUSIC,
     Capability,
     EffectKind,
@@ -18,7 +16,6 @@ from ...models.vocab import (
     Read,
     Register,
     Start,
-    VideoSetting,
     WhiteBalanceScale,
     native_body_kind,
 )
@@ -68,7 +65,6 @@ from .requests import (
     SetLowBlueLight,
     SetRegister,
     SetSceneGroupLayout,
-    Snapshot,
     SourceEffect,
     SwapParts,
     Uploaded,
@@ -169,93 +165,6 @@ def resumed(
                 return None
             return VideoIntent(slug) if m.video.fresh_mode else complete(VideoIntent(slug), reported, model=m)
     return None
-
-
-def settings(m: Model, reported: Callable[[FieldKey], object]) -> dict[FieldKey, object]:
-    """What the lamp reports that putting it back writes again where it changed: its brightness, its registers and
-    display settings, and the video mode's own settings."""
-    keys = ["brightness", *(read.value for read in m.setting_reads)]
-    found: dict[FieldKey, object] = {
-        key: value for key in keys if (value := reported(key)) is not None and _written(m, key, value) is not None
-    }
-    video = (f"video_{name}" for name in VIDEO_MODE_FIELDS) if m.video is not None else ()
-    return found | {key: value for key in video if (value := reported(key)) is not None}
-
-
-def _separate_saturation(m: Model) -> bool:
-    """An HDR HDMI lamp keeps saturation in a register of its own, not in its video mode."""
-    return m.video is not None and m.video.hdmi_hdr
-
-
-def _written(m: Model, key: FieldKey, value: Any) -> Intent | None:
-    """The write that puts a reported setting back; None where the reference never sends that value."""
-    match key:
-        case "brightness":
-            return Brightness(value)
-        case Read.WHITE_BALANCE.value if VideoSetting.WHITE_BALANCE in m.video_settings:
-            return WhiteBalance(value)
-        case Read.RELATIVE_BRIGHTNESS.value if m.video is not None and len(value) == len(m.video.brightness_zones):
-            return EdgeBrightness(value, reported=True)
-        case Read.WHOLE_RELATIVE_BRIGHTNESS.value if type(value) is int and 1 <= value <= PERCENT_MAX:
-            return WholeRelativeBrightness(value)
-        case Read.BLANK_SCREEN.value:
-            return BlankScreen(*value)
-        case Read.HDR_CONTRAST.value if type(value) is int and value in HDR_POSITIONS:
-            return HdrContrast(value)
-        case Read.BLACK_BORDER.value if isinstance(value, bool):
-            return BlackBorder(value)
-        case Read.HDMI_BOX_LIGHT.value:
-            return HdmiSetting(Read.HDMI_BOX_LIGHT, value, reported=True)
-        case Read.COLOUR_CALIBRATION.value:
-            return HdmiSetting(Read.COLOUR_CALIBRATION, tuple(min(PERCENT_MAX, max(1, level)) for level in value))
-        case Read.HDMI_INPUT.value if value in HDMI_INPUTS:
-            return HdmiSetting(Read.HDMI_INPUT, value)
-        case Read.VIDEO_SENSITIVITY.value if 1 <= value <= PERCENT_MAX:
-            return HdmiSetting(Read.VIDEO_SENSITIVITY, value)
-        case Read.VIDEO_SATURATION.value if _separate_saturation(m) and 1 <= value <= PERCENT_MAX:
-            return HdmiSetting(Read.VIDEO_SATURATION, value)
-        case str() if key in Register:
-            register = Register(key)
-            if isinstance(value, int) and not isinstance(value, bool) and value in m.register_values(register):
-                return SetRegister(register, value)
-    return None
-
-
-def put_back(m: Model, snapshot: Snapshot, reported: Callable[[FieldKey], object]) -> list[Intent]:
-    """The writes that put a snapshot back: the settings changed since, then the effect it ran or its static
-    appearance. A video mode keeps its own settings, so where a preview changed them they are written back too."""
-    writes: list[Intent] = []
-    for key, value in snapshot.settings.items():
-        current = reported(key)
-        if current is None and (
-            (key == Read.GRADUAL and m.status.part_dialect is PartDialect.INDEXED_PALETTE)
-            or (key == Read.RELATIVE_BRIGHTNESS and m.supplementary_zones)
-        ):
-            continue
-        if current != value and (write := _written(m, key, value)) is not None:
-            writes.append(write)
-    video: dict[str, Any] = {
-        name: snapshot.settings[f"video_{name}"]
-        for name in VIDEO_MODE_FIELDS
-        if f"video_{name}" in snapshot.settings and not (name == "saturation" and _separate_saturation(m))
-    }
-    running = resumed(m, reported("mode"), reported)
-    changed = any(reported(f"video_{name}") != value for name, value in video.items())
-    if changed and not isinstance(snapshot.effect, VideoIntent) and m.video is not None and m.video.modes:
-        previous = (
-            replace(running, **video, reported=frozenset(video))
-            if isinstance(running, VideoIntent)
-            else VideoIntent(m.video.modes[0].slug, **video, reported=frozenset(video))
-        )
-        writes.append(previous)
-    if snapshot.effect is not None:
-        effect = (
-            replace(snapshot.effect, power_on=False) if isinstance(snapshot.effect, MusicIntent) else snapshot.effect
-        )
-        return [*writes, effect]
-    if snapshot.appearance is None:
-        raise ValueError(f"{m.sku} has nothing to put back")
-    return [*writes, *restore(m, snapshot.appearance)]
 
 
 def _is_percentage(value: object) -> bool:
@@ -480,13 +389,10 @@ def complete[I: Intent](
     return intent
 
 
-def steps(
-    m: Model, intent: Intent, reported: Callable[[FieldKey], object], saved: Saved = unsaved
-) -> tuple[Intent, ...]:
+def steps(m: Model, intent: Intent) -> tuple[Intent, ...]:
     """The intents run in turn, each with its own evidence."""
     if isinstance(intent, PutBack):
-        writes = put_back(m, intent.snapshot, reported)
-        return tuple(step for write in writes for step in steps(m, write, reported))
+        return tuple(restore(m, intent.snapshot.appearance))
     if isinstance(intent, VideoIntent) and m.video and m.video.hdmi_hdr and intent.saturation is not None:
         return (
             replace(intent, settings=(), saturation=None),

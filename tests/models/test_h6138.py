@@ -10,7 +10,7 @@ from custom_components.ha_govee_led_ble.models.h6139 import MODEL as H6139
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Capability, ProtocolId, Read, resolve
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Colour, MusicIntent, PutBack, Scene, frames
+from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Colour, Scene, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, Speaks, frame, lamp_for
 
@@ -80,43 +80,6 @@ async def test_fresh_truncated_record_cannot_issue_an_original_controller_write(
         assert device.identity.protocol_id == (10, pair)
         assert await device.submit(Brightness(50))
         assert [p for p in lamp.written if p[0] == 0x33] == [frame(0x33, 4, b"\x32")]
-    finally:
-        await device.release()
-
-
-@pytest.mark.parametrize(
-    "lamp", [Speaks(H6138, "ihoment_H6138_EEFF", b"1.02.99", b"1.00.00", "segments", 1, early=True)], indirect=True
-)
-@pytest.mark.parametrize(
-    ("observed", "expected"),
-    [("03 02 25 12 34 56", "03 01 25 12 34 56"), ("03 00 2a 12 34 56", "03 00 2a")],
-    ids=["fixed", "auto"],
-)
-async def test_h6138_put_back_restores_observed_music_without_power(
-    hass, lamp, observed, expected, monkeypatch
-) -> None:
-    device = Device(hass, ADDRESS, H6138)
-    device.advertisement({}, lamp.speaks.name)
-    device.commands.saved = lambda _: MusicIntent("dynamic", sensitivity=88, colour=RED)
-    lamp.mode = bytes.fromhex(observed)
-    try:
-        await device.refresh()
-        snapshot = device.snapshot()
-        assert snapshot is not None
-        lamp.mode = bytes.fromhex("02 12 34 56 00")
-        await device.refresh()
-        lamp.written.clear()
-        apply = lamp.apply_command
-
-        def apply_single_music(command, data):
-            if data.startswith(bytes.fromhex("33 05 03")):
-                lamp.mode = data[2:-1]
-            else:
-                apply(command, data)
-
-        monkeypatch.setattr(lamp, "apply_command", apply_single_music)
-        assert await device.submit(PutBack(snapshot))
-        assert [packet for packet in lamp.written if packet[0] == 0x33] == [frame(0x33, 0x05, bytes.fromhex(expected))]
     finally:
         await device.release()
 

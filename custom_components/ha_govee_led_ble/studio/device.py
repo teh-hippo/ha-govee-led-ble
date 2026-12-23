@@ -14,8 +14,8 @@ from ..runtime.status import is_static_mode
 from ..storage import Document
 from . import projection as model_studio
 from .live import Live
-from .recovery import Session, observed_scene_assignments
 from .saved import ACTIVATION_MATCH, SavedEffects, SourceKind
+from .session import Session, observed_scene_assignments
 
 _MODE_FIELDS = 2
 _RGB_CHANNELS = 3
@@ -122,7 +122,6 @@ class DeviceView:
             "fw_version": identity.firmware,
             "wifi_fw_version": identity.wifi_firmware,
             "wifi_hw_version": identity.wifi_hardware,
-            "live_restore": coordinator.resolved.restorable,
             "catalogue": catalogue,
             **self.device_state_payload(entry, can_control),
         }

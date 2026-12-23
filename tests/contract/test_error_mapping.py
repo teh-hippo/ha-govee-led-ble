@@ -18,7 +18,6 @@ from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND
 from custom_components.ha_govee_led_ble.models.vocab import ProtocolConflictError
 from custom_components.ha_govee_led_ble.runtime.commands import (
     CalibrationUncertainError,
-    DeviceCommandError,
     RejectedError,
     UnansweredError,
 )
@@ -103,23 +102,6 @@ async def test_only_an_identity_conflict_fails_a_check_after_setup(setup_entry, 
     with patch.object(coordinator.device, "refresh", AsyncMock(side_effect=exception(_PRIVATE))):
         await coordinator.async_refresh()
     assert coordinator.last_update_success is not reported
-
-
-@pytest.mark.parametrize("exception", [UnansweredError, TimeoutError, BleakError, ProtocolConflictError])
-async def test_recovery_does_not_offer_a_snapshot_after_read_failure(setup_entry, lamp, exception) -> None:
-    coordinator = (await setup_entry(HRGBIC.sku)).runtime_data
-    failure = exception(_PRIVATE)
-    with (
-        patch.object(coordinator.device, "snapshot", return_value=None),
-        patch.object(coordinator.device, "refresh", side_effect=failure),
-        pytest.raises(DeviceCommandError) as raised,
-    ):
-        await coordinator.recovery_snapshot()
-    if isinstance(failure, DeviceCommandError):
-        assert raised.value is failure
-    else:
-        assert raised.value.__cause__ is failure
-        assert _PRIVATE not in str(raised.value)
 
 
 @pytest.mark.parametrize(

@@ -702,24 +702,6 @@ async def _music_edit_retained(
         return {"retained_music_edit": retained}
 
 
-@_command(
-    {"type": "preview/cancel", vol.Required("session_id"): UUID_TEXT, vol.Optional("config_entry_id"): IDENTIFIER}
-)
-async def _preview_cancel(
-    studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
-) -> Any:
-    session = _owned_session(studio, connection, msg["session_id"])
-    if session is None or session.closed:
-        return {"cancelled": True, "devices": []}
-    if (
-        session.entry_id
-        and (entry := loaded_entry(hass, session.entry_id)) is not None
-        and not _access(hass, connection, entry)[2]
-    ):
-        raise Unauthorized
-    return {"cancelled": True, "devices": [await studio.live.cancel(session)]}
-
-
 def _owned_session(studio: Studio, connection: ActiveConnection, session_id: str) -> Session | None:
     session = studio.live.sessions.get(session_id)
     if session is not None and session.owner is not connection:
@@ -846,7 +828,7 @@ COMMANDS = (
     *(_scene_list, _scene_get, _scene_default_set),
     *(_library_list, _library_subscribe, _library_get, _library_create, _library_update, _library_delete, _name_status),
     *(_user_state, _user_state_update, _apply),
-    *(_preview, _preview_cancel, _preview_stop, _preview_release, _preview_subscribe),
+    *(_preview, _preview_stop, _preview_release, _preview_subscribe),
     *(_music_edit_retained, _template_default, _template_default_set),
     _scene_group_layout_set,
 )

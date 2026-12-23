@@ -179,10 +179,10 @@ export class PanelPreviewController {
     }
   }
 
-  public beginEditorTransition(cancelBackend = true): number {
+  public beginEditorTransition(releaseSession = true): number {
     const editorTransitionEpoch = this.model.editorTransitionEpoch + 1;
     this.deferredPreviewRequest = undefined;
-    if (cancelBackend) {
+    if (releaseSession) {
       void this.finish();
     } else {
       this.session?.transition(true);
@@ -190,7 +190,7 @@ export class PanelPreviewController {
     this.progress.clear();
     this.model.patch({
       editorTransitionEpoch,
-      previewStatus: cancelBackend ? undefined : this.model.previewStatus,
+      previewStatus: releaseSession ? undefined : this.model.previewStatus,
       previewProgressVisible: false,
     });
     return editorTransitionEpoch;
