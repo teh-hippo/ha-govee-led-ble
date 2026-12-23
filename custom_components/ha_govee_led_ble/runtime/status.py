@@ -259,7 +259,7 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
             return Reply((domain, 0), {domain: data.count}, identity={domain: str(data.count)})
         case Read.SEGMENTS if Read.SEGMENTS in model.reads:
             return Reply((domain, data.group), _segment_fields(model, data))
-        case Read.PARTS if model.commands.writers.part_mask is not None:
+        case Read.PARTS if model.status.part_mask_reply:
             return _parts_reply(model, data.mask)
         case "source_parts" if model.status.part_dialect is PartDialect.SOURCE:
             return Reply((Read.PARTS.value, 0), _source_details(model, data))

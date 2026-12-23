@@ -89,6 +89,7 @@ _EARLY_CODES = {
 _BRIGHTNESS_REGISTER = BrightnessRegister(20, 254)
 _PART_POLL = PolledRead(Read.PARTS, Clock.EVERY_POLL)
 _STATUS = StandardStatus(
+    part_mask_reply=True,
     connect=(*VERSION_READS, *status.connection_reads, ConnectRead(Read.PARTS)),
     polled=(*STANDARD_POLLED[:-1], _PART_POLL),
     mode_pair_colour=True,

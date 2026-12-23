@@ -91,7 +91,7 @@ COMBINED_PARTS = replace(
     commands=replace(
         PARTS.commands, writers=replace(PARTS.commands.writers, part_mask=parts.combined, swap_parts=parts.swap)
     ),
-    status=replace(PARTS.status, connect=(*PARTS.status.connect, ConnectRead(Read.PARTS))),
+    status=replace(PARTS.status, connect=(*PARTS.status.connect, ConnectRead(Read.PARTS)), part_mask_reply=True),
     pacing=Pacing(reply=0.02, read=0.02),
 )
 
@@ -351,6 +351,18 @@ async def test_combined_parts_refuse_unknown_or_missing_fresh_mask(hass, lamp, u
     assert device.state.field(("part", 0)).requested is None
     with pytest.raises(ValueError, match="fresh complete mask"):
         frames(COMBINED_PARTS, PartPower("panel", False))
+    await device.release()
+
+
+@COMBINED_LAMP
+async def test_part_mask_read_without_combined_writer(hass, lamp) -> None:
+    commands = COMBINED_PARTS.commands
+    model = replace(COMBINED_PARTS, commands=replace(commands, writers=replace(commands.writers, part_mask=None)))
+    lamp.parts = [True, False]
+    device = Device(hass, ADDRESS, model)
+    await device.refresh()
+    assert device.state.field(("part", 0)).observed is True
+    assert device.state.field(("part", 4)).observed is False
     await device.release()
 
 

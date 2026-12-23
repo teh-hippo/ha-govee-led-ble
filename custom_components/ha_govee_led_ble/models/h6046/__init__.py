@@ -49,6 +49,7 @@ MODEL = Model(
         repeats_section_levels=False,
     ),
     status=StandardStatus(
+        part_mask_reply=True,
         segment_group_size=4,
         connect=(*VERSION_READS, *status.connection_reads, ConnectRead(Read.PARTS), *SEGMENT_READS),
         retained_palette=True,
