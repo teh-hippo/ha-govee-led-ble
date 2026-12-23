@@ -1,6 +1,7 @@
 # Models
 
 Start with [evidence](evidence.md) and [upgrade obligations](compatibility.md).
+Use the [implementation contracts](model-contracts.md) to represent the behaviour established for each identity.
 Paths are relative to `custom_components/ha_govee_led_ble/`. The [architecture](architecture.md) owns the
 design; this page owns the files. Examples: `models/h617a/` (one rule), `models/h618a/` (a labelled
 deviation), `models/h6199/` (protocol-ID rules, video and its own writers on protocol 1/1).
@@ -47,60 +48,6 @@ A model's own files are declarative, apart from an [extension file](architecture
 | `models/<sku>/scenes.json` | Its scene catalogue, or none: `Scenes.catalogue` may name a model it shares one with. |
 | `manifest.json` | Its Bluetooth name matchers. The discovery test in [`tests/models/test_models.py`](../tests/models/test_models.py) prints the exact lines. |
 | `README.md` | Its SKU in the matching device-support group, added by hand when the model ships. |
-
-Where the reference selects scenes by operation, declare `Scenes.operations` instead of `scene_formats`.
-Plain and palette scenes use operations 0 and 1 regardless of command version; layered scenes use 2 for version zero
-and 3 otherwise. Graffiti and native scenes use 4 and 5 respectively.
-Compose scenes use operation 6. Their leading `0a` is the upload subtype, not a second copy of the marker
-inside the layered body. Speed options address the same movement, colour and brightness fields as operation 2.
-The `51` compound format instead wraps a `0a` side section and a ripple section.  Its `5a` upload omits
-both markers and shortens the side length by one.  Each engine looks up speed options by its own record index.
-
-For string installations, choose the required count read from the reply, not the write opcode.
-`Read.CONFIGURED_STRINGS` reports a string register.  With `Read.PHYSICAL_IC_COUNT`, a
-`ConfiguredStrings` layout derives the select from complete strings without truncating the physical count.
-The manual setting takes effect on a successful command acknowledgement.  The alternative
-`refresh_installation` button asks for a recount, then reads the count before requesting section pages.
-
-`Control.BRIGHTNESS_MODE` exposes a configuration select for Fixed or Smart brightness.
-It reads the lamp's choice on connection and uses the write acknowledgement to confirm changes.
-It is separate from the light's brightness level.
-
-`Outcome(scene_groups=True)` enables the lamp's own scene groups.  The runtime reads the layout (`AA 48`) before every
-group write and refuses a layout that changed since it was compiled.  Assignments name a scene for every reported group
-and are confirmed by the colour-mode reply.  The Studio layout editor is a separate device action: it sends the edit
-session open (`33 46 00`), the saved layout (`33 48 01`) and close (`33 46 01`), then reads the layout back.  Each group
-keeps at least five lights and the groups cover the reported total.
-
-`PaletteSpec.section_families` selects single and paired section uploads. The single and paired menus are
-separate: each paired section has its own family, variant, speed and colours. A family may require a second
-palette or a fixed speed. The normal editor uses `EDITOR_ROUTE` for both formats.
-
-`EffectKind.DUAL_SECTION` uses a length-prefixed pair of native sections over A3/58.  Declare a native
-family and `DualBody` presets.  A basic preset has only a second section, which also supplies the first
-section's temperature or palette.  Advanced presets allow either section to be disabled.  The preset IDs
-group the historical section index and menu position as `100 * index + position`.
-
-`PaletteFamily.layout="bulb"` selects a counted single-effect palette uploaded over A3 subtype 58.
-Its `fixed_code` overrides the shared palette destination.  These families cannot be mixed with standard palettes.
-H7025 checks the fourth byte of A3/58 and A3/41 acknowledgements for success, skipping the prefix before it.
-`PaletteSubstyle.palette_min` can increase the family minimum for a specific variation.
-`PaletteFamily.secondary_default` supplies a single initial background colour for new palettes.
-`ChromaticFamily` separates a saved editor ID from the wire effect and style.
-The same effect can have different palette limits, fixed settings and group eligibility in different presets.
-Use the resolved family's settings for both standalone and grouped uploads, not another string's matching numeric effect.
-
-Catalogue bodies for native scenes start with a `50` marker that the lamp is never sent.  Set `NativeFamily.marked`
-so the runtime checks and removes it.  Keep the catalogue unchanged: saved scene settings are compared with it.
-`EffectRoute.positions` is the number of bulbs a group's mask covers, which can be fewer than the lamp has.
-
-H6022 checks absolute byte 2 of A3/58 for catalogue scenes and byte 3 for authored drawings.
-Its authored route selects `upload_reply="prefix_status"`, as H6093 does for authored projection.
-
-`MusicMode.paired` uses two named mode choices from the preset.  The schema orders the parts. A part may select a
-`paired_preset` where its parameters differ from the whole-light effect. Each part's length excludes its
-mode and length bytes. `part_palettes` overrides `palette` by part name; each selected mode validates its
-own colour count. Sensitivity-only updates send just the selector.
 
 **Producing `scenes.json`.** Never copy it from `master`. Fetch the model's own catalogue, one SKU per run, after `make protocol`:
 
@@ -169,19 +116,6 @@ the music body's schema uses:
 ```python
 MusicMode("rhythm", CountedPaletteMusic.BacklightMode.rhythm, MusicPreset(MUSIC_PALETTE, {"style": 0}))
 ```
-
-`Music.body_format` selects the body and selector dialect for the resolved identity.
-Set `MusicMode.counted_palette` when just that mode uses the counted-palette dialect.
-Choose the generated mode from the matching schema.  The same number can mean different things on two lamps.
-The schema's mode switch selects the parameter record.  `scripts/schema_writers.py` exposes that switch and the
-named fields to the writer at generation time.  Changing keyword order must never change the bytes.
-Use `MusicParameterSpec.choice` with the generated enum for editable choices.  Provide an explicit subset or order when
-the menu differs from the enum.  A fixed `contents` field needs no assignment in the writer.  For conditional fields,
-use the generated `fixed_` value only on the path that writes it.
-The counted-palette selector carries only mode and sensitivity:
-declare no inline colour modes, default colour mode or calm style.  For selector-only modes, omit the preset,
-parameters and palette range.
-Each editable counted setting must name a preset field and its default must encode the same byte or non-null RGB colour.
 
 The schema owns the layout and writes the bytes. A field the schema lacks is a schema change first. A scene
 catalogue (`scenes.json`) keeps the reference's own encoded scene bodies as data.

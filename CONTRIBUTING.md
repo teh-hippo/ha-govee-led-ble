@@ -194,7 +194,8 @@ A review also asks, by area. Each question points at the standard that answers i
 
 - **Shared code:** What existing operation or recipe did you reuse? Is the change correct for
   every model using it, with evidence for each? ([What is common](docs/architecture.md#what-is-common-and-what-belongs-to-a-model))
-- **A model:** Is each rule one reference check, with the evidence recorded? ([Evidence](docs/evidence.md))
+- **Model behaviour, including shared changes:** Do [independent expectations](docs/evidence.md#independent-review)
+  explain the observable result and [every changed outcome](docs/evidence.md#check-for-regressions)?
 - **Tests:** Does the test fail without the change, and would it survive replacing the lamp? ([Tests](#tests))
 - **Documents:** Does exactly one document own each fact, and is it still true? ([Code standards](#code-standards))
 

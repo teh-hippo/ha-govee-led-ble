@@ -30,15 +30,16 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
    including its feature check before proposing a new control or excluding a feature.  If the owner's protocol ID is
    unknown, trace every registered route through the reference to its selection conditions, commands and replies.
    Do not wait for the owner to identify a route.
-   Check each applicable capability against [the evidence guide](../../../docs/evidence.md#evidence-for-each-part).
-2. Compare the declaration, schema and callers.  Match each reference check to one rule.
+2. [Prove the outcome](../../../docs/evidence.md#prove-the-outcome) before proposing a change.
+   Compare the declaration, schema and callers against the trace and [implementation contracts](../../../docs/model-contracts.md).
    Check [mode transitions](../../../docs/evidence.md#mode-transitions) before and after changes.
    Trace [effect capabilities](../../../docs/evidence.md#effect-capabilities) and [preset ownership](../../../docs/evidence.md#tracing-preset-ownership).
 3. Use the [approval table](../../../docs/models.md#approval-boundaries) before asking about a change.
    For fixes, reproduce defects with a test that fails without the fix.
    Prefer model data and schema; remove unrouted domains alongside rule fixes.
    Treat [checker failures](../../../docs/models.md#done) as evidence alarms.
-4. Require [independent protocol review](../../../docs/evidence.md#independent-review).
+4. Obtain [independent expectations](../../../docs/evidence.md#independent-review) before showing the reviewer the change.
+   For changes, [check for regressions](../../../docs/evidence.md#check-for-regressions) against those expectations.
    One reader may also cover [change review](../../../CONTRIBUTING.md#review-and-change-design).
 5. [Review what the work taught us](../../../AGENTS.md#improve-the-process-as-you-go) before final checks.
    For changes, update the user instructions for changed controls and entry points, including other models

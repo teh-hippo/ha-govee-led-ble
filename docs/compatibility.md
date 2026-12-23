@@ -339,7 +339,8 @@ Keep the baseline until equivalent protection has been demonstrated and its remo
 Known baseline limits:
 
 - The replay grades commands, not replies.  The [reply tests](../tests/models/test_replies.py) check mode identities
-  independently, including combined status.  A command and its reply need not have the same layout.
+  separately, including combined status.  They do not establish that the expected mode is correct.
+  A command and its reply need not have the same layout.
 - No historical identity retained its Bluetooth name, so replay cannot grade name-based selection; model tests
   cover each name form.
 - Where a complete recorded pair is supplied to the resolver but reference admission refuses it,
