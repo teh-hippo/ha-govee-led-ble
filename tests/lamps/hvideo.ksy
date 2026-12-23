@@ -301,6 +301,7 @@ types:
           switch-on: mode
           cases:
             'standard_status::colour_mode::video': video_reply
+            'standard_status::colour_mode::early_static': named_mode_reply
             'standard_status::colour_mode::early_music': music_reply
             'standard_status::colour_mode::whole_static': whole_static_reply
             'standard_status::colour_mode::static': static_reply
@@ -360,6 +361,11 @@ types:
         type: u2be
       - id: companion
         type: shared_values::rgb
+      - id: unknown_tail
+        size-eos: true
+  named_mode_reply:
+    doc: The early language's colour mode.  It does not report the colour.
+    seq:
       - id: unknown_tail
         size-eos: true
   static_reply:

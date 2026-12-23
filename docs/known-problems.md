@@ -82,6 +82,10 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   controllers report both settings.  These recovery paths have not been verified on physical strips.
   Multi-colour strips with ambiguous colour positions cannot restore externally started music from the name alone.
   White balance cannot be restored from gains with no writable position.
+- **Earlier static modes on shared pages.** H612A, H617A, H617C, H617E, H617F, H618A, H619A, H6006, H6008, H600A,
+  H600B and H601C read `02`, `0B`, `0D` and `15` as static.  H6072 and H6076 read `14` as well as `15`.
+  A static mode that a model does not describe leaves the mode unknown and can raise an unexpected-message notice.
+  We have no capture of `02` or `0B` from these twelve.
 - **Historical replies.** H6022 reported `15` under an older integration (#622), but the reference uses `0D`.
   H6127 `03` and `07` have no established active onboard route.  These replies leave the mode unknown and
   can trigger an unexpected-message notice if repeated on separate connections.

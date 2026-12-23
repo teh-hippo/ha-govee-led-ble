@@ -859,6 +859,7 @@ types:
           cases:
             'standard_status::colour_mode::whole_static': whole_static_reply
             'standard_status::colour_mode::static': static_reply
+            'standard_status::colour_mode::big_endian_static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::rhythm_flag_music': rhythm_flag_music_reply

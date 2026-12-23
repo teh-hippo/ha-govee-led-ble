@@ -9,11 +9,11 @@ import yaml  # type: ignore[import-untyped]
 
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import ProtocolId, resolve
+from custom_components.ha_govee_led_ble.models.vocab import Capability, Model, ProtocolId, outcomes, resolve
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents
-from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
 from custom_components.ha_govee_led_ble.runtime.unexpected import UnexpectedMessages, explain, explain_combined
 from tests.fake_lamp import bulk_frames, frame
 
@@ -212,6 +212,95 @@ def test_a_lamp_reads_back_the_modes_it_is_sent(
 
 
 _ORIGINAL_STRIPS = ("H6138", "H6139", "H613B", "H613C", "H613D", "H613E", "H6159")
+
+
+_RED_AND_LEVEL = (("colour", (255, 0, 0)), ("level", 50))
+_STRIP_PAGE = ("H612A", "H617A", "H617C", "H617E", "H617F", "H618A", "H619A")
+_BULB_PAGE = ("H6006", "H6008", "H600A", "H600B", "H601C")
+
+
+def _current(sku: str) -> Model:
+    base = MODELS[sku]
+    versions = {"wifi_firmware": "2.04.00", "wifi_hardware": "3.02.01"}
+    return resolve(base, "2.04.00", "3.02.01", max(base.protocol_ids), **versions)
+
+
+@pytest.mark.parametrize("sku", MODELS)
+def test_a_mode_is_named_only_where_the_model_describes_it(sku: str) -> None:
+    model = _current(sku)
+    for mode in range(256):
+        reply = frame(0xAA, 5, mode, 1, 0x0B, 0xB8)
+        event, found = decode(model, reply), explain(model, reply)
+        if isinstance(event, Reply) and found is not None and found.reportable:
+            assert event.fields["mode"] == ("unknown", None), hex(mode)
+
+
+@pytest.mark.parametrize("sku", [sku for sku in MODELS if sku != "H60A6"])  # H60A6 reports modes combined
+def test_every_static_mode_sent_is_read_back(sku: str) -> None:
+    for model in outcomes(MODELS[sku]):
+        for wanted, intent in (
+            (Capability.RGB, intents.Colour((1, 2, 3))),
+            (Capability.COLOUR_TEMP, intents.ColourTemp(4000)),
+        ):
+            if wanted not in model.capabilities:
+                continue
+            for sent in intents.frames(model, intent):
+                if sent[:2] == bytes((0x33, 5)):
+                    event = decode(model, frame(0xAA, 5, sent[2], bytes(4)))
+                    assert isinstance(event, Reply)
+                    mode = event.fields["mode"]
+                    assert isinstance(mode, tuple) and mode[0] == "static", hex(sent[2])
+
+
+@pytest.mark.parametrize("sku", _STRIP_PAGE)
+@pytest.mark.parametrize("mode", [0x02, 0x0B, 0x0D, 0x15])
+def test_strips_read_every_static_mode_with_one_layout(sku: str, mode: int) -> None:
+    event = decode(_current(sku), frame(0xAA, 5, mode, 1, 0x0B, 0xB8))
+    assert isinstance(event, Reply) and event.fields["mode"] == ("static", 3000)
+
+
+@pytest.mark.parametrize("sku", _BULB_PAGE)
+@pytest.mark.parametrize("mode", [0x02, 0x0B, 0x0D, 0x15])
+def test_bulbs_read_the_colour_in_every_static_mode(sku: str, mode: int) -> None:
+    model = _current(sku)
+    for body, colour in (("11 22 33", (0x11, 0x22, 0x33)), ("ff ff ff 0f a0 ff d1 a3", 4000)):
+        event = decode(model, frame(0xAA, 5, mode, bytes.fromhex(body)))
+        assert isinstance(event, Reply)
+        assert event.fields["mode"][0] == "static"  # type: ignore[index]
+        assert event.fields["colour", 1] == colour
+
+
+@pytest.mark.parametrize("sku", ["H6072", "H6076"])
+def test_floor_lamps_read_the_earlier_static_mode(sku: str) -> None:
+    event = decode(_current(sku), frame(0xAA, 5, 0x14, 1, 0x0B, 0xB8))
+    assert isinstance(event, Reply) and event.fields["mode"] == ("static", 3000)
+
+
+@pytest.mark.parametrize(
+    ("lamp", "observed"),
+    [*((sku, ("static", 0)) for sku in _BULB_PAGE), ("H61E5", None), ("H7020", None), ("H70B1", None)],
+    indirect=["lamp"],
+)
+def test_an_earlier_static_mode_never_restores_the_colour_before_it(listening_device, lamp, observed: object) -> None:
+    device, notify = listening_device
+    protocol = max(device.identity.model.protocol_ids)
+    device.identity.observe_advertisement(frozenset({protocol}), lamp.speaks.name)
+    device.identity.update({"firmware": "2.04.00", "hardware": "3.02.01"})
+    red: dict[FieldKey, object] = {
+        (kind, n): value for n in range(1, device.state.segments + 1) for kind, value in _RED_AND_LEVEL
+    }
+    device.state.observe({"mode": ("static", 0), **red})
+    assert device.snapshot() is not None
+    notify(frame(0xAA, 5, 4, 3, 1))
+    device.state.request({"mode": ("static", None)})
+    notify(frame(0xAA, 5, 0x0B, 0, 0, 0xFF))
+    snapshot = device.snapshot()
+    if observed is None:
+        assert device.state.field("mode").observed == ("unknown", None)
+        assert not device.state.field("mode").confirmed and snapshot is None
+    else:
+        assert device.state.field("mode").observed == observed
+        assert snapshot is not None and snapshot.appearance["colour", 1] == (0, 0, 255)
 
 
 @pytest.mark.parametrize("sku", MODELS)

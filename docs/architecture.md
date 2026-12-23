@@ -98,6 +98,7 @@ confirms no write and is never put back as a static colour.
 There is one notice per light, listing everything found and linking to a filled-in report.  It goes away once those messages
 can be read, and an ignored notice stays ignored.  Record the kind of message and never its bytes.
 So give every mode a model sends a reply type, even one read by name alone.
+The shared list of mode numbers only names them.  A model reads a mode only if its own `.ksy` gives it a reply type.
 
 ## 2. Layers
 
