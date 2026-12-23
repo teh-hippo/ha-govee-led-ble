@@ -118,7 +118,9 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 For each resolved identity, declare communication per operation rather than assigning a single mode to the lamp.
 `commands.writers` selects how to send.  `status` selects connection reads, polling, queries and observation
 layouts, including `part_mask_reply` and `inline_music`.  `confirm` names the evidence required for each
-capability or effect.  Acknowledgement does not imply a matching status value.  Check each direction separately
+capability or effect.  `status.brightness_reply` converts observed levels; `status.companion_kelvin` selects
+the table for flagged colour observations.  Neither is inferred from the command range or writer.
+Acknowledgement does not imply a matching status value.  Check each direction separately
 against its schema, including reports the lamp sends without a request.
 
 - **Schema:** `write` admits the commands and `Read` queries the model may send (as `guard()` enforces it).

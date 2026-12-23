@@ -51,6 +51,7 @@ MODEL = Model(
             PolledRead(Read.COLOUR_MODE, Clock.STATE),
         ),
         mode_colour=True,
+        companion_kelvin=KelvinRange(2000, 9000),
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     music=Music(),

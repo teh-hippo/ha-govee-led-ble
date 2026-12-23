@@ -182,6 +182,11 @@ def _decode_bulk(
         return None
 
 
+def is_static_mode(mode: object) -> bool:
+    """Only a classified static mode establishes that the current appearance is static."""
+    return isinstance(mode, tuple) and mode[0] == "static"
+
+
 def _unknown_mode() -> Reply:
     return Reply((Read.COLOUR_MODE.value, 0), {"mode": UNKNOWN_MODE})
 
@@ -230,7 +235,7 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
         case Read.POWER:
             return Reply((domain, 0), {"power": data.is_on == 1})
         case Read.BRIGHTNESS:
-            return Reply((domain, 0), {"brightness": model.commands.brightness_reply(data.percent)})
+            return Reply((domain, 0), {"brightness": model.status.brightness_reply(data.percent)})
         case Read.COLOUR_MODE:
             return _colour_mode_reply(model, data)
         case Read.PROTOCOL_ID:
@@ -376,7 +381,7 @@ def _report(model: Model, body: Any) -> dict[FieldKey, object]:
     if report == "detail" and model.status.part_dialect is not None:
         return _packed_switches(model, body.body)
     if report == Read.BRIGHTNESS:
-        return {"brightness": model.commands.brightness_reply(body.body.value)}
+        return {"brightness": model.status.brightness_reply(body.body.value)}
     if (
         report == "detail"
         and getattr(body.body.kind, "name", None) == "hdmi_input"
@@ -528,7 +533,8 @@ def _whole_colour(model: Model, mode: Any, body: Any) -> dict[FieldKey, object]:
     if getattr(body, "white_without_temperature", False):
         return {("colour", 1): WHITE_WITHOUT_TEMPERATURE}
     if getattr(body, "is_kelvin", 0):
-        found = model.commands.kelvin.kelvin_of(_rgb(body.companion))
+        table = model.status.companion_kelvin
+        found = table.kelvin_of(_rgb(body.companion)) if table is not None else None
         return {} if found is None else {("colour", 1): found}
     return {} if (rgb := getattr(body, "rgb", None)) is None else {("colour", 1): _rgb(rgb)}
 
@@ -716,7 +722,7 @@ def _bulk_fields(model: Model, name: str | None, body: Any) -> dict[FieldKey, ob
                 return _source_details(model, body)
             return {"power": bool(body.switches.is_on)}
         case Read.BRIGHTNESS:
-            return {"brightness": model.commands.brightness_reply(body.percent)}
+            return {"brightness": model.status.brightness_reply(body.percent)}
         case Read.COLOUR_MODE:
             return {"mode": _mode(model, body.mode, body.mode_body), **_whole_colour(model, body.mode, body.mode_body)}
         case Read.SEGMENTS:

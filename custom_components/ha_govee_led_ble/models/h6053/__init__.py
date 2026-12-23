@@ -46,7 +46,6 @@ from ..vocab import (
     StandardStatus,
     When,
     Writers,
-    replace,
     segment_mask_pair,
 )
 
@@ -88,13 +87,7 @@ _EARLY_CODES = {
 }
 _BRIGHTNESS_REGISTER = BrightnessRegister(20, 254)
 _PART_POLL = PolledRead(Read.PARTS, Clock.EVERY_POLL)
-_STATUS = StandardStatus(
-    part_mask_reply=True,
-    connect=(*VERSION_READS, *status.connection_reads, ConnectRead(Read.PARTS)),
-    polled=(*STANDARD_POLLED[:-1], _PART_POLL),
-    mode_pair_colour=True,
-    queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-)
+_CONNECT = (*VERSION_READS, *status.connection_reads, ConnectRead(Read.PARTS))
 _SELECTOR_CODES = frozenset({4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30})
 _PAIRED_CONFIRM = {
     **STANDARD_CONFIRM,
@@ -115,7 +108,7 @@ MODEL = Model(
             swap_parts=PART_COMMANDS.swap,
         ),
     ),
-    status=_STATUS,
+    status=StandardStatus(part_mask_reply=True, queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY)),
     scenes=Scenes("h6053"),
     music=Music(),
     palette=PaletteSpec(
@@ -134,24 +127,6 @@ MODEL = Model(
     ),
     rules=(
         Rule(
-            "brightness register by protocol ID",
-            cases=(
-                Case(
-                    (When(protocol_ids=_EARLY),),
-                    Outcome(
-                        commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
-                        commands_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
-                        commands_writers_brightness=EARLY_COMMANDS.brightness,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                commands_brightness=StandardCommands.brightness,
-                commands_brightness_reply=StandardCommands.brightness_reply,
-                commands_writers_brightness=Writers.brightness,
-            ),
-        ),
-        Rule(
             "paired sections with levels at positive hardware and firmware",
             cases=(
                 Case(
@@ -161,14 +136,11 @@ MODEL = Model(
                         geometry_sections=12,
                         commands_mask=StandardCommands.mask,
                         commands_writers_static_colour=Writers.static_colour,
-                        status=replace(
-                            _STATUS,
-                            segment_group_size=4,
-                            connect=(*_STATUS.connect, *SEGMENT_READS),
-                            polled=(*STANDARD_POLLED, _PART_POLL),
-                            mode_pair_colour=False,
-                            kelvin_bars=(tuple(range(1, 7)), tuple(range(7, 13))),
-                        ),
+                        status_segment_group_size=4,
+                        status_connect=(*_CONNECT, *SEGMENT_READS),
+                        status_polled=(*STANDARD_POLLED, _PART_POLL),
+                        status_mode_pair_colour=False,
+                        status_kelvin_bars=(tuple(range(1, 7)), tuple(range(7, 13))),
                         confirm=STANDARD_CONFIRM,
                         parts=(
                             Part(
@@ -189,12 +161,34 @@ MODEL = Model(
                 geometry_sections=2,
                 commands_mask=segment_mask_pair,
                 commands_writers_static_colour=PAIRED_COLOUR.static_colour,
-                status=_STATUS,
+                status_segment_group_size=None,
+                status_connect=_CONNECT,
+                status_polled=(*STANDARD_POLLED[:-1], _PART_POLL),
+                status_mode_pair_colour=True,
+                status_kelvin_bars=(),
                 confirm=_PAIRED_CONFIRM,
                 parts=(
                     Part("left_bar", (1,), 0, _PART_CAPABILITIES),
                     Part("right_bar", (2,), 4, _PART_CAPABILITIES),
                 ),
+            ),
+        ),
+        Rule(
+            "brightness register by protocol ID",
+            cases=(
+                Case(
+                    (When(protocol_ids=_EARLY),),
+                    Outcome(
+                        commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
+                        status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
+                        commands_writers_brightness=EARLY_COMMANDS.brightness,
+                    ),
+                ),
+            ),
+            otherwise=Outcome(
+                commands_brightness=StandardCommands.brightness,
+                status_brightness_reply=StandardStatus.brightness_reply,
+                commands_writers_brightness=Writers.brightness,
             ),
         ),
         Rule(

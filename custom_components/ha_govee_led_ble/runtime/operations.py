@@ -75,7 +75,7 @@ def requested_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
         case intents.Power(on):
             return {"power": on}
         case intents.Brightness(percent):
-            return {"brightness": cmd.brightness_reply(cmd.brightness(percent))}
+            return {"brightness": m.status.brightness_reply(cmd.brightness(percent))}
         case intents.Colour(rgb):
             kelvin = (
                 whole_colour.bounded_picker_kelvin(rgb)

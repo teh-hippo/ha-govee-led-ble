@@ -10,6 +10,7 @@ from ..effects.compiler import content_route, reported_signatures
 from ..effects.content import Item
 from ..models.vocab import Start
 from ..runtime.state import DeviceState
+from ..runtime.status import is_static_mode
 from ..storage import Document
 from . import projection as model_studio
 from .live import Live
@@ -140,7 +141,7 @@ class DeviceView:
         active = device.get("active_effect") or {}
         if active.get("confidence") != ACTIVATION_MATCH:
             return None
-        if mode[0] != "static" and "static_rgb" in active:
+        if not is_static_mode(mode) and "static_rgb" in active:
             return None
         if active.get("observable_signature") not in signatures:
             return None

@@ -90,14 +90,14 @@ MODEL = Model(
                     (When(protocol_ids=_TELINK),),
                     Outcome(
                         commands_brightness=_BRIGHTNESS.to_wire,
-                        commands_brightness_reply=_BRIGHTNESS.from_wire,
+                        status_brightness_reply=_BRIGHTNESS.from_wire,
                         commands_writers_brightness=EARLY_COMMANDS.brightness,
                     ),
                 ),
             ),
             otherwise=Outcome(
                 commands_brightness=_COMMANDS.brightness,
-                commands_brightness_reply=_COMMANDS.brightness_reply,
+                status_brightness_reply=StandardStatus.brightness_reply,
                 commands_writers_brightness=_COMMANDS.writers.brightness,
             ),
         ),

@@ -35,14 +35,14 @@ brightness = Rule(
             (_MATCH_PROTOCOL,),
             Outcome(
                 commands_brightness=brightness_percent,
-                commands_brightness_reply=brightness_percent,
+                status_brightness_reply=brightness_percent,
                 commands_writers_brightness=_STANDARD_WRITERS.brightness,
             ),
         ),
     ),
     otherwise=Outcome(
         commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
-        commands_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
+        status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
         commands_writers_brightness=EARLY_COMMANDS.brightness,
     ),
 )

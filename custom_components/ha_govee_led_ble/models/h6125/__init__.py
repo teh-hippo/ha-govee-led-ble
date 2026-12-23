@@ -94,7 +94,7 @@ MODEL = Model(
                     _STANDARD_COMMAND_VERSIONS,
                     Outcome(
                         commands_brightness=_COMMANDS.brightness,
-                        commands_brightness_reply=_COMMANDS.brightness_reply,
+                        status_brightness_reply=StandardStatus.brightness_reply,
                         commands_writers_brightness=_COMMANDS.writers.brightness,
                     ),
                 ),
@@ -102,14 +102,14 @@ MODEL = Model(
                     (When("1.03.01", "1.00.04"),),
                     Outcome(
                         commands_brightness=_REVISED_BRIGHTNESS_REGISTER.to_wire,
-                        commands_brightness_reply=_REVISED_BRIGHTNESS_REGISTER.from_wire,
+                        status_brightness_reply=_REVISED_BRIGHTNESS_REGISTER.from_wire,
                         commands_writers_brightness=EARLY_COMMANDS.brightness,
                     ),
                 ),
             ),
             otherwise=Outcome(
                 commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
-                commands_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
+                status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
                 commands_writers_brightness=EARLY_COMMANDS.brightness,
             ),
         ),

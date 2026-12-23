@@ -47,6 +47,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Transfer,
     VideoLayout,
     VideoSetting,
+    WholeColourLayout,
     facet,
     outcomes,
     raw_outcomes,
@@ -456,6 +457,8 @@ def _whole_colour_settings(model: Model) -> list[str]:
         not model.status.mode_colour or Read.COLOUR_MODE not in model.reads or model.status.bulk
     ):
         errors.append("identity-selected colour layout needs standalone whole-light colour replies")
+    if model.status.mode_colour_layout is WholeColourLayout.FLAGGED and model.status.companion_kelvin is None:
+        errors.append("flagged colour replies need a companion Kelvin table")
     return errors
 
 

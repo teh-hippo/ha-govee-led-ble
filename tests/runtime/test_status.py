@@ -8,6 +8,7 @@ import pytest
 from custom_components.ha_govee_led_ble.models.vocab import (
     Capability,
     Geometry,
+    KelvinRange,
     Music,
     MusicMode,
     Read,
@@ -26,6 +27,7 @@ from custom_components.ha_govee_led_ble.protocol.writers.standard_commands impor
 from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
 from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.intents import (
+    Brightness,
     MusicIntent,
     PaletteDiy,
     SegmentColour,
@@ -34,6 +36,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     kelvin_segments,
 )
 from custom_components.ha_govee_led_ble.runtime.intents import Query as QueryIntent
+from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import frame
@@ -43,6 +46,14 @@ from tests.lamps import NATIVE, PAIRED_MUSIC
 
 RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
 PAGE = [(10, RED), (20, GREEN), (30, BLUE), (40, WHITE)]
+
+
+def test_brightness_reply_scaling_is_independent_of_command_selection() -> None:
+    early = resolve(VIDEO_MODEL, None, None, (1, 1))
+    model = replace(early, commands=MODEL.commands)
+    data = frame(QUERY_PREFIX, Query.Domain.brightness, 20)
+    assert decode(model, data) == Reply(("brightness", 0), {"brightness": 1})
+    assert requested_fields(model, Brightness(20)) == {"brightness": 1}
 
 
 def _full(group: int, records: list[tuple[int, tuple[int, int, int]]]) -> bytes:
@@ -137,7 +148,9 @@ def test_whole_colour_reply_layout_is_independent_of_tag(
         MODEL,
         sku="HWHOLE",
         geometry=Geometry(sections=1),
-        status=replace(MODEL.status, mode_colour=True, mode_colour_layout=layout),
+        status=replace(
+            MODEL.status, mode_colour=True, mode_colour_layout=layout, companion_kelvin=KelvinRange(2000, 9000)
+        ),
     )
     reply = decode(bulb, frame(QUERY_PREFIX, Query.Domain.colour_mode, tag, bytes.fromhex(payload)))
 
@@ -151,7 +164,7 @@ def test_kelvin_marked_companion_alias_decodes_as_kelvin(monkeypatch) -> None:
     bulb = replace(
         MODEL,
         geometry=replace(MODEL.geometry, sections=1),
-        status=replace(MODEL.status, mode_colour=True),
+        status=replace(MODEL.status, mode_colour=True, companion_kelvin=KelvinRange(2000, 9000)),
     )
     mode = SimpleNamespace(
         mode=SimpleNamespace(name="whole_static"),

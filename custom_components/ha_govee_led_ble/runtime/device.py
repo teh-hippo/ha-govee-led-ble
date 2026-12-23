@@ -131,7 +131,7 @@ class Device:
                         whole_colour=observed.colour is not None,
                     )
                 )
-        static_mode = isinstance(mode, tuple) and mode[0] == "static"
+        static_mode = status.is_static_mode(mode)
         if effect is None and not (static_mode and m.restorable and appearance is not None):
             return None
         return Snapshot(appearance if static_mode else None, effect, intents.settings(m, reported))
