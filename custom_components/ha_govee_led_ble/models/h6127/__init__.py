@@ -24,7 +24,6 @@ from ..vocab import (
     STANDARD_PALETTE,
     STANDARD_POLLED,
     STANDARD_READS,
-    VERSION_READS,
     WORKSHOP_ROUTE,
     BrightnessRegister,
     Capability,
@@ -32,6 +31,7 @@ from ..vocab import (
     Clock,
     EffectRoute,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -63,7 +63,10 @@ _COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000))
 
 MODEL = Model(
     sku="H6127",
-    protocol_ids=_EARLY | _LATER,
+    identity=IdentityPolicy(
+        protocol_ids=_EARLY | _LATER,
+        protocol_id_names=BRANDED_AND_GBK_NAMES,
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -101,7 +104,7 @@ MODEL = Model(
                 geometry_sections=1,
                 capabilities_segment_rgb=False,
                 capabilities_segment_colour_temp=False,
-                status_connect=(*VERSION_READS, *status.connection_reads),
+                status_connect=status.connection_reads,
                 status_polled=(
                     PolledRead(Read.POWER, Clock.EVERY_POLL),
                     PolledRead(Read.BRIGHTNESS, Clock.STATE),
@@ -300,5 +303,4 @@ MODEL = Model(
         ),
     ),
     pacing=Pacing(byte_index_upload_interval=0.12),
-    protocol_id_names=BRANDED_AND_GBK_NAMES,
 )

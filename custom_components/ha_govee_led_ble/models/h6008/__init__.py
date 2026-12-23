@@ -8,12 +8,12 @@ from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     RGB_SCENE_OPERATIONS,
     STANDARD_CONFIRM,
-    VERSION_READS,
     WHOLE_LIGHT_PALETTE,
     Capability,
     Clock,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Pacing,
@@ -31,10 +31,12 @@ _PROTOCOL_IDS = frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})
 
 MODEL = Model(
     sku="H6008",
-    protocol_ids=_PROTOCOL_IDS,
-    protocol_routes=(((*BRANDED_AND_GBK_NAMES, "GV"), _PROTOCOL_IDS),),
-    require_named_protocol_id=True,
-    require_listed_protocol_id=True,
+    identity=IdentityPolicy(
+        protocol_ids=_PROTOCOL_IDS,
+        protocol_routes=(((*BRANDED_AND_GBK_NAMES, "GV"), _PROTOCOL_IDS),),
+        require_named_protocol_id=True,
+        require_listed_protocol_id=True,
+    ),
     capabilities=frozenset(
         {Capability.POWER, Capability.BRIGHTNESS, Capability.RGB, Capability.COLOUR_TEMP, Capability.SCENE}
     ),
@@ -43,7 +45,7 @@ MODEL = Model(
         kelvin=KelvinRange(2700, 6500), writers=Writers(static_colour=BOUNDED_PICKER_WHOLE_COLOUR)
     ),
     status=StandardStatus(
-        connect=(*VERSION_READS, *status.connection_reads),
+        connect=status.connection_reads,
         polled=(
             PolledRead(Read.POWER, Clock.EVERY_POLL),
             PolledRead(Read.BRIGHTNESS, Clock.STATE),

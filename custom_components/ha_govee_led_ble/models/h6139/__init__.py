@@ -4,11 +4,11 @@ from .. import status, whole_light
 from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     RGB_SCENE_OPERATIONS,
-    VERSION_READS,
     WHOLE_BASIC_FAMILIES,
     Capability,
     Clock,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -26,7 +26,12 @@ _PROTOCOL_IDS = frozenset({ProtocolId(10, 1), ProtocolId(10, 2)})
 
 MODEL = Model(
     sku="H6139",
-    protocol_ids=_PROTOCOL_IDS,
+    identity=IdentityPolicy(
+        protocol_ids=_PROTOCOL_IDS,
+        protocol_id_names=("GBK_",),
+        require_named_protocol_id=True,
+        original_controller_below=ProtocolId(10, 1),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -40,7 +45,7 @@ MODEL = Model(
     geometry=Geometry(sections=1),
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
     status=StandardStatus(
-        connect=(*VERSION_READS, *status.connection_reads),
+        connect=status.connection_reads,
         polled=(
             PolledRead(Read.POWER, Clock.EVERY_POLL),
             PolledRead(Read.BRIGHTNESS, Clock.STATE),
@@ -50,9 +55,6 @@ MODEL = Model(
         companion_kelvin=KelvinRange(2000, 9000),
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
-    protocol_id_names=("GBK_",),
-    require_named_protocol_id=True,
-    original_controller_below=ProtocolId(10, 1),
     music=Music(),
     scenes=Scenes("h6139", operations=RGB_SCENE_OPERATIONS),
     palette=PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0),

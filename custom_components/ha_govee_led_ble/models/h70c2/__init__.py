@@ -10,6 +10,7 @@ from ..vocab import (
     Case,
     Control,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -64,7 +65,7 @@ _EXTENDED_PALETTE = replace(
 
 MODEL = Model(
     sku="H70C2",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})),
     capabilities=capabilities.segmented_rgbic,
     geometry=Geometry(sections=10, lights=200, fit_layered=True),
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),

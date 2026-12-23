@@ -8,6 +8,7 @@ from ..vocab import (
     Case,
     Control,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -24,7 +25,7 @@ from ..vocab import (
 
 MODEL = Model(
     sku="H617E",
-    protocol_ids=frozenset({ProtocolId(10, 1)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(10, 1)})),
     capabilities=capabilities.segmented_rgbic,
     geometry=Geometry(sections=15, lights=30, fit_layered=True),
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),

@@ -1,15 +1,15 @@
 """H612A RGBIC+W Strip Light."""
 
-from .. import capabilities, effects, status
+from .. import capabilities, effects
 from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     PHYSICAL_IC_PAINT,
-    SEGMENT_READS,
     STANDARD_PALETTE,
     VERSION_READS,
     ConnectRead,
     Control,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -25,13 +25,15 @@ from ..vocab import (
 
 MODEL = Model(
     sku="H612A",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(2, 1)}),
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(2, 1)}),
+        reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
+    ),
     capabilities=capabilities.segmented_rgbic,
     geometry=Geometry(SectionLayout(per_section=2, max_sections=10), lights=20, fit_layered=True),
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500)),
     status=StandardStatus(
         segment_group_size=4,
-        connect=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT), *status.connection_reads, *SEGMENT_READS),
         retained_palette=True,
         mode_kelvin_over_segments=True,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),

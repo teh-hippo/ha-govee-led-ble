@@ -7,7 +7,6 @@ from ..vocab import (
     PHYSICAL_IC_PAINT,
     RHYTHM_FLAG_MUSIC_SELECTOR,
     STANDARD_CONFIRM,
-    VERSION_READS,
     Capability,
     Case,
     Clock,
@@ -15,6 +14,7 @@ from ..vocab import (
     Control,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Outcome,
@@ -45,7 +45,7 @@ _STATUS = StandardStatus(
 
 MODEL = Model(
     sku="H6076",
-    protocol_ids=_PROTOCOL_IDS,
+    identity=IdentityPolicy(protocol_ids=_PROTOCOL_IDS),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -126,7 +126,7 @@ MODEL = Model(
                     Outcome(
                         status=replace(
                             _STATUS,
-                            connect=(*VERSION_READS, ConnectRead(Read.COLOUR_MODE)),
+                            connect=(ConnectRead(Read.COLOUR_MODE),),
                             polled=(
                                 PolledRead(Read.POWER, Clock.EVERY_POLL),
                                 PolledRead(Read.COLOUR_MODE, Clock.STATE),

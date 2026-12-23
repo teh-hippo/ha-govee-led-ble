@@ -18,6 +18,7 @@ from kaitaistruct import KaitaiStructError
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.effect_names import every_category, supported_categories
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content, reported_signatures
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content
@@ -76,6 +77,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     When,
     WhiteBalanceScale,
     WholeColourLayout,
+    any_identity,
     build,
     outcomes,
     part_mask_bits,
@@ -349,7 +351,7 @@ def test_video_scene_uploads_exclude_graffiti_and_native_operations(sku: str) ->
 @pytest.mark.parametrize("firmware", ["1.05.99", "1.06.00"])
 def test_segmented_scene_operations(sku: str, firmware: str) -> None:
     model = registry.MODELS[sku]
-    scenes = resolve(model, firmware, "1.00.03", min(model.protocol_ids)).scenes
+    scenes = resolve(model, firmware, "1.00.03", min(model.identity.protocol_ids)).scenes
     assert scenes is not None
     assert scenes.accepts(CatalogueScene("Original", 401, SceneType.LAYERED, b""))
     assert scenes.accepts(CatalogueScene("Extended", 402, SceneType.LAYERED, b"", scene_format=1)) == (
@@ -714,7 +716,7 @@ def _saved_palette(combined: bool) -> dict[str, object]:
 @pytest.mark.parametrize("sku", ["H1AB2", "H612A", "H61E5", "H61F5", "H6072", "H6076"])
 def test_strip_editor_requires_a_confirmed_slot(sku: str) -> None:
     base = registry.MODELS[sku]
-    for pair in base.protocol_ids:
+    for pair in base.identity.protocol_ids:
         model = resolve(base, "1.06.00", "1.00.03", pair)
         assert model.lights
         paint = {
@@ -1179,7 +1181,7 @@ def test_original_strip_catalogue_format(sku: str, firmware: str, hardware: str,
 @pytest.mark.parametrize("sku", ["H6102", "H6127"])
 def test_other_strip_protocols_keep_format_one_on_board_two(sku: str) -> None:
     base = registry.MODELS[sku]
-    for protocol in base.protocol_ids - {ProtocolId(1, 1)}:
+    for protocol in base.identity.protocol_ids - {ProtocolId(1, 1)}:
         model = resolve(base, "1.06.00", "1.00.02", protocol)
         assert frames(model, Scene("universe-b"))[-1].startswith(bytes.fromhex("330504c309"))
         if sku == "H6127":
@@ -1210,7 +1212,7 @@ def test_h6117_layered_format_one_requires_more_than_upload_support(firmware: st
 @pytest.mark.parametrize("hardware", ["1.00.01", "1.00.02"])
 def test_h6117_gradual_follows_colour_screen(firmware: str, hardware: str) -> None:
     strip = registry.MODELS["H6117"]
-    for protocol in strip.protocol_ids:
+    for protocol in strip.identity.protocol_ids:
         model = resolve(strip, firmware, hardware, protocol)
         enabled = firmware == "1.03.18" or hardware == "1.00.02"
         assert (Control.GRADUAL in model.controls) is enabled
@@ -1242,8 +1244,27 @@ def test_local_scene_roster_follows_hardware_screen_not_firmware(firmware: str, 
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
-def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
+def test_setup_options_cover_each_identity_but_studio_offers_only_resolved_modes(model: Model) -> None:
+    available = any_identity(model)
+    categories: set[str] = set()
     for resolved in outcomes(model):
+        categories.update(supported_categories(resolved))
+        assert resolved.capabilities <= available.capabilities
+        assert resolved.effects.keys() <= available.effects
+        catalogue = projection.catalogue(resolved)
+        for key, capability in (("music", Capability.MUSIC), ("video", Capability.VIDEO)):
+            assert (catalogue[key] is not None) == (capability in resolved.capabilities)
+    assert set(every_category(model)) == categories
+
+
+@pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
+def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
+    identity = [step.read for step in model.identity.reads]
+    if model.status.bulk_connect:
+        identity.append(Read.BULK_STATUS)
+    initial = [frames(model, Query(read)) for read in identity]
+    for resolved in outcomes(model):
+        assert [frames(resolved, Query(read)) for read in identity] == initial
         if (axis := resolved.scenes) is not None and Capability.SCENE in resolved.capabilities:
             for key, scene in scenes(axis.catalogue).items():
                 if axis.accepts(scene):
@@ -1582,7 +1603,7 @@ def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identit
     model = replace(
         HRGBIC,
         capabilities=HRGBIC.capabilities - {Capability.BRIGHTNESS},
-        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 3)}),
+        identity=replace(HRGBIC.identity, protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 3)})),
         rules=(
             Rule(
                 "test: brightness and its read from protocol 1/3",
@@ -1648,16 +1669,29 @@ def test_a_rule_copying_two_checks_is_flagged() -> None:
     ],
 )
 def test_identity_is_read_required_and_first_on_every_connection(change, error: str) -> None:
-    connect, polled = change(HRGBIC.status.connect, HRGBIC.status.polled)
-    model = replace(HRGBIC, status=replace(HRGBIC.status, connect=connect, polled=polled))
+    connect, polled = change(HRGBIC.identity.reads, HRGBIC.status.polled)
+    model = replace(
+        HRGBIC, identity=replace(HRGBIC.identity, reads=connect), status=replace(HRGBIC.status, polled=polled)
+    )
     assert any(error in found for found in check(model))
 
 
 def test_hardware_read_is_optional_only_when_no_rule_uses_it() -> None:
-    connect = (HRGBIC.status.connect[0], ConnectRead(Read.HARDWARE, optional=True), *HRGBIC.status.connect[2:])
-    model = replace(HRGBIC, status=replace(HRGBIC.status, connect=connect))
+    connect = (HRGBIC.identity.reads[0], ConnectRead(Read.HARDWARE, optional=True), *HRGBIC.identity.reads[2:])
+    model = replace(HRGBIC, identity=replace(HRGBIC.identity, reads=connect))
     assert any("only unused hardware is optional" in error for error in check(model))
     assert not check(replace(model, rules=()))
+
+
+def test_identity_and_state_cannot_request_each_others_reads() -> None:
+    misplaced = replace(HRGBIC.identity, reads=(*HRGBIC.identity.reads, ConnectRead(Read.POWER)))
+    assert any("must not request state" in error for error in check(replace(HRGBIC, identity=misplaced)))
+    rule = Rule(
+        "test: firmware-dependent query",
+        cases=(Case((When("1.06.00"),), Outcome(status_connect=HRGBIC.connect_reads)),),
+        otherwise=Outcome(status_connect=HRGBIC.status.connect),
+    )
+    assert any("not status.connect" in error for error in check(replace(HRGBIC, rules=(rule,))))
 
 
 @pytest.mark.parametrize(
@@ -1673,8 +1707,11 @@ def test_hardware_read_is_optional_only_when_no_rule_uses_it() -> None:
     ],
 )
 def test_connection_reply_interval(step: ConnectRead, error: str | None) -> None:
-    connect = tuple(step if original.read is step.read else original for original in HRGBIC.status.connect)
-    errors = check(replace(HRGBIC, status=replace(HRGBIC.status, connect=connect)))
+    if step.read is Read.HARDWARE:
+        model = replace(HRGBIC, identity=replace(HRGBIC.identity, reads=(HRGBIC.identity.reads[0], step)))
+    else:
+        model = replace(HRGBIC, status=replace(HRGBIC.status, connect=(step, *HRGBIC.status.connect[1:])))
+    errors = check(model)
     if error is None:
         assert not errors
     else:
@@ -1791,10 +1828,10 @@ def test_fixed_sections_read_installed_count_only_for_physical_consumers(consume
     model = replace(
         HRGBIC,
         layered_presets=(),
-        status=replace(HRGBIC.status, connect=(*HRGBIC.status.connect, ConnectRead(Read.PHYSICAL_IC_COUNT))),
+        identity=replace(HRGBIC.identity, reads=(*HRGBIC.identity.reads, ConnectRead(Read.PHYSICAL_IC_COUNT))),
         **({"geometry": Geometry(14, lights=50), "paint": None, "music": None, "layered_recipe": None} | consumer),
     )
-    unused = "status.connect reads the installed light count, which no rule or setup uses"
+    unused = "identity requests the installed light count, which no rule or setup uses"
     assert (unused in check(model)) == (not consumer)
     calibrated = replace(model, controls=frozenset({Control.LIGHT_COUNT}))
     assert any("light count control needs a section layout" in error for error in check(calibrated))
@@ -1812,7 +1849,7 @@ def test_dead_scene_formats_authoring_and_multi_segment_mode_colour_are_flagged(
     unread_mode_colour = replace(
         bulb,
         confirm=dict.fromkeys(bulb.confirm, ACK),
-        status=replace(bulb.status, connect=bulb.status.connect[:2], polled=()),
+        status=replace(bulb.status, connect=(), polled=()),
     )
     assert any("reads its mode" in found for found in check(unread_mode_colour))
     missing_table = replace(bulb, status=replace(bulb.status, mode_colour_layout=WholeColourLayout.FLAGGED))
@@ -1888,6 +1925,7 @@ def test_paired_colour_requires_matching_writer_and_mask_for_mode_confirmation()
 def test_music_target_declarations_require_a_compatible_writer_and_mask() -> None:
     paired = replace(
         PAIRED_MUSIC,
+        identity=HPAGES.identity,
         status=replace(HPAGES.status, segment_group_size=3),
         geometry=replace(PAIRED_MUSIC.geometry, fit_layered=False),
         effects={},
@@ -2082,13 +2120,7 @@ def test_fixed_music_roster_and_selector_rules_compose_without_a_recipe(
     rules = (selector_rule, roster_rule)
     model = replace(
         HVIDEO,
-        protocol_ids=protocols,
-        status=replace(
-            HVIDEO.status,
-            connect=tuple(
-                step for step in HVIDEO.status.connect if step.read not in {Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE}
-            ),
-        ),
+        identity=replace(HRGBIC.identity, protocol_ids=protocols),
         music=Music(),
         rules=tuple(reversed(rules)) if reverse_rules else rules,
     )
@@ -2159,17 +2191,13 @@ def test_palette_admission_rules_resolve_every_identity_and_order_without_inheri
     )
     base = replace(
         HVIDEO,
-        protocol_ids=frozenset(protocol for protocol in protocols if protocol is not None),
+        identity=replace(
+            HRGBIC.identity, protocol_ids=frozenset(protocol for protocol in protocols if protocol is not None)
+        ),
         music=Music(modes=STANDARD_MUSIC_MODES),
         palette=STANDARD_PALETTE,
         effects={},
         rules=(),
-        status=replace(
-            HVIDEO.status,
-            connect=tuple(
-                step for step in HVIDEO.status.connect if step.read not in {Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE}
-            ),
-        ),
     )
     models = tuple(replace(base, rules=order) for order in permutations(rules))
     for model in models:

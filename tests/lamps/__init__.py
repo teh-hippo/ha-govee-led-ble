@@ -44,6 +44,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     EffectKind,
     EffectRoute,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -151,7 +152,7 @@ _EFFECTS = {
 
 HRGBIC = Model(
     sku="HRGBIC",
-    protocol_ids=frozenset({ProtocolId(10, 1)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(10, 1)})),
     capabilities=_CAPABILITIES,
     geometry=Geometry(sections=_SEGMENTS, lights=15, fit_layered=True),
     commands=_COMMANDS,
@@ -173,7 +174,7 @@ HRGBIC = Model(
 
 HEARLY = Model(
     sku="HEARLY",
-    protocol_ids=frozenset({ProtocolId(10, 1)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(10, 1)})),
     capabilities=_CAPABILITIES,
     geometry=Geometry(sections=_SEGMENTS, lights=30, fit_layered=True),
     commands=_COMMANDS,
@@ -195,7 +196,7 @@ HEARLY = Model(
 
 HPAGES = Model(
     sku="HPAGES",
-    protocol_ids=frozenset({ProtocolId(2, 1), ProtocolId(3, 1)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(2, 1), ProtocolId(3, 1)})),
     capabilities=_CAPABILITIES,
     geometry=Geometry(sections=_SEGMENTS, lights=15, fit_layered=True),
     commands=_COMMANDS,
@@ -228,6 +229,7 @@ HPAGES = Model(
 PAIRED_MUSIC = replace(
     HPAGES,
     sku="HPAIR",
+    identity=replace(HPAGES.identity, reads=()),
     capabilities=frozenset({Capability.MUSIC}),
     music=Music(modes=(MusicMode("rhythm", 3, colour_targets={"left": 1, "right": 16}),)),
     commands=replace(HPAGES.commands, writers=replace(HPAGES.commands.writers, music_selector=paired_colour.music)),
@@ -243,7 +245,7 @@ _VIDEO_NEWER = frozenset({ProtocolId(3, 1), ProtocolId(4, 1)})
 _VIDEO_CAPABILITIES = _CAPABILITIES | {Capability.VIDEO}
 _VIDEO_STATUS = StandardStatus(
     segment_group_size=4,
-    connect=(*VERSION_READS, *WIFI_VERSION_READS, *status.connection_reads, *SEGMENT_READS),
+    connect=(*status.connection_reads, *SEGMENT_READS),
 )
 _VIDEO_MUSIC = Music(modes=STANDARD_MUSIC_MODES, sensitivity_max=100)
 _VIDEO_EARLY_MUSIC = Music(
@@ -277,7 +279,7 @@ _VIDEO_PALETTE_EARLY = EffectRoute(
 )
 HVIDEO = Model(
     sku="HVIDEO",
-    protocol_ids=_VIDEO_PROTOCOLS,
+    identity=IdentityPolicy(protocol_ids=_VIDEO_PROTOCOLS, reads=(*VERSION_READS, *WIFI_VERSION_READS)),
     capabilities=_VIDEO_CAPABILITIES,
     geometry=Geometry(sections=_SEGMENTS),
     commands=_COMMANDS,
@@ -473,7 +475,7 @@ DIRECT_VIDEO = replace(
 # its gradual register is a switch, with no camera.
 PARTS = Model(
     sku="HPART",
-    protocol_ids=frozenset(),
+    identity=IdentityPolicy(protocol_ids=frozenset()),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -498,6 +500,7 @@ PARTS = Model(
 INDEXED_PARTS = replace(
     PARTS,
     sku="HINDEXED",
+    identity=replace(PARTS.identity, reads=()),
     capabilities=frozenset({Capability.POWER}),
     geometry=Geometry(sections=3),
     parts=(Part("bottom", (1,), 0), Part("middle", (2,), 1), Part("top", (3,), 2)),
@@ -519,7 +522,6 @@ _NATIVE_SEGMENTS = 13
 _NATIVE_STATUS = StandardStatus(
     segment_group_size=4,
     connect=(
-        *VERSION_READS,
         ConnectRead(Read.POWER),
         ConnectRead(Read.COLOUR_MODE),
     ),
@@ -575,7 +577,7 @@ _NATIVE_NO_COLOUR = replace(
 _NATIVE_OWNER = When(firmware_one_of=frozenset({"1.00.41"}), hardware_one_of=frozenset({"1.04.03"}))
 NATIVE = Model(
     sku="HNATIVE",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)})),
     capabilities=_NATIVE_CAPABILITIES,
     geometry=Geometry(sections=_NATIVE_SEGMENTS, lights=133),
     commands=_NATIVE_COMMANDS,

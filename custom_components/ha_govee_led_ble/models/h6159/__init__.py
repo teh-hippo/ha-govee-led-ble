@@ -9,7 +9,6 @@ from ..vocab import (
     RGB_MUSIC,
     RGB_MUSIC_WITH_PALETTE,
     STANDARD_CONFIRM,
-    VERSION_READS,
     WHOLE_BASIC_FAMILIES,
     BrightnessRegister,
     Capability,
@@ -17,6 +16,7 @@ from ..vocab import (
     Clock,
     EffectRoute,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -50,7 +50,14 @@ _MATCH_PROTOCOL = When(protocol_ids=_PROTOCOL_IDS)
 
 MODEL = Model(
     sku="H6159",
-    protocol_ids=_PROTOCOL_IDS,
+    identity=IdentityPolicy(
+        protocol_ids=_PROTOCOL_IDS,
+        protocol_id_names=("GBK_",),
+        original_controller_names=("ihoment_H6159_", "Govee_H6159_", "Minger_H6159_", "GVH6159_", "GV6159_", "GV6159"),
+        require_named_protocol_id=True,
+        unlisted_protocol_id_is_original=True,
+        retry_unknown_optional_firmware=True,
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -64,8 +71,7 @@ MODEL = Model(
     geometry=Geometry(sections=1),
     commands=_STANDARD_COMMANDS,
     status=StandardStatus(
-        connect=(*VERSION_READS, *status.connection_reads),
-        retry_unknown_optional_firmware=True,
+        connect=status.connection_reads,
         polled=(
             PolledRead(Read.POWER, Clock.EVERY_POLL),
             PolledRead(Read.BRIGHTNESS, Clock.STATE),
@@ -152,8 +158,4 @@ MODEL = Model(
             otherwise=Outcome(effects_palette_combined=None),
         ),
     ),
-    protocol_id_names=("GBK_",),
-    require_named_protocol_id=True,
-    unlisted_protocol_id_is_original=True,
-    original_controller_names=("ihoment_H6159_", "Govee_H6159_", "Minger_H6159_", "GVH6159_", "GV6159_", "GV6159"),
 )

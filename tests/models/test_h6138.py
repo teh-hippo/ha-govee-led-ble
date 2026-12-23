@@ -87,7 +87,7 @@ async def test_fresh_truncated_record_cannot_issue_an_original_controller_write(
 @pytest.mark.parametrize("model", [H6138, H6139], ids=lambda model: model.sku)
 @pytest.mark.parametrize("pair", [ProtocolId(1, 1), ProtocolId(10, 0), ProtocolId(11, 0), ProtocolId(9, 5)])
 def test_a_type_or_code_below_10_1_runs_the_original_controller(model, pair) -> None:
-    assert model.protocol_ids == {ProtocolId(10, 1), ProtocolId(10, 2)}
+    assert model.identity.protocol_ids == {ProtocolId(10, 1), ProtocolId(10, 2)}
     resolved = resolve(model, "1.07.00", "1.00.00", pair)
     assert resolved == resolve(model, "1.07.00", "1.00.00", None)
     assert frames(resolved, Colour(RED))[-1][:6] == bytes([0x33, 5, 0x02, 0xFF, 0x00, 0x00])

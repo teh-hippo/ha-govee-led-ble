@@ -1,13 +1,11 @@
 """H1A42 strip light."""
 
-from .. import status
 from ..vocab import (
     EDITOR_ROUTE,
     FIXED_WORKSHOP_ROUTE,
     FLAGGED_COLOUR_QUERY,
     MUSIC_PALETTE,
     PHYSICAL_IC_PAINT,
-    SEGMENT_READS,
     STANDARD_PALETTE,
     VERSION_READS,
     Capability,
@@ -16,6 +14,7 @@ from ..vocab import (
     CountedPaletteMusic,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -36,7 +35,10 @@ from ..vocab import (
 
 MODEL = Model(
     sku="H1A42",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2)}),
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2)}),
+        reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -54,7 +56,6 @@ MODEL = Model(
     commands=StandardCommands(kelvin=KelvinRange(1000, 10000)),
     status=StandardStatus(
         segment_group_size=4,
-        connect=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT), *status.connection_reads, *SEGMENT_READS),
         retained_palette=True,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),

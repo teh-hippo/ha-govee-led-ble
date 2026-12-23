@@ -73,7 +73,7 @@ async def test_touch_key_reads_device_flags_after_switching(hass, setup_entry, l
     ],
 )
 def test_mode_indicator_does_not_invent_a_colour_or_music_code(body, mode) -> None:
-    for pair in MODEL.protocol_ids:
+    for pair in MODEL.identity.protocol_ids:
         model = resolve(MODEL, "1.00.25", "3.01.00", pair)
         reply = decode(model, _frame(f"aa 05 {body}"))
         assert isinstance(reply, Reply) and reply.fields == {"mode": mode}

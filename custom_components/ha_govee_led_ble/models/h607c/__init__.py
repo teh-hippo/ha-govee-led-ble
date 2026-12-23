@@ -15,6 +15,7 @@ from ..vocab import (
     DreamView,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -49,7 +50,7 @@ _CHASE = PaletteFamily(111, "chase", "Chase", _DEFAULT, palette_min=2)
 
 MODEL = Model(
     sku="H607C",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1), ProtocolId(2, 2)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1), ProtocolId(2, 2)})),
     capabilities=frozenset(
         {
             Capability.POWER,

@@ -23,7 +23,7 @@ async def async_setup_entry(
         async_add_entities([GoveeWhiteBalanceCalibration(coordinator)])
     if model.refresh_installation:
         async_add_entities([GoveeRefreshInstallation(coordinator)])
-    if model.projector_split is not None:
+    if model.initialise_projector:
         async_add_entities([GoveeInitialiseProjector(coordinator)])
 
 

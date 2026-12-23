@@ -12,7 +12,6 @@ from bleak.exc import BleakError
 from ..models.status import InlineMusic
 from ..models.vocab import (
     ACK,
-    IDENTITY_READS,
     Clock,
     ConnectRead,
     Control,
@@ -433,7 +432,7 @@ class Commands:
         self, m: Model, intent: Intent, deferred: bool, submission: CompiledSubmission | None
     ) -> tuple[Model, bool]:
         if (
-            (self.model.require_named_protocol_id or Read.PROTOCOL_ID in self.model.reads)
+            (self.model.identity.require_named_protocol_id or self.model.identity.queries_protocol)
             and not isinstance(intent, Query)
             and (missing := self.identity.missing)
         ):
@@ -502,7 +501,7 @@ class Commands:
         """The routine poll. A new connection reads everything, identity first, as the reference does: a firmware
         update reboots the lamp, which ends the link. A held one reads what is due, and everything once power changed
         outside the integration. Queued requests go ahead of the state reads unless the caller needs all of them."""
-        if self.model.require_listed_protocol_id and Read.PROTOCOL_ID not in self.model.reads:
+        if self.model.identity.require_listed_protocol_id and not self.model.identity.queries_protocol:
             _ = self.identity.protocol_id
         async with self._lock, self.link.session() as new:
             if new:
@@ -596,26 +595,25 @@ class Commands:
         try:
             if self.identity.model.status.bulk_connect:
                 await self.read([Query(Read.BULK_STATUS)], identity=True)
-            for step in self.identity.model.status.connect:
-                if step.read in IDENTITY_READS:
-                    queries = self._queries(self.identity.current, step.read)
-                    if step.reply_interval is None:
-                        fallback = (
-                            self.identity.model.configured_identity_keys
-                            and step.read in (Read.FIRMWARE, Read.HARDWARE)
-                            and getattr(self.identity, step.read.value) is not None
-                        )
-                        optional = step.read is Read.FIRMWARE and self.identity.firmware_optional
-                        await self.read(queries, once=optional or bool(fallback))
-                        if interval := self.identity.model.pacing.identity_interval:
-                            await asyncio.sleep(interval)
-                    else:
-                        for query in queries:
-                            (frame,) = intents.frames(self.identity.current, query)
-                            await self._exchange.wait_for_identity_reply(query.read, frame, step.reply_interval)
+            for step in self.model.identity.reads:
+                queries = self._queries(self.identity.current, step.read)
+                if step.reply_interval is None:
+                    fallback = (
+                        self.model.identity.configured_identity_keys
+                        and step.read in (Read.FIRMWARE, Read.HARDWARE)
+                        and getattr(self.identity, step.read.value) is not None
+                    )
+                    optional = step.read is Read.FIRMWARE and self.identity.firmware_optional
+                    await self.read(queries, once=optional or bool(fallback))
+                    if interval := self.identity.model.pacing.identity_interval:
+                        await asyncio.sleep(interval)
+                else:
+                    for query in queries:
+                        (frame,) = intents.frames(self.identity.current, query)
+                        await self._exchange.wait_for_identity_reply(query.read, frame, step.reply_interval)
             # Some controllers miss the first request but respond once the hardware read has completed.
             if (
-                self.identity.model.status.retry_unknown_optional_firmware
+                self.model.identity.retry_unknown_optional_firmware
                 and self.identity.firmware_optional
                 and self.identity.firmware is None
             ):
@@ -635,7 +633,7 @@ class Commands:
             (
                 step
                 for step in self.identity.current.status.connect
-                if step.read not in done and step.read not in IDENTITY_READS and step.read is not Read.SCENE_GROUPS
+                if step.read not in done and step.read is not Read.SCENE_GROUPS
             ),
             None,
         )

@@ -9,13 +9,13 @@ from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     MUSIC_PALETTE,
     STANDARD_POLLED,
-    VERSION_READS,
     Capability,
     Case,
     Control,
     CountedPaletteMusic,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -85,7 +85,7 @@ _EXTENDED_MUSIC = (
 
 MODEL = Model(
     sku="H70B1",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -109,7 +109,7 @@ MODEL = Model(
     geometry=Geometry(sections=1, lights=520),
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000), writers=Writers(static_colour=COMPANION_WHOLE_COLOUR)),
     status=StandardStatus(
-        connect=(*VERSION_READS, *status.connection_reads),
+        connect=status.connection_reads,
         polled=STANDARD_POLLED[:-1],
         mode_colour=True,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),

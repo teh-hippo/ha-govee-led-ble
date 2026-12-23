@@ -9,13 +9,13 @@ from ..vocab import (
     NATIVE_BODY_SUBTYPE,
     PART_COMMANDS,
     STANDARD_CONFIRM,
-    VERSION_READS,
     Capability,
     ConnectRead,
     Control,
     CountedPaletteMusic,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -86,7 +86,7 @@ MODEL = Model(
             for n, (name, layer) in enumerate(_SECOND, 100)
         ),
     ),
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2)})),
     capabilities=_SOURCE
     | {
         Capability.POWER,
@@ -103,7 +103,7 @@ MODEL = Model(
     ),
     status=StandardStatus(
         reported_kelvin=KelvinRange(1000, 10000, palette_aliases=True),
-        connect=(*VERSION_READS, *status.connection_reads, ConnectRead(Read.BULK_STATUS)),
+        connect=(*status.connection_reads, ConnectRead(Read.BULK_STATUS)),
         segment_group_size=4,
         part_dialect=PartDialect.INDEXED_PALETTE,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),

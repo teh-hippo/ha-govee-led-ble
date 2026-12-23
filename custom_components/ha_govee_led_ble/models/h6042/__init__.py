@@ -14,6 +14,7 @@ from ..vocab import (
     CountedPaletteMusic,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -34,7 +35,7 @@ _MODES = CountedPaletteMusic.BarMode
 
 MODEL = Model(
     sku="H6042",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})),
     capabilities=capabilities.segmented_rgbic,
     geometry=Geometry(sections=5, lights=14),
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),

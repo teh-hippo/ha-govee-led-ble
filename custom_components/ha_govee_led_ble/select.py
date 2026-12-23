@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import Control, SelectSpec, outcomes
+from .models.vocab import Control, SelectSpec, control_specs
 from .runtime.intents import SetRegister
 
 PARALLEL_UPDATES = 0
@@ -18,21 +18,9 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    models = outcomes(coordinator.model)
     async_add_entities(
         GoveeRegisterSelect(coordinator, control, spec)
-        for control in Control
-        if (
-            spec := next(
-                (
-                    candidate
-                    for model in models
-                    if control in model.controls and isinstance(candidate := model.control_spec(control), SelectSpec)
-                ),
-                None,
-            )
-        )
-        is not None
+        for control, spec in control_specs(coordinator.model, SelectSpec)
     )
 
 

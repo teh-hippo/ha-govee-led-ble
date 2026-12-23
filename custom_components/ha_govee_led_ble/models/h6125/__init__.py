@@ -24,6 +24,7 @@ from ..vocab import (
     EarlyMusicCode,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -63,7 +64,10 @@ _COMMANDS = StandardCommands(
 
 MODEL = Model(
     sku="H6125",
-    protocol_ids=_PROTOCOL_IDS,
+    identity=IdentityPolicy(
+        protocol_ids=_PROTOCOL_IDS,
+        protocol_id_names=BRANDED_AND_GBK_NAMES,
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -247,5 +251,4 @@ MODEL = Model(
             otherwise=Outcome(effects_layered=None, layered_recipe=None),
         ),
     ),
-    protocol_id_names=BRANDED_AND_GBK_NAMES,
 )

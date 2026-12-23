@@ -14,12 +14,10 @@ import pytest
 from bleak.exc import BleakCharacteristicNotFoundError, BleakDBusError, BleakError, BleakGATTProtocolError
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.models import status
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
-    SEGMENT_READS,
     VERSION_READS,
     Case,
     ConnectRead,
@@ -102,10 +100,7 @@ COUNTED = replace(
     pacing=FAST.pacing,
     geometry=Geometry(SectionLayout(per_section=2, max_sections=10), lights=20),
     controls=frozenset({Control.LIGHT_COUNT}),
-    status=replace(
-        PARTS.status,
-        connect=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT), *status.connection_reads, *SEGMENT_READS),
-    ),
+    identity=replace(PARTS.identity, reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT))),
 )
 COUNTED_LAMP = pytest.mark.parametrize(
     "lamp", [Speaks(COUNTED, "synthetic", b"1.00.00", b"1.00.00", "segments", 3, lights=20)], indirect=True

@@ -35,13 +35,14 @@ from tests.studio_client import SESSION, live, ws
 
 MODEL = replace(
     HVIDEO,
+    identity=replace(HVIDEO.identity, reads=VERSION_READS),
     sku="HPICTURE",
     rules=(),
     controls=frozenset(),
     pacing=Pacing(reply=0.05, read=0.05),
     status=replace(
         HVIDEO.status,
-        connect=(*VERSION_READS, ConnectRead(Read.COLOUR_MODE)),
+        connect=(ConnectRead(Read.COLOUR_MODE),),
         queries=replace(HVIDEO.status.queries, colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     video=Video(
@@ -107,7 +108,7 @@ async def studio(hass, setup_entry, lamp, hass_ws_client, model):
         model,
         status=replace(
             model.status,
-            connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
+            connect=(ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
             mode_colour=False,
             polled=(),
         ),

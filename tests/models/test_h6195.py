@@ -40,7 +40,7 @@ def test_basic_wire_formats(pair: tuple[int, int]) -> None:
     assert model.music is not None
     assert [mode.slug for mode in model.music.modes] == ["dynamic", "soft", "bloom", "shiny"]
     assert frames(model, ColourTemp(9000)) == [_packet("33 05 0d ff ff ff 23 28 d9 e1 ff")]
-    assert [frames(model, Query(read.read))[0] for read in model.status.connect] == [
+    assert [frames(model, Query(read.read))[0] for read in model.connect_reads] == [
         _packet(prefix) for prefix in ("aa 06", "aa 07 03", "aa ef", "aa 01", "aa 04", "aa 05 01")
     ]
 

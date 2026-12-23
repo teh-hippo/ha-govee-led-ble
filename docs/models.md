@@ -104,8 +104,10 @@ cases), ordered logically before `MODEL`:
 1. Protocol IDs and shared rule conditions (`_PROTOCOL_IDS`, `_MATCH_PROTOCOL`).
 2. Geometry, parts and shared capabilities (`_SEGMENTS`, `_PARTS`, `_CAPABILITIES`).
 3. Shared command, status, music or route values (`_COMMANDS`, `_STATUS`, `_MUSIC_EARLY`, `_PALETTE_ROUTE`).
-4. `MODEL`: `sku`, `protocol_ids`, `capabilities`, `geometry`, `commands`, `status`, then `music`, `scenes`, `effects`, `video`,
-   `rules` and the rest. Effect Studio's categories follow from `effects`.
+4. `MODEL`: `sku`, `identity=IdentityPolicy(protocol_ids=...)`, `capabilities`, `geometry`, `commands`, `status`,
+   then `music`, `scenes`, `effects`, `video`, `rules` and the rest.
+   Put discovery conditions and [identity reads](model-contracts.md#status-and-confirmation) together under `identity`.
+   Studio's categories follow from capabilities, effect routes and scene groups, not a second SKU list.
 
 ## Named fields, not byte strings
 

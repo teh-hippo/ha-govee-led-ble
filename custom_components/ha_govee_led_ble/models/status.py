@@ -80,7 +80,7 @@ VERSION_READS = (ConnectRead(Read.FIRMWARE), ConnectRead(Read.HARDWARE))  # firs
 WIFI_VERSION_READS = (ConnectRead(Read.WIFI_FIRMWARE, optional=True), ConnectRead(Read.WIFI_HARDWARE, optional=True))
 connection_reads = (ConnectRead(Read.POWER), ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.COLOUR_MODE))
 SEGMENT_READS = (ConnectRead(Read.SEGMENTS),)
-STANDARD_READS = (*VERSION_READS, *connection_reads, *SEGMENT_READS)
+STANDARD_READS = (*connection_reads, *SEGMENT_READS)
 
 
 class Clock(StrEnum):
@@ -155,9 +155,8 @@ class StandardStatus:
 
     brightness_reply: Callable[[int], int] = brightness_percent
     segment_group_size: int | None = None  # None: the lamp has no segment pages
-    # Read once when a connection opens, versions first, then the initial state (our order, architecture §3.1).
+    # Initial state after identity has been resolved.
     connect: tuple[ConnectRead, ...] = STANDARD_READS
-    retry_unknown_optional_firmware: bool = False
     requires_blending: bool = True  # setup waits for the blending setting, where the lamp has one
     # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write (Model.confirm) keep
     # values current too; a value may be read at connect, kept up to date, or both.

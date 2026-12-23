@@ -12,12 +12,12 @@ from ..vocab import (
     RED,
     SEGMENT_READS,
     SWAP_PARTS,
-    VERSION_READS,
     BarMask,
     Capability,
     ConnectRead,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -40,7 +40,7 @@ _TARGETS = {target.name: target for target in (BarMask.left_bar, BarMask.right_b
 
 MODEL = Model(
     sku="H6046",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})),
     capabilities=capabilities.segmented_rgbic,
     geometry=Geometry(sections=10),
     commands=StandardCommands(
@@ -52,7 +52,7 @@ MODEL = Model(
     status=StandardStatus(
         part_mask_reply=True,
         segment_group_size=4,
-        connect=(*VERSION_READS, *status.connection_reads, ConnectRead(Read.PARTS), *SEGMENT_READS),
+        connect=(*status.connection_reads, ConnectRead(Read.PARTS), *SEGMENT_READS),
         retained_palette=True,
         kelvin_bars=(_LEFT, _RIGHT),
     ),

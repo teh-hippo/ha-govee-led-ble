@@ -4,11 +4,11 @@ from .. import status, whole_light
 from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     RGB_SCENE_OPERATIONS,
-    VERSION_READS,
     WHOLE_BASIC_FAMILIES,
     Capability,
     Clock,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -26,10 +26,12 @@ _PROTOCOL_IDS = frozenset({ProtocolId(10, 1), ProtocolId(10, 2), ProtocolId(0xFF
 
 MODEL = Model(
     sku="H613D",
-    protocol_ids=_PROTOCOL_IDS,
-    protocol_routes=((("ihoment_", "Govee_", "Minger_", "GBK_", "GV"), _PROTOCOL_IDS),),
-    require_named_protocol_id=True,
-    require_listed_protocol_id=True,
+    identity=IdentityPolicy(
+        protocol_ids=_PROTOCOL_IDS,
+        protocol_routes=((("ihoment_", "Govee_", "Minger_", "GBK_", "GV"), _PROTOCOL_IDS),),
+        require_named_protocol_id=True,
+        require_listed_protocol_id=True,
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -43,7 +45,7 @@ MODEL = Model(
     geometry=Geometry(sections=1),
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
     status=StandardStatus(
-        connect=(*VERSION_READS, *status.connection_reads),
+        connect=status.connection_reads,
         polled=(
             PolledRead(Read.POWER, Clock.EVERY_POLL),
             PolledRead(Read.BRIGHTNESS, Clock.STATE),

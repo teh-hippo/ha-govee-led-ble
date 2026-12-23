@@ -608,12 +608,7 @@ def test_palette_admission_keeps_fixed_flags_and_never_inserts_or_inherits_route
         VIDEO_MODEL,
         music=Music(modes=STANDARD_MUSIC_MODES),
         rules=(),
-        status=replace(
-            VIDEO_MODEL.status,
-            connect=tuple(
-                step for step in VIDEO_MODEL.status.connect if step.read not in {Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE}
-            ),
-        ),
+        identity=replace(VIDEO_MODEL.identity, reads=HRGBIC.identity.reads),
     )
     gated = replace(STANDARD_PALETTE.families[0], supports_multi=None)
     fixed_true = STANDARD_PALETTE.families[1]
@@ -679,12 +674,7 @@ def test_palette_admission_keeps_static_policy_in_resolved_outcomes_and_music(fi
         palette=PaletteSpec(families=(gated, fixed_false)),
         effects={kind: MODEL.effects[kind] for kind in (EffectKind.PALETTE, EffectKind.PALETTE_COMBINED)},
         rules=(rule,),
-        status=replace(
-            VIDEO_MODEL.status,
-            connect=tuple(
-                step for step in VIDEO_MODEL.status.connect if step.read not in {Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE}
-            ),
-        ),
+        identity=replace(VIDEO_MODEL.identity, reads=HRGBIC.identity.reads),
     )
     assert check(model) == []
     resolved = resolve(model, firmware, "1.00.03", (2, 1))
@@ -1081,10 +1071,7 @@ def test_recipe_combines_identity_selectors_and_per_mode_overrides_across_rebuil
     strip = replace(
         HRGBIC,
         geometry=Geometry(SectionLayout(2, 25), lights=20),
-        status=replace(
-            HRGBIC.status,
-            connect=(*HRGBIC.status.connect[:2], ConnectRead(Read.PHYSICAL_IC_COUNT), *HRGBIC.status.connect[2:]),
-        ),
+        identity=replace(HRGBIC.identity, reads=(*HRGBIC.identity.reads, ConnectRead(Read.PHYSICAL_IC_COUNT))),
         music=music,
         rules=(*HRGBIC.rules, rule),
     )

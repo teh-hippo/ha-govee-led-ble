@@ -53,7 +53,7 @@ def _log_validation_failure(err: BleakError | TimeoutError) -> None:
 
 def _unsupported_named_protocol(sku: str, info: BluetoothServiceInfo | None) -> bool:
     model = MODELS[sku]
-    if info is None or not (model.require_listed_protocol_id and model.require_named_protocol_id):
+    if info is None or not (model.identity.require_listed_protocol_id and model.identity.require_named_protocol_id):
         return False
     identity = Identity(model)
     identity.advertisement(info.manufacturer_data, info.name)
@@ -89,11 +89,8 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         if _unsupported_named_protocol(model, discovery_info):
             bluetooth.async_clear_address_from_match_history(self.hass, discovery_info.address)
             return self.async_abort(reason="unsupported_protocol_id")
-        model_info = MODELS[model]
-        has_protocol_id = bool(protocol_ids(discovery_info.manufacturer_data))
-        if discovery_info.name.startswith("GVH") and (
-            (not model_info.protocol_id_names and not has_protocol_id)
-            or ("_" not in discovery_info.name and model_info.protocol_id_names is not None)
+        if not MODELS[model].identity.accepts_discovery_name(
+            discovery_info.name, has_protocol_id=bool(protocol_ids(discovery_info.manufacturer_data))
         ):
             bluetooth.async_clear_address_from_match_history(self.hass, discovery_info.address)
             return self.async_abort(reason="not_supported")

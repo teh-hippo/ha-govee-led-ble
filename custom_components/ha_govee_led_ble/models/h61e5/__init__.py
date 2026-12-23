@@ -1,16 +1,16 @@
 """H61E5 RGBIC COB Strip Light Pro."""
 
-from .. import effects, status
+from .. import effects
 from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     PHYSICAL_IC_PAINT,
-    SEGMENT_READS,
     STANDARD_PALETTE,
     VERSION_READS,
     Capability,
     ConnectRead,
     Control,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -27,7 +27,10 @@ from ..vocab import (
 
 MODEL = Model(
     sku="H61E5",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
+        reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -44,7 +47,6 @@ MODEL = Model(
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500), kelvin_direct_rgb=(0, 0, 0)),
     status=StandardStatus(
         segment_group_size=4,
-        connect=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT), *status.connection_reads, *SEGMENT_READS),
         retained_palette=True,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),

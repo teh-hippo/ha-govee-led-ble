@@ -15,7 +15,6 @@ from ..vocab import (
     SEGMENT_READS,
     STANDARD_CONFIRM,
     STANDARD_POLLED,
-    VERSION_READS,
     BarMask,
     BrightnessRegister,
     Capability,
@@ -24,6 +23,7 @@ from ..vocab import (
     ConnectRead,
     EarlyBarCode,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -87,7 +87,7 @@ _EARLY_CODES = {
 }
 _BRIGHTNESS_REGISTER = BrightnessRegister(20, 254)
 _PART_POLL = PolledRead(Read.PARTS, Clock.EVERY_POLL)
-_CONNECT = (*VERSION_READS, *status.connection_reads, ConnectRead(Read.PARTS))
+_CONNECT = (*status.connection_reads, ConnectRead(Read.PARTS))
 _BARS = (tuple(range(1, 7)), tuple(range(7, 13)))
 _SELECTOR_CODES = frozenset({4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30})
 _PAIRED_CONFIRM = {
@@ -98,7 +98,7 @@ _PAIRED_CONFIRM = {
 
 MODEL = Model(
     sku="H6053",
-    protocol_ids=_PROTOCOL_IDS,
+    identity=IdentityPolicy(protocol_ids=_PROTOCOL_IDS),
     capabilities=_CAPABILITIES,
     geometry=Geometry(sections=2),
     commands=StandardCommands(

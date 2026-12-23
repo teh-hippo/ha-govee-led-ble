@@ -1,6 +1,5 @@
 """H1AB2 strip light."""
 
-from .. import status
 from ..vocab import (
     BLUE,
     CYAN,
@@ -20,7 +19,6 @@ from ..vocab import (
     PALETTE_MARQUEE,
     PALETTE_STREAM,
     RED,
-    SEGMENT_READS,
     VERSION_READS,
     VIOLET,
     YELLOW,
@@ -31,6 +29,7 @@ from ..vocab import (
     EffectKind,
     EffectRoute,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     LayeredAreaSpec,
     LayeredMovementSpec,
@@ -90,7 +89,10 @@ _REVERSE = replace(_SPIN.selected_movement, direction=1)
 
 MODEL = Model(
     sku="H1AB2",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2)}),
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2)}),
+        reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -108,7 +110,6 @@ MODEL = Model(
     commands=StandardCommands(kelvin=KelvinRange(1000, 10000)),
     status=StandardStatus(
         segment_group_size=4,
-        connect=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT), *status.connection_reads, *SEGMENT_READS),
         retained_palette=True,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),

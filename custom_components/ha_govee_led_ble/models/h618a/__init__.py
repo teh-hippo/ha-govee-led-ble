@@ -7,6 +7,7 @@ from ..vocab import (
     STANDARD_PALETTE,
     Case,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -25,7 +26,7 @@ _PROTOCOL_3_HARDWARE_3_OR_LATER = When(hardware_at_least="3.00.00", protocol_ids
 
 MODEL = Model(
     sku="H618A",
-    protocol_ids=frozenset({ProtocolId(2, 1), ProtocolId(3, 1)}),
+    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(2, 1), ProtocolId(3, 1)})),
     capabilities=capabilities.segmented_rgbic,
     geometry=Geometry(sections=15, lights=15, fit_layered=True),
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),

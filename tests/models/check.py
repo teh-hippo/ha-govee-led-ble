@@ -97,7 +97,7 @@ def check(model: Model) -> list[str]:
             " then run make protocol"
         )
 
-    if not model.protocol_ids:
+    if not model.identity.protocol_ids:
         errors.append("no supported protocol IDs")
     try:
         resolved_outcomes = _validated_outcomes(model)
@@ -159,6 +159,7 @@ def check(model: Model) -> list[str]:
     if errors:
         return errors
     errors += _control_translations()
+    errors += _identity(model)
     # Every identity a lamp can have must make a whole model.
     for resolved in resolved_outcomes:
         errors += [error for error in _settings(resolved) if error not in errors]
@@ -428,7 +429,7 @@ def _controls(model: Model) -> list[str]:
         errors.append("light count control needs a section layout and a positive factory light count")
     if model.refresh_installation and (
         Control.CONFIGURED_STRINGS in model.controls
-        or ConnectRead(Read.PHYSICAL_IC_COUNT) not in model.status.connect
+        or ConnectRead(Read.PHYSICAL_IC_COUNT) not in model.identity.reads
         or Read.SEGMENTS not in model.reads
     ):
         errors.append("installation refresh needs a required light count, section pages and no string selector")
@@ -441,7 +442,7 @@ def _controls(model: Model) -> list[str]:
             or strings.per_string < 1
             or strings.maximum * strings.per_string != model.light_capacity
             or sum(
-                ConnectRead(read) in model.status.connect for read in (Read.CONFIGURED_STRINGS, Read.PHYSICAL_IC_COUNT)
+                ConnectRead(read) in model.identity.reads for read in (Read.CONFIGURED_STRINGS, Read.PHYSICAL_IC_COUNT)
             )
             != 1
             or (Read.PHYSICAL_IC_COUNT in model.reads and (strings.bulb_counts or Read.SEGMENTS not in model.reads))
@@ -611,7 +612,6 @@ def _settings(model: Model) -> list[str]:
         if any(m == std and m is not std for m in modes for std in STANDARD_MUSIC_MODES):
             errors.append("music modes identical to STANDARD_MUSIC_MODES must come from vocab")
 
-    errors += _identity(model)
     errors += _authoring(model, resolved)
     errors += _video(model, frozenset().union(*(m.video_settings for m in resolved)))
     errors += _templates(model)
@@ -719,17 +719,20 @@ def parts(model: Model) -> list[str]:
 def _identity(model: Model) -> list[str]:
     errors: list[str] = []
     # Identity is read, and the restored state shaped, before any rule applies. Other reads and capabilities may vary.
-    fixed = {
-        (
-            tuple(step for step in m.status.connect if step.read in IDENTITY_READS),
-            m.status.bulk_connect,
-            m.status.retained_palette,
-        )
-        for m in outcomes(model)
-    }
+    variants = (model, *outcomes(model))
+    fixed = {(m.identity, m.status.bulk_connect, m.status.retained_palette) for m in variants}
     if len(fixed) != 1:
         errors.append("rules must not change identity reads or retained palette")
-    prefix = model.status.connect[: len(VERSION_READS)]
+    reads = model.identity.reads
+    if any(step.read not in IDENTITY_READS for step in reads):
+        errors.append("identity.reads must not request state before resolving the model")
+    if len({step.read for step in reads}) != len(reads):
+        errors.append("identity.reads must not duplicate a query")
+    if any(step.read in IDENTITY_READS for m in variants for step in m.status.connect):
+        errors.append("identity queries belong in identity.reads, not status.connect")
+    if reads and model.status.bulk_connect:
+        errors.append("a combined identity reply replaces individual identity reads")
+    prefix = reads[: len(VERSION_READS)]
     used = frozenset().union(*(rule.uses() for rule in model.rules))
     optional = {Read.HARDWARE} if IdentityValue.HARDWARE not in used else set()
     if not model.status.bulk_connect and (
@@ -739,7 +742,7 @@ def _identity(model: Model) -> list[str]:
         errors.append(
             "a connection reads firmware, then hardware, before anything else; only unused hardware is optional"
         )
-    for step in model.status.connect:
+    for step in model.connect_reads:
         if (interval := step.reply_interval) is not None:
             if not isfinite(interval) or interval <= 0:
                 errors.append(f"{step.read}: reply_interval must be finite and positive")
@@ -747,10 +750,10 @@ def _identity(model: Model) -> list[str]:
                 errors.append(f"{step.read}: reply_interval belongs only on required identity reads")
     errors += [
         f"the {step.read.replace('_', ' ')} is read only when a connection opens, never polled"
-        for step in model.status.polled
+        for step in {step for m in variants for step in m.status.polled}
         if step.read in IDENTITY_READS
     ]
-    readable = {IdentityValue(step.read.value) for step in model.status.connect if step.read in IDENTITY_READS}
+    readable = {IdentityValue(step.read.value) for step in reads if step.read in IDENTITY_READS}
     if model.status.bulk_connect:
         readable.update((IdentityValue.FIRMWARE, IdentityValue.HARDWARE))
         if Read.PHYSICAL_IC_COUNT in model.status.bulk_connect:
@@ -773,7 +776,7 @@ def _identity(model: Model) -> list[str]:
     if model.geometry.configured_strings is not None:
         justified |= {IdentityValue.CONFIGURED_STRINGS}
     errors += [
-        f"status.connect reads the {value.described}, which no rule or setup uses"
+        f"identity requests the {value.described}, which no rule or setup uses"
         for value in sorted(readable - justified)
     ]
     if any(step.read in m.setting_reads for m in outcomes(model) for step in m.status.connect):

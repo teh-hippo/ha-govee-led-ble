@@ -7,7 +7,6 @@ from ..vocab import (
     PROJECTOR_POWER,
     PROJECTOR_POWER_QUERY,
     PROJECTOR_SCENE,
-    VERSION_READS,
     WHOLE_COLOUR,
     Capability,
     Case,
@@ -16,6 +15,7 @@ from ..vocab import (
     Control,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Outcome,
@@ -38,7 +38,7 @@ _SPLIT_PROJECTOR_IDS = frozenset({ProtocolId(1, 2), ProtocolId(2, 1)})
 
 MODEL = Model(
     sku="H6093",
-    protocol_ids=_ORIGINAL | _SPLIT_PROJECTOR_IDS,
+    identity=IdentityPolicy(protocol_ids=_ORIGINAL | _SPLIT_PROJECTOR_IDS),
     capabilities=frozenset({Capability.POWER, Capability.BRIGHTNESS, Capability.RGB, Capability.SCENE}),
     geometry=Geometry(sections=1),
     effects={EffectKind.PROJECTION: replace(EDITOR_ROUTE, encoding="projection", upload_reply="prefix_status")},
@@ -85,7 +85,6 @@ MODEL = Model(
                     Outcome(
                         projector_split=False,
                         status_connect=(
-                            *VERSION_READS,
                             *status.connection_reads,
                             ConnectRead(Read.PROJECTOR_APPEARANCE, optional=True),
                         ),
@@ -93,10 +92,10 @@ MODEL = Model(
                 ),
                 Case(
                     (When(protocol_ids=_SPLIT_PROJECTOR_IDS),),
-                    Outcome(projector_split=True, status_connect=(*VERSION_READS, *status.connection_reads)),
+                    Outcome(projector_split=True, status_connect=status.connection_reads),
                 ),
             ),
-            otherwise=Outcome(projector_split=None, status_connect=(*VERSION_READS, *status.connection_reads)),
+            otherwise=Outcome(projector_split=None, status_connect=status.connection_reads),
         ),
     ),
 )

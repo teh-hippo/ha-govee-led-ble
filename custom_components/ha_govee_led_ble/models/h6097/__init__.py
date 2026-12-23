@@ -1,13 +1,12 @@
 """H6097 TV Backlight 3 Lite."""
 
-from .. import effects, scenes, status
+from .. import effects, scenes
 from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     GAME,
     MOVIE,
     PHYSICAL_IC_PAINT,
     POWER_ON_STATE_QUERY,
-    SEGMENT_READS,
     STANDARD_PALETTE,
     VERSION_READS,
     BlankScreenPolicy,
@@ -17,6 +16,7 @@ from ..vocab import (
     Control,
     DreamView,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -36,7 +36,10 @@ from ..vocab import (
 
 MODEL = Model(
     sku="H6097",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
+        reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -59,12 +62,6 @@ MODEL = Model(
     status=StandardStatus(
         segment_group_size=4,
         mode_kelvin_over_segments=True,
-        connect=(
-            *VERSION_READS,
-            ConnectRead(Read.PHYSICAL_IC_COUNT),
-            *status.connection_reads,
-            *SEGMENT_READS,
-        ),
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY, power_on_behaviour=POWER_ON_STATE_QUERY),
     ),
     scenes=Scenes("h6097", operations=scenes.operations_with_all_layered_formats),

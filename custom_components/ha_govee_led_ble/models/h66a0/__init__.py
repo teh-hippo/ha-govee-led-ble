@@ -1,6 +1,6 @@
 """H66A0 TV backlight."""
 
-from .. import scenes, status
+from .. import scenes
 from ..vocab import (
     EDITOR_ROUTE,
     FIXED_WORKSHOP_ROUTE,
@@ -10,7 +10,6 @@ from ..vocab import (
     MUSIC_PALETTE,
     PHYSICAL_IC_PAINT,
     POWER_ON_STATE_QUERY,
-    SEGMENT_READS,
     STANDARD_MUSIC_MODES,
     STRIP_NON_MUSIC_FAMILIES,
     VERSION_READS,
@@ -25,6 +24,7 @@ from ..vocab import (
     DreamView,
     EffectKind,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -55,7 +55,10 @@ _FIRST = PaletteSubstyle(0, "first", "First")
 _SECOND = PaletteSubstyle(1, "second", "Second")
 MODEL = Model(
     sku="H66A0",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
+        reads=(*VERSION_READS, *WIFI_VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -156,13 +159,6 @@ MODEL = Model(
     commands=StandardCommands(kelvin=KelvinRange(2700, 6500)),
     status=StandardStatus(
         segment_group_size=4,
-        connect=(
-            *VERSION_READS,
-            *WIFI_VERSION_READS,
-            ConnectRead(Read.PHYSICAL_IC_COUNT),
-            *status.connection_reads,
-            *SEGMENT_READS,
-        ),
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY, power_on_behaviour=POWER_ON_STATE_QUERY),
     ),
     controls=frozenset({Control.GRADUAL, Control.POWER_ON_BEHAVIOUR}),

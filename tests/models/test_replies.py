@@ -103,7 +103,7 @@ def test_a_block_for_one_lamp_stays_with_one_lamp() -> None:
 @pytest.mark.parametrize("sku", MODELS)
 @pytest.mark.parametrize("filler", [0x00, 0x01, 0x7F, 0xFF])
 def test_no_mode_reply_breaks_the_decoder(sku: str, filler: int) -> None:
-    pair = max(MODELS[sku].protocol_ids)
+    pair = max(MODELS[sku].identity.protocol_ids)
     model = resolve(MODELS[sku], "9.99.99", "9.99.99", pair, wifi_firmware="9.99.99", wifi_hardware="9.99.99")
     answers = decode(model, frame(0xAA, 0x05, 0x15, 0x01)) is not None  # one lamp only reports modes combined
     for mode in range(256):
@@ -125,7 +125,7 @@ def test_no_mode_reply_breaks_the_decoder(sku: str, filler: int) -> None:
     ],
 )
 def test_a_reported_value_beyond_the_command_limits_is_read(sku: str, reply: str, fields: Any) -> None:
-    pair = max(MODELS[sku].protocol_ids)
+    pair = max(MODELS[sku].identity.protocol_ids)
     model = resolve(MODELS[sku], "9.99.99", "3.02.01", pair, wifi_firmware="9.99.99", wifi_hardware="1.03.00")
     if sku == "H8604":
         model = resolve(MODELS[sku], "9.99.99", "9.99.99", pair, wifi_firmware="2.02.11", wifi_hardware="2.01.11")
@@ -260,7 +260,7 @@ _BULB_PAGE = ("H6006", "H6008", "H600A", "H600B", "H601C")
 def _current(sku: str) -> Model:
     base = MODELS[sku]
     versions = {"wifi_firmware": "2.04.00", "wifi_hardware": "3.02.01"}
-    return resolve(base, "2.04.00", "3.02.01", max(base.protocol_ids), **versions)
+    return resolve(base, "2.04.00", "3.02.01", max(base.identity.protocol_ids), **versions)
 
 
 @pytest.mark.parametrize("sku", MODELS)
@@ -571,7 +571,7 @@ async def test_section_confirmation_uses_the_page_not_a_temperature_tint(hass, s
 )
 def test_an_earlier_static_mode_updates_colour_only_when_recognised(listening_device, lamp, observed: object) -> None:
     device, notify = listening_device
-    protocol = max(device.identity.model.protocol_ids)
+    protocol = max(device.identity.model.identity.protocol_ids)
     device.identity.observe_advertisement(frozenset({protocol}), lamp.speaks.name)
     device.identity.update({"firmware": "2.04.00", "hardware": "3.02.01"})
     red: dict[FieldKey, object] = {
@@ -596,7 +596,7 @@ def test_mode_reply_identities(sku: str) -> None:
     """Exercise reply layouts independently of command builders, including combined-only status."""
     base = MODELS[sku]
     model = resolve(
-        base, "2.04.00", "3.02.01", max(base.protocol_ids), wifi_firmware="2.04.00", wifi_hardware="3.02.01"
+        base, "2.04.00", "3.02.01", max(base.identity.protocol_ids), wifi_firmware="2.04.00", wifi_hardware="3.02.01"
     )
 
     def check(body: bytes, name: str, code: int | None = None) -> None:
@@ -648,7 +648,7 @@ def test_music_reply_replaces_previous_settings(listening_device, advertised: bo
     device, notify = listening_device
     sku = device.identity.model.sku
     pair = (2, 1) if sku in {"H6159", "H6182"} else (10, 1)
-    original = device.identity.model.protocol_ids & {ProtocolId(1, 1), ProtocolId(0xFFFF, 0xFF)}
+    original = device.identity.model.identity.protocol_ids & {ProtocolId(1, 1), ProtocolId(0xFFFF, 0xFF)}
     device.identity.observe_advertisement(
         frozenset({pair}) if advertised else original, f"{'GBK' if advertised else 'ihoment'}_{sku}_EEFF"
     )

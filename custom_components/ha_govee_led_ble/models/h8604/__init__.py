@@ -1,12 +1,11 @@
 """H8604 Smart AI Sync Box."""
 
-from .. import effects, scenes, status
+from .. import effects, scenes
 from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     MOVIE,
     PHYSICAL_IC_PAINT,
     POWER_ON_STATE_QUERY,
-    SEGMENT_READS,
     STANDARD_MUSIC_MODES,
     STANDARD_PALETTE,
     VERSION_READS,
@@ -18,6 +17,7 @@ from ..vocab import (
     Control,
     DreamView,
     Geometry,
+    IdentityPolicy,
     KelvinRange,
     Model,
     Music,
@@ -39,7 +39,10 @@ from . import music
 
 MODEL = Model(
     sku="H8604",
-    protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1), ProtocolId(3, 1)}),
+    identity=IdentityPolicy(
+        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1), ProtocolId(3, 1)}),
+        reads=(*VERSION_READS, *WIFI_VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
+    ),
     capabilities=frozenset(
         {
             Capability.POWER,
@@ -64,13 +67,6 @@ MODEL = Model(
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000), writers=Writers(music_selector=music.selector)),
     status=StandardStatus(
         segment_group_size=4,
-        connect=(
-            *VERSION_READS,
-            *WIFI_VERSION_READS,
-            ConnectRead(Read.PHYSICAL_IC_COUNT),
-            *status.connection_reads,
-            *SEGMENT_READS,
-        ),
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY, power_on_behaviour=POWER_ON_STATE_QUERY),
     ),
     controls=frozenset({Control.GRADUAL, Control.POWER_ON_BEHAVIOUR}),

@@ -35,12 +35,13 @@ from tests.studio_client import SESSION, live, ws
 assert HVIDEO.video is not None
 MODEL = replace(
     HVIDEO,
+    identity=replace(HVIDEO.identity, reads=VERSION_READS),
     sku="HINLINE",
     rules=(),
     pacing=Pacing(reply=0.05, read=0.05),
     status=replace(
         HVIDEO.status,
-        connect=(*VERSION_READS, ConnectRead(Read.COLOUR_MODE)),
+        connect=(ConnectRead(Read.COLOUR_MODE),),
         queries=replace(HVIDEO.status.queries, colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     video=replace(
@@ -404,7 +405,7 @@ async def test_live_with_inline_video(hass, setup_entry, lamp, hass_ws_client) -
         MODEL,
         status=replace(
             MODEL.status,
-            connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
+            connect=(ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
             polled=(),
         ),
     )
@@ -426,9 +427,7 @@ async def test_live_with_inline_video(hass, setup_entry, lamp, hass_ws_client) -
 async def test_live_ownership_keep_foreground_write(hass, setup_entry, lamp, hass_ws_client) -> None:
     model = replace(
         MODEL,
-        status=replace(
-            MODEL.status, connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)), polled=()
-        ),
+        status=replace(MODEL.status, connect=(ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)), polled=()),
     )
     lamp.power, lamp.mode = True, INITIAL
     with patch.dict(MODELS, {model.sku: model}):
@@ -462,9 +461,7 @@ async def test_live_ownership_keep_foreground_write(hass, setup_entry, lamp, has
 async def test_inline_partial_template_save_and_live_keep_fresh_values(hass, setup_entry, lamp, hass_ws_client) -> None:
     model = replace(
         MODEL,
-        status=replace(
-            MODEL.status, connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)), polled=()
-        ),
+        status=replace(MODEL.status, connect=(ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)), polled=()),
     )
     lamp.power, lamp.mode = True, INITIAL
     with patch.dict(MODELS, {model.sku: model}):
@@ -504,9 +501,7 @@ async def test_inline_partial_template_save_and_live_keep_fresh_values(hass, set
 async def test_live_stop_waits_for_active_work_and_drops_queued_update(hass, setup_entry, lamp, hass_ws_client) -> None:
     model = replace(
         MODEL,
-        status=replace(
-            MODEL.status, connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)), polled=()
-        ),
+        status=replace(MODEL.status, connect=(ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)), polled=()),
     )
     lamp.power, lamp.mode = True, INITIAL
     with patch.dict(MODELS, {model.sku: model}):

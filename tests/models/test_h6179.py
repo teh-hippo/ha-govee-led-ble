@@ -95,6 +95,8 @@ def test_complete_advertisement_recovers_from_a_wrong_route(name: str) -> None:
     identity = Identity(MODEL)
     identity.advertisement({}, name)
     assert not identity.advertised
+    with pytest.raises(ProtocolConflictError, match="Bluetooth name"):
+        _ = identity.current
     identity.advertisement({0x8803: bytes.fromhex("ec000a02")}, name)
     with pytest.raises(ProtocolConflictError):
         _ = identity.current
