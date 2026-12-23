@@ -65,6 +65,9 @@ Semantic-release commits use the lightweight path only after exact version-only 
   Install Kaitai from its [official Debian package](https://kaitai.io/#download-linux-deb); `make` verifies the repository-pinned version.
   WebKit also needs its system libraries (`npm --prefix frontend exec -- playwright install-deps webkit`, as root).
   GitHub provisions Kaitai, uv and Node.js with dedicated setup steps, and WebKit through the browser job's container.
+- Prefer a language server (LSP) for definitions, callers, references and renames.
+  Use `rg` for literal text, schema fields and files outside the index.  Use `sed` for text transformations, not to follow symbols.
+  Batch repeated edits across [model declarations and their callers](docs/models.md#refactoring-and-behavioural-fixes).
 - Test small changed behaviours and affected existing behaviour while editing, using the narrowest checks: a focused
   pytest run (`uv run --no-sync pytest tests -k <expression> -q`), frontend `typecheck` or `test:unit`, or the affected build target.
   The Vite fixture loop runs with `npm --prefix frontend run dev`; it does not require a Home Assistant restart or a release candidate.
