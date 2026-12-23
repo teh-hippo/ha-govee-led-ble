@@ -262,8 +262,8 @@ async def test_cancelled_queued_head_withdraws_only_its_unsent_generation(hass, 
         else:
             handle(client, packet)
 
-    def track_request(values, *, guarded=None):
-        generations = request(values, guarded=guarded)
+    def track_request(values, **kwargs):
+        generations = request(values, **kwargs)
         if ("part", 1) in values:
             (newer if values["part", 1] else queued).set()
         return generations
@@ -289,7 +289,7 @@ async def test_cancelled_queued_head_withdraws_only_its_unsent_generation(hass, 
     assert await first
     if replacement is not None:
         assert await replacement
-        assert device.state.field(("part", 1)).generation == 2
+        assert not device.state.field(("part", 1)).pending
     assert device.state.value(("part", 1)) is True
     await device.release()
 

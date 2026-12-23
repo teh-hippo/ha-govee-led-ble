@@ -212,6 +212,7 @@ def test_paired_colour_write_reply_confirmation_and_restore() -> None:
     assert reply.fields == {"mode": ("static", None), ("colour", 1): RED, ("colour", 2): 4000}
     state = DeviceState(lambda: model, retained_palette=False)
     generations = state.request({("colour", 2): 4000})
+    state.finish(generations)
     state.observe(reply.fields)
     assert state.confirmed(generations)
     baseline = state.baseline

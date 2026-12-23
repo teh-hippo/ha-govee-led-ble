@@ -127,7 +127,7 @@ def test_independent_readback_and_restore() -> None:
     _observe(state, "aa 05 2c")
     _observe(state, "aa a5 01" + " 0a 01 02 03" * 4)
     _observe(state, "aa a5 02" + " 0a 01 02 03" * 4)
-    state.request({("level", 9): 50, ("white_level", 3): 80, ("white_kelvin", 3): 6500})
+    state.finish(state.request({("level", 9): 50, ("white_level", 3): 80, ("white_kelvin", 3): 6500}))
     _observe(state, "aa 42 d0 0c80 32 1964 50")
     assert not state.field(("level", 9)).confirmed
     assert state.field(("white_level", 3)).confirmed
@@ -192,7 +192,7 @@ def test_bottom_confirmation_requires_detail_not_flags() -> None:
     query = intents.frames(MODEL, intents.Query(Read.PARTS))
     assert query == [_frame("aa 42")]
     assert reply_keys(MODEL, query) == [("parts", 0)]
-    state.request({("white_kelvin", 3): 5000})
+    state.finish(state.request({("white_kelvin", 3): 5000}))
     _observe(state, "ee 30 01 b0")
     assert state.value(("part", 3)) is True
     assert not state.field(("white_kelvin", 3)).confirmed
@@ -223,7 +223,7 @@ def test_compound_scene_speed_edits_both_engines(index: int, side: int, ripple: 
 def test_pending_or_contradicted_colour_is_not_restored() -> None:
     state = DeviceState(lambda: MODEL, False)
     _observe(state, "aa 05 2c")
-    state.request({("colour", 9): 6500})
+    state.finish(state.request({("colour", 9): 6500}))
     assert state.confirmed_colours() is None
     _observe(state, "aa a5 03 32 ff f9 fb")
     assert state.confirmed_colours() == [None] * 8 + [6500]

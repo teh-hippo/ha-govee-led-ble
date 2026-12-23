@@ -148,9 +148,11 @@ async def test_indexed_first_and_last_head_and_master_switch(hass, lamp) -> None
     ):
         assert await device.submit(PartPower(key, on))
         assert device.state.value("power") is master
+        assert not device.state.field("power").pending
     for on in (True, False):
         assert await device.submit(Power(on))
         assert [device.state.value(("part", n)) for n in range(3)] == [on] * 3
+        assert not any(device.state.field(("part", n)).pending for n in range(3))
     await device.release()
 
 

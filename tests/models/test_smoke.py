@@ -1,5 +1,7 @@
 """A thin Home Assistant smoke check for every shipped model."""
 
+import asyncio
+
 import pytest
 from homeassistant.components.light import ColorMode
 from homeassistant.config_entries import ConfigEntryState
@@ -12,6 +14,7 @@ from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Capability, Read, WhiteBalanceScale
+from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Colour
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
 from tests.models.check import supports_static_restore
@@ -118,6 +121,107 @@ async def test_brightness_retries_only_uncertain_power(hass, setup_entry, lamp, 
     assert [data for data in lamp.written[mark:] if data[0] == 0x33] == [*expected, frame(0x33, 4, b"\x3c")]
     assert final.state == STATE_ON and final.attributes["brightness"] == 153
     assert not final.attributes.get("assumed_state")
+
+
+@pytest.mark.parametrize("lamp", ["H617A"], indirect=True)
+@pytest.mark.parametrize("ignored", [True, False])
+async def test_queued_brightness_needs_its_own_reply(hass, setup_entry, lamp, ignored, monkeypatch) -> None:
+    lamp.power, lamp.brightness = True, 80
+    device = (await setup_entry("H617A")).runtime_data.device
+    lamp.ignore_writes = ignored
+    entity = "light.govee_h617a"
+    mark = len(lamp.written)
+    device.commands.power_changed_outside()
+    queued = asyncio.Event()
+
+    request = device.state.request
+
+    def record(values, **kwargs):
+        queued.set()
+        return request(values, **kwargs)
+
+    monkeypatch.setattr(device.state, "request", record)
+    async with lamp.pause_poll(device):
+        edits = []
+        for level in (102, 153):
+            data = {"entity_id": entity, "brightness": level}
+            queued.clear()
+            edits.append(asyncio.create_task(hass.services.async_call("light", "turn_on", data, blocking=True)))
+            await asyncio.wait_for(queued.wait(), 1)
+            assert device.state.value("brightness") == round(level * 100 / 255)
+        lamp.clients[-1].notify(frame(0xEE, 0x20, 60))
+        item = device.state.field("brightness")
+        assert item.observed == 60 and not item.confirmed
+        lamp.clients[-1].notify(frame(0xEE, 0x20, 80))
+        device.state.settle()
+        assert item.observed == 80 and device.state.value("brightness") == 60
+
+    await asyncio.gather(*edits)
+    await hass.async_block_till_done()
+    assert [data for data in lamp.written[mark:] if data[0] == 0x33] == [frame(0x33, 4, 60)]
+    state = hass.states.get(entity)
+    assert state.attributes["brightness"] == 153
+    assert bool(state.attributes.get("assumed_state")) is ignored
+    assert not item.pending
+    if ignored:
+        lamp.clients[-1].notify(frame(0xEE, 0x20, 60))
+        await hass.async_block_till_done()
+        assert not hass.states.get(entity).attributes.get("assumed_state")
+
+
+@pytest.mark.parametrize("lamp", ["H617A"], indirect=True)
+@pytest.mark.parametrize("report_last", [True, False])
+async def test_brightness_reports_follow_wire_order(hass, setup_entry, lamp, monkeypatch, report_last) -> None:
+    lamp.power, lamp.brightness = True, 80
+    coordinator = (await setup_entry("H617A")).runtime_data
+    lamp.ignore_writes = True
+    handle = lamp.handle
+    lamp.written.clear()
+
+    def report(client, packet):
+        if packet[:2] != b"\xaa\x04":
+            handle(client, packet)
+            return
+        lamp.written.append(packet)
+        client.notify(frame(0xAA, 4, 80))
+        if lamp.written.count(packet) == (2 if report_last else 1):
+            client.notify(frame(0xEE, 0x20, 60))
+
+    monkeypatch.setattr(lamp, "handle", report)
+    assert not await coordinator.submit(Brightness(60))
+    assert lamp.written == [frame(0x33, 4, 60), frame(0xAA, 4), frame(0xAA, 4)]
+    assert coordinator.device.state.field("brightness").confirmed is report_last
+    await hass.async_block_till_done()
+    state = hass.states.get("light.govee_h617a")
+    assert state.attributes["brightness"] == 153
+    assert bool(state.attributes.get("assumed_state")) is not report_last
+
+
+@pytest.mark.parametrize("lamp", ["H617A"], indirect=True)
+@pytest.mark.parametrize("report_last", [True, False])
+async def test_colour_ack_and_segment_page_follow_wire_order(hass, setup_entry, lamp, monkeypatch, report_last) -> None:
+    lamp.power = True
+    coordinator = (await setup_entry("H617A")).runtime_data
+    device = coordinator.device
+    device.commands.power_changed_outside()
+    page = lamp.query_reply(Domain.segments, 1)
+    handle = lamp.handle
+
+    def report(client, packet):
+        handle(client, packet)
+        if report_last and packet[:2] == b"\x33\x05":
+            client.notify(page)
+
+    monkeypatch.setattr(lamp, "handle", report)
+    async with lamp.pause_poll(device):
+        edit = asyncio.create_task(coordinator.submit(Colour((255, 0, 0))))
+        await asyncio.sleep(0)
+        lamp.clients[-1].notify(page)
+        assert device.state.field(("colour", 1)).observed == (255, 255, 255)
+    assert await edit
+    await hass.async_block_till_done()
+    assert device.state.value(("colour", 1)) == ((255, 255, 255) if report_last else (255, 0, 0))
+    assert hass.states.get("light.govee_h617a").attributes.get("rgb_color") == (None if report_last else (255, 0, 0))
 
 
 async def _reconnect(hass, entry) -> None:

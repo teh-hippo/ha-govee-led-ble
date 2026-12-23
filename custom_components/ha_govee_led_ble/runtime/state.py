@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from itertools import count
 
 from ..models.vocab import Capability, Model, PartDialect, Read, WhiteBalanceScale
 from ..protocol.converters import KelvinRange, PaletteTemperature
@@ -20,6 +21,7 @@ class Field:
     stale: bool = False  # the observed value predates the latest request
     required: Mapping[FieldKey, object] | None = None
     pending: set[int] = field(default_factory=set)
+    pending_match: bool | None = None  # None until the write; then whether the latest eligible report matches
 
 
 class DeviceState:
@@ -27,6 +29,7 @@ class DeviceState:
         self._model = model
         self.retained_palette = retained_palette
         self.fields: dict[FieldKey, Field] = {}
+        self._generations = count(1)
         self.appearance_revision = 0
         self.remembered: dict[FieldKey, object] = {}  # what the lamp reported before Home Assistant restarted
         self._mode_model: Model | None = None
@@ -121,11 +124,21 @@ class DeviceState:
         if any(key == "mode" or (isinstance(key, tuple) and key[0] == "colour") for key in keys):
             self.appearance_revision += 1
 
+    def next_generation(self) -> int:
+        """Reserve submission order before a deferred command knows its fields."""
+        return next(self._generations)
+
     def request(
-        self, values: Mapping[FieldKey, object], *, guarded: set[FieldKey] | None = None
+        self,
+        values: Mapping[FieldKey, object],
+        *,
+        guarded: set[FieldKey] | None = None,
+        generation: int | None = None,
     ) -> dict[FieldKey, int]:
         """Record requested values; the returned generations let a newer request supersede this one."""
-        generations = {}
+        if generation is None:
+            generation = self.next_generation()
+        generations = dict.fromkeys(values, generation)
         if self._model().status.mode_kelvin_over_segments and any(
             isinstance(key, tuple) and key[0] == "colour" for key in values
         ):
@@ -135,17 +148,23 @@ class DeviceState:
                 self.field(("bar_kelvin", index)).stale = True
         for key, value in values.items():
             item = self.field(key)
-            item.generation += 1
+            if item.generation > generation:
+                continue
+            item.generation = generation
+            item.pending_match = None
             item.requested, item.confirmed, item.stale = value, False, True
             strict_readback = self.requires_fresh_position(key)
             item.required = {} if strict_readback or (guarded and key in guarded) else None
-            if strict_readback:
-                item.pending.add(item.generation)
-            generations[key] = item.generation
+            item.pending.add(item.generation)
         return generations
 
     def _current(self, generations: Mapping[FieldKey, int]) -> list[Field]:
         return [item for key, gen in generations.items() if (item := self.field(key)).generation == gen]
+
+    def start_evidence(self, generations: Mapping[FieldKey, int]) -> None:
+        """Observations before transmission cannot confirm or override this write."""
+        for item in self._current(generations):
+            item.pending_match, item.stale = False, True
 
     def confirm(self, generations: Mapping[FieldKey, int], *, supersede_observation: bool = False) -> None:
         for item in self._current(generations):
@@ -170,7 +189,11 @@ class DeviceState:
         for key, gen in generations.items():
             item = self.field(key)
             if gen in item.pending:
-                if gen != item.generation or not item.confirmed:
+                if gen == item.generation:
+                    if item.pending_match:
+                        item.confirmed = True
+                    item.pending_match = None
+                if self.requires_fresh_position(key) and (gen != item.generation or not item.confirmed):
                     item.stale = True
                 item.pending.remove(gen)
 
@@ -180,6 +203,7 @@ class DeviceState:
             item = self.field(key)
             if item.generation == gen:
                 item.requested, item.confirmed, item.required = None, True, None
+                item.pending_match = None
             item.pending.discard(gen)
 
     def matches(self, key: FieldKey, requested: object, observed: object) -> bool:
@@ -242,14 +266,14 @@ class DeviceState:
             complete = required is None or (
                 bool(required) and all(k in values and self.matches(k, v, values[k]) for k, v in required.items())
             )
-            if (
-                key != "video_inline"
-                and not item.confirmed
-                and not mode_colour
-                and complete
-                and self.matches(key, item.requested, value)
-            ):
-                item.confirmed = True  # any later reply carrying the requested value is its evidence
+            if not item.confirmed:
+                matches = (
+                    key != "video_inline" and not mode_colour and complete and self.matches(key, item.requested, value)
+                )
+                if not item.pending:
+                    item.confirmed = matches
+                elif item.pending_match is not None:
+                    item.pending_match = matches
         # Segment pages show the static appearance in static mode, or always where the palette is retained.
         mode = self.field("mode").observed
         segments = self.retained_palette or is_static_mode(mode)

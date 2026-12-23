@@ -223,7 +223,7 @@ async def test_unmeasured_white_replaces_old_colour_without_confirming_or_replay
     assert attrs.get("color_temp_kelvin") is None and attrs.get("rgb_color") is None
     assert device.static_snapshot() is None
     key = ("colour", 1)
-    device.state.request({key: (255, 255, 255)})
+    device.state.finish(device.state.request({key: (255, 255, 255)}))
     lamp.clients[-1].notify(white)
     assert not device.state.field(key).confirmed
     assert device.static_snapshot() is None

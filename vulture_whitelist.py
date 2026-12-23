@@ -26,6 +26,7 @@ _._attr_unique_id  # light.py
 _._attr_min_color_temp_kelvin  # light.py
 _._attr_max_color_temp_kelvin  # light.py
 _.supported_features  # light.py
+_.assumed_state  # light.py, read by Home Assistant when publishing entity state
 _.extra_state_attributes  # light.py
 _.extra_restore_state_data  # light.py
 _.async_entity_id_changed  # light.py, HA 2026.11 entity-id change opt-in

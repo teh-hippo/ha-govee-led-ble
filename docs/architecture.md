@@ -369,6 +369,9 @@ Capacity is a hint, not proof of delivery. A failed handshake never falls back t
 Confirmation rule: the mapping declares, per capability, what confirms it: an ACK, a field reply or segment pages.
 A mismatch is never accepted: the evidence is read again at once. An ACK or `aa 05` echo does not
 confirm segment Kelvin (#429, #476, #548). Write-only capabilities are confirmed by a delivered, acknowledged write.
+Reports update observations immediately, but a report before the final write cannot confirm it.
+For an uploaded effect, that means activation, not an upload fragment.  For an ACK-confirmed command, the ACK supersedes earlier observations.
+A routine refresh cannot discard a queued or running request.  If the command lacks confirmation, only the latest eligible report since the write can resolve it.
 Until confirmation, the value stays requested and `assumed_state` is shown. Nothing is confirmed after N seconds. If
 the next routine read still contradicts the request, the lamp's value wins and the request is dropped, never marked
 confirmed: something else changed the lamp, or it refused.

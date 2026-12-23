@@ -90,7 +90,7 @@ class Commands:
         self.model, self.link, self.identity, self.state = model, link, identity, state
         self._exchange = Exchange(link, identity, bulk)
         self._lock = asyncio.Lock()
-        self._latest: dict[Hashable, object] = {}
+        self._latest: dict[Hashable, int] = {}
         self._low_blue_level: int | None = None
         self._inline_video_identity: tuple[object, ...] | None = None
         self._recovery: asyncio.Task[None] | None = None
@@ -165,13 +165,13 @@ class Commands:
         intent = intents.complete(intent, self.state.reported, self.saved, model=m)
         steps = [] if (deferred := policy.build_under_lock(self.model, intent)) else self._built(m, intent)
         values = operations.expected_state(m, intent, steps)
-        generations = {} if deferred or isinstance(intent, intents.SetLowBlueLight) else self._request(m, values)
         key = operations.control(m, intent)
-        token = self._latest[key] = object()
+        token = self._latest[key] = self.state.next_generation()
+        generations = {} if deferred or isinstance(intent, intents.SetLowBlueLight) else self._request(m, values, token)
         attempts = None
         try:
             async with self._lock:
-                if self._latest.get(key) is token and (when is None or when()):
+                if self._latest.get(key) == token and (when is None or when()):
                     if not isinstance(intent, Query):
                         self.owner = owner
                     try:
@@ -187,7 +187,7 @@ class Commands:
                             intent, steps = self._ready_steps(m, intent, steps, new, deferred, selector_when)
                             fresh = operations.expected_state(m, intent, steps) if deferred or new else values
                             if deferred or fresh != values or isinstance(intent, intents.SetLowBlueLight):
-                                values, generations = fresh, self._request(m, fresh)
+                                values, generations = fresh, self._request(m, fresh, token, replacing=generations)
                             try:
                                 ok = await self._execute(m, intent, steps, generations, values)
                             finally:
@@ -223,8 +223,8 @@ class Commands:
         if submission is not None:
             submission.attempted = attempts != self._exchange.mutation_attempts
 
-    def _forget(self, key: Hashable, token: object) -> None:
-        if self._latest.get(key) is token:
+    def _forget(self, key: Hashable, token: int) -> None:
+        if self._latest.get(key) == token:
             del self._latest[key]
 
     async def _failed_submission(
@@ -247,11 +247,20 @@ class Commands:
         ):
             await self.link.release()  # the next geometry-dependent write must reread the count
 
-    def _request(self, m: Model, values: Mapping[FieldKey, object]) -> dict[FieldKey, int]:
+    def _request(
+        self,
+        m: Model,
+        values: Mapping[FieldKey, object],
+        token: int,
+        *,
+        replacing: Mapping[FieldKey, int] | None = None,
+    ) -> dict[FieldKey, int]:
+        if replacing:
+            self.state.withdraw(replacing)
         guarded: set[FieldKey] = {key for key in values if key in {"low_blue_light_enabled", "low_blue_light_level"}}
         if m.commands.writers.part_mask or m.status.part_dialect is not None:
             guarded.update(key for key in values if isinstance(key, tuple) and key[0] == "part")
-        return self.state.request(values, guarded=guarded or None)
+        return self.state.request(values, guarded=guarded or None, generation=token)
 
     def check(self, intent: Intent) -> None:
         """Build an intent as `submit` would, sending nothing: raises what it would refuse."""
@@ -366,15 +375,16 @@ class Commands:
         if requested_mode is None:
             raise ValueError("inline video mode is not available")
         extra_steps, extra_values = self._inline_steps(m, intent)
-        generations = self.state.request({"mode": requested_mode, **extra_values})
+        token = self.state.next_generation()
+        generations = self.state.request({"mode": requested_mode, **extra_values}, generation=token)
         attempted = False
         extras_started = False
         succeeded = False
         key = operations.inline_control(intent)
-        token = self._latest[key] = object()
+        self._latest[key] = token
         try:
             async with self._lock:
-                if self._latest.get(key) is not token or (when is not None and not when()):
+                if self._latest.get(key) != token or (when is not None and not when()):
                     return False
                 self.owner = owner
                 async with self.link.session():
@@ -385,10 +395,12 @@ class Commands:
                         raise ValueError("video mode changed while connecting; retry")
                     extra_steps = self._rebuild_inline_steps(m, extra_steps, extra_values)
                     guard = when if still_current is None else still_current
-                    if self._latest.get(key) is not token or (guard is not None and not guard()):
+                    if self._latest.get(key) != token or (guard is not None and not guard()):
                         return False
                     generations.update(
-                        self.state.request({key: value for key, value in values.items() if key != "mode"})
+                        self.state.request(
+                            {key: value for key, value in values.items() if key != "mode"}, generation=token
+                        )
                     )
                     self.state.guard({key: generations[key] for key in values})
                     self.state.revise_appearance(values)
@@ -840,6 +852,7 @@ class Commands:
                 m,
                 op,
                 ack_each=ack_each,
+                before_write=partial(self.state.start_evidence, generations),
                 on_ack=(lambda: self._indexed_switch(m, intent, generations, values)) if indexed else None,
             )
         except RejectedError as err:
@@ -851,7 +864,9 @@ class Commands:
         except UnansweredError:
             if ack_each and self._exchange.mutation_attempts > attempts and self.link.connected:
                 await self._cancel_light_count(m)
-            if self._exchange.last_command <= attempts or not any(self.state.field(key).pending for key in generations):
+            if self._exchange.last_command <= attempts or not any(
+                self.state.requires_fresh_position(key) for key in generations
+            ):
                 self.state.withdraw(generations)
             raise
         except BaseException:
@@ -945,7 +960,9 @@ class Commands:
             self.state.confirm(generations, supersede_observation=True)
         implied = operations.indexed_power(m, intent, confirmed)
         available = {key: value for key, value in implied.items() if self.state.field(key).confirmed}
-        self.state.confirm(self.state.request(available))
+        switches = self.state.request(available)
+        self.state.confirm(switches)
+        self.state.finish(switches)
         self.state.delivered({**values, **implied})
 
     def _delivered(
@@ -1006,7 +1023,13 @@ class Commands:
         return intents.frames(m, intents.PartPower(intent.key, intent.on, mask)), expected
 
     async def _send_step(
-        self, m: Model, op: operations.Operation, *, ack_each: bool, on_ack: Callable[[], None] | None = None
+        self,
+        m: Model,
+        op: operations.Operation,
+        *,
+        ack_each: bool,
+        on_ack: Callable[[], None] | None = None,
+        before_write: Callable[[], None] | None = None,
     ) -> list[Ack | Reply | None]:
         intent, frames = op.intent, list(op.frames)
         if op.projector_activation:
@@ -1018,12 +1041,19 @@ class Commands:
             if self.link.generation != generation or self.identity.current is not m:
                 raise UnansweredError("projector identity changed before activation")
             activation = await self._exchange.send(
-                frames[-1:], m.pacing.reply, keys=op.keys[-1:], ack_each=True, activation=True
+                frames[-1:],
+                m.pacing.reply,
+                keys=op.keys[-1:],
+                ack_each=True,
+                activation=True,
+                before_write=before_write,
             )
             if not isinstance(activation[0], Ack):
                 raise UnansweredError("the projector did not acknowledge activation")
             return [*events, *activation]
         if not isinstance(intent, intents.SwapParts):
+            if on_ack is None and intents.evidence(m, intent) == ACK:
+                on_ack, before_write = before_write, None
             enable_sound = isinstance(intent, intents.SetRegister) and intent.register is Register.LOCAL_SOUND_ENABLED
             dreamview_ack = policy.requires_dreamview_ack(m, intent)
             events = await self._exchange.send(
@@ -1032,6 +1062,7 @@ class Commands:
                 keys=op.keys,
                 ack_each=ack_each or enable_sound,
                 on_ack=on_ack,
+                before_write=before_write,
                 upload_reply=op.upload_reply,
             )
             if dreamview_ack and not all(isinstance(event, Ack) for event in events):
