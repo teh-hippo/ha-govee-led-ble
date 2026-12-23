@@ -448,8 +448,10 @@ def test_ceiling_whole_colour_uses_only_positive_temperature(temperature: bytes,
 def test_strips_read_every_static_mode_with_one_layout(sku: str, mode: int) -> None:
     model = _current(sku)
     event = decode(model, frame(0xAA, 5, mode, 1, 0x0B, 0xB8))
-    assert isinstance(event, Reply) and event.fields["mode"] == ("static", 3000)
-    assert event.fields["colour", 1] == (255, 185, 105)
+    assert isinstance(event, Reply) and event.fields == {"mode": ("static", 3000)}
+    state = DeviceState(lambda: model, retained_palette=False)
+    state.observe(event.fields, source=event.key[0])
+    assert state.value(("colour", 1)) == (255, 185, 105)
     negative = decode(model, frame(0xAA, 5, mode, 1, 255, 255))
     assert isinstance(negative, Reply) and negative.fields == {"mode": ("static", -1)}
 
@@ -808,6 +810,59 @@ def test_corrected_reports_and_replies(sku: str, reply: str, fields: dict[str, o
     decoded = decode(model, frame(*bytes.fromhex(reply)))
     assert isinstance(decoded, Reply)
     assert {key: decoded.fields.get(key) for key in fields} == fields
+
+
+@pytest.mark.parametrize("lamp", ["H6042"], indirect=True)
+def test_matching_bars_prefill_colour_until_each_page_arrives(listening_device, lamp) -> None:
+    device, notify = listening_device
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    notify(frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0, 0x0F, 0xA0))
+    assert device.state.value(("colour", 1)) == (255, 213, 161)
+    assert device.state.field(("colour", 1)).observed is None
+    assert device.state.value(("level", 1)) is None
+    notify(frame(0xAA, 0xA5, 1, bytes((31, 1, 2, 3)) * 4))
+    assert device.state.value(("colour", 1)) == (1, 2, 3)
+    assert device.state.value(("level", 1)) == 31
+    assert device.state.value(("colour", 5)) == (255, 213, 161)
+    notify(frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0, 0x0F, 0xA0))
+    assert device.state.value(("colour", 1)) == (1, 2, 3)
+    notify(frame(0xAA, 5, 0x15, 1, 0x0A, 0x8C, 0x19, 0x64))
+    assert device.state.value(("colour", 1)) == (1, 2, 3)
+    notify(frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0, 0x0F, 0xA0))
+    assert device.state.value(("colour", 1)) == (255, 213, 161)
+
+
+@pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
+@pytest.mark.parametrize("mode_first", [True, False])
+def test_standalone_page_cannot_replace_whole_kelvin_with_stale_rgb(listening_device, lamp, mode_first) -> None:
+    device, notify = listening_device
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    mode = frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0)
+    if mode_first:
+        notify(mode)
+    for group in (1, 2):
+        notify(frame(0xAA, 0xA5, group, bytes((48, 11, 22, 33)) * 3))
+    if not mode_first:
+        notify(mode)
+        # Levels received before the mode was known cannot establish a static baseline.
+        assert device.state.baseline is None
+        notify(frame(0xAA, 0xA5, 1, bytes((48, 11, 22, 33)) * 3))
+    assert device.state.value(("colour", 1)) == 4000
+    notify(frame(0xAA, 5, 0x15, 1, 0x0B, 0xB8))
+    page = frame(0xAA, 0xA5, 2, bytes((31, 1, 2, 3)) * 3)
+    notify(page)
+    assert device.state.value(("colour", 6)) == 3000
+    assert device.state.field(("colour", 6)).observed == (1, 2, 3)
+    assert device.state.value(("level", 6)) == 31
+    assert device.state.baseline is not None
+    assert intents.restore(device.identity.current, device.state.baseline)[0] == intents.ColourTemp(3000)
+    notify(frame(0xAA, 5, 0x15, 1, 0, 0))
+    notify(page)
+    assert device.state.value(("colour", 6)) == (1, 2, 3)
+    device.state.invalidate_mode()
+    notify(frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0))
+    notify(frame(0xAA, 0xA5, 2, bytes((41, 4, 5, 6)) * 3))
+    assert device.state.value(("colour", 6)) == 4000
 
 
 def test_only_matching_bars_report_a_fresh_temperature() -> None:

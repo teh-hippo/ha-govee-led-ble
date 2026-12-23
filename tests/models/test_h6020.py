@@ -5,10 +5,12 @@ from homeassistant.const import STATE_OFF, STATE_ON
 
 from custom_components.ha_govee_led_ble.models.h6020 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register, resolve
-from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
+from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
+from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call
+from tests.fake_lamp import bulk_frames
 
 _GROUP = "ac 03 07 42 36 7a 71 79 a5 41"
 
@@ -84,3 +86,30 @@ def test_unrelated_device_records_are_not_touch_key_evidence() -> None:
     reply = decode(model, _frame("ac 00 0100 09 0300 3604 ffffff80 4101 01"))
     assert isinstance(reply, Reply)
     assert reply.fields == {}
+    scene = decode(model, _frame("ac 00 0100 0b 0300 4204 00000080 0503 040301"))
+    assert isinstance(scene, Reply)
+    assert scene.fields == {"touch_key": 1, "mode": ("scene", 259)}
+
+
+def test_combined_read_replaces_only_a_complete_section_palette() -> None:
+    model = resolve(MODEL, None, None, (1, 3))
+    state = DeviceState(lambda: model, retained_palette=False)
+    first = bytes.fromhex("a5 0d 01") + bytes((20, 1, 2, 3)) * 3
+    second = bytes.fromhex("a5 0d 02") + bytes((30, 4, 5, 6)) * 3
+    for chunks in (first + second, second, first + second + bytes.fromhex("a5 02 03 1f")):
+        assembly = BulkAssembly()
+        for packet in bulk_frames(bytes.fromhex("42 04 00 00 00 80 05 04 15 01 0f a0") + chunks):
+            reply = decode(model, packet, assembly)
+        assert isinstance(reply, Reply)
+        assert reply.fields["touch_key"] == 1
+        assert reply.fields["mode"] == ("static", 4000)
+        assert (("colour", 1) in reply.fields) == (chunks == first + second)
+        state.observe(reply.fields, source=reply.key[0])
+        assert state.value(("colour", 1)) == (1, 2, 3)
+        assert state.value(("colour", 6)) == (4, 5, 6)
+    state.observe({("level", 1): 56, ("colour", 1): (7, 8, 9)}, source=Read.SEGMENTS)
+    assert state.value(("level", 1)) == 56
+    assert state.value(("colour", 1)) == (1, 2, 3)
+    state.observe({"mode": ("static", 3000)}, source=Read.COLOUR_MODE)
+    state.observe({("colour", 1): (7, 8, 9)}, source=Read.SEGMENTS)
+    assert state.value(("colour", 1)) == 3000

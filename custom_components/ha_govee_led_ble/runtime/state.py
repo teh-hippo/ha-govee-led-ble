@@ -4,17 +4,19 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from itertools import count
 
-from ..models.vocab import Capability, Model, PartDialect, Read, WhiteBalanceScale
+from ..models.vocab import Capability, Model, PartDialect, Read, SectionColour, WhiteBalanceScale
 from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb, temperature_tint
 from .status import SCENE_ASSIGNMENTS, WHITE_WITHOUT_TEMPERATURE, FieldKey, InlineMusicObservation, is_static_mode
 
 _APPEARANCE_FIELDS = frozenset({"colour", "gradient", "level", "white_kelvin", "white_level", "ripple_speed"})
 _PAIRED_RGB = KelvinRange(2000, 9000, palette_aliases=True)
+_USE_OBSERVED = object()
 
 
 @dataclass
 class Field:
     observed: object = None  # only ever set from a device reply
+    rendered: object = _USE_OBSERVED  # None is a temperature with no known tint
     requested: object = None
     confirmed: bool = True  # whether the requested value has its declared evidence
     generation: int = 0
@@ -22,6 +24,10 @@ class Field:
     required: Mapping[FieldKey, object] | None = None
     pending: set[int] = field(default_factory=set)
     pending_match: bool | None = None  # None until the write; then whether the latest eligible report matches
+
+    @property
+    def appearance(self) -> object:
+        return self.observed if self.rendered is _USE_OBSERVED else self.rendered
 
 
 @dataclass(frozen=True)
@@ -39,6 +45,47 @@ class MusicSelection:
         )
 
 
+@dataclass
+class _SectionAppearance:
+    """Section colour history for one resolved model on one connection."""
+
+    model: Model
+    kelvin: int | None = None
+    palette: dict[FieldKey, Rgb] = field(default_factory=dict)
+
+    def project(self, values: Mapping[FieldKey, object], source: str | None) -> dict[FieldKey, Rgb | int | None]:
+        """Return only display overrides. Combined RGB takes precedence over standalone history."""
+        policy = self.model.status.section_colour
+        mode = values.get("mode")
+        reported = mode[1] if isinstance(mode, tuple) and is_static_mode(mode) else None
+        combined = source == Read.BULK_STATUS
+        page = source in (Read.SEGMENTS, "colour_segments")
+        previous = self.kelvin
+        if reported is not None or (policy is SectionColour.PREFILL and mode is not None):
+            self.kelvin = reported
+        elif combined and (mode is not None or any(isinstance(k, tuple) and k[0] == "colour" for k in values)):
+            self.kelvin = None
+        if previous != self.kelvin:
+            self.palette.clear()
+        if self.kelvin is None or self.kelvin <= 0:
+            return {}
+        if page:
+            keys = [k for k in values if isinstance(k, tuple) and k[0] == "colour"]
+        elif reported is not None:
+            keys = [("colour", n) for n in range(1, self.model.segments + 1)]
+        else:
+            return {}
+        if policy is SectionColour.RETAIN:
+            if combined:
+                for key in keys:
+                    if isinstance(rgb := values.get(key), tuple):
+                        self.palette[key] = rgb
+            return {k: self.palette.get(k, self.kelvin) for k in keys}
+        if combined or (policy is SectionColour.PREFILL and self.kelvin == previous):
+            return {}
+        return dict.fromkeys(keys, temperature_tint(self.kelvin))
+
+
 class DeviceState:
     def __init__(self, model: Callable[[], Model], retained_palette: bool) -> None:
         self._model = model
@@ -48,7 +95,7 @@ class DeviceState:
         self.appearance_revision = 0
         self.remembered: dict[FieldKey, object] = {}  # what the lamp reported before Home Assistant restarted
         self._mode_model: Model | None = None
-        self._segment_kelvin: int | None = None
+        self._sections: _SectionAppearance | None = None
         self._inline_music: InlineMusicObservation | None = None
         self.accepted_music: MusicSelection | None = None
         self._baseline: dict[FieldKey, object] = {}
@@ -70,9 +117,9 @@ class DeviceState:
             return None
         if item.requested is not None and (
             not item.confirmed
-            or item.observed is None
+            or item.appearance is None
             or item.stale
-            or self.matches(key, item.requested, item.observed)
+            or self.matches(key, item.requested, item.appearance)
         ):
             return item.requested
         if key == "mode" and self.accepted_music is not None:
@@ -85,7 +132,7 @@ class DeviceState:
         ):
             # After a refusal, the last accepted switch may be newer than the last report.
             return self._baseline.get(key)
-        return item.observed
+        return item.appearance
 
     def reported(self, key: FieldKey) -> object:
         """The value now, else what the lamp reported before Home Assistant restarted."""
@@ -178,7 +225,7 @@ class DeviceState:
 
     def start_evidence(self, generations: Mapping[FieldKey, int]) -> None:
         """Observations before transmission cannot confirm or override this write."""
-        if self._model().status.mode_kelvin_over_segments and any(
+        if self._model().status.section_colour in (SectionColour.TINT, SectionColour.RETAIN) and any(
             isinstance(key, tuple) and key[0] == "colour" for key in generations
         ):
             self.invalidate_mode()
@@ -247,7 +294,7 @@ class DeviceState:
 
     def invalidate_mode(self) -> None:
         self._mode_model = None
-        self._segment_kelvin = None
+        self._sections = None
 
     @property
     def mode_current(self) -> bool:
@@ -260,14 +307,7 @@ class DeviceState:
 
     def _observe_mode(self, mode: object, detail: InlineMusicObservation | None) -> bool:
         """Update mode metadata and compare with the last accepted or observed appearance."""
-        model = self._model()
-        if model.status.mode_kelvin_over_segments:
-            if self._mode_model is not model:
-                self._segment_kelvin = None
-            # Effects and static indicators without colour leave the retained temperature alone.
-            if is_static_mode(mode) and isinstance(mode, tuple) and mode[1] is not None:
-                self._segment_kelvin = mode[1]
-        self._mode_model = model
+        self._mode_model = self._model()
         previous, self._inline_music = self._inline_music, detail
         if self.accepted_music is not None:
             accepted, self.accepted_music = self.accepted_music, None
@@ -281,15 +321,20 @@ class DeviceState:
         *,
         source: str | None = None,
     ) -> set[FieldKey]:
-        """Record what the device reports; returns the keys whose observed value changed."""
+        """Confirm from the reply and record the resulting appearance for display and restoration."""
+        if not values:
+            return set()
         evidence = values
-        if source == Read.BULK_STATUS and (
-            "mode" in values or any(isinstance(key, tuple) and key[0] == "colour" for key in values)
-        ):
-            self._segment_kelvin = None
-        elif source in (Read.SEGMENTS, "colour_segments") and self._segment_kelvin is not None:
-            values = self.overlay_bar_kelvin(values)
-        changed = {key for key, value in values.items() if key in self.fields and self.fields[key].observed != value}
+        model = self._model()
+        if self._sections is not None and self._sections.model is not model:
+            self._sections = None
+        rendered: dict[FieldKey, Rgb | int | None] = {}
+        if model.status.section_colour is not SectionColour.PAGE:
+            if self._sections is None:
+                self._sections = _SectionAppearance(model)
+            if rendered := self._sections.project(evidence, source):
+                values = {**evidence, **rendered}
+        changed = {key for key, value in values.items() if key in self.fields and self.fields[key].appearance != value}
         if "mode" in values and self._observe_mode(values["mode"], inline_music):
             self.appearance_revision += 1
         self.revise_appearance(changed - {"mode"})
@@ -297,18 +342,18 @@ class DeviceState:
             self.appearance_revision += 1
         for key, value in values.items():
             item = self.field(key)
-            item.observed, item.stale = value, False
+            item.rendered = rendered.get(key, _USE_OBSERVED)
+            if key not in evidence:
+                continue
+            item.observed, item.stale = evidence[key], False
             if value is None and isinstance(key, tuple) and key[0] == "colour" and item.confirmed:
                 item.requested = None
             mode_colour = (
-                (self._model().status.kelvin_bars or self._model().status.mode_kelvin_over_segments)
-                and "mode" in values
-                and isinstance(key, tuple)
-                and key[0] == "colour"
+                model.status.kelvin_bars and "mode" in evidence and isinstance(key, tuple) and key[0] == "colour"
             )
             required = item.required
             complete = required is None or (
-                bool(required) and all(k in values and self.matches(k, v, values[k]) for k, v in required.items())
+                bool(required) and all(k in evidence and self.matches(k, v, evidence[k]) for k, v in required.items())
             )
             if not item.confirmed:
                 matches = (
@@ -342,14 +387,9 @@ class DeviceState:
         return changed
 
     def overlay_bar_kelvin(self, values: Mapping[FieldKey, object]) -> dict[FieldKey, object]:
-        """Merge page levels with the retained whole-light or current bar colours."""
+        """Combine fresh numeric per-bar temperatures with their section pages."""
         mode = self.field("mode").observed
         out = dict(values)
-        if self._segment_kelvin is not None and self._segment_kelvin > 0 and self._mode_model is self._model():
-            rgb = temperature_tint(self._segment_kelvin)
-            for key in values:
-                if isinstance(key, tuple) and key[0] == "colour":
-                    out[key] = rgb
         if not is_static_mode(mode):
             return out
         for index, segments in enumerate(self._model().status.kelvin_bars, 1):
@@ -397,6 +437,7 @@ class DeviceState:
                 self._baseline[key] = value
 
     def invalidate_appearance(self) -> None:
+        self._sections = None
         for key in list(self._baseline):
             if isinstance(key, tuple) and key[0] in _APPEARANCE_FIELDS:
                 del self._baseline[key]
@@ -404,7 +445,7 @@ class DeviceState:
             if isinstance(key, tuple) and key[0] in _APPEARANCE_FIELDS:
                 if item.confirmed:
                     item.requested = None
-                item.observed, item.stale = None, True
+                item.observed, item.rendered, item.stale = None, _USE_OBSERVED, True
         for key in list(self.remembered):
             if isinstance(key, tuple) and key[0] in _APPEARANCE_FIELDS:
                 del self.remembered[key]

@@ -65,7 +65,9 @@ types:
   device_record:
     enums:
       field:
+        0x05: colour_mode
         0x42: touch_key
+        0xa5: section_chunk
     seq:
       - id: domain
         type: u1
@@ -77,7 +79,21 @@ types:
         type:
           switch-on: domain
           cases:
+            'field::colour_mode': colour_mode_body
             'field::touch_key': touch_key_reply
+            'field::section_chunk': section_chunk
+  section_chunk:
+    doc: Concatenate the payloads in reply order before reading the section records.
+    seq:
+      - id: index
+        type: u1
+      - id: payload
+        size-eos: true
+  packed_sections:
+    seq:
+      - id: segments
+        type: segment_record_reply
+        repeat: eos
   bulk_payload:
     params:
       - id: segment_count
@@ -168,7 +184,7 @@ types:
             - standard_status::colour_mode::whole_static
             - standard_status::colour_mode::static
       - id: mode_body
-        size: 16
+        size-eos: true
         type:
           switch-on: mode
           cases:

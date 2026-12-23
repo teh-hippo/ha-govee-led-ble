@@ -40,6 +40,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Read,
     Recipe,
     Register,
+    SectionColour,
     SectionLayout,
     SelectSpec,
     SensorSpec,
@@ -481,6 +482,13 @@ def _brightness_settings(model: Model) -> list[str]:
 
 def _bar_colour_settings(model: Model) -> list[str]:
     errors = []
+    if model.status.section_colour is not SectionColour.PAGE and (
+        not {Read.COLOUR_MODE, Read.SEGMENTS} <= model.reads
+        or model.status.mode_colour
+        or model.status.mode_pair_colour
+        or model.status.kelvin_bars
+    ):
+        errors.append("section colour reconciliation needs a mode and section pages without another colour source")
     groups = model.commands.kelvin_groups
     if groups and (Capability.SEGMENT_COLOUR_TEMP not in model.capabilities or not _partition(groups, model.segments)):
         errors.append("Kelvin groups must partition all sections of a lamp with segment colour temperature")

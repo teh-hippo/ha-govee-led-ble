@@ -30,7 +30,7 @@ from ..models.vocab import (
     WhiteBalanceScale,
     part_mask_bits,
 )
-from ..protocol.converters import PAIR_SIZE, PERCENT_MAX, temperature_tint
+from ..protocol.converters import PAIR_SIZE, PERCENT_MAX
 from ..protocol.frame import parse, schema_root
 from ..protocol.transport import (
     BULK_PREFIX,
@@ -323,8 +323,12 @@ def _scene_group_layout(model: Model, data: Any) -> Reply | None:
 
 
 def _segment_fields(model: Model, data: Any) -> dict[FieldKey, object]:
+    return _section_fields(data.segments, _first(model, data.group))
+
+
+def _section_fields(segments: list[Any], first: int) -> dict[FieldKey, object]:
     fields: dict[FieldKey, object] = {}
-    for n, record in enumerate(data.segments, _first(model, data.group)):
+    for n, record in enumerate(segments, first):
         fields["level", n], fields["colour", n] = record.brightness, _rgb(record.colour)
         if hasattr(record, "lower_colours"):
             colours = (_rgb(record.colour), *map(_rgb, record.lower_colours))
@@ -507,9 +511,6 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
             fields["colour", 1] = None
     if model.status.mode_pair_colour:
         fields.update(_pair_colour(model, data))
-    if model.status.mode_kelvin_over_segments and is_static_mode(reported) and (kelvin := reported[1]) and kelvin > 0:
-        rgb = temperature_tint(kelvin)
-        fields.update((("colour", n), rgb) for n in range(1, model.segments + 1))
     if model.status.kelvin_bars:
         fields.update(_bar_kelvin(model, data))
     detail = _inline_music(inline, data, reported)
@@ -772,8 +773,12 @@ def _bulk_reply(model: Model, payload: Any, factory_geometry: Callable[[], Geome
     fields: dict[FieldKey, object] = {}
     identity: dict[str, str] = {}
     seen: set[tuple[int, int]] = set()
+    chunks = bytearray()
     for record in payload.records:
         name, body = getattr(record.domain, "name", None), record.body
+        if name == "section_chunk":
+            chunks.extend(body.payload)
+            continue
         if name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             count = int.from_bytes(body[:2], "big", signed=True)
@@ -799,4 +804,12 @@ def _bulk_reply(model: Model, payload: Any, factory_geometry: Callable[[], Geome
         if key in seen:
             raise ValueError("duplicate bulk record")
         seen.add(key)
+    if chunks:
+        try:
+            packed = parse(schema_root(model.schema).PackedSections, bytes(chunks))
+        except EOFError:
+            pass  # An incomplete palette does not invalidate unrelated settings.
+        else:
+            if len(packed.segments) == model.segments:
+                fields.update(_section_fields(packed.segments, 1))
     return Reply((Read.BULK_STATUS.value, 0), fields, identity=identity)

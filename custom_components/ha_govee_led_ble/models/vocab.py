@@ -173,6 +173,7 @@ from .status import (
     Queries,
     Read,
     Reread,
+    SectionColour,
     StandardStatus,
     WholeColourLayout,
 )
@@ -1399,6 +1400,7 @@ __all__ = [
     "SceneOperation",
     "SceneType",
     "Scenes",
+    "SectionColour",
     "SectionLayout",
     "Seen",
     "SelectSpec",

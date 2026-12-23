@@ -19,6 +19,7 @@ from ..vocab import (
     Read,
     Rule,
     Scenes,
+    SectionColour,
     StandardCommands,
     StandardStatus,
     Transfer,
@@ -26,7 +27,9 @@ from ..vocab import (
     replace,
 )
 
-_STATUS = StandardStatus(segment_group_size=3, queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY))
+_STATUS = StandardStatus(
+    segment_group_size=3, section_colour=SectionColour.RETAIN, queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY)
+)
 _CONTROLS = frozenset({Control.GRADUAL})
 
 MODEL = Model(

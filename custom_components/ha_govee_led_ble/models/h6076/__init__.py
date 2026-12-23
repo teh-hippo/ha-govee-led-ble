@@ -27,6 +27,7 @@ from ..vocab import (
     Read,
     Rule,
     Scenes,
+    SectionColour,
     StandardCommands,
     StandardStatus,
     When,
@@ -38,7 +39,7 @@ from ..vocab import (
 _PROTOCOL_IDS = frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})
 _STATUS = StandardStatus(
     segment_group_size=4,
-    mode_kelvin_over_segments=True,
+    section_colour=SectionColour.TINT,
     retained_palette=True,
     queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
 )

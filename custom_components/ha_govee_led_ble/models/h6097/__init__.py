@@ -26,6 +26,7 @@ from ..vocab import (
     Recipe,
     RgbicMusicOptions,
     Scenes,
+    SectionColour,
     StandardCommands,
     StandardStatus,
     Video,
@@ -61,7 +62,7 @@ MODEL = Model(
     ),
     status=StandardStatus(
         segment_group_size=4,
-        mode_kelvin_over_segments=True,
+        section_colour=SectionColour.TINT,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY, power_on_behaviour=POWER_ON_STATE_QUERY),
     ),
     scenes=Scenes("h6097", operations=scenes.operations_with_all_layered_formats),
