@@ -81,7 +81,6 @@ export function device(id: string, model = "TEST"): DeviceCapabilities {
     fw_version: null,
     wifi_fw_version: null,
     wifi_hw_version: null,
-    live_restore: true,
     effect_categories: ["scenes", "video", "effects", "multi_layered", "reactive", "advanced"],
     effect_compatibilities: {},
     active_state: null,

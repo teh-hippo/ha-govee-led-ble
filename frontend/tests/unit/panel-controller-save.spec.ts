@@ -621,7 +621,6 @@ test("a rejected Live request does not turn a committed save into a persistence 
     previewSnapshot: vi.fn().mockRejectedValue(new Error("offline")),
     subscribePreview: vi.fn().mockResolvedValue(vi.fn()),
     onConnectionReady: vi.fn().mockReturnValue(vi.fn()),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   controller.api = api;
   await preview.open(api, vi.fn());

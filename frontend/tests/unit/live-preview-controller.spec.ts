@@ -75,7 +75,7 @@ test("snapshot provenance uses only exact catalogue template identity", () => {
   ).toBeUndefined();
 });
 
-test("Live off keeps the channel and eligible Cancel across two cycles", async () => {
+test("Live off keeps the channel across two cycles", async () => {
   const sessionIds: string[] = [];
   const subscribed: Array<(status: PreviewStatus) => void> = [];
   const previewSnapshot = vi.fn().mockResolvedValue(undefined);
@@ -88,7 +88,7 @@ test("Live off keeps the channel and eligible Cancel across two cycles", async (
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    cancelPreview: vi.fn().mockResolvedValue([]),
+    releasePreview: vi.fn().mockResolvedValue([]),
     stopPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
   } as unknown as EffectStudioApi;
@@ -114,42 +114,25 @@ test("Live off keeps the channel and eligible Cancel across two cycles", async (
   preview.toggle();
   await vi.waitFor(() => expect(previewSnapshot).toHaveBeenCalledTimes(1));
   expect(previewSnapshot.mock.calls[0][0]).toBe(sessionIds[0]);
-  subscribed[0]({ ...status(1, "confirmed", sessionIds[0]), can_cancel: true });
+  subscribed[0](status(1, "confirmed", sessionIds[0]));
 
   preview.toggle();
   expect(api.stopPreview).toHaveBeenCalledWith(sessionIds[0], 1);
-  expect(model.previewStatus?.can_cancel).toBe(true);
 
   preview.toggle();
   await vi.waitFor(() => expect(previewSnapshot).toHaveBeenCalledTimes(2));
   expect(previewSnapshot.mock.calls[1][0]).toBe(sessionIds[0]);
-  subscribed[0]({ ...status(2, "confirmed", sessionIds[0]), can_cancel: true });
+  subscribed[0](status(2, "confirmed", sessionIds[0]));
 
   preview.discardDraftPreview();
-  expect(model.previewStatus?.can_cancel).toBe(true);
   expect(previewSnapshot).toHaveBeenCalledTimes(2);
-  expect(api.cancelPreview).not.toHaveBeenCalled();
+  expect(api.releasePreview).not.toHaveBeenCalled();
 
   preview.toggle();
   expect(api.stopPreview).toHaveBeenCalledWith(sessionIds[0], 2);
-  await preview.cancel();
+  await preview.finish();
   expect(sessionIds).toHaveLength(2);
-  expect(api.cancelPreview).toHaveBeenCalledOnce();
-});
-
-test("Live cancellation is not sent without exact recovery", async () => {
-  const api = {
-    subscribePreview: vi.fn().mockResolvedValue(() => undefined),
-    onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    cancelPreview: vi.fn(),
-  } as unknown as EffectStudioApi;
-  const model = new PanelModel(() => undefined);
-  const preview = new PanelPreviewController(model);
-  await preview.open(api, () => undefined);
-
-  await preview.cancel();
-
-  expect(api.cancelPreview).not.toHaveBeenCalled();
+  expect(api.releasePreview).toHaveBeenCalledOnce();
 });
 
 function deferred<T>() {
@@ -195,7 +178,6 @@ function status(
     error_code: null,
     error_message: null,
     write_disposition: "unknown",
-    can_cancel: false,
     scene_id: null,
     effect_id: null,
   };
@@ -210,7 +192,6 @@ test("latest desired request replaces pending admissions without local statuses"
   const api = {
     subscribePreview: vi.fn().mockResolvedValue(() => undefined),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
   } as unknown as EffectStudioApi;
   const statuses: (PreviewStatus | undefined)[] = [];
@@ -265,7 +246,6 @@ test("obsolete admission rejection waits for the newer desired request", async (
   const api = {
     subscribePreview: vi.fn().mockResolvedValue(() => undefined),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
   } as unknown as EffectStudioApi;
   const requestFailed = vi.fn();
@@ -299,7 +279,6 @@ test("catalogue provenance reaches snapshot admission unchanged", async () => {
   const api = {
     subscribePreview: vi.fn().mockResolvedValue(() => undefined),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
   } as unknown as EffectStudioApi;
   const session = new EffectStudioPreviewSession(
@@ -328,7 +307,7 @@ test("catalogue provenance reaches snapshot admission unchanged", async () => {
   );
 });
 
-test("an unsaved default remains dirty when Live is cancelled", async () => {
+test("an unsaved default remains dirty when Live is released", async () => {
   vi.stubGlobal("window", {
     setTimeout: vi.fn().mockReturnValue(1),
     clearTimeout: vi.fn(),
@@ -347,7 +326,7 @@ test("an unsaved default remains dirty when Live is cancelled", async () => {
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
+    releasePreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const model = new PanelModel(() => undefined);
   const catalogue = {
@@ -377,11 +356,10 @@ test("an unsaved default remains dirty when Live is cancelled", async () => {
   subscribed({
     ...status(1, "queued", channelId),
     content_kind: edited.kind,
-    can_cancel: true,
   });
   expect(model.builtInDefaultDirty).toBe(true);
 
-  await preview.cancel();
+  await preview.finish();
 
   expect(model.builtInDefaultDirty).toBe(true);
   vi.unstubAllGlobals();
@@ -512,7 +490,6 @@ test("selecting another device does not display the previous device's status", a
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const model = new PanelModel(() => undefined);
   model.selectedDeviceId = "entry-a";
@@ -548,7 +525,6 @@ test("connection loss retains and resubmits the same desired revision", async ()
       ready = callback;
       return () => undefined;
     }),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot,
   } as unknown as EffectStudioApi;
   const requestFailed = vi.fn();
@@ -583,7 +559,6 @@ test("definite admission rejection is surfaced without a fabricated status", asy
   const api = {
     subscribePreview: vi.fn().mockResolvedValue(() => undefined),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
     previewSnapshot: vi.fn().mockRejectedValue(rejection),
   } as unknown as EffectStudioApi;
   const statuses: (PreviewStatus | undefined)[] = [];
@@ -748,7 +723,6 @@ test("Live status is shared across preview sessions per device", async () => {
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const session = new EffectStudioPreviewSession(
     api,
@@ -784,7 +758,6 @@ test("connection recovery accepts revisions from a restarted backend", async () 
       connectionReady = callback;
       return () => undefined;
     }),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const session = new EffectStudioPreviewSession(
     api,
@@ -814,7 +787,6 @@ test("selecting a device restores its latest shared Live status", async () => {
       },
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const model = new PanelModel(() => undefined);
   model.selectedDeviceId = "entry-a";
@@ -850,7 +822,6 @@ test("reconnect replaces the shared status snapshot when the backend is empty", 
       connectionReady = callback;
       return () => undefined;
     }),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const model = new PanelModel(() => undefined);
   model.selectedDeviceId = "entry-a";
@@ -898,7 +869,6 @@ test("Live explains an outside change and ignores an older edit's result", async
     ),
     onConnectionReady: vi.fn().mockReturnValue(() => undefined),
     releasePreview: vi.fn().mockResolvedValue(undefined),
-    cancelPreview: vi.fn().mockResolvedValue(undefined),
   } as unknown as EffectStudioApi;
   const model = new PanelModel(() => undefined);
   model.selectedDeviceId = "entry-a";

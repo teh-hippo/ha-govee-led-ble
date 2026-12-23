@@ -163,7 +163,7 @@ test("Undo restores the latest committed gesture locally and consumes the only s
   const preview = new PanelPreviewController(model);
   const schedule = vi.spyOn(preview, "scheduleEdited");
   const discard = vi.spyOn(preview, "discardDraftPreview");
-  const cancel = vi.spyOn(preview, "cancel");
+  const finish = vi.spyOn(preview, "finish");
   const controller = editor(model, preview);
   model.patch({
     content: { ...painted(), speed: 10 },
@@ -182,7 +182,7 @@ test("Undo restores the latest committed gesture locally and consumes the only s
   expect(model.liveApplyEnabled).toBe(true);
   expect(controller.canUndo).toBe(false);
   expect(discard).toHaveBeenCalledOnce();
-  expect(cancel).not.toHaveBeenCalled();
+  expect(finish).not.toHaveBeenCalled();
   expect(schedule).not.toHaveBeenCalled();
 });
 

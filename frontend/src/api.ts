@@ -19,7 +19,7 @@ import type {
 import {
   editableLayerLabels,
 } from "./effect-editor-model";
-import { deviceErrorMessage, errorCode } from "./ui-utils";
+import { errorCode } from "./ui-utils";
 import {
   decodeCatalogueTemplateDefaultDetail,
   decodeDeviceLiveState,
@@ -315,17 +315,6 @@ export class EffectStudioApi {
     });
   }
 
-  public async cancelPreview(
-    sessionId: string,
-    configEntryId?: string,
-  ): Promise<string[]> {
-    const result = await this.call("preview/cancel", {
-      session_id: sessionId,
-      ...(configEntryId ? { config_entry_id: configEntryId } : {}),
-    });
-    return previewCancellationOutcomes(result);
-  }
-
   public async stopPreview(sessionId: string, sequence: number): Promise<void> {
     await this.call("preview/stop", { session_id: sessionId, sequence });
   }
@@ -611,32 +600,6 @@ function assertConfirmedDeployment(value: unknown): void {
     ? "The light did not confirm the applied effect."
     : "The applied effect was not confirmed.";
   throw new ApplyUnconfirmedError(code, message);
-}
-
-function previewCancellationOutcomes(value: unknown): string[] {
-  const devices = resultField(value, "devices");
-  if (!Array.isArray(devices)) {
-    throw new Error("Malformed Effect Studio server payload: preview cancellation devices must be an array.");
-  }
-  const outcomes: string[] = [];
-  for (const device of devices) {
-    if (typeof device !== "object" || device === null || Array.isArray(device)) {
-      throw new Error("Malformed Effect Studio server payload: preview cancellation device must be an object.");
-    }
-    const details = device as Record<string, unknown>;
-    if (details.outcome !== "failed") {
-      if (typeof details.outcome === "string") {
-        outcomes.push(details.outcome);
-      }
-      continue;
-    }
-    throw new Error(
-      typeof details.error_message === "string"
-        ? details.error_message
-        : deviceErrorMessage(details.error_code) ?? "Live cancellation could not restore the original light state.",
-    );
-  }
-  return outcomes;
 }
 
 function asError(error: unknown): Error {

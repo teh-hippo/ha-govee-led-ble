@@ -55,7 +55,7 @@ const snapshot = () => ({ generation: items.reduce((sum, entry) => sum + entry.v
 const device = () => ({
   config_entry_id: "entry-a", display_name: "Garden string", model: "TEST", segment_count: 20, light_entity_id: "light.garden",
   effect_categories: ["effects", "multi_layered", "canvas"], hw_version: null, fw_version: null, wifi_fw_version: null,
-  wifi_hw_version: null, can_control: true, live_restore: false, active_state: null, retained_music_edit: null, catalogue,
+  wifi_hw_version: null, can_control: true, active_state: null, retained_music_edit: null, catalogue,
   effect_compatibilities: Object.fromEntries(items.map(entry => [entry.id, { state: "compatible", version: entry.version, reasons: [] }])),
 });
 const pushDevice = () => deviceChanged?.({ device_state: { light_count: null, scene_groups: null, ...device() } });

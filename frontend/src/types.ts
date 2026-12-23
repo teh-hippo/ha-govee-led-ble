@@ -27,7 +27,6 @@ export interface DeviceCapabilities {
   wifi_fw_version: string | null;
   wifi_hw_version: string | null;
   can_control: boolean;
-  live_restore: boolean;
   active_state: ObservedEffectState | null;
   retained_music_edit: RetainedMusicEdit | null;
   effect_compatibilities: Record<string, EffectCompatibility>;
@@ -548,7 +547,6 @@ export interface PreviewStatus {
   error_code: string | null;
   error_message: string | null;
   write_disposition: "not_started" | "may_have_started" | "completed" | "unknown";
-  can_cancel: boolean;
   scene_id: number | null;
   effect_id: number | null;
 }
