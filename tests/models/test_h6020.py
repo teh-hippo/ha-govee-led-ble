@@ -63,6 +63,22 @@ async def test_touch_key_reads_device_flags_after_switching(hass, setup_entry, l
     assert field.observed == 1 and not field.confirmed
 
 
+@pytest.mark.parametrize(
+    ("body", "mode"),
+    [
+        ("0d 01 0f a0", ("static", None)),
+        ("15 01 ff ff", ("static", -1)),
+        ("16 41 32", ("music", None)),
+        ("13 41 32", ("music", 65)),
+    ],
+)
+def test_mode_indicator_does_not_invent_a_colour_or_music_code(body, mode) -> None:
+    for pair in MODEL.protocol_ids:
+        model = resolve(MODEL, "1.00.25", "3.01.00", pair)
+        reply = decode(model, _frame(f"aa 05 {body}"))
+        assert isinstance(reply, Reply) and reply.fields == {"mode": mode}
+
+
 def test_unrelated_device_records_are_not_touch_key_evidence() -> None:
     model = resolve(MODEL, None, None, (1, 3))
     reply = decode(model, _frame("ac 00 0100 09 0300 3604 ffffff80 4101 01"))

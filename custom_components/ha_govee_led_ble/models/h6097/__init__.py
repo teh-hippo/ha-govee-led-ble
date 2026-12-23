@@ -58,6 +58,7 @@ MODEL = Model(
     ),
     status=StandardStatus(
         segment_group_size=4,
+        mode_kelvin_over_segments=True,
         connect=(
             *VERSION_READS,
             ConnectRead(Read.PHYSICAL_IC_COUNT),

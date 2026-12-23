@@ -61,6 +61,7 @@ enums:
     0x0f: rhythm_flag_music
     0x11: masked_music
     0x13: music
+    0x16: music_indicator
     0x47: scene_groups
 types:
   low_blue_light_body:

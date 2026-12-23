@@ -590,7 +590,7 @@ types:
       - id: sub
         type: u1
       - id: kelvin
-        type: u2be
+        type: s2be
       - id: unknown_tail
         size-eos: true
   scene_reply:

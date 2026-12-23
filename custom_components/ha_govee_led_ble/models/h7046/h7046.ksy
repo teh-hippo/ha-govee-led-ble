@@ -53,7 +53,7 @@ types:
           cases:
             'bulk_status::domain::power': bulk_status_power_reply
             'bulk_status::domain::brightness': bulk_status_brightness_reply
-            'bulk_status::domain::colour_mode': colour_mode
+            'bulk_status::domain::colour_mode': colour_mode(true)
             'bulk_status::domain::device_info': device_info_reply
             'bulk_status::domain::power_on_behaviour': power_on_reply
             'bulk_status::domain::segments': segments_reply(segment_count, group_size)
@@ -200,10 +200,13 @@ types:
           cases:
             'standard_status::domain::power': power_reply
             'standard_status::domain::brightness': brightness_reply
-            'standard_status::domain::colour_mode': colour_mode
+            'standard_status::domain::colour_mode': colour_mode(false)
             'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
   colour_mode:
+    params:
+      - id: combined
+        type: bool
     seq:
       - id: mode
         type: u1
@@ -213,18 +216,21 @@ types:
         type:
           switch-on: mode
           cases:
-            'standard_status::colour_mode::static': static_reply
+            'standard_status::colour_mode::static': static_reply(combined)
             'standard_status::colour_mode::music': music_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
   static_reply:
+    params:
+      - id: combined
+        type: bool
     seq:
       - id: sub
         type: u1
         if: not _io.eof
       - id: kelvin
         type: u2be
-        if: _io.size >= 3
+        if: not combined and _io.size >= 3
   music_reply:
     seq:
       - id: mode_id

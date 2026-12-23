@@ -17,14 +17,14 @@ def _frame(text: str) -> bytes:
     return payload + bytes([xor_checksum(payload)])
 
 
-@pytest.mark.parametrize("selector", ["0d", "15"])
-def test_recover_mixed_palette_and_both_switches(selector: str) -> None:
+@pytest.mark.parametrize(("selector", "temperature"), [("0d", 2200), ("15", None)])
+def test_recover_mixed_palette_and_both_switches(selector: str, temperature: int | None) -> None:
     state = DeviceState(lambda: MODEL, False)
     for text in (f"aa 05 {selector} 00 0898", "aa a5 01 01 ffffff 1e ffffff 28 010203 01 ff932c"):
         reply = decode(MODEL, _frame(text))
         assert isinstance(reply, Reply)
         state.observe(reply.fields)
-    assert state.value("mode") == ("static", 2200)
+    assert state.value("mode") == ("static", temperature)
     incomplete = state.baseline
     assert incomplete is None
     reply = decode(MODEL, _frame("ac 00 0100 03 0300 360105"))
@@ -50,7 +50,7 @@ def test_separate_and_combined_source_evidence() -> None:
     assert reply.fields == {("part", 0): True, ("part", 1): False}
     reply = decode(MODEL, _frame("ac 00 0100 06 0300 05040d000898"))
     assert isinstance(reply, Reply)
-    assert reply.fields == {"mode": ("static", 2200)}
+    assert reply.fields == {"mode": ("static", None)}
     assert decode(MODEL, _frame("ac 00 0100 06 0300 010100 360105")) is None
 
 

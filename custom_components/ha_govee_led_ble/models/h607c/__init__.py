@@ -69,6 +69,7 @@ MODEL = Model(
         connect=(*STANDARD_READS, ConnectRead(Read.PARTS)),
         part_dialect=PartDialect.DEVICE_INFO,
         segment_group_size=4,
+        mode_kelvin_over_segments=True,
         retained_palette=True,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),

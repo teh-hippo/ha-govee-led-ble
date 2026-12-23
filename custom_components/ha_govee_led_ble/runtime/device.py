@@ -131,10 +131,9 @@ class Device:
             self.identity.update(event.identity)
             if event.key == (Read.SCENE_GROUPS.value, 0):
                 self.identity.scene_groups = cast(SceneGroupLayout, event.fields[Read.SCENE_GROUPS.value])
-            segment_page = event.key[0] in ("segments", "colour_segments")
-            if segment_page and model.status.kelvin_bars:
+            if event.key[0] in (Read.SEGMENTS, "colour_segments") and model.status.kelvin_bars:
                 event = replace(event, fields=self.state.overlay_bar_kelvin(event.fields))
-            changed = self.state.observe(event.fields, event.inline_music, segment_page=segment_page)
+            changed = self.state.observe(event.fields, event.inline_music, source=event.key[0])
             for key in event.fields:
                 self._field_revisions[str(key)] = self.observation_revision
             if event.key[0] == REPORT and "power" in changed:

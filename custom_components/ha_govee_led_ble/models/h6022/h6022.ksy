@@ -11,7 +11,6 @@ meta:
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/shared_values
-    - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
 doc: A colour-changing table lamp for ambient lighting.
 enums:
@@ -198,7 +197,7 @@ types:
         size-eos: true
     instances:
       kelvin:
-        value: 'raw_kelvin <= 0 ? 0 : (raw_kelvin < 2200 ? 2200 : (raw_kelvin > 6500 ? 6500 : raw_kelvin))'
+        value: 'raw_kelvin > 0 ? raw_kelvin : 0'
   mode:
     seq:
       - id: sub
@@ -526,29 +525,14 @@ types:
       - id: unknown_tail
         size-eos: true
   music_reply:
-    doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
     seq:
       - id: mode_id
         type: u1
-        enum: selectors::music_mode
+        enum: compact_music::mode_code
       - id: sensitivity
         type: u1
-      - id: style
-        type: u1
-        if: has_inline_style
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_style
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
-    instances:
-      has_inline_style:
-        value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
-          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
+      - id: unknown_tail
+        size-eos: true
   diy_reply:
     doc: The reference reads a signed number. Keep its unsigned wire identity for comparison with outgoing selectors.
     seq:

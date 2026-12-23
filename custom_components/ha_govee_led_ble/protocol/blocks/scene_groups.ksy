@@ -133,9 +133,9 @@ types:
   mode:
     seq:
       - id: composite_id
-        type: u2
+        type: s2
       - id: codes
-        type: u2
+        type: s2
         repeat: expr
         repeat-expr: limit::max_groups.to_i
       - id: unknown_tail

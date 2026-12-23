@@ -40,8 +40,11 @@ enums:
     0x04: scene
     0x0a: diy
     0x0d: whole_static
+    0x0f: rhythm_flag_music
     0x13: music
+    0x14: big_endian_static
     0x15: static
+    0x16: music_indicator
   device_info_kind:
     0x10: ble
     0x11: wifi

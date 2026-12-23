@@ -882,13 +882,22 @@ types:
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::rhythm_flag_music': rhythm_flag_music_reply
+            'standard_status::colour_mode::music_indicator': music_code
             'standard_status::colour_mode::music': music_reply
+  music_code:
+    seq:
+      - id: mode_id
+        type: u2le
+      - id: sensitivity
+        type: u1
+      - id: unknown_tail
+        size-eos: true
   static_reply:
     seq:
       - id: sub
         type: u1
       - id: kelvin
-        type: u2be
+        type: s2be
       - id: unknown_tail
         size-eos: true
   scene_reply:

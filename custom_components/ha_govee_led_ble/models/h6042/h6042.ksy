@@ -180,7 +180,7 @@ types:
             'standard_status::colour_mode::music': music_report
   music_report:
     seq:
-      - id: sensitivity
+      - id: raw_sensitivity
         type: u1
       - id: mode_id
         type: u1
@@ -188,10 +188,12 @@ types:
       - id: style
         type: u1
         enum: counted_palette_music::music_style
-      - id: heavy_bass
-        type: u1
+        if: mode_id == counted_palette_music::bar_mode::rhythm
       - id: unknown_tail
         size-eos: true
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
   upload_body:
     seq:
       - id: header
@@ -755,19 +757,20 @@ types:
       - id: unknown_tail
         size-eos: true
   static_reply:
-    doc: Each bar has its own white temperature.  The lamp has one only while both agree.
+    doc: Only matching bar temperatures supply a new whole-lamp temperature.
     seq:
       - id: sub
         type: u1
       - id: left_kelvin
-        type: u2be
+        type: s2be
       - id: right_kelvin
-        type: u2be
+        type: s2be
       - id: unknown_tail
         size-eos: true
     instances:
       kelvin:
-        value: 'left_kelvin == right_kelvin ? left_kelvin : 0'
+        value: left_kelvin
+        if: left_kelvin == right_kelvin
   scene_reply:
     seq:
       - id: scene_id

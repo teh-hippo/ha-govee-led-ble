@@ -352,7 +352,7 @@ Known baseline limits:
   Replay applies to registered historical models only.  For a genuinely new SKU, record release tag and branch
   history checks in [`NEW_MODELS`](../tests/models/test_baseline.py), with [independently reviewed](evidence.md#independent-review)
   reference evidence, expected success frames and a specific refusal.  Never derive expectations from runtime output.
-- H60A6's recorded unlisted 2/1 identity is resolved as the newest listed ID, 1/3, as the architecture requires,
+- H60A6's recorded unlisted 2/1 identity is resolved as the newest listed ID, 1/4, as the architecture requires,
   granting sections and settings master withheld. The baseline names every affected request as a known
   disagreement; protocol-ID-only records still wait for firmware and hardware.
 - H6199 camera controls cover every identity whose command language is known; master offered them on one qualified

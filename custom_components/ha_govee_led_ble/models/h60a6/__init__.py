@@ -40,8 +40,9 @@ from ..vocab import (
     replace,
 )
 
-_PROTOCOL_IDS = frozenset({ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(1, 3)})
-_SECTIONED = frozenset({ProtocolId(1, 2), ProtocolId(1, 3)})
+_SECTION_TEMPERATURE = frozenset({ProtocolId(1, 3), ProtocolId(1, 4)})
+_SECTIONED = _SECTION_TEMPERATURE | {ProtocolId(1, 2)}
+_PROTOCOL_IDS = _SECTIONED | {ProtocolId(1, 1)}
 _OWNER_QUALIFIED = When(firmware_one_of=frozenset({"1.00.41"}), hardware_one_of=frozenset({"1.04.03"}))
 
 _SEGMENTS = 13
@@ -247,7 +248,7 @@ MODEL = Model(
             "colour and part modes by protocol ID. Deviation: without a protocol ID only firmware 1.00.41 on hardware "
             "1.04.03 gets sections; others keep panel and ring switches without colour",
             cases=(
-                Case((When(protocol_ids=frozenset({ProtocolId(1, 3)})),), _SECTIONS),
+                Case((When(protocol_ids=_SECTION_TEMPERATURE),), _SECTIONS),
                 Case(
                     (When(protocol_ids=frozenset({ProtocolId(1, 2)})),),
                     replace(
