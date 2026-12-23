@@ -1,15 +1,7 @@
-Identify affected models in the description for model-specific changes.  Keep the plan here, not in `docs/`.
-For a new model, follow [Adding a model](https://github.com/teh-hippo/ha-govee-led-ble/blob/master/CONTRIBUTING.md#adding-a-model).
+## What changes for users?
 
-## Request and known context
+Name affected models and link related issues.  Group identities with the same behaviour.
 
-## Research findings
+## What supports the change?
 
-## Candidate support scope
-
-State which Home Assistant controls and shared capabilities this work uses.  If the model's data files are not enough, name the shared layer that needs to change and why.
-For each affected identity (protocol ID, firmware, hardware) and operation, record the evidence, checks run and unresolved limits.
-
-## Model-specific changes and owner checks
-
-List each difference and where it lives: model data, `.ksy` or shared code.  For a new capability, name its contract and the callers that depend on it.
+Summarise the evidence, any limits and what owners can check.  Keep private material out of the PR.

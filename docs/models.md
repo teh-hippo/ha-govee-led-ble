@@ -21,13 +21,14 @@ is a new encoding; offering a distinct authoring operation the drawing model can
 | New opcode, encoding or writer for an existing operation | Proceed |
 | New decoder for an existing observation, including the same count in a combined reply | Proceed |
 | New preset or protocol variant using existing concepts | Proceed |
-| Refactoring or an evidenced fix within scope | Proceed |
-| New model field, control, register, intent or effect kind | Ask first |
+| Refactoring, including fields that only represent an existing decision differently | Proceed |
+| Fixing a confirmed defect within the existing contract | Proceed |
+| A new decision about what to allow, confirm or restore | Ask first |
+| New control, register, intent or effect kind | Ask first |
 | New geometry source, identity input or architectural responsibility | Ask first |
 | Change of scope, deliberate departure from the reference or compatibility break | Ask first |
 
-If any part needs approval, hold only that part and continue independent work.  Explain what the closest
-existing implementation cannot do, the smallest proposed change and its impact on other callers.
+Ask about the change in behaviour, not the name or number of fields.
 The [byte baseline](compatibility.md#the-byte-baseline) still governs `UNGRADED` changes.
 
 ## Refactoring and behavioural fixes
@@ -98,25 +99,12 @@ lamp's `.ksy` is a fine start, but not evidence: check each message against the 
 in the declaration is model data, not a reason to change a building block.
 
 Reuse an existing setting or geometry source only when the evidence supports it.  Never invent options to make it fit.
-If an existing writer was hard to find, improve its pointer.  Add a second writer rather than a condition inside one.
+Use separate writers for different wire layouts.
 
 ## Layout of `__init__.py`
 
-Write `MODEL = Model(...)` directly: its keyword arguments (`geometry=Geometry(sections=15, lights=30, fit_layered=True)`,
-`kelvin=KelvinRange(2000, 9000)`, `effects=effects.editor_routes`) already name each value, so single-use values are inlined
-rather than bound to module constants.
-
-Bind a private `_NAME` above `MODEL` only when the same value is referenced two or more times (for example `_SEGMENTS`
-shared across `geometry`, `_PARTS` and rules, or `_COMMANDS`, `_STATUS` and rule conditions shared across
-cases), ordered logically before `MODEL`:
-
-1. Protocol IDs and shared rule conditions (`_PROTOCOL_IDS`, `_MATCH_PROTOCOL`).
-2. Geometry, parts and shared capabilities (`_SEGMENTS`, `_PARTS`, `_CAPABILITIES`).
-3. Shared command, status, music or route values (`_COMMANDS`, `_STATUS`, `_MUSIC_EARLY`, `_PALETTE_ROUTE`).
-4. `MODEL`: `sku`, `identity=IdentityPolicy(protocol_ids=...)`, `capabilities`, `geometry`, `commands`, `status`,
-   then `music`, `scenes`, `effects`, `video`, `rules` and the rest.
-   Put discovery conditions and [identity reads](model-contracts.md#status-and-confirmation) together under `identity`.
-   Studio's categories follow from capabilities, effect routes and scene groups, not a second SKU list.
+Declare `MODEL` directly.  Keep discovery conditions and [identity reads](model-contracts.md#status-and-confirmation)
+together under `identity`.  Studio derives its categories from capabilities, effect routes and scene groups.
 
 ## Named fields, not byte strings
 
