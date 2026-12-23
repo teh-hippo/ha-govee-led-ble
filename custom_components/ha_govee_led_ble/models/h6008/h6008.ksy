@@ -224,6 +224,15 @@ types:
             'standard_status::colour_mode::static': colour_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
+            'standard_status::colour_mode::music': music_reply
+  music_reply:
+    seq:
+      - id: mode_id
+        type: u1
+      - id: sensitivity
+        type: u1
+      - id: unknown_tail
+        size-eos: true
   colour_reply:
     seq:
       - id: rgb
