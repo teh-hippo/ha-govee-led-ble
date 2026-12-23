@@ -192,6 +192,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 
 - **H6008 has not been exercised on a physical bulb.** Local discovery, dimming, colour, tunable white, scenes and
   custom palettes still need owner confirmation.  The protocol ID for the [reported firmware and hardware](https://github.com/teh-hippo/ha-govee-led-ble/issues/956) is unknown.
+  The integration recognises a `13` music reply but cannot start music on this bulb.
 - **H7020, H7029 and H705A:** whole-light and partial Kelvin writes use white direct RGB and a separate tint.
   The effect of the corrected direct colour on physical rendering is unverified.
 - **H61E5:** whole-strip Kelvin uses black direct RGB and a separate tint.  Physical rendering is unverified.

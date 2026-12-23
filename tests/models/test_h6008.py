@@ -25,6 +25,15 @@ async def device(hass, lamp, request):
     await device.release()
 
 
+@pytest.mark.parametrize("device", [1, 2], indirect=True)
+async def test_bulb_reports_external_music_before_returning_to_static_colour(device, lamp) -> None:
+    lamp.mode = b"\x13\x05\x32"
+    await device.refresh()
+    assert device.state.reported("mode") == ("music", 5)
+    assert await device.submit(Colour((17, 34, 51)))
+    assert device.state.reported("mode") == ("static", 0)
+
+
 @pytest.mark.parametrize(
     ("intent", "payload"),
     [

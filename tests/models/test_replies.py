@@ -386,7 +386,7 @@ def test_mode_reply_identities(sku: str) -> None:
         check(bytes.fromhex("0d 11 22 33 00 00 00 00"), "static")
     if sku == "H6042":
         check(bytes.fromhex("13 25 03 00 00 00 00 00"), "music", 3)
-    elif sku not in {"H6008", "H6093"}:
+    elif sku != "H6093":
         check(bytes.fromhex("13 01 25 00 00 00 00 00"), "music", 1)
     for selector, skus in (
         (0x01, ("H6102", "H6117", "H6127")),
