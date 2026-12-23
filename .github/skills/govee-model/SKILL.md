@@ -24,7 +24,7 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
 
 ## Compare and act
 
-1. Check the [byte baseline](../../../docs/compatibility.md#the-byte-baseline) before editing.  Settle the
+1. Review the [byte baseline](../../../docs/compatibility.md#the-byte-baseline).  Settle the
    [identity fundamentals](../../../docs/evidence.md#identity-fundamentals), find the
    [active page](../../../docs/evidence.md#find-the-active-page) and [scope the comparison](../../../docs/evidence.md#scope-a-comparison),
    including its feature check before proposing a new control or excluding a feature.  If the owner's protocol ID is
@@ -35,7 +35,6 @@ Respect explicit read-only requests.  Ask about scope only when the request and 
    Check [mode transitions](../../../docs/evidence.md#mode-transitions) before and after changes.
    Trace [effect capabilities](../../../docs/evidence.md#effect-capabilities) and [preset ownership](../../../docs/evidence.md#tracing-preset-ownership).
 3. Use the [approval table](../../../docs/models.md#approval-boundaries) before asking about a change.
-   For fixes, reproduce defects with a test that fails without the fix.
    Prefer model data and schema; remove unrouted domains alongside rule fixes.
    Treat [checker failures](../../../docs/models.md#done) as evidence alarms.
 4. Obtain [independent expectations](../../../docs/evidence.md#independent-review) before showing the reviewer the change.

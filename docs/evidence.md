@@ -226,9 +226,8 @@ first find how the reference fills it in.
 
 ## Test cases
 
-Run the affected cases while iterating.  Follow the [independent review sequence](#independent-review)
-and [integrated checks](../CONTRIBUTING.md#development).  After a correction, rerun the checks it
-can invalidate.  Reconcile the release gaps, master count and per-model rows in [compatibility](compatibility.md)
+Follow the [independent review sequence](#independent-review) and [development guidance](../CONTRIBUTING.md#development).
+Reconcile the release gaps, master count and per-model rows in [compatibility](compatibility.md)
 against the integrated tree, not the branch that started the migration.
 
 ### Choosing regression cases
