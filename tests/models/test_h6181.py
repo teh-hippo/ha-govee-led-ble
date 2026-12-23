@@ -47,6 +47,8 @@ def test_original_static_tags_use_the_flagged_layout(tag: str) -> None:
     known_companion = _frame(f"aa05{tag}ffffff01ffeede")
     assert decode(Identity(MODEL).current, known_companion) == Reply(("colour_mode", 0), {"mode": ("static", None)})
     model = _lamp("ihoment_")
+    limits = replace(model.commands.kelvin, high=5000)
+    model = replace(model, commands=replace(model.commands, kelvin=limits))
     assert decode(model, known_companion) == Reply(("colour_mode", 0), {"mode": ("static", None), ("colour", 1): 5500})
     assert decode(model, _frame(f"aa05{tag}ffffff01ffd1a3")) == Reply(
         ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): 4000}

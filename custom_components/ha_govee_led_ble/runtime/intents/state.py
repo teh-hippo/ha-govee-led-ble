@@ -23,7 +23,7 @@ from ...models.vocab import (
     native_body_kind,
 )
 from ...protocol.converters import PERCENT_MAX, PaletteTemperature
-from ..status import SCENE_ASSIGNMENTS, FieldKey
+from ..status import SCENE_ASSIGNMENTS, FieldKey, is_static_mode
 from .effects import _start_code, _start_mode
 from .requests import (
     _DREAMVIEW_EVIDENCE,
@@ -339,7 +339,7 @@ def also_changed(m: Model, intent: Intent, mode: object) -> list[Read]:
     lit section may switch the lamp on, and a DreamView member write moves what the members report."""
     found = []
     static = Colour | ColourTemp | SegmentColour | SegmentColourTemp | SegmentBrightness
-    if isinstance(intent, static) and isinstance(mode, tuple) and mode[0] != "static":
+    if isinstance(intent, static) and isinstance(mode, tuple) and not is_static_mode(mode):
         found.append(Read.COLOUR_MODE)
     dark = isinstance(intent, SegmentColour) and all(rgb == (0, 0, 0) for _segments, rgb in intent.groups)
     if isinstance(intent, SegmentColour | SegmentColourTemp | SegmentBrightness) and not dark:

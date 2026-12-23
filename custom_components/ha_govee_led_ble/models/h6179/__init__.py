@@ -85,7 +85,7 @@ MODEL = Model(
                     (_ADVERTISED_CONTROLLER,),
                     Outcome(
                         commands_brightness=_COMMANDS.brightness,
-                        commands_brightness_reply=_COMMANDS.brightness_reply,
+                        status_brightness_reply=StandardStatus.brightness_reply,
                         commands_writers_brightness=Writers().brightness,
                         commands_writers_music_selector=Writers().music_selector,
                         effects_palette=EDITOR_ROUTE,
@@ -97,7 +97,7 @@ MODEL = Model(
             ),
             otherwise=Outcome(
                 commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
-                commands_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
+                status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
                 commands_writers_brightness=EARLY_COMMANDS.brightness,
                 commands_writers_music_selector=WHOLE_MUSIC,
                 effects_palette=EARLY_EDITOR_ROUTE,

@@ -26,9 +26,8 @@ OLDER = Speaks(MODEL, NAME, b"1.05.00", b"1.00.01", "segments", 3, {0x8800: byte
 _BRIGHTNESS_REGISTER = BrightnessRegister(6, 254)
 SCALED_MODEL = replace(
     MODEL,
-    commands=replace(
-        MODEL.commands, brightness=_BRIGHTNESS_REGISTER.to_wire, brightness_reply=_BRIGHTNESS_REGISTER.from_wire
-    ),
+    commands=replace(MODEL.commands, brightness=_BRIGHTNESS_REGISTER.to_wire),
+    status=replace(MODEL.status, brightness_reply=_BRIGHTNESS_REGISTER.from_wire),
 )
 SCALED_LAMP = replace(THREE_PER_PAGE, model=SCALED_MODEL)
 KELVIN_MODEL = replace(

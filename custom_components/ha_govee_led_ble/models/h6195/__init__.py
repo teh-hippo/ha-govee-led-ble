@@ -65,10 +65,10 @@ MODEL = Model(
     commands=StandardCommands(
         kelvin=KelvinRange(2000, 9000),
         brightness=_BRIGHTNESS_REGISTER.to_wire,
-        brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
         writers=Writers(static_colour=WHOLE_COLOUR, brightness=EARLY_COMMANDS.brightness, music_selector=WHOLE_MUSIC),
     ),
     status=StandardStatus(
+        brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
         connect=(*status.VERSION_READS, ConnectRead(Read.PROTOCOL_ID), *status.connection_reads),
         polled=(
             PolledRead(Read.POWER, Clock.EVERY_POLL),

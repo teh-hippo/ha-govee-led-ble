@@ -537,7 +537,6 @@ class StandardCommands:
 
     kelvin: KelvinRange
     brightness: Callable[[int], int] = brightness_percent  # a percentage to what the frame carries
-    brightness_reply: Callable[[int], int] = brightness_percent  # what a reply carries to a percentage
     mask: Callable[[Iterable[int], int], int] = segment_mask_lsb
     writers: Writers = Writers()
     boolean_power_on: bool = False
@@ -767,7 +766,6 @@ class Outcome:
     capabilities_segment_rgb: bool | _Unset = _Unset.VALUE
     commands: StandardCommands | _Unset = _Unset.VALUE
     commands_brightness: Callable[[int], int] | _Unset = _Unset.VALUE
-    commands_brightness_reply: Callable[[int], int] | _Unset = _Unset.VALUE
     commands_kelvin: KelvinRange | _Unset = _Unset.VALUE
     commands_mask: Callable[[Iterable[int], int], int] | _Unset = _Unset.VALUE
     commands_writers: Writers | _Unset = _Unset.VALUE
@@ -816,11 +814,14 @@ class Outcome:
     scenes_selector_codes: frozenset[int] | _Unset = _Unset.VALUE
     scenes_uploads: bool | _Unset = _Unset.VALUE
     status: StandardStatus | _Unset = _Unset.VALUE
+    status_brightness_reply: Callable[[int], int] | _Unset = _Unset.VALUE
     status_connect: tuple[ConnectRead, ...] | _Unset = _Unset.VALUE
+    status_kelvin_bars: tuple[tuple[int, ...], ...] | _Unset = _Unset.VALUE
     status_legacy_scene_id: bool | _Unset = _Unset.VALUE
     status_mode_colour: bool | _Unset = _Unset.VALUE
     status_inline_music: InlineMusic | _Unset | None = _Unset.VALUE
     status_mode_colour_layout: WholeColourLayout | _Unset | None = _Unset.VALUE
+    status_mode_pair_colour: bool | _Unset = _Unset.VALUE
     status_polled: tuple[PolledRead, ...] | _Unset = _Unset.VALUE
     status_queries: Queries | _Unset = _Unset.VALUE
     status_queries_gradual: Callable[[], bytes] | _Unset = _Unset.VALUE
@@ -852,7 +853,6 @@ class Outcome:
             (("capabilities", Capability.SEGMENT_RGB), self.capabilities_segment_rgb),
             (("commands",), self.commands),
             (("commands", "brightness"), self.commands_brightness),
-            (("commands", "brightness_reply"), self.commands_brightness_reply),
             (("commands", "kelvin"), self.commands_kelvin),
             (("commands", "mask"), self.commands_mask),
             (("commands", "writers"), self.commands_writers),
@@ -901,10 +901,13 @@ class Outcome:
             (("scenes", "selector_codes"), self.scenes_selector_codes),
             (("scenes", "uploads"), self.scenes_uploads),
             (("status",), self.status),
+            (("status", "brightness_reply"), self.status_brightness_reply),
             (("status", "connect"), self.status_connect),
+            (("status", "kelvin_bars"), self.status_kelvin_bars),
             (("status", "legacy_scene_id"), self.status_legacy_scene_id),
             (("status", "mode_colour"), self.status_mode_colour),
             (("status", "mode_colour_layout"), self.status_mode_colour_layout),
+            (("status", "mode_pair_colour"), self.status_mode_pair_colour),
             (("status", "inline_music"), self.status_inline_music),
             (("status", "polled"), self.status_polled),
             (("status", "queries"), self.status_queries),

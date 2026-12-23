@@ -258,7 +258,6 @@ _VIDEO_REGISTER = BrightnessRegister(20, 254)
 _VIDEO_COMMANDS_EARLY = StandardCommands(
     kelvin=_KELVIN,
     brightness=_VIDEO_REGISTER.to_wire,
-    brightness_reply=_VIDEO_REGISTER.from_wire,
     writers=Writers(
         brightness=EARLY_COMMANDS.brightness,
         static_colour=EARLY_COMMANDS.static_colour,
@@ -267,6 +266,7 @@ _VIDEO_COMMANDS_EARLY = StandardCommands(
 )
 _VIDEO_STATUS_EARLY = replace(
     _VIDEO_STATUS,
+    brightness_reply=_VIDEO_REGISTER.from_wire,
     queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY, segments=COLOUR_SEGMENTS),
 )
 _VIDEO_PALETTE = replace(DIY_ROUTE, destination_range=(1, 240))

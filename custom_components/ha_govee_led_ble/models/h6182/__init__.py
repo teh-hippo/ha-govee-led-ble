@@ -68,6 +68,7 @@ MODEL = Model(
             PolledRead(Read.COLOUR_MODE, Clock.STATE),
         ),
         mode_colour=True,
+        companion_kelvin=KelvinRange(2000, 9000),
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     scenes=Scenes("h6182"),
@@ -111,7 +112,7 @@ MODEL = Model(
                     (_STANDARD_CONTROLLER,),
                     Outcome(
                         commands_brightness=_COMMANDS.brightness,
-                        commands_brightness_reply=_COMMANDS.brightness_reply,
+                        status_brightness_reply=StandardStatus.brightness_reply,
                         commands_writers_brightness=_COMMANDS.writers.brightness,
                     ),
                 ),
@@ -119,14 +120,14 @@ MODEL = Model(
                     (_TELINK,),
                     Outcome(
                         commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
-                        commands_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
+                        status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
                         commands_writers_brightness=EARLY_COMMANDS.brightness,
                     ),
                 ),
             ),
             otherwise=Outcome(
                 commands_brightness=_COMMANDS.brightness,
-                commands_brightness_reply=_COMMANDS.brightness_reply,
+                status_brightness_reply=StandardStatus.brightness_reply,
                 commands_writers_brightness=_COMMANDS.writers.brightness,
             ),
         ),

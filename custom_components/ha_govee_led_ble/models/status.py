@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
 
+from ..protocol.converters import KelvinRange, brightness_percent
 from ..protocol.writers import standard_queries
 
 
@@ -147,6 +148,7 @@ class PartDialect(StrEnum):
 class StandardStatus:
     """Status axis: standard "aa" queries; segment pages hold `segment_group_size` records."""
 
+    brightness_reply: Callable[[int], int] = brightness_percent
     segment_group_size: int | None = None  # None: the lamp has no segment pages
     # Read once when a connection opens, versions first, then the initial state (our order, architecture §3.1).
     connect: tuple[ConnectRead, ...] = STANDARD_READS
@@ -164,6 +166,7 @@ class StandardStatus:
     reports_light_count: bool = False
     mode_colour: bool = False  # the mode reply carries a one-segment lamp's static colour, which Cancel puts back
     mode_colour_layout: WholeColourLayout | None = None  # standalone replies whose tag does not determine the layout
+    companion_kelvin: KelvinRange | None = None
     legacy_scene_id: bool = False
     inline_music: InlineMusic | None = None
     mode_pair_colour: bool = False  # the mode reply carries one static colour for each of two lights

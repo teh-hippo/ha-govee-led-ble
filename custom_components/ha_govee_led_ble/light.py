@@ -33,7 +33,7 @@ from .protocol.writers.projector import SourceEdit
 from .runtime import intents
 from .runtime.commands import CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent
-from .runtime.status import UNKNOWN_MODE, WHITE_WITHOUT_TEMPERATURE
+from .runtime.status import UNKNOWN_MODE, WHITE_WITHOUT_TEMPERATURE, is_static_mode
 from .storage import StorageError
 from .studio import get_studio, public_record, source
 from .studio.saved import SourceKind
@@ -184,7 +184,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     @property
     def _effect_active(self) -> bool:
-        return self._mode is not None and self._mode[0] != "static"
+        return (mode := self._mode) is not None and not is_static_mode(mode)
 
     def _colours(self) -> list[object]:
         return [self._value(("colour", n)) for n in self._segments]
@@ -273,7 +273,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             return None
         if applied not in (None, EFFECT_CUSTOM):
             return next((e.display_label for e in listed if e.source == "saved" and e.value == applied), EFFECT_OFF)
-        if mode is None or mode[0] == "static":
+        if mode is None or is_static_mode(mode):
             return fallback
         state = self.coordinator.device.state
         running = intents.resumed(self.coordinator.resolved, mode, state.reported)

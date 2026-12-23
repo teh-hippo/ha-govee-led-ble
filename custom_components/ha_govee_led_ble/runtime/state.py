@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from ..models.vocab import Capability, Model, PartDialect, Read, WhiteBalanceScale
 from ..protocol.converters import KelvinRange, PaletteTemperature
-from .status import SCENE_ASSIGNMENTS, WHITE_WITHOUT_TEMPERATURE, FieldKey, InlineMusicObservation
+from .status import SCENE_ASSIGNMENTS, WHITE_WITHOUT_TEMPERATURE, FieldKey, InlineMusicObservation, is_static_mode
 
 _APPEARANCE_FIELDS = frozenset({"colour", "gradient", "level", "white_kelvin", "white_level", "ripple_speed"})
 
@@ -92,12 +92,7 @@ class DeviceState:
         if self._model().status.part_dialect not in {PartDialect.SOURCE, PartDialect.INDEXED_PALETTE}:
             return
         mode = self.value("mode")
-        if (
-            not isinstance(saved, list)
-            or len(saved) != self.segments
-            or not isinstance(mode, tuple)
-            or mode[0] != "static"
-        ):
+        if not isinstance(saved, list) or len(saved) != self.segments or not is_static_mode(mode):
             return
         for n, stored in enumerate(saved, 1):
             key = ("colour", n)
@@ -250,7 +245,7 @@ class DeviceState:
                 item.confirmed = True  # any later reply carrying the requested value is its evidence
         # Segment pages show the static appearance in static mode, or always where the palette is retained.
         mode = self.field("mode").observed
-        segments = self.retained_palette or (isinstance(mode, tuple) and mode[0] == "static")
+        segments = self.retained_palette or is_static_mode(mode)
         for key, value in values.items():
             part = isinstance(key, tuple) and key[0] == "part"
             tracked = part or (segments and isinstance(key, tuple))
@@ -271,7 +266,7 @@ class DeviceState:
     def overlay_bar_kelvin(self, values: Mapping[FieldKey, object]) -> dict[FieldKey, object]:
         """A nonzero bar Kelvin replaces the rendered RGB in its segment-page records."""
         mode = self.field("mode").observed
-        if not isinstance(mode, tuple) or mode[0] != "static":
+        if not is_static_mode(mode):
             return dict(values)
         out = dict(values)
         for index, segments in enumerate(self._model().status.kelvin_bars, 1):

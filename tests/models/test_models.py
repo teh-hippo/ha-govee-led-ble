@@ -1826,6 +1826,8 @@ def test_dead_scene_formats_authoring_and_multi_segment_mode_colour_are_flagged(
         status=replace(bulb.status, connect=bulb.status.connect[:2], polled=()),
     )
     assert any("reads its mode" in found for found in check(unread_mode_colour))
+    missing_table = replace(bulb, status=replace(bulb.status, mode_colour_layout=WholeColourLayout.FLAGGED))
+    assert any("companion Kelvin table" in found for found in check(missing_table))
 
 
 def test_paired_colour_rejects_bulk_mode_layout() -> None:
