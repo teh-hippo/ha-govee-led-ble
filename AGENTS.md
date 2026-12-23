@@ -2,12 +2,14 @@
 
 ## Start with the task
 
+Independent protocol reviewers start with the [review sequence](docs/evidence.md#independent-review).
+Defer the checks below until they have recorded independent expectations.
+
 - Before changing an area, check its [known problems](docs/known-problems.md), [architecture](docs/architecture.md#1-principles)
   and applicable [development and review standards](CONTRIBUTING.md#development).
 - Start any fault from the failing user action with the [investigation guide](docs/evidence.md#start-here), and
   check [compatibility](docs/compatibility.md) when existing users could be affected.
 - For model behaviour, including shared changes and audits, follow [govee-model](.github/skills/govee-model/SKILL.md).
-  Independent protocol reviewers follow [the review sequence](docs/evidence.md#independent-review) instead.
 - For [issue triage](CONTRIBUTING.md#requesting-support-or-suggesting-fixes), [closure](.github/skills/govee-resolve/SKILL.md)
   or [candidate publication](.github/skills/govee-rc/SKILL.md), use the corresponding procedure.
 

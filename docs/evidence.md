@@ -64,8 +64,7 @@ reference handles the same way for existing fixes, and apply each correction to 
 Use matching lamp observations for physical results and reachable reference consumers for reference behaviour.
 A capture proves the bytes observed, not how they were used.  Our code and tests establish only our behaviour.
 Reconcile conflicts for the same identity and action or leave the disputed claim open.  Compare the bytes before calling
-anything a match; without evidence, it is [not traced](#say-what-is-missing).  State how and why any deliberate change from the reference
-helps users.  Reachable reference behaviour is enough to implement and test a capability without a lamp or owner
+anything a match; without evidence, it is [not traced](#say-what-is-missing).  Reachable reference behaviour is enough to implement and test a capability without a lamp or owner
 report; report hardware observations separately from software results.
 
 ### Say what is missing
@@ -112,12 +111,16 @@ Include default branches.  For each distinct path record separately:
 4. What the next action can reuse and what it sends, including when no prior value exists.
 
 A colour payload does not prove static mode.  A mode does not prove a restorable colour or an available control.
-Where the reference has no equivalent action, separate the evidenced fields from our documented product policy.
+Trace the underlying operation even when the interface names or groups actions differently.
+For recovery, identify the target before tracing observation, replay and confirmation.  Shared machinery does not
+establish identical targets.  Neither a local policy nor an earlier implementation fills a gap in reference evidence.
 Mark inapplicable steps with a reason.  A missing link blocks dependent claims, not independent work.
 
 ### Check for regressions
 
-Replay the same discriminating sequence and an unaffected control against the last stable release, the revision
+For the 10.x rebuild, replay the same discriminating sequence and an unaffected control against the current
+checkout and the proposed correction.  Judge both against independently established expectations.
+For upgrade investigations, additionally compare the last stable release, the revision
 immediately before the original change, its merged result if merged, and the proposed candidate.
 Pin revisions and record actual results beside the independent expectation.  Compare public state, retained values and outgoing
 bytes, not just commands in the [historical replay](compatibility.md#the-byte-baseline).
