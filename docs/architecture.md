@@ -4,8 +4,8 @@
 
 **What this project is.** A bridge between Govee lights and Home Assistant.  The reference is the authority on what a
 light can do and how to talk to it.  Home Assistant is the authority on how a light is found, represented and
-controlled.  We match the reference's protocol and behaviour, not its app: where Home Assistant works differently,
-or we can manage a light better, we do so on purpose and record it as a deliberate deviation.
+controlled.  Match the reference's protocol and behaviour, not its interface.  A different Home Assistant
+control does not justify a different device outcome.  [Deviations require approval](models.md#approval-boundaries).
 
 **What adding a model should take.** Its Kaitai records, a small typed Python declaration, and tests for whatever it
 does not share.  Bluetooth, Home Assistant entities and Studio are common code and need no change for an ordinary
@@ -98,7 +98,7 @@ restore a complete static appearance reported separately by the lamp.
 
 There is one notice per light, listing everything found and linking to a filled-in report.  It goes away once those messages
 can be read, and an ignored notice stays ignored.  Record the kind of message and never its bytes.
-So give every mode a model sends a reply type, even one read by name alone.
+Declare reply types independently of sent modes.  A write neither requires nor establishes a matching observation.
 The shared list of mode numbers only names them.  A model reads a mode only if its own `.ksy` gives it a reply type.
 
 ## 2. Layers
@@ -429,8 +429,8 @@ and reload. It holds only what this identity can be told: section colours where 
 else its one colour; section levels only where it takes section brightness; part flags only once the lamp has
 reported them.
 
-**Putting a lamp back.** One runtime request (`PutBack`) puts a lamp back as a snapshot found
-it, the same for the light's effect off and Studio's Cancel, and never touches power. A snapshot (`Device.snapshot`)
+**Putting a lamp back.** Studio's Cancel and the light's effect off share a runtime request (`PutBack`),
+not a restoration target.  The request never touches power. A snapshot (`Device.snapshot`)
 holds what the lamp reports and a request can write again: the scene, music or video it ran, where one request starts
 it again exactly (a scene selector must identify one admitted scene), else its static appearance; and its
 brightness, registers, display settings and video mode settings, each written back only where it changed. The light's
