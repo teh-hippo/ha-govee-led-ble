@@ -10,10 +10,18 @@ import yaml  # type: ignore[import-untyped]
 
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Model, ProtocolId, outcomes, resolve
+from custom_components.ha_govee_led_ble.models.vocab import (
+    KelvinRange,
+    Model,
+    ProtocolId,
+    StandardCommands,
+    outcomes,
+    resolve,
+)
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents
+from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
 from custom_components.ha_govee_led_ble.runtime.unexpected import UnexpectedMessages, explain, explain_combined
@@ -456,12 +464,80 @@ def test_music_reply_replaces_previous_settings(listening_device, advertised: bo
             assert observed is not None and observed.sensitivity == 37
             assert observed.colour == ((17, 34, 51) if detail[0] else None)
         notify(frame(0xAA, 5, selector, code, 100, style, 0))
-        assert device.state.inline_music is None
+        observed = device.state.inline_music
+        expected = 99 if sku == "H6179" and not advertised else 100
+        assert observed is not None and observed.sensitivity == expected and observed.colour is None
+        if advertised:
+            assert observed.style == code
+            revision = device.state.appearance_revision
+            notify(frame(0xAA, 5, selector, code, 100, 1, 0))
+            assert device.state.appearance_revision == revision
+    if advertised:
+        notify(frame(0xAA, 5, selector, 48, 37))
+        revision = device.state.appearance_revision
+        notify(frame(0xAA, 5, selector, 48, 38))
+        assert device.state.appearance_revision > revision
     if not advertised and sku in _ORIGINAL_STRIPS:
         device.identity.update({"firmware": "1.07.00"})
         notify(frame(0xAA, 5, 0x0E, 1, 37, 1, 17, 34, 51))
         observed = device.state.inline_music
         assert observed is not None and not observed.complete
+
+
+@pytest.mark.parametrize("sku", MODELS)
+def test_reads_and_colour_confirmation_ignore_command_settings(sku: str) -> None:
+    key = ("colour", 1)
+    for model in outcomes(MODELS[sku]):
+        alternate = replace(
+            model,
+            commands=StandardCommands(
+                kelvin=KelvinRange(3000, 5000, palette_aliases=not model.commands.kelvin.palette_aliases)
+            ),
+        )
+        assert alternate.reads == model.reads
+        for read in model.reads:
+            query = intents.Query(read, 1)
+            assert intents.frames(alternate, query) == intents.frames(model, query)
+
+        def confirmed(lamp: Model, request: object, observation: object) -> tuple[bool, object]:
+            state = DeviceState(lambda: lamp, False)
+            generations = state.request({key: request})
+            state.observe({key: observation})
+            matched = state.confirmed(generations)
+            state.settle()
+            return matched, state.value(key)
+
+        for requested, observed in ((2200, (255, 152, 41)), (4000, (255, 209, 163)), ((247, 245, 255), 7000)):
+            assert confirmed(alternate, requested, observed) == confirmed(model, requested, observed)
+
+
+@pytest.mark.parametrize("selector", [0x0D, 0x15])
+@pytest.mark.parametrize(("colour", "kelvin"), [((247, 245, 255), 7000), ((245, 243, 255), 7000), ((255, 51, 0), 2000)])
+def test_paired_rgb_outside_the_temperature_picker(selector: int, colour: tuple[int, int, int], kelvin: int) -> None:
+    model = resolve(MODELS["H6053"], "1.00.11", "1.00.00", (1, 1))
+    key = ("colour", 1)
+    intent = intents.SegmentColour((((1,), colour),))
+    assert intents.frames(model, intent)[0][:9] == bytes((0x33, 5, 13, 1, *colour)) + kelvin.to_bytes(2)
+    state = DeviceState(lambda: model, False)
+    generations = state.request(requested_fields(model, intent))
+    for temperature, expected in ((6500, False), (kelvin, True)):
+        reply = decode(model, frame(0xAA, 5, selector, *colour, temperature.to_bytes(2)))
+        assert isinstance(reply, Reply)
+        state.observe(reply.fields)
+        assert state.confirmed(generations) is expected
+    assert state.value(key) == colour
+
+
+@pytest.mark.parametrize("selector", [0x0D, 0x15])
+def test_paired_reply_layout_follows_the_controller(selector: int) -> None:
+    packet = frame(0xAA, 5, selector, bytes.fromhex("000fa01b591122330000"))
+    paired = decode(resolve(MODELS["H6053"], "1.00.11", "1.00.00", (2, 1)), packet)
+    segmented = decode(resolve(MODELS["H6053"], "1.00.12", "1.00.00", (2, 1)), packet)
+    assert isinstance(paired, Reply) and isinstance(segmented, Reply)
+    assert paired.fields["colour", 1] is None
+    assert paired.fields["colour", 2] == (17, 34, 51)
+    assert segmented.fields["bar_kelvin", 1] == 4000
+    assert segmented.fields["bar_kelvin", 2] == 7001
 
 
 def test_boolean_observation_is_independent_of_power_on_command() -> None:

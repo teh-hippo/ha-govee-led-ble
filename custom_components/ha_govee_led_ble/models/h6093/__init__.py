@@ -5,6 +5,7 @@ from ..vocab import (
     EDITOR_ROUTE,
     FLAGGED_COLOUR_QUERY,
     PROJECTOR_POWER,
+    PROJECTOR_POWER_QUERY,
     PROJECTOR_SCENE,
     VERSION_READS,
     WHOLE_COLOUR,
@@ -62,7 +63,7 @@ MODEL = Model(
             PolledRead(Read.COLOUR_MODE, Clock.STATE),
         ),
         mode_colour=True,
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
+        queries=Queries(power=PROJECTOR_POWER_QUERY, colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     scenes=Scenes(
         "h6093",

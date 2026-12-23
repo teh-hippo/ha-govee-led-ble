@@ -42,11 +42,6 @@ _PROTOCOL_IDS = frozenset({ProtocolId(2, 1)})
 _BRIGHTNESS_REGISTER = BrightnessRegister(6, 254)
 _STANDARD_COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000))
 _MUSIC_ONLY = (MusicMode("music", MusicCode.dynamic),)
-_FOUR_MODE_VERSIONS = (
-    When("2.04.00", "2.01.00", hardware_below="2.02.00", protocol_ids=_PROTOCOL_IDS),
-    When("2.04.00", "3.00.00", hardware_below="3.04.00", protocol_ids=_PROTOCOL_IDS),
-    When("2.04.00", "3.05.00", hardware_below="4.00.00", protocol_ids=_PROTOCOL_IDS),
-)
 _PALETTE_UPLOAD = EffectRoute(Transfer.BYTE_INDEX, Start.DIY, destination_range=(1, 240), default_code=1)
 _EARLY_PALETTE_UPLOAD = EffectRoute(Transfer.EARLY, Start.DIY, destination_range=(1, 240), default_code=1)
 
@@ -119,14 +114,14 @@ MODEL = Model(
         Rule(
             "music mode menu",
             cases=(
-                Case(_FOUR_MODE_VERSIONS, Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
+                Case(whole_light.palette_versions(_PROTOCOL_IDS), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
                 Case((_MATCH_PROTOCOL,), Outcome(music_modes=RGB_MUSIC.modes)),
                 Case((When("1.07.00"),), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
                 Case((When("1.03.00"),), Outcome(music_modes=RGB_MUSIC.modes)),
             ),
             otherwise=Outcome(music_modes=_MUSIC_ONLY),
         ),
-        *whole_light.music_rules(_MATCH_PROTOCOL),
+        *whole_light.music_rules(_PROTOCOL_IDS),
         Rule(
             "scene options or built-in scenes",
             cases=(Case((_MATCH_PROTOCOL, When("1.03.00")), Outcome(scenes_uploads=True)),),

@@ -118,7 +118,9 @@ For each resolved identity, declare communication per operation rather than assi
 `commands.writers` selects how to send.  `status` selects connection reads, polling, queries and observation
 layouts, including `part_mask_reply` and `inline_music`.  `confirm` names the evidence required for each
 capability or effect.  `status.brightness_reply` converts observed levels; `status.companion_kelvin` selects
-the table for flagged colour observations.  Neither is inferred from the command range or writer.
+the table for flagged colour observations.  `status.reported_kelvin` interprets colours for confirmation,
+display and restart.  Keep those decisions independent of the command range and writer.
+`commands.kelvin_groups` selects which sections change together, not which sections a reply describes.
 Acknowledgement does not imply a matching status value.  Check each direction separately
 against its schema, including reports the lamp sends without a request.
 

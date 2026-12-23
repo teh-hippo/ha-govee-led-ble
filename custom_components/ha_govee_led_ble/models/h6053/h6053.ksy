@@ -169,7 +169,7 @@ types:
           switch-on: mode
           cases:
             'standard_status::colour_mode::whole_static': ambiguous_reply
-            'standard_status::colour_mode::static': segmented_reply
+            'standard_status::colour_mode::static': ambiguous_reply
             'standard_status::colour_mode::early_music': music_mode
             'standard_status::colour_mode::music': music_mode
             'standard_status::colour_mode::scene': scene_reply
@@ -893,10 +893,13 @@ types:
         size-eos: true
   parts_reply:
     seq:
-      - id: mask
+      - id: wire_mask
         type: u1
       - id: unknown_tail
         size-eos: true
+    instances:
+      mask:
+        value: '(wire_mask & shared_values::bar_mask::both.to_i) == wire_mask ? wire_mask : 0'
   segment_page_reply:
     doc: |
       Brightness and colour by segment. A page can have more slots than segments;

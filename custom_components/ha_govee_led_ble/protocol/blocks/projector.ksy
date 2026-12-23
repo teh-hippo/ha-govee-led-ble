@@ -162,7 +162,7 @@ types:
         type: u1
         valid:
           min: 1
-          max: 18
+          max: 254
       - id: padding
         type: u1
         repeat: expr
@@ -179,6 +179,33 @@ types:
         repeat: expr
         repeat-expr: 16
         valid: 0
+  reported_appearance:
+    doc: Protocol 1/1 reads signed source settings and only the complete RGB triples present.
+    seq:
+      - id: stars
+        type: s1
+      - id: star_brightness
+        type: s1
+      - id: star_motion
+        size: 4
+      - id: aurora
+        type: s1
+      - id: aurora_speed
+        type: s1
+      - id: brightness
+        type: s1
+      - id: pattern
+        type: s1
+      - id: effect_speed
+        type: s1
+      - id: num_colours
+        type: s1
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: 'num_colours <= 0 ? 0 : [num_colours, (_io.size - _io.pos) / sizeof<shared_values::rgb>].min'
+      - id: opaque_tail
+        size-eos: true
   appearance:
     params:
       - id: expanded

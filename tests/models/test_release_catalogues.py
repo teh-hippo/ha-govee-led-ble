@@ -10,7 +10,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import outcomes
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import Colour, MusicIntent, PaletteDiy, frames
-from tests.fake_lamp import lamp_for
+from tests.fake_lamp import frame, lamp_for
 
 _AFTERNOON = ("Afternoon", (176, 158))
 _RELEASE_SCENES = {
@@ -122,19 +122,22 @@ def test_legacy_diy_slot_and_identity_refresh() -> None:
     [
         ("010155123456", None, "3305010255123456"),
         ("0101e6123456", (9, 8, 7), "33050102e6090807"),
+        ("010309", None, "3305010209ff0000"),
     ],
 )
 async def test_legacy_entry_retains_music_settings(lamp, setup_entry, reported, colour, expected) -> None:
     data = {"model": "H6102", "h6102_app_firmware": "1.01.20", "h6102_app_hardware": "1.00.02", "h6102_pact": "1/1"}
-    lamp.mode = bytes.fromhex(reported)
+    lamp.mode = bytes.fromhex("0101070000ff")
     entry = await setup_entry("H6102", version=8, data=data.copy())
     assert entry.state is ConfigEntryState.LOADED
     assert entry.data == data
     device = entry.runtime_data.device
     assert (device.identity.firmware, device.identity.hardware) == ("1.00.01", "1.00.00")
     assert device.identity.protocol_id == (1, 1)
+    lamp.mode = bytes.fromhex(reported)
+    lamp.clients[-1].notify(frame(0xAA, 5, lamp.mode))
     await device.commands.submit(MusicIntent("rolling", colour=colour))
-    assert any(frame.startswith(bytes.fromhex(expected)) for frame in lamp.written)
+    assert any(packet.startswith(bytes.fromhex(expected)) for packet in lamp.written)
 
 
 @pytest.mark.parametrize("lamp", ["H605C"], indirect=True)

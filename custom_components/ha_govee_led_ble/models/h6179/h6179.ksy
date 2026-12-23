@@ -194,7 +194,7 @@ types:
     seq:
       - id: mode_id
         type: u1
-      - id: sensitivity
+      - id: raw_sensitivity
         type: u1
       - id: style
         type: u1
@@ -206,6 +206,9 @@ types:
         if: has_fixed_colour != 0
       - id: unknown_tail
         size-eos: true
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
   early_upload_body:
     seq:
       - id: palette

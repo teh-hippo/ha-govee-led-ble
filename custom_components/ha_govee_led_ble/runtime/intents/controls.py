@@ -226,8 +226,8 @@ def _query(m: Model, read: Read, group: int) -> bytes:
     if read in m.status.bulk:
         return bulk_status.query((read.value,))
     queries = m.status.queries
-    if read is Read.POWER and m.commands.writers.power is projector.power:
-        return standard_queries.query("projection")
+    if read is Read.POWER:
+        return queries.power()
     if read is Read.PROJECTOR_APPEARANCE:
         return projector.appearance_query()
     if read is Read.PARTS and m.status.part_dialect is PartDialect.SOURCE:
@@ -312,8 +312,7 @@ def lamp_part(m: Model, key: str) -> Part:
 
 
 def kelvin_segments(m: Model, segments: tuple[int, ...]) -> tuple[int, ...]:
-    """Whole bars are selected when this lamp reports one Kelvin value per bar."""
-    return _grouped_segments(m, segments, m.status.kelvin_bars)
+    return _grouped_segments(m, segments, m.commands.kelvin_groups)
 
 
 def brightness_segments(m: Model, segments: tuple[int, ...]) -> tuple[int, ...]:

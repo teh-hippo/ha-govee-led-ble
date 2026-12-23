@@ -77,7 +77,6 @@ MODEL = Model(
         ),
         mode_colour=True,
         mode_colour_layout=WholeColourLayout.SIGNED_KELVIN,
-        inline_music=status.InlineMusic.STYLED,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},
@@ -109,14 +108,17 @@ MODEL = Model(
             otherwise=Outcome(effects_palette=_NUMBERED_EARLY_EDITOR, effects_palette_combined=_NUMBERED_EARLY_EDITOR),
         ),
         Rule(
-            "onboard palette music menu",
+            "onboard palette music menu and sensitivity-only replies",
             cases=(
                 Case(
                     (When("1.07.00", "1.00.00", hardware_below="2.00.00"),),
-                    Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes),
+                    Outcome(
+                        music_modes=RGB_MUSIC_WITH_PALETTE.modes,
+                        status_inline_music=status.InlineMusic.STYLED_SENSITIVITY,
+                    ),
                 ),
             ),
-            otherwise=Outcome(music_modes=RGB_MUSIC.modes),
+            otherwise=Outcome(music_modes=RGB_MUSIC.modes, status_inline_music=status.InlineMusic.STYLED),
         ),
     ),
 )

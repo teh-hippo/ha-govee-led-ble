@@ -1,7 +1,11 @@
+from dataclasses import replace
+
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import resolve
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
+from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import UNKNOWN_MODE, Reply, decode
 from tests.fake_lamp import frame
 
@@ -49,6 +53,14 @@ def test_early_music_readback_ignores_write_limits_and_unused_flags() -> None:
 
     assert isinstance(reply, Reply)
     assert reply.fields["mode"] == ("music", 5)
+
+
+def test_retained_colour_reuse_is_independent_of_music_writer() -> None:
+    model = resolve(MODELS["H6102"], "1.00.01", "1.00.00", (1, 1))
+    alternate = replace(model, commands=MODELS["H6102"].commands)
+    for lamp in (model, alternate):
+        intent = intents.complete(intents.MusicIntent("rolling"), {"music_colour": (1, 2, 3)}.get, model=lamp)
+        assert intent.colour == (1, 2, 3)
 
 
 def test_retained_music_readback_keeps_unknown_modes_and_retained_fields() -> None:

@@ -378,8 +378,9 @@ def test_h6046_held_poll_keeps_state_and_segments_fresh() -> None:
     } <= set(model.status.polled)
 
 
-def test_h6046_part_flags_follow_the_reference() -> None:
-    model = registry.MODELS["H6046"]
+@pytest.mark.parametrize(("sku", "firmware"), [("H6046", "1.00.00"), ("H6053", "1.00.11"), ("H6053", "1.00.12")])
+def test_bar_part_flags_follow_the_reference(sku: str, firmware: str) -> None:
+    model = resolve(registry.MODELS[sku], firmware, "1.00.00", (1, 1))
     for wire_mask in range(256):
         packet = frame(QUERY_PREFIX, 0x33, wire_mask)
         reply = status.decode(model, packet)

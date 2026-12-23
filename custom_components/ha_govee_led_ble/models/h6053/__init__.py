@@ -88,6 +88,7 @@ _EARLY_CODES = {
 _BRIGHTNESS_REGISTER = BrightnessRegister(20, 254)
 _PART_POLL = PolledRead(Read.PARTS, Clock.EVERY_POLL)
 _CONNECT = (*VERSION_READS, *status.connection_reads, ConnectRead(Read.PARTS))
+_BARS = (tuple(range(1, 7)), tuple(range(7, 13)))
 _SELECTOR_CODES = frozenset({4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30})
 _PAIRED_CONFIRM = {
     **STANDARD_CONFIRM,
@@ -140,15 +141,14 @@ MODEL = Model(
                         status_connect=(*_CONNECT, *SEGMENT_READS),
                         status_polled=(*STANDARD_POLLED, _PART_POLL),
                         status_mode_pair_colour=False,
-                        status_kelvin_bars=(tuple(range(1, 7)), tuple(range(7, 13))),
+                        commands_kelvin_groups=_BARS,
+                        status_kelvin_bars=_BARS,
                         confirm=STANDARD_CONFIRM,
                         parts=(
-                            Part(
-                                "left_bar", tuple(range(1, 7)), 0, _PART_CAPABILITIES | {Capability.SEGMENT_BRIGHTNESS}
-                            ),
+                            Part("left_bar", _BARS[0], 0, _PART_CAPABILITIES | {Capability.SEGMENT_BRIGHTNESS}),
                             Part(
                                 "right_bar",
-                                tuple(range(7, 13)),
+                                _BARS[1],
                                 4,
                                 _PART_CAPABILITIES | {Capability.SEGMENT_BRIGHTNESS},
                             ),
@@ -165,6 +165,7 @@ MODEL = Model(
                 status_connect=_CONNECT,
                 status_polled=(*STANDARD_POLLED[:-1], _PART_POLL),
                 status_mode_pair_colour=True,
+                commands_kelvin_groups=(),
                 status_kelvin_bars=(),
                 confirm=_PAIRED_CONFIRM,
                 parts=(

@@ -78,10 +78,12 @@ def test_advertised_music_reports_latest_inline_settings(listening_device, pair,
     observation = device.state.inline_music
     assert observation is not None and observation.sensitivity == 37
     notify(_frame("aa 05 13 00 ff 00 00"))
-    assert device.state.inline_music is None
+    observed = device.state.inline_music
+    assert observed is not None and observed.sensitivity == 255 and observed.colour is None
     notify(_frame("aa 05 13 30 20"))
     assert device.state.reported("mode") == ("music", 0x30)
-    assert device.state.inline_music is None
+    observed = device.state.inline_music
+    assert observed is not None and observed.sensitivity == 32 and not observed.complete
     notify(_frame("aa 05 0e 01 20 00"))
     assert device.state.inline_music is None
 

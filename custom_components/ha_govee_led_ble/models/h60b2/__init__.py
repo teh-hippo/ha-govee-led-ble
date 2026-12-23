@@ -72,6 +72,7 @@ MODEL = Model(
             ConnectRead(Read.SEGMENTS),
         ),
         segment_group_size=3,
+        mode_kelvin_over_segments=True,
         retained_palette=True,
         part_dialect=PartDialect.INDEXED,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),

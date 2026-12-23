@@ -123,12 +123,22 @@ class KelvinRange:
         value = max(self.low, min(self.high, (value + KELVIN_STEP // 2) // KELVIN_STEP * KELVIN_STEP))
         return value, _KELVIN_RGB[value]
 
+    def reported_rgb(self, kelvin: int) -> Rgb | None:
+        """A reported temperature must be on the table, not rounded to a selectable value."""
+        return _KELVIN_RGB.get(kelvin) if self.low <= kelvin <= self.high else None
+
     def kelvin_of(self, companion: Rgb) -> int | None:
         """The Kelvin whose companion this is, within the range; None for any other colour."""
         kelvin = _RGB_KELVIN.get(companion)
         if kelvin is None and self.palette_aliases:
             kelvin = _PALETTE_KELVIN.get(companion)
         return kelvin if kelvin is not None and self.low <= kelvin <= self.high else None
+
+    def paired_kelvin(self, rgb: Rgb) -> int | None:
+        """Paired bars use the lower endpoint for a recognised white outside the bar range."""
+        if rgb not in _RGB_KELVIN and rgb not in _PALETTE_KELVIN:
+            return None
+        return self.kelvin_of(rgb) or self.low
 
 
 def segment_mask_lsb(segments: Iterable[int], count: int) -> int:

@@ -68,17 +68,8 @@ _INLINE_SELECTORS = {
     InlineMusic.STYLED: 0x0E,
     InlineMusic.STYLED_SENSITIVITY: 0x0E,
     InlineMusic.STANDARD: 0x13,
+    InlineMusic.STANDARD_PALETTE: 0x13,
 }
-
-
-def _standard_music_mode(model: Model, code: object) -> bool:
-    music = model.music
-    return music is not None and any(
-        mode.code == code
-        and mode.slug in {"dynamic", "soft", "bloom", "shiny"}
-        and music.format_for(mode.slug) == "standard"
-        for mode in music.modes
-    )
 
 
 @dataclass(frozen=True)
@@ -93,6 +84,7 @@ class InlineMusicObservation:
     sensitivity: int
     colour: tuple[int, int, int] | None
     complete: bool = True
+    style: int = 0
 
 
 @dataclass(frozen=True)
@@ -219,9 +211,9 @@ def _projector_status(model: Model, data: Any) -> dict[FieldKey, object]:
     fields: dict[FieldKey, object] = {"power": bool(data.is_on), "bluetooth_speaker": data.bluetooth_speaker}
     for register in model.registers:
         if register is Register.LOCAL_SOUND:
-            fields[register.value] = data.track if data.track in model.register_values(register) else None
+            fields[register.value] = data.track
         elif register is Register.LOCAL_VOLUME:
-            fields[register.value] = data.volume if data.volume in model.register_values(register) else None
+            fields[register.value] = data.volume
         else:
             fields[register.value] = int(getattr(data, register.value))
     return fields
@@ -373,6 +365,15 @@ def _report(model: Model, body: Any) -> dict[FieldKey, object]:
     report = getattr(body.report, "name", None)
     if report == "detail" and hasattr(body.body, "projection_on"):
         return {"power": bool(body.body.projection_on)}
+    if report == "projector_audio":
+        audio = body.body
+        if hasattr(audio, "volume"):
+            return {"local_volume": audio.volume}
+        return {
+            "local_sound": audio.track,
+            "local_sound_playback": int(audio.local_sound_playback),
+            "bluetooth_speaker": audio.bluetooth_speaker,
+        }
     if report == "detail" and hasattr(body.body, "switches") and not hasattr(body.body, "is_on"):
         switches = body.body.switches
         if model.status.part_dialect is None:  # an identity without its part switches still reports power
@@ -483,40 +484,50 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
             body = getattr(body, layout.value)
         except KaitaiStructError, EOFError:
             return _unknown_mode()
-    fields: dict[FieldKey, object] = {"mode": _mode(model, mode, body), **_video_settings(model, data)}
+    reported = _mode(model, mode, body)
+    fields: dict[FieldKey, object] = {"mode": reported, **_video_settings(model, data)}
     if hasattr(body, "unknown_retained"):
         fields["music_retained"] = body.unknown_retained
-        if getattr(body, "rgb", None) is not None:
-            fields["music_colour"] = _rgb(body.rgb)
+        fields["music_colour"] = _rgb(body.rgb) if body.has_rgb else None
     if model.status.mode_colour:
         fields.update(_whole_colour(model, mode, body))
     if model.status.mode_pair_colour:
         fields.update(_pair_colour(model, data))
+    if model.status.mode_kelvin_over_segments and is_static_mode(reported) and body.kelvin > 0:
+        rgb = model.status.reported_kelvin.reported_rgb(body.kelvin)
+        fields.update((("colour", n), rgb) for n in range(1, model.segments + 1))
     if model.status.kelvin_bars:
         fields.update(_bar_kelvin(model, data))
-    inline = model.status.inline_music
+    detail = _inline_music(model.status.inline_music, data, reported)
+    return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
+
+
+def _inline_music(
+    inline: InlineMusic | None, data: Any, reported: tuple[str, int | None]
+) -> InlineMusicObservation | None:
     if inline is None or getattr(data, "selector", None) != _INLINE_SELECTORS[inline]:
-        return Reply((Read.COLOUR_MODE.value, 0), fields)
+        return None
+    body = data.mode_body
     if inline is InlineMusic.SINGLE:
-        detail = InlineMusicObservation(body.sensitivity, _rgb(body.rgb) if body.colour_flag else None)
-        return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
-    if (
-        fields["mode"] in (("music", MusicCode.dynamic), ("music", MusicCode.soft))
-        and getattr(body, "has_fixed_colour", None) is not None
-        and model.music is not None
+        return InlineMusicObservation(body.sensitivity, _rgb(body.rgb) if body.colour_flag else None)
+    kind, code = reported
+    if kind != "music" or code is None:
+        return None
+    if code in (MusicCode.bloom, MusicCode.shiny) and inline in (
+        InlineMusic.STYLED_SENSITIVITY,
+        InlineMusic.STANDARD_PALETTE,
     ):
-        if inline is InlineMusic.STYLED_SENSITIVITY:
-            detail = InlineMusicObservation(body.sensitivity, None, complete=False)
-            return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
-        if (
-            not _standard_music_mode(model, body.mode_id)
-            or getattr(body, "style", False)
-            or body.sensitivity > model.music.sensitivity_max
-        ):
-            return Reply((Read.COLOUR_MODE.value, 0), fields)
-        detail = InlineMusicObservation(body.sensitivity, _rgb(body.rgb) if body.has_fixed_colour else None)
-        return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
-    return Reply((Read.COLOUR_MODE.value, 0), fields)
+        return InlineMusicObservation(body.sensitivity, None, complete=False)
+    if code not in (MusicCode.dynamic, MusicCode.soft):
+        return None
+    if inline is InlineMusic.STYLED_SENSITIVITY:
+        return InlineMusicObservation(body.sensitivity, None, complete=False)
+    style = 0
+    if inline is InlineMusic.STANDARD_PALETTE:
+        style = code
+    elif inline is InlineMusic.STANDARD:
+        style = body.style
+    return InlineMusicObservation(body.sensitivity, _rgb(body.rgb) if body.has_fixed_colour else None, style=style)
 
 
 def _whole_colour(model: Model, mode: Any, body: Any) -> dict[FieldKey, object]:
@@ -540,21 +551,24 @@ def _whole_colour(model: Model, mode: Any, body: Any) -> dict[FieldKey, object]:
 
 
 def _pair_colour(model: Model, data: Any) -> dict[FieldKey, object]:
-    if getattr(data.mode, "name", None) != "whole_static" or model.segments != PAIR_SIZE:
+    if getattr(data.mode, "name", None) not in ("whole_static", "static") or model.segments != PAIR_SIZE:
         return {}
     sources = data.mode_body.legacy.sources
-    return {
-        ("colour", n): int(source.kelvin) if source.kelvin else _rgb(source.rgb)
-        for n, source in enumerate(sources, 1)
-        if source.kelvin >= 0
-    }
+    fields: dict[FieldKey, object] = {}
+    for n, source in enumerate(sources, 1):
+        kelvin = int(source.kelvin)
+        if not kelvin:
+            fields["colour", n] = _rgb(source.rgb)
+        else:
+            fields["colour", n] = kelvin if model.status.reported_kelvin.reported_rgb(kelvin) is not None else None
+    return fields
 
 
 def _bar_kelvin(model: Model, data: Any) -> dict[FieldKey, object]:
     mode = getattr(data.mode, "name", None)
     if mode not in ("static", "whole_static"):
         return {}
-    body = data.mode_body.modern if mode == "whole_static" else data.mode_body
+    body = getattr(data.mode_body, "modern", data.mode_body)
     values = (body.left_kelvin, body.right_kelvin)
     fields: dict[FieldKey, object] = {("bar_kelvin", n): value for n, value in enumerate(values, 1)}
     for segments, value in zip(model.status.kelvin_bars, values, strict=True):

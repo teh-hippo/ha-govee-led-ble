@@ -976,7 +976,7 @@ class Commands:
             if intent.register is Register.LOCAL_SOUND:
                 return frames, values
             selected = fresh.get("local_sound")
-            if type(selected) is not int or selected not in m.register_values(Register.LOCAL_SOUND):
+            if type(selected) is not int or selected in (0, 0xFF):
                 raise UnansweredError("no valid current projector track")
             playback = {**values, "local_sound": selected}
             if intent.value:

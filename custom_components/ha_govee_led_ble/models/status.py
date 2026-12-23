@@ -117,6 +117,7 @@ STANDARD_POLLED = (
 class Queries:
     """The standalone query each read uses, standard unless named; a rule swaps any of them by version."""
 
+    power: Callable[[], bytes] = standard_queries.power
     colour_mode: Callable[[], bytes] = standard_queries.colour_mode
     segments: Callable[[int], bytes] = standard_queries.segments
     gradual: Callable[[], bytes] = standard_queries.gradual
@@ -135,6 +136,7 @@ class InlineMusic(StrEnum):
     STYLED = "styled"
     STYLED_SENSITIVITY = "styled_sensitivity"
     STANDARD = "standard"
+    STANDARD_PALETTE = "standard_palette"
 
 
 class PartDialect(StrEnum):
@@ -142,6 +144,9 @@ class PartDialect(StrEnum):
     INDEXED_PALETTE = "indexed_palette"
     INDEXED = "indexed"
     DEVICE_INFO = "device_info"
+
+
+_TEMPERATURE_TABLE = KelvinRange(1000, 10000)
 
 
 @dataclass(frozen=True)
@@ -164,12 +169,15 @@ class StandardStatus:
     bulk_partial: bool = False  # a well-framed combined reply answers the read even when records are absent
     retained_palette: bool = False  # segment writes publish no pages; during effects, pages report static colours
     reports_light_count: bool = False
-    mode_colour: bool = False  # the mode reply carries a one-segment lamp's static colour, which Cancel puts back
+    mode_colour: bool = False  # the mode reply carries a one-segment lamp's static colour
     mode_colour_layout: WholeColourLayout | None = None  # standalone replies whose tag does not determine the layout
     companion_kelvin: KelvinRange | None = None
+    reported_kelvin: KelvinRange = _TEMPERATURE_TABLE
     legacy_scene_id: bool = False
     inline_music: InlineMusic | None = None
+    reuse_music_colour: bool = False
     mode_pair_colour: bool = False  # the mode reply carries one static colour for each of two lights
+    mode_kelvin_over_segments: bool = False
     kelvin_bars: tuple[tuple[int, ...], ...] = ()  # the sections each of two mode-reply Kelvin values covers
     require_numeric_kelvin: bool = False
     source_kelvin_bounds: tuple[int, int] | None = None

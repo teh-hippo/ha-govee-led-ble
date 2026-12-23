@@ -126,6 +126,11 @@ def test_editor_upload_keeps_its_selected_code(name: str, combined: bool) -> Non
     assert sent == [_frame(expected), _frame("a3ff"), _frame("33050a0700")]
 
 
+def test_original_controller_has_no_inline_music_settings() -> None:
+    reply = decode(_lamp("ihoment_"), _frame("aa051300250001112233"))
+    assert isinstance(reply, Reply) and reply.inline_music is None
+
+
 @pytest.mark.parametrize("protocol_id", [(10, 1), (10, 2)])
 @pytest.mark.parametrize("firmware", ["2.03.99", "2.04.00"])
 def test_gbk_dynamic_and_soft_use_onboard_rhythm_styles(protocol_id: tuple[int, int], firmware: str) -> None:

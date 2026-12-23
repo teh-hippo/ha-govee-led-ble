@@ -159,8 +159,9 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         super().__init__(coordinator)
         self._attr_unique_id = self.addr
         model = coordinator.resolved  # entities are created once setup has the identity values it needs
-        self._kelvin = model.commands.kelvin
-        self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = self._kelvin.display_bounds
+        self._kelvin = model.status.reported_kelvin
+        self._write_kelvin = model.commands.kelvin
+        self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = self._write_kelvin.display_bounds
         self._dims = Capability.BRIGHTNESS in model.capabilities
         self._attr_supported_color_modes = _colour_modes(model.capabilities, _MAIN_DIMMING)
         self._kelvin_hint: int | None = None  # Kelvin intent whose rendering a uniform RGB readback shows
@@ -369,7 +370,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if ATTR_RGB_COLOR in kwargs:
             colour = intents.Colour(tuple(kwargs[ATTR_RGB_COLOR]))
         elif ATTR_COLOR_TEMP_KELVIN in kwargs:
-            colour = intents.ColourTemp(self._kelvin.from_display(kwargs[ATTR_COLOR_TEMP_KELVIN]))
+            colour = intents.ColourTemp(self._write_kelvin.from_display(kwargs[ATTR_COLOR_TEMP_KELVIN]))
         chosen = self._effect_entry(str(kwargs[ATTR_EFFECT])) if ATTR_EFFECT in kwargs else None
         level = None
         if ATTR_BRIGHTNESS in kwargs:
@@ -427,14 +428,14 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         await self.async_paint_segments([{"segments": segments, "rgb_color": color}])
 
     async def async_set_segment_color_temp(self, segments: list[int], color_temp_kelvin: int) -> None:
-        low, high = self._kelvin.display_bounds
+        low, high = self._write_kelvin.display_bounds
         if not low <= color_temp_kelvin <= high:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="kelvin_out_of_range",
                 translation_placeholders={"minimum": str(low), "maximum": str(high)},
             )
-        command = self._kelvin.from_display(color_temp_kelvin)
+        command = self._write_kelvin.from_display(color_temp_kelvin)
         await self._submit_segments(intents.SegmentColourTemp(tuple(segments), command))
 
     async def async_set_segment_brightness(self, segments: list[int], brightness: int) -> None:
@@ -536,8 +537,9 @@ class GoveePartLight(GoveeEntity, LightEntity):
         self.device_light = main  # light services act on the whole device, through the main light
         self._attr_translation_key = part.key
         self._attr_unique_id = f"{self.addr}_{part.key}"
-        self._kelvin = coordinator.resolved.commands.kelvin
-        self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = self._kelvin.display_bounds
+        self._kelvin = coordinator.resolved.status.reported_kelvin
+        self._write_kelvin = coordinator.resolved.commands.kelvin
+        self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = self._write_kelvin.display_bounds
         self._attr_supported_color_modes = _colour_modes(part.capabilities, _PART_DIMMING)
 
     @property
@@ -623,7 +625,7 @@ class GoveePartLight(GoveeEntity, LightEntity):
         if ATTR_RGB_COLOR in kwargs:
             colour = intents.SegmentColour(((segments, tuple(kwargs[ATTR_RGB_COLOR])),))
         elif ATTR_COLOR_TEMP_KELVIN in kwargs:
-            kelvin = self._kelvin.from_display(kwargs[ATTR_COLOR_TEMP_KELVIN])
+            kelvin = self._write_kelvin.from_display(kwargs[ATTR_COLOR_TEMP_KELVIN])
             colour = intents.SegmentColourTemp(segments, kelvin) if segments else intents.WhiteSource(kelvin=kelvin)
         level: Intent | None = None
         if ATTR_BRIGHTNESS in kwargs:

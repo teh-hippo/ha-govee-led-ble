@@ -404,6 +404,19 @@ async def test_music_retained_edit_is_revised_and_applied(hass, setup_entry, lam
     assert len([frame for frame in emitted if frame.startswith("a3")]) >= 2
     assert emitted[-1].startswith("33051337")
 
+    palette = await ws(
+        client,
+        "music/edit_retained",
+        config_entry_id=entry.entry_id,
+        mode="day_and_night",
+        expected_body_revision=2,
+        parameters={"palette": [[17, 34, 51], [68, 85, 102]]},
+    )
+    updated = palette["result"]["retained_music_edit"]
+    assert updated["revision"] == 3
+    assert updated["parameters"] == retained["parameters"]
+    assert any(bytes.fromhex("112233445566") in packet for packet in lamp.written[mark:])
+
 
 async def test_apply_and_live_retain_confirmed_companion_music(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
