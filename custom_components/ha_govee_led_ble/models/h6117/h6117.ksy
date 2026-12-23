@@ -1143,11 +1143,13 @@ types:
             'lamp_reports::report::detail': detail_reply
   lamp_reports_brightness_reply:
     seq:
-      - id: value
-        doc: As the model's brightness reply carries it.
+      - id: raw
         type: u1
       - id: unknown_tail
         size-eos: true
+    instances:
+      value:
+        value: 'raw == 0 ? 1 : raw'
   detail_reply:
     seq:
       - id: kind

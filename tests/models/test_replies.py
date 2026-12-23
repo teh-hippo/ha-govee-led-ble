@@ -253,7 +253,7 @@ def test_device_music_selection_is_acknowledged_but_reported_by_style(sku: str) 
 
 
 _RED_AND_LEVEL = (("colour", (255, 0, 0)), ("level", 50))
-_STRIP_PAGE = ("H612A", "H617A", "H617C", "H617E", "H617F", "H618A", "H619A")
+_STRIP_PAGE = ("H612A", "H6144", "H617A", "H617C", "H617E", "H617F", "H618A", "H619A")
 _BULB_PAGE = ("H6006", "H6008", "H600A", "H600B", "H601C")
 
 
@@ -261,6 +261,13 @@ def _current(sku: str) -> Model:
     base = MODELS[sku]
     versions = {"wifi_firmware": "2.04.00", "wifi_hardware": "3.02.01"}
     return resolve(base, "2.04.00", "3.02.01", max(base.identity.protocol_ids), **versions)
+
+
+@pytest.mark.parametrize("sku", [*_STRIP_PAGE, "H6102", "H6117", "H6125", "H6127"])
+def test_strip_brightness_notification_floors_zero_but_query_preserves_it(sku: str) -> None:
+    model = _current(sku)
+    assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
+    assert decode(model, frame(0xEE, 0x20, 0)) == Reply(("report", 0x20), {"brightness": 1})
 
 
 @pytest.mark.parametrize("sku", MODELS)
@@ -299,7 +306,7 @@ _STATIC_REPLIES = {
         "H8604",
     ),
     (0x02, 0x0D): (*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182", "H6195"),
-    (0x0B, 0x15): ("H6125", "H6144", "H6199"),
+    (0x0B, 0x15): ("H6125", "H6199"),
     (0x0D, 0x15): ("H1771", "H6020", "H6046", "H6053", "H60A1"),
     (0x0D, 0x2C): ("H60B0",),
     (0x14, 0x15): ("H6072", "H6076", "H60B2"),
@@ -394,10 +401,14 @@ def test_music_indicator_without_a_selection_cannot_name_a_preset(sku: str) -> N
 
 
 @pytest.mark.parametrize("sku", ["H6072", "H6076", "H60B2"])
-def test_floor_music_code_uses_both_bytes(sku: str) -> None:
+def test_floor_external_music_code_is_not_an_onboard_selection(sku: str) -> None:
     model = resolve(MODELS[sku], "1.00.07", "3.05.00", (1, 1))
-    reply = decode(model, frame(0xAA, 5, 0x16, 0x34, 0x12, 50))
-    assert isinstance(reply, Reply) and reply.fields == {"mode": ("music", 0x1234)}
+    packet = frame(0xAA, 5, 0x16, 0x34, 0x12, 50)
+    reply = decode(model, packet)
+    assert isinstance(reply, Reply) and reply.fields == {"mode": ("music", None)}
+    body = parse(schema_root(model.schema).Notify, packet, model.segments, model.status.segment_group_size).body.body
+    assert body.mode_body.external_id == 0x1234
+    assert intents.resumed(model, reply.fields["mode"], reply.fields.get) is None
 
 
 @pytest.mark.parametrize(

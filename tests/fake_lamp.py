@@ -477,7 +477,12 @@ class Lamp:
             records[7] = b"\x10" + bytes(8) + firmware + hardware + bytes(2)
             if Domain.physical_ic_count in self.versions:
                 extras[int(Domain.physical_ic_count)] = self.versions[Domain.physical_ic_count]
-            extras[0x42] = self._source_details()
+            if Read.TOUCH_KEY in self.speaks.model.status.bulk_connect:
+                device_flags = extras[0x42]
+                switches = (device_flags[0] & ~0x60) | (0x60 if self.power else 0)
+                extras[0x42] = bytes([switches]) + device_flags[1:]
+            elif "source_parts" in self.speaks.model.status.bulk_connect:
+                extras[0x42] = self._source_details()
         records |= {int(domain): extras[int(domain)] for domain in domains if int(domain) in extras}
         pages = []
         if Domain.segments in (int(domain) for domain in domains):
@@ -571,7 +576,9 @@ class Lamp:
 
     def _apply_register(self, command: Any, data: bytes) -> None:
         if data[:3] == b"\x33\x30\x0a":
-            self.bulk_settings[0x42] = bytes([0, 0, 0, data[3] << 7])
+            flags = bytearray(self.bulk_settings[0x42])
+            flags[3] = (flags[3] & 0x7F) | (data[3] << 7)
+            self.bulk_settings[0x42] = bytes(flags)
         else:
             self.camera[int(command.opcode)] = command.body.value
 

@@ -1,0 +1,47 @@
+"""Mode replies are independent of the active strip and music writers."""
+
+import pytest
+
+from custom_components.ha_govee_led_ble.models.h6144 import MODEL
+from custom_components.ha_govee_led_ble.models.vocab import ProtocolId, resolve
+from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, SegmentColour, frames
+from custom_components.ha_govee_led_ble.runtime.state import DeviceState
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from tests.fake_lamp import frame
+
+
+@pytest.mark.parametrize(
+    ("pair", "firmware", "hardware", "colour", "music", "rhythm"),
+    [
+        (ProtocolId(1, 1), "1.05.99", "1.00.01", 0x0B, 0x11, 17),
+        (ProtocolId(1, 2), "1.07.00", "1.00.01", 0x15, 0x11, 17),
+        (ProtocolId(2, 1), "2.03.99", "2.01.00", 0x15, 0x13, 3),
+        (ProtocolId(2, 1), "2.04.00", "2.01.00", 0x15, 0x13, 3),
+    ],
+)
+def test_mode_replies_across_controllers(pair, firmware, hardware, colour, music, rhythm) -> None:
+    model = resolve(MODEL, firmware, hardware, pair)
+    if colour == 0x0B:
+        command = frame(0x33, 5, colour, 17, 34, 51, 1, 0)
+        page = frame(0xAA, 0xA2, 1, bytes((1, 2, 3)) * 4)
+    else:
+        command = frame(0x33, 5, colour, 1, 17, 34, 51, bytes(5), 1, 0)
+        page = frame(0xAA, 0xA5, 1, bytes((31, 1, 2, 3)) * 3)
+    assert frames(model, SegmentColour((((1,), (17, 34, 51)),))) == [command]
+    assert frames(model, MusicIntent("rhythm", sensitivity=37, power_on=False)) == [frame(0x33, 5, music, rhythm, 37)]
+    state = DeviceState(lambda: model, retained_palette=False)
+
+    def observe(packet: bytes) -> None:
+        reply = decode(model, packet)
+        assert isinstance(reply, Reply)
+        state.observe(reply.fields, source=reply.key[0])
+
+    for kelvin in (3000, 0, 3000, -1):
+        observe(frame(0xAA, 5, 0x0B, 1, kelvin.to_bytes(2, "big", signed=True)))
+        assert state.value("mode") == ("static", kelvin)
+        observe(frame(0xAA, 5, 0x0C, rhythm, 37))
+        assert state.value("mode") == ("music", rhythm)
+        observe(frame(0xAA, 5, 0x14))
+        assert state.value("mode") == ("static", None)
+        observe(page)
+        assert state.value(("colour", 1)) == ((255, 185, 105) if kelvin > 0 else (1, 2, 3))

@@ -153,7 +153,9 @@ def confirmation_queries(m: Model, evidence: Evidence | None, values: Mapping[Fi
     """The reads that confirm a write, when a read does."""
     if evidence is None or evidence == ACK:
         return []
-    if m.status.bulk_connect and evidence in {Read.PARTS, Read.SEGMENTS, Read.POWER_ON_BEHAVIOUR}:
+    if (evidence == Read.PARTS and "source_parts" in m.status.bulk_connect) or (
+        evidence in {Read.SEGMENTS, Read.POWER_ON_BEHAVIOUR} and evidence in m.status.bulk_connect
+    ):
         return [Query(Read.BULK_STATUS)]
     if evidence == Read.SEGMENTS and Read.SEGMENTS not in m.status.bulk:
         queries = [

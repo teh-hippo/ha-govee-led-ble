@@ -85,8 +85,6 @@ async def test_an_unlisted_mode_leaves_only_the_mode_unknown(hass, setup_entry, 
     sku = lamp.speaks.model.sku
     lamp.power, lamp.mode = True, UNLISTED_MODE
     lamp.white_balance_position = bytes([37])
-    if Read.TOUCH_KEY in lamp.speaks.model.status.bulk:
-        lamp.bulk_omissions[Domain.colour_mode] = 99  # a touch key's combined reply carries no mode
     entry = await setup_entry(sku)
     assert entry.state is ConfigEntryState.LOADED, entry.reason
     entity, resolved = f"light.govee_{sku.lower()}", entry.runtime_data.resolved

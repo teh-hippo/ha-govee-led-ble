@@ -7,7 +7,7 @@ from custom_components.ha_govee_led_ble.models.h60b2 import MODEL
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.intents import PartPower, Power, SegmentColour, frames
+from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, PartPower, Power, SegmentColour, frames
 from custom_components.ha_govee_led_ble.runtime.status import UNKNOWN_MODE, Reply, decode
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
@@ -73,7 +73,7 @@ def test_sized_palette_activates_the_selected_destination() -> None:
     [
         ("14 01 0c 80", ("static", 3200)),
         ("15 00 ff ff", ("static", 0)),
-        ("16 34 12 58", ("music", 0x1234)),
+        ("16 34 12 58", ("music", None)),
         ("0f 4b ff", ("music", 0x4B)),
         ("13 4b 63 00 01 ff", ("music", 0x4B)),
         ("13 83 ff 00 01 ff", ("music", 0x83)),
@@ -85,6 +85,20 @@ def test_colour_mode_readback(body: str, expected: tuple[str, int | None]) -> No
     reply = decode(MODEL, payload + bytes([xor_checksum(payload)]))
     assert isinstance(reply, Reply)
     assert reply.fields["mode"] == expected
+
+
+@LAMP
+async def test_external_music_cannot_confirm_onboard_rhythm(hass, lamp) -> None:
+    lamp.power = True
+    lamp.mode = bytes.fromhex("16 4b 00 63")
+    lamp.ignore_writes = True
+    device = Device(hass, ADDRESS, MODEL)
+    try:
+        await device.refresh()
+        assert not await device.submit(MusicIntent("rhythm", sensitivity=99, power_on=False))
+        assert not device.state.field("mode").confirmed
+    finally:
+        await device.release()
 
 
 @pytest.mark.parametrize("lamp", [Speaks(MODEL, "synthetic", b"1.00.07", b"3.05.00", "segments", 3)], indirect=True)
@@ -210,14 +224,20 @@ async def test_master_ack_sets_all_heads_until_a_later_report(hass, lamp, monkey
 
 
 @LAMP
-@pytest.mark.parametrize("body", ["0f 4b 64 01 01", "0f 63 64", "0f 83 64", "16 4b 00 ff"])
-async def test_music_survives_reconnect(hass, lamp, body: str) -> None:
+@pytest.mark.parametrize(
+    ("body", "onboard"),
+    [("0f 4b 64 01 01", 0x4B), ("0f 63 64", 0x63), ("0f 83 64", 0x83), ("16 4b 00 ff", None)],
+)
+async def test_music_survives_reconnect(hass, lamp, body: str, onboard: int | None) -> None:
     lamp.mode = bytes.fromhex(body)
-    for _ in range(2):
-        device = Device(hass, ADDRESS, MODEL)
-        async with asyncio.timeout(5):
-            await device.refresh()
-        assert device.state.value("mode") == ("music", lamp.mode[1])
+    device = Device(hass, ADDRESS, MODEL)
+    try:
+        for _ in range(2):
+            async with asyncio.timeout(5):
+                await device.refresh()
+            assert device.state.value("mode") == ("music", onboard)
+            await device.link.release()
+    finally:
         await device.release()
 
 

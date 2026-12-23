@@ -93,10 +93,12 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   These differences have not been verified on physical strips.
   Multi-colour strips with ambiguous colour positions cannot restore externally started music from the name alone.
   White balance cannot be restored from gains with no writable position.
-- **Earlier static modes on shared pages.** H612A, H617A, H617C, H617E, H617F, H618A, H619A, H6006, H6008, H600A,
+- **External music on floor lamps.** On H6072, H6076 and H60B2, an external music report indicates music
+  but cannot name, resume or confirm an onboard preset, even if the numbers match.
+- **Earlier static modes on shared pages.** H612A, H6144, H617A, H617C, H617E, H617F, H618A, H619A, H6006, H6008, H600A,
   H600B and H601C read colour for `02`, `0B`, `0D` and `15`.  `14` selects static mode without a new colour.
-  On the seven strips a positive whole-strip temperature supplies colour, while section replies supply levels.
-  We have no capture of `02` or `0B` from these twelve.  For H6072 and H6076 both `14` and `15` carry colour settings.
+  On these strips a positive whole-strip temperature supplies colour, while section replies supply levels.
+  These earlier layouts have not been verified across all listed devices.  For H6072 and H6076 both `14` and `15` carry colour settings.
   We accept both `0D` and `15` for H60A1, but only `0D` for H70B1.
   We do not treat `0D` as confirmation of a static colour for H1A42, H1A43, H1AB2, H605C, H6072, H6076,
   H607C, H61E5, H61F5, H705A, H705F or H70C2.  An unrecognised mode leaves the mode unknown and can raise an unexpected-message notice.
@@ -123,7 +125,9 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   Only the second is read, and no reset is offered.
 - **No general protocol ID query fallback.** Identity normally uses advertisements, with an existing entry's
   configured protocol ID as a fallback on H6102. H6195 requires a query reply and does not compare it against
-  the advertisement.  For 2/1 we have not established whether the queried ID also selects the music command.
+  the advertisement.  The reference uses percentage brightness and music selector `13` for an advertised
+  2/1 controller.  We cannot establish that a 2/1 query reply alone means the same thing.
+  The integration still uses the 6–254 brightness register and selector `0E` for both cases.
   On H6102, H6125 and H6127 below firmware 1.03.01 and H6117 below hardware 1.00.02,
   the locally observed ID alone may not distinguish every controller the reference can reopen.
 - **Additional identity inputs and rule conditions are not built:** identity from the encryption handshake or
@@ -224,8 +228,8 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   The strip allows one Bluetooth connection at a time.  Close the other connection if Home Assistant cannot connect.
   The warm endpoint, effects, power-on behaviour, reconnects in Home Assistant and other protocol IDs have no owner confirmation.
 
-- **H6125 protocol 10/3 before firmware 1.03.01.** The integration uses the newer brightness,
-  music and blending controls, matching how the reference discovers and pairs 10/3 devices.
+- **H6125 and H6127 protocol 10/3 before firmware 1.03.01.** Both support blending.
+  H6127 still has a single colour section, keeps its original music selector and uses a 6–254 brightness register on 1.x hardware.
   Below this firmware threshold, the reference would retain an older registration if one existed.
   We found no pairing path that creates such a record for 10/3.  We have not confirmed this
   protocol and firmware combination on hardware or observed a control failure.

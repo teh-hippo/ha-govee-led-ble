@@ -1,4 +1,6 @@
-"""Touch keys use a selected write and a packed device status read."""
+"""Packed connection state, standalone page reads and protocol-specific touch keys."""
+
+from dataclasses import replace
 
 import pytest
 from homeassistant.const import STATE_OFF, STATE_ON
@@ -7,10 +9,11 @@ from custom_components.ha_govee_led_ble.models.h6020 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register, resolve
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
+from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call
-from tests.fake_lamp import bulk_frames
+from tests.fake_lamp import ADDRESS, bulk_frames
 
 _GROUP = "ac 03 07 42 36 7a 71 79 a5 41"
 
@@ -20,11 +23,59 @@ def _frame(text: str) -> bytes:
     return payload + bytes([xor_checksum(payload)])
 
 
+@pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
+@pytest.mark.parametrize("code", [1, 2, 3])
+async def test_combined_connection_then_standalone_poll_and_section_confirmation(hass, lamp, code: int) -> None:
+    lamp.power, lamp.brightness = True, 37
+    lamp.segments[5] = (54, (1, 2, 3))
+    device = Device(hass, ADDRESS, replace(MODEL, pacing=replace(MODEL.pacing, state_poll=0, segment_poll=0)))
+    device.advertisement({0x8803: bytes((0xEC, 0, 1, code))}, lamp.speaks.name)
+    device.link.hold = True
+    await device.refresh()
+    assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [_frame(_GROUP), _frame("aa a3")]
+    assert device.identity.firmware == lamp.speaks.firmware.decode()
+    assert device.identity.hardware == lamp.speaks.hardware.decode()
+    assert device.state.value("power") is True
+    assert device.state.value("brightness") == 37
+    assert device.state.value(("colour", 6)) == (1, 2, 3)
+    assert device.state.value("touch_key") == (0 if code == 3 else None)
+    lamp.written.clear()
+    await device.refresh()
+    assert lamp.written == [_frame(query) for query in ("aa 01", "aa 04", "aa 05 01", "aa a5 01", "aa a5 02")]
+    lamp.written.clear()
+    assert await device.submit(intents.SegmentBrightness((6,), 60))
+    await device.release()
+    assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [_frame("aa a5 02"), _frame("aa 01")]
+
+
+@pytest.mark.parametrize(("records", "power"), [("01 01 00 42 03 20 00 00", True), ("42 03 80 00 00 01 01 01", False)])
+def test_packed_light_or_base_overrides_master_without_inventing_touch(records: str, power: bool) -> None:
+    model = resolve(MODEL, None, None, (1, 3))
+    payload = bytes.fromhex(
+        "07 11 10 00 01 02 03 04 05 06 07 01 00 0c 03 05 01 00 00"
+        " 07 0d 11 01 02 03 04 05 06 01 02 03 04 05 06"
+        " 04 01 25 05 03 04 03 01 " + records
+    )
+    assembly = BulkAssembly()
+    for packet in bulk_frames(payload):
+        reply = decode(model, packet, assembly)
+    assert isinstance(reply, Reply)
+    assert reply.identity == {
+        "firmware": "1.00.12",
+        "hardware": "3.05.01",
+        "wifi_firmware": "1.02.03",
+        "wifi_hardware": "4.05.06",
+    }
+    assert reply.fields == {"power": power, "brightness": 37, "mode": ("scene", 259)}
+
+
 @pytest.mark.parametrize("identity", [None, (1, 1), (1, 2)])
 def test_no_touch_key_without_protocol_three(identity: tuple[int, int] | None) -> None:
     model = resolve(MODEL, None, None, identity)
     assert model.controls == {Control.GRADUAL}
     assert Read.TOUCH_KEY not in model.setting_reads
+    reply = decode(model, _frame("ac 00 0100 06 0300 4204 40000080"))
+    assert isinstance(reply, Reply) and reply.fields == {"power": True}
     with pytest.raises(ValueError, match="no touch key"):
         intents.frames(model, intents.SetRegister(Register.TOUCH_KEY, 1))
 
@@ -40,17 +91,18 @@ def test_touch_key_confirmation(value: int, flags: str) -> None:
     assert intents.frames(model, intents.Query(Read.TOUCH_KEY)) == [_frame(_GROUP)]
     reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 ffff00 {flags}"))
     assert isinstance(reply, Reply)
-    assert reply.fields == {"touch_key": value}
-    assert decode(model, _frame("ac 00 0100 05 0300 4203 ffffff")) is None
+    assert reply.fields == {"power": True, "touch_key": value}
+    assert decode(model, _frame("ac 00 0100 04 0300 4202 ffff")) is None
 
 
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
 async def test_touch_key_reads_device_flags_after_switching(hass, setup_entry, lamp) -> None:
     lamp.bulk_settings[0x42] = bytes.fromhex("ffffff40")
+    lamp.bulk_omissions[7] = 1  # A settings reply alone cannot finish setup.
     entry = await setup_entry(MODEL.sku)
     switch = "switch.govee_h6020_touch_key"
     query = _frame(_GROUP)
-    assert query in lamp.written
+    assert lamp.written[:2] == [query, query]
     assert hass.states.get(switch).state == STATE_OFF
     lamp.written.clear()
     lamp.bulk_omissions[0x42] = 1
@@ -88,7 +140,7 @@ def test_unrelated_device_records_are_not_touch_key_evidence() -> None:
     assert reply.fields == {}
     scene = decode(model, _frame("ac 00 0100 0b 0300 4204 00000080 0503 040301"))
     assert isinstance(scene, Reply)
-    assert scene.fields == {"touch_key": 1, "mode": ("scene", 259)}
+    assert scene.fields == {"power": False, "touch_key": 1, "mode": ("scene", 259)}
 
 
 def test_combined_read_replaces_only_a_complete_section_palette() -> None:

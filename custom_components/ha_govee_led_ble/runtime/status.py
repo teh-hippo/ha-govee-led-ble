@@ -760,12 +760,10 @@ def _bulk_fields(model: Model, name: str | None, body: Any) -> dict[FieldKey, ob
                 for p in model.parts
                 if p.enable < len(body.parts)
             }
-        case Read.POWER_ON_BEHAVIOUR | Read.GRADUAL | Read.TOUCH_KEY:
+        case Read.POWER_ON_BEHAVIOUR | Read.GRADUAL:
             if name not in model.reads:
                 return {}
-            if name == Read.GRADUAL:
-                return {name: body.value}
-            return {name: int(body.state if name == Read.POWER_ON_BEHAVIOUR else body.enabled)}
+            return {name: body.value if name == Read.GRADUAL else int(body.state)}
     return None
 
 
@@ -774,12 +772,17 @@ def _bulk_reply(model: Model, payload: Any, factory_geometry: Callable[[], Geome
     identity: dict[str, str] = {}
     seen: set[tuple[int, int]] = set()
     chunks = bytearray()
+    switches_on: bool | None = None
     for record in payload.records:
         name, body = getattr(record.domain, "name", None), record.body
         if name == "section_chunk":
             chunks.extend(body.payload)
             continue
-        if name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
+        if name == Read.TOUCH_KEY:
+            switches_on = body.is_on
+            if name in model.reads and body.enabled is not None:
+                fields[name] = int(body.enabled)
+        elif name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             count = int.from_bytes(body[:2], "big", signed=True)
             if installed := _installed_lights(geometry, count, (name, 0)):
@@ -804,6 +807,8 @@ def _bulk_reply(model: Model, payload: Any, factory_geometry: Callable[[], Geome
         if key in seen:
             raise ValueError("duplicate bulk record")
         seen.add(key)
+    if switches_on is not None:
+        fields["power"] = switches_on
     if chunks:
         try:
             packed = parse(schema_root(model.schema).PackedSections, bytes(chunks))

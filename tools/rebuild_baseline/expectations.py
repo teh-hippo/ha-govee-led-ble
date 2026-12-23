@@ -318,10 +318,6 @@ H6020_LIVE_KELVIN_RANGE = (
     "master clamped colour temperature to 2200..6500 from an unrouted helper; the live reference screen clamps "
     "product type 210 to 2700..6500"
 )
-H6020_VERSION_READS = (
-    "master omitted firmware and hardware queries from H6020's read domains; the reference reads both on setup and "
-    "the rebuild reads them on every connection"
-)
 H6076_KELVIN_WITHOUT_PROTOCOL_ID = (
     "master gave 2700..6500 K unless protocol ID was 1/1; the reference gives 2200..6500 K whenever protocol type is "
     "not 2, including when no protocol ID is advertised"
@@ -742,6 +738,12 @@ H6125_PERCENT = (
 )
 H6125_REGISTER = (*H6125_ORIGINAL, *H6125_LOCAL, *H6125_FORMAT_ZERO, *H6125_EXTENDED)
 H6125_REFERENCE_DIFFERENCES = (
+    (
+        tuple(f"=pact1.1-fw{firmware}-hw1.00.04" for firmware in ("1.03.01", "1.04.00", "1.06.99", "1.07.00")),
+        ("=brightness.1", "=brightness.50"),
+        "differs",
+        "the active brightness control uses 6..254 on 1.x hardware; the 20 minimum belongs to a separate effect route",
+    ),
     (H6125_REGISTER, ("boolean.gradual.",), "differs", "the 1/x controller reads and writes 14, not A3"),
     (
         (*H6125_ORIGINAL, *H6125_LOCAL, *H6125_FORMAT_ZERO),
@@ -1071,6 +1073,10 @@ HDMI_GATE = "Master transposed Wi-Fi firmware and hardware; only hardware 2.01.1
 REPORTED_ZERO = "the reference sends a reported brightness of zero back; Home Assistant still asks for at least one"
 KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     *((sku, "", "=brightness.0", "extra", REPORTED_ZERO) for sku in ("H600A", "H6093")),
+    *(
+        (sku, f"=pact1.1-fw{firmware}-hw2.01.00", "=brightness.0", "extra", REPORTED_ZERO)
+        for sku, firmware in (("H6125", "1.03.01"), ("H6125", "2.04.00"), ("H6127", "2.04.00"))
+    ),
     ("H6093", "", "color_temp.", "refused", "master exposed compatibility Kelvin without a native projector control"),
     ("H6093", "", "effect.advanced.template:projector:", "refused", "projector layer authoring is not implemented"),
     ("H6093", "", "effect.single-layer.template:projector:", "refused", "projector layer authoring is not implemented"),
@@ -1931,8 +1937,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H601C", "unidentified", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     ("H6020", "unidentified", "color_temp.below_min", "differs", H6020_LIVE_KELVIN_RANGE),
     ("H6020", "unidentified", "color_temp.min", "differs", H6020_LIVE_KELVIN_RANGE),
-    ("H6020", "unidentified", "query.firmware", "extra", H6020_VERSION_READS),
-    ("H6020", "unidentified", "query.hardware", "extra", H6020_VERSION_READS),
     ("H607C", "pact", "query.colour_mode", "differs", LIVE_SCREEN_COLOUR_MODE_SELECTOR),
     *(
         (
