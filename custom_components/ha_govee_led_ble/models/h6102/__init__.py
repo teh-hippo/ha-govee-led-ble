@@ -100,6 +100,7 @@ MODEL = Model(
                         status_mode_colour=False,
                         status_mode_colour_layout=None,
                         status_legacy_scene_id=False,
+                        status_remapped_mode=True,
                     ),
                 ),
             ),
@@ -116,6 +117,7 @@ MODEL = Model(
                 status_mode_colour=True,
                 status_mode_colour_layout=WholeColourLayout.FLAGGED,
                 status_legacy_scene_id=True,
+                status_remapped_mode=False,
             ),
         ),
         Rule(

@@ -1,4 +1,4 @@
-"""Brightness on strips that move from a dedicated page to the shared section controller."""
+"""H6125 and H6127 controller selection, independent of section count and music writer."""
 
 from .vocab import (
     EARLY_COMMANDS,
@@ -13,6 +13,7 @@ from .vocab import (
 )
 
 TEN_THREE = frozenset({ProtocolId(10, 3)})
+SHARED_PAGE = (When("1.03.01"), When(protocol_ids=TEN_THREE))
 _REGISTER = BrightnessRegister(6, 254)
 
 brightness = Rule(

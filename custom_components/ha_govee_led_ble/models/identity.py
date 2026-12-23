@@ -62,6 +62,7 @@ class ProtocolSelection:
 class IdentityPolicy:
     protocol_ids: frozenset[ProtocolId]
     reads: tuple[ConnectRead, ...] = VERSION_READS
+    prefer_advertised_protocol_id: bool = False
     protocol_id_names: tuple[str, ...] | None = None
     protocol_routes: tuple[tuple[tuple[str, ...], frozenset[ProtocolId]], ...] = ()
     original_controller_names: tuple[str, ...] = ()
@@ -76,6 +77,10 @@ class IdentityPolicy:
     @property
     def queries_protocol(self) -> bool:
         return any(step.read is Read.PROTOCOL_ID for step in self.reads)
+
+    def needs_protocol_query(self, observed: AdvertisedProtocols | None) -> bool:
+        """Only a pairless observation can fall back to a query. Validate any advertised IDs together."""
+        return self.queries_protocol and not (self.prefer_advertised_protocol_id and observed and observed.ids)
 
     def accepts_discovery_name(self, name: str, *, has_protocol_id: bool) -> bool:
         if not name.startswith("GVH"):
@@ -112,7 +117,7 @@ class IdentityPolicy:
     def protocol(
         self, observed: AdvertisedProtocols | None, queried: ProtocolId | None, configured: ProtocolId | None
     ) -> ProtocolSelection:
-        if self.queries_protocol:
+        if self.needs_protocol_query(observed):
             return self.select(queried) if queried is not None else ProtocolSelection(None, None)
         if observed is None:
             if self.protocol_routes and configured not in self.protocol_ids:

@@ -107,10 +107,10 @@ MODEL = Model(
         ),
         Rule(
             "only advertised controllers report onboard music settings",
-            cases=whole_light.advertised_music_replies(_PROTOCOL_IDS),
+            cases=whole_light.advertised_music_replies(_ADVERTISED_CONTROLLER),
             otherwise=Outcome(status_inline_music=None),
         ),
-        whole_light.music_confirmation(_PROTOCOL_IDS, whole_light.COLOUR_CONFIRM),
+        whole_light.music_confirmation(_ADVERTISED_CONTROLLER, whole_light.COLOUR_CONFIRM),
         Rule(
             "plain catalogue scenes or the Telink built-in list",
             cases=(
@@ -143,7 +143,7 @@ MODEL = Model(
             "remapped advertised controllers offer Dynamic and Soft; firmware and board qualify palette music",
             cases=(
                 Case(
-                    whole_light.palette_versions(_PROTOCOL_IDS),
+                    whole_light.palette_versions(_ADVERTISED_CONTROLLER),
                     Outcome(capabilities_music=True, music=RGB_MUSIC_WITH_PALETTE),
                 ),
                 Case((_ADVERTISED_CONTROLLER,), Outcome(capabilities_music=True, music=RGB_MUSIC)),

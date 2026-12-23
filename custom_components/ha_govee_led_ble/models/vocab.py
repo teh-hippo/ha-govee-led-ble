@@ -823,6 +823,7 @@ class Outcome:
     status_connect: tuple[ConnectRead, ...] | _Unset = _Unset.VALUE
     status_kelvin_bars: tuple[tuple[int, ...], ...] | _Unset = _Unset.VALUE
     status_legacy_scene_id: bool | _Unset = _Unset.VALUE
+    status_remapped_mode: bool | _Unset = _Unset.VALUE
     status_mode_colour: bool | _Unset = _Unset.VALUE
     status_inline_music: InlineMusic | _Unset | None = _Unset.VALUE
     status_mode_colour_layout: WholeColourLayout | _Unset | None = _Unset.VALUE
@@ -912,6 +913,7 @@ class Outcome:
             (("status", "connect"), self.status_connect),
             (("status", "kelvin_bars"), self.status_kelvin_bars),
             (("status", "legacy_scene_id"), self.status_legacy_scene_id),
+            (("status", "remapped_mode"), self.status_remapped_mode),
             (("status", "mode_colour"), self.status_mode_colour),
             (("status", "mode_colour_layout"), self.status_mode_colour_layout),
             (("status", "mode_pair_colour"), self.status_mode_pair_colour),
@@ -1174,6 +1176,7 @@ def resolve(
     protocol_id: ProtocolId | tuple[int, int] | None = None,
     *,
     protocol_known: bool = True,
+    protocol_advertised: bool = False,
     wifi_firmware: str | None = None,
     wifi_hardware: str | None = None,
     lights: int | None = None,
@@ -1190,6 +1193,7 @@ def resolve(
         hardware,
         protocol_id,
         protocol_known=protocol_known,
+        protocol_advertised=protocol_advertised,
         wifi_firmware=wifi_firmware,
         wifi_hardware=wifi_hardware,
     )
@@ -1213,6 +1217,7 @@ def resolve_rules(
     protocol_id: ProtocolId | tuple[int, int] | None = None,
     *,
     protocol_known: bool = True,
+    protocol_advertised: bool = False,
     wifi_firmware: str | None = None,
     wifi_hardware: str | None = None,
 ) -> Model:
@@ -1226,6 +1231,7 @@ def resolve_rules(
         protocol_known,
         parse(wifi_firmware),
         parse(wifi_hardware),
+        protocol_advertised,
     )
     resolved = _given(model, [rule.outcome(seen) for rule in model.rules])
     if selection.unlisted:

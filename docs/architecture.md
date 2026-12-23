@@ -233,12 +233,13 @@ When a single combined reply supplies both identity and state, resolve its ident
 Do not add a second query, delay or separate Bluetooth stack to reproduce these logical steps.
 
 1. Learn the identity from the sources the model declares. Most protocol IDs come from advertisements.
-   Models that declare `Read.PROTOCOL_ID` take the pair from its reply on the current connection instead.
+   `Read.PROTOCOL_ID` asks for the pair on the current connection.  A model can prefer a complete advertisement
+   and use that query only when the pair is missing.
    The integration registers every lamp for HA's active scanning, which lets capable scanners request a scan
    response. The user's proxy settings still apply. Read firmware, hardware and any extra identity values
    on connection, after any encryption handshake.
 2. Check the selected source.  Refuse and log conflicting IDs from that source.
-   A query-selected model does not compare its reply with advertised IDs.
+   A rule can require an advertised ID when the same pair from a query does not establish that controller.
    Wait for required identity information.  An incomplete advertisement does not erase a known ID.
    If the model permits operation without an ID, only conditions that do not test it can match.
 3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh makes the model's

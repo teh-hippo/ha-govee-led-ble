@@ -51,6 +51,8 @@ def explain(model: Model, frame: bytes) -> Unexpected | None:
         if detail is None:  # a kind of message the model leaves alone, such as a timer
             return Unexpected(kind(frame), "not described")
         return Unexpected(kind(frame), _reason(error), reportable=True)
+    if not model.status.remapped_mode and getattr(detail, "remapped_only", False):
+        return Unexpected(kind(frame), "not described", reportable=True)
     if _is_opaque_mode(detail):
         if model.status.inline_music is InlineMusic.DEVICE_STYLE and getattr(detail, "device_music", None) is not None:
             return None

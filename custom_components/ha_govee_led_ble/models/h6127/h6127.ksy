@@ -169,25 +169,38 @@ types:
     seq:
       - id: selector
         type: u1
-        valid:
-          any-of: [0x02, 0x0b, 0x0d, 0x15, 0x04, 0x0a, 0x01, 0x11, 0x13]
       - id: mode_body
         size: 16
         type:
           switch-on: selector
           cases:
+            0x01: plain_music_music_reply
             0x02: colour_reply
-            0x0b: colour_reply
-            0x0d: colour_reply
-            0x15: static_reply
+            0x03: music_reply
             0x04: scene_reply
             0x0a: diy_reply
-            0x01: plain_music_music_reply
+            0x0b: colour_reply
+            0x0c: music_reply
+            0x0d: colour_reply
+            0x0e: music_reply
             0x11: music_reply
             0x13: music_reply
+            0x14: static_indicator
+            0x15: static_reply
     instances:
+      remapped_only:
+        value: selector == 0x03 or selector == 0x0c or selector == 0x0e or selector == 0x14
       mode:
-        value: 'selector == 0x02 or selector == 0x0b or selector == 0x0d ? standard_status::colour_mode::whole_static : (selector == 0x15 ? standard_status::colour_mode::static : (selector == 0x04 ? standard_status::colour_mode::scene : (selector == 0x0a ? standard_status::colour_mode::diy : standard_status::colour_mode::music)))'
+        value: >-
+          selector == 0x02 or selector == 0x0b or selector == 0x0d ? standard_status::colour_mode::whole_static : selector == 0x15 ? standard_status::colour_mode::static :
+          selector == 0x14 ? standard_status::colour_mode::big_endian_static :
+          selector == 0x04 ? standard_status::colour_mode::scene :
+          selector == 0x0a ? standard_status::colour_mode::diy : standard_status::colour_mode::music
+  static_indicator:
+    doc: Selects static mode without supplying a colour.
+    seq:
+      - id: unknown_tail
+        size-eos: true
   colour_reply:
     doc: |
       Standalone colour chooses the flagged interpretation by resolved identity.
@@ -989,6 +1002,10 @@ types:
       - id: unknown_tail
         size-eos: true
   static_reply:
+    instances:
+      modern:
+        pos: 0
+        type: modern_colour_reply
     seq:
       - id: sub
         type: u1

@@ -93,7 +93,6 @@ MODEL = Model(
                         status_connect=STANDARD_READS,
                         status_polled=STANDARD_POLLED,
                         status_mode_colour=False,
-                        status_mode_colour_layout=None,
                     ),
                 ),
             ),
@@ -108,7 +107,6 @@ MODEL = Model(
                     PolledRead(Read.COLOUR_MODE, Clock.STATE),
                 ),
                 status_mode_colour=True,
-                status_mode_colour_layout=WholeColourLayout.FLAGGED,
             ),
         ),
         Rule(
@@ -194,6 +192,11 @@ MODEL = Model(
                 ),
             ),
             otherwise=Outcome(music_recipe=None),
+        ),
+        Rule(
+            "mode reply controller",
+            cases=(Case(early_strips.SHARED_PAGE, Outcome(status_remapped_mode=True, status_mode_colour_layout=None)),),
+            otherwise=Outcome(status_remapped_mode=False, status_mode_colour_layout=WholeColourLayout.FLAGGED),
         ),
         Rule(
             "section blending",

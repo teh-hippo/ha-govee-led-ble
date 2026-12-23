@@ -152,6 +152,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             identity.hardware,
             protocol_id,
             protocol_known=identity.protocol_known,
+            protocol_advertised=identity.protocol_advertised,
             wifi_firmware=identity.wifi_firmware,
             wifi_hardware=identity.wifi_hardware,
         )

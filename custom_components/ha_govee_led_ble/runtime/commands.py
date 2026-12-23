@@ -501,7 +501,7 @@ class Commands:
         """The routine poll. A new connection reads everything, identity first, as the reference does: a firmware
         update reboots the lamp, which ends the link. A held one reads what is due, and everything once power changed
         outside the integration. Queued requests go ahead of the state reads unless the caller needs all of them."""
-        if self.model.identity.require_listed_protocol_id and not self.model.identity.queries_protocol:
+        if self.model.identity.require_listed_protocol_id and not self.identity.needs_protocol_query:
             _ = self.identity.protocol_id
         async with self._lock, self.link.session() as new:
             if new:
@@ -596,6 +596,8 @@ class Commands:
             if self.identity.model.status.bulk_connect:
                 await self.read([Query(Read.BULK_STATUS)], identity=True)
             for step in self.model.identity.reads:
+                if step.read is Read.PROTOCOL_ID and not identity.needs_protocol_query:
+                    continue
                 queries = self._queries(self.identity.current, step.read)
                 if step.reply_interval is None:
                     fallback = (
@@ -1151,6 +1153,8 @@ class Commands:
                     [frame], self.identity.current.pacing.read, required=required, before_write=before_write
                 )
                 if answered(event) or ask_once:
+                    break
+                if query.read is Read.PROTOCOL_ID and self.identity.protocol_advertised:
                     break
                 if poll:
                     before_write = partial(self._yield_poll, query.read)

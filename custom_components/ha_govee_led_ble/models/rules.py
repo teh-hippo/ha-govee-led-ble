@@ -55,6 +55,7 @@ class Seen:
     protocol_known: bool
     wifi_firmware: Version | None = None
     wifi_hardware: Version | None = None
+    protocol_advertised: bool = False
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,7 @@ class When:
     _: KW_ONLY
     hardware_below: str | None = None
     protocol_ids: frozenset[ProtocolId] | None = None
+    advertised_only: bool = False
     firmware_one_of: frozenset[str] | None = None
     hardware_one_of: frozenset[str] | None = None
     wifi_firmware_below: str | None = None
@@ -98,6 +100,8 @@ class When:
         return frozenset(versions | ({IdentityValue.PROTOCOL_ID} if self.protocol_ids is not None else set()))
 
     def __post_init__(self) -> None:
+        if self.advertised_only and not self.protocol_ids:
+            raise ValueError("an advertised controller rule needs protocol IDs")
         unseen = Seen(None, None, None, protocol_known=False)
         for _name, _value, least, below, one_of in self._bounds(unseen):
             for version in (*filter(None, (least, below)), *(one_of or ())):
@@ -107,6 +111,8 @@ class When:
     def holds(self, seen: Seen) -> bool:
         """Whether every condition holds. A value the lamp has not reported holds none."""
         if self.protocol_ids is not None and (not seen.protocol_known or seen.protocol_id not in self.protocol_ids):
+            return False
+        if self.advertised_only and not seen.protocol_advertised:
             return False
         for _name, value, least, below, one_of in self._bounds(seen):
             if least is None and below is None and one_of is None:
@@ -326,7 +332,10 @@ def _samples(model: Model) -> Iterator[Seen]:
     """One identity for each way the rules tell lamps apart."""
     unseen = Seen(None, None, None, protocol_known=False)
     points: dict[IdentityValue, set[Version | None]] = {value: {(0, 0, 0)} for value in _VERSIONS}
+    advertised: set[ProtocolId] = set()
     for when in (when for rule in model.rules for case in rule.cases for when in case.when):
+        if when.advertised_only and when.protocol_ids:
+            advertised.update(when.protocol_ids)
         for value, _seen, least, below, one_of in when._bounds(unseen):
             points[value] |= {parse(version) for version in filter(None, (least, below))}
             points[value] |= {
@@ -337,4 +346,7 @@ def _samples(model: Model) -> Iterator[Seen]:
         points[value].add(None)
     firmware, hardware, wifi_firmware, wifi_hardware = (points[value] for value in _VERSIONS)
     for found in product(firmware, hardware, (*model.identity.protocol_ids, None), wifi_firmware, wifi_hardware):
-        yield Seen(found[0], found[1], found[2], True, found[3], found[4])
+        seen = Seen(found[0], found[1], found[2], True, found[3], found[4])
+        yield seen
+        if seen.protocol_id in advertised:
+            yield replace(seen, protocol_advertised=True)

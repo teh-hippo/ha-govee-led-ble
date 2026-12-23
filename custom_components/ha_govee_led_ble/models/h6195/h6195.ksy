@@ -84,7 +84,7 @@ types:
       - id: sub
         type: u1
         valid:
-          any-of: [0x04, 0x0a, 0x0d, 0x0e]
+          any-of: [0x04, 0x0a, 0x0d, 0x0e, 0x13]
       - id: sub_body
         size: 16
         type:
@@ -93,7 +93,8 @@ types:
             0x04: scene_with_music
             0x0a: diy_selector
             0x0d: colour
-            0x0e: styled_music(true)
+            0x0e: styled_music(false)
+            0x13: styled_music(true)
   status_query:
     seq:
       - id: domain
@@ -157,24 +158,32 @@ types:
       - id: selector
         type: u1
         valid:
-          any-of: [0x02, 0x04, 0x0a, 0x0d, 0x0e, 0x13]
+          any-of: [0x02, 0x03, 0x04, 0x0a, 0x0c, 0x0d, 0x0e, 0x11, 0x13]
       - id: mode_body
         size: 16
         type:
           switch-on: selector
           cases:
             0x02: ambiguous_reply
+            0x03: music_reply
             0x04: scene_reply
             0x0a: diy_reply
+            0x0c: music_reply
             0x0d: ambiguous_reply
-            0x0e: styled_music_reply
+            0x0e: music_reply
+            0x11: music_reply
             0x13: music_reply
     instances:
+      device_music:
+        size: 16
+        pos: 1
+        type: music_reply
+        if: mode == standard_status::colour_mode::music
       mode:
         value: |
           selector == 0x02 or selector == 0x0d ? standard_status::colour_mode::whole_static :
-          selector == 0x0e or selector == 0x13 ? standard_status::colour_mode::music :
-          selector == 0x04 ? standard_status::colour_mode::scene : standard_status::colour_mode::diy
+          selector == 0x04 ? standard_status::colour_mode::scene :
+          selector == 0x0a ? standard_status::colour_mode::diy : standard_status::colour_mode::music
   early_upload_body:
     seq:
       - id: palette
@@ -207,7 +216,7 @@ types:
     instances:
       tail_size:
         value: 16
-    doc: A register the lamp scales to its own range, not a percentage.
+    doc: A percentage on advertised 2/1, otherwise a scaled register.
     seq:
       - id: register
         type: u1
@@ -240,18 +249,22 @@ types:
         size: 8
   styled_music:
     params:
-      - id: allow_uploaded_modes
+      - id: has_style
         type: bool
     seq:
       - id: mode_id
         type: u1
         enum: selectors::music_mode
         valid:
-          expr: has_inline_colour or (allow_uploaded_modes and (_ == selectors::music_mode::bloom or _ == selectors::music_mode::shiny))
+          expr: has_inline_colour or _ == selectors::music_mode::bloom or _ == selectors::music_mode::shiny
       - id: sensitivity
         type: u1
         valid:
           max: 99
+      - id: style
+        type: u1
+        valid: 0
+        if: has_style and has_inline_colour
       - id: has_fixed_colour
         type: u1
         valid:
@@ -260,8 +273,8 @@ types:
       - id: rgb
         type: shared_values::rgb
         if: has_inline_colour and has_fixed_colour == 1
-      - id: unknown_tail
-        size-eos: true
+      - id: padding
+        type: zero_body
     instances:
       has_inline_colour:
         value: mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
@@ -683,29 +696,27 @@ types:
       has_inline_colour:
         value: mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
   music_reply:
-    doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
+    doc: The device picker reads style and colour independently of the effect code. Uploaded effects need only code and sensitivity.
     seq:
       - id: mode_id
         type: u1
         enum: selectors::music_mode
       - id: sensitivity
         type: u1
-      - id: style
-        type: u1
-        if: has_inline_style
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_style
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
     instances:
-      has_inline_style:
-        value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
-          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
+      styled:
+        pos: 0
+        type: styled_music_reply
+      style:
+        pos: 2
+        type: u1
+      has_fixed_colour:
+        pos: 3
+        type: u1
+      rgb:
+        pos: 4
+        type: shared_values::rgb
+        if: has_fixed_colour != 0
   version_reply:
     seq:
       - id: text_bytes
@@ -735,11 +746,13 @@ types:
         type: lamp_reports_brightness_reply
   lamp_reports_brightness_reply:
     seq:
-      - id: value
-        doc: As the model's brightness reply carries it.
+      - id: raw
         type: u1
       - id: unknown_tail
         size-eos: true
+    instances:
+      value:
+        value: 'raw == 0 ? 1 : raw'
   ack_reply:
     params:
       - id: protocol

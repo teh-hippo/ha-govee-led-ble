@@ -66,6 +66,14 @@ Star Flash requires a saved secondary colour.  If an older document omitted it, 
 the background colour explicitly.
 
 H6195 on 1/1 or 2/1 below firmware 1.03.00 offers only the seven built-in scenes.  Protocol 1/2 supports scene uploads regardless of firmware.
+H6195 now uses its advertised protocol ID when available.  Unlisted or conflicting advertised IDs prevent setup.
+Advertised 2/1 uses percentage brightness and offers Bloom and Shiny from firmware 2.04.00 on hardware 2.01.x
+or 3.x except 3.04.x.  Without an advertised ID, the existing query-based controls remain unchanged.
+
+H6102, H6125 and H6127 from firmware 1.03.01 and H6117 from hardware 1.00.02 recognise additional
+music replies and a static mode indicator that reports no colour.  H6125 and H6127 also use this reader
+on earlier firmware with protocol 10/3.  Only a matching music code can identify a preset.
+
 H6199 onboard music on 2/1, 3/1 and 4/1 accepts sensitivity 0–99 and defaults to 99.  Change saved values of 100 to 99 before applying.
 
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
@@ -164,7 +172,8 @@ Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
 Unlisted 10/4 uses the unlisted-ID 10/3 fallback.
 
 The original H6127 controller uses 2700–6500 K.  Firmware 1.03.01 switches to fifteen sections and 2000–9000 K.
-Before that switch, protocol 10/3 supports blending but keeps the original music selector.
+Before that switch, protocol 10/3 supports blending and keeps the original music selector.
+Its single section reports a positive temperature but no direct RGB in the mode reply.
 Before firmware 1.01.20, the editor accepts up to four colours per palette rather than eight.
 Music palettes offer Spectrum and Rolling, with Rhythm added at 1.01.20.
 The original editor uses multipart palette transfers, even on firmware

@@ -121,14 +121,14 @@ MODEL = Model(
         Rule(
             "music mode menu",
             cases=(
-                Case(whole_light.palette_versions(_PROTOCOL_IDS), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
+                Case(whole_light.palette_versions(_MATCH_PROTOCOL), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
                 Case((_MATCH_PROTOCOL,), Outcome(music_modes=RGB_MUSIC.modes)),
                 Case((When("1.07.00"),), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
                 Case((When("1.03.00"),), Outcome(music_modes=RGB_MUSIC.modes)),
             ),
             otherwise=Outcome(music_modes=_MUSIC_ONLY),
         ),
-        *whole_light.music_rules(_PROTOCOL_IDS, STANDARD_CONFIRM),
+        *whole_light.music_rules(_MATCH_PROTOCOL, STANDARD_CONFIRM),
         Rule(
             "scene options or built-in scenes",
             cases=(Case((_MATCH_PROTOCOL, When("1.03.00")), Outcome(scenes_uploads=True)),),

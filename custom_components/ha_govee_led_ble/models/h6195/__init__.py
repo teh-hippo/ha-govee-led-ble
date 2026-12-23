@@ -1,7 +1,8 @@
 """Govee Smart Multicolour Strip Light with two 10 m RGB strips."""
 
-from .. import status
+from .. import status, whole_light
 from ..vocab import (
+    COMPANION_WHOLE_COLOUR,
     EARLY_COMMANDS,
     EARLY_EDITOR_ROUTE,
     EDITOR_ROUTE,
@@ -9,7 +10,6 @@ from ..vocab import (
     RGB_MUSIC,
     RGB_MUSIC_WITH_PALETTE,
     RGB_SCENE_OPERATIONS,
-    STANDARD_CONFIRM,
     VERSION_READS,
     WHOLE_BASIC_FAMILIES,
     WHOLE_COLOUR,
@@ -40,20 +40,25 @@ from ..vocab import (
     When,
     WholeColourLayout,
     Writers,
+    brightness_percent,
     replace,
 )
 
 _LATER_IDS = frozenset({ProtocolId(2, 1)})
+_IDS = frozenset({ProtocolId(1, 1), ProtocolId(1, 2)}) | _LATER_IDS
 _BRIGHTNESS_REGISTER = BrightnessRegister(6, 254)
 _LATER = When(protocol_ids=_LATER_IDS)
+_ADVERTISED_LATER = replace(_LATER, advertised_only=True)
+_EARLY_PALETTE = When("1.07.00", "1.00.00", hardware_below="2.00.00")
 _BUILT_IN_SCENES = frozenset({4, 5, 7, 8, 9, 10, 16})
 _NUMBERED_EARLY_EDITOR = replace(EARLY_EDITOR_ROUTE, upload_destination=True)
 
 MODEL = Model(
     sku="H6195",
     identity=IdentityPolicy(
-        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2)}) | _LATER_IDS,
+        protocol_ids=_IDS,
         require_listed_protocol_id=True,
+        prefer_advertised_protocol_id=True,
         reads=(*VERSION_READS, ConnectRead(Read.PROTOCOL_ID)),
     ),
     capabilities=frozenset(
@@ -67,13 +72,8 @@ MODEL = Model(
         }
     ),
     geometry=Geometry(sections=1),
-    commands=StandardCommands(
-        kelvin=KelvinRange(2000, 9000),
-        brightness=_BRIGHTNESS_REGISTER.to_wire,
-        writers=Writers(static_colour=WHOLE_COLOUR, brightness=EARLY_COMMANDS.brightness, music_selector=WHOLE_MUSIC),
-    ),
+    commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
     status=StandardStatus(
-        brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
         connect=status.connection_reads,
         polled=(
             PolledRead(Read.POWER, Clock.EVERY_POLL),
@@ -84,7 +84,6 @@ MODEL = Model(
         mode_colour_layout=WholeColourLayout.SIGNED_KELVIN,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
-    confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},
     music=Music(),
     scenes=Scenes("h6195", operations=RGB_SCENE_OPERATIONS),
     palette=PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0),
@@ -113,17 +112,54 @@ MODEL = Model(
             otherwise=Outcome(effects_palette=_NUMBERED_EARLY_EDITOR, effects_palette_combined=_NUMBERED_EARLY_EDITOR),
         ),
         Rule(
-            "onboard palette music menu and sensitivity-only replies",
+            "the advertised colour picker sends its tint in both RGB fields",
             cases=(
                 Case(
-                    (When("1.07.00", "1.00.00", hardware_below="2.00.00"),),
+                    (When(protocol_ids=_IDS, advertised_only=True),),
+                    Outcome(commands_writers_static_colour=COMPANION_WHOLE_COLOUR),
+                ),
+            ),
+            otherwise=Outcome(commands_writers_static_colour=WHOLE_COLOUR),
+        ),
+        Rule(
+            "advertised controller brightness and music commands",
+            cases=(
+                Case(
+                    (_ADVERTISED_LATER,),
                     Outcome(
-                        music_modes=RGB_MUSIC_WITH_PALETTE.modes,
-                        status_inline_music=status.InlineMusic.STYLED_SENSITIVITY,
+                        commands_brightness=brightness_percent,
+                        status_brightness_reply=brightness_percent,
+                        commands_writers_brightness=Writers().brightness,
+                        commands_writers_music_selector=Writers().music_selector,
                     ),
                 ),
             ),
-            otherwise=Outcome(music_modes=RGB_MUSIC.modes, status_inline_music=status.InlineMusic.STYLED),
+            otherwise=Outcome(
+                commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
+                status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
+                commands_writers_brightness=EARLY_COMMANDS.brightness,
+                commands_writers_music_selector=WHOLE_MUSIC,
+            ),
         ),
+        Rule(
+            "onboard palette music menu by controller and versions",
+            cases=(
+                Case(
+                    whole_light.palette_versions(_ADVERTISED_LATER), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)
+                ),
+                Case((_ADVERTISED_LATER,), Outcome(music_modes=RGB_MUSIC.modes)),
+                Case((_EARLY_PALETTE,), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
+            ),
+            otherwise=Outcome(music_modes=RGB_MUSIC.modes),
+        ),
+        Rule(
+            "inline music observation",
+            cases=(
+                *whole_light.advertised_music_replies(_ADVERTISED_LATER),
+                Case((_EARLY_PALETTE,), Outcome(status_inline_music=status.InlineMusic.STYLED_SENSITIVITY)),
+            ),
+            otherwise=Outcome(status_inline_music=status.InlineMusic.STYLED),
+        ),
+        whole_light.music_confirmation(_ADVERTISED_LATER, whole_light.COLOUR_CONFIRM),
     ),
 )

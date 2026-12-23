@@ -1353,6 +1353,12 @@ def test_whole_colour_mode_replies_are_readable(model: Model) -> None:
     for resolved in outcomes(model):
         if not resolved.status.mode_colour or Read.BULK_STATUS in resolved.reads:
             continue
+        if resolved.status.remapped_mode:
+            for raw, kelvin in (("01 0f a0", 4000), ("01 ff ff", None), ("01 00 00", None)):
+                data = bytes.fromhex(f"aa 05 0d {raw}").ljust(19, b"\0")
+                reply = status.decode(resolved, data + bytes((xor_checksum(data),)))
+                assert isinstance(reply, status.Reply) and reply.fields.get(("colour", 1)) == kelvin
+            continue
         kelvin_body = (
             "ffffff01ffd5a1000000000000000000"
             if resolved.status.mode_colour_layout is WholeColourLayout.FLAGGED

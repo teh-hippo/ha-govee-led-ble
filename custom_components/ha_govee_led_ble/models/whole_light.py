@@ -1,6 +1,7 @@
 """Independent whole-light controller rules for original and companion protocols."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 from types import MappingProxyType
 
 from .status import InlineMusic
@@ -83,43 +84,38 @@ palette_transfer = Rule(
 )
 
 
-def palette_versions(protocol_ids: frozenset[ProtocolId]) -> tuple[When, ...]:
-    return (
-        When("2.04.00", "2.01.00", hardware_below="2.02.00", protocol_ids=protocol_ids),
-        When("2.04.00", "3.00.00", hardware_below="3.04.00", protocol_ids=protocol_ids),
-        When("2.04.00", "3.05.00", hardware_below="4.00.00", protocol_ids=protocol_ids),
+def palette_versions(controller: When) -> tuple[When, ...]:
+    return tuple(
+        replace(controller, firmware_at_least="2.04.00", hardware_at_least=low, hardware_below=high)
+        for low, high in (("2.01.00", "2.02.00"), ("3.00.00", "3.04.00"), ("3.05.00", "4.00.00"))
     )
 
 
-def advertised_music_replies(protocol_ids: frozenset[ProtocolId]) -> tuple[Case, Case]:
+def advertised_music_replies(controller: When) -> tuple[Case, Case]:
     return (
-        Case(palette_versions(protocol_ids), Outcome(status_inline_music=InlineMusic.STANDARD_PALETTE)),
-        Case((When(protocol_ids=protocol_ids),), Outcome(status_inline_music=InlineMusic.DEVICE_STYLE)),
+        Case(palette_versions(controller), Outcome(status_inline_music=InlineMusic.STANDARD_PALETTE)),
+        Case((controller,), Outcome(status_inline_music=InlineMusic.DEVICE_STYLE)),
     )
 
 
-def music_confirmation(
-    protocol_ids: frozenset[ProtocolId], confirm: Mapping[Capability | EffectKind, Evidence]
-) -> Rule:
+def music_confirmation(controller: When, confirm: Mapping[Capability | EffectKind, Evidence]) -> Rule:
     readback = Outcome(confirm=confirm)
     return Rule(
         "the device picker accepts a selection by acknowledgement, not a style echo",
         cases=(
-            Case(palette_versions(protocol_ids), readback),
-            Case((When(protocol_ids=protocol_ids),), Outcome(confirm={**confirm, Capability.MUSIC: ACK})),
+            Case(palette_versions(controller), readback),
+            Case((controller,), Outcome(confirm={**confirm, Capability.MUSIC: ACK})),
         ),
         otherwise=readback,
     )
 
 
-def music_rules(
-    protocol_ids: frozenset[ProtocolId], confirm: Mapping[Capability | EffectKind, Evidence]
-) -> tuple[Rule, Rule, Rule]:
+def music_rules(controller: When, confirm: Mapping[Capability | EffectKind, Evidence]) -> tuple[Rule, Rule, Rule]:
     selector = Rule(
         "music selector by product type and firmware",
         cases=(
             Case(
-                (When(protocol_ids=protocol_ids),),
+                (controller,),
                 Outcome(commands_writers_music_selector=_STANDARD_WRITERS.music_selector),
             ),
             Case((When("1.03.00"),), Outcome(commands_writers_music_selector=WHOLE_MUSIC)),
@@ -129,21 +125,21 @@ def music_rules(
     reply = Rule(
         "Dynamic and Soft report colour on advertised and earlier original controllers",
         cases=(
-            *advertised_music_replies(protocol_ids),
+            *advertised_music_replies(controller),
             Case((When("1.07.00"),), Outcome(status_inline_music=InlineMusic.STYLED_SENSITIVITY)),
             Case((When("1.03.00"),), Outcome(status_inline_music=InlineMusic.STYLED)),
         ),
         otherwise=Outcome(status_inline_music=InlineMusic.SINGLE),
     )
-    return selector, reply, music_confirmation(protocol_ids, confirm)
+    return selector, reply, music_confirmation(controller, confirm)
 
 
-music = music_rules(_PROTOCOL_IDS, COLOUR_CONFIRM)
+music = music_rules(_MATCH_PROTOCOL, COLOUR_CONFIRM)
 
 music_modes = Rule(
     "music modes by product type and versions",
     cases=(
-        Case(palette_versions(_PROTOCOL_IDS), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
+        Case(palette_versions(_MATCH_PROTOCOL), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
         Case((_MATCH_PROTOCOL,), Outcome(music_modes=RGB_MUSIC.modes)),
         Case((When("1.07.00"),), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
         Case((When("1.03.00"),), Outcome(music_modes=RGB_MUSIC.modes)),

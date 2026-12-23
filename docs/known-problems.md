@@ -103,8 +103,8 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   We do not treat `0D` as confirmation of a static colour for H1A42, H1A43, H1AB2, H605C, H6072, H6076,
   H607C, H61E5, H61F5, H705A, H705F or H70C2.  An unrecognised mode leaves the mode unknown and can raise an unexpected-message notice.
 - **Historical replies.** H6022 reported `15` under an older integration (#622), but the reference uses `0D`.
-  H6127 `03` and `07` have no established active onboard route.  These replies leave the mode unknown and
-  can trigger an unexpected-message notice if repeated on separate connections.
+  H6127 recognises `03` as music from firmware 1.03.01 or with protocol 10/3.
+  `07` remains unknown and can trigger an unexpected-message notice if repeated on separate connections.
 - **Ceiling multi-part authoring has no Studio screen.** H60A6 supports Spatial and single-layer Paint in Studio.
   Position 1 is the centre; the five rings start at positions 2, 14, 38, 74 and 122, from inside to outside.
   Multi-layer Paint and point-group DIY still require native content.
@@ -124,10 +124,9 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 - **The white-balance reply's reset gains are unused.** The reply carries the reset gains and the gains in use.
   Only the second is read, and no reset is offered.
 - **No general protocol ID query fallback.** Identity normally uses advertisements, with an existing entry's
-  configured protocol ID as a fallback on H6102. H6195 requires a query reply and does not compare it against
-  the advertisement.  The reference uses percentage brightness and music selector `13` for an advertised
-  2/1 controller.  We cannot establish that a 2/1 query reply alone means the same thing.
-  The integration still uses the 6–254 brightness register and selector `0E` for both cases.
+  configured protocol ID as a fallback on H6102.  H6195 queries the ID only without an advertised pair.
+  Advertised 2/1 uses percentage brightness and music selector `13`.  We cannot establish that a 2/1 query
+  reply alone means the same thing, so that route retains the 6–254 brightness register and selector `0E`.
   On H6102, H6125 and H6127 below firmware 1.03.01 and H6117 below hardware 1.00.02,
   the locally observed ID alone may not distinguish every controller the reference can reopen.
 - **Additional identity inputs and rule conditions are not built:** identity from the encryption handshake or

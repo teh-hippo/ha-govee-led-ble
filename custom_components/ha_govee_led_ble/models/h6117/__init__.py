@@ -81,6 +81,11 @@ MODEL = Model(
     palette=STANDARD_PALETTE,
     rules=(
         Rule(
+            "mode reply controller",
+            cases=(Case((When(hardware_at_least="1.00.02"),), Outcome(status_remapped_mode=True)),),
+            otherwise=Outcome(status_remapped_mode=False),
+        ),
+        Rule(
             "local scene controller roster",
             cases=(Case((When(hardware_at_least="1.00.02"),), Outcome(scenes_selector_codes=RGBIC_LOCAL_SCENES)),),
             otherwise=Outcome(scenes_selector_codes=RGB_LOCAL_SCENES),
