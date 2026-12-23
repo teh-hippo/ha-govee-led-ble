@@ -72,7 +72,7 @@ Changing one model must not change another, even where two are identical today.
 
 **Sharing.** Share only what is common across the models by its nature.  Two lamps being alike is not enough, and
 there are no families: a look-alike can still read one byte differently.  When in doubt, repeat it in the model.
-A change to common code must be right for every model using it, with evidence for each.
+Verify each distinct behaviour once and check which models select it.
 
 **Extension files.** Most models need only `__init__.py` and the `.ksy`.  A special ability gets a file named after it,
 such as `video.py`.  It imports only `models`, `protocol` and its own files, never another model, Home Assistant or

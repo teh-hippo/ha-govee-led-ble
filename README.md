@@ -149,7 +149,7 @@ Review diagnostics and logs for private details before sharing them.
 
 ## Development
 
-Run `make bootstrap`, then follow the [contributor guidance](CONTRIBUTING.md#development) for prerequisites, build, test and acceptance steps.
+See the [contributor guidance](CONTRIBUTING.md#development) for setup, builds and checks.
 
 ## License
 
