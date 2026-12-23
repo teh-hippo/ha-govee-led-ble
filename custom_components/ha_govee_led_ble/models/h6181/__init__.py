@@ -55,7 +55,7 @@ MODEL = Model(
             PolledRead(Read.COLOUR_MODE, Clock.STATE),
         ),
         mode_colour=True,
-        inline_music_snapshot=True,
+        inline_music=status.InlineMusic.STANDARD,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     scenes=Scenes("h6181"),

@@ -115,6 +115,12 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   A named switch must not recall a different source's saved profile.
 ## Wire layouts and validation
 
+For each resolved identity, declare communication per operation rather than assigning a single mode to the lamp.
+`commands.writers` selects how to send.  `status` selects connection reads, polling, queries and observation
+layouts, including `part_mask_reply` and `inline_music`.  `confirm` names the evidence required for each
+capability or effect.  Acknowledgement does not imply a matching status value.  Check each direction separately
+against its schema, including reports the lamp sends without a request.
+
 - **Schema:** `write` admits the commands and `Read` queries the model may send (as `guard()` enforces it).
   Standalone `0xaa` `status_reply` uses `standard_status::domain` and selects the body for each read.  List
   the modes this model reports, each with its own reply type.  `notify` documents unsolicited

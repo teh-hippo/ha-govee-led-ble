@@ -166,7 +166,6 @@ def test_styled_music_snapshot_requires_inline_settings(hass) -> None:
         rules=(),
         capabilities=CEILING_MODEL.capabilities | {Capability.MUSIC},
         commands=replace(CEILING_MODEL.commands, writers=Writers()),
-        status=replace(CEILING_MODEL.status, inline_music_snapshot=True),
         music=Music(modes=(MusicMode("dynamic", 0), MusicMode("soft", 1))),
     )
     device = Device(hass, "AA:BB:CC:DD:EE:FF", model)

@@ -77,7 +77,7 @@ MODEL = Model(
         ),
         mode_colour=True,
         mode_colour_layout=WholeColourLayout.SIGNED_KELVIN,
-        inline_music_snapshot=True,
+        inline_music=status.InlineMusic.STYLED,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},

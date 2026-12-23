@@ -684,6 +684,9 @@ types:
         type: u1
       - id: unknown_tail
         size-eos: true
+    instances:
+      state:
+        value: 'enabled != 0 ? 1 : 0'
   flag_reply:
     doc: Only the first byte is the value.
     seq:

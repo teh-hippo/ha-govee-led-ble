@@ -127,6 +127,15 @@ class WholeColourLayout(StrEnum):
     SIGNED_KELVIN = "signed_kelvin"
 
 
+class InlineMusic(StrEnum):
+    """Settings available in a music observation, independent of playback commands."""
+
+    SINGLE = "single"
+    STYLED = "styled"
+    STYLED_SENSITIVITY = "styled_sensitivity"
+    STANDARD = "standard"
+
+
 class PartDialect(StrEnum):
     SOURCE = "source"
     INDEXED_PALETTE = "indexed_palette"
@@ -156,7 +165,7 @@ class StandardStatus:
     mode_colour: bool = False  # the mode reply carries a one-segment lamp's static colour, which Cancel puts back
     mode_colour_layout: WholeColourLayout | None = None  # standalone replies whose tag does not determine the layout
     legacy_scene_id: bool = False
-    inline_music_snapshot: bool = False  # styled whole-light replies carry the settings needed for Cancel
+    inline_music: InlineMusic | None = None
     mode_pair_colour: bool = False  # the mode reply carries one static colour for each of two lights
     kelvin_bars: tuple[tuple[int, ...], ...] = ()  # the sections each of two mode-reply Kelvin values covers
     part_dialect: PartDialect | None = None
