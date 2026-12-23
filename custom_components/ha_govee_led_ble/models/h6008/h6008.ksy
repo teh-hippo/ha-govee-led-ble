@@ -218,7 +218,10 @@ types:
         type:
           switch-on: mode
           cases:
+            'standard_status::colour_mode::legacy_static': colour_reply
+            'standard_status::colour_mode::early_static': colour_reply
             'standard_status::colour_mode::whole_static': colour_reply
+            'standard_status::colour_mode::static': colour_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
   colour_reply:

@@ -439,6 +439,7 @@ CAMERA_UNKNOWN = "unknown"
 _HDMI_WHOLE_SCREEN = 9
 _VIDEO_SUBMODES = frozenset(VideoSubmode)
 _MODE_NAMES = {
+    "legacy_static": "static",
     "early_static": "static",
     "big_endian_static": "static",
     "whole_static": "static",
@@ -452,7 +453,8 @@ def _rgb(colour: Any) -> tuple[int, int, int]:
 
 
 def _mode(model: Model, mode: Any, body: Any) -> tuple[str, int | None]:
-    if (name := getattr(mode, "name", None)) is None:  # a number the schema does not name
+    # A number the shared list does not name, or one it names but this lamp's schema does not describe.
+    if (name := getattr(mode, "name", None)) is None or isinstance(body, bytes):
         return UNKNOWN_MODE
     fields = {
         "static": "kelvin",
@@ -461,11 +463,8 @@ def _mode(model: Model, mode: Any, body: Any) -> tuple[str, int | None]:
         "music": "mode_id",
         "video": "source",
     }
-    if isinstance(body, bytes) and name != "early_static":  # a mode this lamp's schema does not describe
-        return name, None
-    # Early static replies identify the mode but carry no colour temperature.
     normalised = _MODE_NAMES.get(name, name)
-    value = None if name == "early_static" else fields.get(normalised)
+    value = fields.get(normalised)
     raw = getattr(body, value, None) if value else None  # a record may stop before it
     return normalised, None if raw is None else int(getattr(raw, "value", raw))
 
@@ -526,7 +525,9 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
 def _whole_colour(model: Model, mode: Any, body: Any) -> dict[FieldKey, object]:
     """A one-segment lamp's static colour from its mode reply: Kelvin as its number, or as the companion colour a
     Kelvin flag marks; a companion off the model's table is no colour."""
-    if getattr(mode, "name", None) != "whole_static" or model.segments != 1:
+    name = getattr(mode, "name", None)
+    direct = _MODE_NAMES.get(str(name), name) == "static" and hasattr(body, "rgb")
+    if not (name == "whole_static" or direct) or model.segments != 1:
         return {}
     if kelvin := getattr(body, "kelvin", 0):
         return {("colour", 1): int(kelvin)}

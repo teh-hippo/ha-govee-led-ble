@@ -48,6 +48,7 @@ enums:
     0xef: protocol_id
   colour_mode:
     0x00: video
+    0x02: legacy_static
     0x0b: early_static
     0x14: big_endian_static
     0x0c: early_music
