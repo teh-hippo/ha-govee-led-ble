@@ -30,6 +30,26 @@ If any part needs approval, hold only that part and continue independent work.  
 existing implementation cannot do, the smallest proposed change and its impact on other callers.
 The [byte baseline](compatibility.md#the-byte-baseline) still governs `UNGRADED` changes.
 
+## Refactoring and behavioural fixes
+
+**Refactor the mapping without changing what a lamp does.**  Compare the simplest declaration with the exceptions
+before choosing a shared structure.  For example, an identity plan must accommodate both standalone version queries
+and a combined reply that also carries state.
+Capture current behaviour before editing, then migrate matching declarations and their callers together.
+Check the same inputs before and after: discovery and refusal, resolved capabilities, command bytes and reported state.
+Check what setup can offer across the model separately from what Home Assistant and Studio offer on one resolved lamp.
+Matching results show that the migration preserved behaviour, not that the old behaviour was correct.
+
+**Correct behaviour separately.**  Trace the [reachable operation](evidence.md#reference-code-that-counts) from
+the identity that selects it through the command, reply and resulting state.
+Reproduce the mismatch with a focused failing case, then fix every caller that shares the fault.
+Do not change an expected result just to make a migration pass.
+
+While the design is changing, run the smallest checks that answer the open question.
+Once it settles, protect the observable behaviour rather than the arrangement of fields.
+Review the [responsibilities](architecture.md#1-principles) independently and run the
+[completion checks](../CONTRIBUTING.md#development) on the integrated change, not once per SKU.
+
 ## A model's files
 
 For each effect, identify the editor choices separately from the codes that start playback.
@@ -81,7 +101,7 @@ There is no Studio file: its screens follow from the mapping ([architecture §5.
 A change outside the listed model files and entries is a **shared change**. This describes where it belongs,
 not whether it needs approval. The [layer guide](architecture.md#2-layers) identifies the layer. Make shared code
 generic and name it for what it does, never for a model. No SKU appears in `protocol/`, `runtime/`, `effects/`,
-`studio/`, the HA layer or the panel.  Give each shared change its own small commit with a focused test.
+`studio/`, the HA layer or the panel.  Keep each shared change, its callers and focused tests in one coherent commit.
 
 **Start with a declaration.** [H617A](../custom_components/ha_govee_led_ble/models/h617a) illustrates the normal
 shape: a model schema, a typed declaration selecting building blocks, and its scene catalogue. Copying a similar
