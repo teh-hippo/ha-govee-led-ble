@@ -123,6 +123,11 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   prepared body unchanged; count-specific catalogue variants and scene sound options remain unverified.
   H7029's four-layer Spin ignores the fifth speed page inherited from the longer catalogue body.
   Mixed 8+15 bulb readback and Spin playback remain unverified on hardware.
+- **H60B2 effect recovery.** If Home Assistant starts during an effect, `effect: off` uses the colours and levels
+  the lamp reports for its three heads.  Without the original white temperature, it restores the tint as RGB.
+  [Owner observations](https://github.com/teh-hippo/ha-govee-led-ble/issues/790#issuecomment-7345707727) show the same
+  static colour on all heads during five music effects.  Different colours and levels per head, Hopping, Rolling,
+  scenes and DIY effects still need hardware confirmation.
 - **H6020 native scenes.** The generator validates the raster envelope and removes its `50` marker before upload.
   Waterfall and Goldfish use the existing native route despite their catalogue version 1.
 - **H6076, H61E5 and H617A scene speeds.** Omit options whose default would change the embedded upload

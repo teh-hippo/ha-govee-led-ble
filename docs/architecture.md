@@ -86,7 +86,8 @@ with `-builds-messages: true` under `meta`.
 
 **Unexpected messages.** A light that sends something its `.ksy` does not cover stays available; only the affected value is
 unknown.  A colour-mode reply it cannot read still answers the read, with the mode unknown: it replaces the mode shown,
-confirms no write and is never put back as a static colour.
+confirms no write and is never saved as a static colour for automatic recovery.  An explicit `effect: off` can still
+restore a complete static appearance reported separately by the lamp.
 [`runtime/unexpected.py`](../custom_components/ha_govee_led_ble/runtime/unexpected.py) sorts what arrived:
 
 | What arrived | Diagnostics | Repair notice |

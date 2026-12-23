@@ -45,7 +45,10 @@ def test_sized_palette_activates_the_selected_destination() -> None:
         ("14 01 0c 80", ("static", 3200)),
         ("15 00 ff ff", ("static", 0)),
         ("16 34 12 58", ("music", 0x1234)),
-        ("13 34 12 58", UNKNOWN_MODE),
+        ("0f 4b ff", ("music", 0x4B)),
+        ("13 4b 63 00 01 ff", ("music", 0x4B)),
+        ("13 83 ff 00 01 ff", ("music", 0x83)),
+        ("7b 34 12 58", UNKNOWN_MODE),
     ],
 )
 def test_colour_mode_readback(body: str, expected: tuple[str, int | None]) -> None:
@@ -53,6 +56,52 @@ def test_colour_mode_readback(body: str, expected: tuple[str, int | None]) -> No
     reply = decode(MODEL, payload + bytes([xor_checksum(payload)]))
     assert isinstance(reply, Reply)
     assert reply.fields["mode"] == expected
+
+
+@pytest.mark.parametrize("lamp", [Speaks(MODEL, "synthetic", b"1.00.07", b"3.05.00", "segments", 3)], indirect=True)
+async def test_music_survives_reconnect_and_restores_colour(hass, setup_entry, lamp, quick_reads) -> None:
+    lamp.power = True
+    entry = await setup_entry(MODEL.sku)
+    entity = "light.govee_h60b2"
+    await call(hass, entity, rgb_color=[128, 0, 255], brightness=153)
+    for name, code in (("Bloom", 0x43), ("Rhythm", 0x4B), ("Stippling", 0x83), ("Colourful", 0x63), ("Luminous", 0x51)):
+        state = await call(hass, entity, effect=name)
+        assert state.attributes["effect"] == name and not state.attributes.get("assumed_state")
+        lamp.mode = bytes([0x13, code, 0x63, 0, 1, 0xFF])
+        await entry.runtime_data.device.link.release()
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        state = hass.states.get(entity)
+        assert entry.runtime_data.last_update_success and state.state == "on"
+        assert state.attributes["effect"] == name and not state.attributes.get("assumed_state")
+    assert not entry.runtime_data.device.unexpected.seen
+    state = await call(hass, entity, effect="off")
+    assert state.attributes["effect"] == "off"
+    assert state.attributes["rgb_color"] == (128, 0, 255)
+    assert state.attributes["brightness"] == 153
+
+
+@pytest.mark.parametrize("lamp", ["H60B2"], indirect=True)
+async def test_music_follows_lamp_on_setup_poll_and_reload(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    lamp.segments = [(100, (128, 0, 255))] * 3
+    lamp.mode = bytes.fromhex("13 4b 63 00 01 ff")
+    entry = await setup_entry(MODEL.sku)
+    entity = "light.govee_h60b2"
+    assert hass.states.get(entity).attributes["effect"] == "Rhythm"
+    await entry.runtime_data.device.link.release()
+    lamp.mode = bytes.fromhex("13 83 63 00 01 ff")
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).attributes["effect"] == "Stippling"
+    lamp.mode = bytes.fromhex("13 63 63 00 01 ff")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).attributes["effect"] == "Colourful"
+    state = await call(hass, entity, effect="off")
+    assert state.attributes["effect"] == "off"
+    assert state.attributes["rgb_color"] == (128, 0, 255)
+    assert lamp.mode is None
 
 
 @LAMP
