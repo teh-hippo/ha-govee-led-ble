@@ -1,5 +1,7 @@
 """The final A5 position and the independent white registers must not confirm each other."""
 
+from dataclasses import replace
+
 import pytest
 
 from custom_components.ha_govee_led_ble.defaults import catalogue_template
@@ -171,6 +173,15 @@ def test_restore_side_and_bottom_to_top_and_side_never_enables_all_three() -> No
                 enabled.discard(source)
             assert len(enabled) <= 2
     assert enabled == {1, 2}
+
+
+@pytest.mark.parametrize("kelvin", [2699, 2700, 6500, 6501])
+def test_bottom_observation_has_its_own_kelvin_bounds(kelvin: int) -> None:
+    limits = replace(MODEL.commands.kelvin, low=3000, high=7000)
+    model = replace(MODEL, commands=replace(MODEL.commands, kelvin=limits))
+    reply = decode(model, _frame(f"aa 42 b0 1964 32 {kelvin:04x} 64"))
+    assert isinstance(reply, Reply)
+    assert reply.fields["white_kelvin", 3] == (kelvin if 2700 <= kelvin <= 6500 else None)
 
 
 def test_bottom_confirmation_requires_detail_not_flags() -> None:

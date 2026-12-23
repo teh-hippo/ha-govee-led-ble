@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 
-from ..models.vocab import BOUNDED_PICKER_WHOLE_COLOUR, Capability, Model, PartDialect, Read, WhiteBalanceScale
+from ..models.vocab import Capability, Model, PartDialect, Read, WhiteBalanceScale
 from ..protocol.converters import KelvinRange, PaletteTemperature
 from .status import SCENE_ASSIGNMENTS, WHITE_WITHOUT_TEMPERATURE, FieldKey, InlineMusicObservation
 
@@ -188,7 +188,7 @@ class DeviceState:
         colour = isinstance(key, tuple) and key[0] == "colour"
         if colour and isinstance(requested, int) and not isinstance(observed, int):
             m = self._model()
-            if m.status.kelvin_bars or m.commands.writers.static_colour is BOUNDED_PICKER_WHOLE_COLOUR:
+            if m.status.kelvin_bars or m.status.require_numeric_kelvin:
                 return False
             if self.kelvin.palette_aliases and isinstance(observed, tuple):
                 return self.kelvin.kelvin_of(observed) == requested

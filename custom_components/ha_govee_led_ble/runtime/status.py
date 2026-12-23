@@ -355,11 +355,11 @@ def _packed_switches(model: Model, status: Any) -> dict[FieldKey, object]:
 
 
 def _source_details(model: Model, data: Any) -> dict[FieldKey, object]:
-    bounds = model.commands.kelvin
+    bounds = model.status.source_kelvin_bounds
     return {
         **_packed_switches(model, data.switches),
         ("ripple_speed", 1): data.ripple_speed if data.ripple_speed <= PERCENT_MAX else None,
-        ("white_kelvin", 3): data.bottom_kelvin if bounds.low <= data.bottom_kelvin <= bounds.high else None,
+        ("white_kelvin", 3): data.bottom_kelvin if bounds and bounds[0] <= data.bottom_kelvin <= bounds[1] else None,
         ("white_level", 3): data.bottom_level if 1 <= data.bottom_level <= PERCENT_MAX else None,
     }
 

@@ -168,6 +168,8 @@ class StandardStatus:
     inline_music: InlineMusic | None = None
     mode_pair_colour: bool = False  # the mode reply carries one static colour for each of two lights
     kelvin_bars: tuple[tuple[int, ...], ...] = ()  # the sections each of two mode-reply Kelvin values covers
+    require_numeric_kelvin: bool = False
+    source_kelvin_bounds: tuple[int, int] | None = None
     part_dialect: PartDialect | None = None
     part_mask_reply: bool = False
     queries: Queries = Queries()
