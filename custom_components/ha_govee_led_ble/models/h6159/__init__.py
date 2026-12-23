@@ -8,6 +8,7 @@ from ..vocab import (
     FLAGGED_WHOLE_COLOUR,
     RGB_MUSIC,
     RGB_MUSIC_WITH_PALETTE,
+    STANDARD_CONFIRM,
     VERSION_READS,
     WHOLE_BASIC_FAMILIES,
     BrightnessRegister,
@@ -121,7 +122,7 @@ MODEL = Model(
             ),
             otherwise=Outcome(music_modes=_MUSIC_ONLY),
         ),
-        *whole_light.music_rules(_PROTOCOL_IDS),
+        *whole_light.music_rules(_PROTOCOL_IDS, STANDARD_CONFIRM),
         Rule(
             "scene options or built-in scenes",
             cases=(Case((_MATCH_PROTOCOL, When("1.03.00")), Outcome(scenes_uploads=True)),),

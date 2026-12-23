@@ -135,7 +135,7 @@ class InlineMusic(StrEnum):
     SINGLE = "single"
     STYLED = "styled"
     STYLED_SENSITIVITY = "styled_sensitivity"
-    STANDARD = "standard"
+    DEVICE_STYLE = "device_style"
     STANDARD_PALETTE = "standard_palette"
 
 

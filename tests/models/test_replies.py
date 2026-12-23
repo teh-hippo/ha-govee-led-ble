@@ -11,9 +11,11 @@ import yaml  # type: ignore[import-untyped]
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
+    ACK,
     KelvinRange,
     Model,
     ProtocolId,
+    Read,
     StandardCommands,
     outcomes,
     resolve,
@@ -208,7 +210,7 @@ def test_packed_report_ignores_byte_two_and_upper_bits(lamp: str, packet: str, e
         ("H60B0", (1, 1), "aa 05 2c", ("static", None)),
         ("H6199", (1, 1), "aa 05 0b", ("static", None)),
         ("H6181", (10, 1), "aa 05 13 00 25 00 01 11 22 33", ("music", 0)),
-        ("H6181", (10, 2), "aa 05 13 01 25 00 00", ("music", 1)),
+        ("H6181", (10, 2), "aa 05 13 01 25 00 00", ("music", 0)),
     ],
 )
 def test_named_mode_observations(sku: str, protocol: tuple[int, int], reply: str, mode: tuple[str, int | None]) -> None:
@@ -220,6 +222,33 @@ def test_named_mode_observations(sku: str, protocol: tuple[int, int], reply: str
 
 
 _ORIGINAL_STRIPS = ("H6138", "H6139", "H613B", "H613C", "H613D", "H613E", "H6159")
+
+
+@pytest.mark.parametrize("sku", [*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182"])
+def test_device_music_selection_is_acknowledged_but_reported_by_style(sku: str) -> None:
+    pairs = [(2, 1)] if sku in {"H6159", "H6182"} else [(10, 1), (10, 2)]
+    for pair in pairs:
+        model = resolve(MODELS[sku], "2.03.99", "3.01.00", pair)
+        for code, style, expected in ((1, 0, 0), (0, 1, 1), (48, 0, 0), (49, 2, 1), (255, 255, 1)):
+            for selector in (3, 12, 14, 17, 19):
+                packet = frame(0xAA, 5, selector, code, 50, style, 1, 17, 34, 51)
+                event = decode(model, packet)
+                assert isinstance(event, Reply) and event.fields["mode"] == ("music", expected)
+                assert event.inline_music and event.inline_music.style == style
+                assert event.inline_music.colour == (17, 34, 51)
+                assert explain(model, packet) is None
+        soft = intents.MusicIntent("soft", 50, power_on=False)
+        assert intents.frames(model, soft) == [frame(0x33, 5, 0x13, 1, 50)]
+        assert intents.evidence(model, soft) == ACK
+        for hardware, expected, evidence in (
+            ("2.01.00", 1, Read.COLOUR_MODE),
+            ("3.04.00", 0, ACK),
+            ("3.05.00", 1, Read.COLOUR_MODE),
+        ):
+            current = resolve(MODELS[sku], "2.04.00", hardware, pair)
+            event = decode(current, frame(0xAA, 5, 0x13, 1, 50, 0))
+            assert isinstance(event, Reply) and event.fields["mode"] == ("music", expected)
+            assert intents.evidence(current, soft) == evidence
 
 
 _RED_AND_LEVEL = (("colour", (255, 0, 0)), ("level", 50))

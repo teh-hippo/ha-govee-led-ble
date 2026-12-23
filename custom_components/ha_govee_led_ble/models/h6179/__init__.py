@@ -9,6 +9,7 @@ from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     RGB_MUSIC,
     RGB_MUSIC_WITH_PALETTE,
+    STANDARD_CONFIRM,
     VERSION_READS,
     WHOLE_BASIC_FAMILIES,
     WHOLE_MUSIC,
@@ -78,6 +79,7 @@ MODEL = Model(
             cases=whole_light.advertised_music_replies(_LATER_IDS),
             otherwise=Outcome(status_inline_music=status.InlineMusic.STYLED),
         ),
+        whole_light.music_confirmation(_LATER_IDS, STANDARD_CONFIRM),
         Rule(
             "advertised and original controller command profiles",
             cases=(

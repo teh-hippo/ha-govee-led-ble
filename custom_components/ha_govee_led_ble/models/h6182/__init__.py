@@ -11,7 +11,6 @@ from ..vocab import (
     RGB_MUSIC,
     RGB_MUSIC_WITH_PALETTE,
     SINGLE_WHOLE_MUSIC,
-    STANDARD_CONFIRM,
     VERSION_READS,
     WHOLE_BASIC_FAMILIES,
     BrightnessRegister,
@@ -79,6 +78,7 @@ MODEL = Model(
             cases=whole_light.advertised_music_replies(_STANDARD),
             otherwise=Outcome(status_inline_music=status.InlineMusic.SINGLE),
         ),
+        whole_light.music_confirmation(_STANDARD, whole_light.COLOUR_CONFIRM),
         Rule(
             "original and advertised palette controllers",
             cases=(
@@ -169,7 +169,6 @@ MODEL = Model(
             ),
         ),
     ),
-    confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},
     protocol_id_names=("GBK_",),
     require_named_protocol_id=True,
     require_listed_protocol_id=True,
