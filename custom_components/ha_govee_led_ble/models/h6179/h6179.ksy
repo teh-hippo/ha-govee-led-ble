@@ -199,11 +199,11 @@ types:
       - id: style
         type: u1
         if: mode_id == 4
-      - id: colour_flag
+      - id: has_fixed_colour
         type: u1
       - id: rgb
         type: shared_values::rgb
-        if: colour_flag != 0
+        if: has_fixed_colour != 0
       - id: unknown_tail
         size-eos: true
   early_upload_body:

@@ -1,6 +1,6 @@
 """H6159 RGB strip light."""
 
-from .. import status
+from .. import status, whole_light
 from ..vocab import (
     COMPANION_WHOLE_COLOUR,
     EARLY_COMMANDS,
@@ -8,10 +8,8 @@ from ..vocab import (
     FLAGGED_WHOLE_COLOUR,
     RGB_MUSIC,
     RGB_MUSIC_WITH_PALETTE,
-    SINGLE_WHOLE_MUSIC,
     VERSION_READS,
     WHOLE_BASIC_FAMILIES,
-    WHOLE_MUSIC,
     BrightnessRegister,
     Capability,
     Case,
@@ -38,7 +36,6 @@ from ..vocab import (
     Transfer,
     When,
     WholeColourLayout,
-    Writers,
 )
 
 _PROTOCOL_IDS = frozenset({ProtocolId(2, 1)})
@@ -79,7 +76,6 @@ MODEL = Model(
             PolledRead(Read.COLOUR_MODE, Clock.STATE),
         ),
         mode_colour=True,
-        inline_music_snapshot=True,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     music=Music(),
@@ -129,14 +125,7 @@ MODEL = Model(
             ),
             otherwise=Outcome(music_modes=_MUSIC_ONLY),
         ),
-        Rule(
-            "music mode command",
-            cases=(
-                Case((_MATCH_PROTOCOL,), Outcome(commands_writers_music_selector=Writers().music_selector)),
-                Case((When("1.03.00"),), Outcome(commands_writers_music_selector=WHOLE_MUSIC)),
-            ),
-            otherwise=Outcome(commands_writers_music_selector=SINGLE_WHOLE_MUSIC),
-        ),
+        *whole_light.music_rules(_MATCH_PROTOCOL),
         Rule(
             "scene options or built-in scenes",
             cases=(Case((_MATCH_PROTOCOL, When("1.03.00")), Outcome(scenes_uploads=True)),),

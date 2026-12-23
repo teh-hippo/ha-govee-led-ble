@@ -219,6 +219,17 @@ types:
       - id: unknown_tail
         size-eos: true
     instances:
+      sensitivity:
+        value: selector.sensitivity
+      style:
+        value: selector.style
+        if: selector.has_inline_style
+      has_fixed_colour:
+        value: selector.has_fixed_colour
+        if: selector.has_inline_style
+      rgb:
+        value: selector.rgb
+        if: selector.has_inline_style and selector.has_fixed_colour != 0
       mode_id:
         value: selector.mode_id
         if: >-

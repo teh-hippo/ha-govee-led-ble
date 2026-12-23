@@ -89,7 +89,7 @@ def test_styled_cancel_replays_only_the_matching_observation(
     device.identity.observe_advertisement(
         frozenset({pair}) if pair else frozenset(), f"{'GBK' if pair else 'ihoment'}_H6159_EEFF"
     )
-    device.identity.update({"firmware": "2.04.00", "hardware": "2.01.00"})
+    device.identity.update({"firmware": "2.04.00" if pair else "1.06.99", "hardware": "2.01.00"})
     model = device.identity.current
     notify(packet(f"aa 05 {selector} 00 07 {style} 01 98 76 54"))
     report_detail = "02 12 34 56" if pair is None and slug == "dynamic" else detail
@@ -167,7 +167,7 @@ def _reply(model: Model, prefix: bytes) -> status.Reply:
 
 @pytest.mark.parametrize(("protocol", "selector"), [(None, 0x0E), ((2, 1), 0x13)])
 def test_styled_observation_checks_the_reported_modes_dialect(protocol, selector) -> None:
-    model = resolve(MODEL, "2.04.00", "2.01.00", protocol)
+    model = resolve(MODEL, "2.04.00" if protocol else "1.06.99", "2.01.00", protocol)
     music = model.music
     assert music is not None
     # Mix formats under the same writer: the selector alone cannot identify inline settings.
