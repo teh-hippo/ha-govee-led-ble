@@ -192,7 +192,7 @@ types:
             0x0d: static_colour_reply
             0x04: scene_reply
             0x0a: diy_reply
-            0x13: reported_music
+            0x13: selectors_music_selector
     instances:
       mode:
         value: 'selector == 0x02 ? 0x0d : selector'
@@ -226,15 +226,6 @@ types:
             companion.red == 0 and companion.green == 0 and companion.blue == 0
           )
         doc: A white direct colour with a zero companion reports white, not a measured temperature.
-  reported_music:
-    doc: A music report alone does not establish the complete settings needed to replay the effect.
-    seq:
-      - id: reported_code
-        type: u1
-      - id: sensitivity
-        type: u1
-      - id: unknown_tail
-        size-eos: true
   music_selector:
     seq:
       - id: selector

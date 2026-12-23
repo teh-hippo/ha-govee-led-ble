@@ -169,6 +169,37 @@ def test_colour_command_follows_the_controller(name, firmware, hardware, brightn
     assert frames(model, Colour((255, 0, 0))) == [_frame(colour)]
 
 
+@pytest.mark.parametrize(
+    "lamp",
+    [
+        replace(
+            lamp_for("H6181"),
+            name="GBK_H6181_EEFF",
+            advertised={0x8803: bytes.fromhex("ec000a01")},
+            firmware=b"2.04.00",
+            hardware=b"2.01.00",
+        )
+    ],
+    indirect=True,
+)
+async def test_music_follows_reports_across_reconnect_and_reload(hass, lamp, setup_entry) -> None:
+    lamp.power = True
+    lamp.mode = bytes.fromhex("13 00 25 00 01 11 22 33")
+    entry = await setup_entry("H6181")
+    entity = "light.govee_h6181"
+    assert hass.states.get(entity).attributes["effect"] == "Dynamic"
+    for code, name in ((1, "Soft"), (48, "Bloom"), (49, "Shiny")):
+        lamp.mode = bytes((19, code, 37))
+        await entry.runtime_data.device.link.release()
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(entity).attributes["effect"] == name
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).attributes["effect"] == "Shiny"
+    assert entry.runtime_data.device.snapshot() is None
+
+
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H6181"), name="ihoment_H6181_EEFF", advertised={})], indirect=True)
 async def test_unmeasured_white_replaces_old_colour_without_confirming_or_replaying_rgb(
     hass, lamp, setup_entry
