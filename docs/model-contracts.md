@@ -49,6 +49,12 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   by segment pages, except when a paired mode reply carries each section's colour and Kelvin. Where
   `StandardStatus.kelvin_bars` names two groups of sections, read the mode first:
   its nonzero per-bar Kelvin values override those sections' rendered page colours.
+- **Section colour:** `StandardStatus.section_colour` describes how a positive mode temperature interacts with
+  standalone section pages.  `PAGE` uses page RGB.  `PREFILL` shows the mode tint until each page arrives.
+  `TINT` keeps showing the tint over page RGB.  `RETAIN` keeps the combined palette for that temperature while
+  accepting new levels.  Without a matching palette, use the reported Kelvin, not stale page RGB.
+  A complete combined palette supplies its own RGB.  Never infer a brightness or a successful write from a tint.
+  The policy does not select a query, change the connection sequence or grant a capability.
 
 ## DreamView and parts
 

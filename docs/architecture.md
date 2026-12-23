@@ -445,6 +445,12 @@ On indexed heads, enabling a head wakes the lamp without a separate master comma
 A successful head acknowledgement updates master power from the heads: any known on means on, but off requires every head to be known off.
 An acknowledged master switch sets all heads together.  Later reports replace those inferred values.
 
+**Section colour** has two consumers.  Confirmation compares a request with the fields in the reply.
+Home Assistant, Studio and static restoration use the appearance that `DeviceState` reconciles from those fields.
+For example, a page can report a new brightness while the previous colour still applies.
+The model's [section colour policy](model-contracts.md#status-and-confirmation) decides which colour to use.
+A tint calculated from Kelvin is not a reported RGB value and cannot confirm an RGB write.
+
 **Static baseline** is owned by `DeviceState` with three sources: an
 observed reply, a delivered-and-acknowledged write, or a declared cold read of the retained palette while an effect
 runs (`retained_palette_readback` capability). A disconnect keeps it: the reads after a new connection correct it,

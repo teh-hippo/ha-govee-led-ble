@@ -17,6 +17,7 @@ from ..vocab import (
     Recipe,
     Rule,
     Scenes,
+    SectionColour,
     StandardCommands,
     StandardStatus,
     When,
@@ -31,7 +32,7 @@ MODEL = Model(
     status=StandardStatus(
         segment_group_size=3,
         retained_palette=True,
-        mode_kelvin_over_segments=True,
+        section_colour=SectionColour.TINT,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     music=Music(recipe=Recipe.RGBIC),

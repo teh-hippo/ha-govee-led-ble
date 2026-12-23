@@ -124,6 +124,15 @@ class Queries:
     power_on_behaviour: Callable[[], bytes] = standard_queries.power_on_behaviour
 
 
+class SectionColour(StrEnum):
+    """Source of section RGB while the mode reports a positive colour temperature."""
+
+    PAGE = "page"
+    PREFILL = "prefill"  # use the mode tint until each page arrives
+    TINT = "tint"  # the tint takes precedence over standalone pages
+    RETAIN = "retain"  # standalone pages update levels but keep established colours
+
+
 class WholeColourLayout(StrEnum):
     FLAGGED = "flagged"
     SIGNED_KELVIN = "signed_kelvin"
@@ -176,7 +185,7 @@ class StandardStatus:
     inline_music: InlineMusic | None = None
     reuse_music_colour: bool = False
     mode_pair_colour: bool = False  # the mode reply carries one static colour for each of two lights
-    mode_kelvin_over_segments: bool = False
+    section_colour: SectionColour = SectionColour.PAGE
     kelvin_bars: tuple[tuple[int, ...], ...] = ()  # the sections each of two mode-reply Kelvin values covers
     require_numeric_kelvin: bool = False
     source_kelvin_bounds: tuple[int, int] | None = None

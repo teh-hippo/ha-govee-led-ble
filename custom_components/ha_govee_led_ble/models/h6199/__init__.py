@@ -35,6 +35,7 @@ from ..vocab import (
     Read,
     Rule,
     Scenes,
+    SectionColour,
     StandardCommands,
     StandardStatus,
     Video,
@@ -107,7 +108,7 @@ MODEL = Model(
     commands=_COMMANDS,
     status=StandardStatus(
         segment_group_size=4,
-        mode_kelvin_over_segments=True,
+        section_colour=SectionColour.TINT,
         # Only power is required: some lamps leave the other state reads unanswered.
         connect=(
             ConnectRead(Read.POWER),

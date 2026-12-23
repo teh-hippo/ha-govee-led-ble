@@ -24,6 +24,7 @@ from ..vocab import (
     ProtocolId,
     Queries,
     Scenes,
+    SectionColour,
     StandardCommands,
     StandardStatus,
 )
@@ -41,6 +42,7 @@ MODEL = Model(
     commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
     status=StandardStatus(
         segment_group_size=4,
+        section_colour=SectionColour.PREFILL,
         retained_palette=True,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY, power_on_behaviour=POWER_ON_STATE_QUERY),
     ),
