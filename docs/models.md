@@ -42,11 +42,10 @@ Matching results show that the migration preserved behaviour, not that the old b
 
 **Correct behaviour separately.**  Trace the [reachable operation](evidence.md#reference-code-that-counts) from
 the identity that selects it through the command, reply and resulting state.
-Reproduce the mismatch with a focused failing case, then fix every caller that shares the fault.
+Fix every caller that shares the fault and cover the mismatch with a regression test.
 Do not change an expected result just to make a migration pass.
 
-While the design is changing, run the smallest checks that answer the open question.
-Once it settles, protect the observable behaviour rather than the arrangement of fields.
+Protect observable behaviour rather than the arrangement of fields.
 Review the [responsibilities](architecture.md#1-principles) independently and run the
 [completion checks](../CONTRIBUTING.md#development) on the integrated change, not once per SKU.
 
@@ -162,7 +161,6 @@ Sharing the upload subtype does not make these bodies interchangeable; the model
 Demonstrate [mode transitions](evidence.md#mode-transitions) from each relevant starting state.
 A valid packet alone does not prove the user can reach that operation.
 
-Run `uv run --no-sync pytest tests/models/ -q` while iterating and follow [CONTRIBUTING](../CONTRIBUTING.md#development).
 A `tests/models/check.py` failure is an evidence alarm (usually an unrouted screen or `master`
 holdover); never relax `check.py` or `Model` invariants unless a real lamp or a reachable reference call chain proves a
 lamp breaks them.
