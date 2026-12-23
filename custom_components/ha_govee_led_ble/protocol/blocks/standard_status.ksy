@@ -49,14 +49,17 @@ enums:
   colour_mode:
     0x00: video
     0x02: legacy_static
+    0x03: single_music
     0x0b: early_static
     0x14: big_endian_static
     0x0c: early_music
     0x0d: whole_static
+    0x0e: styled_music
     0x15: static
     0x04: scene
     0x0a: diy
     0x0f: rhythm_flag_music
+    0x11: masked_music
     0x13: music
     0x47: scene_groups
 types:

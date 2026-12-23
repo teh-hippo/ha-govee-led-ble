@@ -48,6 +48,7 @@ class DeviceState:
         self.appearance_revision = 0
         self.remembered: dict[FieldKey, object] = {}  # what the lamp reported before Home Assistant restarted
         self._mode_model: Model | None = None
+        self._segment_kelvin: int | None = None
         self._inline_music: InlineMusicObservation | None = None
         self.accepted_music: MusicSelection | None = None
         self._baseline: dict[FieldKey, object] = {}
@@ -157,10 +158,6 @@ class DeviceState:
         if generation is None:
             generation = self.next_generation()
         generations = dict.fromkeys(values, generation)
-        if self._model().status.mode_kelvin_over_segments and any(
-            isinstance(key, tuple) and key[0] == "colour" for key in values
-        ):
-            self.invalidate_mode()
         for index, segments in enumerate(self._model().status.kelvin_bars, 1):
             if any(("colour", segment) in values for segment in segments):
                 self.field(("bar_kelvin", index)).stale = True
@@ -181,6 +178,10 @@ class DeviceState:
 
     def start_evidence(self, generations: Mapping[FieldKey, int]) -> None:
         """Observations before transmission cannot confirm or override this write."""
+        if self._model().status.mode_kelvin_over_segments and any(
+            isinstance(key, tuple) and key[0] == "colour" for key in generations
+        ):
+            self.invalidate_mode()
         for item in self._current(generations):
             item.pending_match, item.stale = False, True
 
@@ -246,6 +247,7 @@ class DeviceState:
 
     def invalidate_mode(self) -> None:
         self._mode_model = None
+        self._segment_kelvin = None
 
     @property
     def mode_current(self) -> bool:
@@ -256,24 +258,37 @@ class DeviceState:
     def inline_music(self) -> InlineMusicObservation | None:
         return self._inline_music if self.mode_current else None
 
+    def _observe_mode(self, mode: object, detail: InlineMusicObservation | None) -> bool:
+        """Update mode metadata and compare with the last accepted or observed appearance."""
+        model = self._model()
+        if model.status.mode_kelvin_over_segments:
+            if self._mode_model is not model:
+                self._segment_kelvin = None
+            # Effects and static indicators without colour leave the retained temperature alone.
+            if is_static_mode(mode) and isinstance(mode, tuple) and mode[1] is not None:
+                self._segment_kelvin = mode[1]
+        self._mode_model = model
+        previous, self._inline_music = self._inline_music, detail
+        if self.accepted_music is not None:
+            accepted, self.accepted_music = self.accepted_music, None
+            return not accepted.matches(mode, detail)
+        return previous != detail or ("mode" in self.fields and self.fields["mode"].observed != mode)
+
     def observe(
-        self, values: Mapping[FieldKey, object], inline_music: InlineMusicObservation | None = None
+        self,
+        values: Mapping[FieldKey, object],
+        inline_music: InlineMusicObservation | None = None,
+        *,
+        segment_page: bool = False,
     ) -> set[FieldKey]:
         """Record what the device reports; returns the keys whose observed value changed."""
+        evidence = values
+        if segment_page and self._model().status.mode_kelvin_over_segments:
+            values = self.overlay_bar_kelvin(values)
         changed = {key for key, value in values.items() if key in self.fields and self.fields[key].observed != value}
-        appearance = changed
-        if "mode" in values:
-            if self.accepted_music is not None:
-                # The last ACK is newer than the previous report, but is not itself an observation.
-                appearance = changed - {"mode"}
-                if not self.accepted_music.matches(values["mode"], inline_music):
-                    self.appearance_revision += 1
-                self.accepted_music = None
-            elif self._inline_music != inline_music:
-                self.appearance_revision += 1
-            self._mode_model = self._model()
-            self._inline_music = inline_music
-        self.revise_appearance(appearance)
+        if "mode" in values and self._observe_mode(values["mode"], inline_music):
+            self.appearance_revision += 1
+        self.revise_appearance(changed - {"mode"})
         if changed & {"music_colour", "music_retained", SCENE_ASSIGNMENTS}:
             self.appearance_revision += 1
         for key, value in values.items():
@@ -293,7 +308,10 @@ class DeviceState:
             )
             if not item.confirmed:
                 matches = (
-                    key != "video_inline" and not mode_colour and complete and self.matches(key, item.requested, value)
+                    key != "video_inline"
+                    and not mode_colour
+                    and complete
+                    and self.matches(key, item.requested, evidence[key])
                 )
                 if not item.pending:
                     item.confirmed = matches
@@ -320,18 +338,16 @@ class DeviceState:
         return changed
 
     def overlay_bar_kelvin(self, values: Mapping[FieldKey, object]) -> dict[FieldKey, object]:
-        """Merge page levels with colours already supplied by the current static mode."""
+        """Merge page levels with the retained whole-light or current bar colours."""
         mode = self.field("mode").observed
-        if not is_static_mode(mode):
-            return dict(values)
         out = dict(values)
-        if self._model().status.mode_kelvin_over_segments and self.mode_current and isinstance(mode, tuple):
-            temperature = mode[1]
-            if isinstance(temperature, int) and temperature > 0:
-                rgb = self.kelvin.reported_rgb(temperature)
-                for key in values:
-                    if isinstance(key, tuple) and key[0] == "colour":
-                        out[key] = rgb
+        if self._segment_kelvin is not None and self._segment_kelvin > 0 and self._mode_model is self._model():
+            rgb = self.kelvin.reported_rgb(self._segment_kelvin)
+            for key in values:
+                if isinstance(key, tuple) and key[0] == "colour":
+                    out[key] = rgb
+        if not is_static_mode(mode):
+            return out
         for index, segments in enumerate(self._model().status.kelvin_bars, 1):
             item = self.field(("bar_kelvin", index))
             kelvin = item.observed
