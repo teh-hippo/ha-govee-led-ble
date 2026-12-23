@@ -81,10 +81,10 @@ MODEL = Model(
     rules=(
         Rule(
             "inline music observation",
-            cases=whole_light.advertised_music_replies(_STANDARD),
+            cases=whole_light.advertised_music_replies(_STANDARD_CONTROLLER),
             otherwise=Outcome(status_inline_music=status.InlineMusic.SINGLE),
         ),
-        whole_light.music_confirmation(_STANDARD, whole_light.COLOUR_CONFIRM),
+        whole_light.music_confirmation(_STANDARD_CONTROLLER, whole_light.COLOUR_CONFIRM),
         Rule(
             "original and advertised palette controllers",
             cases=(
@@ -155,7 +155,7 @@ MODEL = Model(
             "palette modes on firmware 2.04.00 and later boards",
             cases=(
                 Case(
-                    whole_light.palette_versions(_STANDARD),
+                    whole_light.palette_versions(_STANDARD_CONTROLLER),
                     Outcome(
                         commands_writers_music_selector=_COMMANDS.writers.music_selector,
                         music=RGB_MUSIC_WITH_PALETTE,

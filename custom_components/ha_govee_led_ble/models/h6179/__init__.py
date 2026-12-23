@@ -84,10 +84,10 @@ MODEL = Model(
     rules=(
         Rule(
             "inline music observation",
-            cases=whole_light.advertised_music_replies(_LATER_IDS),
+            cases=whole_light.advertised_music_replies(_ADVERTISED_CONTROLLER),
             otherwise=Outcome(status_inline_music=status.InlineMusic.STYLED),
         ),
-        whole_light.music_confirmation(_LATER_IDS, STANDARD_CONFIRM),
+        whole_light.music_confirmation(_ADVERTISED_CONTROLLER, STANDARD_CONFIRM),
         Rule(
             "advertised and original controller command profiles",
             cases=(
@@ -118,7 +118,12 @@ MODEL = Model(
         ),
         Rule(
             "palette music on the advertised controller by firmware and board",
-            cases=(Case(whole_light.palette_versions(_LATER_IDS), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),),
+            cases=(
+                Case(
+                    whole_light.palette_versions(_ADVERTISED_CONTROLLER),
+                    Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes),
+                ),
+            ),
             otherwise=Outcome(music_modes=RGB_MUSIC.modes),
         ),
         Rule(

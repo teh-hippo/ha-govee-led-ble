@@ -42,10 +42,9 @@ from ..vocab import (
 )
 
 _ONE_X = frozenset({ProtocolId(1, 1), ProtocolId(1, 2)})
-_TEN_X = frozenset({ProtocolId(10, 1), ProtocolId(10, 2), ProtocolId(10, 3)})
+_TEN_X = frozenset({ProtocolId(10, 1), ProtocolId(10, 2)}) | early_strips.TEN_THREE
 _PROTOCOL_IDS = _ONE_X | _TEN_X
 _EARLY_CATALOGUE_IDS = frozenset({ProtocolId(1, 2), ProtocolId(10, 2)})
-_WIDE_KELVIN_RANGE = (When("1.03.01"), When(protocol_ids=frozenset({ProtocolId(10, 3)})))
 _BUILT_IN_SCENES = RGBIC_LOCAL_SCENES - {0, 1}
 _BUILT_IN_MUSIC_MODES = (
     MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None),
@@ -54,7 +53,7 @@ _BUILT_IN_MUSIC_MODES = (
     MusicMode("rolling", EarlyMusicCode.rolling),
 )
 _CATALOGUE = (When("1.04.00"), When("1.03.01", protocol_ids=_EARLY_CATALOGUE_IDS))
-_STANDARD_COMMAND_VERSIONS = (When("1.03.01", protocol_ids=_TEN_X), When(protocol_ids=frozenset({ProtocolId(10, 3)})))
+_STANDARD_COMMAND_VERSIONS = (When("1.03.01", protocol_ids=_TEN_X), When(protocol_ids=early_strips.TEN_THREE))
 _COMMANDS = StandardCommands(
     kelvin=KelvinRange(2700, 6500),
 )
@@ -90,12 +89,17 @@ MODEL = Model(
     rules=(
         early_strips.brightness,
         Rule(
+            "mode reply controller",
+            cases=(Case(early_strips.SHARED_PAGE, Outcome(status_remapped_mode=True)),),
+            otherwise=Outcome(status_remapped_mode=False),
+        ),
+        Rule(
             "device page scene selectors",
             cases=(
                 Case(
                     (
                         *_CATALOGUE,
-                        When(protocol_ids=frozenset({ProtocolId(10, 3)})),
+                        When(protocol_ids=early_strips.TEN_THREE),
                     ),
                     Outcome(scenes_selector_codes=frozenset()),
                 ),
@@ -106,8 +110,8 @@ MODEL = Model(
         ),
         Rule(
             "device page Kelvin range",
-            cases=(Case(_WIDE_KELVIN_RANGE, Outcome(commands_kelvin=KelvinRange(2000, 9000))),),
-            otherwise=Outcome(commands_kelvin=KelvinRange(2700, 6500)),
+            cases=(Case(early_strips.SHARED_PAGE, Outcome(commands_kelvin=KelvinRange(2000, 9000))),),
+            otherwise=Outcome(commands_kelvin=_COMMANDS.kelvin),
         ),
         Rule(
             "part brightness",

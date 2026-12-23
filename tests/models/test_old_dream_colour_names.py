@@ -27,10 +27,12 @@ def test_configured_identity_is_a_fallback_not_an_advertisement() -> None:
     identity = Identity(MODELS["H6102"])
     identity.configure({"h6102_app_firmware": "1.01.19", "h6102_app_hardware": "1.00.03", "h6102_pact": "10/1"})
     identity.advertisement({}, "Govee_H6102_ABCD")
-    assert not identity.missing and not identity.advertised
+    configured = not identity.advertised and not identity.protocol_advertised
+    assert not identity.missing and configured
     assert identity.protocol_id == ProtocolId(10, 1) and not identity.protocol_ids
     assert identity.current.segments == 1
     identity.advertisement({0x8803: bytes.fromhex("ec000101")}, "GBK_H6102_ABCD")
     identity.update({"firmware": "1.03.01"})
     assert identity.protocol_id == (1, 1) and identity.hardware == "1.00.03"
+    assert identity.protocol_advertised
     assert identity.current.segments == 15

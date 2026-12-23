@@ -182,6 +182,7 @@ class StandardStatus:
     companion_kelvin: KelvinRange | None = None
     reported_kelvin: KelvinRange = _TEMPERATURE_TABLE
     legacy_scene_id: bool = False
+    remapped_mode: bool = False  # the shared strip controller replaces the original mode reader
     inline_music: InlineMusic | None = None
     reuse_music_colour: bool = False
     mode_pair_colour: bool = False  # the mode reply carries one static colour for each of two lights

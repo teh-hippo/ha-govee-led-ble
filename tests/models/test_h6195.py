@@ -1,5 +1,7 @@
 """H6195 whole-strip reports and controller selection."""
 
+from dataclasses import replace
+
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 
@@ -22,6 +24,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
 )
 from tests.conftest import call
+from tests.fake_lamp import lamp_for
 
 
 def _packet(prefix: str) -> bytes:
@@ -30,7 +33,7 @@ def _packet(prefix: str) -> bytes:
 
 
 @pytest.mark.parametrize("pair", [(1, 1), (1, 2), (2, 1)])
-def test_basic_wire_formats(pair: tuple[int, int]) -> None:
+def test_query_only_wire_formats(pair: tuple[int, int]) -> None:
     model = resolve(MODEL, "1.07.01", "1.00.01", pair)
     assert frames(model, Power(False)) == [_packet("33 01 00")]
     assert frames(model, Power(True)) == [_packet("33 01 01")]
@@ -43,6 +46,85 @@ def test_basic_wire_formats(pair: tuple[int, int]) -> None:
     assert [frames(model, Query(read.read))[0] for read in model.connect_reads] == [
         _packet(prefix) for prefix in ("aa 06", "aa 07 03", "aa ef", "aa 01", "aa 04", "aa 05 01")
     ]
+
+
+@pytest.mark.parametrize("pair", [(1, 1), (1, 2), (2, 1)])
+def test_advertised_picker_repeats_the_kelvin_tint(pair: tuple[int, int]) -> None:
+    model = resolve(MODEL, "1.07.01", "1.00.01", pair, protocol_advertised=True)
+    assert frames(model, ColourTemp(9000)) == [_packet("33 05 0d d9 e1 ff 23 28 d9 e1 ff")]
+    assert frames(model, Colour((17, 34, 51))) == [_packet("33 05 0d 11 22 33")]
+
+
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "palette"),
+    [
+        ("1.07.01", "1.00.01", False),
+        ("2.03.99", "2.01.00", False),
+        ("2.04.00", "2.01.00", True),
+        ("2.04.00", "2.02.00", False),
+        ("2.04.00", "3.03.99", True),
+        ("2.04.00", "3.04.00", False),
+        ("2.04.00", "3.05.00", True),
+    ],
+)
+def test_advertised_music_picker_uses_its_own_style_byte(firmware, hardware, palette) -> None:
+    identity = Identity(MODEL)
+    identity.observe_advertisement(frozenset({(2, 1)}), "Govee_H6195_EEFF")
+    identity.update({"firmware": firmware, "hardware": hardware})
+    model = identity.current
+    assert frames(model, MusicIntent("soft", 37, colour=(17, 34, 51), power_on=False)) == [
+        _packet("33 05 13 01 25 00 01 11 22 33")
+    ]
+    reply = status.decode(model, _packet("aa 05 13 01 25 00 01 11 22 33"))
+    assert isinstance(reply, status.Reply)
+    assert reply.fields["mode"] == ("music", 1 if palette else 0)
+    assert reply.inline_music == status.InlineMusicObservation(37, (17, 34, 51), style=int(palette))
+    assert model.music is not None
+    modes = [mode.slug for mode in model.music.modes]
+    assert modes == (["dynamic", "soft", "bloom", "shiny"] if palette else ["dynamic", "soft"])
+    if palette:
+        upload, *rest = frames(model, MusicIntent("bloom", 37, power_on=False))
+        assert upload.startswith(bytes.fromhex("a3 00 01 02 41 30"))
+        assert rest[-1] == _packet("33 05 13 30 25")
+
+
+def test_music_aliases_use_the_picker_layout_not_the_selector() -> None:
+    early = resolve(MODEL, "1.06.99", "1.00.01", (1, 1), protocol_advertised=True)
+    later = resolve(MODEL, "2.04.00", "2.01.00", (2, 1), protocol_advertised=True)
+    for selector in ("03", "0c", "0e", "11", "13"):
+        soft = status.decode(early, _packet(f"aa 05 {selector} 01 25 01 11 22 33"))
+        assert isinstance(soft, status.Reply)
+        assert soft.inline_music == status.InlineMusicObservation(37, (17, 34, 51))
+        unknown = status.decode(later, _packet(f"aa 05 {selector} ff 25 00 02 11 22 33"))
+        assert isinstance(unknown, status.Reply)
+        assert unknown.fields["mode"] == ("music", 255)
+        assert unknown.inline_music == status.InlineMusicObservation(37, (17, 34, 51), style=255)
+
+
+@pytest.mark.parametrize(
+    ("lamp", "level"),
+    [
+        (replace(lamp_for("H6195"), advertised={0x8803: bytes.fromhex("ec 00 01 01")}), 254),
+        (replace(lamp_for("H6195"), advertised={0x8803: bytes.fromhex("ec 00 02 01")}), 100),
+    ],
+    indirect=["lamp"],
+)
+async def test_advertised_controller_needs_no_protocol_query(hass, setup_entry, lamp, level) -> None:
+    lamp.versions.pop(0xEF)
+    entry = await setup_entry(MODEL.sku)
+    assert entry.state is ConfigEntryState.LOADED
+    await entry.runtime_data.device.link.release()
+    await call(hass, "light.govee_h6195", brightness=255)
+    assert _packet("aa ef") not in lamp.written
+    assert lamp.brightness == level
+
+
+def test_advertised_brightness_uses_percentages_in_both_directions() -> None:
+    model = resolve(MODEL, "2.04.00", "2.01.00", (2, 1), protocol_advertised=True)
+    assert frames(model, Brightness(50)) == [_packet("33 04 32")]
+    for prefix, expected in (("aa 04 32", 50), ("aa 04 00", 0), ("ee 20 00", 1), ("aa 04 ff", 100)):
+        reply = status.decode(model, _packet(prefix))
+        assert isinstance(reply, status.Reply) and reply.fields["brightness"] == expected
 
 
 @pytest.mark.parametrize("pair", [(1, 1), (1, 2), (2, 1)])

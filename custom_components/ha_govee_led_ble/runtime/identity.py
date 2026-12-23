@@ -117,8 +117,16 @@ class Identity:
         return self._observation.ids if self._observation is not None else frozenset()
 
     @property
+    def needs_protocol_query(self) -> bool:
+        return self.model.identity.needs_protocol_query(self._observation)
+
+    @property
+    def protocol_advertised(self) -> bool:
+        return bool(self.protocol_ids) and not self.needs_protocol_query
+
+    @property
     def protocol_known(self) -> bool:
-        if self.model.identity.queries_protocol:
+        if self.needs_protocol_query:
             return self.queried_protocol_id is not None
         return self.advertised or self._configured_protocol is not None
 
@@ -174,6 +182,7 @@ class Identity:
             self.hardware,
             self.protocol_id,
             protocol_known=self.protocol_known,
+            protocol_advertised=self.protocol_advertised,
             wifi_firmware=self.wifi_firmware,
             wifi_hardware=self.wifi_hardware,
         ).geometry
@@ -196,6 +205,7 @@ class Identity:
             self.scene_groups,
             self.protocol_id,
             self.protocol_known,
+            self.protocol_advertised,
         )
         if self._resolved is None or self._resolved[0] != key:
             model = resolve(
@@ -204,6 +214,7 @@ class Identity:
                 self.hardware,
                 self.protocol_id,
                 protocol_known=self.protocol_known,
+                protocol_advertised=self.protocol_advertised,
                 wifi_firmware=self.wifi_firmware,
                 wifi_hardware=self.wifi_hardware,
                 lights=self.physical_ic_count,

@@ -51,9 +51,12 @@ def _log_validation_failure(err: BleakError | TimeoutError) -> None:
     _LOGGER.debug("Bluetooth connection validation failed (%s): %s", type(err).__name__, details)
 
 
-def _unsupported_named_protocol(sku: str, info: BluetoothServiceInfo | None) -> bool:
+def _unsupported_advertised_protocol(sku: str, info: BluetoothServiceInfo | None) -> bool:
     model = MODELS[sku]
-    if info is None or not (model.identity.require_listed_protocol_id and model.identity.require_named_protocol_id):
+    policy = model.identity
+    if info is None or not policy.require_listed_protocol_id:
+        return False
+    if not (policy.require_named_protocol_id or policy.prefer_advertised_protocol_id):
         return False
     identity = Identity(model)
     identity.advertisement(info.manufacturer_data, info.name)
@@ -78,7 +81,7 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
         if info is not None and (advertised := model_from_ble_name(info.name)) is not None and advertised != model:
             return "model_mismatch"
-        if _unsupported_named_protocol(model, info):
+        if _unsupported_advertised_protocol(model, info):
             return "unsupported_protocol_id"
         return None
 
@@ -86,7 +89,7 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         model = discovery_model_from_ble_name(discovery_info.name)
         if model is None:
             return self.async_abort(reason="not_supported")
-        if _unsupported_named_protocol(model, discovery_info):
+        if _unsupported_advertised_protocol(model, discovery_info):
             bluetooth.async_clear_address_from_match_history(self.hass, discovery_info.address)
             return self.async_abort(reason="unsupported_protocol_id")
         if not MODELS[model].identity.accepts_discovery_name(

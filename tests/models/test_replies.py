@@ -24,7 +24,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents
-from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
+from custom_components.ha_govee_led_ble.runtime.operations import requested_fields, segment_pages
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import SCENE_ASSIGNMENTS, FieldKey, Reply, decode
 from custom_components.ha_govee_led_ble.runtime.unexpected import UnexpectedMessages, explain, explain_combined
@@ -225,11 +225,11 @@ def test_named_mode_observations(sku: str, protocol: tuple[int, int], reply: str
 _ORIGINAL_STRIPS = ("H6138", "H6139", "H613B", "H613C", "H613D", "H613E", "H6159")
 
 
-@pytest.mark.parametrize("sku", [*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182"])
+@pytest.mark.parametrize("sku", [*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182", "H6195"])
 def test_device_music_selection_is_acknowledged_but_reported_by_style(sku: str) -> None:
-    pairs = [(2, 1)] if sku in {"H6159", "H6182"} else [(10, 1), (10, 2)]
+    pairs = [(2, 1)] if sku in {"H6159", "H6182", "H6195"} else [(10, 1), (10, 2)]
     for pair in pairs:
-        model = resolve(MODELS[sku], "2.03.99", "3.01.00", pair)
+        model = resolve(MODELS[sku], "2.03.99", "3.01.00", pair, protocol_advertised=True)
         for code, style, expected in ((1, 0, 0), (0, 1, 1), (48, 0, 0), (49, 2, 1), (255, 255, 1)):
             for selector in (3, 12, 14, 17, 19):
                 packet = frame(0xAA, 5, selector, code, 50, style, 1, 17, 34, 51)
@@ -246,7 +246,7 @@ def test_device_music_selection_is_acknowledged_but_reported_by_style(sku: str) 
             ("3.04.00", 0, ACK),
             ("3.05.00", 1, Read.COLOUR_MODE),
         ):
-            current = resolve(MODELS[sku], "2.04.00", hardware, pair)
+            current = resolve(MODELS[sku], "2.04.00", hardware, pair, protocol_advertised=True)
             event = decode(current, frame(0xAA, 5, 0x13, 1, 50, 0))
             assert isinstance(event, Reply) and event.fields["mode"] == ("music", expected)
             assert intents.evidence(current, soft) == evidence
@@ -254,6 +254,7 @@ def test_device_music_selection_is_acknowledged_but_reported_by_style(sku: str) 
 
 _RED_AND_LEVEL = (("colour", (255, 0, 0)), ("level", 50))
 _STRIP_PAGE = ("H612A", "H6144", "H617A", "H617C", "H617E", "H617F", "H618A", "H619A")
+_REMAPPED_STRIPS = ("H6102", "H6117", "H6125", "H6127")
 _BULB_PAGE = ("H6006", "H6008", "H600A", "H600B", "H601C")
 
 
@@ -263,7 +264,7 @@ def _current(sku: str) -> Model:
     return resolve(base, "2.04.00", "3.02.01", max(base.identity.protocol_ids), **versions)
 
 
-@pytest.mark.parametrize("sku", [*_STRIP_PAGE, "H6102", "H6117", "H6125", "H6127"])
+@pytest.mark.parametrize("sku", [*_STRIP_PAGE, *_REMAPPED_STRIPS])
 def test_strip_brightness_notification_floors_zero_but_query_preserves_it(sku: str) -> None:
     model = _current(sku)
     assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
@@ -324,7 +325,7 @@ def test_standalone_static_observations(sku: str) -> None:
             event = decode(model, frame(0xAA, 5, selector, bytes(4)))
             if isinstance(event, Reply) and isinstance(mode := event.fields.get("mode"), tuple) and mode[0] == "static":
                 observed.append(selector)
-        assert tuple(observed) == expected
+        assert tuple(observed) == ((0x02, 0x0B, 0x0D, 0x14, 0x15) if model.status.remapped_mode else expected)
 
 
 @pytest.mark.parametrize(
@@ -467,9 +468,11 @@ def test_strips_read_every_static_mode_with_one_layout(sku: str, mode: int) -> N
     assert isinstance(negative, Reply) and negative.fields == {"mode": ("static", -1)}
 
 
-@pytest.mark.parametrize("sku", [*_STRIP_PAGE, *_BULB_PAGE])
+@pytest.mark.parametrize("sku", [*_STRIP_PAGE, *_BULB_PAGE, *_REMAPPED_STRIPS])
 def test_shared_page_distinguishes_music_and_static_without_colour(sku: str) -> None:
     for model in outcomes(MODELS[sku]):
+        if sku in _REMAPPED_STRIPS and not model.status.remapped_mode:
+            continue
         for selector in (0x03, 0x0C, 0x0E, 0x11, 0x13):
             packet = frame(0xAA, 5, selector, 7, 50)
             event = decode(model, packet)
@@ -480,6 +483,34 @@ def test_shared_page_distinguishes_music_and_static_without_colour(sku: str) -> 
         assert isinstance(event, Reply) and event.fields["mode"] == ("static", None)
         assert event.fields.get(("colour", 1)) is None
         assert explain(model, packet) is None
+
+
+@pytest.mark.parametrize("sku", _REMAPPED_STRIPS)
+def test_strip_mode_reader_changes_only_at_the_controller_boundary(sku: str) -> None:
+    if sku == "H6117":
+        before, after = ("1.03.18", "1.00.01"), ("1.03.00", "1.00.02")
+    else:
+        before, after = ("1.03.00", "1.00.03"), ("1.03.01", "1.00.03")
+    for pair in MODELS[sku].identity.protocol_ids:
+        original = resolve(MODELS[sku], *before, pair)
+        shared = resolve(MODELS[sku], *after, pair)
+        early_shared = sku in {"H6125", "H6127"} and pair == (10, 3)
+        for selector in (0x02, 0x0B, 0x0D, 0x15):
+            packet = frame(0xAA, 5, selector, 1, 0x0B, 0xB8)
+            assert decode(shared, packet) == Reply(("colour_mode", 0), {"mode": ("static", 3000)})
+            if early_shared:
+                reply = decode(original, packet)
+                assert isinstance(reply, Reply) and reply.fields["mode"] == ("static", 3000)
+                assert reply.fields.get(("colour", 1)) == (3000 if sku == "H6127" else None)
+            elif sku == "H6125" and selector in (0x02, 0x0D):
+                assert explain(original, packet) is not None
+        for selector in (0x0E, 0x14):
+            packet = frame(0xAA, 5, selector, 7, 50)
+            assert (explain(original, packet) is None) == early_shared
+            assert explain(shared, packet) is None
+        packet = frame(0xAA, 5, 0x07, 1, 50)
+        assert decode(shared, packet) == Reply(("colour_mode", 0), {"mode": ("unknown", None)})
+        assert explain(shared, packet) is not None
 
 
 @pytest.mark.parametrize("sku", _BULB_PAGE)
@@ -839,8 +870,79 @@ def test_matching_bars_prefill_colour_until_each_page_arrives(listening_device, 
     assert device.state.value(("colour", 1)) == (1, 2, 3)
     notify(frame(0xAA, 5, 0x15, 1, 0x0A, 0x8C, 0x19, 0x64))
     assert device.state.value(("colour", 1)) == (1, 2, 3)
+    assert device.state.value(("colour", 5)) is None
     notify(frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0, 0x0F, 0xA0))
     assert device.state.value(("colour", 1)) == (255, 213, 161)
+
+
+@pytest.mark.parametrize(("sku", "temperature"), [("H6020", 0), ("H617A", -1)])
+@pytest.mark.parametrize("reconnect", [False, True])
+def test_restoration_waits_for_fresh_rgb_after_kelvin(sku: str, temperature: int, reconnect: bool) -> None:
+    model = _current(sku)
+    state = DeviceState(lambda: model, model.status.retained_palette)
+    last = ("colour", model.segments)
+    state.observe({"mode": ("static", 4000)}, source=Read.COLOUR_MODE)
+    size = model.status.page_size
+
+    def page(group: int, rgb: tuple[int, int, int]) -> None:
+        reply = decode(model, frame(0xAA, 0xA5, group, bytes((31, *rgb)) * size))
+        assert isinstance(reply, Reply)
+        state.observe(reply.fields, source=reply.key[0])
+
+    groups = segment_pages(model, range(1, model.segments + 1))
+    for group in groups:
+        page(group, (1, 2, 3))
+    if reconnect:
+        state.invalidate_mode()
+    before = state.baseline
+    assert before is not None
+    state.observe({"mode": ("static", temperature)}, source=Read.COLOUR_MODE)
+    page(1, (4, 5, 6))
+    state.observe({"mode": ("static", temperature)}, source=Read.COLOUR_MODE)
+    assert state.value(("colour", 1)) == (4, 5, 6)
+    assert state.value(last) is None
+    assert state.field(last).observed == (1, 2, 3)
+    partial = state.baseline
+    assert partial is None
+    for group in groups[1:]:
+        page(group, (7, 8, 9))
+    baseline = state.baseline
+    assert baseline is not None
+    assert baseline[last] == (7, 8, 9)
+    assert baseline["level", model.segments] == 31
+
+
+def test_rgb_mode_retires_acknowledged_kelvin_before_any_page() -> None:
+    model = _current("H6020")
+    state = DeviceState(lambda: model, model.status.retained_palette)
+
+    def acknowledge(values: dict[FieldKey, object]) -> None:
+        accepted = state.request(values)
+        state.start_evidence(accepted)
+        state.delivered(values)
+        state.confirm(accepted)
+        state.finish(accepted)
+
+    acknowledge(requested_fields(model, intents.ColourTemp(4000)))
+    state.observe({"mode": ("static", 4000)}, source=Read.COLOUR_MODE)
+    assert state.value(("colour", 6)) == 4000
+    state.observe({"mode": ("static", 0)}, source=Read.COLOUR_MODE)
+    assert state.value(("colour", 6)) is None
+    assert state.field(("colour", 6)).observed is None
+
+    state.invalidate_mode()
+    state.observe({"mode": ("static", 4000)}, source=Read.COLOUR_MODE)
+    acknowledge({("colour", 2): (7, 8, 9)})
+    pending = state.request({("colour", 1): (4, 5, 6)})
+    state.start_evidence(pending)
+    state.observe({"mode": ("static", 0)}, source=Read.COLOUR_MODE)
+    assert state.value(("colour", 1)) == (4, 5, 6)
+    assert state.value(("colour", 2)) == (7, 8, 9)
+    assert state.value(("colour", 6)) is None
+    assert not state.confirmed(pending)
+    state.observe({("colour", 1): (4, 5, 6)}, source=Read.SEGMENTS)
+    state.finish(pending)
+    assert state.confirmed(pending)
 
 
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)

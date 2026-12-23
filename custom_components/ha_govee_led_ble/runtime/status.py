@@ -478,6 +478,8 @@ def _mode(model: Model, mode: Any, body: Any) -> tuple[str, int | None]:
 
 
 def _colour_mode_reply(model: Model, data: Any) -> Reply:
+    if not model.status.remapped_mode and getattr(data, "remapped_only", False):
+        return _unknown_mode()
     inline = model.status.inline_music
     if inline is InlineMusic.DEVICE_STYLE and (music := data.device_music) is not None:
         code = MusicCode.dynamic if music.style == 0 else MusicCode.soft
@@ -488,6 +490,11 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
             inline_music=InlineMusicObservation(music.sensitivity, colour, style=music.style),
         )
     mode, body = data.mode, data.mode_body
+    if model.status.remapped_mode:
+        try:
+            body = getattr(body, "modern", body)
+        except KaitaiStructError, EOFError:
+            return _unknown_mode()
     if getattr(mode, "name", None) == Read.SCENE_GROUPS:
         if isinstance(body, bytes):
             return _unknown_mode()
@@ -520,9 +527,15 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
 def _inline_music(
     inline: InlineMusic | None, data: Any, reported: tuple[str, int | None]
 ) -> InlineMusicObservation | None:
-    if inline not in _INLINE_SELECTORS or getattr(data, "selector", None) != _INLINE_SELECTORS[inline]:
+    if inline not in _INLINE_SELECTORS:
         return None
     body = data.mode_body
+    # Some controllers select the layout independently of the music selector reported.
+    styled = getattr(body, "styled", None)
+    if styled is not None and inline in (InlineMusic.STYLED, InlineMusic.STYLED_SENSITIVITY):
+        body = styled
+    elif styled is None and getattr(data, "selector", None) != _INLINE_SELECTORS[inline]:
+        return None
     if inline is InlineMusic.SINGLE:
         return InlineMusicObservation(body.sensitivity, _rgb(body.rgb) if body.colour_flag else None)
     kind, code = reported
@@ -533,7 +546,8 @@ def _inline_music(
         InlineMusic.STANDARD_PALETTE,
     ):
         return InlineMusicObservation(body.sensitivity, None, complete=False)
-    if code not in (MusicCode.dynamic, MusicCode.soft):
+    raw_style = styled is not None and inline is InlineMusic.STANDARD_PALETTE
+    if not raw_style and code not in (MusicCode.dynamic, MusicCode.soft):
         return None
     if inline is InlineMusic.STYLED_SENSITIVITY:
         return InlineMusicObservation(body.sensitivity, None, complete=False)
@@ -545,8 +559,7 @@ def _whole_colour(model: Model, mode: Any, body: Any) -> dict[FieldKey, object]:
     """A negative temperature selects companion RGB where present, otherwise direct RGB.
     A flagged companion instead identifies a temperature on the model's table."""
     name = getattr(mode, "name", None)
-    direct = _MODE_NAMES.get(str(name), name) == "static" and hasattr(body, "rgb")
-    if not (name == "whole_static" or direct) or model.segments != 1:
+    if _MODE_NAMES.get(str(name), name) != "static" or model.segments != 1:
         return {}
     if (kelvin := getattr(body, "kelvin", 0)) < 0 and hasattr(body, "companion"):
         return {("colour", 1): _rgb(body.companion)}

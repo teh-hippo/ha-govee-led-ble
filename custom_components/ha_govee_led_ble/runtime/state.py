@@ -16,7 +16,7 @@ _USE_OBSERVED = object()
 @dataclass
 class Field:
     observed: object = None  # only ever set from a device reply
-    rendered: object = _USE_OBSERVED  # None is a temperature with no known tint
+    rendered: object = _USE_OBSERVED  # None hides a page whose current colour is unknown.
     requested: object = None
     confirmed: bool = True  # whether the requested value has its declared evidence
     generation: int = 0
@@ -45,47 +45,6 @@ class MusicSelection:
         )
 
 
-@dataclass
-class _SectionAppearance:
-    """Section colour history for one resolved model on one connection."""
-
-    model: Model
-    kelvin: int | None = None
-    palette: dict[FieldKey, Rgb] = field(default_factory=dict)
-
-    def project(self, values: Mapping[FieldKey, object], source: str | None) -> dict[FieldKey, Rgb | int | None]:
-        """Return only display overrides. Combined RGB takes precedence over standalone history."""
-        policy = self.model.status.section_colour
-        mode = values.get("mode")
-        reported = mode[1] if isinstance(mode, tuple) and is_static_mode(mode) else None
-        combined = source == Read.BULK_STATUS
-        page = source in (Read.SEGMENTS, "colour_segments")
-        previous = self.kelvin
-        if reported is not None or (policy is SectionColour.PREFILL and mode is not None):
-            self.kelvin = reported
-        elif combined and (mode is not None or any(isinstance(k, tuple) and k[0] == "colour" for k in values)):
-            self.kelvin = None
-        if previous != self.kelvin:
-            self.palette.clear()
-        if self.kelvin is None or self.kelvin <= 0:
-            return {}
-        if page:
-            keys = [k for k in values if isinstance(k, tuple) and k[0] == "colour"]
-        elif reported is not None:
-            keys = [("colour", n) for n in range(1, self.model.segments + 1)]
-        else:
-            return {}
-        if policy is SectionColour.RETAIN:
-            if combined:
-                for key in keys:
-                    if isinstance(rgb := values.get(key), tuple):
-                        self.palette[key] = rgb
-            return {k: self.palette.get(k, self.kelvin) for k in keys}
-        if combined or (policy is SectionColour.PREFILL and self.kelvin == previous):
-            return {}
-        return dict.fromkeys(keys, temperature_tint(self.kelvin))
-
-
 class DeviceState:
     def __init__(self, model: Callable[[], Model], retained_palette: bool) -> None:
         self._model = model
@@ -95,7 +54,7 @@ class DeviceState:
         self.appearance_revision = 0
         self.remembered: dict[FieldKey, object] = {}  # what the lamp reported before Home Assistant restarted
         self._mode_model: Model | None = None
-        self._sections: _SectionAppearance | None = None
+        self._section_kelvin: int | None = None
         self._inline_music: InlineMusicObservation | None = None
         self.accepted_music: MusicSelection | None = None
         self._baseline: dict[FieldKey, object] = {}
@@ -294,7 +253,7 @@ class DeviceState:
 
     def invalidate_mode(self) -> None:
         self._mode_model = None
-        self._sections = None
+        self._section_kelvin = None
 
     @property
     def mode_current(self) -> bool:
@@ -314,6 +273,49 @@ class DeviceState:
             return not accepted.matches(mode, detail)
         return previous != detail or ("mode" in self.fields and self.fields["mode"].observed != mode)
 
+    def _section_overrides(self, values: Mapping[FieldKey, object], source: str | None) -> dict[FieldKey, object]:
+        """Keep the current palette on the fields, separate from raw page evidence."""
+        model = self._model()
+        policy = model.status.section_colour
+        if self._mode_model is not model:
+            self._section_kelvin = None
+        if policy is SectionColour.PAGE:
+            return {}
+        mode = values.get("mode")
+        reported = mode[1] if isinstance(mode, tuple) and is_static_mode(mode) else None
+        combined = source == Read.BULK_STATUS
+        colours = [key for key in values if isinstance(key, tuple) and key[0] == "colour"]
+        previous = self._section_kelvin
+        if reported is not None or (policy is SectionColour.PREFILL and mode is not None):
+            self._section_kelvin = reported
+        elif combined and (mode is not None or colours):
+            self._section_kelvin = None
+        kelvin = self._section_kelvin
+        if kelvin is None or kelvin <= 0:
+            if not is_static_mode(mode):
+                return {}
+            # A page hidden by Kelvin is not fresh RGB, even across a reconnect.
+            return {
+                key: None
+                for key, item in self.fields.items()
+                if item.rendered is not _USE_OBSERVED and item.rendered is not None and key not in values
+            }
+        if source in (Read.SEGMENTS, "colour_segments"):
+            keys = colours
+        elif reported is not None:
+            keys = [("colour", n) for n in range(1, model.segments + 1)]
+        else:
+            return {}
+        if policy is SectionColour.RETAIN:
+            if combined and colours:
+                return {key: values[key] for key in colours}
+            if kelvin == previous:
+                return {key: self.field(key).appearance for key in keys}
+            return dict.fromkeys(keys, kelvin)
+        if combined or (policy is SectionColour.PREFILL and kelvin == previous):
+            return {}
+        return dict.fromkeys(keys, temperature_tint(kelvin))
+
     def observe(
         self,
         values: Mapping[FieldKey, object],
@@ -326,14 +328,8 @@ class DeviceState:
             return set()
         evidence = values
         model = self._model()
-        if self._sections is not None and self._sections.model is not model:
-            self._sections = None
-        rendered: dict[FieldKey, Rgb | int | None] = {}
-        if model.status.section_colour is not SectionColour.PAGE:
-            if self._sections is None:
-                self._sections = _SectionAppearance(model)
-            if rendered := self._sections.project(evidence, source):
-                values = {**evidence, **rendered}
+        if rendered := self._section_overrides(evidence, source):
+            values = {**evidence, **rendered}
         changed = {key for key, value in values.items() if key in self.fields and self.fields[key].appearance != value}
         if "mode" in values and self._observe_mode(values["mode"], inline_music):
             self.appearance_revision += 1
@@ -343,11 +339,11 @@ class DeviceState:
         for key, value in values.items():
             item = self.field(key)
             item.rendered = rendered.get(key, _USE_OBSERVED)
+            if value is None and isinstance(key, tuple) and key[0] == "colour" and item.confirmed:
+                item.requested = None
             if key not in evidence:
                 continue
             item.observed, item.stale = evidence[key], False
-            if value is None and isinstance(key, tuple) and key[0] == "colour" and item.confirmed:
-                item.requested = None
             mode_colour = (
                 model.status.kelvin_bars and "mode" in evidence and isinstance(key, tuple) and key[0] == "colour"
             )
@@ -434,10 +430,13 @@ class DeviceState:
             if isinstance(key, tuple):
                 if key[0] == "colour":
                     self._baseline.pop(("gradient", key[1]), None)  # one colour replaces all three
+                    if (item := self.fields.get(key)) is not None and item.stale and item.rendered is not _USE_OBSERVED:
+                        # A later mode change must not retire this edit with the old tint.
+                        item.rendered = None
                 self._baseline[key] = value
 
     def invalidate_appearance(self) -> None:
-        self._sections = None
+        self._section_kelvin = None
         for key in list(self._baseline):
             if isinstance(key, tuple) and key[0] in _APPEARANCE_FIELDS:
                 del self._baseline[key]

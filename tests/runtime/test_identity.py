@@ -25,16 +25,18 @@ from tests.lamps import HVIDEO as VIDEO_MODEL
 
 LISTED, UNLISTED = ProtocolId(10, 1), ProtocolId(11, 1)
 ON_LISTED, OTHERWISE = (Scenes(MODEL.folder, frozenset({n})) for n in (1, 0))
-BY_PROTOCOL = replace(
-    MODEL,
-    rules=(
-        Rule(
-            "test: scene format by protocol ID",
-            cases=(Case((When(protocol_ids=frozenset({LISTED})),), Outcome(scenes=ON_LISTED)),),
-            otherwise=Outcome(scenes=OTHERWISE),
-        ),
-    ),
-)
+
+
+def _scene_rule(*, advertised_only: bool = False) -> Rule:
+    when = When(protocol_ids=frozenset({LISTED}), advertised_only=advertised_only)
+    return Rule(
+        "test: scene format by protocol ID",
+        cases=(Case((when,), Outcome(scenes=ON_LISTED)),),
+        otherwise=Outcome(scenes=OTHERWISE),
+    )
+
+
+BY_PROTOCOL = replace(MODEL, rules=(_scene_rule(),))
 
 
 STANDARD_LANGUAGE = {0x8803: bytes([0xEC, 0x00, 0x02, 0x01])}  # protocol 2/1
@@ -86,13 +88,59 @@ def test_listed_controllers_survive_an_incomplete_scan(sku: str) -> None:
         name = f"{(prefixes or ('ihoment_',))[0]}{sku}_ABCD"
         identity = Identity(model)
         identity.advertisement(_advertising(pair), name)
-        if policy.queries_protocol:
+        if policy.queries_protocol and not policy.prefer_advertised_protocol_id:
             assert identity.protocol_id is None and identity.missing
             identity.update({"protocol_id": str(pair)})
         assert identity.protocol_id == pair
         identity.advertisement({}, name)
         assert identity.selection.effective == pair
         assert not identity.selection.unlisted
+
+
+def _querying_lamp(*, prefer_advertisement: bool) -> Identity:
+    policy = replace(
+        BY_PROTOCOL.identity,
+        protocol_ids=frozenset({LISTED}),
+        require_listed_protocol_id=True,
+        reads=(*BY_PROTOCOL.identity.reads, ConnectRead(Read.PROTOCOL_ID)),
+        prefer_advertised_protocol_id=prefer_advertisement,
+    )
+    return _identified(replace(MODEL, identity=policy, rules=(_scene_rule(advertised_only=True),)))
+
+
+def test_advertisement_can_supersede_the_same_id_learned_by_query() -> None:
+    identity = _querying_lamp(prefer_advertisement=True)
+    identity.advertisement(OLDER_LAMP)
+    assert identity.missing == ["protocol ID"]
+    identity.update({"protocol_id": str(LISTED)})
+    queried = identity.needs_protocol_query and not identity.protocol_advertised
+    assert not identity.missing and queried
+    assert identity.current.scenes == OTHERWISE
+
+    identity.advertisement(_advertising(LISTED))
+    assert identity.current.scenes == ON_LISTED
+    identity.advertisement({})
+    identity.update({"protocol_id": str(UNLISTED)})
+    assert identity.protocol_advertised and not identity.needs_protocol_query
+    assert identity.protocol_id == LISTED
+
+
+@pytest.mark.parametrize("ids", [(UNLISTED,), (LISTED, UNLISTED)])
+def test_invalid_advertisement_cannot_be_masked_by_a_fallback_reply(ids) -> None:
+    identity = _querying_lamp(prefer_advertisement=True)
+    identity.update({"protocol_id": str(LISTED)})
+    identity.advertisement(_advertising(*ids))
+    with pytest.raises(ProtocolConflictError):
+        _ = identity.current
+
+
+def test_query_only_policy_ignores_conflicting_advertised_ids() -> None:
+    identity = _querying_lamp(prefer_advertisement=False)
+    identity.advertisement(_advertising(LISTED, UNLISTED))
+    assert identity.missing == ["protocol ID"]
+    identity.update({"protocol_id": str(LISTED)})
+    assert identity.protocol_id == LISTED and not identity.protocol_advertised
+    assert identity.current.scenes == OTHERWISE
 
 
 def test_a_model_without_such_a_rule_does_not_wait() -> None:
