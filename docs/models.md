@@ -32,22 +32,12 @@ The [byte baseline](compatibility.md#the-byte-baseline) still governs `UNGRADED`
 
 ## Refactoring and behavioural fixes
 
-**Refactor the mapping without changing what a lamp does.**  Compare the simplest declaration with the exceptions
-before choosing a shared structure.  For example, an identity plan must accommodate both standalone version queries
-and a combined reply that also carries state.
-Capture current behaviour before editing, then migrate matching declarations and their callers together.
-Check the same inputs before and after: discovery and refusal, resolved capabilities, command bytes and reported state.
-Check what setup can offer across the model separately from what Home Assistant and Studio offer on one resolved lamp.
-Matching results show that the migration preserved behaviour, not that the old behaviour was correct.
+Migrate related declarations and callers together.  A refactor preserves observable behaviour;
+it does not prove the old behaviour was correct.
 
-**Correct behaviour separately.**  Trace the [reachable operation](evidence.md#reference-code-that-counts) from
-the identity that selects it through the command, reply and resulting state.
-Fix every caller that shares the confirmed fault.
-Do not change an expected result just to make a migration pass.
-
-Protect observable behaviour rather than the arrangement of fields.
-Review the [responsibilities](architecture.md#1-principles) independently and run the
-[completion checks](../CONTRIBUTING.md#development) on the integrated change, not once per SKU.
+Base corrections on the [reachable operation](evidence.md#reference-code-that-counts).
+Distinguish what setup offers across a model from what the connected lamp can do.
+Fix the cause wherever it applies.
 
 ## A model's files
 
