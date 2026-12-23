@@ -82,13 +82,26 @@ def test_whole_colour_write(intent: Colour | ColourTemp, prefix: str) -> None:
 
 @pytest.mark.parametrize(
     ("raw", "colour"),
-    [(0, (18, 52, 86)), (-1, (18, 52, 86)), (1, 2200), (2400, 2400), (7000, 6500)],
+    [(0, (18, 52, 86)), (-1, (18, 52, 86)), (1, 1), (2400, 2400), (7000, 7000)],
 )
 def test_whole_colour_reply(raw: int, colour: int | tuple[int, int, int]) -> None:
     data = (bytes.fromhex("aa 05 0d 12 34 56") + raw.to_bytes(2, "big", signed=True)).ljust(19, b"\0")
     reply = decode(MODEL, data + bytes([xor_checksum(data)]))
     assert isinstance(reply, Reply)
     assert reply.fields["colour", 1] == colour
+
+
+@pytest.mark.parametrize("lamp", ["H6022"], indirect=True)
+async def test_compact_music_readback_preserves_the_previous_white(hass, lamp, setup_entry) -> None:
+    lamp.power = True
+    lamp.mode = bytes.fromhex("0d 00 00 00 0a 8c ff ae 54")
+    device = (await setup_entry("H6022")).runtime_data.device
+    lamp.clients[-1].notify(frame(0xAA, 5, bytes.fromhex("13 39 63 01 01 ff 00 00")))
+    await hass.async_block_till_done()
+    assert hass.states.get("light.govee_h6022").attributes["effect"] == "Energetic"
+    assert device.state.inline_music is None
+    snapshot = device.static_snapshot()
+    assert snapshot is not None and snapshot.appearance["colour", 1] == 2700
 
 
 @pytest.mark.parametrize(

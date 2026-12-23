@@ -164,6 +164,8 @@ types:
             - standard_status::colour_mode::scene
             - standard_status::colour_mode::diy
             - standard_status::colour_mode::music
+            - standard_status::colour_mode::music_indicator
+            - standard_status::colour_mode::whole_static
             - standard_status::colour_mode::static
       - id: mode_body
         size: 16
@@ -173,15 +175,28 @@ types:
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::music': music_mode_body
+            'standard_status::colour_mode::music_indicator': mode_indicator
+            'standard_status::colour_mode::whole_static': mode_indicator
             'standard_status::colour_mode::static': static_reply
+  mode_indicator:
+    doc: Selects the mode without reporting a colour or music code.
+    seq:
+      - id: unknown_tail
+        size-eos: true
   music_mode_body:
     seq:
       - id: mode_id
         type: u1
-      - id: sensitivity
+      - id: raw_sensitivity
         type: u1
+      - id: subcode
+        type: u2le
+        if: mode_id == 0xfe
       - id: unknown_tail
         size-eos: true
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
   status_reply:
     params:
       - id: segment_count
@@ -501,7 +516,7 @@ types:
       - id: sub
         type: u1
       - id: kelvin
-        type: u2be
+        type: s2be
       - id: unknown_tail
         size-eos: true
   version_reply:

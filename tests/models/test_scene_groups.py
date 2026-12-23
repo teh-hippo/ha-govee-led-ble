@@ -69,7 +69,7 @@ def test_saved_scene_groups_require_complete_assignments_and_identify_their_read
     model = replace(model, scene_groups=((12, False), (24, True)))
     assert model.scenes is not None
     scenes = {item.code: item for item in model.scenes.by_name.values() if model.scenes.accepts_group(item)}
-    first, second = list(scenes)[:2]
+    first, second = min(scenes), max(scenes)
     assignments = []
     for code in (first, second):
         template = scenes[code].template
@@ -78,7 +78,9 @@ def test_saved_scene_groups_require_complete_assignments_and_identify_their_read
     content = {"kind": "scene_groups", "assignments": assignments}
     compiled = compile_content(model, content)
     assert compiled.diy_code is None
-    assert reported_signatures(model, compiled.mode, scene_assignments=(first, second, 0, 0, 0)) == {compiled.signature}
+    reported = (first, int.from_bytes(second.to_bytes(2), signed=True), 0, 0, 0)
+    assert reported_signatures(model, compiled.mode, scene_assignments=reported) == {compiled.signature}
+    assert resumed_groups(model, reported) == compiled.intent
     assert compiled.signature not in reported_signatures(
         model, compiled.mode, scene_assignments=(second, first, 0, 0, 0)
     )

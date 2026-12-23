@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from itertools import count
 
 from ..models.vocab import Capability, Model, PartDialect, Read, WhiteBalanceScale
-from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb
+from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb, temperature_tint
 from .status import SCENE_ASSIGNMENTS, WHITE_WITHOUT_TEMPERATURE, FieldKey, InlineMusicObservation, is_static_mode
 
 _APPEARANCE_FIELDS = frozenset({"colour", "gradient", "level", "white_kelvin", "white_level", "ripple_speed"})
@@ -279,11 +279,15 @@ class DeviceState:
         values: Mapping[FieldKey, object],
         inline_music: InlineMusicObservation | None = None,
         *,
-        segment_page: bool = False,
+        source: str | None = None,
     ) -> set[FieldKey]:
         """Record what the device reports; returns the keys whose observed value changed."""
         evidence = values
-        if segment_page and self._model().status.mode_kelvin_over_segments:
+        if source == Read.BULK_STATUS and (
+            "mode" in values or any(isinstance(key, tuple) and key[0] == "colour" for key in values)
+        ):
+            self._segment_kelvin = None
+        elif source in (Read.SEGMENTS, "colour_segments") and self._segment_kelvin is not None:
             values = self.overlay_bar_kelvin(values)
         changed = {key for key, value in values.items() if key in self.fields and self.fields[key].observed != value}
         if "mode" in values and self._observe_mode(values["mode"], inline_music):
@@ -342,7 +346,7 @@ class DeviceState:
         mode = self.field("mode").observed
         out = dict(values)
         if self._segment_kelvin is not None and self._segment_kelvin > 0 and self._mode_model is self._model():
-            rgb = self.kelvin.reported_rgb(self._segment_kelvin)
+            rgb = temperature_tint(self._segment_kelvin)
             for key in values:
                 if isinstance(key, tuple) and key[0] == "colour":
                     out[key] = rgb

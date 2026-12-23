@@ -4,7 +4,6 @@ meta:
   endian: le
   imports:
     - ../../protocol/blocks/framing
-    - ../../protocol/blocks/early_commands
     - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/standard_queries
@@ -1088,11 +1087,10 @@ types:
           switch-on: mode
           cases:
             'standard_status::colour_mode::video': inline_zone_video_reply
-            'standard_status::colour_mode::early_music': music_reply
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::rhythm_flag_music': rhythm_flag_music_reply
+            'standard_status::colour_mode::music_indicator': mode_indicator
             'standard_status::colour_mode::music': selectors_music_reply
   inline_zone_video_reply:
     doc: >
@@ -1118,35 +1116,16 @@ types:
         repeat-expr: 4
       - id: unknown_tail
         size-eos: true
-  music_reply:
-    instances:
-      tail_size:
-        value: 'mode_id == early_commands::music_mode::energetic ? 14 : (mode_id == early_commands::music_mode::rhythm ? 9
-          : 10)'
-    doc: Only rhythm code 0x05 carries a calm flag. Energetic carries no fixed colour.
+  mode_indicator:
     seq:
-      - id: mode_id
-        type: u1
-        enum: early_commands::music_mode
-      - id: sensitivity
-        type: u1
-      - id: is_calm
-        type: u1
-        if: mode_id == early_commands::music_mode::rhythm
-      - id: has_fixed_colour
-        type: u1
-        if: mode_id != early_commands::music_mode::energetic
-      - id: rgb
-        type: shared_values::rgb
-        if: mode_id != early_commands::music_mode::energetic
       - id: unknown_tail
-        size: tail_size
+        size-eos: true
   static_reply:
     seq:
       - id: sub
         type: u1
       - id: kelvin
-        type: u2be
+        type: s2be
       - id: unknown_tail
         size-eos: true
   scene_reply:
@@ -1165,31 +1144,6 @@ types:
     instances:
       code:
         value: signed_code & 0xffff
-  rhythm_flag_music_reply:
-    doc: >
-      Music selector carried under sub-command 0x0f. Inline modes carry their fixed-colour flag and optional RGB inline (rhythm
-      also carries a leading dynamic flag: 1 dynamic, 0 calm); companion-backed modes carry only mode and sensitivity.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::rhythm_flag_music_mode
-      - id: sensitivity
-        type: u1
-      - id: dynamic
-        type: u1
-        if: mode_id == selectors::rhythm_flag_music_mode::rhythm
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_colour
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_colour and has_fixed_colour != 0
-    instances:
-      has_inline_colour:
-        value: >-
-          mode_id == selectors::rhythm_flag_music_mode::energetic or mode_id == selectors::rhythm_flag_music_mode::hopping
-          or mode_id == selectors::rhythm_flag_music_mode::rhythm or mode_id == selectors::rhythm_flag_music_mode::beat or
-          mode_id == selectors::rhythm_flag_music_mode::spray or mode_id == selectors::rhythm_flag_music_mode::bounce
   selectors_music_reply:
     doc: >
       Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour

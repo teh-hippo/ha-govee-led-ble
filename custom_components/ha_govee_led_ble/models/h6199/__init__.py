@@ -103,6 +103,7 @@ MODEL = Model(
     commands=_COMMANDS,
     status=StandardStatus(
         segment_group_size=4,
+        mode_kelvin_over_segments=True,
         # Only power is required: some lamps leave the other state reads unanswered.
         connect=(
             *VERSION_READS,

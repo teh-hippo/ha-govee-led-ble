@@ -6,6 +6,7 @@ from ...protocol.writers import effect_bodies, scene_groups, standard_commands
 from .requests import SceneGroups, SetSceneGroupLayout
 
 MIN_GROUP_LIGHTS = 5  # the reference editor splits only groups of at least twice this
+_SIGNED_CODE_LIMIT = 32768
 
 _OPCODES = {
     SceneType.PALETTE: effect_bodies.Subtype.palette_scene,
@@ -32,8 +33,13 @@ def _scenes(model: Model, intent: SceneGroups) -> tuple[Scene, ...]:
     return tuple(found)
 
 
+def _reported_code(scene: Scene) -> int:
+    """Group replies use signed codes; the catalogue and assignments use unsigned codes."""
+    return scene.code if scene.code < _SIGNED_CODE_LIMIT else scene.code - 2 * _SIGNED_CODE_LIMIT
+
+
 def group_codes(model: Model, intent: SceneGroups) -> tuple[int, ...]:
-    codes = tuple(scene.code for scene in _scenes(model, intent))
+    codes = tuple(_reported_code(scene) for scene in _scenes(model, intent))
     return codes + (0,) * (scene_groups.MAX_GROUPS - len(codes))
 
 
@@ -47,7 +53,9 @@ def resumed_groups(model: Model, codes: object) -> SceneGroups | None:
     keys = []
     for code in codes[:count]:
         candidates = [
-            key for key, scene in catalogue.by_name.items() if scene.code == code and catalogue.accepts_group(scene)
+            key
+            for key, scene in catalogue.by_name.items()
+            if _reported_code(scene) == code and catalogue.accepts_group(scene)
         ]
         if len(candidates) != 1:
             return None

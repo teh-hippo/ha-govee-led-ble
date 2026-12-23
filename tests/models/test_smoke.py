@@ -1,6 +1,7 @@
 """A thin Home Assistant smoke check for every shipped model."""
 
 import asyncio
+from dataclasses import replace
 
 import pytest
 from homeassistant.components.light import ColorMode
@@ -16,7 +17,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Capability, Read, WhiteBalanceScale
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Colour
 from tests.conftest import call
-from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
+from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, lamp_for
 from tests.models.check import supports_static_restore
 
 UNLISTED_MODE = b"\x7b\x01"
@@ -103,6 +104,21 @@ async def test_an_unlisted_mode_leaves_only_the_mode_unknown(hass, setup_entry, 
     if Capability.RGB in resolved.capabilities:
         state = await call(hass, entity, rgb_color=[255, 0, 0])
         assert state.attributes["color_mode"] == ColorMode.RGB
+
+
+@pytest.mark.parametrize(
+    ("lamp", "sections"),
+    [
+        (replace(lamp_for("H60A1"), advertised={0x8803: bytes.fromhex("ec000202")}), 14),
+        (replace(lamp_for("H60A6"), advertised={0x8803: bytes.fromhex("ec000104")}), 13),
+    ],
+    indirect=["lamp"],
+)
+async def test_registered_ceiling_controller_needs_no_fallback(hass, setup_entry, lamp, sections) -> None:
+    entry = await setup_entry(lamp.speaks.model.sku)
+    assert entry.runtime_data.resolved.segments == sections
+    assert not entry.runtime_data.unlisted_protocol_id
+    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
 
 
 @pytest.mark.parametrize("lamp", ["H617A"], indirect=True)

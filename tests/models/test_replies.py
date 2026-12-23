@@ -26,7 +26,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
-from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
+from custom_components.ha_govee_led_ble.runtime.status import SCENE_ASSIGNMENTS, FieldKey, Reply, decode
 from custom_components.ha_govee_led_ble.runtime.unexpected import UnexpectedMessages, explain, explain_combined
 from tests.fake_lamp import bulk_frames, frame
 
@@ -209,7 +209,7 @@ def test_packed_report_ignores_byte_two_and_upper_bits(lamp: str, packet: str, e
         ("H6117", (1, 1), "aa 05 01 01 32 11 22 33", ("music", 1)),
         ("H6072", (1, 1), "aa 05 14 01 0f a0", ("static", 4000)),
         ("H60B0", (1, 1), "aa 05 2c", ("static", None)),
-        ("H6199", (1, 1), "aa 05 0b", ("static", None)),
+        ("H6199", (1, 1), "aa 05 0b 01 0f a0", ("static", 4000)),
         ("H6181", (10, 1), "aa 05 13 00 25 00 01 11 22 33", ("music", 0)),
         ("H6181", (10, 2), "aa 05 13 01 25 00 00", ("music", 0)),
     ],
@@ -281,7 +281,6 @@ _STATIC_REPLIES = {
         "H1A42",
         "H1A43",
         "H1AB2",
-        "H6020",
         "H6042",
         "H605C",
         "H607C",
@@ -301,7 +300,7 @@ _STATIC_REPLIES = {
     ),
     (0x02, 0x0D): (*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182", "H6195"),
     (0x0B, 0x15): ("H6125", "H6144", "H6199"),
-    (0x0D, 0x15): ("H1771", "H6046", "H6053", "H60A1"),
+    (0x0D, 0x15): ("H1771", "H6020", "H6046", "H6053", "H60A1"),
     (0x0D, 0x2C): ("H60B0",),
     (0x14, 0x15): ("H6072", "H6076", "H60B2"),
     (0x02, 0x0B, 0x0D, 0x15): ("H6102", "H6117", "H6127"),
@@ -358,6 +357,77 @@ def test_negative_bulb_temperature_selects_companion_not_direct_rgb(sku: str, ta
     assert state.baseline is not None
     (colour,) = intents.restore(model, state.baseline)
     assert intents.frames(model, colour)[0][:8] == bytes.fromhex("33050d4455660000")
+
+
+@pytest.mark.parametrize(
+    "sku",
+    (
+        "H1A42 H1A43 H1AB2 H605C H6072 H6076 H607C H6097 H6099 H60A1 H6199 H61E5 H61F5 "
+        "H66A0 H7020 H7025 H7029 H705A H705F H70C2 H8604"
+    ).split(),
+)
+def test_negative_section_temperature_never_becomes_a_high_white(sku: str) -> None:
+    for model in outcomes(MODELS[sku]):
+        event = decode(model, frame(0xAA, 5, 0x15, 1, 255, 255))
+        assert isinstance(event, Reply) and event.fields == {"mode": ("static", -1)}
+
+
+@pytest.mark.parametrize("sku", ["H6199", "H705A", "H705F"])
+def test_reported_group_scenes_do_not_grant_the_editor(sku: str) -> None:
+    model = resolve(MODELS[sku], "1.00.00", "1.00.00", (1, 1))
+    packet = frame(0xAA, 5, 0x47, bytes.fromhex("ff ff 01 00 00 00 02 00 03 00 00 80"))
+    event = decode(model, packet)
+    assert isinstance(event, Reply) and event.fields["mode"] == ("scene_groups", -1)
+    assert event.fields[SCENE_ASSIGNMENTS] == (1, 0, 2, 3, -32768)
+    assert explain(model, packet) is None
+    assert not model.scene_groups_enabled
+    assert intents.resumed(model, event.fields["mode"], event.fields.get) is None
+
+
+@pytest.mark.parametrize("sku", ["H605C", "H6099", "H66A0", "H70C2", "H8604"])
+def test_music_indicator_without_a_selection_cannot_name_a_preset(sku: str) -> None:
+    model = _current(sku)
+    packet = frame(0xAA, 5, 0x16, 3, 0, 50)
+    reply = decode(model, packet)
+    assert isinstance(reply, Reply) and reply.fields == {"mode": ("music", None)}
+    assert explain(model, packet) is None
+
+
+@pytest.mark.parametrize("sku", ["H6072", "H6076", "H60B2"])
+def test_floor_music_code_uses_both_bytes(sku: str) -> None:
+    model = resolve(MODELS[sku], "1.00.07", "3.05.00", (1, 1))
+    reply = decode(model, frame(0xAA, 5, 0x16, 0x34, 0x12, 50))
+    assert isinstance(reply, Reply) and reply.fields == {"mode": ("music", 0x1234)}
+
+
+@pytest.mark.parametrize(
+    ("sku", "body", "expected"),
+    [
+        ("H6076", "14 01", ("static", None)),
+        ("H6076", "15 01 0f a0", ("static", None)),
+        ("H6076", "0f 4b 63", ("music", 75)),
+        ("H6076", "16 34 12", ("music", None)),
+        ("H7046", "15 01 0f a0", ("static", None)),
+        ("H60A6", "15 01 ff ff", ("static", -1)),
+        ("H60A6", "0d 01 02 03 ff ff", ("static", 0)),
+    ],
+)
+def test_combined_mode_records_use_their_own_colour_and_music_layout(sku, body, expected) -> None:
+    record = bytes.fromhex(body)
+    (packet,) = bulk_frames(bytes([5, len(record)]) + record)
+    reply = decode(_current(sku), packet, BulkAssembly())
+    assert isinstance(reply, Reply) and reply.fields["mode"] == expected
+
+
+@pytest.mark.parametrize("selector", [0x0C, 0x0F])
+def test_unrecognised_camera_music_cannot_confirm_a_selection(selector: int) -> None:
+    event = decode(_current("H605C"), frame(0xAA, 5, selector, 3, 50))
+    assert isinstance(event, Reply) and event.fields == {"mode": ("unknown", None)}
+
+
+def test_external_video_has_no_invented_settings() -> None:
+    event = decode(_current("H70C2"), frame(0xAA, 5, 0, 1, 2, 3))
+    assert isinstance(event, Reply) and event.fields == {"mode": ("video", None)}
 
 
 def test_curtain_negative_temperature_keeps_direct_rgb() -> None:
@@ -445,6 +515,26 @@ def test_static_temperature_survives_page_colours_until_a_new_colour(listening_d
 def test_floor_lamps_read_the_earlier_static_mode(sku: str) -> None:
     event = decode(_current(sku), frame(0xAA, 5, 0x14, 1, 0x0B, 0xB8))
     assert isinstance(event, Reply) and event.fields["mode"] == ("static", 3000)
+
+
+@pytest.mark.parametrize("lamp", ["H6072", "H6076"], indirect=True)
+async def test_floor_tint_uses_the_report_table_not_the_picker(listening_device, lamp) -> None:
+    device, notify = listening_device
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    device.identity.update({"firmware": "1.02.00", "hardware": "3.01.00"})
+    page = bytes([1]) + bytes((31, 1, 2, 3)) * lamp.speaks.group_size
+    for kelvin, tint in ((1900, (255, 135, 0)), (9500, (212, 221, 255))):
+        notify(frame(0xAA, 5, 0x14, 1, kelvin.to_bytes(2)))
+        assert device.state.value(("colour", 1)) == tint
+        notify(frame(0xAA, 0xA5, page))
+        assert device.state.value(("colour", 1)) == tint
+    if device.identity.current.status.bulk:
+        lamp.mode = bytes([0x14, 1])
+        lamp.segments = [(31, (1, 2, 3))] * device.state.segments
+        await device.commands.read([intents.Query(Read.COLOUR_MODE)], once=True)
+        assert device.state.value(("colour", 1)) == (1, 2, 3)
+        notify(frame(0xAA, 0xA5, page))
+        assert device.state.value(("colour", 1)) == (1, 2, 3)
 
 
 @pytest.mark.parametrize("lamp", ["H617A", "H60B2"], indirect=True)
@@ -539,9 +629,9 @@ def test_mode_reply_identities(sku: str) -> None:
         check(bytes.fromhex("13 01 25 00 00 00 00 00"), "music", 1)
     for selector, skus in (
         (0x01, ("H6102", "H6117", "H6127")),
-        (0x0C, ("H6125", "H6053", "H605C", "H6199")),
+        (0x0C, ("H6125", "H6046", "H6053", "H6199")),
         (0x0E, (*_ORIGINAL_STRIPS, "H6179", "H6195")),
-        (0x0F, ("H6072", "H6076", "H60B2", "H605C")),
+        (0x0F, ("H6072", "H6076", "H60B2")),
         (0x11, ("H6102", "H6117", "H6125", "H6127", "H6144")),
     ):
         if sku in skus:
@@ -720,8 +810,13 @@ def test_corrected_reports_and_replies(sku: str, reply: str, fields: dict[str, o
     assert {key: decoded.fields.get(key) for key in fields} == fields
 
 
-def test_h6042_has_one_white_only_while_its_bars_agree() -> None:
-    for reply, kelvin in (("aa 05 15 01 0a 8c 0a 8c", 2700), ("aa 05 15 01 0a 8c 19 64", 0)):
+def test_only_matching_bars_report_a_fresh_temperature() -> None:
+    for reply, kelvin in (
+        ("aa 05 15 01 0a 8c 0a 8c", 2700),
+        ("aa 05 15 01 0a 8c 19 64", None),
+        ("aa 05 15 01 ff ff ff ff", -1),
+        ("aa 05 15 01 00 00 00 00", 0),
+    ):
         decoded = decode(MODELS["H6042"], frame(*bytes.fromhex(reply)))
         assert isinstance(decoded, Reply)
         assert decoded.fields["mode"] == ("static", kelvin)

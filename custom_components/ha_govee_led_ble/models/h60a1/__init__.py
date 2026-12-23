@@ -37,7 +37,7 @@ from ..vocab import (
 )
 
 _WHOLE = PaletteSubstyle(0, "whole", "Whole light")
-_PROTOCOL_IDS = frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})
+_PROTOCOL_IDS = frozenset({ProtocolId(1, 1), ProtocolId(2, 1), ProtocolId(2, 2)})
 _STATUS = StandardStatus(
     segment_group_size=4,
     connect=(*VERSION_READS, ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),

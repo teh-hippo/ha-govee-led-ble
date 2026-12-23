@@ -37,6 +37,7 @@ _PROTOCOL_IDS = frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})
 _STATUS = StandardStatus(
     reported_kelvin=KelvinRange(2000, 9000, display=(2200, 6500)),
     segment_group_size=3,
+    mode_kelvin_over_segments=True,
     retained_palette=True,
 )
 

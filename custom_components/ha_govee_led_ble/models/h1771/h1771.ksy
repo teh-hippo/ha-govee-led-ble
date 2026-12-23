@@ -188,7 +188,7 @@ types:
             'standard_status::domain::indexed_parts': flags_reply(2)
             'standard_status::domain::power': power_reply
             'standard_status::domain::brightness': brightness_reply
-            'standard_status::domain::colour_mode': colour_mode
+            'standard_status::domain::colour_mode': colour_mode(false)
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
             'standard_status::domain::firmware': version_reply
             'standard_status::domain::hardware': payload_version_reply
@@ -202,6 +202,9 @@ types:
       is_on:
         value: value == 1
   colour_mode:
+    params:
+      - id: combined
+        type: bool
     seq:
       - id: selector
         type: u1
@@ -215,18 +218,24 @@ types:
           cases:
             'read_mode::scene': scene_reply
             'read_mode::diy': diy_reply
-            'read_mode::observed_static': static_mode
-            'read_mode::static': static_mode
+            'read_mode::observed_static': static_mode(false)
+            'read_mode::static': static_mode(not combined)
             'read_mode::music': music_code
     instances:
       mode:
         value: 'selector == read_mode::observed_static ? read_mode::static : selector'
   static_mode:
+    params:
+      - id: has_temperature
+        type: bool
     seq:
       - id: sub
         type: u1
       - id: kelvin
-        type: u2be
+        type: s2be
+        if: has_temperature
+      - id: unknown_tail
+        size-eos: true
   music_code:
     seq:
       - id: mode_id
@@ -738,7 +747,7 @@ types:
           cases:
             'bulk_status::domain::power': bulk_status_power_reply
             'bulk_status::domain::brightness': bulk_status_brightness_reply
-            'bulk_status::domain::colour_mode': colour_mode
+            'bulk_status::domain::colour_mode': colour_mode(true)
             'bulk_status::domain::indexed_parts': switches_reply
             'bulk_status::domain::power_on_behaviour': power_on_reply
             'bulk_status::domain::gradual': bulk_status_flag_reply

@@ -270,6 +270,7 @@ types:
         - standard_status::colour_mode::static
         - standard_status::colour_mode::scene
         - standard_status::colour_mode::diy
+        - standard_status::colour_mode::music_indicator
         - standard_status::colour_mode::music
         - standard_status::colour_mode::video
     - id: mode_body
@@ -280,6 +281,7 @@ types:
           standard_status::colour_mode::static: static_reply
           standard_status::colour_mode::scene: scene_reply
           standard_status::colour_mode::diy: diy_reply
+          standard_status::colour_mode::music_indicator: mode_indicator
           standard_status::colour_mode::music: music_reply
           standard_status::colour_mode::video: video_state
   video_state:
@@ -1228,12 +1230,16 @@ types:
         type: u1
       - id: unknown_tail
         size-eos: true
+  mode_indicator:
+    seq:
+      - id: unknown_tail
+        size-eos: true
   static_reply:
     seq:
       - id: sub
         type: u1
       - id: kelvin
-        type: u2be
+        type: s2be
       - id: unknown_tail
         size-eos: true
   scene_reply:

@@ -59,6 +59,11 @@ class PaletteTemperature:
     companion: Rgb
 
 
+def temperature_tint(kelvin: int) -> Rgb | None:
+    """Look up a mode report without applying picker or display limits."""
+    return _KELVIN_RGB.get(kelvin)
+
+
 def shown_rgb(rgb: Rgb, kelvin: int, preview: Rgb) -> Rgb:
     """The one colour a frame carries: the companion preview for a Kelvin write."""
     return preview if kelvin else rgb
@@ -125,7 +130,7 @@ class KelvinRange:
 
     def reported_rgb(self, kelvin: int) -> Rgb | None:
         """A reported temperature must be on the table, not rounded to a selectable value."""
-        return _KELVIN_RGB.get(kelvin) if self.low <= kelvin <= self.high else None
+        return temperature_tint(kelvin) if self.low <= kelvin <= self.high else None
 
     def kelvin_of(self, companion: Rgb) -> int | None:
         """The Kelvin whose companion this is, within the range; None for any other colour."""

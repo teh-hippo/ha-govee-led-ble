@@ -859,17 +859,20 @@ types:
       - id: unknown_flag
         type: u1
       - id: kelvin
-        type: u2be
+        type: s2be
       - id: unknown_tail
         size-eos: true
   colour_reply:
     seq:
       - id: rgb
         type: shared_values::rgb
-      - id: kelvin
-        type: u2be
+      - id: temperature
+        type: s2be
       - id: unknown_tail
         size-eos: true
+    instances:
+      kelvin:
+        value: 'temperature > 0 ? temperature : 0'
   parts_reply:
     seq:
       - id: parts

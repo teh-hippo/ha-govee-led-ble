@@ -862,13 +862,22 @@ types:
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::rhythm_flag_music': rhythm_flag_music_reply
+            'standard_status::colour_mode::music_indicator': music_code
             'standard_status::colour_mode::music': music_reply
+  music_code:
+    seq:
+      - id: mode_id
+        type: u2le
+      - id: sensitivity
+        type: u1
+      - id: unknown_tail
+        size-eos: true
   static_reply:
     seq:
       - id: sub
         type: u1
       - id: kelvin
-        type: u2be
+        type: s2be
       - id: unknown_tail
         size-eos: true
   scene_reply:
@@ -1135,9 +1144,11 @@ types:
           cases:
             'bulk_status::mode::scene': scene_reply
             'bulk_status::mode::diy': diy_reply
+            'bulk_status::mode::rhythm_flag_music': bulk_status_music_reply
             'bulk_status::mode::music': bulk_status_music_reply
-            'bulk_status::mode::static': bulk_status_static_reply
-            'bulk_status::mode::whole_static': colour_reply
+            'bulk_status::mode::music_indicator': mode_indicator
+            'bulk_status::mode::big_endian_static': bulk_status_static_reply
+            'bulk_status::mode::static': mode_indicator
   bulk_status_music_reply:
     seq:
       - id: mode_id
@@ -1150,18 +1161,12 @@ types:
         size-eos: true
   bulk_status_static_reply:
     seq:
-      - id: unknown_flag
+      - id: gradual
         type: u1
-      - id: kelvin
-        type: u2be
       - id: unknown_tail
         size-eos: true
-  colour_reply:
+  mode_indicator:
     seq:
-      - id: rgb
-        type: shared_values::rgb
-      - id: kelvin
-        type: u2be
       - id: unknown_tail
         size-eos: true
   parts_reply:

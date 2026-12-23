@@ -30,7 +30,7 @@ from ..models.vocab import (
     WhiteBalanceScale,
     part_mask_bits,
 )
-from ..protocol.converters import PAIR_SIZE, PERCENT_MAX
+from ..protocol.converters import PAIR_SIZE, PERCENT_MAX, temperature_tint
 from ..protocol.frame import parse, schema_root
 from ..protocol.transport import (
     BULK_PREFIX,
@@ -447,6 +447,7 @@ _MODE_NAMES = {
     "early_music": "music",
     "styled_music": "music",
     "masked_music": "music",
+    "music_indicator": "music",
     "rhythm_flag_music": "music",
 }
 
@@ -484,7 +485,7 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
         )
     mode, body = data.mode, data.mode_body
     if getattr(mode, "name", None) == Read.SCENE_GROUPS:
-        if not model.scene_groups_enabled or not isinstance(body, scene_groups.Wire.Mode):
+        if isinstance(body, bytes):
             return _unknown_mode()
         return Reply(
             (Read.COLOUR_MODE.value, 0),
@@ -507,7 +508,7 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
     if model.status.mode_pair_colour:
         fields.update(_pair_colour(model, data))
     if model.status.mode_kelvin_over_segments and is_static_mode(reported) and (kelvin := reported[1]) and kelvin > 0:
-        rgb = model.status.reported_kelvin.reported_rgb(kelvin)
+        rgb = temperature_tint(kelvin)
         fields.update((("colour", n), rgb) for n in range(1, model.segments + 1))
     if model.status.kelvin_bars:
         fields.update(_bar_kelvin(model, data))
@@ -588,11 +589,11 @@ def _bar_kelvin(model: Model, data: Any) -> dict[FieldKey, object]:
 
 def _video_settings(model: Model, data: Any) -> dict[FieldKey, object]:
     body = data.mode_body
-    if getattr(data.mode, "name", None) != "video" or isinstance(body, bytes):
+    if model.video is None or getattr(data.mode, "name", None) != "video" or isinstance(body, bytes):
         return {}
-    if model.video is not None and model.video.contract is not None:
+    if model.video.contract is not None:
         return {f"video_{name}": value for name, value in model.video.contract.observe(body).items()}
-    if model.video is not None and model.video.hdmi:
+    if model.video.hdmi:
         hdmi: dict[FieldKey, object] = {
             "video_whole_screen": body.effect >= _HDMI_WHOLE_SCREEN,
             "video_sound_effects": body.sound_effects == 1,
@@ -601,7 +602,7 @@ def _video_settings(model: Model, data: Any) -> dict[FieldKey, object]:
         # An HDR lamp keeps saturation in a register of its own, but still expects this byte back unchanged.
         hdmi["video_mode_saturation" if model.video.hdmi_hdr else "video_saturation"] = body.saturation
         return hdmi
-    if model.video is not None and model.video.layout is not VideoLayout.STANDARD:
+    if model.video.layout is not VideoLayout.STANDARD:
         normalised = model.video.layout is VideoLayout.PICTURE_CAPTURE_NORMALISED
         fields: dict[FieldKey, object] = {
             "video_saturation": min(PERCENT_MAX, max(1, int(body.saturation))),
@@ -617,7 +618,7 @@ def _video_settings(model: Model, data: Any) -> dict[FieldKey, object]:
         if normalised or raw in (CaptureRegion.part, CaptureRegion.all):
             fields["video_whole_screen"] = raw == CaptureRegion.all
         return fields
-    if model.video is not None and model.video.inline_zones:
+    if model.video.inline_zones:
         if not hasattr(body, "zones"):
             return {}
         zones = tuple(body.zones)
