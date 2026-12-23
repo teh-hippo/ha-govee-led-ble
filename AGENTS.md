@@ -2,9 +2,6 @@
 
 ## Start with the task
 
-Independent protocol reviewers start with the [review sequence](docs/evidence.md#independent-review).
-Defer the checks below until they have recorded independent expectations.
-
 - Before changing an area, check its [known problems](docs/known-problems.md), [architecture](docs/architecture.md#1-principles)
   and applicable [development and review standards](CONTRIBUTING.md#development).
 - Start any fault from the failing user action with the [investigation guide](docs/evidence.md#start-here), and
