@@ -40,11 +40,13 @@ from ..vocab import (
 
 _TELINK = frozenset({ProtocolId(1, 1), ProtocolId(1, 2)})
 _BK = frozenset({ProtocolId(2, 1)})
-_SCENE_GATE = (When("1.04.00"), When(protocol_ids=frozenset({ProtocolId(1, 2)})))
-_NORMAL_DIY = (
-    *_SCENE_GATE,
-    When("0.00.01", "2.00.00", protocol_ids=_BK),
+_SECTION_LEVELS = (
+    When("0.00.01", "0.00.01", hardware_below="1.00.00"),
+    When("1.06.00", "1.00.01", hardware_below="2.00.00"),
+    When("0.00.01", "2.00.00"),
 )
+_SCENE_GATE = (When("1.04.00"), When(protocol_ids=frozenset({ProtocolId(1, 2)})))
+_NORMAL_DIY = (*_SCENE_GATE, *_SECTION_LEVELS)
 _BRIGHTNESS = BrightnessRegister(20, 254)
 _COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000), repeats_section_levels=False)
 
@@ -66,7 +68,7 @@ MODEL = Model(
             "colour controller and part brightness",
             cases=(
                 Case(
-                    (When("1.06.00", "1.00.01"), When(protocol_ids=_BK)),
+                    _SECTION_LEVELS,
                     Outcome(
                         commands_writers_static_colour=_COMMANDS.writers.static_colour,
                         capabilities_segment_brightness=True,
@@ -153,7 +155,7 @@ MODEL = Model(
             "catalogue scene format",
             cases=(
                 Case(
-                    (When("1.06.00", "1.00.01"), When(protocol_ids=_BK)),
+                    _SECTION_LEVELS,
                     Outcome(scenes_scene_formats=frozenset({0, 1})),
                 ),
             ),

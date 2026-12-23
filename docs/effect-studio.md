@@ -87,7 +87,8 @@ The lamp acknowledges changes to this setting but the integration cannot read it
 
 H6144 is a two-strip RGBIC light with two 5 m strips, 50 lights and 15 colour sections.
 It offers power, brightness, RGB colour, colour temperature, scenes, music and section colour controls.
-Section brightness and Paint become available at firmware 1.06.00 with hardware 1.00.01 or later on Telink controllers; protocol 2/1 also offers them.
+Section brightness and Paint require non-zero firmware and hardware versions.
+On 1.x hardware they also require hardware 1.00.01 or later and firmware 1.06.00 or later.
 
 ### TV backlights: H605C and H6097
 
