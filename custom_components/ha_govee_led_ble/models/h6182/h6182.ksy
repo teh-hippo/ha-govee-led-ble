@@ -183,8 +183,8 @@ types:
         type:
           switch-on: selector
           cases:
-            0x02: static_colour_mode
-            0x0d: static_colour_mode
+            0x02: ambiguous_reply
+            0x0d: ambiguous_reply
             0x03: single_music_reply
             0x04: scene_reply
             0x0a: diy_reply
@@ -193,11 +193,16 @@ types:
       mode:
         value: 'selector == 0x02 ? 0x0d : selector == 0x03 ? 0x13 : selector'
         enum: mode_selector
-  static_colour_mode:
-    doc: |
-      The original controller sends a Kelvin flag after the direct RGB, 1 when
-      the companion RGB carries a temperature. The 2/1 controller sends the
-      Kelvin value there instead, whose high byte is never 1 within 2000 to 9000.
+  ambiguous_reply:
+    doc: The same mode tag can carry either a companion flag or a signed Kelvin value.
+    instances:
+      flagged:
+        pos: 0
+        type: flagged_reply
+      signed_kelvin:
+        pos: 0
+        type: signed_kelvin_reply
+  flagged_reply:
     seq:
       - id: rgb
         type: shared_values::rgb
@@ -210,8 +215,18 @@ types:
     instances:
       is_kelvin:
         value: kelvin_flag == 1
-      kelvin:
-        value: 'kelvin_flag > 1 ? kelvin_flag << 8 | companion.red : 0'
+  signed_kelvin_reply:
+    meta:
+      endian: be
+    seq:
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin
+        type: s2
+      - id: companion
+        type: shared_values::rgb
+      - id: unknown_tail
+        size-eos: true
   music_mode_body:
     seq:
       - id: selector

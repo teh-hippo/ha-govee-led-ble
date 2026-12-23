@@ -422,9 +422,7 @@ types:
       - id: rgb
         type: shared_values::rgb
       - id: kelvin
-        type: u2be
-      - id: companion
-        type: shared_values::rgb
+        type: s2be
       - id: unknown_tail
         size-eos: true
   scene_reply:

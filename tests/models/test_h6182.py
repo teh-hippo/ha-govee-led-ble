@@ -86,6 +86,24 @@ def test_a_colour_temperature_carries_its_own_colour() -> None:
     assert _sent(model, ColourTemp(2000)) == [_hex("33050dff8d0b07d0ff8d0b")]
 
 
+@pytest.mark.parametrize("tag", ["02", "0d"])
+@pytest.mark.parametrize(
+    ("payload", "original", "temperature", "advertised"),
+    [
+        ("112233ffff445566", (17, 34, 51), -1, (68, 85, 102)),
+        ("11223301ffeede00", 5500, 511, 511),
+        ("1122330001445566", (17, 34, 51), 1, 1),
+    ],
+)
+def test_controller_selects_colour_reply_layout(tag, payload, original, temperature, advertised) -> None:
+    reply = bytes.fromhex(_hex(f"aa05{tag}{payload}"))
+    for name, number, colour in (("Govee", None, original), ("GBK", temperature, advertised)):
+        model = _lamp(f"{name}_H6182_1234", ProtocolId(2, 1))
+        assert status.decode(model, reply) == status.Reply(
+            ("colour_mode", 0), {"mode": ("static", number), ("colour", 1): colour}
+        )
+
+
 @pytest.mark.parametrize(
     "lamp", [replace(lamp_for("H6182"), name="ihoment_H6182_EEFF"), lamp_for("H6182")], indirect=True
 )

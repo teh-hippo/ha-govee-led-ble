@@ -412,7 +412,8 @@ Declare what the trace proved.  These are the vocabulary's choices and what each
 - **Whole-light colour replies:** when tags `02` and `0d` can both carry either colour layout, map both to
   a sized `whole_colour::ambiguous_reply` as `whole_static` and select `status.mode_colour_layout` by identity.
   This requires standalone `Read.COLOUR_MODE` and `mode_colour`. `FLAGGED` looks up the companion RGB only when
-  the flag is 1; an unknown companion yields no colour. `SIGNED_KELVIN` uses its explicit signed value unless it is zero.
+  the flag is 1; an unknown companion yields no colour. `SIGNED_KELVIN` uses a positive temperature, direct RGB
+  for zero and companion RGB for a negative value.  Check all three cases through Cancel.
 - **Upload acknowledgement:** migrated models wait for the final upload acknowledgement before sending the start
   command; a refused or unanswered upload is never started. A1 waits 120 ms before each upload frame and again
   before starting the item. The trailer waits for a 20-byte `a1 02` acknowledgement with status `00` for success.
