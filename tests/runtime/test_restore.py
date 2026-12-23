@@ -112,7 +112,7 @@ def test_inline_music_detail_belongs_to_one_mode_observation_and_resolved_identi
         return state.inline_music
 
     assert current_detail() == observed
-    state.request(mode)
+    state.finish(state.request(mode))
     assert current_detail() is None
     state.observe(mode, observed)
     assert current_detail() == observed

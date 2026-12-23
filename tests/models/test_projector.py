@@ -336,6 +336,7 @@ async def test_projector_catalogue_requires_activation_ack(lamp, setup_entry, mo
         await entry.runtime_data.submit(scene)
     assert [p for p in lamp.written if p[0] == 0xA3 or p.startswith(b"\x33\x05")] == frames(MODELS["H6093"], scene)
     assert state.reported("mode") == previous
+    assert not state.field("mode").pending
     armed = [
         event
         for event in entry.runtime_data.device.link.trace.snapshot()["events"]

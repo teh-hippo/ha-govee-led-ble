@@ -382,7 +382,7 @@ def test_an_earlier_static_mode_updates_colour_only_when_recognised(listening_de
     device.state.observe({"mode": ("static", 0), **red})
     assert device.static_snapshot() is not None
     notify(frame(0xAA, 5, 4, 3, 1))
-    device.state.request({"mode": ("static", None)})
+    device.state.finish(device.state.request({"mode": ("static", None)}))
     notify(frame(0xAA, 5, 0x0B, 0, 0, 0xFF))
     if observed is None:
         assert device.state.field("mode").observed == ("unknown", None)
@@ -502,6 +502,7 @@ def test_reads_and_colour_confirmation_ignore_command_settings(sku: str) -> None
         def confirmed(lamp: Model, request: object, observation: object) -> tuple[bool, object]:
             state = DeviceState(lambda: lamp, False)
             generations = state.request({key: request})
+            state.finish(generations)
             state.observe({key: observation})
             matched = state.confirmed(generations)
             state.settle()
@@ -520,6 +521,7 @@ def test_paired_rgb_outside_the_temperature_picker(selector: int, colour: tuple[
     assert intents.frames(model, intent)[0][:9] == bytes((0x33, 5, 13, 1, *colour)) + kelvin.to_bytes(2)
     state = DeviceState(lambda: model, False)
     generations = state.request(requested_fields(model, intent))
+    state.finish(generations)
     for temperature, expected in ((6500, False), (kelvin, True)):
         reply = decode(model, frame(0xAA, 5, selector, *colour, temperature.to_bytes(2)))
         assert isinstance(reply, Reply)

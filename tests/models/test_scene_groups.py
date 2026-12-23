@@ -1,5 +1,6 @@
 """H705F scene groups: eligibility, saved assignments, and the separate layout editor."""
 
+import asyncio
 from dataclasses import replace
 
 import pytest
@@ -15,6 +16,7 @@ from custom_components.ha_govee_led_ble.protocol.writers import scene_groups as 
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
+    Scene,
     SceneGroups,
     SetRegister,
     SetSceneGroupLayout,
@@ -141,6 +143,26 @@ async def test_scene_groups_needs_full_fresh_mode_reply(
     assert device.state.field("mode").confirmed is (readback == "match")
     assert device.state.field(SCENE_ASSIGNMENTS).confirmed is (readback == "match")
     await device.release()
+
+
+@SCENE_GROUP_LAMP
+async def test_deferred_groups_do_not_replace_a_newer_scene(hass, lamp, scene_group_catalogue) -> None:
+    lamp.versions[0x48] = GROUP_LAYOUT
+    device = Device(hass, ADDRESS, SCENE_GROUP_MODEL)
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    try:
+        await device.refresh()
+        device.commands.power_changed_outside()
+        async with lamp.pause_poll(device):
+            groups = asyncio.create_task(device.submit(GROUP_SCENES))
+            scene = asyncio.create_task(device.submit(Scene("first")))
+            await asyncio.sleep(0)
+            mode = device.state.field("mode")
+            assert mode.requested == ("scene", 0x1234)
+        await asyncio.gather(groups, scene)
+        assert mode.requested == ("scene", 0x1234) and not mode.pending
+    finally:
+        await device.release()
 
 
 @SCENE_GROUP_LAMP

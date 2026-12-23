@@ -252,7 +252,7 @@ class Exchange:
         before_write: Callable[[], None] | None = None,
     ) -> list[Ack | Reply | None]:
         """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write.
-        Nothing after an upload goes out until the lamp accepts it."""
+        Nothing after an upload goes out until the lamp accepts it.  The callbacks belong to the final frame."""
         events: list[Ack | Reply | None] = []
         keys = keys if keys is not None else tuple(status.reply_keys(self.identity.current, frames))
         for index, (frame, key) in enumerate(zip(frames, keys, strict=True)):
@@ -278,7 +278,8 @@ class Exchange:
             try:
                 if asking:
                     self._bulk.ask(True)  # before settling, so an owed bulk answer is assembled and paid
-                waiter = await self._arm(key, on_ack, wait, before_write)
+                final = index == len(frames) - 1
+                waiter = await self._arm(key, on_ack if final else None, wait, before_write if final else None)
                 await self.write(frame)
                 event = await self._wait_for_reply(waiter, wait)
                 if upload_reply == "prefix_status" and upload_ack and isinstance(event, Ack):

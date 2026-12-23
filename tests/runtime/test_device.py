@@ -574,6 +574,29 @@ async def test_queued_segment_rechecks_geometry_on_a_held_link(hass, lamp) -> No
         await device.release()
 
 
+async def test_rebuilding_after_reconnect_preserves_a_newer_edit(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, _variable_sections())
+    try:
+        await device.refresh()
+        await device.release()
+        lamp.versions[Domain.firmware] = b"9.00.00"
+        lamp.write_started, lamp.write_gate = asyncio.Event(), asyncio.Event()
+        first = asyncio.create_task(device.submit(Brightness(40)))
+        await asyncio.wait_for(lamp.write_started.wait(), 1)
+        newer = asyncio.create_task(device.submit(Brightness(60)))
+        await asyncio.sleep(0)
+        assert device.state.value("brightness") == 60
+        lamp.write_gate.set()
+        await asyncio.gather(first, newer)
+        await hass.async_block_till_done()
+        assert device.identity.current.segments == FAST.segments
+        item = device.state.field("brightness")
+        assert item.requested == 60 and item.confirmed and not item.pending
+        assert lamp.brightness == 60
+    finally:
+        await device.release()
+
+
 async def test_the_baseline_takes_its_geometry_from_the_lamps_identity(hass, lamp) -> None:
     """A rule may give some lamps of a model fewer segments: the baseline waits only for this lamp's."""
     device = Device(hass, ADDRESS, _variable_sections())
@@ -1113,6 +1136,7 @@ async def test_two_bar_kelvin_uses_fresh_mode_before_segment_confirmation(hass, 
     async with device.link.session():
         notify = lamp.clients[-1].notify
     requested = device.state.request({("colour", 1): 4000})
+    device.state.finish(requested)
     notify(frame(QUERY_PREFIX, Domain.colour_mode, 0x15, bytes.fromhex("0000000000")))
     notify(frame(QUERY_PREFIX, Domain.segments, 1, bytes.fromhex("64ffd5a164ffd5a1")))
     assert not device.state.confirmed(requested)
@@ -1124,6 +1148,7 @@ async def test_two_bar_kelvin_uses_fresh_mode_before_segment_confirmation(hass, 
     assert device.state.field(("colour", 1)).observed == 4000
 
     next_request = device.state.request({("colour", 1): 4000})
+    device.state.finish(next_request)
     notify(frame(QUERY_PREFIX, Domain.segments, 1, bytes.fromhex("64ffd5a164ffd5a1")))
     assert not device.state.confirmed(next_request)
     await device.release()
@@ -1140,6 +1165,8 @@ async def test_bar_mask_guard_and_paired_kelvin_freshness_coexist(hass) -> None:
     power = state.request({part: False}, guarded={part})
     colour = state.request({("colour", 1): 4000})
     state.require(power, {part: False, ("part", 4): True})
+    state.finish(power)
+    state.finish(colour)
 
     state.observe({"mode": ("static", None), ("colour", 1): 4000, part: False, ("part", 4): False})
     assert not state.confirmed(power)
@@ -1310,6 +1337,10 @@ async def test_upload_accepted_but_activation_write_failed(hass, lamp, monkeypat
         if data[0] == COMMAND_PREFIX:
             raise BleakError("activation write failed")
         handle(client, data)
+        client.notify(frame(QUERY_PREFIX, Domain.colour_mode, 4, 23, 0))
+        mode = device.state.field("mode")
+        assert mode.observed == mode.requested == ("scene", 23)
+        assert not mode.confirmed
 
     monkeypatch.setattr(lamp, "handle", fail_activation)
     try:
@@ -1318,6 +1349,7 @@ async def test_upload_accepted_but_activation_write_failed(hass, lamp, monkeypat
     finally:
         await device.release()
     assert len(sent) > 1 and all(after - before >= 0.01 for before, after in pairwise(sent))
+    assert not device.state.field("mode").confirmed
     snapshot = device.link.trace.snapshot()
     failure, events = snapshot["first_failure"], snapshot["events"]
     assert isinstance(failure, dict) and isinstance(events, list)
@@ -1853,6 +1885,7 @@ async def test_a_reconnect_reads_identity_before_the_command_and_state_after(has
     await device.submit(Power(True))
     await device.submit(Brightness(40))
 
+    assert not any(item.pending for item in device.state.fields.values())
     sent = [data[:2].hex() for data in lamp.written[before:]]
     assert sent.index("aa06") < sent.index("3301")  # the lamp's identity is read before the command is built
     assert device.identity.firmware == "1.09.00"
