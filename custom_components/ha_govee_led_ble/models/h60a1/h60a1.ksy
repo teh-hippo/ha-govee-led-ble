@@ -532,12 +532,13 @@ types:
     seq:
       - id: rgb
         type: shared_values::rgb
-      - id: kelvin
-        type: u2be
-      - id: companion
-        type: shared_values::rgb
+      - id: temperature
+        type: s2be
       - id: unknown_tail
         size-eos: true
+    instances:
+      kelvin:
+        value: 'temperature > 0 ? temperature : 0'
   static_reply:
     seq:
       - id: sub
