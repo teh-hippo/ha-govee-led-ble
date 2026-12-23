@@ -927,6 +927,25 @@ def test_readme_support_matches_registered_models() -> None:
     assert sorted(listed) == sorted(model.sku for model in MODELS)
 
 
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "pair", "levels"),
+    [
+        ("1.05.99", "1.00.01", ProtocolId(2, 1), False),
+        ("1.06.00", "1.00.00", ProtocolId(2, 1), False),
+        ("1.06.00", "1.00.01", ProtocolId(2, 1), True),
+        ("1.04.00", "2.01.00", ProtocolId(1, 1), True),
+        ("0.00.00", "2.01.00", ProtocolId(2, 1), False),
+        ("1.06.00", "0.00.00", ProtocolId(2, 1), False),
+    ],
+)
+def test_h6144_section_layout_follows_versions_not_protocol(firmware, hardware, pair, levels) -> None:
+    model = resolve(registry.MODELS["H6144"], firmware, hardware, pair)
+    assert (Capability.SEGMENT_BRIGHTNESS in model.capabilities) is levels
+    assert model.status.page_size == (3 if levels else 4)
+    assert (model.status.queries.segments is COLOUR_SEGMENTS) is not levels
+    assert (model.paint is not None) is levels
+
+
 def test_h6144_colour_brightness_and_music_gates() -> None:
     model = registry.MODELS["H6144"]
     original = resolve(model, "1.03.99", "1.00.01", ProtocolId(1, 1))
