@@ -523,13 +523,15 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
 
 
 def _whole_colour(model: Model, mode: Any, body: Any) -> dict[FieldKey, object]:
-    """A one-segment lamp's static colour from its mode reply: Kelvin as its number, or as the companion colour a
-    Kelvin flag marks; a companion off the model's table is no colour."""
+    """A negative temperature selects companion RGB where present, otherwise direct RGB.
+    A flagged companion instead identifies a temperature on the model's table."""
     name = getattr(mode, "name", None)
     direct = _MODE_NAMES.get(str(name), name) == "static" and hasattr(body, "rgb")
     if not (name == "whole_static" or direct) or model.segments != 1:
         return {}
-    if kelvin := getattr(body, "kelvin", 0):
+    if (kelvin := getattr(body, "kelvin", 0)) < 0 and hasattr(body, "companion"):
+        return {("colour", 1): _rgb(body.companion)}
+    if kelvin > 0:
         return {("colour", 1): int(kelvin)}
     if getattr(body, "white_without_temperature", False):
         return {("colour", 1): WHITE_WITHOUT_TEMPERATURE}

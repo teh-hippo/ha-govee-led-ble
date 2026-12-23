@@ -35,6 +35,7 @@ from ..vocab import (
     StandardCommands,
     StandardStatus,
     When,
+    WholeColourLayout,
 )
 
 _STANDARD = frozenset({ProtocolId(2, 1)})
@@ -84,9 +85,20 @@ MODEL = Model(
             otherwise=Outcome(effects_palette=EARLY_EDITOR_ROUTE, effects_palette_combined=EARLY_EDITOR_ROUTE),
         ),
         Rule(
-            "original controller uses flagged colour; the advertised controller writes Kelvin",
-            cases=(Case((_STANDARD_CONTROLLER,), Outcome(commands_writers_static_colour=COMPANION_WHOLE_COLOUR)),),
-            otherwise=Outcome(commands_writers_static_colour=FLAGGED_WHOLE_COLOUR),
+            "original controller uses flagged colour; the advertised controller uses signed Kelvin replies",
+            cases=(
+                Case(
+                    (_STANDARD_CONTROLLER,),
+                    Outcome(
+                        commands_writers_static_colour=COMPANION_WHOLE_COLOUR,
+                        status_mode_colour_layout=WholeColourLayout.SIGNED_KELVIN,
+                    ),
+                ),
+            ),
+            otherwise=Outcome(
+                commands_writers_static_colour=FLAGGED_WHOLE_COLOUR,
+                status_mode_colour_layout=WholeColourLayout.FLAGGED,
+            ),
         ),
         Rule(
             "brightness scale: percentage on the 2/1 controller, a register on original Telink boards",

@@ -277,6 +277,12 @@ def test_unrecognised_static_layout_does_not_confirm_colour(sku: str) -> None:
     assert event.fields == {"mode": ("unknown", None)}
 
 
+def test_curtain_negative_temperature_keeps_direct_rgb() -> None:
+    event = decode(_current("H70B1"), frame(0xAA, 5, bytes.fromhex("0d 11 22 33 ff ff 44 55 66")))
+    assert isinstance(event, Reply)
+    assert event.fields == {"mode": ("static", -1), ("colour", 1): (17, 34, 51)}
+
+
 @pytest.mark.parametrize(("temperature", "expected"), [(b"\x0b\xb8", 3000), (b"\xff\xff", 0)])
 def test_ceiling_whole_colour_uses_only_positive_temperature(temperature: bytes, expected: int) -> None:
     event = decode(_current("H60A1"), frame(0xAA, 5, 0x0D, 1, 2, 3, temperature))

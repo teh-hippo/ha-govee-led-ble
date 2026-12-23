@@ -391,7 +391,7 @@ types:
       - id: rgb
         type: shared_values::rgb
       - id: kelvin
-        type: u2be
+        type: s2be
       - id: companion
         type: shared_values::rgb
       - id: unknown_tail

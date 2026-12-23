@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
     Capability,
     Geometry,
@@ -32,6 +33,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SegmentColourTemp,
     frames,
     kelvin_segments,
+    restore,
 )
 from custom_components.ha_govee_led_ble.runtime.intents import Query as QueryIntent
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
@@ -127,7 +129,7 @@ def test_standalone_whole_static_mode_decodes_rgb_and_kelvin(payload: bytes, exp
         (WholeColourLayout.FLAGGED, "ffffff0100000000", None, None),
         (WholeColourLayout.SIGNED_KELVIN, "1122330000ffeede", 0, (17, 34, 51)),
         (WholeColourLayout.SIGNED_KELVIN, "11223301ffffeede", 511, 511),
-        (WholeColourLayout.SIGNED_KELVIN, "112233fff0ffeede", -16, -16),
+        (WholeColourLayout.SIGNED_KELVIN, "112233fff0ffeede", -16, (255, 238, 222)),
     ],
 )
 def test_whole_colour_reply_layout_is_independent_of_tag(
@@ -145,6 +147,20 @@ def test_whole_colour_reply_layout_is_independent_of_tag(
         ("colour_mode", 0),
         {"mode": ("static", number), **({("colour", 1): colour} if colour is not None else {})},
     )
+
+
+@pytest.mark.parametrize("sku", ["H6006", "H6008", "H600A", "H600B", "H601C"])
+@pytest.mark.parametrize("tag", [0x02, 0x0B, 0x0D, 0x15])
+def test_negative_bulb_temperature_selects_companion_not_direct_rgb(sku: str, tag: int) -> None:
+    model = MODELS[sku]
+    reply = decode(model, frame(QUERY_PREFIX, Query.Domain.colour_mode, tag, bytes.fromhex("112233ffff445566")))
+    assert reply == Reply(("colour_mode", 0), {"mode": ("static", -1), ("colour", 1): (68, 85, 102)})
+    state = DeviceState(lambda: model, retained_palette=False)
+    state.observe({("colour", 1): RED, "mode": ("static", 0)})
+    state.observe(reply.fields)
+    assert state.baseline is not None
+    (colour,) = restore(model, state.baseline)
+    assert frames(model, colour)[0][:8] == bytes.fromhex("33050d4455660000")
 
 
 def test_kelvin_marked_companion_alias_decodes_as_kelvin(monkeypatch) -> None:
