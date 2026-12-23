@@ -36,7 +36,7 @@ from tests.conftest import call, govee_entry, setup_loaded
 from tests.fake_lamp import HEALTHY, Domain, Lamp, Speaks, frame
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO
 from tests.lamps import HVIDEO as MODEL
-from tests.studio_client import apply_custom_effect, cancel, live, saved, ws
+from tests.studio_client import apply_custom_effect, live, saved, ws
 
 ENTITY = "light.govee_hvideo"
 NAME = "ihoment_HVIDEO_EEFF"
@@ -224,7 +224,6 @@ async def test_layered_effects_use_the_resolved_scene_selector(
     await hass.async_block_till_done()
     assert lamp.mode is not None
     assert int.from_bytes(lamp.mode[1:], "little") == selector
-    await cancel(client)
 
 
 @pytest.mark.parametrize(
@@ -254,7 +253,6 @@ async def test_combined_palette_uses_the_command_language_transfer(
     assert {
         frame[0] for frame in lamp.written[mark:] if frame[0] in (EARLY_UPLOAD_PREFIX, BYTE_INDEX_UPLOAD_PREFIX)
     } == {transfer}
-    await cancel(client)
 
 
 @_lamps(UPLOADS)
@@ -729,44 +727,19 @@ async def test_a_video_write_keeps_what_the_lamp_reports(
         assert lamp.blank_screen == bytes([1, 1, 5, 0, 60, 0])
 
 
-@_lamps(UPLOADS)
-async def test_cancel_puts_back_the_video_mode_and_settings_live_changed(
-    hass, setup_entry, lamp: Lamp, hass_ws_client
-) -> None:
-    lamp.power = True
-    lamp.mode = bytes([MOVIE_SELECTOR, 0, 1, 30, 0, 40, 70])  # game, part of the screen, saturation 30, brightness 70
-    lamp.edges = bytes([1, 4, 50, 60, 70, 80])
-    lamp.blank_screen = bytes([1, 1, 5, 0, 60, 0])
-    before = (lamp.mode, lamp.edges, lamp.blank_screen)
-    await setup_loaded(setup_entry, MODEL)
-    (entry,) = hass.config_entries.async_entries(DOMAIN)
-    client = await hass_ws_client(hass)
-    applied = await live(client, entry, 1, MOVIE)
-    assert applied["success"], applied
-    await hass.async_block_till_done()
-    assert (lamp.mode, lamp.edges, lamp.blank_screen) != before
-    await entry.runtime_data.device.link.release()  # Cancel reconnects, as after an idle release
-
-    cancelled = await cancel(client)
-
-    assert cancelled[0]["outcome"] == "restored", cancelled
-    assert (lamp.mode, lamp.edges, lamp.blank_screen) == before
-
-
 @pytest.mark.parametrize(
     "lamp",
     [Speaks(BORDER_VIDEO, "ihoment_HVIDEO_EEFF", b"1.10.04", b"3.02.01", "segments", 4)],
     indirect=True,
 )
 @pytest.mark.parametrize("initial", [False, True])
-async def test_black_border_profile_omission_and_cancel_preserve_independent_settings(
+async def test_black_border_profile_omission_preserves_independent_settings(
     hass, setup_entry, lamp: Lamp, hass_ws_client, initial: bool
 ) -> None:
     lamp.power = True
     lamp.mode = bytes([0, 0, 0, 30, 0, 40, 70])
     lamp.black_border = bytes([initial])
     lamp.blank_screen = bytes([1, 1, 5, 0, 60, 0])
-    original = (lamp.mode, lamp.black_border, lamp.blank_screen)
     with patch.dict(MODELS, {BORDER_VIDEO.sku: BORDER_VIDEO}):
         entry = await setup_entry(BORDER_VIDEO.sku)
         client = await hass_ws_client(hass)
@@ -790,8 +763,6 @@ async def test_black_border_profile_omission_and_cancel_preserve_independent_set
         assert not any(
             data[:3] == bytes([COMMAND_PREFIX, Domain.display_setting, 0x0B]) for data in lamp.written[mark:]
         )
-        assert (await cancel(client))[0]["outcome"] == "restored"
-        assert (lamp.mode, lamp.black_border, lamp.blank_screen) == original
 
         profile = {**content, "black_border": not initial}
         await saved(client, "Border profile", profile)
@@ -813,9 +784,6 @@ async def test_black_border_profile_omission_and_cancel_preserve_independent_set
         assert lamp.black_border == bytes([not initial])
         assert lamp.blank_screen == bytes.fromhex("00 02 2c01 0807")
         assert entry.runtime_data.device.state.field("black_border").confirmed
-        assert (await cancel(client, session))[0]["outcome"] == "restored"
-        assert lamp.black_border == original[1]
-        assert lamp.blank_screen == original[2]
 
 
 @pytest.mark.parametrize(
@@ -825,7 +793,7 @@ async def test_black_border_profile_omission_and_cancel_preserve_independent_set
 )
 @pytest.mark.parametrize("initial", [None, 1, 50, 100])
 @pytest.mark.parametrize("pending", [False, True])
-async def test_direct_white_balance_profiles_leave_unknowns_unset_and_restore_known_positions(
+async def test_direct_white_balance_profiles_only_write_explicit_positions(
     hass, setup_entry, lamp: Lamp, hass_ws_client, initial: int | None, pending: bool
 ) -> None:
     lamp.power = True
@@ -848,22 +816,15 @@ async def test_direct_white_balance_profiles_leave_unknowns_unset_and_restore_kn
         assert not any(
             packet[:3] == bytes([COMMAND_PREFIX, Domain.display_setting, 6]) for packet in lamp.written[mark:]
         )
-        assert (await cancel(client))[0]["outcome"] == "restored"
         target = 50 if initial != 50 else 100
         profile = {**content, "white_balance_position": target}
-        session = str(uuid4())
-        assert (await live(client, entry, 2, profile, session))["success"]
+        assert (await live(client, entry, 2, profile))["success"]
         await hass.async_block_till_done(wait_background_tasks=True)
         assert lamp.white_balance_position == bytes([target])
-        if pending or initial is None:
-            assert (await cancel(client, session))[0]["outcome"] == "not_restorable"
-            assert lamp.white_balance_position == bytes([target])
-            if pending:
-                device.state.finish(generations)
-        else:
+        if pending:
+            device.state.finish(generations)
+        elif initial is not None:
             assert device.state.field("white_balance").confirmed
-            assert (await cancel(client, session))[0]["outcome"] == "restored"
-            assert lamp.white_balance_position == original
         await saved(client, "Position profile", profile)
         await apply_custom_effect(hass, ENTITY, effect="position profile")
         assert lamp.white_balance_position == bytes([target])

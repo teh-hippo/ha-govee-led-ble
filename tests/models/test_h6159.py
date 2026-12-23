@@ -19,11 +19,9 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     ColourTemp,
     MusicIntent,
     PaletteDiy,
-    PutBack,
     frames,
     leaves,
     resumed,
-    steps,
 )
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from tests.fake_lamp import Domain, lamp_for
@@ -51,68 +49,6 @@ async def test_original_firmware_recovery_preserves_scene_access(hass, lamp, set
         await device.refresh()
         assert identity.firmware == "1.07.02"
         assert lamp.drop[Domain.firmware] == 1
-
-
-@pytest.mark.parametrize("detail", ["01 25 12 34 56", "00 29"])
-@pytest.mark.parametrize("lamp", ["H6159"], indirect=True)
-def test_cancel_replays_latest_single_music_observation(listening_device, detail: str) -> None:
-    def packet(prefix: str) -> bytes:
-        body = bytes.fromhex(prefix).ljust(19, b"\x00")
-        return body + bytes([xor_checksum(body)])
-
-    device, notify = listening_device
-    device.identity.observe_advertisement(frozenset(), "ihoment_H6159_EEFF")
-    device.identity.update({"firmware": "1.02.99", "hardware": "1.00.00"})
-    model = device.identity.current
-    notify(packet("aa 05 03 01 07 98 76 54"))
-    notify(packet(f"aa 05 03 {detail}"))
-    snapshot = device.snapshot()
-    assert snapshot is not None
-    saved = MusicIntent("music", sensitivity=88, colour=(90, 80, 70))
-    cancel = steps(model, PutBack(snapshot), device.state.reported, lambda _: saved)
-    assert [frame for intent in cancel for frame in frames(model, intent)] == [packet(f"33 05 03 {detail}")]
-    notify(packet("aa 05 0e 00 07 00"))
-    assert device.snapshot() is None
-
-
-@pytest.mark.parametrize(("pair", "selector", "style"), [(None, "0e", ""), ((2, 1), "13", "00")])
-@pytest.mark.parametrize(("slug", "code", "detail"), [("dynamic", "00", "01 12 34 56"), ("soft", "01", "00")])
-@pytest.mark.parametrize("lamp", ["H6159"], indirect=True)
-def test_styled_cancel_replays_only_the_matching_observation(
-    listening_device, pair, selector, style, slug, code, detail
-) -> None:
-    def packet(prefix: str) -> bytes:
-        body = bytes.fromhex(prefix).ljust(19, b"\x00")
-        return body + bytes([xor_checksum(body)])
-
-    device, notify = listening_device
-    device.identity.observe_advertisement(
-        frozenset({pair}) if pair else frozenset(), f"{'GBK' if pair else 'ihoment'}_H6159_EEFF"
-    )
-    device.identity.update({"firmware": "2.04.00" if pair else "1.06.99", "hardware": "2.01.00"})
-    model = device.identity.current
-    notify(packet(f"aa 05 {selector} 00 07 {style} 01 98 76 54"))
-    report_detail = "02 12 34 56" if pair is None and slug == "dynamic" else detail
-    report = f"05 {selector} {code} 25 {style} {report_detail}"
-    notify(packet(f"aa {report}"))
-    snapshot = device.snapshot()
-    assert snapshot is not None
-    saved = MusicIntent(slug, sensitivity=88, colour=(90, 80, 70))
-    cancel = steps(model, PutBack(snapshot), device.state.reported, lambda _: saved)
-    assert [frame for intent in cancel for frame in frames(model, intent)] == [
-        packet(f"33 05 {selector} {code} 25 {style} {detail}")
-    ]
-    device.state.request({"mode": ("music", int(code))})
-    assert device.snapshot() is None
-    notify(packet(f"aa {report}"))
-    device.identity.update({"firmware": "2.04.01"})
-    assert device.snapshot() is None
-    wrong = "13" if selector == "0e" else "0e"
-    notify(packet(f"aa 05 {wrong} 01 20 00"))
-    assert device.snapshot() is None
-    for uploaded in ("30", "31"):
-        notify(packet(f"aa 05 {selector} {uploaded} 20"))
-        assert device.snapshot() is None
 
 
 @pytest.mark.parametrize(

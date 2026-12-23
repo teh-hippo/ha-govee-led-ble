@@ -237,7 +237,7 @@ def test_pending_or_contradicted_colour_is_not_restored() -> None:
 async def test_source_entities_confirm_separately(hass, setup_entry, lamp) -> None:
     entry = await setup_entry("H60B0")
     device = entry.runtime_data.device
-    snapshot = device.snapshot(static=True)
+    snapshot = device.static_snapshot()
     assert snapshot is not None
     combined = _frame("ac 03 04 41 a5 42 2c")
     assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [combined]
@@ -306,7 +306,7 @@ async def test_confirmed_source_intent_survives_reload(hass, setup_entry, lamp) 
     await hass.async_block_till_done()
     assert hass.states.get(top).attributes["color_temp_kelvin"] == 6500
     assert hass.states.get(side).attributes["color_mode"] == "rgb"
-    baseline = entry.runtime_data.device.snapshot(static=True).appearance
+    baseline = entry.runtime_data.device.static_snapshot().appearance
     assert baseline["colour", 1] == (255, 249, 251)
     assert baseline["colour", 9] == 6500
     lamp.segments[8] = (100, (0, 0, 255))

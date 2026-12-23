@@ -101,9 +101,9 @@ def _hdmi_setting(m: Model, intent: HdmiSetting) -> bytes:
     match read, value:
         case Read.HDMI_BOX_LIGHT, (bool() as enabled, int() as brightness, bool() as automatic, int() as selection) if (
             type(brightness) is int
-            and (intent.reported or 1 <= brightness <= PERCENT_MAX)
+            and 1 <= brightness <= PERCENT_MAX
             and type(selection) is int
-            and (selection in HDMI_BOX_SELECTIONS or (automatic and (intent.reported or selection == 0)))
+            and (selection in HDMI_BOX_SELECTIONS or (automatic and selection == 0))
         ):
             return video_settings.hdmi_box_light(enabled, brightness, automatic, selection)
     if (

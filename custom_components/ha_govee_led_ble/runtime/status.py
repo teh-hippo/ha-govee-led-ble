@@ -100,7 +100,7 @@ class Reply:
     key: ReplyKey
     fields: Mapping[FieldKey, object] = field(default_factory=dict)
     identity: Mapping[str, str] = field(default_factory=dict)  # keyed by the identity read
-    inline_music: InlineMusicObservation | None = None  # snapshot detail, never a confirmation field
+    inline_music: InlineMusicObservation | None = None  # observation detail, never a confirmation field
 
 
 def decode(

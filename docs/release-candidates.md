@@ -40,8 +40,8 @@ Record which build you tested.  Detach development source before checking an ins
    copies and reopen each after a page reload.  Check the edited values before applying.
    An upload may replace an effect the Govee app stored under the same number; tell the light's owner first.
 4. For each copy, check **Apply** against device readback, then restore and verify the static appearance.
-   Preview with **Live** and check the device again.  Use **Cancel** to restore the appearance, not the Live
-   toggle.  Verify restoration before another write.  If a result is uncertain, check diagnostics before
+   Preview with **Live** and check the device again.  Turn Live off and verify the last preview remains on the lamp.
+   Restore the original appearance explicitly.  If a result is uncertain, check diagnostics before
    reloading or retrying.
 5. Delete only the test copies.  Reload and compare the library with its original contents.
    Restore the recorded settings and ownership, then check connectivity on the original instance.

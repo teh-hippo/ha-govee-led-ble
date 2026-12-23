@@ -155,8 +155,8 @@ async def test_light_count_number_updates_segments_live_without_dropping_hold(ha
     assert coordinator.resolved.lights == 12
     assert coordinator.resolved.light_capacity == LIGHTS
     assert coordinator.resolved.segments == 3
-    snapshot = coordinator.device.snapshot(static=True)
-    assert snapshot is not None and snapshot.appearance is not None
+    snapshot = coordinator.device.static_snapshot()
+    assert snapshot is not None
     assert max(key[1] for key in snapshot.appearance if isinstance(key, tuple) and key[0] == "colour") == 3
 
     await _paint_during_expansion(hass, lamp, number_id)

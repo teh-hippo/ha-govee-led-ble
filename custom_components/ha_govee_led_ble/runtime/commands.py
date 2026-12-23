@@ -4,7 +4,6 @@ import asyncio
 import time
 from collections.abc import AsyncIterator, Callable, Hashable, Iterable, Mapping
 from contextlib import asynccontextmanager, suppress
-from copy import deepcopy
 from dataclasses import dataclass, replace
 from functools import partial
 
@@ -83,16 +82,6 @@ class CompiledSubmission:
             raise ValueError("effect identity changed; retry")
 
 
-@dataclass(frozen=True, slots=True)
-class _RunningEffect:
-    model: Model
-    generation: int
-    revision: int
-    mode: object
-    music_observation: tuple[object, ...]
-    intent: intents.Uploaded | intents.MusicIntent | intents.Scene
-
-
 class Commands:
     """One operation at a time per device. The first request starts at once; queued requests for the
     same control are skipped when a newer one arrives before their turn, so the latest wins."""
@@ -102,8 +91,6 @@ class Commands:
         self._exchange = Exchange(link, identity, bulk)
         self._lock = asyncio.Lock()
         self._latest: dict[Hashable, object] = {}
-        self._running_effect: _RunningEffect | None = None
-        self._authored_selectors: set[tuple[str, int | None]] = set()
         self._low_blue_level: int | None = None
         self._inline_video_identity: tuple[object, ...] | None = None
         self._recovery: asyncio.Task[None] | None = None
@@ -125,7 +112,6 @@ class Commands:
 
     def reset(self) -> None:
         """The subscription ended: complete every pending wait without a reply."""
-        self._running_effect = None
         self.state.fields.pop(Read.PROJECTOR_APPEARANCE.value, None)
         self._exchange.reset()
 
@@ -236,52 +222,6 @@ class Commands:
     def _mark_attempted(self, submission: CompiledSubmission | None, attempts: int) -> None:
         if submission is not None:
             submission.attempted = attempts != self._exchange.mutation_attempts
-
-    def _music_observation(self) -> tuple[object, ...]:
-        return (
-            self.state.inline_music,
-            self.state.reported("music_colour"),
-            self.state.reported("music_retained"),
-        )
-
-    def _remember_effect(self, m: Model, steps: list[operations.Operation]) -> None:
-        running = next((op.intent for op in reversed(steps) if intents.leaves(m, op.intent) is not None), None)
-        if not isinstance(running, intents.Uploaded | intents.MusicIntent | intents.Scene):
-            return
-        if isinstance(running, intents.MusicIntent):
-            if running.colour_target is not None:
-                return
-            if running.sensitivity_only:
-                # Live verified the unchanged body before sending just the selector. Restoration needs both.
-                running = replace(running, sensitivity_only=False)
-        mode = intents.leaves(m, running)
-        if not self.state.mode_current or self.state.field("mode").observed != mode:
-            return
-        if isinstance(running, intents.Scene) and running.body is None and mode is not None:
-            self._authored_selectors.discard(mode)
-        self._running_effect = _RunningEffect(
-            m, self.link.generation, self.state.appearance_revision, mode, self._music_observation(), deepcopy(running)
-        )
-
-    def has_authored_selector(self, mode: object) -> bool:
-        return isinstance(mode, tuple) and mode in self._authored_selectors
-
-    def recover_effect(self, verified: Intent | None) -> intents.Uploaded | intents.MusicIntent | intents.Scene | None:
-        running = self._running_effect
-        if (
-            running is None
-            or running.model is not self.identity.current
-            or running.generation != self.link.generation
-            or running.revision != self.state.appearance_revision
-            or not self.state.mode_current
-            or running.mode != self.state.field("mode").observed
-        ):
-            return None
-        if isinstance(running.intent, intents.MusicIntent):
-            return running.intent if running.music_observation == self._music_observation() else None
-        if isinstance(running.intent, intents.Scene):
-            return running.intent
-        return running.intent if running.intent == verified else None
 
     def _forget(self, key: Hashable, token: object) -> None:
         if self._latest.get(key) is token:
@@ -513,22 +453,18 @@ class Commands:
         ):
             steps = self._built(m, intent)
         elif new:
-            steps = self._build_steps(m, [op.intent for op in steps], replay=isinstance(intent, intents.PutBack))
+            steps = self._build_steps(m, [op.intent for op in steps])
         return intent, steps
 
     def _built(self, m: Model, intent: Intent) -> list[operations.Operation]:
-        return self._build_steps(
-            m, intents.steps(m, intent, self.state.reported, self.saved), replay=isinstance(intent, intents.PutBack)
-        )
+        return self._build_steps(m, intents.steps(m, intent))
 
-    def _build_steps(self, m: Model, every: Iterable[Intent], *, replay: bool = False) -> list[operations.Operation]:
+    def _build_steps(self, m: Model, every: Iterable[Intent]) -> list[operations.Operation]:
         built: list[operations.Operation] = []
         for requested in every:
             step = requested
-            if (
-                not replay
-                and isinstance(step, intents.MusicIntent)
-                and isinstance(retained := self.state.reported("music_retained"), int)
+            if isinstance(step, intents.MusicIntent) and isinstance(
+                retained := self.state.reported("music_retained"), int
             ):
                 step = replace(step, retained=retained)
             if isinstance(step, projector.SourceEdit):
@@ -799,20 +735,12 @@ class Commands:
         generations: dict[FieldKey, int],
         values: Mapping[FieldKey, object],
     ) -> bool:
-        attempts = self._exchange.mutation_attempts
         self.state.revise_appearance(values)
-        if any(key == "mode" or (isinstance(key, tuple) and key[0] == "colour") for key in values):
-            self._running_effect = None
         covered: set[FieldKey] = set()
         confirmed = True
         try:
             for op in steps:
                 step = op.intent
-                authored = isinstance(step, intents.Uploaded) or (
-                    isinstance(step, intents.Scene) and step.body is not None
-                )
-                if authored and (mode := intents.leaves(m, step)) is not None:
-                    self._authored_selectors.add(mode)
                 if isinstance(step, projector.SourceEdit):
                     await self._edit_projector(m, step)
                     continue
@@ -838,13 +766,6 @@ class Commands:
                 await self._confirm(m, evidence, {k: generations[k] for k in rest}, {k: values[k] for k in rest})
                 and confirmed
             )
-        if (
-            confirmed
-            and m is self.identity.current
-            and self.link.connected
-            and attempts != self._exchange.mutation_attempts
-        ):
-            self._remember_effect(m, steps)
         return confirmed
 
     async def _execute_layout_step(

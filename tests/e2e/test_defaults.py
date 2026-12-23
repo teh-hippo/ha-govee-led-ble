@@ -1,4 +1,4 @@
-"""A lamp's saved defaults: a named effect runs as the user saved it, from the light and from Cancel alike."""
+"""A lamp's saved defaults: a named effect runs as the user saved it from the light."""
 
 import asyncio
 from dataclasses import replace
@@ -16,7 +16,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Scene
 from tests.conftest import call, govee_entry
 from tests.e2e.test_light import ENTITY, writes
 from tests.lamps import HRGBIC as MODEL
-from tests.studio_client import cancel, live, ws
+from tests.studio_client import live, ws
 
 LAMP_SKU = MODEL.sku
 SCENES = next(outcome.scenes for outcome in reversed(outcomes(MODEL)) if outcome.scenes).by_name
@@ -107,18 +107,6 @@ async def test_newer_saved_defaults_are_preserved_while_catalogue_playback_stays
     assert hass_storage[f"{DOMAIN}.{key}"] == record
 
 
-async def test_cancel_resumes_the_scene_as_saved(hass, hass_storage, hass_ws_client, setup_entry, lamp) -> None:
-    lamp.power = True
-    entry = await _with_defaults(hass, hass_storage, setup_entry)
-    await call(hass, ENTITY, effect="Forest")
-    client = await hass_ws_client(hass)
-    assert (await live(client, entry, 1, PAINT))["success"]
-
-    mark = len(lamp.written)
-    assert [device["outcome"] for device in await cancel(client)] == ["restored"]
-    assert writes(lamp, mark)[:-1] == _saved_forest()
-
-
 ENERGETIC = "template:music:energetic"
 
 
@@ -204,7 +192,6 @@ async def test_a_template_default_is_saved_and_reset_but_not_persisted_by_live(
     assert (await live(client, entry, 1, own, **origin))["success"]
     await hass.async_block_till_done(wait_background_tasks=True)
     assert (await ws(client, "template/default/get", **target))["result"]["has_default"] is False
-    await cancel(client)
 
 
 async def test_forgetting_a_lamp_removes_a_default_still_being_saved(hass) -> None:

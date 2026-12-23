@@ -85,17 +85,16 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   An unanswered first diagnostic read is unknown, not a negative result.  Withhold only that selector again
   after both positive and negative reports and verify that the sensor keeps the last observation.
 - **HDR contrast:** `VideoSetting.HDR_CONTRAST` admits four active positions (1–4) on `a9/11`.
-  Profiles leave it unchanged unless selected. Disabled or out-of-range reports cannot confirm a write or supply a restorable position.
+  Profiles leave it unchanged unless selected. Disabled or out-of-range reports cannot confirm a write.
 - **Black-border removal:** declare `VideoSetting.BLACK_BORDER` in `Video.registers` only where the reference
   exposes it, with any Wi-Fi-firmware gate as a separate rule. It uses the shared `a9/0b` boolean setting,
   independent of blank-screen detection. Studio profiles leave it unchanged when omitted; explicit choices
-  require fresh matching readback. Live restores a known reported value, never an assumed off default.
+  require fresh matching readback.
 - **White-balance positions:** `Video.white_balance` keeps a real gain table or declares `WhiteBalanceScale.DIRECT_POSITION`
   for the direct 1–100 scale. Bounds, the write/query selector and status interpretation follow that shape.
   Direct positions use `a9/06`, require fresh matching readback and have no assumed initial position or endpoint labels.
   Direct writes require matching post-write query evidence, not queued or unsolicited replies.
-  Omitted profile and restore values remain unchanged; Live changes a direct position only when its original observed position is known and no request remains pending or unconfirmed,
-  so Cancel restores that value rather than fabricated gains.
+  Omitted profile values remain unchanged.
 - **Relative brightness:** when `Video.preserve_edge_pair` is set, the four edge levels share `ae/01` with two other bytes.
   Read the pair before each write and confirm all six bytes with a new query. Never substitute cached values or zeros.
   An unanswered or incomplete pre-write read stops the command before that write or any later profile settings.

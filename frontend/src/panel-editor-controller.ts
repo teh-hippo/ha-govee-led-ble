@@ -60,14 +60,14 @@ export class PanelEditorController {
     private readonly options: PanelEditorOptions,
   ) {}
 
-  public beginTransition(cancelPreview = true): number {
+  public beginTransition(releaseSession = true): number {
     this.clearUndo();
     this.modal.closeForEditorTransition();
-    return this.preview.beginEditorTransition(cancelPreview);
+    return this.preview.beginEditorTransition(releaseSession);
   }
   public beginSelectionTransition(): number { return this.beginTransition(false); }
-  public reset(cancelPreview = true): void {
-    this.beginTransition(cancelPreview);
+  public reset(releaseSession = true): void {
+    this.beginTransition(releaseSession);
     this.model.patch({
       sceneEditorOpen: false,
       sceneInitialSelection: undefined,

@@ -1022,15 +1022,6 @@ class Model:
         return self.geometry.lights
 
     @property
-    def restorable(self) -> bool:
-        """Whether leaving an effect can put the lamp back: a static colour write to leave the effect with, and a read
-        of the colour it would put back (section pages, alone or in the combined reply, or the mode reply)."""
-        colour_read = Read.SEGMENTS in self.reads or self.status.mode_colour or self.status.mode_pair_colour
-        return colour_read and bool(
-            self.capabilities & {Capability.RGB, Capability.SEGMENT_RGB, Capability.COLOUR_TEMP}
-        )
-
-    @property
     def transfers(self) -> frozenset[Transfer]:
         """The transfers its uploads may travel in."""
         effects = {route.transfer for route in self.effects.values()}

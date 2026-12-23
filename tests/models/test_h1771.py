@@ -70,25 +70,20 @@ def test_reverse_lookup_preserves_explicit_rgb_and_aliases() -> None:
 
 
 @pytest.mark.parametrize("lamp", ["H1771"], indirect=True)
-async def test_gradual_is_only_a_fresh_live_setting(hass, lamp) -> None:
+async def test_effect_off_leaves_gradual_unchanged(hass, lamp) -> None:
     device = Device(hass, ADDRESS, MODEL)
     lamp.camera[Domain.gradual] = 1
     await device.refresh()
     assert [p for p in lamp.written if p[0] == 0xAC] == [_frame("ac 03 04 41 36 a3 a5")]
-    live = device.snapshot()
-    static = device.snapshot(static=True)
-    assert live is not None and static is not None
-    assert live.settings["gradual"] == 1
+    static = device.static_snapshot()
+    assert static is not None
+    assert device.state.reported("gradual") == 1
     device.state.observe({"gradual": 0})
     gradual = intents.SetRegister(Register.GRADUAL, 1)
-    assert gradual in intents.put_back(MODEL, live, device.state.reported)
-    assert gradual not in intents.put_back(MODEL, static, device.state.reported)
+    assert gradual not in intents.steps(MODEL, intents.PutBack(static))
     await device.release()
     lamp.written.clear()
     lamp.bulk_omissions.update({0xA3: 1, 0x41: 1})
     await device.refresh()
     assert [p for p in lamp.written if p[0] == 0xAC] == [_frame("ac 03 04 41 36 a3 a5")]
-    recovered = device.snapshot()
-    assert recovered is not None and "gradual" not in recovered.settings
-    assert gradual not in intents.put_back(MODEL, live, device.state.reported)
     await device.release()

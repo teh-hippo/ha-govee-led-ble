@@ -189,7 +189,6 @@ class WhiteBalance:
 @dataclass(frozen=True)
 class EdgeBrightness:
     levels: tuple[int, ...]  # in the model's edge order
-    reported: bool = field(default=False, kw_only=True, compare=False)
 
     def frames(self, m: Model, retained: bytes | None = None) -> list[bytes]:
         """A shared register is valid to plan, but cannot be encoded until its pair is read."""
@@ -199,7 +198,7 @@ class EdgeBrightness:
             raise ValueError("inline video brightness requires a fresh mode reply")
         if len(self.levels) != len(m.video.brightness_zones):
             raise ValueError(f"relative brightness needs a level for each of {', '.join(m.video.brightness_zones)}")
-        if not self.reported and any(type(level) is not int or not 1 <= level <= PERCENT_MAX for level in self.levels):
+        if any(type(level) is not int or not 1 <= level <= PERCENT_MAX for level in self.levels):
             raise ValueError("relative brightness needs one percentage per edge")
         if m.edge_evidence is Read.RELATIVE_BRIGHTNESS and retained is None:
             return []
@@ -231,7 +230,6 @@ class BlackBorder:
 class HdmiSetting:
     read: Read
     value: int | tuple[int, ...]
-    reported: bool = field(default=False, kw_only=True, compare=False)
 
 
 type VideoSettingIntent = (
@@ -408,11 +406,9 @@ Uploaded = PaintDiy | PaletteDiy | LayeredEffect | NativeEffect | SourceEffect |
 
 @dataclass(frozen=True)
 class Snapshot:
-    """A replayable effect or static appearance and the settings to restore if changed."""
+    """A complete static appearance for Effect Off."""
 
-    appearance: Mapping[FieldKey, object] | None
-    effect: Scene | SceneGroups | MusicIntent | VideoIntent | Uploaded | None = None
-    settings: Mapping[FieldKey, object] = field(default_factory=dict)
+    appearance: Mapping[FieldKey, object]
 
 
 @dataclass(frozen=True)

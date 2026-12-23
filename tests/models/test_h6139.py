@@ -18,9 +18,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Colour,
     ColourTemp,
     MusicIntent,
-    PutBack,
     frames,
-    steps,
 )
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 
@@ -130,38 +128,8 @@ def test_single_music_reply_clamps_sensitivity_without_changing_mode(flag: int, 
 
     assert isinstance(reply, Reply)
     assert reply.fields["mode"] == ("music", 0)
-
-
-@pytest.mark.parametrize(("body", "expected"), [("01 25 12 34 56", "01 25 12 34 56"), ("00 2a", "00 2a")])
-@pytest.mark.parametrize("lamp", ["H6139"], indirect=True)
-def test_single_music_snapshot_restores_observed_settings_not_saved_defaults(listening_device, body, expected) -> None:
-    device, notify = listening_device
-    device.identity.observe_advertisement(frozenset(), "ihoment_H6139_EEFF")
-    device.identity.update({"firmware": "1.02.99", "hardware": "1.00.00"})
-    model = device.identity.current
-    # The second observation supersedes a fixed colour, even when the new reply has no RGB.
-    notify(_packet("aa 05 03 01 07 98 76 54"))
-    notify(_packet(f"aa 05 03 {body}"))
-    snapshot = device.snapshot()
-    assert snapshot is not None
-    saved = MusicIntent("dynamic", sensitivity=88, colour=(90, 80, 70))
-    restore = steps(model, PutBack(snapshot), device.state.reported, lambda _: saved)
-    assert [frame for intent in restore for frame in frames(model, intent)] == [_packet(f"33 05 03 {expected}")]
-    assert device.state.reported("mode") == ("music", 0)
-
-    device.identity.update({"firmware": "1.03.00"})
-    assert device.snapshot() is None  # the previous selector does not establish a mode on this controller
-    notify(_packet("aa 05 0e 00 07 00"))
-    assert device.state.reported("mode") == ("music", 0)
-    styled = device.snapshot()
-    assert styled is not None and styled.effect == MusicIntent("dynamic", sensitivity=7, auto_colour=True)
-    device.identity.update({"firmware": "1.02.99"})
-    # Another selector reporting the same mode number must not reuse the previous detail.
-    notify(_packet("aa 05 0e 00 07 00"))
-    assert device.snapshot() is None
-    notify(_packet("aa 05 02 12 34 56 00"))
-    notify(_packet("aa 05 0e 00 07 00"))
-    assert device.snapshot() is None
+    assert reply.inline_music is not None and reply.inline_music.sensitivity == expected
+    assert reply.inline_music.colour == ((0x12, 0x34, 0x56) if flag else None)
 
 
 @pytest.mark.parametrize("pair", [None, TYPE_39, ProtocolId(10, 2)])

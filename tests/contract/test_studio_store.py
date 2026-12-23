@@ -13,28 +13,12 @@ from custom_components.ha_govee_led_ble.effects.drawing import defaults
 from custom_components.ha_govee_led_ble.models.vocab import Recipe, resolve
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.runtime.intents import (
-    HdrContrast,
-    Snapshot,
-    VideoIntent,
-    WholeRelativeBrightness,
     frames,
 )
 from custom_components.ha_govee_led_ble.storage import Document
 from custom_components.ha_govee_led_ble.studio import SavedNameError, Studio
-from custom_components.ha_govee_led_ble.studio.recovery import restores_settings
 from custom_components.ha_govee_led_ble.studio.store import LIBRARY, STORES, ConflictError, Library, NotFoundError
-from tests.lamps import HRGBIC, HVIDEO
-
-
-def test_video_cancel_needs_each_changed_setting() -> None:
-    assert HVIDEO.video is not None
-    model = replace(HVIDEO, video=replace(HVIDEO.video, mode_brightness=True))
-    edit = VideoIntent("game", brightness=40, settings=(HdrContrast(2), WholeRelativeBrightness(80)))
-    original = {"video_brightness": 10, "hdr_contrast": 1, "whole_relative_brightness": 20}
-    assert restores_settings(model, edit, Snapshot(None, settings=original))
-    for missing in original:
-        partial = {key: value for key, value in original.items() if key != missing}
-        assert not restores_settings(model, edit, Snapshot(None, settings=partial))
+from tests.lamps import HRGBIC
 
 
 async def test_removing_a_device_forgets_only_its_music(hass) -> None:

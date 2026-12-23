@@ -41,7 +41,6 @@ def test_manual_white_balance(protocol) -> None:
     content = {"kind": "video", "mode": "movie", "white_balance_position": 1}
     if protocol == 1:
         assert VideoSetting.WHITE_BALANCE not in model.video_settings
-        assert "white_balance" not in intents.settings(model, reply.fields.get)
         with pytest.raises(EffectError, match="manual white balance"):
             compile_content(model, content)
         with pytest.raises(ValueError, match="does not support video"):
@@ -152,18 +151,6 @@ def test_a_reported_video_value_outside_the_limits_cannot_be_asked_for(asked) ->
     assert isinstance(reply, Reply)
     with pytest.raises(ValueError, match=f"video {next(iter(asked))} must be"):
         intents.frames(model, intents.complete(intents.VideoIntent("game", **asked), reply.fields.get, model=model))
-
-
-def test_cancelling_a_preview_restores_unusual_video_settings() -> None:
-    model = resolve(MODEL, "1.10.04", "3.02.01", (2, 1))
-    before, after = (decode(model, _mode_reply(body)) for body in ("02 00 46 00 65 fe", "01 01 32 00 32 fe"))
-    assert isinstance(before, Reply) and isinstance(after, Reply)
-    effect = intents.resumed(model, before.fields["mode"], before.fields.get)
-    assert isinstance(effect, intents.VideoIntent)
-    snapshot = intents.Snapshot(None, effect, intents.settings(model, before.fields.get))
-    (restore,) = intents.put_back(model, snapshot, after.fields.get)
-    (sent,) = intents.frames(model, restore)
-    assert sent[3:9] == bytes.fromhex("02 00 46 00 65 fe")
 
 
 _SILENT = {"brightness": (0x04,), "mode": (0x05,), "both": (0x04, 0x05), "all but power": (0x04, 0x05, 0xA5, 0xA3)}

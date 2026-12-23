@@ -286,7 +286,7 @@ def test_hdmi_selection_keeps_mode_settings_without_rewriting_independent_satura
     }
     intent = complete(VideoIntent("movie"), reported.get, model=model)
 
-    assert [packet for step in steps(model, intent, reported.get) for packet in frames(model, step)] == [
+    assert [packet for step in steps(model, intent) for packet in frames(model, step)] == [
         video_settings.hdmi_mode(whole_screen=True, level=41 if hdr else 73, sound_effects=True, softness=27)
     ]
 
@@ -611,7 +611,7 @@ def _frames(model: Model, sent: Intent) -> list[bytes]:
     if isinstance(sent, PartPower) and model.commands.writers.part_mask:
         part = next(part for part in model.parts if part.key == sent.key)
         sent = replace(sent, mask=part_mask_bits(model.parts) & ~(int(not sent.on) << part.enable))
-    return [frame for step in steps(model, sent, lambda _key: None) for frame in frames(model, step)]
+    return [frame for step in steps(model, sent) for frame in frames(model, step)]
 
 
 def _ready_identities() -> list[tuple[str, str]]:

@@ -12,7 +12,7 @@ from custom_components.ha_govee_led_ble.runtime.status import decode
 from custom_components.ha_govee_led_ble.studio import projection as studio
 from tests.fake_lamp import Speaks, frame
 from tests.lamps import NATIVE as MODEL
-from tests.studio_client import cancel, live, ws
+from tests.studio_client import live, ws
 
 ENTITY = "light.govee_hnative"
 NAME = "ihoment_NATIVE_EEFF"
@@ -46,36 +46,6 @@ async def test_parts_start_unknown_and_keep_their_existing_registry_ids(hass, se
     assert lamp.segments[12][1] == (255, 255, 255)
 
 
-@LAMP
-async def test_native_live_cancel_restores_the_static_appearance(hass, setup_entry, lamp, hass_ws_client) -> None:
-    lamp.power, lamp.brightness = True, 60
-    lamp.segments = [(100, (0, 255, 0))] * 13
-    entry = await setup_entry(MODEL.sku, title="Govee NATIVE")
-    client = await hass_ws_client(hass)
-    assert (await live(client, entry, 1, TEMPLATE))["success"]
-    await hass.async_block_till_done()
-    assert lamp.mode is not None
-    cancelled = await cancel(client)
-    await hass.async_block_till_done()
-    assert [device["outcome"] for device in cancelled] == ["restored"], cancelled
-    assert lamp.segments == [(100, (0, 255, 0))] * 13
-    assert (lamp.power, lamp.brightness) == (True, 60)
-
-
-@LAMP
-async def test_cancel_puts_back_the_known_panel_and_ring_flags(hass, setup_entry, lamp, hass_ws_client) -> None:
-    lamp.power, lamp.report_parts_in_bulk, lamp.parts = True, True, [1, 0]
-    entry = await setup_entry(MODEL.sku, title="Govee NATIVE")
-    client = await hass_ws_client(hass)
-    assert (await live(client, entry, 1, TEMPLATE))["success"]
-    await hass.async_block_till_done(wait_background_tasks=True)
-    lamp.parts = [0, 1]  # the preview left the panel off and the ring on
-    cancelled = await cancel(client)
-    await hass.async_block_till_done()
-    assert cancelled[0]["outcome"] == "restored"
-    assert list(lamp.parts) == [1, 0]
-
-
 @pytest.mark.parametrize(
     "lamp",
     [
@@ -85,18 +55,13 @@ async def test_cancel_puts_back_the_known_panel_and_ring_flags(hass, setup_entry
     indirect=True,
     ids=["no-colour", "whole-colour"],
 )
-async def test_a_lamp_that_cannot_be_put_back_previews_live_only(hass, setup_entry, lamp, hass_ws_client) -> None:
+async def test_native_live_with_limited_colour_support(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     entry = await setup_entry(MODEL.sku, title="Govee NATIVE")
     assert entry.state.value == "loaded", entry.reason
     client = await hass_ws_client(hass)
-    (device,) = (await ws(client, "devices"))["result"]["devices"]
-    assert device["live_restore"] is False
     assert (await live(client, entry, 1, TEMPLATE))["success"]
     await hass.async_block_till_done(wait_background_tasks=True)  # the Live write runs in the background
-    (outcome,) = await cancel(client)
-    await hass.async_block_till_done()
-    assert outcome["outcome"] == "not_restorable"
     assert lamp.mode is not None  # the effect stays on the lamp
     if entry.runtime_data.resolved.capabilities & {Capability.RGB, Capability.COLOUR_TEMP}:
         return

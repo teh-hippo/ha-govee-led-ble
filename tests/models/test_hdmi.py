@@ -105,7 +105,7 @@ async def test_hdmi_register_apply_requires_matching_readback(device, lamp, matc
 def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
     model = resolve(MODELS["H8604"], None, None, protocol, wifi_firmware=firmware, wifi_hardware=hardware)
     mode = intents.VideoIntent("movie", whole_screen=False, saturation=50, sound_effects=True, softness=100)
-    steps = intents.steps(model, mode, lambda _: None)
+    steps = intents.steps(model, mode)
     expected = [frame(0x33, 5, 0, 0, 8, 50, 1, 2, 100)]
     query = intents.Query(Read.VIDEO_SATURATION)
     if hdr:
@@ -195,6 +195,3 @@ def test_hdmi_profile_settings_and_readback() -> None:
         reply = status.decode(model, frame(0xAA, 0xA9, *response))
         assert isinstance(reply, status.Reply)
         assert reply.fields == fields
-        snapshot = intents.Snapshot(None, intents.VideoIntent("movie"), {read.value: fields[read.value]})
-        assert intents.put_back(model, snapshot, lambda _: None) == [setting, snapshot.effect]
-        assert intents.put_back(model, snapshot, fields.get) == [snapshot.effect]

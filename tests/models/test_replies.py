@@ -363,7 +363,7 @@ def test_floor_lamps_read_the_earlier_static_mode(sku: str) -> None:
     [*((sku, ("static", 0)) for sku in _BULB_PAGE), ("H61E5", None), ("H7020", None), ("H70B1", None)],
     indirect=["lamp"],
 )
-def test_an_earlier_static_mode_never_restores_the_colour_before_it(listening_device, lamp, observed: object) -> None:
+def test_an_earlier_static_mode_updates_colour_only_when_recognised(listening_device, lamp, observed: object) -> None:
     device, notify = listening_device
     protocol = max(device.identity.model.protocol_ids)
     device.identity.observe_advertisement(frozenset({protocol}), lamp.speaks.name)
@@ -372,16 +372,16 @@ def test_an_earlier_static_mode_never_restores_the_colour_before_it(listening_de
         (kind, n): value for n in range(1, device.state.segments + 1) for kind, value in _RED_AND_LEVEL
     }
     device.state.observe({"mode": ("static", 0), **red})
-    assert device.snapshot() is not None
+    assert device.static_snapshot() is not None
     notify(frame(0xAA, 5, 4, 3, 1))
     device.state.request({"mode": ("static", None)})
     notify(frame(0xAA, 5, 0x0B, 0, 0, 0xFF))
-    snapshot = device.snapshot()
     if observed is None:
         assert device.state.field("mode").observed == ("unknown", None)
-        assert not device.state.field("mode").confirmed and snapshot is None
+        assert not device.state.field("mode").confirmed
     else:
         assert device.state.field("mode").observed == observed
+        snapshot = device.static_snapshot()
         assert snapshot is not None and snapshot.appearance["colour", 1] == (0, 0, 255)
 
 
@@ -438,7 +438,7 @@ def test_mode_reply_identities(sku: str) -> None:
     + [(sku, True) for sku in (*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182")],
     indirect=["lamp"],
 )
-def test_cancel_uses_latest_music_settings(listening_device, advertised: bool) -> None:
+def test_music_reply_replaces_previous_settings(listening_device, advertised: bool) -> None:
     device, notify = listening_device
     sku = device.identity.model.sku
     pair = (2, 1) if sku in {"H6159", "H6182"} else (10, 1)
@@ -447,22 +447,21 @@ def test_cancel_uses_latest_music_settings(listening_device, advertised: bool) -
         frozenset({pair}) if advertised else original, f"{'GBK' if advertised else 'ihoment'}_{sku}_EEFF"
     )
     device.identity.update({"firmware": "2.04.00" if advertised else "1.06.99", "hardware": "2.01.00"})
-    model = device.identity.current
     selector, style = (0x13, b"\x00") if advertised else (0x0E, b"")
     for code in (0, 1):
         for detail in (b"\x01\x11\x22\x33", b"\x00"):
             body = bytes((5, selector, code, 37)) + style + detail
             notify(frame(0xAA, body))
-            snapshot = device.snapshot()
-            assert snapshot is not None
-            cancel = intents.steps(model, intents.PutBack(snapshot), device.state.reported)
-            assert [packet for intent in cancel for packet in intents.frames(model, intent)] == [frame(0x33, body)]
+            observed = device.state.inline_music
+            assert observed is not None and observed.sensitivity == 37
+            assert observed.colour == ((17, 34, 51) if detail[0] else None)
         notify(frame(0xAA, 5, selector, code, 100, style, 0))
-        assert device.snapshot() is None
+        assert device.state.inline_music is None
     if not advertised and sku in _ORIGINAL_STRIPS:
         device.identity.update({"firmware": "1.07.00"})
         notify(frame(0xAA, 5, 0x0E, 1, 37, 1, 17, 34, 51))
-        assert device.snapshot() is None
+        observed = device.state.inline_music
+        assert observed is not None and not observed.complete
 
 
 def test_boolean_observation_is_independent_of_power_on_command() -> None:

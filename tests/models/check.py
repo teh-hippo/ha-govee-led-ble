@@ -71,6 +71,11 @@ _STRINGS = _INTEGRATION / "strings.json"
 _TRANSLATIONS = _INTEGRATION / "translations/en.json"
 
 
+def supports_static_restore(model: Model) -> bool:
+    colour_read = Read.SEGMENTS in model.reads or model.status.mode_colour or model.status.mode_pair_colour
+    return colour_read and bool(model.capabilities & {Capability.RGB, Capability.SEGMENT_RGB, Capability.COLOUR_TEMP})
+
+
 def _validated_outcomes(model: Model) -> tuple[Model, ...]:
     for raw in raw_outcomes(model):
         if raw.palette is not None:
@@ -293,7 +298,7 @@ def _templates(model: Model) -> list[str]:
                 steps = (
                     intents.check_video(model, compiled.intent)
                     if isinstance(compiled.intent, intents.VideoIntent) and model.video and model.video.fresh_mode
-                    else intents.steps(model, compiled.intent, lambda _key: None)
+                    else intents.steps(model, compiled.intent)
                 )
                 for step in steps:
                     intents.frames(model, step)
@@ -365,7 +370,7 @@ def _music_parameters(model: Model) -> list[str]:
                     try:
                         compiled = compile_content(model, content)
                         if Capability.MUSIC in model.capabilities:
-                            for step in intents.steps(model, compiled.intent, lambda _key: None):
+                            for step in intents.steps(model, compiled.intent):
                                 intents.frames(model, step)
                     except (EffectError, KeyError, TypeError, ValueError) as error:
                         errors.append(f"music {mode.slug} parameter {name}={value!r} does not compile: {error}")
@@ -560,7 +565,7 @@ def _settings(model: Model) -> list[str]:
         errors.append("segment colour temperature must be confirmed by segment pages")
     # What a lamp is put back to is what it reports: one that writes a value it never reads can never be put back.
     if (
-        model.restorable
+        supports_static_restore(model)
         and Capability.SEGMENT_BRIGHTNESS in model.capabilities
         and model.status.queries.segments is COLOUR_SEGMENTS
     ):

@@ -13,7 +13,6 @@ from custom_components.ha_govee_led_ble.models.vocab import Read, VideoSetting, 
 from custom_components.ha_govee_led_ble.runtime.intents import VideoIntent, WholeRelativeBrightness, frames
 from tests.conftest import call
 from tests.fake_lamp import Domain, lamp_for
-from tests.studio_client import cancel, live
 
 
 @pytest.mark.parametrize(
@@ -84,33 +83,6 @@ async def test_native_video_resumes_last_reported_settings_after_static(
     assert lamp.mode == bytes.fromhex("000200050118002035004a")
     mode_packets = [packet for packet in lamp.written[mark:] if packet[1] == Domain.colour_mode]
     assert [packet[:3].hex() for packet in mode_packets] == ["aa0501", "330500", "aa0501"]
-
-
-@pytest.mark.parametrize("lamp", ["H605C"], indirect=True)
-async def test_static_cancel_does_not_replay_unobserved_zones(
-    hass, lamp, setup_entry, quick_reads, hass_ws_client
-) -> None:
-    lamp.power = True
-    lamp.edges = bytes([1, 4, 62, 71, 83, 94])
-    entry = await setup_entry("H605C")
-    device = entry.runtime_data.device
-    await call(hass, "light.govee_h605c", rgb_color=(120, 45, 80), brightness_pct=70)
-    before = list(lamp.segments)
-    assert device.state.reported("relative_brightness") == (62, 71, 83, 94)
-    client = await hass_ws_client(hass)
-    draft = {"kind": "static_rgb", "segments": [[255, 0, 0]] * 14, "rgb_scale": 100}
-    assert (await live(client, entry, 1, draft))["success"]
-    await hass.async_block_till_done(wait_background_tasks=True)
-    assert lamp.segments != before
-
-    lamp.drop[0xAE] = 100
-    await device.release()
-    await device.refresh()
-    assert device.state.reported("relative_brightness") is None
-    lamp.written.clear()
-    assert (await cancel(client))[0]["outcome"] == "restored"
-    assert lamp.segments == before
-    assert not any(packet.startswith(b"\x33\xae") for packet in lamp.written)
 
 
 @pytest.mark.parametrize(

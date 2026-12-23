@@ -28,13 +28,6 @@ async def live(
     )
 
 
-async def cancel(client: Any, session: str = SESSION) -> list[dict[str, Any]]:
-    """The per-lamp outcomes of Cancel."""
-    result = await ws(client, "preview/cancel", session_id=session)
-    devices: list[dict[str, Any]] = result["result"]["devices"]
-    return devices
-
-
 async def saved(client: Any, name: str, content: dict[str, Any]) -> dict[str, Any]:
     result = await ws(client, "library/create", name=name, content=content)
     item: dict[str, Any] = result["result"]["item"]

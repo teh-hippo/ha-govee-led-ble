@@ -52,7 +52,7 @@ Search scripts and automations for these removed `ha_govee_led_ble` actions:
   length but cannot set it.
 
 Studio no longer saves edits automatically.  Use Save to keep a draft and Apply to change the light.
-Turning Live off leaves the light and draft unchanged.  Use Cancel when available to restore the original appearance.
+Turning Live off leaves the light and draft unchanged.
 Movie and Game share current Video settings instead of loading separate defaults on a source switch.
 Use a saved profile to recall specific settings.
 
@@ -88,7 +88,6 @@ labels the three as back and the single position as main.  Physical mapping rema
 The reference reads static mode `0D`; hardware 3.08.01 with firmware 1.00.09 reported `AA 05 15 00 08 98`
 at 2200 K.  Both replies are accepted without a version gate.  Static writes use `15`.
 Effect Off restores colour, relative brightness and source power without changing Gradual.
-Live restores a changed Gradual setting only from fresh observations.
 All 81 catalogue scenes remain available.  The eight sleep scenes now upload before they start, as in the reference.
 Studio offers four first-section and sixteen second-section presets.  Basic derives the first section from
 the second's temperature or colours.  Advanced permits independent sections, including switching one off.
@@ -108,7 +107,6 @@ whole-strip brightness requires firmware 1.00.09, Wi-Fi firmware 1.00.04 and Wi-
 The lamp must report the requested percentage before it is confirmed.
 Setup and reconnect do not require a reply to the supplementary independent zone query.  If it goes unanswered,
 the independent reading is unknown and Movie/Game still uses the zones reported with the video mode.
-Live Cancel does not write an old zone reading back when the current independent value is unknown.
 H607C catalogue playback includes compose scenes and their speed options.  Pole and base switches require
 the matching device-information read after acknowledgement.  Nine standalone music modes and a paired mode
 are available.  Paired music allows independent pole and base colours.  Existing shared palettes apply to both

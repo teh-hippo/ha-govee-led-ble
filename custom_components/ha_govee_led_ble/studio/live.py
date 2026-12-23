@@ -1,7 +1,6 @@
 """Live preview execution, ownership and session lifecycle."""
 
 import asyncio
-import copy
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any, Literal
@@ -17,8 +16,8 @@ from ..effects.content import EffectError
 from ..models.vocab import Model
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission, DeviceCommandError
-from .recovery import Recovery, Session, SessionError, restores_settings
-from .saved import ACTIVATION_MATCH, loaded_entry
+from .saved import ACTIVATION_MATCH, SavedEffects, loaded_entry
+from .session import Session, SessionError
 
 UNCONFIRMED = "device_state_unconfirmed"  # the lamp did not confirm what was written
 
@@ -53,7 +52,7 @@ _COMMAND_MESSAGES = {
 
 
 def operation_error(err: DeviceCommandError | ValueError | SessionError) -> tuple[str, str]:
-    """Public code and message for Apply, Live, and restoration failures."""
+    """Public code and message for Apply and Live failures."""
     if isinstance(err, SessionError):
         return err.code, str(err)
     if isinstance(err, DeviceCommandError):
@@ -63,9 +62,9 @@ def operation_error(err: DeviceCommandError | ValueError | SessionError) -> tupl
 
 
 class Live:
-    def __init__(self, hass: HomeAssistant, recovery: Recovery, changed: Callable[[str], None]) -> None:
+    def __init__(self, hass: HomeAssistant, saved: SavedEffects, changed: Callable[[str], None]) -> None:
         self.hass = hass
-        self.recovery = recovery
+        self.saved = saved
         self._changed = changed
         self.sessions: dict[str, Session] = {}
         self.applying: set[str] = set()
@@ -133,12 +132,10 @@ class Live:
         submission = CompiledSubmission(model)
         if diy_code is None:
             diy_code = automatic_code(model, content, entry.entry_id)
-        compiled = self.recovery.saved.compile(model, content, diy_code, draft=True)
+        compiled = self.saved.compile(model, content, diy_code, draft=True)
         scene_identity: tuple[int | None, int | None] = (None, None) if scene is None else scene
         session.entry_id, session.sequence = entry.entry_id, sequence
         session.scene_id, session.effect_id = scene_identity
-        if session.unsubscribe_device is None:
-            session.unsubscribe_device = entry.runtime_data.async_add_listener(lambda: self.recovery_changed(session))
         previous, session.task = session.task, None
         self._status(
             session,
@@ -175,14 +172,14 @@ class Live:
         owner = device.commands.owner
         try:
             if not session.written:
-                await self.recovery.capture(session, entry, owner)
-                if not queued() or device.commands.owner is not owner:
-                    return
+                if device.state.value("power") is not True:
+                    raise SessionError("preview_target_off", "Live runs only while the light is on")
+                if isinstance(owner, Session) and owner is not session:
+                    raise SessionError("preview_target_unavailable", "another editor owns Live on this light")
             elif owner is not session or session.appearance_revision != device.state.appearance_revision:
                 self._end(session, CHANGED_OUTSIDE)
                 return
             submission.check(model := coordinator.resolved)
-            snapshot = session.snapshot if restores_settings(model, compiled.intent, session.snapshot) else None
             self._status(
                 session,
                 "writing",
@@ -214,7 +211,6 @@ class Live:
             )
             revision = device.observation_revision
             outgoing = _music_update(session, model, revision, intent)
-            session.note_outside_changes(device.state.reported)
             session.begin_write(submission)
             session.appearance_revision = None
             try:
@@ -227,10 +223,7 @@ class Live:
                     submission=submission,
                 )
             finally:
-                if submission.attempted:
-                    session.snapshot = snapshot
                 session.appearance_revision = device.state.appearance_revision
-                session.settled = intents.settings(model, device.state.reported)
                 if not session.written and device.commands.owner is session:
                     device.commands.owner = None
             if confirmed and not session.closed and device.commands.owner is session:
@@ -265,7 +258,7 @@ class Live:
                 coordinator.device.commands.saved,
                 model=coordinator.resolved,
             )
-            if self.retain_music(entry, completed, session=session) is not None:
+            if self.retain_music(entry, completed) is not None:
                 self._changed(entry.entry_id)
         self._status(
             session,
@@ -276,56 +269,12 @@ class Live:
             scene=scene,
         )
 
-    async def cancel(self, session: Session) -> dict[str, Any]:
-        """Stop future Live work, wait for the active write, then restore the original appearance."""
-        if session.closed or session.applying:
-            raise SessionError("preview_target_unavailable", "an Apply is running on this light")
-        await self._close(session)
-        outcome: dict[str, Any] = {"config_entry_id": session.entry_id, "error_code": None, "error_message": None}
-        entry = loaded_entry(self.hass, session.entry_id) if session.entry_id else None
-        if entry is None or session.first_submission is None or not session.first_submission.attempted:
-            return {**outcome, "outcome": "not_written"}
-        coordinator = entry.runtime_data
-        if coordinator.device.commands.owner is not session:
-            return {**outcome, "outcome": "superseded"}
-        session.note_outside_changes(coordinator.device.state.reported)
-        snapshot = session.restorable_snapshot()
-        if snapshot is None or not self.recovery.can_restore(session, entry):
-            self._release_owner(session)
-            return {**outcome, "outcome": "not_restorable"}
-        try:
-            restoration = CompiledSubmission(session.first_submission.model)
-            confirmed = await coordinator.submit(
-                intents.PutBack(snapshot),
-                submission=restoration,
-                owner=session,
-                when=lambda: self.recovery.can_restore(session, entry),
-                still_current=lambda: self.recovery.can_restore(session, entry),
-            )
-            if coordinator.device.commands.owner is not session or (
-                not restoration.attempted and not self.recovery.can_restore(session, entry)
-            ):
-                return {**outcome, "outcome": "superseded"}
-            if not confirmed:
-                message = "the light did not confirm its previous appearance"
-                return {**outcome, "outcome": "failed", "error_code": UNCONFIRMED, "error_message": message}
-            if session.restore_confirmation:
-                coordinator.effect_confirmation = coordinator.effect_context
-            self._restore_retained_music(session)
-            return {**outcome, "outcome": "restored"}
-        except (DeviceCommandError, ValueError) as err:
-            code, message = operation_error(err)
-            return {**outcome, "outcome": "failed", "error_code": code, "error_message": message}
-        finally:
-            self._release_owner(session)
-
     def _end(self, session: Session, reason: str) -> None:
         """Release from within the session's own preview, which release waits for."""
-        self.recovery_changed(session)
         self.hass.async_create_task(self.release(session, reason), f"{DOMAIN} end Live session")
 
     async def supersede(self, entry_id: str, reason: str) -> None:
-        """A foreground action takes ownership without restoring."""
+        """A foreground action takes ownership."""
         await asyncio.gather(
             *(self.release(s, reason) for s in tuple(self.sessions.values()) if s.entry_id == entry_id)
         )
@@ -365,20 +314,6 @@ class Live:
             entry.runtime_data.device.commands.owner = None
             self._changed(entry.entry_id)
 
-    def recovery_changed(self, session: Session) -> None:
-        if session.closed or session.applying or session.appearance_revision is None or session.status is None:
-            return
-        entry = loaded_entry(self.hass, session.entry_id) if session.entry_id else None
-        eligible = entry is not None and self.recovery.can_restore(session, entry)
-        if not eligible:
-            session.snapshot = None
-        if eligible != session.recovery_available:
-            session.recovery_available = eligible
-            session.revision += 1
-            session.status = {**session.status, "revision": session.revision, "can_cancel": eligible}
-            for listener in tuple(session.listeners):
-                listener(session.status)
-
     async def _close(self, session: Session) -> None:
         """No more Live work for the session: its queued writes never run and its active one finishes."""
         session.closed = True
@@ -387,9 +322,6 @@ class Live:
             session.expiry = None
         if session.task is not None:
             await asyncio.gather(session.task, return_exceptions=True)
-        if session.unsubscribe_device is not None:
-            session.unsubscribe_device()
-            session.unsubscribe_device = None
         if not session.listeners:
             self._expire_when_idle(session)
 
@@ -404,11 +336,6 @@ class Live:
         sequence: int,
         scene: tuple[int | None, int | None],
     ) -> None:
-        entry = loaded_entry(self.hass, session.entry_id) if session.entry_id else None
-        if sequence == session.sequence and session.appearance_revision is not None:
-            session.recovery_available = (
-                not session.closed and entry is not None and self.recovery.can_restore(session, entry)
-            )
         session.revision += 1
         status: dict[str, Any] = {
             "session_id": session.id,
@@ -421,7 +348,6 @@ class Live:
             "error_code": error,
             "error_message": message,
             "write_disposition": "completed" if phase in ("confirmed", "unconfirmed") else "not_started",
-            "can_cancel": session.recovery_available and not session.closed,
             "scene_id": scene[0],
             "effect_id": scene[1],
         }
@@ -436,7 +362,6 @@ class Live:
         intent: intents.Intent,
         *,
         revision: int | None = None,
-        session: Session | None = None,
     ) -> dict[str, Any] | None:
         if not isinstance(intent, intents.MusicIntent):
             return None
@@ -452,8 +377,6 @@ class Live:
             return None
         key = (entry.entry_id, mode.slug)
         current = self.retained_music.get(key)
-        if session is not None:
-            session.prior_retained_music.setdefault(key, copy.deepcopy(current))
         retained = {
             "revision": revision if revision is not None else 0 if current is None else int(current["revision"]) + 1,
             "parameters": dict(intent.parameters),
@@ -464,19 +387,6 @@ class Live:
         }
         self.retained_music[key] = retained
         return self.retained_music_edit(mode.slug, retained)
-
-    def _restore_retained_music(self, session: Session) -> None:
-        if not session.prior_retained_music:
-            return
-        for key, prior in session.prior_retained_music.items():
-            if prior is None:
-                self.retained_music.pop(key, None)
-                continue
-            current = self.retained_music.get(key)
-            revision = max(int(current["revision"]) if current is not None else -1, int(prior["revision"])) + 1
-            self.retained_music[key] = {**prior, "revision": revision}
-        if session.entry_id is not None:
-            self._changed(session.entry_id)
 
     @staticmethod
     def retained_music_edit(slug: str, retained: Mapping[str, Any]) -> dict[str, Any]:

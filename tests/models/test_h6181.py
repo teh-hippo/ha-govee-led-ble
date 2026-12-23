@@ -199,7 +199,6 @@ async def test_music_follows_reports_across_reconnect_and_reload(hass, lamp, set
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(entity).attributes["effect"] == "Shiny"
-    assert entry.runtime_data.device.snapshot() is None
 
 
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H6181"), name="ihoment_H6181_EEFF", advertised={})], indirect=True)
@@ -210,20 +209,19 @@ async def test_unmeasured_white_replaces_old_colour_without_confirming_or_replay
     entry = await setup_entry("H6181", data={"model": "H6181"})
     device = entry.runtime_data.device
     lamp.clients[-1].notify(_frame("aa0502ffffff01ffeede"))
-    assert device.snapshot(static=True) is not None
+    assert device.static_snapshot() is not None
     white = bytes.fromhex("aa0502ffffff0100000000000000000000000053")
     lamp.clients[-1].notify(white)
     await hass.async_block_till_done()
     attrs = hass.states.get("light.govee_h6181").attributes
     assert attrs["color_mode"] == ColorMode.COLOR_TEMP
     assert attrs.get("color_temp_kelvin") is None and attrs.get("rgb_color") is None
-    assert device.snapshot(static=True) is None
-    assert device.snapshot() is None
+    assert device.static_snapshot() is None
     key = ("colour", 1)
     device.state.request({key: (255, 255, 255)})
     lamp.clients[-1].notify(white)
     assert not device.state.field(key).confirmed
-    assert device.snapshot(static=True) is None
+    assert device.static_snapshot() is None
 
 
 def test_a_pairless_gbk_name_neither_establishes_nor_replaces_a_controller() -> None:

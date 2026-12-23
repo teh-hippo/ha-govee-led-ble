@@ -10,7 +10,7 @@ from ..models.geometry import SceneGroupLayout
 from ..models.vocab import Model, Read
 from ..protocol.advertisement import read_advertisement
 from ..protocol.transport import BulkAssembly
-from . import intents, status
+from . import status
 from .commands import Commands, CompiledSubmission
 from .encryption import EncryptionLatch
 from .identity import Identity, ProtocolConflictError
@@ -79,8 +79,8 @@ class Device:
     def check(self, intent: Intent) -> None:
         self.commands.check(intent)
 
-    def snapshot(self, *, static: bool = False, verified_custom: Intent | None = None) -> Snapshot | None:
-        """Capture the current, replayable appearance. `static` explicitly requests the retained static palette."""
+    def static_snapshot(self) -> Snapshot | None:
+        """Capture the complete static appearance for Effect Off."""
         m, state = self.identity.current, self.state
         appearance = state.baseline
         if appearance is not None and any(
@@ -92,49 +92,7 @@ class Device:
         ):
             # A reported temperature outside the writable range/grid cannot be put back exactly.
             appearance = None
-        if static:
-            return None if appearance is None else Snapshot(appearance)
-        if not state.mode_current:
-            return None
-        mode = state.field("mode").observed
-        if m.video is not None and m.video.fresh_mode and isinstance(mode, tuple) and mode[0] == "video":
-            return None
-
-        def reported(key: status.FieldKey) -> object:
-            if state.requires_fresh_position(key):
-                item = state.field(key)
-                return item.observed if not item.pending and item.confirmed and not item.stale else None
-            return state.reported(key)
-
-        effect: (
-            intents.Scene | intents.SceneGroups | intents.MusicIntent | intents.VideoIntent | intents.Uploaded | None
-        )
-        effect = self.commands.recover_effect(verified_custom)
-        if effect is None:
-            if self.commands.has_authored_selector(mode):
-                return None
-            effect = intents.resumed(m, mode, reported)
-            if isinstance(effect, intents.Scene) and m.scenes is not None:
-                scene = m.scenes.by_name[effect.key]
-                if scene.speed_range is not None or scene.speed_options > 1:
-                    return None
-            if isinstance(effect, intents.MusicIntent):
-                observed = state.inline_music
-                effect = (
-                    None
-                    if observed is None or not observed.complete
-                    else replace(
-                        effect,
-                        sensitivity=observed.sensitivity,
-                        colour=observed.colour,
-                        auto_colour=observed.colour is None,
-                        whole_colour=observed.colour is not None,
-                    )
-                )
-        static_mode = status.is_static_mode(mode)
-        if effect is None and not (static_mode and m.restorable and appearance is not None):
-            return None
-        return Snapshot(appearance if static_mode else None, effect, intents.settings(m, reported))
+        return None if appearance is None else Snapshot(appearance)
 
     async def refresh(self, *, give_way: bool = True) -> None:
         await self.commands.refresh(give_way=give_way)

@@ -79,7 +79,7 @@ class Defaults:
         steps = (
             intents.check_video(model, compiled.intent)
             if isinstance(compiled.intent, VideoIntent) and model.video is not None and model.video.fresh_mode
-            else intents.steps(model, compiled.intent, lambda _key: None)
+            else intents.steps(model, compiled.intent)
         )
         for step in steps:
             intents.frames(model, step)
@@ -130,7 +130,7 @@ class Defaults:
         if speed is not None and not scene.accepts_speed(speed):
             raise EffectError("scene speed index is outside its catalogue range")
         intent = compile_content(model, content).intent
-        for step in intents.steps(model, intent, lambda _key: None):
+        for step in intents.steps(model, intent):
             intents.frames(model, step)
         if isinstance(intent, Scene):
             body = intent.body if intent.body is not None else scene.param

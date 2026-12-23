@@ -2,23 +2,17 @@
 
 from dataclasses import replace
 
-from custom_components.ha_govee_led_ble.models.vocab import Capability, Model, Music, MusicMode, Writers, resolve
-from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.models.vocab import Model, resolve
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Colour,
     ColourTemp,
     MusicIntent,
     Power,
-    PutBack,
     SegmentBrightness,
     SegmentColour,
     SegmentColourTemp,
-    Snapshot,
-    VideoIntent,
     frames,
-    put_back,
     restore,
-    steps,
 )
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import InlineMusicObservation
@@ -106,34 +100,6 @@ def test_direct_and_music_power_follow_the_resolved_writer() -> None:
     assert frames(alternate, replace(music, power_on=False)) == frames(model, music)[1:]
 
 
-def test_put_back_music_does_not_turn_the_light_on() -> None:
-    model = resolve(VIDEO_MODEL, "1.05.00", "1.00.05", (1, 1))
-    snapshot = Snapshot(None, MusicIntent("rhythm"))
-
-    restored = MusicIntent("rhythm", power_on=False)
-    assert put_back(model, snapshot, lambda _key: None) == [restored]
-    assert frames(model, restored) == frames(model, MusicIntent("rhythm"))[1:]
-
-    def changed_default(_intent):
-        return MusicIntent("rhythm", sensitivity=10, colour=RED)
-
-    assert steps(model, PutBack(snapshot), lambda _key: None, changed_default) == (restored,)
-
-
-def test_video_settings_go_back_before_the_snapshot_when_video_is_no_longer_running() -> None:
-    model = resolve(VIDEO_MODEL, "1.10.04", "3.02.01", (4, 1), wifi_firmware="1.00.30", wifi_hardware="1.03.00")
-    assert model.video is not None
-    snapshot = Snapshot(None, MusicIntent("rhythm"), {"video_saturation": 70})
-
-    def reported(key: object) -> object:
-        return ("music", 3) if key == "mode" else 10 if key == "video_saturation" else None
-
-    assert put_back(model, snapshot, reported) == [
-        VideoIntent(model.video.modes[0].slug, saturation=70),
-        MusicIntent("rhythm", power_on=False),
-    ]
-
-
 def test_inline_music_detail_belongs_to_one_mode_observation_and_resolved_identity() -> None:
     model = resolve(CEILING_MODEL, "1.00.41", "1.04.03")
     state = DeviceState(lambda: model, retained_palette=False)
@@ -158,21 +124,3 @@ def test_inline_music_detail_belongs_to_one_mode_observation_and_resolved_identi
     assert not state.mode_current
     state.observe(mode)
     assert state.mode_current
-
-
-def test_styled_music_snapshot_requires_inline_settings(hass) -> None:
-    model = replace(
-        CEILING_MODEL,
-        rules=(),
-        capabilities=CEILING_MODEL.capabilities | {Capability.MUSIC},
-        commands=replace(CEILING_MODEL.commands, writers=Writers()),
-        music=Music(modes=(MusicMode("dynamic", 0), MusicMode("soft", 1))),
-    )
-    device = Device(hass, "AA:BB:CC:DD:EE:FF", model)
-    mode = {"mode": ("music", 1)}
-    device.state.observe(mode, InlineMusicObservation(37, None))
-    snapshot = device.snapshot()
-    assert snapshot is not None
-    assert snapshot.effect == MusicIntent("soft", sensitivity=37, auto_colour=True)
-    device.state.observe(mode)
-    assert device.snapshot() is None

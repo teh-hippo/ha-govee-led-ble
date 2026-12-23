@@ -1,4 +1,4 @@
-"""Effect Studio through a synthetic segmented lamp: Apply, apply_custom_effect, Live and its cancellation."""
+"""Effect Studio through a synthetic segmented lamp: Apply, apply_custom_effect, and Live."""
 
 import asyncio
 from dataclasses import replace
@@ -20,12 +20,11 @@ from custom_components.ha_govee_led_ble.models import catalogue
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import CompactMusic, Music, MusicMode, MusicPreset, Pacing
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
-from custom_components.ha_govee_led_ble.runtime.commands import DeviceCommandError
 from custom_components.ha_govee_led_ble.studio import get_studio
 from tests.fake_lamp import WHITE, Domain, frame, lamp_for
 from tests.lamps import HRGBIC as MODEL
 from tests.lamps import SIZED_PALETTE
-from tests.studio_client import SESSION, apply_custom_effect, cancel, live, saved, ws
+from tests.studio_client import SESSION, apply_custom_effect, live, saved, ws
 
 LAMP_SKU = MODEL.sku
 ENTITY = f"light.govee_{MODEL.sku.lower()}"
@@ -126,7 +125,6 @@ async def test_sized_palette_studio_saves_previews_and_applies(hass, setup_entry
             frame(0x33, 5, 0x0A, 0xFE, 0),
         ]
         assert [packet for packet in lamp.written[mark:] if packet[0] != QUERY_PREFIX] == expected
-        await cancel(client)
         mark = len(lamp.written)
         record = await apply_custom_effect(hass, ENTITY, effect="sweep draft")
         assert (record["item_id"], record["diy_code"], record["phase"]) == (item["id"], 254, "confirmed")
@@ -347,7 +345,6 @@ async def test_scene_commands_get_set_reset_apply_and_preview(hass, setup_entry,
         )
     )["success"]
     await hass.async_block_till_done()
-    await cancel(client)
     reset = await ws(
         client,
         "scene/default/set",
@@ -425,7 +422,7 @@ async def test_apply_and_live_retain_confirmed_companion_music(hass, setup_entry
         updated_at=item["updated_at"],
     )
     assert applied["success"]
-    prior = retained = (await ws(client, "devices"))["result"]["devices"][0]["retained_music_edit"]
+    retained = (await ws(client, "devices"))["result"]["devices"][0]["retained_music_edit"]
     assert retained["parameters"]["segment_count"] == 3
     assert retained["revision"] == 0
 
@@ -435,10 +432,6 @@ async def test_apply_and_live_retain_confirmed_companion_music(hass, setup_entry
     retained = (await ws(client, "devices"))["result"]["devices"][0]["retained_music_edit"]
     assert retained["parameters"]["speed"] == 40
     assert retained["revision"] == 1
-    await cancel(client)
-    retained = (await ws(client, "devices"))["result"]["devices"][0]["retained_music_edit"]
-    assert retained["parameters"] == prior["parameters"]
-    assert retained["revision"] == 2
 
 
 @pytest.mark.parametrize(
@@ -500,11 +493,10 @@ async def test_music_live_reuploads_after_a_failed_body(hass, setup_entry, lamp,
         writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
         assert any(frame[0] == 0xA3 for frame in writes)
         assert writes[-1][:5] == bytes.fromhex("330513333f")
-        await cancel(client)
 
 
 @pytest.mark.parametrize("lamp", [COMPACT_LAMP], indirect=True)
-async def test_cancel_restores_music_after_a_live_sensitivity_edit(hass, setup_entry, lamp, hass_ws_client) -> None:
+async def test_live_sensitivity_edit_reuses_the_uploaded_body(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     assert COMPACT.music is not None
     model = replace(COMPACT, music=replace(COMPACT.music, body_format="counted_palette"))
@@ -529,10 +521,6 @@ async def test_cancel_restores_music_after_a_live_sensitivity_edit(hass, setup_e
         content["palette"] = [[4, 5, 6]]
         assert (await live(client, entry, 1, content, other))["success"]
         assert (await compact_live_status(hass, other))["phase"] == "confirmed"
-        mark = len(lamp.written)
-        assert [device["outcome"] for device in await cancel(client, other)] == ["restored"]
-        assert [frame for frame in lamp.written[mark:] if frame[0] == 0xA3] == body
-        assert selector[0] in lamp.written[mark:]
 
 
 @pytest.mark.parametrize("lamp", [COMPACT_LAMP], indirect=True)
@@ -555,7 +543,6 @@ async def test_compact_live_reuploads_after_an_unconfirmed_write(hass, setup_ent
         writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
         assert any(frame[0] == 0xA3 for frame in writes)
         assert writes[-1][:5] == bytes.fromhex("330513333c")
-        await cancel(client)
 
 
 @pytest.mark.parametrize("lamp", [COMPACT_LAMP], indirect=True)
@@ -578,8 +565,6 @@ async def test_compact_live_does_not_write_after_ownership_loss(hass, setup_entr
         assert not [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
         status = await compact_live_status(hass)
         assert (status["phase"], status["error_code"], status["sequence"]) == ("cancelled", "changed_outside", 2)
-        assert not await cancel(client)
-        assert not [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
 
 
 async def test_scene_apply_falls_back_without_defaults(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -704,38 +689,18 @@ async def test_apply_refuses_changed_identity_before_upload(hass, setup_entry, l
     assert all(packet[0] == QUERY_PREFIX for packet in lamp.written[mark:])
 
 
-@pytest.mark.parametrize("during", ["snapshot", "preview", "cancel"])
-async def test_live_refuses_changed_identity_before_upload(
-    hass, setup_entry, lamp, hass_ws_client, during, monkeypatch
-) -> None:
+async def test_live_refuses_changed_identity_before_upload(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     entry = await setup_entry(MODEL.sku)
     coordinator = entry.runtime_data
     client = await hass_ws_client(hass)
-    changed = replace(coordinator.resolved, geometry=replace(coordinator.resolved.geometry, sections=5))
     device = coordinator.device
-    original = coordinator.recovery_snapshot
-
-    async def change():
-        result = await original()
-        monkeypatch.setattr(type(coordinator), "resolved", property(lambda _: changed))
-        return result
-
-    if during == "cancel":
-        assert (await live(client, entry, 1, FADE))["success"]
-        assert (await compact_live_status(hass))["phase"] == "confirmed"
     await device.release()
     mark = len(lamp.written)
-    if during == "snapshot":
-        monkeypatch.setattr(coordinator, "recovery_snapshot", change)
-    else:
-        lamp.versions[Domain.firmware] = b"1.05.00"
-    if during != "cancel":
-        assert (await live(client, entry, 1, FADE))["success"]
-        status = await compact_live_status(hass)
-        assert (status["phase"], status["error_code"]) == ("failed", "invalid_format")
-    outcome = await cancel(client)
-    assert outcome[0]["outcome"] == ("failed" if during == "cancel" else "not_written")
+    lamp.versions[Domain.firmware] = b"1.05.00"
+    assert (await live(client, entry, 1, FADE))["success"]
+    status = await compact_live_status(hass)
+    assert (status["phase"], status["error_code"]) == ("failed", "invalid_format")
     assert all(packet[0] == QUERY_PREFIX for packet in lamp.written[mark:])
 
 
@@ -825,20 +790,7 @@ async def test_scene_apply_reports_unconfirmed_activation(hass, setup_entry, lam
     assert result["result"]["deployment"]["error_code"] == "device_state_unconfirmed"
 
 
-async def test_live_snapshot_failure_never_offers_a_stale_restore(hass, setup_entry, lamp, hass_ws_client) -> None:
-    lamp.power = True
-    entry = await setup_entry(MODEL.sku)
-    client = await hass_ws_client(hass)
-    with patch.object(entry.runtime_data, "recovery_snapshot", side_effect=DeviceCommandError):
-        assert (await live(client, entry, 1, FADE))["success"]
-        await hass.async_block_till_done()
-    assert not (await compact_live_status(hass))["can_cancel"]
-    mark = len(lamp.written)
-    assert [device["outcome"] for device in await cancel(client)] == ["not_restorable"]
-    assert len(lamp.written) == mark
-
-
-async def test_live_then_cancel_restores_the_static_appearance(hass, setup_entry, lamp, hass_ws_client) -> None:
+async def test_live_stop_blocks_delayed_work_and_allows_newer_edits(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power, lamp.brightness = True, 60
     lamp.segments = [(100, (0, 255, 0))] * 7 + [(50, WHITE)] * 8
     entry = await setup_entry(MODEL.sku)
@@ -848,44 +800,15 @@ async def test_live_then_cancel_restores_the_static_appearance(hass, setup_entry
     assert (await live(client, entry, 2, PAINT))["success"]
     await hass.async_block_till_done()
     assert lamp.mode == bytes.fromhex("0a2003")  # the newer Live content runs
-    assert (await compact_live_status(hass))["can_cancel"]
     mark = len(lamp.written)
     assert (await ws(client, "preview/stop", session_id=SESSION, sequence=3))["success"]
     assert (await live(client, entry, 3, FADE))["success"]  # delayed admission from before Live off
     assert len(lamp.written) == mark
     assert (await live(client, entry, 4, PAINT))["success"]
-    assert (await compact_live_status(hass))["can_cancel"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
     assert (await ws(client, "preview/stop", session_id=SESSION, sequence=4))["success"]
 
-    cancelled = await cancel(client)
-    await hass.async_block_till_done()
-
-    assert [device["outcome"] for device in cancelled] == ["restored"]
-    assert lamp.mode is None
-    assert lamp.segments == [(100, (0, 255, 0))] * 7 + [(50, WHITE)] * 8
-    assert (lamp.power, lamp.brightness) == (True, 60)
-
-
-@pytest.mark.parametrize("edit_again", [False, True])
-async def test_cancel_keeps_a_brightness_changed_outside_the_preview(
-    hass, setup_entry, lamp, hass_ws_client, edit_again
-) -> None:
-    lamp.power, lamp.brightness = True, 70
-    lamp.segments = [(100, (0, 255, 0))] * MODEL.segments
-    entry = await setup_entry(MODEL.sku, options={"register_effect_studio": True, "connection_mode": "hold"})
-    client = await hass_ws_client(hass)
-    assert (await live(client, entry, 1, PAINT))["success"]
-    assert (await compact_live_status(hass))["phase"] == "confirmed"
-
-    lamp.brightness = 25
-    lamp.clients[-1].notify(frame(REPORT_PREFIX, BRIGHTNESS_REPORT, 25))
-    if edit_again:
-        assert (await live(client, entry, 2, FADE))["success"]
-        assert (await compact_live_status(hass))["phase"] == "confirmed"
-
-    assert [device["outcome"] for device in await cancel(client)] == ["restored"]
-    assert lamp.segments == [(100, (0, 255, 0))] * MODEL.segments
-    assert lamp.brightness == 25
+    assert lamp.mode == bytes.fromhex("0a2003")
 
 
 async def test_live_status_stays_scoped_to_its_preview_job(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -946,7 +869,7 @@ async def test_live_status_stays_scoped_to_its_preview_job(hass, setup_entry, la
     attrs = hass.states.get(ENTITY).attributes
     assert (attrs["effect"], attrs["color_mode"]) == ("Custom", "brightness")
     assert attrs["brightness"] is not None
-    assert (await call_subscribed("preview/cancel", session_id=SESSION))["success"]
+    assert (await call_subscribed("preview/release", session_id=SESSION))["success"]
     confirmed = [event for event in events if event.get("phase") == "confirmed"]
     assert [(status["sequence"], status["content_kind"]) for status in confirmed] == [
         (1, PAINTED_KIND),
@@ -954,33 +877,13 @@ async def test_live_status_stays_scoped_to_its_preview_job(hass, setup_entry, la
     ]
 
 
-async def test_a_failed_live_write_is_still_put_back(hass, setup_entry, lamp, hass_ws_client) -> None:
+async def test_failed_apply_before_a_write_preserves_live_ownership(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     lamp.segments = [(100, (0, 255, 0))] * MODEL.segments
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     assert (await live(client, entry, 1, PAINT))["success"]
-    await hass.async_block_till_done()
-    lamp.uploads = "refused"
-    assert (await live(client, entry, 2, FADE))["success"]
-    await hass.async_block_till_done()
-
-    cancelled = await cancel(client)
-
-    assert [device["outcome"] for device in cancelled] == ["restored"]
-    assert lamp.mode is None
-    assert lamp.segments == [(100, (0, 255, 0))] * MODEL.segments
-
-
-async def test_failed_apply_before_a_write_leaves_live_cancel_available(
-    hass, setup_entry, lamp, hass_ws_client
-) -> None:
-    lamp.power = True
-    lamp.segments = [(100, (0, 255, 0))] * MODEL.segments
-    entry = await setup_entry(MODEL.sku)
-    client = await hass_ws_client(hass)
-    assert (await live(client, entry, 1, PAINT))["success"]
-    assert (await compact_live_status(hass))["can_cancel"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
     assert (await ws(client, "preview/stop", session_id=SESSION, sequence=1))["success"]
     mark = len(lamp.written)
     with patch.object(entry.runtime_data.device, "submit", side_effect=ValueError("refused before write")):
@@ -989,43 +892,8 @@ async def test_failed_apply_before_a_write_leaves_live_cancel_available(
         )
     assert not failed["success"]
     assert len(lamp.written) == mark
-    assert (await compact_live_status(hass))["can_cancel"]
-    assert [device["outcome"] for device in await cancel(client)] == ["restored"]
-    assert lamp.segments == [(100, (0, 255, 0))] * MODEL.segments
-
-
-async def test_cancel_reports_a_put_back_the_lamp_did_not_take(hass, setup_entry, lamp, hass_ws_client) -> None:
-    lamp.power = True
-    lamp.segments = [(100, (0, 255, 0))] * MODEL.segments
-    entry = await setup_entry(MODEL.sku)
-    client = await hass_ws_client(hass)
-    assert (await live(client, entry, 1, PAINT))["success"]
-    await hass.async_block_till_done()
-    lamp.segments = [(100, (255, 0, 0))] * MODEL.segments
-    lamp.ignore_writes = True
-
-    cancelled = await cancel(client)
-
-    assert [(device["outcome"], device["error_code"]) for device in cancelled] == [
-        ("failed", "device_state_unconfirmed")
-    ]
-
-
-async def test_cancel_starts_again_the_scene_the_lamp_ran(hass, setup_entry, lamp, hass_ws_client) -> None:
-    lamp.power = True
-    entry = await setup_entry(MODEL.sku)
-    client = await hass_ws_client(hass)
-    await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "effect": "Forest"}, blocking=True)
-    running = lamp.mode
-    assert (await live(client, entry, 1, PAINT))["success"]
-    await hass.async_block_till_done()
-    assert lamp.mode != running
-
-    cancelled = await cancel(client)
-
-    assert [device["outcome"] for device in cancelled] == ["restored"]
-    assert lamp.mode == running
-    assert hass.states.get(ENTITY).attributes["effect"] == "Forest"
+    assert (await live(client, entry, 2, FADE))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
 
 
 async def test_live_runs_only_while_the_light_is_on(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -1038,8 +906,7 @@ async def test_live_runs_only_while_the_light_is_on(hass, setup_entry, lamp, has
     await hass.async_block_till_done()
 
     assert not [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
-    cancelled = await cancel(client)
-    assert [device["outcome"] for device in cancelled] == ["not_written"]
+    assert (await compact_live_status(hass))["error_code"] == "preview_target_off"
 
 
 async def test_a_foreground_control_supersedes_live(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -1050,13 +917,10 @@ async def test_a_foreground_control_supersedes_live(hass, setup_entry, lamp, has
     await hass.async_block_till_done()
 
     await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "rgb_color": (0, 0, 255)}, blocking=True)
-    cancelled = await cancel(client)
-
-    assert [device["outcome"] for device in cancelled] == ["superseded"]
     assert {rgb for _level, rgb in lamp.segments} == {(0, 0, 255)}  # the newer owner's colour stays
 
 
-async def test_apply_excludes_rival_apply_and_live_restore(hass, setup_entry, lamp, hass_ws_client) -> None:
+async def test_apply_excludes_rival_apply_and_live(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     entry = await setup_entry(MODEL.sku)
     client, writer = await hass_ws_client(hass), await hass_ws_client(hass)
@@ -1070,8 +934,8 @@ async def test_apply_excludes_rival_apply_and_live_restore(hass, setup_entry, la
             await lamp.write_started.wait()
             rival = await ws(client, "apply", **target, content=PAINT)
             assert rival["error"]["code"] == "preview_target_unavailable"
-            restore = await ws(client, "preview/cancel", session_id=SESSION)
-            assert restore["error"]["code"] == "preview_target_unavailable"
+            preview = await live(client, entry, 2, PAINT)
+            assert preview["error"]["code"] == "preview_session_not_found"
     finally:
         lamp.write_gate.set()
         result = await request
@@ -1108,25 +972,10 @@ async def test_live_session_ownership_sequence_and_expiry(hass, setup_entry, lam
     assert (await live(client, entry, 1, PAINT))["error"]["code"] == "invalid_format"
     assert (await ws(client, "preview/release", session_id=SESSION))["result"]["released"]
     assert (await live(client, entry, 2, PAINT))["error"]["code"] == "preview_session_not_found"
-    assert await cancel(client) == []
     assert len(lamp.written) == mark
     async_fire_time_changed(hass, utcnow() + timedelta(minutes=6))
     await hass.async_block_till_done()
     assert (await ws(other, "preview/subscribe", session_id=SESSION))["success"]
-
-
-async def test_live_cancel_rechecks_control_permission(
-    hass, setup_entry, lamp, hass_ws_client, hass_admin_user
-) -> None:
-    lamp.power = True
-    entry = await setup_entry(MODEL.sku)
-    client = await hass_ws_client(hass)
-    assert (await live(client, entry, 1, PAINT))["success"]
-    await hass.async_block_till_done()
-    hass_admin_user.groups = []
-    denied = await ws(client, "preview/cancel", session_id=SESSION)
-    assert denied["error"]["code"] == "unauthorized"
-    assert lamp.mode == bytes.fromhex("0a2003")
 
 
 async def test_unwatched_live_expires_without_restoring(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -1137,7 +986,7 @@ async def test_unwatched_live_expires_without_restoring(hass, setup_entry, lamp,
     await hass.async_block_till_done()
     async_fire_time_changed(hass, utcnow() + timedelta(minutes=6))
     await hass.async_block_till_done()
-    assert await cancel(client) == []
+    assert entry.runtime_data.device.commands.owner is None
     assert lamp.mode == bytes.fromhex("0a2003")
 
 

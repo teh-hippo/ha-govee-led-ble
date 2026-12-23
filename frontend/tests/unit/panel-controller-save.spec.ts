@@ -463,7 +463,7 @@ test("saved scene callbacks cannot enqueue older content after a newer Live edit
   expect(model.library.items).toEqual([expect.objectContaining({ id: saved.id, version: saved.version })]);
 });
 
-test.each(["TEST-PAINT", "TEST-PALETTE"] as const)("clean saved %s Live uses the cancellable preview session", async (sku) => {
+test.each(["TEST-PAINT", "TEST-PALETTE"] as const)("turning Live off stops the preview for a clean saved %s effect", async (sku) => {
   const selected = device("entry-a", sku);
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
