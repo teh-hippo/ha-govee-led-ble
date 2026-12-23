@@ -1,7 +1,11 @@
 """Independent whole-light controller rules for original and companion protocols."""
 
+from collections.abc import Mapping
+from types import MappingProxyType
+
 from .status import InlineMusic
 from .vocab import (
+    ACK,
     COMPANION_WHOLE_COLOUR,
     EARLY_COMMANDS,
     EARLY_EDITOR_ROUTE,
@@ -10,11 +14,16 @@ from .vocab import (
     RGB_MUSIC,
     RGB_MUSIC_WITH_PALETTE,
     SINGLE_WHOLE_MUSIC,
+    STANDARD_CONFIRM,
     WHOLE_MUSIC,
     BrightnessRegister,
+    Capability,
     Case,
+    EffectKind,
+    Evidence,
     Outcome,
     ProtocolId,
+    Read,
     Rule,
     When,
     WholeColourLayout,
@@ -26,6 +35,9 @@ _PROTOCOL_IDS = frozenset({ProtocolId(10, 1), ProtocolId(10, 2)})
 _MATCH_PROTOCOL = When(protocol_ids=_PROTOCOL_IDS)
 _STANDARD_WRITERS = Writers()
 _BRIGHTNESS_REGISTER = BrightnessRegister(6, 254)
+COLOUR_CONFIRM = MappingProxyType(
+    {**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE}
+)
 
 
 brightness = Rule(
@@ -82,11 +94,27 @@ def palette_versions(protocol_ids: frozenset[ProtocolId]) -> tuple[When, ...]:
 def advertised_music_replies(protocol_ids: frozenset[ProtocolId]) -> tuple[Case, Case]:
     return (
         Case(palette_versions(protocol_ids), Outcome(status_inline_music=InlineMusic.STANDARD_PALETTE)),
-        Case((When(protocol_ids=protocol_ids),), Outcome(status_inline_music=InlineMusic.STANDARD)),
+        Case((When(protocol_ids=protocol_ids),), Outcome(status_inline_music=InlineMusic.DEVICE_STYLE)),
     )
 
 
-def music_rules(protocol_ids: frozenset[ProtocolId]) -> tuple[Rule, Rule]:
+def music_confirmation(
+    protocol_ids: frozenset[ProtocolId], confirm: Mapping[Capability | EffectKind, Evidence]
+) -> Rule:
+    readback = Outcome(confirm=confirm)
+    return Rule(
+        "the device picker accepts a selection by acknowledgement, not a style echo",
+        cases=(
+            Case(palette_versions(protocol_ids), readback),
+            Case((When(protocol_ids=protocol_ids),), Outcome(confirm={**confirm, Capability.MUSIC: ACK})),
+        ),
+        otherwise=readback,
+    )
+
+
+def music_rules(
+    protocol_ids: frozenset[ProtocolId], confirm: Mapping[Capability | EffectKind, Evidence]
+) -> tuple[Rule, Rule, Rule]:
     selector = Rule(
         "music selector by product type and firmware",
         cases=(
@@ -107,10 +135,10 @@ def music_rules(protocol_ids: frozenset[ProtocolId]) -> tuple[Rule, Rule]:
         ),
         otherwise=Outcome(status_inline_music=InlineMusic.SINGLE),
     )
-    return selector, reply
+    return selector, reply, music_confirmation(protocol_ids, confirm)
 
 
-music = music_rules(_PROTOCOL_IDS)
+music = music_rules(_PROTOCOL_IDS, COLOUR_CONFIRM)
 
 music_modes = Rule(
     "music modes by product type and versions",

@@ -67,7 +67,6 @@ _INLINE_SELECTORS = {
     InlineMusic.SINGLE: 0x03,
     InlineMusic.STYLED: 0x0E,
     InlineMusic.STYLED_SENSITIVITY: 0x0E,
-    InlineMusic.STANDARD: 0x13,
     InlineMusic.STANDARD_PALETTE: 0x13,
 }
 
@@ -471,6 +470,15 @@ def _mode(model: Model, mode: Any, body: Any) -> tuple[str, int | None]:
 
 
 def _colour_mode_reply(model: Model, data: Any) -> Reply:
+    inline = model.status.inline_music
+    if inline is InlineMusic.DEVICE_STYLE and (music := data.device_music) is not None:
+        code = MusicCode.dynamic if music.style == 0 else MusicCode.soft
+        colour = _rgb(music.rgb) if music.has_fixed_colour else None
+        return Reply(
+            (Read.COLOUR_MODE.value, 0),
+            {"mode": ("music", int(code))},
+            inline_music=InlineMusicObservation(music.sensitivity, colour, style=music.style),
+        )
     mode, body = data.mode, data.mode_body
     if getattr(mode, "name", None) == Read.SCENE_GROUPS:
         if not model.scene_groups_enabled or not isinstance(body, scene_groups.Wire.Mode):
@@ -498,14 +506,14 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
         fields.update((("colour", n), rgb) for n in range(1, model.segments + 1))
     if model.status.kelvin_bars:
         fields.update(_bar_kelvin(model, data))
-    detail = _inline_music(model.status.inline_music, data, reported)
+    detail = _inline_music(inline, data, reported)
     return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
 
 
 def _inline_music(
     inline: InlineMusic | None, data: Any, reported: tuple[str, int | None]
 ) -> InlineMusicObservation | None:
-    if inline is None or getattr(data, "selector", None) != _INLINE_SELECTORS[inline]:
+    if inline not in _INLINE_SELECTORS or getattr(data, "selector", None) != _INLINE_SELECTORS[inline]:
         return None
     body = data.mode_body
     if inline is InlineMusic.SINGLE:
@@ -522,11 +530,7 @@ def _inline_music(
         return None
     if inline is InlineMusic.STYLED_SENSITIVITY:
         return InlineMusicObservation(body.sensitivity, None, complete=False)
-    style = 0
-    if inline is InlineMusic.STANDARD_PALETTE:
-        style = code
-    elif inline is InlineMusic.STANDARD:
-        style = body.style
+    style = code if inline is InlineMusic.STANDARD_PALETTE else 0
     return InlineMusicObservation(body.sensitivity, _rgb(body.rgb) if body.has_fixed_colour else None, style=style)
 
 

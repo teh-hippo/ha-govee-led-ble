@@ -221,6 +221,13 @@ class Music:
     def sensitivity(self) -> int:
         return self.sensitivity_max if self.sensitivity_default is None else self.sensitivity_default
 
+    def effective_sensitivity(self, requested: int | None) -> int:
+        if requested is None:
+            requested = self.sensitivity
+        if requested < 0:
+            raise ValueError("music sensitivity is outside model limits")
+        return min(requested, self.sensitivity_max)
+
 
 RGB_MUSIC = Music(modes=(MusicMode("dynamic", MusicCode.dynamic), MusicMode("soft", MusicCode.soft)))
 _BLOOM_AND_SHINY = (

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from itertools import count
 
 from ..models.vocab import Capability, Model, PartDialect, Read, WhiteBalanceScale
-from ..protocol.converters import KelvinRange, PaletteTemperature
+from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb
 from .status import SCENE_ASSIGNMENTS, WHITE_WITHOUT_TEMPERATURE, FieldKey, InlineMusicObservation, is_static_mode
 
 _APPEARANCE_FIELDS = frozenset({"colour", "gradient", "level", "white_kelvin", "white_level", "ripple_speed"})
@@ -24,6 +24,21 @@ class Field:
     pending_match: bool | None = None  # None until the write; then whether the latest eligible report matches
 
 
+@dataclass(frozen=True)
+class MusicSelection:
+    mode: tuple[str, int | None]
+    sensitivity: int
+    colour: Rgb | None
+
+    def matches(self, mode: object, detail: InlineMusicObservation | None) -> bool:
+        return (
+            self.mode == mode
+            and detail is not None
+            and self.sensitivity == detail.sensitivity
+            and self.colour == detail.colour
+        )
+
+
 class DeviceState:
     def __init__(self, model: Callable[[], Model], retained_palette: bool) -> None:
         self._model = model
@@ -34,6 +49,7 @@ class DeviceState:
         self.remembered: dict[FieldKey, object] = {}  # what the lamp reported before Home Assistant restarted
         self._mode_model: Model | None = None
         self._inline_music: InlineMusicObservation | None = None
+        self.accepted_music: MusicSelection | None = None
         self._baseline: dict[FieldKey, object] = {}
 
     @property
@@ -58,6 +74,8 @@ class DeviceState:
             or self.matches(key, item.requested, item.observed)
         ):
             return item.requested
+        if key == "mode" and self.accepted_music is not None:
+            return self.accepted_music.mode
         if (
             item.stale
             and isinstance(key, tuple)
@@ -242,13 +260,20 @@ class DeviceState:
         self, values: Mapping[FieldKey, object], inline_music: InlineMusicObservation | None = None
     ) -> set[FieldKey]:
         """Record what the device reports; returns the keys whose observed value changed."""
+        changed = {key for key, value in values.items() if key in self.fields and self.fields[key].observed != value}
+        appearance = changed
         if "mode" in values:
-            if self._inline_music != inline_music:
+            if self.accepted_music is not None:
+                # The last ACK is newer than the previous report, but is not itself an observation.
+                appearance = changed - {"mode"}
+                if not self.accepted_music.matches(values["mode"], inline_music):
+                    self.appearance_revision += 1
+                self.accepted_music = None
+            elif self._inline_music != inline_music:
                 self.appearance_revision += 1
             self._mode_model = self._model()
             self._inline_music = inline_music
-        changed = {key for key, value in values.items() if key in self.fields and self.fields[key].observed != value}
-        self.revise_appearance(changed)
+        self.revise_appearance(appearance)
         if changed & {"music_colour", "music_retained", SCENE_ASSIGNMENTS}:
             self.appearance_revision += 1
         for key, value in values.items():

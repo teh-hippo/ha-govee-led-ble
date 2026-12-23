@@ -10,7 +10,6 @@ from ..vocab import (
     FLAGGED_WHOLE_COLOUR,
     RGB_MUSIC,
     RGB_MUSIC_WITH_PALETTE,
-    STANDARD_CONFIRM,
     VERSION_READS,
     WHOLE_BASIC_FAMILIES,
     BrightnessRegister,
@@ -106,6 +105,7 @@ MODEL = Model(
             cases=whole_light.advertised_music_replies(_PROTOCOL_IDS),
             otherwise=Outcome(status_inline_music=None),
         ),
+        whole_light.music_confirmation(_PROTOCOL_IDS, whole_light.COLOUR_CONFIRM),
         Rule(
             "plain catalogue scenes or the Telink built-in list",
             cases=(
@@ -146,7 +146,6 @@ MODEL = Model(
             otherwise=Outcome(capabilities_music=False, music=None),
         ),
     ),
-    confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},
     protocol_id_names=("GBK_",),
     require_named_protocol_id=True,
     require_listed_protocol_id=True,

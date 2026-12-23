@@ -87,6 +87,9 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   On original H6138, H6139, H613B through H613E and H6159 controllers from firmware 1.07.00,
   the reference reads sensitivity but not colour for Dynamic and Soft.
   Earlier styled replies and the later advertised controllers report both settings.
+  On H6138, H6139, H613B through H613E, H6179 and H6181 (10/1 or 10/2), and H6159 and H6182 (2/1),
+  controllers without Bloom and Shiny acknowledge a Dynamic or Soft selection separately from the style they report.
+  A later report can change the displayed selection without changing the saved effect.
   These differences have not been verified on physical strips.
   Multi-colour strips with ambiguous colour positions cannot restore externally started music from the name alone.
   White balance cannot be restored from gains with no writable position.

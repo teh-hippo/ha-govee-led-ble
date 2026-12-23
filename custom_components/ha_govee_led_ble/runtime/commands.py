@@ -9,6 +9,7 @@ from functools import partial
 
 from bleak.exc import BleakError
 
+from ..models.status import InlineMusic
 from ..models.vocab import (
     ACK,
     IDENTITY_READS,
@@ -46,7 +47,7 @@ from .exchange import (
 from .identity import Identity
 from .intents import Intent, Query
 from .link import Link
-from .state import DeviceState
+from .state import DeviceState, MusicSelection
 from .status import Ack, FieldKey, Reply
 from .trace import exception_outcome
 
@@ -852,7 +853,7 @@ class Commands:
                 m,
                 op,
                 ack_each=ack_each,
-                before_write=partial(self.state.start_evidence, generations),
+                before_write=partial(self._start_evidence, m, intent, generations),
                 on_ack=(lambda: self._indexed_switch(m, intent, generations, values)) if indexed else None,
             )
         except RejectedError as err:
@@ -947,6 +948,19 @@ class Commands:
                 raise TimeoutError("subscription ended before calibration completed")
             except (BleakError, TimeoutError) as err:
                 raise CalibrationUncertainError("white balance calibration completion is unknown") from err
+
+    def _start_evidence(self, m: Model, intent: Intent, generations: Mapping[FieldKey, int]) -> None:
+        self.state.start_evidence(generations)
+        if (
+            isinstance(intent, intents.MusicIntent)
+            and m.status.inline_music is InlineMusic.DEVICE_STYLE
+            and intents.evidence(m, intent) == ACK
+        ):
+            mode = intents.leaves(m, intent)
+            assert m.music is not None and mode is not None
+            self.state.accepted_music = MusicSelection(
+                mode, m.music.effective_sensitivity(intent.sensitivity), intent.colour
+            )
 
     def _indexed_switch(
         self, m: Model, intent: Intent, generations: Mapping[FieldKey, int], values: Mapping[FieldKey, object]

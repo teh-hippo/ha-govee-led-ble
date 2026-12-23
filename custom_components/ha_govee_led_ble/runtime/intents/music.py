@@ -111,10 +111,7 @@ def _music(
     mode = next((mode for mode in m.music.modes if mode.slug == slug), None)
     if mode is None:
         raise ValueError(f"{m.sku} does not support music mode {slug}")
-    if sensitivity is None:
-        sensitivity = m.music.sensitivity
-    if sensitivity < 0:
-        raise ValueError("music sensitivity is outside model limits")
+    sensitivity = m.music.effective_sensitivity(sensitivity)
     if calm is not None and not mode.supports_calm:
         raise ValueError(f"music mode {slug} has no calm style")
     body_format = m.music.format_for(slug)
@@ -166,8 +163,7 @@ def _music(
                 m.music.rgbic.scaled_piano,
                 m.music.rgbic.zero_fountain_pieces,
             )
-    # A lamp whose scale stops short of 100 runs a higher request at its top.
-    return mode.code, min(sensitivity, m.music.sensitivity_max), preset, calm is True, colour
+    return mode.code, sensitivity, preset, calm is True, colour
 
 
 def _preset_parameter(name: str, settings: Mapping[str, int | str | Rgb], default: object) -> object:

@@ -140,7 +140,7 @@ types:
       - id: selector
         type: u1
         valid:
-          any-of: [0x02, 0x03, 0x04, 0x0a, 0x0d, 0x0e, 0x13]
+          any-of: [0x02, 0x03, 0x04, 0x0a, 0x0c, 0x0d, 0x0e, 0x11, 0x13]
       - id: mode_body
         size: 16
         type:
@@ -154,6 +154,11 @@ types:
             0x0e: styled_music_reply
             0x13: music_reply
     instances:
+      device_music:
+        size: 16
+        pos: 1
+        type: music_reply
+        if: selector == 0x03 or selector == 0x0c or selector == 0x0e or selector == 0x11 or selector == 0x13
       mode:
         value: |
           selector == 0x02 or selector == 0x0d ? standard_status::colour_mode::whole_static :
@@ -720,29 +725,24 @@ types:
       has_inline_colour:
         value: mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
   music_reply:
-    doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
+    doc: The device picker reads style and colour independently of the effect code. Uploaded effects need only code and sensitivity.
     seq:
       - id: mode_id
         type: u1
         enum: selectors::music_mode
       - id: sensitivity
         type: u1
-      - id: style
-        type: u1
-        if: has_inline_style
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_style
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
     instances:
-      has_inline_style:
-        value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
-          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
+      style:
+        pos: 2
+        type: u1
+      has_fixed_colour:
+        pos: 3
+        type: u1
+      rgb:
+        pos: 4
+        type: shared_values::rgb
+        if: has_fixed_colour != 0
   version_reply:
     seq:
       - id: text_bytes

@@ -192,8 +192,13 @@ types:
             0x0d: static_colour_reply
             0x04: scene_reply
             0x0a: diy_reply
-            0x13: selectors_music_selector
+            0x13: music_reply
     instances:
+      device_music:
+        size: 16
+        pos: 1
+        type: music_reply
+        if: selector == 0x03 or selector == 0x0c or selector == 0x0e or selector == 0x11 or selector == 0x13
       mode:
         value: 'selector == 0x02 ? 0x0d : selector'
         enum: mode_selector
@@ -702,6 +707,25 @@ types:
     instances:
       code:
         value: signed_code & 0xffff
+  music_reply:
+    doc: The device picker reads style and colour independently of the effect code. Uploaded effects need only code and sensitivity.
+    seq:
+      - id: mode_id
+        type: u1
+        enum: selectors::music_mode
+      - id: sensitivity
+        type: u1
+    instances:
+      style:
+        pos: 2
+        type: u1
+      has_fixed_colour:
+        pos: 3
+        type: u1
+      rgb:
+        pos: 4
+        type: shared_values::rgb
+        if: has_fixed_colour != 0
   version_reply:
     seq:
       - id: text_bytes

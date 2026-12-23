@@ -13,6 +13,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.h6181 import MODEL
 from custom_components.ha_govee_led_ble.models.vocab import Model
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
+from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
@@ -25,6 +26,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.status import WHITE_WITHOUT_TEMPERATURE, Reply, decode
 from tests.conftest import call, govee_entry
 from tests.fake_lamp import ADDRESS, lamp_for
+from tests.studio_client import saved, ws
 
 
 def _lamp(
@@ -204,6 +206,86 @@ async def test_music_follows_reports_across_reconnect_and_reload(hass, lamp, set
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(entity).attributes["effect"] == "Shiny"
+
+
+@pytest.mark.parametrize("lamp", ["H6181"], indirect=True)
+async def test_device_picker_ack_then_conflicting_style_clears_saved_name(
+    hass, lamp, setup_entry, hass_ws_client
+) -> None:
+    lamp.power = True
+    lamp.mode = bytes.fromhex("13 01 32 00 00")
+    await setup_entry("H6181")
+    entity = "light.govee_h6181"
+    assert hass.states.get(entity).attributes["effect"] == "Dynamic"
+    client = await hass_ws_client(hass)
+    await saved(client, "Gentle", {"kind": "music", "mode": "soft", "sensitivity": 50})
+    lamp.written.clear()
+    state = await call(hass, entity, effect="Gentle")
+    assert lamp.written == [_frame("330101"), _frame("3305130132")]
+    assert state.attributes["effect"] == "Gentle" and not state.attributes.get("assumed_state")
+    lamp.clients[-1].notify(_frame("aa051300320100"))
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).attributes["effect"] == "Gentle"
+    lamp.clients[-1].notify(_frame("aa051301320000"))
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).attributes["effect"] == "Dynamic"
+    active = (await ws(client, "devices"))["result"]["devices"][0]["active_state"]
+    assert active["active_effect"]["confidence"] == "unknown"
+
+
+@pytest.mark.parametrize("lamp", ["H6181"], indirect=True)
+@pytest.mark.parametrize("reconnect", [False, True])
+async def test_rejected_style_keeps_the_last_accepted_selection(lamp, setup_entry, monkeypatch, reconnect) -> None:
+    lamp.mode = bytes.fromhex("13 01 32 00 00")
+    coordinator = (await setup_entry("H6181")).runtime_data
+    state = coordinator.device.state
+    assert await coordinator.submit(MusicIntent("soft", 50, power_on=False))
+    if reconnect:
+        await coordinator.device.link.release()
+    handle = lamp.handle
+
+    def reject(client, packet):
+        if packet[:2] == b"\x33\x05":
+            client.notify(_frame("330501"))
+        else:
+            handle(client, packet)
+
+    monkeypatch.setattr(lamp, "handle", reject)
+    with pytest.raises(RejectedError):
+        await coordinator.submit(MusicIntent("dynamic", 50, power_on=False))
+    assert state.value("mode") == ("music", 1)
+    assert state.field("mode").observed == ("music", 0)
+    revision = state.appearance_revision
+    lamp.clients[-1].notify(_frame("aa051301320000"))
+    assert state.value("mode") == ("music", 0)
+    assert state.appearance_revision > revision
+
+
+@pytest.mark.parametrize("lamp", ["H6181"], indirect=True)
+@pytest.mark.parametrize("ack", [None, 1, 0])
+async def test_style_report_before_music_ack_cannot_replace_it(
+    lamp, setup_entry, quick_reads, monkeypatch, ack
+) -> None:
+    coordinator = (await setup_entry("H6181")).runtime_data
+    lamp.written.clear()
+
+    def respond(client, packet):
+        lamp.written.append(packet)
+        client.notify(_frame("aa051300320001112233"))
+        if ack is not None:
+            client.notify(_frame(f"3305{ack:02x}"))
+
+    monkeypatch.setattr(lamp, "handle", respond)
+    intent = MusicIntent("soft", 50, power_on=False)
+    if ack == 1:
+        with pytest.raises(RejectedError):
+            await coordinator.submit(intent)
+    else:
+        assert await coordinator.submit(intent) is (ack == 0)
+    assert lamp.written == [_frame("3305130132")]
+    state = coordinator.device.state
+    assert state.value("mode") == ("music", 0 if ack == 1 else 1)
+    assert state.field("mode").confirmed is (ack is not None)
 
 
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H6181"), name="ihoment_H6181_EEFF", advertised={})], indirect=True)

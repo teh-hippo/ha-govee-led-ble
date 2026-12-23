@@ -4,7 +4,6 @@ from .. import status, whole_light
 from ..vocab import (
     FLAGGED_COLOUR_QUERY,
     RGB_SCENE_OPERATIONS,
-    STANDARD_CONFIRM,
     VERSION_READS,
     WHOLE_BASIC_FAMILIES,
     Capability,
@@ -66,5 +65,4 @@ MODEL = Model(
         whole_light.music_modes,
         whole_light.scene_uploads,
     ),
-    confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},
 )

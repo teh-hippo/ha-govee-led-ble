@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
+from ..models.status import InlineMusic
 from ..models.vocab import Model
 from ..protocol.frame import parse_partly, schema_root
 from ..protocol.transport import FRAME_SIZE, QUERY_PREFIX, REPORT_PREFIX, xor_checksum
@@ -51,6 +52,8 @@ def explain(model: Model, frame: bytes) -> Unexpected | None:
             return Unexpected(kind(frame), "not described")
         return Unexpected(kind(frame), _reason(error), reportable=True)
     if _is_opaque_mode(detail):
+        if model.status.inline_music is InlineMusic.DEVICE_STYLE and getattr(detail, "device_music", None) is not None:
+            return None
         return Unexpected(kind(frame), "not described", reportable=True)
     return None
 
