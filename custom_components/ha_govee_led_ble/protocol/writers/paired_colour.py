@@ -7,16 +7,15 @@ from .standard_commands import Cmd
 
 Colour = load_generated_class("paired_colour", "PairedColour")
 Music = load_generated_class("paired_music", "PairedMusic")
-_ALL_KELVIN = KelvinRange(1000, 10000)
-_BAR_KELVIN = KelvinRange(2000, 9000)
+_BAR_KELVIN = KelvinRange(2000, 9000, palette_aliases=True)
 
 
 def static_colour(rgb: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
     if mask not in BarMask:
         raise ValueError("paired colour needs a selected light")
     wire_rgb = shown_rgb(rgb, kelvin, preview)
-    if not kelvin and _ALL_KELVIN.kelvin_of(rgb) is not None:
-        kelvin = _BAR_KELVIN.kelvin_of(rgb) or _BAR_KELVIN.low
+    if not kelvin:
+        kelvin = _BAR_KELVIN.paired_kelvin(rgb) or 0
     root = Colour()
     root.body = child(Colour.ColourWrite, root)
     root.body.mask = BarMask(mask)

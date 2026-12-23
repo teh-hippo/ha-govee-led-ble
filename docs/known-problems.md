@@ -86,8 +86,8 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   H6139's single-mode music reply does report writable sensitivity and colour.
   On original H6138, H6139, H613B through H613E and H6159 controllers from firmware 1.07.00,
   the reference reads sensitivity but not colour for Dynamic and Soft.
-  Studio cannot restore those effects from the reply alone.  Earlier styled replies and the later advertised
-  controllers report both settings.  These recovery paths have not been verified on physical strips.
+  Earlier styled replies and the later advertised controllers report both settings.
+  These differences have not been verified on physical strips.
   Multi-colour strips with ambiguous colour positions cannot restore externally started music from the name alone.
   White balance cannot be restored from gains with no writable position.
 - **Earlier static modes on shared pages.** H612A, H617A, H617C, H617E, H617F, H618A, H619A, H6006, H6008, H600A,
@@ -135,6 +135,8 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   Mixed 8+15 bulb readback and Spin playback remain unverified on hardware.
 - **H60B2 effect recovery.** If Home Assistant starts during an effect, `effect: off` uses the colours and levels
   the lamp reports for its three heads.  Without the original white temperature, it restores the tint as RGB.
+  In static mode a reported whole-lamp temperature supplies the colour for all three heads.
+  A subsequent head report updates the levels.  Conflicting head colours have not been observed on hardware.
   [Owner observations](https://github.com/teh-hippo/ha-govee-led-ble/issues/790#issuecomment-7345707727) show the same
   static colour on all heads during five music effects.  Different colours and levels per head, Hopping, Rolling,
   scenes and DIY effects still need hardware confirmation.
@@ -233,8 +235,10 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   Neither report identifies the advertised protocol ID.  Custom Single and Multi palettes follow the reference.
 - **Type-3 scene uploads have no hardware qualification.** Their body walk, framing and activation have structural
   tests only; rendering, acknowledgement and device-specific catalogue availability remain unverified.
-- **H6046 noncanonical bar flags have no device evidence.** The reference reads any flags other than `00`, `01`,
+- **H6046 and H6053 noncanonical bar flags have no device evidence.** The reference reads any flags other than `00`, `01`,
   `10` or `11` as both bars off; the integration does the same. Their physical meaning is unverified.
+- **H6053 paired colour.** On older controllers a selected RGB colour can report a temperature outside the
+  white slider's range.  Confirmation of those colours has been checked with simulated replies only.
 - **H60A6, H7046 and H1771 native scenes are not hardware-qualified.** Their catalogue bodies start with a `50`
   marker, which the reference checks and never sends.  An H60A6 owner confirmed this for paint
   ([#862](https://github.com/teh-hippo/ha-govee-led-ble/issues/862)); the other native effects follow the reference.

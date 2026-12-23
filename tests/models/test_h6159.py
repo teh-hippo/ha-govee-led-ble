@@ -101,26 +101,17 @@ def _reply(model: Model, prefix: bytes) -> status.Reply:
     return decoded
 
 
-@pytest.mark.parametrize(("protocol", "selector"), [(None, 0x0E), ((2, 1), 0x13)])
-def test_styled_observation_checks_the_reported_modes_dialect(protocol, selector) -> None:
-    model = resolve(MODEL, "2.04.00" if protocol else "1.06.99", "2.01.00", protocol)
-    music = model.music
-    assert music is not None
-    # Mix formats under the same writer: the selector alone cannot identify inline settings.
-    modes = tuple(
-        replace(mode, counted_palette=True, colour_modes=(), default_colour_mode=None, supports_calm=False)
-        if mode.slug == "dynamic"
-        else mode
-        for mode in music.modes
-    )
-    mixed = replace(model, music=replace(music, modes=modes))
-    observed_modes = {mode.slug: mode for mode in modes if mode.slug in {"dynamic", "soft"}}
-    assert set(observed_modes) == {"dynamic", "soft"}
-    for mode in observed_modes.values():
-        prefix = bytes((0xAA, 5, selector, mode.code, 37, 0, 0))
-        assert _reply(model, prefix).inline_music == status.InlineMusicObservation(37, None)
-        expected = None if mode.slug == "dynamic" else status.InlineMusicObservation(37, None)
-        assert _reply(mixed, prefix).inline_music == expected
+@pytest.mark.parametrize(
+    ("protocol", "firmware", "style"),
+    [(None, "1.06.99", 0), ((2, 1), "2.03.99", 2), ((2, 1), "2.04.00", 1)],
+)
+def test_styled_observation_is_independent_of_playback_catalogue(protocol, firmware, style) -> None:
+    model = resolve(MODEL, firmware, "2.01.00", protocol)
+    selector = 0x13 if protocol else 0x0E
+    prefix = bytes((0xAA, 5, selector, 1, 255)) + (b"\x02" if protocol else b"") + bytes.fromhex("03 11 22 33")
+    expected = status.InlineMusicObservation(255, (17, 34, 51), style=style)
+    assert _reply(model, prefix).inline_music == expected
+    assert _reply(replace(model, music=None), prefix).inline_music == expected
 
 
 @pytest.mark.parametrize("colour", [None, (17, 34, 51)])
@@ -183,6 +174,10 @@ def test_expanded_music_boundaries(
     model = resolve(MODEL, firmware, hardware, protocol)
     assert model.music is not None
     assert ("bloom" in {mode.slug for mode in model.music.modes}) is expanded
+    for code in (48, 49):
+        prefix = bytes((0xAA, 5, 0x13 if protocol else 0x0E, code, 120, 1, 1, 17, 34, 51))
+        expected = status.InlineMusicObservation(120, None, complete=False) if expanded else None
+        assert _reply(model, prefix).inline_music == expected
     if not expanded:
         with pytest.raises(ValueError, match="music mode bloom"):
             frames(model, MusicIntent("bloom"))

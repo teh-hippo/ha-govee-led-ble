@@ -1,6 +1,6 @@
 """H6182 TV Backlight."""
 
-from .. import status
+from .. import status, whole_light
 from ..vocab import (
     COMPANION_WHOLE_COLOUR,
     EARLY_COMMANDS,
@@ -76,7 +76,7 @@ MODEL = Model(
     rules=(
         Rule(
             "inline music observation",
-            cases=(Case((_STANDARD_CONTROLLER,), Outcome(status_inline_music=status.InlineMusic.STANDARD)),),
+            cases=whole_light.advertised_music_replies(_STANDARD),
             otherwise=Outcome(status_inline_music=status.InlineMusic.SINGLE),
         ),
         Rule(
@@ -149,11 +149,7 @@ MODEL = Model(
             "palette modes on firmware 2.04.00 and later boards",
             cases=(
                 Case(
-                    (
-                        When("2.04.00", "2.01.00", hardware_below="2.02.00", protocol_ids=_STANDARD),
-                        When("2.04.00", "3.00.00", hardware_below="3.04.00", protocol_ids=_STANDARD),
-                        When("2.04.00", "3.05.00", hardware_below="4.00.00", protocol_ids=_STANDARD),
-                    ),
+                    whole_light.palette_versions(_STANDARD),
                     Outcome(
                         commands_writers_music_selector=_COMMANDS.writers.music_selector,
                         music=RGB_MUSIC_WITH_PALETTE,

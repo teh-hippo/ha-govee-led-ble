@@ -131,7 +131,9 @@ class Device:
             self.identity.update(event.identity)
             if event.key == (Read.SCENE_GROUPS.value, 0):
                 self.identity.scene_groups = cast(SceneGroupLayout, event.fields[Read.SCENE_GROUPS.value])
-            if event.key[0] in ("segments", "colour_segments") and model.status.kelvin_bars:
+            if event.key[0] in ("segments", "colour_segments") and (
+                model.status.kelvin_bars or model.status.mode_kelvin_over_segments
+            ):
                 event = replace(event, fields=self.state.overlay_bar_kelvin(event.fields))
             changed = self.state.observe(event.fields, event.inline_music)
             for key in event.fields:

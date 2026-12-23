@@ -102,6 +102,7 @@ MODEL = Model(
         kelvin=KelvinRange(1000, 10000, palette_aliases=True), writers=Writers(part_enable=PART_COMMANDS.indexed_enable)
     ),
     status=StandardStatus(
+        reported_kelvin=KelvinRange(1000, 10000, palette_aliases=True),
         connect=(*VERSION_READS, *status.connection_reads, ConnectRead(Read.BULK_STATUS)),
         segment_group_size=4,
         part_dialect=PartDialect.INDEXED_PALETTE,

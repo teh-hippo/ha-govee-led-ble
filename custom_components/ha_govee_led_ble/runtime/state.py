@@ -8,6 +8,7 @@ from ..protocol.converters import KelvinRange, PaletteTemperature
 from .status import SCENE_ASSIGNMENTS, WHITE_WITHOUT_TEMPERATURE, FieldKey, InlineMusicObservation, is_static_mode
 
 _APPEARANCE_FIELDS = frozenset({"colour", "gradient", "level", "white_kelvin", "white_level", "ripple_speed"})
+_PAIRED_RGB = KelvinRange(2000, 9000, palette_aliases=True)
 
 
 @dataclass
@@ -38,7 +39,7 @@ class DeviceState:
 
     @property
     def kelvin(self) -> KelvinRange:
-        return self._model().commands.kelvin
+        return self._model().status.reported_kelvin
 
     def field(self, key: FieldKey) -> Field:
         return self.fields.setdefault(key, Field())
@@ -100,7 +101,7 @@ class DeviceState:
             if item.stale or not item.confirmed or item.requested is not None:
                 continue
             value = tuple(stored) if isinstance(stored, list) else stored
-            if not isinstance(value, tuple) and (type(value) is not int or self.kelvin(value)[0] != value):
+            if not isinstance(value, tuple) and (type(value) is not int or self.kelvin.reported_rgb(value) is None):
                 continue
             if self.matches(key, value, item.observed):
                 item.requested = self._baseline[key] = value
@@ -125,6 +126,10 @@ class DeviceState:
     ) -> dict[FieldKey, int]:
         """Record requested values; the returned generations let a newer request supersede this one."""
         generations = {}
+        if self._model().status.mode_kelvin_over_segments and any(
+            isinstance(key, tuple) and key[0] == "colour" for key in values
+        ):
+            self.invalidate_mode()
         for index, segments in enumerate(self._model().status.kelvin_bars, 1):
             if any(("colour", segment) in values for segment in segments):
                 self.field(("bar_kelvin", index)).stale = True
@@ -187,14 +192,14 @@ class DeviceState:
                 return False
             if self.kelvin.palette_aliases and isinstance(observed, tuple):
                 return self.kelvin.kelvin_of(observed) == requested
-            return self.kelvin(requested)[1] == observed  # a Kelvin request renders as its companion colour
+            return isinstance(observed, tuple) and self.kelvin.reported_rgb(requested) == observed
         if (
             colour
             and isinstance(requested, tuple)
             and isinstance(observed, int)
             and self._model().status.mode_pair_colour
         ):
-            return self.kelvin.kelvin_of(requested) == observed
+            return _PAIRED_RGB.paired_kelvin(requested) == observed
         return requested == observed
 
     def invalidate_mode(self) -> None:
@@ -225,8 +230,10 @@ class DeviceState:
         for key, value in values.items():
             item = self.field(key)
             item.observed, item.stale = value, False
+            if value is None and isinstance(key, tuple) and key[0] == "colour" and item.confirmed:
+                item.requested = None
             mode_colour = (
-                bool(self._model().status.kelvin_bars)
+                (self._model().status.kelvin_bars or self._model().status.mode_kelvin_over_segments)
                 and "mode" in values
                 and isinstance(key, tuple)
                 and key[0] == "colour"
@@ -264,11 +271,18 @@ class DeviceState:
         return changed
 
     def overlay_bar_kelvin(self, values: Mapping[FieldKey, object]) -> dict[FieldKey, object]:
-        """A nonzero bar Kelvin replaces the rendered RGB in its segment-page records."""
+        """Merge page levels with colours already supplied by the current static mode."""
         mode = self.field("mode").observed
         if not is_static_mode(mode):
             return dict(values)
         out = dict(values)
+        if self._model().status.mode_kelvin_over_segments and self.mode_current and isinstance(mode, tuple):
+            temperature = mode[1]
+            if isinstance(temperature, int) and temperature > 0:
+                rgb = self.kelvin.reported_rgb(temperature)
+                for key in values:
+                    if isinstance(key, tuple) and key[0] == "colour":
+                        out[key] = rgb
         for index, segments in enumerate(self._model().status.kelvin_bars, 1):
             item = self.field(("bar_kelvin", index))
             kelvin = item.observed

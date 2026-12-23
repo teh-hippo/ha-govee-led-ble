@@ -1,6 +1,6 @@
 """H6179 RGB TV Backlight."""
 
-from .. import status
+from .. import status, whole_light
 from ..vocab import (
     COMPANION_WHOLE_COLOUR,
     EARLY_COMMANDS,
@@ -75,7 +75,7 @@ MODEL = Model(
     rules=(
         Rule(
             "inline music observation",
-            cases=(Case((_ADVERTISED_CONTROLLER,), Outcome(status_inline_music=status.InlineMusic.STANDARD)),),
+            cases=whole_light.advertised_music_replies(_LATER_IDS),
             otherwise=Outcome(status_inline_music=status.InlineMusic.STYLED),
         ),
         Rule(
@@ -108,16 +108,7 @@ MODEL = Model(
         ),
         Rule(
             "palette music on the advertised controller by firmware and board",
-            cases=(
-                Case(
-                    (
-                        When("2.04.00", "2.01.00", hardware_below="2.02.00", protocol_ids=_LATER_IDS),
-                        When("2.04.00", "3.00.00", hardware_below="3.04.00", protocol_ids=_LATER_IDS),
-                        When("2.04.00", "3.05.00", hardware_below="4.00.00", protocol_ids=_LATER_IDS),
-                    ),
-                    Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes),
-                ),
-            ),
+            cases=(Case(whole_light.palette_versions(_LATER_IDS), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),),
             otherwise=Outcome(music_modes=RGB_MUSIC.modes),
         ),
         Rule(

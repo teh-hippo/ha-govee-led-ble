@@ -480,6 +480,9 @@ def _brightness_settings(model: Model) -> list[str]:
 
 def _bar_colour_settings(model: Model) -> list[str]:
     errors = []
+    groups = model.commands.kelvin_groups
+    if groups and (Capability.SEGMENT_COLOUR_TEMP not in model.capabilities or not _partition(groups, model.segments)):
+        errors.append("Kelvin groups must partition all sections of a lamp with segment colour temperature")
     if model.status.mode_pair_colour and (
         model.segments != 2
         or isinstance(model.geometry.sections, SectionLayout)

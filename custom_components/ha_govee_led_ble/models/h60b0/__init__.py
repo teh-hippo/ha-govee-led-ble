@@ -103,6 +103,7 @@ _STATUS = StandardStatus(
     segment_group_size=4,
     part_dialect=PartDialect.SOURCE,
     source_kelvin_bounds=(2700, 6500),
+    reported_kelvin=KelvinRange(2700, 6500),
 )
 
 MODEL = Model(

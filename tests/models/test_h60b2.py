@@ -7,7 +7,7 @@ from custom_components.ha_govee_led_ble.models.h60b2 import MODEL
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.intents import PartPower, Power, frames
+from custom_components.ha_govee_led_ble.runtime.intents import PartPower, Power, SegmentColour, frames
 from custom_components.ha_govee_led_ble.runtime.status import UNKNOWN_MODE, Reply, decode
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
@@ -15,6 +15,35 @@ from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
 LAMP = pytest.mark.parametrize(
     "lamp", [Speaks(MODEL, "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
 )
+
+
+@LAMP
+@pytest.mark.parametrize("selector", [0x14, 0x15])
+async def test_temperature_keeps_head_colours_but_not_levels(hass, lamp, selector: int) -> None:
+    device = Device(hass, ADDRESS, MODEL)
+    lamp.segments = [(20, (1, 2, 3)), (40, (4, 5, 6)), (60, (7, 8, 9))]
+    try:
+        for kelvin in (4000, 0):
+            lamp.mode = bytes((selector, 1)) + kelvin.to_bytes(2)
+            await device.refresh()
+            lamp.clients[-1].notify(frame(0xAA, 5, lamp.mode))
+            baseline = device.state.baseline
+            assert baseline is not None
+            for n, (level, rgb) in enumerate(lamp.segments, 1):
+                expected = (255, 213, 161) if kelvin else rgb
+                assert baseline["colour", n] == device.state.value(("colour", n)) == expected
+                assert baseline["level", n] == level
+            if kelvin:
+                lamp.clients[-1].notify(frame(0xAA, 5, selector, 1, (4001).to_bytes(2)))
+                lamp.clients[-1].notify(frame(0xAA, Domain.segments, 1, bytes((10, 1, 2, 3)) * 3))
+                assert device.state.value(("colour", 1)) is None
+                assert device.state.value(("level", 1)) == 10
+                assert device.state.baseline is None
+                assert await device.submit(SegmentColour((((2,), (30, 40, 50)),)))
+                assert device.state.field(("colour", 2)).observed == (30, 40, 50)
+            await device.link.release()
+    finally:
+        await device.release()
 
 
 @LAMP

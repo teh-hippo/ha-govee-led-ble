@@ -71,11 +71,29 @@ palette_transfer = Rule(
 )
 
 
-def music_rules(advertised: When) -> tuple[Rule, Rule]:
+def palette_versions(protocol_ids: frozenset[ProtocolId]) -> tuple[When, ...]:
+    return (
+        When("2.04.00", "2.01.00", hardware_below="2.02.00", protocol_ids=protocol_ids),
+        When("2.04.00", "3.00.00", hardware_below="3.04.00", protocol_ids=protocol_ids),
+        When("2.04.00", "3.05.00", hardware_below="4.00.00", protocol_ids=protocol_ids),
+    )
+
+
+def advertised_music_replies(protocol_ids: frozenset[ProtocolId]) -> tuple[Case, Case]:
+    return (
+        Case(palette_versions(protocol_ids), Outcome(status_inline_music=InlineMusic.STANDARD_PALETTE)),
+        Case((When(protocol_ids=protocol_ids),), Outcome(status_inline_music=InlineMusic.STANDARD)),
+    )
+
+
+def music_rules(protocol_ids: frozenset[ProtocolId]) -> tuple[Rule, Rule]:
     selector = Rule(
         "music selector by product type and firmware",
         cases=(
-            Case((advertised,), Outcome(commands_writers_music_selector=_STANDARD_WRITERS.music_selector)),
+            Case(
+                (When(protocol_ids=protocol_ids),),
+                Outcome(commands_writers_music_selector=_STANDARD_WRITERS.music_selector),
+            ),
             Case((When("1.03.00"),), Outcome(commands_writers_music_selector=WHOLE_MUSIC)),
         ),
         otherwise=Outcome(commands_writers_music_selector=SINGLE_WHOLE_MUSIC),
@@ -83,7 +101,7 @@ def music_rules(advertised: When) -> tuple[Rule, Rule]:
     reply = Rule(
         "Dynamic and Soft report colour on advertised and earlier original controllers",
         cases=(
-            Case((advertised,), Outcome(status_inline_music=InlineMusic.STANDARD)),
+            *advertised_music_replies(protocol_ids),
             Case((When("1.07.00"),), Outcome(status_inline_music=InlineMusic.STYLED_SENSITIVITY)),
             Case((When("1.03.00"),), Outcome(status_inline_music=InlineMusic.STYLED)),
         ),
@@ -92,19 +110,12 @@ def music_rules(advertised: When) -> tuple[Rule, Rule]:
     return selector, reply
 
 
-music = music_rules(_MATCH_PROTOCOL)
+music = music_rules(_PROTOCOL_IDS)
 
 music_modes = Rule(
     "music modes by product type and versions",
     cases=(
-        Case(
-            (
-                When("2.04.00", "2.01.00", hardware_below="2.02.00", protocol_ids=_PROTOCOL_IDS),
-                When("2.04.00", "3.00.00", hardware_below="3.04.00", protocol_ids=_PROTOCOL_IDS),
-                When("2.04.00", "3.05.00", hardware_below="4.00.00", protocol_ids=_PROTOCOL_IDS),
-            ),
-            Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes),
-        ),
+        Case(palette_versions(_PROTOCOL_IDS), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
         Case((_MATCH_PROTOCOL,), Outcome(music_modes=RGB_MUSIC.modes)),
         Case((When("1.07.00"),), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
         Case((When("1.03.00"),), Outcome(music_modes=RGB_MUSIC.modes)),

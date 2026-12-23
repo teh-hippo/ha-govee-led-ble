@@ -1,6 +1,6 @@
 """H6181 TV Backlight."""
 
-from .. import status
+from .. import status, whole_light
 from ..vocab import (
     COMPANION_WHOLE_COLOUR,
     EARLY_COMMANDS,
@@ -56,7 +56,6 @@ MODEL = Model(
         ),
         mode_colour=True,
         companion_kelvin=KelvinRange(2000, 9000),
-        inline_music=status.InlineMusic.STANDARD,
         queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
     ),
     scenes=Scenes("h6181"),
@@ -103,6 +102,11 @@ MODEL = Model(
             otherwise=Outcome(status_mode_colour_layout=WholeColourLayout.FLAGGED),
         ),
         Rule(
+            "only advertised controllers report onboard music settings",
+            cases=whole_light.advertised_music_replies(_PROTOCOL_IDS),
+            otherwise=Outcome(status_inline_music=None),
+        ),
+        Rule(
             "plain catalogue scenes or the Telink built-in list",
             cases=(
                 Case(
@@ -134,11 +138,7 @@ MODEL = Model(
             "remapped advertised controllers offer Dynamic and Soft; firmware and board qualify palette music",
             cases=(
                 Case(
-                    (
-                        When("2.04.00", "2.01.00", hardware_below="2.02.00", protocol_ids=_PROTOCOL_IDS),
-                        When("2.04.00", "3.00.00", hardware_below="3.04.00", protocol_ids=_PROTOCOL_IDS),
-                        When("2.04.00", "3.05.00", hardware_below="4.00.00", protocol_ids=_PROTOCOL_IDS),
-                    ),
+                    whole_light.palette_versions(_PROTOCOL_IDS),
                     Outcome(capabilities_music=True, music=RGB_MUSIC_WITH_PALETTE),
                 ),
                 Case((_ADVERTISED_CONTROLLER,), Outcome(capabilities_music=True, music=RGB_MUSIC)),

@@ -7,11 +7,14 @@ meta:
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/standard_queries
-    - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/projector
 doc: A projector that casts stars and moving colours onto walls and ceilings.
 enums:
+  report_kind:
+    0x20: brightness
+    0x30: detail
+    0x31: projector_audio
   mode:
     0x04: scene
     0x0a: diy
@@ -70,16 +73,39 @@ types:
     seq:
       - id: report
         type: u1
-        enum: lamp_reports::report
+        enum: report_kind
         valid:
-          any-of: [lamp_reports::report::brightness, lamp_reports::report::detail]
+          in-enum: true
       - id: body
         size-eos: true
         type:
           switch-on: report
           cases:
-            'lamp_reports::report::brightness': lamp_reports_brightness_reply
-            'lamp_reports::report::detail': projection_change
+            'report_kind::brightness': lamp_reports_brightness_reply
+            'report_kind::detail': projection_change
+            'report_kind::projector_audio': audio_change
+  audio_change:
+    seq:
+      - id: selector
+        type: u1
+      - id: volume
+        type: s1
+        if: selector == 2
+      - id: speaker
+        type: u1
+        if: selector != 2
+      - id: track
+        type: u1
+        if: selector != 2
+      - id: remainder
+        size-eos: true
+    instances:
+      local_sound_playback:
+        value: (speaker & 0x80) != 0
+        if: selector != 2
+      bluetooth_speaker:
+        value: (speaker & 0x40) != 0
+        if: selector != 2
   projection_change:
     seq:
       - id: prefix
@@ -241,7 +267,7 @@ types:
         type: u1
         valid:
           min: 1
-          max: 18
+          max: 254
       - id: padding
         type: u1
         repeat: expr

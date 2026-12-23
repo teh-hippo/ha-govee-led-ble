@@ -186,6 +186,7 @@ COMBINED_PARTS = parts.combined
 SWAP_PARTS = parts.swap
 WHOLE_COLOUR = whole_colour.static_colour
 PROJECTOR_POWER = projector.power
+PROJECTOR_POWER_QUERY = standard_queries.projection
 PROJECTOR_SCENE = projector.scene
 PICKER_WHOLE_COLOUR = whole_colour.picker_static_colour
 BOUNDED_PICKER_WHOLE_COLOUR = whole_colour.bounded_picker_static_colour
@@ -543,6 +544,7 @@ class StandardCommands:
     kelvin_direct_rgb: Rgb = RGB_WHITE
     bulb_colours: bool = False  # a segment takes three colours, top first, as well as one
     brightness_groups: tuple[tuple[int, ...], ...] = ()  # selecting one section dims its entire group
+    kelvin_groups: tuple[tuple[int, ...], ...] = ()
     repeats_section_levels: bool = True  # the reference sends a reported section brightness back, even past 100
 
 
@@ -767,6 +769,7 @@ class Outcome:
     commands: StandardCommands | _Unset = _Unset.VALUE
     commands_brightness: Callable[[int], int] | _Unset = _Unset.VALUE
     commands_kelvin: KelvinRange | _Unset = _Unset.VALUE
+    commands_kelvin_groups: tuple[tuple[int, ...], ...] | _Unset = _Unset.VALUE
     commands_mask: Callable[[Iterable[int], int], int] | _Unset = _Unset.VALUE
     commands_writers: Writers | _Unset = _Unset.VALUE
     commands_writers_brightness: Callable[[int], bytes] | _Unset = _Unset.VALUE
@@ -827,6 +830,7 @@ class Outcome:
     status_queries_gradual: Callable[[], bytes] | _Unset = _Unset.VALUE
     status_queries_segments: Callable[[int], bytes] | _Unset = _Unset.VALUE
     status_reports_light_count: bool | _Unset = _Unset.VALUE
+    status_reuse_music_colour: bool | _Unset = _Unset.VALUE
     status_segment_group_size: int | _Unset | None = _Unset.VALUE
     video_hdmi_hdr: bool | _Unset = _Unset.VALUE
     video_mode_brightness: bool | _Unset = _Unset.VALUE
@@ -854,6 +858,7 @@ class Outcome:
             (("commands",), self.commands),
             (("commands", "brightness"), self.commands_brightness),
             (("commands", "kelvin"), self.commands_kelvin),
+            (("commands", "kelvin_groups"), self.commands_kelvin_groups),
             (("commands", "mask"), self.commands_mask),
             (("commands", "writers"), self.commands_writers),
             (("commands", "writers", "brightness"), self.commands_writers_brightness),
@@ -914,6 +919,7 @@ class Outcome:
             (("status", "queries", "gradual"), self.status_queries_gradual),
             (("status", "queries", "segments"), self.status_queries_segments),
             (("status", "reports_light_count"), self.status_reports_light_count),
+            (("status", "reuse_music_colour"), self.status_reuse_music_colour),
             (("status", "segment_group_size"), self.status_segment_group_size),
             (("video", "hdmi_hdr"), self.video_hdmi_hdr),
             (("video", "mode_brightness"), self.video_mode_brightness),
@@ -1309,6 +1315,7 @@ __all__ = [
     "PLAIN_MUSIC_MODES",
     "POWER_ON_STATE_QUERY",
     "PROJECTOR_POWER",
+    "PROJECTOR_POWER_QUERY",
     "PROJECTOR_SCENE",
     "RED",
     "RETAINED_MUSIC",

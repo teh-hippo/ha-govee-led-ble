@@ -180,6 +180,7 @@ MODEL = Model(
                     (When("1.03.01", protocol_ids=_LATER),),
                     Outcome(
                         commands_writers_music_selector=_COMMANDS.writers.music_selector,
+                        status_reuse_music_colour=False,
                         music_modes=STANDARD_MUSIC_MODES,
                         music_sensitivity_max=99,
                     ),
@@ -188,6 +189,7 @@ MODEL = Model(
                     (_REMAPPED,),
                     Outcome(
                         commands_writers_music_selector=MASKED_MUSIC,
+                        status_reuse_music_colour=False,
                         music_modes=MASKED_MUSIC_MODES,
                         music_sensitivity_max=99,
                     ),
@@ -195,6 +197,7 @@ MODEL = Model(
             ),
             otherwise=Outcome(
                 commands_writers_music_selector=RETAINED_MUSIC,
+                status_reuse_music_colour=True,
                 music_modes=PLAIN_MUSIC_MODES,
                 music_sensitivity_max=0,
             ),

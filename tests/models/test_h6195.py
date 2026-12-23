@@ -45,6 +45,21 @@ def test_basic_wire_formats(pair: tuple[int, int]) -> None:
     ]
 
 
+@pytest.mark.parametrize("pair", [(1, 1), (1, 2), (2, 1)])
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "palette"),
+    [("1.06.99", "1.00.01", False), ("1.07.00", "1.00.01", True), ("1.07.00", "2.00.00", False)],
+)
+def test_styled_music_reply_by_controller(pair, firmware, hardware, palette) -> None:
+    model = resolve(MODEL, firmware, hardware, pair)
+    incomplete = status.InlineMusicObservation(37, None, complete=False)
+    soft = status.decode(model, _packet("aa 05 0e 01 25 01 11 22 33"))
+    bloom = status.decode(model, _packet("aa 05 0e 30 25"))
+    assert isinstance(soft, status.Reply) and isinstance(bloom, status.Reply)
+    assert soft.inline_music == (incomplete if palette else status.InlineMusicObservation(37, (17, 34, 51)))
+    assert bloom.inline_music == (incomplete if palette else None)
+
+
 @pytest.mark.parametrize(("pair", "transfer"), [((1, 1), 0xA1), ((1, 2), 0xA1), ((2, 1), 0xA3)])
 def test_pairless_discovery_uses_live_identity(pair: tuple[int, int], transfer: int) -> None:
     identity = Identity(MODEL)

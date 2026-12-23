@@ -214,13 +214,16 @@ def test_paired_colour_write_reply_confirmation_and_restore() -> None:
     generations = state.request({("colour", 2): 4000})
     state.observe(reply.fields)
     assert state.confirmed(generations)
-    assert state.baseline == {("colour", 1): RED, ("colour", 2): 4000}
+    baseline = state.baseline
+    assert baseline == {("colour", 1): RED, ("colour", 2): 4000}
     invalid = decode(
         model,
         frame(QUERY_PREFIX, Query.Domain.colour_mode, Cmd.MultiSub.whole_static, bytes.fromhex("ff0000ffff1122330000")),
     )
     assert isinstance(invalid, Reply)
-    assert ("colour", 1) not in invalid.fields
+    state.observe(invalid.fields)
+    assert state.value(("colour", 1)) is None
+    assert state.baseline is None
     assert invalid.fields[("colour", 2)] == (17, 34, 51)
 
 
@@ -281,7 +284,9 @@ def test_segmented_bar_kelvin_is_authoritative_over_page_colours(selector: int) 
     state.observe(reply.fields)
     page = {("colour", 1): RED, ("colour", 2): RED, ("colour", 3): BLUE}
     assert state.overlay_bar_kelvin(page) == {("colour", 1): 4000, ("colour", 2): 4000, ("colour", 3): BLUE}
-    assert kelvin_segments(model, (2,)) == (1, 2)
+    assert kelvin_segments(model, (2,)) == (2,)
+    grouped = replace(model, commands=replace(model.commands, kelvin_groups=((1, 2), (3, 4))))
+    assert kelvin_segments(grouped, (2,)) == (1, 2)
     assert not state.matches(("colour", 3), 4000, model.commands.kelvin(4000)[1])
 
 

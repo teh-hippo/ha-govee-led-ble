@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass
 
-from ..converters import PERCENT_MAX, Rgb
+from kaitaistruct import KaitaiStructError
+
+from ..converters import PERCENT_MAX, Rgb, brightness_percent
 from ..frame import child, parse, parse_exact, rgb_node, schema_root, serialize, serialize_frame
 from ..transport import fragment_byte_indexed
 from . import standard_commands
@@ -20,23 +22,26 @@ class SourceEdit:
 
 
 def observed(data: bytes) -> dict[str, object]:
-    body = parse(Wire.Appearance, data, False, root=Wire())
-    if not 1 <= body.coarse.num_colours <= _MAX_COLOURS or (body.stars and body.star_brightness > PERCENT_MAX):
-        raise ValueError("invalid projector appearance")
-    first = body.coarse.colours[0]
+    body = parse(Wire.ReportedAppearance, data, root=Wire())
+    colours = [(rgb.red, rgb.green, rgb.blue) for rgb in body.colours if rgb.red or rgb.green or rgb.blue]
     return {
         "projector_appearance": data,
-        "stars": bool(body.stars and body.star_brightness),
-        "star_brightness": body.star_brightness if body.star_brightness <= PERCENT_MAX else None,
-        "aurora": bool(body.aurora and body.brightness),
-        "aurora_brightness": body.brightness,
-        "aurora_rgb": (first.red, first.green, first.blue) if body.coarse.num_colours == 1 else None,
+        "stars": body.stars > 0,
+        "star_brightness": brightness_percent(body.star_brightness),
+        "aurora": body.aurora > 0,
+        "aurora_brightness": brightness_percent(body.brightness),
+        "aurora_rgb": colours[0] if len(colours) == 1 else None,
     }
 
 
 def edit(data: bytes, request: SourceEdit) -> bytes:
     """Only the original protocol supplies a complete, freshly editable body."""
-    body = parse(Wire.Appearance, data, False, root=Wire())
+    try:
+        body = parse(Wire.Appearance, data, False, root=Wire())
+    except (KaitaiStructError, EOFError) as error:
+        raise ValueError("invalid projector appearance for editing") from error
+    if not 1 <= body.coarse.num_colours <= _MAX_COLOURS or (body.stars and body.star_brightness > PERCENT_MAX):
+        raise ValueError("invalid projector appearance for editing")
     if request.stars and request.colour is not None:
         raise ValueError("stars have no colour palette")
     level = (

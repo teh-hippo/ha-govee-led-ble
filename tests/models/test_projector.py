@@ -76,6 +76,19 @@ def test_projector_settings_are_packed_and_laser_is_gated(protocol: tuple[int, i
         assert not status.fields["power"]
 
 
+def test_projector_audio_reports_change_only_the_reported_fields() -> None:
+    model = resolve(MODELS["H6093"], None, None, (1, 2))
+    volume = decode(model, frame(0xEE, 0x31, 2, 0xFF, 5))
+    assert isinstance(volume, Reply) and volume.fields == {"local_volume": -1}
+    for selector in (1, 0xFF):
+        playback = decode(model, frame(0xEE, 0x31, selector, 0xC0, 254))
+        assert isinstance(playback, Reply) and playback.fields == {
+            "local_sound": 254,
+            "local_sound_playback": 1,
+            "bluetooth_speaker": True,
+        }
+
+
 @pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 async def test_later_projectors_cannot_edit_a_retained_draft(lamp, setup_entry) -> None:
     entry = await setup_entry("H6093")
@@ -204,17 +217,20 @@ async def test_projector_audio_uses_fresh_track_and_confirms_settings(hass, lamp
     lamp.volume = 255
     await entry.runtime_data.device.release()
     await entry.runtime_data.async_refresh()
-    assert hass.states.get(volume).state == "unknown"
+    assert float(hass.states.get(volume).state) == 255
+    for register, value in ((Register.LOCAL_VOLUME, 101), (Register.LOCAL_SOUND, 254)):
+        with pytest.raises(ValueError, match="does not accept"):
+            frames(entry.runtime_data.resolved, SetRegister(register, value))
     for register, value in ((Register.LOCAL_VOLUME, 100), (Register.LOCAL_SOUND, 18), (Register.QUIET_START, 1)):
         assert await submit(SetRegister(register, value))
     assert float(hass.states.get(volume).state) == 100
     assert lamp.track == 18 and lamp.playing and lamp.volume == 100
-    lamp.track = 9
+    lamp.track = 254
     assert await submit(SetRegister(Register.LOCAL_SOUND_PLAYBACK, 0))
-    assert frame(0x33, 0x31, 0, 9) in lamp.written
+    assert frame(0x33, 0x31, 0, 254) in lamp.written
     assert not lamp.playing and not lamp.power
     assert await submit(SetRegister(Register.LOCAL_SOUND_PLAYBACK, 1))
-    assert frame(0x33, 0x31, 1, 9) in lamp.written
+    assert frame(0x33, 0x31, 1, 254) in lamp.written
     lamp.ignore_writes = True
     assert not await submit(SetRegister(Register.LOCAL_SOUND, 2))
 
