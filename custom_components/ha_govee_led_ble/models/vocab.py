@@ -818,6 +818,7 @@ class Outcome:
     status_connect: tuple[ConnectRead, ...] | _Unset = _Unset.VALUE
     status_legacy_scene_id: bool | _Unset = _Unset.VALUE
     status_mode_colour: bool | _Unset = _Unset.VALUE
+    status_inline_music_snapshot: bool | _Unset = _Unset.VALUE
     status_mode_colour_layout: WholeColourLayout | _Unset | None = _Unset.VALUE
     status_polled: tuple[PolledRead, ...] | _Unset = _Unset.VALUE
     status_queries: Queries | _Unset = _Unset.VALUE
@@ -903,6 +904,7 @@ class Outcome:
             (("status", "legacy_scene_id"), self.status_legacy_scene_id),
             (("status", "mode_colour"), self.status_mode_colour),
             (("status", "mode_colour_layout"), self.status_mode_colour_layout),
+            (("status", "inline_music_snapshot"), self.status_inline_music_snapshot),
             (("status", "polled"), self.status_polled),
             (("status", "queries"), self.status_queries),
             (("status", "queries", "gradual"), self.status_queries_gradual),

@@ -96,6 +96,7 @@ class Ack:
 class InlineMusicObservation:
     sensitivity: int
     colour: tuple[int, int, int] | None
+    complete: bool = True
 
 
 @dataclass(frozen=True)
@@ -504,12 +505,19 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
         isinstance(selector := getattr(data, "selector", None), int)
         and _STYLED_WRITERS.get(selector) is model.commands.writers.music_selector
         and fields["mode"] in (("music", MusicCode.dynamic), ("music", MusicCode.soft))
-        and needs_inline_music(model, body.mode_id)
         and getattr(body, "has_fixed_colour", None) is not None
-        and not getattr(body, "style", 0)
         and model.music is not None
-        and body.sensitivity <= model.music.sensitivity_max
     ):
+        if model.commands.writers.music_selector is WHOLE_MUSIC and not model.status.inline_music_snapshot:
+            # The newer original controller reader only takes colour for code 3, not Dynamic or Soft.
+            detail = InlineMusicObservation(body.sensitivity, None, complete=False)
+            return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
+        if (
+            not needs_inline_music(model, body.mode_id)
+            or getattr(body, "style", False)
+            or body.sensitivity > model.music.sensitivity_max
+        ):
+            return Reply((Read.COLOUR_MODE.value, 0), fields)
         detail = InlineMusicObservation(body.sensitivity, _rgb(body.rgb) if body.has_fixed_colour else None)
         return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
     return Reply((Read.COLOUR_MODE.value, 0), fields)

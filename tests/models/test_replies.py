@@ -197,6 +197,8 @@ def test_packed_report_ignores_byte_two_and_upper_bits(lamp: str, packet: str, e
         ("H6072", (1, 1), "aa 05 14 01 0f a0", ("static", 4000)),
         ("H60B0", (1, 1), "aa 05 2c", ("static", None)),
         ("H6199", (1, 1), "aa 05 0b", ("static", None)),
+        ("H6181", (10, 1), "aa 05 13 00 25 00 01 11 22 33", ("music", 0)),
+        ("H6181", (10, 2), "aa 05 13 01 25 00 00", ("music", 1)),
     ],
 )
 def test_a_lamp_reads_back_the_modes_it_is_sent(
@@ -207,6 +209,118 @@ def test_a_lamp_reads_back_the_modes_it_is_sent(
     event = decode(model, received)
     assert isinstance(event, Reply) and event.fields["mode"] == mode
     assert explain(model, received) is None
+
+
+_ORIGINAL_STRIPS = ("H6138", "H6139", "H613B", "H613C", "H613D", "H613E", "H6159")
+
+
+@pytest.mark.parametrize("sku", MODELS)
+def test_mode_reply_identities(sku: str) -> None:
+    """Exercise reply layouts independently of command builders, including combined-only status."""
+    base = MODELS[sku]
+    model = resolve(
+        base, "2.04.00", "3.02.01", max(base.protocol_ids), wifi_firmware="2.04.00", wifi_hardware="3.02.01"
+    )
+
+    def check(body: bytes, name: str, code: int | None = None) -> None:
+        if sku == "H60A6":
+            bulk = BulkAssembly()
+            event = None
+            for packet in bulk_frames(bytes((5, len(body))) + body):
+                event = decode(model, packet, bulk)
+        else:
+            event = decode(model, frame(0xAA, 5, body))
+        assert isinstance(event, Reply)
+        mode = event.fields["mode"]
+        assert isinstance(mode, tuple) and mode[0] == name
+        if code is not None:
+            assert event.fields["mode"] == (name, code)
+
+    check(bytes.fromhex("04 03 01"), "scene", 259)
+    check(bytes.fromhex("0a 03 01"), "diy", 259)
+    whole = (
+        *_ORIGINAL_STRIPS,
+        "H6006",
+        "H6008",
+        "H600A",
+        "H600B",
+        "H601C",
+        "H6022",
+        "H6093",
+        "H60B0",
+        "H6179",
+        "H6181",
+        "H6182",
+        "H6195",
+    )
+    check(bytes((13 if sku in whole else 21,)) + bytes(15), "static")
+    if sku in (*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182", "H6195", "H6102", "H6117", "H6127"):
+        check(bytes.fromhex("02 11 22 33 00 00 00 00"), "static")
+    if sku in (*_ORIGINAL_STRIPS, "H6182"):
+        check(bytes.fromhex("03 01 25 11 22 33"), "music", 0)
+    if sku in {"H6117", "H6125", "H6127", "H6144"}:
+        check(bytes.fromhex("0b 11 22 33 00 00 00 00"), "static")
+    if sku in {"H6117", "H6127"}:
+        check(bytes.fromhex("0d 11 22 33 00 00 00 00"), "static")
+    if sku == "H6042":
+        check(bytes.fromhex("13 25 03 00 00 00 00 00"), "music", 3)
+    elif sku not in {"H6008", "H6093", "H60B2"}:
+        check(bytes.fromhex("13 01 25 00 00 00 00 00"), "music", 1)
+    for selector, skus in (
+        (0x01, ("H6102", "H6117", "H6127")),
+        (0x0C, ("H6125", "H6053", "H605C", "H6199")),
+        (0x0E, (*_ORIGINAL_STRIPS, "H6179", "H6195")),
+        (0x0F, ("H6072", "H6076", "H60B2", "H605C")),
+        (0x11, ("H6102", "H6117", "H6125", "H6127", "H6144")),
+    ):
+        if sku in skus:
+            check(bytes((selector, 1, 37, 0, 0)), "music", 1)
+
+
+@pytest.mark.parametrize(
+    ("lamp", "advertised"),
+    [(sku, False) for sku in (*_ORIGINAL_STRIPS, "H6179")]
+    + [(sku, True) for sku in (*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182")],
+    indirect=["lamp"],
+)
+def test_cancel_uses_latest_music_settings(listening_device, advertised: bool) -> None:
+    device, notify = listening_device
+    sku = device.identity.model.sku
+    pair = (2, 1) if sku in {"H6159", "H6182"} else (10, 1)
+    original = device.identity.model.protocol_ids & {ProtocolId(1, 1), ProtocolId(0xFFFF, 0xFF)}
+    device.identity.observe_advertisement(
+        frozenset({pair}) if advertised else original, f"{'GBK' if advertised else 'ihoment'}_{sku}_EEFF"
+    )
+    device.identity.update({"firmware": "2.04.00" if advertised else "1.06.99", "hardware": "2.01.00"})
+    model = device.identity.current
+    selector, style = (0x13, b"\x00") if advertised else (0x0E, b"")
+    for code in (0, 1):
+        for detail in (b"\x01\x11\x22\x33", b"\x00"):
+            body = bytes((5, selector, code, 37)) + style + detail
+            notify(frame(0xAA, body))
+            snapshot = device.snapshot()
+            assert snapshot is not None
+            cancel = intents.steps(model, intents.PutBack(snapshot), device.state.reported)
+            assert [packet for intent in cancel for packet in intents.frames(model, intent)] == [frame(0x33, body)]
+        notify(frame(0xAA, 5, selector, code, 100, style, 0))
+        assert device.snapshot() is None
+    if not advertised and sku in _ORIGINAL_STRIPS:
+        device.identity.update({"firmware": "1.07.00"})
+        notify(frame(0xAA, 5, 0x0E, 1, 37, 1, 17, 34, 51))
+        assert device.snapshot() is None
+
+
+@pytest.mark.parametrize("sku", _ORIGINAL_STRIPS)
+@pytest.mark.parametrize("code", [0, 1])
+def test_original_music_colour_boundary(sku: str, code: int) -> None:
+    packet = frame(0xAA, 5, 14, code, 37, 1, 17, 34, 51)
+    before = decode(resolve(MODELS[sku], "1.06.99", "1.00.00"), packet)
+    after = decode(resolve(MODELS[sku], "1.07.00", "1.00.00"), packet)
+    assert isinstance(before, Reply) and before.inline_music
+    assert before.inline_music.colour == (17, 34, 51)
+    assert isinstance(after, Reply) and after.inline_music
+    assert after.inline_music.sensitivity == 37
+    assert after.inline_music.colour is None and not after.inline_music.complete
 
 
 @pytest.mark.parametrize("mode", [0x00, 0x0F, 0x15, 0x47, 0x7B])

@@ -76,7 +76,15 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
   Physical ripple speed and bottom illumination during combined scenes remain unverified.
 - **An effect name alone does not establish its settings.** Scene speed or music settings may be unknown.
   H6139's single-mode music reply does report writable sensitivity and colour.
+  On original H6138, H6139, H613B through H613E and H6159 controllers from firmware 1.07.00,
+  the reference reads sensitivity but not colour for Dynamic and Soft.
+  Studio cannot restore those effects from the reply alone.  Earlier styled replies and the later advertised
+  controllers report both settings.  These recovery paths have not been verified on physical strips.
+  Multi-colour strips with ambiguous colour positions cannot restore externally started music from the name alone.
   White balance cannot be restored from gains with no writable position.
+- **Historical replies.** H6022 reported `15` under an older integration (#622), but the reference uses `0D`.
+  H6127 `03` and `07` have no established active onboard route.  These replies leave the mode unknown and
+  can trigger an unexpected-message notice if repeated on separate connections.
 - **Ceiling multi-part authoring has no Studio screen.** H60A6 supports Spatial and single-layer Paint in Studio.
   Position 1 is the centre; the five rings start at positions 2, 14, 38, 74 and 122, from inside to outside.
   Multi-layer Paint and point-group DIY still require native content.

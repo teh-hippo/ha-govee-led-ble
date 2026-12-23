@@ -122,7 +122,7 @@ class Device:
                 observed = state.inline_music
                 effect = (
                     None
-                    if observed is None
+                    if observed is None or not observed.complete
                     else replace(
                         effect,
                         sensitivity=observed.sensitivity,

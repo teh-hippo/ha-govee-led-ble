@@ -153,7 +153,8 @@ def test_single_music_snapshot_restores_observed_settings_not_saved_defaults(lis
     assert device.snapshot() is None  # the previous selector does not establish a mode on this controller
     notify(_packet("aa 05 0e 00 07 00"))
     assert device.state.reported("mode") == ("music", 0)
-    assert device.snapshot() is None  # The selector alone cannot recover the styled settings.
+    styled = device.snapshot()
+    assert styled is not None and styled.effect == MusicIntent("dynamic", sensitivity=7, auto_colour=True)
     device.identity.update({"firmware": "1.02.99"})
     # Another selector reporting the same mode number must not reuse the previous detail.
     notify(_packet("aa 05 0e 00 07 00"))

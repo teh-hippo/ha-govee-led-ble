@@ -61,7 +61,7 @@ MODEL = Model(
         whole_light.colour_write,
         whole_light.colour_reply,
         whole_light.palette_transfer,
-        whole_light.music_selector,
+        *whole_light.music,
         whole_light.music_modes,
         whole_light.scene_uploads,
     ),

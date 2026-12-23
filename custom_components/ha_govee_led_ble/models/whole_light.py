@@ -69,14 +69,28 @@ palette_transfer = Rule(
     otherwise=Outcome(effects_palette=EARLY_EDITOR_ROUTE, effects_palette_combined=EARLY_EDITOR_ROUTE),
 )
 
-music_selector = Rule(
-    "music selector by product type and firmware",
-    cases=(
-        Case((_MATCH_PROTOCOL,), Outcome(commands_writers_music_selector=_STANDARD_WRITERS.music_selector)),
-        Case((When("1.03.00"),), Outcome(commands_writers_music_selector=WHOLE_MUSIC)),
-    ),
-    otherwise=Outcome(commands_writers_music_selector=SINGLE_WHOLE_MUSIC),
-)
+
+def music_rules(advertised: When) -> tuple[Rule, Rule]:
+    selector = Rule(
+        "music selector by product type and firmware",
+        cases=(
+            Case((advertised,), Outcome(commands_writers_music_selector=_STANDARD_WRITERS.music_selector)),
+            Case((When("1.03.00"),), Outcome(commands_writers_music_selector=WHOLE_MUSIC)),
+        ),
+        otherwise=Outcome(commands_writers_music_selector=SINGLE_WHOLE_MUSIC),
+    )
+    reply = Rule(
+        "Dynamic and Soft report colour on advertised and earlier original controllers",
+        cases=(
+            Case((advertised,), Outcome(status_inline_music_snapshot=True)),
+            Case((When("1.07.00"),), Outcome(status_inline_music_snapshot=False)),
+        ),
+        otherwise=Outcome(status_inline_music_snapshot=True),
+    )
+    return selector, reply
+
+
+music = music_rules(_MATCH_PROTOCOL)
 
 music_modes = Rule(
     "music modes by product type and versions",
