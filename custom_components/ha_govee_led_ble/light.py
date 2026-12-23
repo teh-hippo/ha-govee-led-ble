@@ -376,7 +376,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if ATTR_BRIGHTNESS in kwargs:
             level = intents.Brightness(max(1, round(brightness_to_value((1, PERCENT_MAX), kwargs[ATTR_BRIGHTNESS]))))
         enable_all = not kwargs and self.coordinator.resolved.status.part_dialect is PartDialect.INDEXED
-        power = intents.Power(True) if enable_all or not self.is_on or self.assumed_state else None
+        needs_power = enable_all or not self.is_on or not self.coordinator.device.state.field("power").confirmed
+        power = intents.Power(True) if needs_power else None
         if colour is not None:
             self._kelvin_hint = colour.kelvin if isinstance(colour, intents.ColourTemp) else None
         if chosen is not None and chosen.source == "saved":

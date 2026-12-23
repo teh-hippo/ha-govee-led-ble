@@ -102,6 +102,24 @@ async def test_an_unlisted_mode_leaves_only_the_mode_unknown(hass, setup_entry, 
         assert state.attributes["color_mode"] == ColorMode.RGB
 
 
+@pytest.mark.parametrize("lamp", ["H617A"], indirect=True)
+@pytest.mark.parametrize("already_on", [True, False])
+async def test_brightness_retries_only_uncertain_power(hass, setup_entry, lamp, already_on) -> None:
+    lamp.power = already_on
+    await setup_entry("H617A")
+    lamp.ignore_writes = True
+    first = await call(hass, "light.govee_h617a", brightness=102)
+    assert first.attributes["assumed_state"]
+
+    lamp.ignore_writes = False
+    mark = len(lamp.written)
+    final = await call(hass, "light.govee_h617a", brightness=153)
+    expected = [] if already_on else [frame(0x33, 1, b"\x01")]
+    assert [data for data in lamp.written[mark:] if data[0] == 0x33] == [*expected, frame(0x33, 4, b"\x3c")]
+    assert final.state == STATE_ON and final.attributes["brightness"] == 153
+    assert not final.attributes.get("assumed_state")
+
+
 async def _reconnect(hass, entry) -> None:
     await entry.runtime_data.device.link.release()
     await entry.runtime_data.async_refresh()
