@@ -131,7 +131,12 @@ def test_camera_music_layout_depends_on_protocol_not_selector(protocol, selector
 @pytest.mark.parametrize("selector", [0x03, 0x0C, 0x0E, 0x11, 0x13])
 @pytest.mark.parametrize(
     ("sku", "protocol"),
-    [("H612A", "1/1"), ("H612A", "1/2"), ("H612A", "2/1"), ("H618A", "2/1"), ("H618A", "3/1"), ("H619A", "2/1")],
+    [
+        *(("H612A", protocol) for protocol in ("1/1", "1/2", "2/1")),
+        *((sku, "10/1") for sku in ("H617A", "H617C", "H617E", "H617F")),
+        *(("H618A", protocol) for protocol in ("2/1", "3/1")),
+        ("H619A", "2/1"),
+    ],
 )
 def test_strip_music_always_reports_styled_settings(sku, protocol, selector) -> None:
     model = MODELS[sku].resolve(protocol=protocol)
@@ -139,17 +144,6 @@ def test_strip_music_always_reports_styled_settings(sku, protocol, selector) -> 
     assert isinstance(reply, Reply) and reply.inline_music is not None
     assert reply.inline_music.sensitivity == 55
     assert reply.inline_music.style == 2
-    assert reply.inline_music.colour == (11, 22, 33)
-
-
-@pytest.mark.parametrize("sku", ["H617A", "H617C", "H617E", "H617F"])
-@pytest.mark.parametrize(
-    ("body", "style"), [((3, 55, 1, 1, 11, 22, 33), 1), ((4, 55, 1, 11, 22, 33), None)], ids=["rhythm", "other"]
-)
-def test_only_rhythm_reports_a_style(sku, body, style) -> None:
-    reply = decode(MODELS[sku].resolve(protocol="10/1"), frame(0xAA, 5, 0x13, *body))
-    assert isinstance(reply, Reply) and reply.inline_music is not None
-    assert (reply.inline_music.sensitivity, reply.inline_music.style) == (55, style)
     assert reply.inline_music.colour == (11, 22, 33)
 
 

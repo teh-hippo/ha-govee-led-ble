@@ -373,25 +373,6 @@ types:
       - id: rgb
         type: shared_values::rgb
         if: has_fixed_colour != 0
-  rhythm_style_music_reply:
-    doc: Only rhythm reports a style. Even uploaded modes carry the fixed-colour flag.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::music_mode
-      - id: raw_sensitivity
-        type: u1
-      - id: style
-        type: u1
-        if: mode_id == selectors::music_mode::rhythm
-      - id: has_fixed_colour
-        type: u1
-      - id: rgb
-        type: shared_values::rgb
-        if: has_fixed_colour != 0
-    instances:
-      sensitivity:
-        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
   low_blue_light_body:
     seq:
       - id: method
