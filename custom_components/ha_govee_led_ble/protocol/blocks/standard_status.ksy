@@ -304,6 +304,34 @@ types:
         value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
       uploaded:
         value: mode_id >= 48
+  bar_music_reply:
+    doc: Uploaded modes 73, 80, 81 and 82 report only the mode and sensitivity.  The others report a colour for each bar.
+    params:
+      - id: early
+        type: bool
+    seq:
+      - id: mode_id
+        type: u1
+      - id: raw_sensitivity
+        type: u1
+      - id: style
+        type: u1
+        if: mode_id == 3 or (early and mode_id == 5)
+      - id: has_fixed_colour
+        type: u1
+        if: not uploaded
+      - id: bar_colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: 2
+        if: not uploaded
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+      uploaded:
+        value: mode_id == 73 or (mode_id >= 80 and mode_id <= 82)
   floor_music_reply:
     doc: Older standalone readers take a colour flag even on codes that later readers treat as uploaded.
     seq:

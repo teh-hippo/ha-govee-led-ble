@@ -171,37 +171,12 @@ types:
             'standard_status::colour_mode::static': segmented_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::early_music': music_reply(true)
-            'standard_status::colour_mode::music': music_reply(false)
+            'standard_status::colour_mode::early_music': standard_status::bar_music_reply(true)
+            'standard_status::colour_mode::music': standard_status::bar_music_reply(false)
   whole_mode:
     seq:
       - id: modern
         type: segmented_reply
-  music_reply:
-    params:
-      - id: early
-        type: bool
-    seq:
-      - id: mode_id
-        type: u1
-      - id: raw_sensitivity
-        type: u1
-      - id: style
-        type: u1
-        if: mode_id == 3 or (early and mode_id == 5)
-      - id: fixed
-        type: u1
-        if: mode_id == 3 or mode_id == 5 or mode_id == 8 or mode_id == 9
-      - id: colours
-        type: shared_values::rgb
-        repeat: expr
-        repeat-expr: 2
-        if: mode_id == 3 or mode_id == 5 or mode_id == 8 or mode_id == 9
-      - id: unknown_tail
-        size-eos: true
-    instances:
-      sensitivity:
-        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
   upload_body:
     seq:
       - id: header

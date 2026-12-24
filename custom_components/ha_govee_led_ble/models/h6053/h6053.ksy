@@ -170,16 +170,10 @@ types:
           cases:
             'standard_status::colour_mode::whole_static': ambiguous_reply
             'standard_status::colour_mode::static': ambiguous_reply
-            'standard_status::colour_mode::early_music': music_mode
-            'standard_status::colour_mode::music': music_mode
+            'standard_status::colour_mode::early_music': standard_status::bar_music_reply(true)
+            'standard_status::colour_mode::music': standard_status::bar_music_reply(false)
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-  music_mode:
-    seq:
-      - id: mode_id
-        type: u1
-      - id: unknown_tail
-        size-eos: true
   report:
     seq:
       - id: report

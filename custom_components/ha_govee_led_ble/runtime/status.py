@@ -566,7 +566,7 @@ def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
 
 def _music_observation(body: Any, *, inline_all: bool = False) -> InlineMusicObservation | None:
     if hasattr(body, "reported_sensitivity"):
-        return InlineMusicObservation(body.reported_sensitivity, None, complete=False)
+        return InlineMusicObservation(body.reported_sensitivity, None, complete=False, style=None)
     if getattr(body, "raw_sensitivity", None) is None or not any(
         hasattr(body, name) for name in ("uploaded", "has_colour_flag", "colour_flag", "has_fixed_colour", "has_rgb")
     ):

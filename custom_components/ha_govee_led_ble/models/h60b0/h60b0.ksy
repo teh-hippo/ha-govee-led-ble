@@ -777,7 +777,7 @@ types:
         type:
           switch-on: selector
           cases:
-            'read_mode::music': music_reply
+            'read_mode::music': standard_status::short_music_reply
             'read_mode::scene': scene_reply
             'read_mode::diy': diy_reply
             'read_mode::whole': named_mode_reply
@@ -797,12 +797,6 @@ types:
     seq:
       - id: unknown_tail
         size-eos: true
-  music_reply:
-    seq:
-      - id: mode_id
-        type: u1
-      - id: sensitivity
-        type: u1
   report:
     seq:
       - id: report

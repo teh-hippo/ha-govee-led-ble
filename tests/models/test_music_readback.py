@@ -195,6 +195,42 @@ def test_original_strip_music_replies(sku, selector, body, colour, complete) -> 
     assert (detail.sensitivity, detail.colour, detail.complete) == (99, colour, complete)
 
 
+def test_h605c_music_always_reports_its_style_and_colour() -> None:
+    for code in (3, 5):
+        reply = decode(MODELS["H605C"].resolve(protocol="1/1"), frame(0xAA, 5, 0x13, code, 120, 1, 1, 11, 22, 33))
+        assert isinstance(reply, Reply) and reply.inline_music is not None
+        detail = reply.inline_music
+        assert (detail.sensitivity, detail.style, detail.colour) == (99, 1, (11, 22, 33))
+
+
+def test_h60b0_music_reports_only_its_sensitivity() -> None:
+    reply = decode(MODELS["H60B0"].resolve(protocol="1/1"), frame(0xAA, 5, 0x13, 48, 120, 1, 1, 11, 22, 33))
+    assert isinstance(reply, Reply) and reply.inline_music is not None
+    detail = reply.inline_music
+    assert (detail.sensitivity, detail.style, detail.colour, detail.complete) == (99, None, None, False)
+
+
+@pytest.mark.parametrize("sku", ["H6046", "H6053"])
+@pytest.mark.parametrize(
+    ("selector", "body", "style", "complete"),
+    [
+        (0x13, (3, 120, 1, 0), 1, True),
+        (0x13, (3, 120, 1, 1, 11, 22, 33, 44, 55, 66), 1, False),
+        (0x13, (5, 120, 0), None, True),
+        (0x13, (5, 120, 1, 11, 22, 33, 44, 55, 66), None, False),
+        (0x0C, (5, 120, 1, 0), 1, True),
+        (0x0C, (6, 120, 1, 11, 22, 33, 44, 55, 66), None, False),
+        (0x13, (73, 120, 0, 0), None, False),
+    ],
+)
+def test_bar_music_reports_its_settings_without_choosing_a_bar_colour(sku, selector, body, style, complete) -> None:
+    reply = decode(MODELS[sku].resolve(protocol="1/1"), frame(0xAA, 5, selector, *body))
+    assert isinstance(reply, Reply) and reply.fields["mode"] == ("music", body[0])
+    detail = reply.inline_music
+    assert detail is not None and detail.colour is None
+    assert (detail.sensitivity, detail.style, detail.complete) == (99, style, complete)
+
+
 def test_hdmi_music_requires_an_exact_fixed_colour_flag() -> None:
     reply = decode(MODELS["H8604"].resolve(protocol="1/1"), frame(0xAA, 5, 0x13, 5, 55, 2, 1, 2, 3, 4, 5))
     assert isinstance(reply, Reply) and reply.inline_music is not None
