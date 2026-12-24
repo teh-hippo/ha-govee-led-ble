@@ -52,6 +52,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start("a4", fixed=800))
     yield spec.design(unit.menu.spatial, via.upload_then_start)
 
-    yield spec.reports(read.bulk_parts, read.mode, read.colour_if_present)
+    yield spec.reports(read.bulk_parts, read.mode)
     if split:
         yield spec.reports(read.sections(4, combined=levels))
+    else:
+        yield spec.reports(read.colour_if_present)

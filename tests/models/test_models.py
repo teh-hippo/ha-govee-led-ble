@@ -2,13 +2,11 @@
 
 import json
 import re
-from collections import Counter
+from collections.abc import Iterator
 from dataclasses import replace
 from enum import IntEnum
 from hashlib import sha256
-from itertools import permutations, product
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 from homeassistant.components.bluetooth import BluetoothServiceInfo
@@ -19,7 +17,7 @@ from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_i
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effect_names import every_category, supported_categories
-from custom_components.ha_govee_led_ble.effects.compiler import compile_content, reported_signatures
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
@@ -27,66 +25,52 @@ from custom_components.ha_govee_led_ble.effects.templates import layered_templat
 from custom_components.ha_govee_led_ble.models import catalogue, registry
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
-from custom_components.ha_govee_led_ble.models.geometry import ConfiguredStrings
+from custom_components.ha_govee_led_ble.models.h61f5 import presets as lamp_presets
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
+from custom_components.ha_govee_led_ble.models.product import (
+    Declaration,
+    Design,
+    Operation,
+    Operations,
+    Product,
+    Reports,
+    Resolved,
+    Specification,
+    Unit,
+    Video,
+)
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     COLOUR_SEGMENTS,
     DISPLAY_SETTING_READS,
-    EARLY_GRADUAL_QUERY,
     MUSIC_PALETTE,
-    POWER_ON_STATE_QUERY,
     RGBIC_LOCAL_SCENES,
-    STANDARD_MUSIC_MODES,
     STANDARD_PALETTE,
-    WIFI_VERSION_READS,
     Capability,
-    Case,
     Clock,
-    ConnectRead,
     Control,
     EffectKind,
-    EffectRoute,
-    Evidence,
-    Geometry,
     InlineVideoState,
-    Model,
     Music,
     MusicMode,
-    MusicModeOverride,
     MusicPreset,
-    Outcome,
-    PaintSpec,
     PictureStyle,
     PolledRead,
     ProtocolId,
-    Queries,
     Read,
     Recipe,
     Register,
     RgbicMusicOptions,
-    Rule,
     Scenes,
     SectionLayout,
-    Start,
     Transfer,
     VideoLayout,
-    VideoMode,
     VideoSetting,
     VideoSubmode,
-    When,
     WhiteBalanceScale,
     WholeColourLayout,
-    any_identity,
-    build,
-    outcomes,
     part_mask_bits,
-    resolve,
-    resolve_rules,
-    rgbic_layered_presets,
-    rgbic_music,
 )
-from custom_components.ha_govee_led_ble.protocol.converters import segment_mask_pair
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import (
     QUERY_PREFIX,
@@ -97,9 +81,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 )
 from custom_components.ha_govee_led_ble.protocol.writers import (
     bulk_status,
-    early_commands,
     effect_bodies,
-    paired_colour,
     parts,
     power_on,
     projector,
@@ -113,6 +95,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     DREAMVIEW_MODULE,
     DREAMVIEW_SAME_BRIGHTNESS,
     Brightness,
+    Colour,
+    ColourTemp,
     MusicIntent,
     PaintDiy,
     PaletteDiy,
@@ -121,6 +105,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Query,
     RefreshInstallation,
     Scene,
+    SegmentColour,
+    SegmentColourTemp,
     SetLightCount,
     SetLogo,
     SetRegister,
@@ -128,6 +114,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SwapParts,
     VideoIntent,
     cancel_light_count,
+    check_video,
     evidence,
     frames,
     inline_video,
@@ -135,13 +122,24 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import bulk_frames, frame
-from tests.lamps import HPAGES, HRGBIC, HVIDEO, INDEXED_PARTS, PAIRED_MUSIC, PARTS, SIZED_PALETTE
-from tests.models.check import _bar_colour_settings, _recipes, _settings, _templates, check
-from tests.models.check import parts as check_parts
+from tests.lamps import DIRECT_VIDEO, HPAGES, HRGBIC, INDEXED_PARTS, PARTS
+lazy from tests.models.check import check
+
+
+def _music_model(music: Music, lights: int = 15) -> Resolved:
+    model = HRGBIC.resolve()
+    return replace(
+        model,
+        declarations=(
+            *tuple(d for d in model.declarations if d not in (model.music_spec, model.layout)),
+            Specification.layout(lights=lights),
+            Specification.music(music, Operations.music),
+        ),
+    )
 
 
 def test_sized_palette_variants_must_be_distinct_and_match_the_upload() -> None:
-    family = next(iter(SIZED_PALETTE.native_families.values()))
+    family = next(iter(registry.MODELS["H60B2"].resolve().native_families.values()))
     variant = family.variants[0]
     with pytest.raises(ValueError, match="distinct variants"):
         replace(family, variants=(variant, variant))
@@ -159,6 +157,7 @@ MODELS = list(registry.MODELS.values())
 @pytest.mark.parametrize(
     ("kind", "version", "operation", "default"),
     [
+        (SceneType.PLAIN, 1, 0, True),
         (SceneType.PLAIN, 2, 0, False),
         (SceneType.PALETTE, 1, 1, False),
         (SceneType.LAYERED, 0, 2, True),
@@ -174,12 +173,12 @@ def test_scene_operation_admission(kind: SceneType, version: int, operation: int
     axis = Scenes("test", operations=frozenset({operation}))
     assert axis.accepts(scene)
     assert not replace(axis, operations=frozenset()).accepts(scene)
-    assert not replace(axis, uploads=False).accepts(scene)
+    assert replace(axis, uploads=False).accepts(scene) is (kind is SceneType.PLAIN)
 
 
 @pytest.mark.parametrize("sku", ["H617A", "H6020", "H6102", "H6125", "H60A6", "H7020", "H7029"])
 def test_diy_report_preserves_unsigned_selector_identity(sku: str) -> None:
-    model = registry.MODELS[sku]
+    model = registry.MODELS[sku].resolve(protocol="1/1")
     root = schema_root(model.schema)
     if model.status.bulk:
         payload = bytes.fromhex("05 03 0a fe ff")
@@ -197,7 +196,7 @@ def test_diy_report_preserves_unsigned_selector_identity(sku: str) -> None:
 
 @pytest.mark.parametrize(("firmware", "code"), [("1.03.00", 7), ("1.03.01", 263)])
 def test_h6102_scene_report_uses_resolved_layout(firmware: str, code: int) -> None:
-    model = resolve(registry.MODELS["H6102"], firmware, "1.00.03", ProtocolId(1, 1))
+    model = registry.MODELS["H6102"].resolve(protocol="1/1", firmware=firmware, hardware="1.00.03")
     reply = status.decode(model, frame(0xAA, 5, 4, 7, 1))
     assert isinstance(reply, status.Reply)
     assert reply.fields["mode"] == ("scene", code)
@@ -216,7 +215,7 @@ def test_h6102_scene_report_uses_resolved_layout(firmware: str, code: int) -> No
 def test_h7046_music_companions_and_sensitivity(
     slug: str, count: int, parameters: tuple[tuple[str, object], ...], body: str
 ) -> None:
-    model = registry.MODELS["H7046"]
+    model = registry.MODELS["H7046"].resolve(protocol="1/1")
     data = bytes.fromhex(body)
     palette = ((1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12))
     intent = MusicIntent(slug, 90, palette=palette[:count], parameters=parameters, power_on=False)
@@ -227,7 +226,7 @@ def test_h7046_music_companions_and_sensitivity(
 
 @pytest.mark.parametrize("protocol", [ProtocolId(1, 1), ProtocolId(2, 1)])
 def test_h6042_music_repeats_style_and_bass_in_the_selector(protocol: ProtocolId) -> None:
-    model = resolve(registry.MODELS["H6042"], "1.00.06", "3.05.01", protocol)
+    model = registry.MODELS["H6042"].resolve(protocol=str(protocol), firmware="1.00.06", hardware="3.05.01")
     options = (("style", "soft"), ("heavy_bass", True))
     intent = MusicIntent("rhythm", 90, palette=((1, 2, 3),), parameters=options, power_on=False)
     selector = frame(0x33, 5, 0x13, 90, 75, 1, 1)
@@ -239,7 +238,7 @@ def test_h6042_music_repeats_style_and_bass_in_the_selector(protocol: ProtocolId
 
 
 def test_h7046_music_reports_do_not_interpret_palette_bytes_as_inline_style() -> None:
-    model = registry.MODELS["H7046"]
+    model = registry.MODELS["H7046"].resolve(protocol="1/1")
     reply = status.decode(model, frame(0xAA, 0x05, 0x13, 0x51, 0x63, 8, 1, 255, 0, 0))
     assert isinstance(reply, status.Reply)
     assert reply.fields == {"mode": ("music", 0x51)}
@@ -250,7 +249,7 @@ def test_h7046_music_reports_do_not_interpret_palette_bytes_as_inline_style() ->
 
 
 def test_h7046_grouped_ack_has_no_native_scene_prefix() -> None:
-    model = registry.MODELS["H7046"]
+    model = registry.MODELS["H7046"].resolve(protocol="1/1")
     assert status.decode(model, frame(0xA4, 0x62, 0, 1)) == status.Ack(("ack", 0xA4, 0x62), True)
     assert status.decode(model, frame(0xA4, 0x62, 1, 0)) == status.Ack(("ack", 0xA4, 0x62), False)
 
@@ -268,15 +267,20 @@ def test_h7046_grouped_ack_has_no_native_scene_prefix() -> None:
     ],
 )
 def test_native_scenes_leave_out_the_catalogue_marker(sku: str, scene: str, start: str) -> None:
-    model = resolve(registry.MODELS[sku], "1.01.26", "3.07.01", ProtocolId(1, 2))
+    model = registry.MODELS[sku].resolve(protocol="1/2", firmware="1.01.26", hardware="3.07.01")
     assert model.scenes is not None
     sent = frames(model, Scene(scene))
     assert sent[0].startswith(bytes.fromhex(start))
     assert sent[-1] == standard_commands.scene_selector(model.scenes.by_name[scene].code)
 
 
+def test_versioned_plain_scene_sends_only_its_selector() -> None:
+    model = registry.MODELS["H60B2"].resolve(protocol="1/1")
+    assert frames(model, Scene("sunrise b")) == [standard_commands.scene_selector(2)]
+
+
 def test_a_native_scene_without_its_marker_is_refused() -> None:
-    family = registry.MODELS["H60A6"].native_families[797]
+    family = registry.MODELS["H60A6"].resolve(protocol="1/1").native_families[797]
     assert family.from_catalogue(family.to_catalogue(b"\x01")) == b"\x01"
     with pytest.raises(ValueError, match="no marker"):
         family.from_catalogue(b"\x01")
@@ -284,10 +288,10 @@ def test_a_native_scene_without_its_marker_is_refused() -> None:
 
 def test_combined_installed_count_uses_factory_limit_after_reconnect() -> None:
     base = registry.MODELS["H7046"]
-    model = resolve(base, "1.01.26", "3.07.01", (1, 3), lights=554)
+    model = base.resolve(protocol="1/3", firmware="1.01.26", hardware="3.07.01", lights=554)
     assert model.segments == 10
     (packet,) = bulk_frames(bytes.fromhex("4003044c14010101"))
-    reply = status.decode(model, packet, BulkAssembly(), factory_geometry=lambda: base.geometry)
+    reply = status.decode(model, packet, BulkAssembly(), factory_geometry=lambda: base.resolve(protocol="1/3").geometry)
     assert isinstance(reply, status.Reply)
     assert reply.fields == {"physical_ic_count": 1100, "power": True}
     assert reply.identity == {"physical_ic_count": "1100"}
@@ -339,30 +343,31 @@ def test_scene_activation_keeps_music_code_separate(sku: str, music: bytes, expe
 
 
 @pytest.mark.parametrize("sku", ["H6099", "H66A0", "H8604", "H6199"])
-def test_video_scene_uploads_exclude_graffiti_and_native_operations(sku: str) -> None:
-    scenes = resolve(registry.MODELS[sku], "1.10.00", "1.00.02", ProtocolId(1, 1)).scenes
+def test_video_scene_uploads_accept_layered_graffiti_and_native_operations(sku: str) -> None:
+    scenes = registry.MODELS[sku].resolve(protocol="1/1", firmware="1.10.00", hardware="1.00.02").scenes
     assert scenes is not None
     assert scenes.accepts(CatalogueScene("Layered", 401, SceneType.LAYERED, b"", scene_format=1))
     for kind in (SceneType.GRAFFITI, SceneType.NATIVE):
-        assert not scenes.accepts(CatalogueScene("Unsupported", 401, kind, b""))
+        assert scenes.accepts(CatalogueScene("Supported", 401, kind, b""))
 
 
 @pytest.mark.parametrize("sku", ["H617A", "H617C", "H617E", "H617F", "H618A", "H619A"])
 @pytest.mark.parametrize("firmware", ["1.05.99", "1.06.00"])
 def test_segmented_scene_operations(sku: str, firmware: str) -> None:
     model = registry.MODELS[sku]
-    scenes = resolve(model, firmware, "1.00.03", min(model.identity.protocol_ids)).scenes
+    scenes = model.resolve(protocol=str(min(model.identity.protocol_ids)), firmware=firmware, hardware="1.00.03").scenes
     assert scenes is not None
     assert scenes.accepts(CatalogueScene("Original", 401, SceneType.LAYERED, b""))
     assert scenes.accepts(CatalogueScene("Extended", 402, SceneType.LAYERED, b"", scene_format=1)) == (
         firmware == "1.06.00"
     )
     assert not scenes.accepts(CatalogueScene("Graffiti", 403, SceneType.GRAFFITI, b""))
+    assert not scenes.accepts(CatalogueScene("Native", 404, SceneType.NATIVE, b""))
 
 
 @pytest.mark.parametrize("protocol", [ProtocolId(1, 1), ProtocolId(2, 1)])
 def test_h600b_scene_operations(protocol: ProtocolId) -> None:
-    model = resolve(registry.MODELS["H600B"], "1.00.11", "4.01.01", protocol)
+    model = registry.MODELS["H600B"].resolve(protocol=str(protocol), firmware="1.00.11", hardware="4.01.01")
     assert model.scenes is not None
     for kind in (SceneType.PLAIN, SceneType.PALETTE):
         assert model.scenes.accepts(CatalogueScene("Supported", 401, kind, b""))
@@ -370,8 +375,10 @@ def test_h600b_scene_operations(protocol: ProtocolId) -> None:
         assert not model.scenes.accepts(CatalogueScene("Unsupported", 401, kind, b""))
 
 
-def test_h6046_held_poll_keeps_state_and_segments_fresh() -> None:
-    model = registry.MODELS["H6046"]
+@pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2", None])
+def test_h6046_held_poll_keeps_state_and_segments_fresh(protocol: str | None) -> None:
+    model = registry.MODELS["H6046"].resolve(protocol=protocol)
+    assert frames(model, Query(Read.COLOUR_MODE))[0] == frame(QUERY_PREFIX, 0x05, 1)
     assert {
         PolledRead(Read.POWER, Clock.EVERY_POLL),
         PolledRead(Read.BRIGHTNESS, Clock.STATE),
@@ -382,19 +389,57 @@ def test_h6046_held_poll_keeps_state_and_segments_fresh() -> None:
 
 @pytest.mark.parametrize(("sku", "firmware"), [("H6046", "1.00.00"), ("H6053", "1.00.11"), ("H6053", "1.00.12")])
 def test_bar_part_flags_follow_the_reference(sku: str, firmware: str) -> None:
-    model = resolve(registry.MODELS[sku], firmware, "1.00.00", (1, 1))
+    model = registry.MODELS[sku].resolve(protocol="1/1", firmware=firmware, hardware="1.00.00")
     for wire_mask in range(256):
         packet = frame(QUERY_PREFIX, 0x33, wire_mask)
         reply = status.decode(model, packet)
         mask = wire_mask if wire_mask in (0x00, 0x01, 0x10, 0x11) else 0
-        assert reply == status.Reply(("parts", 0), {("part", 0): bool(mask & 0x01), ("part", 4): bool(mask & 0x10)})
+        fields = {("part", 0): bool(mask & 0x01), ("part", 4): bool(mask & 0x10)}
+        if mask == wire_mask:
+            assert reply == status.Reply(("parts", 0), fields)
+        else:
+            assert reply == status.Reply(("parts", 0), display_only=fields)
         parsed = parse(schema_root(model.schema).Notify, packet, model.segments, model.status.segment_group_size)
         assert parsed.body.body.wire_mask == wire_mask
 
 
+@pytest.mark.parametrize(
+    ("firmware", "reply", "selector"), [("1.00.11", Read.COLOUR_MODE, 0x0D), ("1.00.12", Read.SEGMENTS, 0x15)]
+)
+def test_h6053_bar_colour_confirmation_follows_the_writer(firmware: str, reply: Read, selector: int) -> None:
+    model = registry.MODELS["H6053"].resolve(protocol="1/1", firmware=firmware, hardware="1.00.00")
+    for intent in (SegmentColour((((1,), (1, 2, 3)),)), SegmentColourTemp((1,), 4000)):
+        assert frames(model, intent)[0][:3] == bytes((0x33, 5, selector))
+        assert evidence(model, intent) is reply
+        assert reply in model.reads
+
+
+@pytest.mark.parametrize(("protocol", "selector", "code"), [("1/1", 0x0C, 5), ("2/1", 0x13, 3)])
+def test_h6053_music_targets_match_the_bar_switches(protocol: str, selector: int, code: int) -> None:
+    model = registry.MODELS["H6053"].resolve(protocol=protocol, firmware="1.00.11", hardware="1.00.00")
+    assert model.music
+    rhythm = next(mode for mode in model.music.modes if mode.slug == "rhythm")
+    with pytest.raises(ValueError, match="distinct positive masks"):
+        replace(rhythm, colour_targets={"left_bar": 1, "right_bar": 1})
+    for target, mask in (("left_bar", 1), ("right_bar", 16), ("both", 17)):
+        intent = MusicIntent("rhythm", 50, colour_target=target, colour=(1, 2, 3), power_on=False)
+        assert frames(model, intent) == [frame(0x33, 5, selector, code, 50, 0, 1, mask, 1, 2, 3)]
+
+
+def test_h6053_missing_protocol_uses_extended_music_before_firmware_gate() -> None:
+    product = registry.MODELS["H6053"]
+    missing = product.resolve(firmware="1.00.11", hardware="1.00.00")
+    modern = product.resolve(protocol="2/1", firmware="1.08.00", hardware="1.00.00")
+    assert missing.music and modern.music
+    assert missing.music.modes == modern.music.modes
+    for mode in modern.music.modes:
+        intent = MusicIntent(mode.slug, 50, power_on=False)
+        assert frames(missing, intent) == frames(modern, intent)
+
+
 def test_h6046_whole_bar_mode_reads_segmented_kelvin() -> None:
     reply = status.decode(
-        registry.MODELS["H6046"],
+        registry.MODELS["H6046"].resolve(protocol="1/1"),
         frame(QUERY_PREFIX, 0x05, 0x0D, bytes.fromhex("000fa00000")),
     )
     assert isinstance(reply, status.Reply)
@@ -413,14 +458,19 @@ def test_h6046_whole_bar_mode_reads_segmented_kelvin() -> None:
     ],
 )
 def test_h6046_music_mode_identity_ignores_ambiguous_style_layout(payload: str) -> None:
-    reply = status.decode(registry.MODELS["H6046"], frame(QUERY_PREFIX, 0x05, 0x13, bytes.fromhex(payload)))
+    reply = status.decode(
+        registry.MODELS["H6046"].resolve(protocol="1/1"), frame(QUERY_PREFIX, 0x05, 0x13, bytes.fromhex(payload))
+    )
     assert isinstance(reply, status.Reply) and reply.fields == {"mode": ("music", 5)}
 
 
 def test_h6046_accepts_a_palette_scene_upload_and_its_acknowledgement() -> None:
-    model = registry.MODELS["H6046"]
+    model = registry.MODELS["H6046"].resolve(protocol="1/1")
     assert model.scenes is not None
-    model = replace(model, scenes=replace(model.scenes, catalogue="h600a"))
+    model = replace(
+        model,
+        declarations=tuple(replace(d, catalogue="h600a") if isinstance(d, Scenes) else d for d in model.declarations),
+    )
     assert model.scenes is not None
     key, scene = next((key, scene) for key, scene in model.scenes.by_name.items() if scene.template == (1172, 1234))
 
@@ -434,7 +484,7 @@ def test_h6046_accepts_a_palette_scene_upload_and_its_acknowledgement() -> None:
 
 
 def test_h6046_admits_structural_graffiti_uploads() -> None:
-    model = registry.MODELS["H6046"]
+    model = registry.MODELS["H6046"].resolve(protocol="1/1")
     sent = effect_bodies.graffiti_scene(bytes.fromhex("01000000000000000100000000"))
     assert guard(model.schema, sent) == sent
     assert status.reply_keys(model, sent) == [None] * (len(sent) - 1) + [("ack", 0xA3, 0x07)]
@@ -442,31 +492,17 @@ def test_h6046_admits_structural_graffiti_uploads() -> None:
         guard(HPAGES.schema, sent)
 
 
-@pytest.mark.parametrize("index", [-1, 3, True])
-def test_indexed_part_checker_rejects_invalid_indices(index) -> None:
-    assert not check_parts(INDEXED_PARTS)
-    model = replace(INDEXED_PARTS, parts=(replace(INDEXED_PARTS.parts[0], enable=index),))
-    assert any("indexed parts need" in error for error in check_parts(model))
-
-
-@pytest.mark.parametrize("combined", ["writer", "read", "default"])
-def test_indexed_part_checker_keeps_combined_contract_separate(combined) -> None:
-    model = INDEXED_PARTS
-    if combined == "read":
-        model = replace(model, status=replace(model.status, bulk=frozenset({Read.PARTS})))
-    else:
-        writers = (
-            replace(model.commands.writers, part_mask=parts.combined)
-            if combined == "writer"
-            else PARTS.commands.writers
-        )
-        model = replace(model, commands=replace(model.commands, writers=writers))
-    assert any("indexed parts need" in error for error in check_parts(model))
+def test_indexed_parts_are_written_independently() -> None:
+    model = INDEXED_PARTS.resolve()
+    assert len(model.parts) == 3
+    for part in model.parts:
+        for on in (True, False):
+            assert frames(model, PartPower(part.key, on)) == [parts.indexed_enable(part.enable, on)]
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
-def test_brightness_reports_use_the_resolved_register(model: Model) -> None:
-    for resolved in outcomes(model):
+def test_brightness_reports_use_the_resolved_register(model: Product) -> None:
+    for resolved in model.variants:
         offset = b"\x02" if model.sku == "H607C" else b""  # its report puts another byte first
         raw = (bytes([0xEE, 0x20]) + offset + bytes([resolved.commands.brightness(50)])).ljust(19, b"\0")
         packet = raw + bytes([xor_checksum(raw)])
@@ -474,53 +510,30 @@ def test_brightness_reports_use_the_resolved_register(model: Model) -> None:
 
 
 @pytest.mark.parametrize(
-    ("pair", "hardware", "raw"),
+    "model",
     [
-        ((1, 1), None, 254),
-        ((1, 2), "2.01.00", 254),
-        ((2, 1), "1.00.02", 100),
-        ((2, 2), "1.00.02", 100),
-        ((3, 1), "1.00.02", 100),
+        registry.MODELS["H6097"].resolve(protocol="1/1"),
+        registry.MODELS["H6099"].resolve(protocol="1/1"),
+        registry.MODELS["H605C"].resolve(protocol="1/1"),
     ],
-)
-def test_h6117_brightness_follows_protocol(pair: tuple[int, int], hardware: str | None, raw: int) -> None:
-    model = resolve(registry.MODELS["H6117"], "1.06.00", hardware, ProtocolId(*pair))
-    assert frames(model, Brightness(100)) == [frame(0x33, 4, raw)]
-    assert status.decode(model, frame(0xEE, 0x20, raw)) == status.Reply((status.REPORT, 0x20), {"brightness": 100})
-
-
-@pytest.mark.parametrize(
-    ("changes", "error"),
-    [
-        ({"inline_zones": True}, "picture/capture video cannot also use inline video"),
-        ({"three_submodes": True}, "picture/capture video cannot also use inline video"),
-        ({"modes": (VideoMode("movie", 2),)}, "picture/capture video requires movie/game sources and a mode read"),
-    ],
-)
-def test_picture_capture_layout_rejects_incompatible_axes(changes, error) -> None:
-    assert HVIDEO.video is not None
-    model = replace(HVIDEO, video=replace(HVIDEO.video, layout=VideoLayout.PICTURE_CAPTURE, **changes))
-    assert error in _settings(model)
-
-
-@pytest.mark.parametrize(
-    ("layout", "inline"),
-    [
-        (VideoLayout.PICTURE_CAPTURE, False),
-        (VideoLayout.PICTURE_CAPTURE_NORMALISED, False),
-        (VideoLayout.STANDARD, True),
-    ],
+    ids=lambda m: m.sku,
 )
 @pytest.mark.parametrize("mode", ["movie", "game"])
 @pytest.mark.parametrize("fields", [{}, {"saturation": 43}])
-def test_fresh_video_templates_admit_partial_requests_without_physical_frames(layout, inline, mode, fields) -> None:
-    assert HVIDEO.video is not None
-    model = replace(HVIDEO, video=replace(HVIDEO.video, layout=layout, inline_zones=inline))
+def test_fresh_video_templates_admit_partial_requests_without_physical_frames(model: Resolved, mode, fields) -> None:
     content = {"kind": "video", "mode": mode, **fields}
-    with patch("tests.models.check._authored", return_value={"partial": content}):
-        assert _templates(model) == []
+    intent = compile_content(model, content).intent
+    assert isinstance(intent, VideoIntent)
+    assert check_video(model, intent) == ()
     with pytest.raises(ValueError, match="requires a fresh mode reply"):
-        frames(model, compile_content(model, content).intent)
+        frames(model, intent)
+
+
+def _validate_video_template(model: Resolved, content: dict[str, object]) -> None:
+    intent = compile_content(model, content).intent
+    assert isinstance(intent, VideoIntent)
+    for step in check_video(model, intent):
+        frames(model, step)
 
 
 @pytest.mark.parametrize(
@@ -533,11 +546,16 @@ def test_fresh_video_templates_admit_partial_requests_without_physical_frames(la
     ],
 )
 def test_fresh_video_templates_refuse_invalid_fields_and_unsupported_settings(fields, error) -> None:
-    assert HVIDEO.video is not None
-    model = replace(HVIDEO, video=replace(HVIDEO.video, layout=VideoLayout.PICTURE_CAPTURE))
+    base = DIRECT_VIDEO.resolve()
+    model = replace(
+        base,
+        declarations=tuple(
+            replace(d, edit=Operations.edit_fresh_video) if isinstance(d, Video) else d for d in base.declarations
+        ),
+    )
     content = {"kind": "video", "mode": "movie", **fields}
-    with patch("tests.models.check._authored", return_value={"invalid": content}):
-        assert any(error in alarm for alarm in _templates(model))
+    with pytest.raises(ValueError, match=error):
+        _validate_video_template(model, content)
 
 
 @pytest.mark.parametrize(("mode", "accepted"), [(0, True), (1, True), (0x30, False), (0x31, False)])
@@ -553,7 +571,7 @@ def test_h6179_accepts_only_inline_whole_music_writes(mode: int, accepted: bool)
 
 @pytest.mark.parametrize(("sensitivity", "colour_flag"), [(99, 2), (255, 0), (255, 255)])
 def test_h6179_music_replies_accept_noncanonical_report_values(sensitivity: int, colour_flag: int) -> None:
-    model = registry.MODELS["H6179"]
+    model = registry.MODELS["H6179"].resolve(protocol="1/1")
     raw = bytes([0xAA, 0x05, 0x0E, 0, sensitivity, colour_flag, 17, 34, 51]) + bytes(10)
     reply = status.decode(model, raw + bytes([xor_checksum(raw)]))
     assert isinstance(reply, status.Reply)
@@ -584,9 +602,9 @@ def test_models_found() -> None:
 
 def test_rgbic_energetic_companion_precedes_selector_only_when_requested() -> None:
     music = Music(recipe=Recipe.RGBIC, rgbic=RgbicMusicOptions(energetic_companion=True))
-    model = resolve(replace(HRGBIC, music=music), None, None)
+    model = _music_model(music)
     intent = MusicIntent("energetic", power_on=False)
-    selector = frames(resolve(HRGBIC, None, None), intent)
+    selector = frames(HRGBIC.resolve(), intent)
     assert len(selector) == 1 and selector[0][:5] == bytes.fromhex("33 05 13 05 63")
     body = bytes.fromhex("05 07 ff0000 ff7f00 ffff00 00ff00 0000ff 00ffff 8b00ff 01 00")
     assert frames(model, intent) == fragment_byte_indexed(0x41, body) + selector
@@ -595,9 +613,8 @@ def test_rgbic_energetic_companion_precedes_selector_only_when_requested() -> No
 
 
 def test_rgbic_music_recipe_preserves_declared_selector_codes() -> None:
-    model = replace(
-        HRGBIC,
-        music=Music(
+    resolved = _music_model(
+        Music(
             recipe=Recipe.RGBIC,
             modes=(
                 MusicMode("energetic", 0x10),
@@ -607,7 +624,6 @@ def test_rgbic_music_recipe_preserves_declared_selector_codes() -> None:
             ),
         ),
     )
-    resolved = resolve(model, "1.03.01", "1.00.03", ProtocolId(10, 1))
     assert resolved.music is not None
     assert [mode.code for mode in resolved.music.modes[:4]] == [0x10, 0x11, 0x12, 0x13]
     assert next(mode for mode in resolved.music.modes if mode.slug == "piano_keys").preset is not None
@@ -619,7 +635,9 @@ def test_rgbic_music_recipe_preserves_declared_selector_codes() -> None:
 )
 @pytest.mark.parametrize("protocol_id", [None, ProtocolId(10, 1)])
 def test_physical_paint_requires_a_destination(sku, count, protocol_id) -> None:
-    model = resolve(registry.MODELS[sku], "1.06.00", "1.00.03", protocol_id)
+    model = registry.MODELS[sku].resolve(
+        protocol=str(protocol_id) if protocol_id else None, firmware="1.06.00", hardware="1.00.03"
+    )
     content = {
         "kind": "painted",
         "effect": "clockwise",
@@ -651,7 +669,7 @@ def test_physical_paint_requires_a_destination(sku, count, protocol_id) -> None:
 def test_physical_paint_upload_uses_direction_not_catalogue_id(
     style: str, direction: int, sku: str, protocol: ProtocolId, count: int, slot: int | None, start: int
 ) -> None:
-    model = resolve(registry.MODELS[sku], None, None, protocol)
+    model = registry.MODELS[sku].resolve(protocol=str(protocol))
     content = {
         "kind": "painted",
         "effect": style,
@@ -666,7 +684,7 @@ def test_physical_paint_upload_uses_direction_not_catalogue_id(
 
 
 def test_h60a6_native_paint_uses_its_own_family() -> None:
-    model = registry.MODELS["H60A6"]
+    model = registry.MODELS["H60A6"].resolve(protocol="1/1")
     preset = projection.templates(model)["template:native:15"]
     assert preset["family"] == 798
     sent = frames(model, compile_content(model, preset).intent)
@@ -678,7 +696,7 @@ def test_h60a6_native_paint_uses_its_own_family() -> None:
 
 
 def test_paint_maps_the_centre_and_each_ring() -> None:
-    model = registry.MODELS["H60A6"]
+    model = registry.MODELS["H60A6"].resolve(protocol="1/1")
     paint = projection.catalogue(model)["painted"]
     assert paint["count"] == 133
     segments = [[1, 2, 3] if i in (0, 1, 13, 37, 73, 121) else None for i in range(paint["count"])]
@@ -696,12 +714,69 @@ def test_paint_maps_the_centre_and_each_ring() -> None:
         compile_content(model, content, diy_code=254)
 
 
-@pytest.mark.parametrize(("firmware", "limit", "styles"), [("1.01.19", 4, [6, 7]), ("1.01.20", 8, [8, 6, 7])])
-def test_h6127_original_palette_limits(firmware: str, limit: int, styles: list[int]) -> None:
-    model = resolve(registry.MODELS["H6127"], firmware, "1.00.01", (1, 1))
-    assert model.palette is not None
-    assert {family.code: family.palette_max for family in model.palette.families} == dict.fromkeys(range(5), limit)
-    assert [style.code for style in model.palette.families[-1].substyles] == styles
+@pytest.mark.parametrize("sku", ["H6102", "H6127"])
+@pytest.mark.parametrize(
+    ("protocol", "firmware", "multi", "prefix"),
+    [
+        ("1/1", "1.01.19", False, 0xA1),
+        ("1/1", "1.01.20", True, 0xA1),
+        ("1/1", "1.03.01", True, 0xA1),
+        ("10/1", "1.03.00", True, 0xA1),
+        ("10/1", "1.03.01", True, 0xA3),
+    ],
+)
+def test_strip_palette_admission_and_transfer_are_independent(
+    sku: str, protocol: str, prefix: int, firmware: str, multi: bool
+) -> None:
+    model = registry.MODELS[sku].resolve(protocol=protocol, firmware=firmware, hardware="1.00.01")
+    for family in STANDARD_PALETTE.families:
+        for style in family.substyles:
+            selection = {"family": family.code, "variant": style.code}
+            for combined in (False, True):
+                content = _saved_palette(combined)
+                if combined:
+                    content["effects"] = [selection, selection]
+                else:
+                    content.update(selection)
+                if (firmware < "1.03.01" and family.code in {8, 9, 10}) or (
+                    combined and not (multi and family.code in {0, 1, 2, 3, 8, 9})
+                ):
+                    with pytest.raises(EffectError):
+                        compile_content(model, content, diy_code=24)
+                    continue
+                wire = frames(model, compile_content(model, content, diy_code=24).intent)
+                assert len(wire) > 1 and all(packet[0] == prefix for packet in wire[:-1])
+                assert wire[-1][:5] == bytes.fromhex("33050a1800")
+                assert all(len(packet) == 20 and xor_checksum(packet[:-1]) == packet[-1] for packet in wire)
+
+
+@pytest.mark.parametrize("sku", ["H6102", "H6127"])
+@pytest.mark.parametrize(("firmware", "limit"), [("1.01.19", 4), ("1.01.20", 8)])
+def test_early_strip_palette_colour_limit(sku: str, firmware: str, limit: int) -> None:
+    model = registry.MODELS[sku].resolve(protocol="1/1", firmware=firmware, hardware="1.00.01")
+    content = _saved_palette(False)
+    content["palette"] = [[1, 2, 3]] * limit
+    compile_content(model, content, diy_code=24)
+    content["palette"] = [[1, 2, 3]] * (limit + 1)
+    with pytest.raises(EffectError):
+        compile_content(model, content, diy_code=24)
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "2/2", "3/1"])
+def test_h6117_legacy_palette_mix_does_not_gate_eight_colours(protocol: str) -> None:
+    base = registry.MODELS["H6117"]
+    old = base.resolve(protocol=protocol, firmware="1.02.02", hardware="1.00.01")
+    mix = base.resolve(protocol=protocol, firmware="1.02.03", hardware="1.00.01")
+    shared = base.resolve(protocol=protocol, firmware="1.02.02", hardware="1.00.02")
+    compile_content(old, {**_saved_palette(False), "palette": [[1, 2, 3]] * 8}, diy_code=24)
+    with pytest.raises(EffectError):
+        compile_content(old, _saved_palette(True), diy_code=24)
+    compile_content(mix, _saved_palette(True), diy_code=24)
+    stream = {**_saved_palette(False), "family": 8, "variant": 9}
+    with pytest.raises(EffectError):
+        compile_content(mix, stream, diy_code=24)
+    compile_content(shared, stream, diy_code=24)
+    compile_content(shared, _saved_palette(True), diy_code=24)
 
 
 def _saved_palette(combined: bool) -> dict[str, object]:
@@ -713,11 +788,38 @@ def _saved_palette(combined: bool) -> dict[str, object]:
     return content
 
 
+@pytest.mark.parametrize("protocol", ["1/1", "2/1"])
+def test_h6076_preset_sensitivity_skips_upload(protocol: str) -> None:
+    model = registry.MODELS["H6076"].resolve(protocol=protocol, firmware="1.02.00")
+    assert model.music
+    for slug in ("skittles", "torch", "candy_crush", "fusion", "shiny", "separation"):
+        full = MusicIntent(slug, 37, power_on=False)
+        packets = frames(model, full)
+        assert len(packets) > 1
+        assert packets[-1][:3] == bytes.fromhex("33 05 0f")
+        assert frames(model, replace(full, sensitivity_only=True)) == [packets[-1]]
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "2/1"])
+def test_h6072_legacy_whole_white_and_rgb_masks(protocol: str) -> None:
+    model = registry.MODELS["H6072"].resolve(protocol=protocol, firmware="1.00.10", hardware="1.00.01")
+    assert frames(model, Colour((1, 2, 3)))[0][11:13] == b"\x00\xff"
+    assert frames(model, SegmentColourTemp((1,), 4000))[0][11:13] == b"\x00\x01"
+    assert frames(model, ColourTemp(4000))[0][11:13] == b"\xff\x00"
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "2/1"])
+@pytest.mark.parametrize("firmware", ["1.00.10", "1.00.11"])
+def test_h6072_mode_query_is_independent_of_section_levels(protocol: str, firmware: str) -> None:
+    model = registry.MODELS["H6072"].resolve(protocol=protocol, firmware=firmware, hardware="1.00.01")
+    assert frames(model, Query(Read.COLOUR_MODE))[0][:3] == bytes.fromhex("aa 05 01")
+
+
 @pytest.mark.parametrize("sku", ["H1AB2", "H612A", "H61E5", "H61F5", "H6072", "H6076"])
 def test_strip_editor_requires_a_confirmed_slot(sku: str) -> None:
     base = registry.MODELS[sku]
     for pair in base.identity.protocol_ids:
-        model = resolve(base, "1.06.00", "1.00.03", pair)
+        model = base.resolve(protocol=str(pair), firmware="1.06.00", hardware="1.00.03")
         assert model.lights
         paint = {
             "kind": "painted",
@@ -738,15 +840,15 @@ def test_strip_editor_requires_a_confirmed_slot(sku: str) -> None:
 @pytest.mark.parametrize(
     ("sku", "protocol", "transport"),
     [
-        ("H6179", (1, 1), 0xA1),
+        ("H6179", "1/1", 0xA1),
         ("H6182", None, 0xA1),
-        ("H6182", (2, 1), 0xA3),
-        ("H6046", (1, 1), 0xA3),
-        ("H6046", (2, 1), 0xA3),
+        ("H6182", "2/1", 0xA3),
+        ("H6046", "1/1", 0xA3),
+        ("H6046", "2/1", 0xA3),
     ],
 )
 def test_rgb_palette_controller_and_saved_slot(sku, protocol, transport) -> None:
-    model = resolve(registry.MODELS[sku], "1.03.00", "1.00.03", protocol)
+    model = registry.MODELS[sku].resolve(protocol=protocol, firmware="1.03.00", hardware="1.00.03")
     for combined in (False, True):
         content = _saved_palette(combined)
         with pytest.raises(EffectError, match="DIY destination"):
@@ -757,7 +859,7 @@ def test_rgb_palette_controller_and_saved_slot(sku, protocol, transport) -> None
 
 
 def test_h607c_sketch_is_not_a_saved_palette() -> None:
-    model = registry.MODELS["H607C"]
+    model = registry.MODELS["H607C"].resolve(protocol="1/1")
     content = {"kind": "painted", "effect": "clockwise", "speed": 50, "brightness": 80, "segments": [[255, 0, 0]] * 144}
     assert frames(model, compile_content(model, content).intent)[-1][:5] == bytes.fromhex("33050a2003")
     with pytest.raises(EffectError, match="only from code 800"):
@@ -768,9 +870,20 @@ def test_h607c_sketch_is_not_a_saved_palette() -> None:
 @pytest.mark.parametrize(("firmware", "prefix"), [("1.03.00", 37), ("1.03.01", 0xFE)])
 @pytest.mark.parametrize("combined", [False, True])
 def test_h6102_saved_palette_prefix_changes_at_remap(pact: int, firmware: str, prefix: int, combined: bool) -> None:
-    model = resolve(registry.MODELS["H6102"], firmware, "1.00.03", (1, pact))
+    model = registry.MODELS["H6102"].resolve(protocol=f"1/{pact}", firmware=firmware, hardware="1.00.03")
     sent = frames(model, compile_content(model, _saved_palette(combined), diy_code=37).intent)
     assert sent[1].startswith(bytes((0xA1, 2, 1, prefix)))
+    assert sent[-1].startswith(bytes.fromhex("33 05 0a 25 00"))
+
+
+@pytest.mark.parametrize("protocol", [None, "1/1", "1/2"])
+@pytest.mark.parametrize("combined", [False, True])
+def test_h6195_early_palette_keeps_destination_for_activation(protocol: str | None, combined: bool) -> None:
+    model = registry.MODELS["H6195"].resolve(
+        protocol=protocol, advertised=protocol is not None, firmware="1.07.01", hardware="1.00.01"
+    )
+    sent = frames(model, compile_content(model, _saved_palette(combined), diy_code=37).intent)
+    assert sent[1].startswith(bytes.fromhex("a1 02 01 fe"))
     assert sent[-1].startswith(bytes.fromhex("33 05 0a 25 00"))
 
 
@@ -798,7 +911,7 @@ def test_h6102_saved_palette_prefix_changes_at_remap(pact: int, firmware: str, p
 def test_saved_palette_destination_is_independent_of_upload_prefix(
     sku: str, protocol: int, firmware: str, combined: bool
 ) -> None:
-    model = resolve(registry.MODELS[sku], firmware, "1.00.03", (protocol, 1))
+    model = registry.MODELS[sku].resolve(protocol=f"{protocol}/1", firmware=firmware, hardware="1.00.03")
     content = _saved_palette(combined)
     for code in (None, 0, 241):
         with pytest.raises(EffectError, match="DIY destination"):
@@ -813,8 +926,8 @@ def test_saved_palette_destination_is_independent_of_upload_prefix(
 
 def test_h6127_temperature_range_changes_with_the_controller() -> None:
     model = registry.MODELS["H6127"]
-    original = resolve(model, "1.03.00", "1.00.03", (1, 1))
-    remapped = resolve(model, "1.03.01", "1.00.03", (1, 1))
+    original = model.resolve(protocol="1/1", firmware="1.03.00", hardware="1.00.03")
+    remapped = model.resolve(protocol="1/1", firmware="1.03.01", hardware="1.00.03")
     for lamp, bounds in ((original, (2700, 6500)), (remapped, (2000, 9000))):
         kelvin = lamp.commands.kelvin
         assert kelvin is not None and kelvin.display_bounds == bounds
@@ -822,7 +935,7 @@ def test_h6127_temperature_range_changes_with_the_controller() -> None:
 
 
 def test_h6127_protocol_10_3_blends_on_the_modern_register() -> None:
-    model = resolve(registry.MODELS["H6127"], "2.04.00", "2.01.00", (10, 3))
+    model = registry.MODELS["H6127"].resolve(protocol="10/3", firmware="2.04.00", hardware="2.01.00")
     assert Read.GRADUAL in model.setting_reads
     assert frames(model, Query(Read.GRADUAL))[0][:2] == bytes.fromhex("aa a3")
     for value in (0, 1):
@@ -832,16 +945,16 @@ def test_h6127_protocol_10_3_blends_on_the_modern_register() -> None:
 @pytest.mark.parametrize(
     "model",
     [
-        registry.MODELS["H619A"],
-        resolve(registry.MODELS["H617A"], "3.02.24", "3.01.01", (10, 1)),
-        resolve(registry.MODELS["H6199"], "1.10.04", "3.02.01", (2, 1)),
-        resolve(registry.MODELS["H6072"], "1.06.10", "1.00.05", (2, 1)),
-        resolve(registry.MODELS["H6127"], "1.03.01", "1.00.03", (1, 2)),
-        resolve(registry.MODELS["H6127"], "1.04.00", "1.00.02", (1, 1)),
-        resolve(registry.MODELS["H6127"], "2.04.00", "2.01.00", (10, 3)),
+        registry.MODELS["H619A"].resolve(protocol="1/1"),
+        registry.MODELS["H617A"].resolve(protocol="10/1", firmware="3.02.24", hardware="3.01.01"),
+        registry.MODELS["H6199"].resolve(protocol="2/1", firmware="1.10.04", hardware="3.02.01"),
+        registry.MODELS["H6072"].resolve(protocol="2/1", firmware="1.06.10", hardware="1.00.05"),
+        registry.MODELS["H6127"].resolve(protocol="1/2", firmware="1.03.01", hardware="1.00.03"),
+        registry.MODELS["H6127"].resolve(protocol="1/1", firmware="1.04.00", hardware="1.00.02"),
+        registry.MODELS["H6127"].resolve(protocol="10/3", firmware="2.04.00", hardware="2.01.00"),
     ],
 )
-def test_authored_layers_use_their_own_default_destination(model: Model) -> None:
+def test_authored_layers_use_their_own_default_destination(model: Resolved) -> None:
     content = {"kind": "layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
 
     default = compile_content(model, content)
@@ -863,7 +976,7 @@ def test_authored_layers_use_their_own_default_destination(model: Model) -> None
 def test_h1ab2_five_band_editor_starts(
     preset: int, mode: tuple[str, int], selector: str, movement: tuple[int, ...]
 ) -> None:
-    model = resolve(registry.MODELS["H1AB2"], None, None, lights=1)
+    model = registry.MODELS["H1AB2"].resolve(lights=1)
     effect = compile_content(model, layered_template(model, preset), draft=True)
     saved = compile_content(model, layered_template(model, preset))
     assert saved.mode == ("scene", 504 if preset == 16 else 508)
@@ -880,7 +993,7 @@ def test_h1ab2_five_band_editor_starts(
 
 @pytest.mark.parametrize("slots", [3, 4])
 def test_combined_segment_page_requires_four_wire_slots(slots: int) -> None:
-    model = resolve(registry.MODELS["H6076"], "1.02.00", "1.00.00", (2, 1))
+    model = registry.MODELS["H6076"].resolve(protocol="2/1", firmware="1.02.00", hardware="1.00.00")
     payload = bytes([0xA5, 1 + slots * 4, 2, *([50, 1, 2, 3] * slots)])
     pending = BulkAssembly()
     result = [status.decode(model, packet, pending) for packet in bulk_frames(payload)][-1]
@@ -902,7 +1015,7 @@ def test_segment_action_pickers_offer_every_models_segments() -> None:
     most = max(
         max(
             (m.geometry.sections.max_sections if isinstance(m.geometry.sections, SectionLayout) else m.segments)
-            for m in outcomes(model)
+            for m in model.variants
         )
         for model in MODELS
     )
@@ -939,7 +1052,7 @@ def test_readme_support_matches_registered_models() -> None:
     ],
 )
 def test_h6144_section_layout_follows_versions_not_protocol(firmware, hardware, pair, levels) -> None:
-    model = resolve(registry.MODELS["H6144"], firmware, hardware, pair)
+    model = registry.MODELS["H6144"].resolve(protocol=str(pair), firmware=firmware, hardware=hardware)
     assert (Capability.SEGMENT_BRIGHTNESS in model.capabilities) is levels
     assert model.status.page_size == (3 if levels else 4)
     assert (model.status.queries.segments is COLOUR_SEGMENTS) is not levels
@@ -948,11 +1061,11 @@ def test_h6144_section_layout_follows_versions_not_protocol(firmware, hardware, 
 
 def test_h6144_colour_brightness_and_music_gates() -> None:
     model = registry.MODELS["H6144"]
-    original = resolve(model, "1.03.99", "1.00.01", ProtocolId(1, 1))
-    early = resolve(model, "1.05.99", "1.00.01", ProtocolId(1, 1))
-    current = resolve(model, "1.08.06", "1.00.01", ProtocolId(1, 1))
-    bk = resolve(model, "2.04.00", "2.01.00", ProtocolId(2, 1))
-    assert model.lights == 50 and model.segments == 15
+    original = model.resolve(protocol="1/1", firmware="1.03.99", hardware="1.00.01")
+    early = model.resolve(protocol="1/1", firmware="1.05.99", hardware="1.00.01")
+    current = model.resolve(protocol="1/1", firmware="1.08.06", hardware="1.00.01")
+    bk = model.resolve(protocol="2/1", firmware="2.04.00", hardware="2.01.00")
+    assert all(m.lights == 50 and m.segments == 15 for m in model.variants)
     assert early.status.queries.segments is COLOUR_SEGMENTS and early.status.page_size == 4
     assert Capability.SEGMENT_BRIGHTNESS not in early.capabilities
     assert current.status.queries.segments is not COLOUR_SEGMENTS and current.status.page_size == 3
@@ -970,21 +1083,21 @@ def test_h6144_colour_brightness_and_music_gates() -> None:
     assert original.scenes is not None and not original.scenes.uploads
     assert early.scenes is not None and early.scenes.uploads
     assert current.scenes is not None and current.scenes.uploads and current.scenes.scene_formats == {0, 1}
-    code_two = resolve(model, "1.03.99", "1.00.00", ProtocolId(1, 2))
-    telink_music = resolve(model, "1.07.00", "1.00.00", ProtocolId(1, 1))
-    bk_early = resolve(model, "1.03.99", "2.01.00", ProtocolId(2, 1))
-    bk_no_firmware = resolve(model, None, "2.01.00", ProtocolId(2, 1))
+    code_two = model.resolve(protocol="1/2", firmware="1.03.99", hardware="1.00.00")
+    telink_music = model.resolve(protocol="1/1", firmware="1.07.00", hardware="1.00.00")
+    bk_early = model.resolve(protocol="2/1", firmware="1.03.99", hardware="2.01.00")
+    bk_no_firmware = model.resolve(protocol="2/1", hardware="2.01.00")
     assert code_two.scenes is not None and code_two.scenes.uploads
     assert code_two.scenes.selector_codes == frozenset()
-    assert code_two.layered_recipe is Recipe.NORMAL
-    assert original.layered_recipe is None
+    assert [preset.preset_id for preset in code_two.layered_presets] == list(range(20, 33))
+    assert not original.layered_presets
     assert original.scenes is not None and original.scenes.selector_codes == RGBIC_LOCAL_SCENES
     assert bk_early.scenes is not None and not bk_early.scenes.uploads
     assert bk_early.scenes.selector_codes == RGBIC_LOCAL_SCENES
-    assert bk_early.layered_recipe is Recipe.NORMAL
+    assert bk_early.layered_presets == code_two.layered_presets
     assert bk_no_firmware.scenes is not None and not bk_no_firmware.scenes.uploads
     assert bk_no_firmware.scenes.selector_codes == RGBIC_LOCAL_SCENES
-    assert bk_no_firmware.layered_recipe is None
+    assert not bk_no_firmware.layered_presets
     assert telink_music.music is not None and telink_music.music.recipe is Recipe.RGBIC
     assert current.music is not None and current.music.recipe is not None
     assert bk.music is not None and bk.music.recipe is not None
@@ -1006,7 +1119,7 @@ def test_discovery_matchers_name_exactly_the_registered_models() -> None:
 
 
 def test_ble_names_only_match_the_named_prefix_forms() -> None:
-    for model in (*MODELS, HRGBIC):
+    for model in MODELS:
         sku = model.sku
         assert registry.discovery_model_from_ble_name(f"Kitchen_{sku}_Lamp") is None
         assert registry.discovery_model_from_ble_name(f"ihoment_{sku}_1234") == sku
@@ -1122,22 +1235,24 @@ async def test_bulb_discovery_requires_a_registered_pair(hass, enable_bluetooth,
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
-def test_model_is_consistent(model: Model) -> None:
+def test_model_is_consistent(model: Product) -> None:
     assert check(model) == []
-    for resolved in outcomes(model):
+    for resolved in model.variants:
         if resolved.music:
             for mode in resolved.music.modes:
                 assert isinstance(mode.code, IntEnum), f"{mode.slug}: select the schema's named music code"
 
 
-@pytest.mark.parametrize("model", [m for m in MODELS if m.layered_recipe == Recipe.RGBIC], ids=lambda m: m.sku)
-def test_ordinary_layered_menu_uses_installed_count_and_starts_each_preset(model: Model) -> None:
-    current = resolve(model, None, None)
+@pytest.mark.parametrize(
+    "current", [m for p in MODELS for m in p.variants if m.layered_recipe == Recipe.RGBIC], ids=lambda m: m.sku
+)
+def test_ordinary_layered_menu_uses_installed_count_and_starts_each_preset(current: Resolved) -> None:
     lights = current.lights
     assert lights is not None
-    assert [preset.preset_id for preset in current.layered_presets] == list(range(501, 508))
+    originals = [preset for preset in current.layered_presets if preset.scene_code is None]
+    assert [preset.preset_id for preset in originals] == list(range(501, 508))
     wire = bytearray()
-    for preset in current.layered_presets:
+    for preset in originals:
         content = layered_template(current, preset.preset_id)
         if preset.preset_id == 504:
             shower = effect_bodies.QuantitySelection(max(1, lights // 5), continuous=True)
@@ -1162,11 +1277,34 @@ def test_ordinary_layered_menu_uses_installed_count_and_starts_each_preset(model
     )
 
 
+@pytest.mark.parametrize("sku", ["H617A", "H617C", "H617E", "H617F", "H619A"])
+def test_advanced_variants_keep_distinct_uploads_and_shared_selectors(sku: str) -> None:
+    model = registry.MODELS[sku].resolve(protocol="2/1" if sku == "H619A" else "10/1")
+    uploads = set()
+    selectors = []
+    for preset in model.layered_presets:
+        content = layered_template(model, preset.preset_id)
+        draft = frames(model, compile_content(model, content, draft=True).intent)
+        assert draft == frames(model, compile_content(model, content).intent)
+        selectors.append(int.from_bytes(draft[-1][3:5], "little"))
+        uploads.add(b"".join(draft[:-1]))
+    assert selectors == [501, 501, 502, 503, 503, 504, 504, 505, 506, 506, 506, 507, 507]
+    assert len(uploads) == len(selectors)
+    reverse = layered_template(model, model.layered_presets[4].preset_id)["layers"][0]
+    assert reverse["area"] == {"start_tenths": 9, "width_tenths": 2}
+    assert reverse["overall_movement"]["direction"] == 2
+    assert reverse["brightness_patterns"][0]["order"] == 0
+
+
 @pytest.mark.parametrize(
     ("lights", "depths"), [(None, None), (0, None), (-1, None), (1, (1, 1)), (9, (1, 4)), (10, (2, 5))]
 )
 def test_ordinary_recipe_handles_missing_and_boundary_counts(lights, depths) -> None:
-    presets = build(replace(HRGBIC, geometry=replace(HRGBIC.geometry, lights=lights))).layered_presets
+    model = HRGBIC.resolve()
+    presets = replace(
+        model,
+        declarations=(*tuple(d for d in model.declarations if d != model.layout), Specification.layout(lights=lights)),
+    ).layered_presets
     if depths is None:
         assert not presets
     else:
@@ -1178,53 +1316,69 @@ def test_ordinary_recipe_handles_missing_and_boundary_counts(lights, depths) -> 
 
 @pytest.mark.parametrize("sku", ["H6102", "H6125", "H6127"])
 @pytest.mark.parametrize(
-    ("firmware", "hardware", "format_one"),
+    ("firmware", "hardware"),
     [
-        ("1.04.00", "1.00.02", False),
-        ("1.05.99", "1.00.03", False),
-        ("1.06.00", "1.00.01", False),
-        ("1.06.00", "1.00.02", False),
-        ("1.06.00", "1.00.03", True),
+        ("1.04.00", "1.00.02"),
+        ("1.05.99", "1.00.03"),
+        ("1.06.00", "1.00.01"),
+        ("1.06.00", "1.00.02"),
+        ("1.06.00", "1.00.03"),
     ],
 )
-def test_original_strip_catalogue_format(sku: str, firmware: str, hardware: str, format_one: bool) -> None:
-    model = resolve(registry.MODELS[sku], firmware, hardware, ProtocolId(1, 1))
+def test_original_strip_catalogue_format(sku: str, firmware: str, hardware: str) -> None:
+    model = registry.MODELS[sku].resolve(protocol="1/1", firmware=firmware, hardware=hardware)
     assert frames(model, Scene("universe-a"))[-1].startswith(bytes.fromhex("330504c800"))
-    if format_one:
-        assert frames(model, Scene("universe-b"))[-1].startswith(bytes.fromhex("330504c309"))
-    else:
+    if firmware < "1.06.00" or hardware < "1.00.03":
         with pytest.raises(ValueError, match="needs a scene format"):
             frames(model, Scene("universe-b"))
+        return
+    assert frames(model, Scene("universe-b"))[-1].startswith(bytes.fromhex("330504c309"))
 
 
-@pytest.mark.parametrize("sku", ["H6102", "H6127"])
-def test_other_strip_protocols_keep_format_one_on_board_two(sku: str) -> None:
+@pytest.mark.parametrize("sku", ["H6102", "H6125", "H6127"])
+def test_strip_catalogue_on_board_two(sku: str) -> None:
     base = registry.MODELS[sku]
     for protocol in base.identity.protocol_ids - {ProtocolId(1, 1)}:
-        model = resolve(base, "1.06.00", "1.00.02", protocol)
-        assert frames(model, Scene("universe-b"))[-1].startswith(bytes.fromhex("330504c309"))
+        model = base.resolve(protocol=str(protocol), firmware="1.06.00", hardware="1.00.02")
+        assert frames(model, Scene("universe-a"))[-1].startswith(bytes.fromhex("330504c800"))
+        with pytest.raises(ValueError, match="needs a scene format"):
+            frames(model, Scene("universe-b"))
         if sku == "H6127":
             assert layered_template(model, 501)["preset_id"] == 501
 
 
+@pytest.mark.parametrize(
+    ("protocol", "firmware", "hardware", "gradual", "sections"),
+    [
+        (None, "1.03.01", "1.00.03", 0xA3, 0xA2),
+        (None, "1.06.00", "1.00.02", 0xA3, 0xA2),
+        (None, "1.06.00", "1.00.03", 0xA3, 0xA5),
+        ("1/1", "1.06.00", "1.00.03", 0x14, 0xA5),
+    ],
+)
+def test_h6125_missing_protocol_is_not_early(
+    protocol: str | None, firmware: str, hardware: str, gradual: int, sections: int
+) -> None:
+    model = registry.MODELS["H6125"].resolve(protocol=protocol, firmware=firmware, hardware=hardware)
+    assert frames(model, SetRegister(Register.GRADUAL, 1))[0][:3] == bytes([0x33, gradual, 1])
+    assert any(step.read is Read.GRADUAL for step in model.recovery_settings) is (protocol is not None)
+    assert frames(model, Query(Read.SEGMENTS, 1))[0][1] == sections
+
+
 def test_h6127_studio_offers_normal_variants_from_editor_gate() -> None:
     base = registry.MODELS["H6127"]
-    assert projection.catalogue(resolve(base, "1.03.99", "1.00.02", (1, 1)))["layered"] is None
-    current = resolve(base, "1.04.00", "1.00.02", (1, 1))
+    assert projection.catalogue(base.resolve(protocol="1/1", firmware="1.03.99", hardware="1.00.02"))["layered"] is None
+    current = base.resolve(protocol="1/1", firmware="1.04.00", hardware="1.00.02")
     templates = projection.catalogue(current)["layered"]["templates"]
     assert [item["id"] for item in templates] == [f"template:native-diy:{i}" for i in range(20, 33)]
     assert layered_template(current, 20)["layers"] != layered_template(current, 21)["layers"]
 
 
 @pytest.mark.parametrize("firmware", ["1.04.00", "1.05.99", "1.06.00"])
-def test_h6117_layered_format_one_requires_more_than_upload_support(firmware: str) -> None:
-    model = resolve(registry.MODELS["H6117"], firmware, "1.00.02", ProtocolId(1, 1))
+def test_h6117_layered_format_one_with_upload_support(firmware: str) -> None:
+    model = registry.MODELS["H6117"].resolve(protocol="1/1", firmware=firmware, hardware="1.00.02")
     assert model.scenes is not None and model.scenes.uploads
-    if firmware == "1.06.00":
-        assert frames(model, Scene("green reign"))[-1].startswith(bytes.fromhex("330504"))
-    else:
-        with pytest.raises(ValueError, match="needs a scene format"):
-            frames(model, Scene("green reign"))
+    assert frames(model, Scene("green reign"))[-1].startswith(bytes.fromhex("330504"))
 
 
 @pytest.mark.parametrize("firmware", ["1.03.17", "1.03.18"])
@@ -1232,10 +1386,11 @@ def test_h6117_layered_format_one_requires_more_than_upload_support(firmware: st
 def test_h6117_gradual_follows_colour_screen(firmware: str, hardware: str) -> None:
     strip = registry.MODELS["H6117"]
     for protocol in strip.identity.protocol_ids:
-        model = resolve(strip, firmware, hardware, protocol)
+        model = strip.resolve(protocol=str(protocol), firmware=firmware, hardware=hardware)
         enabled = firmware == "1.03.18" or hardware == "1.00.02"
         assert (Control.GRADUAL in model.controls) is enabled
         assert (Read.GRADUAL in model.setting_reads) is enabled
+        assert any(step.read is Read.GRADUAL for step in model.recovery_settings) is (hardware == "1.00.02")
         if enabled:
             assert frames(model, Query(Read.GRADUAL))[0][:2] == bytes.fromhex("aa a3")
             assert frames(model, SetRegister(Register.GRADUAL, 1))[0][:3] == bytes.fromhex("33 a3 01")
@@ -1244,11 +1399,15 @@ def test_h6117_gradual_follows_colour_screen(firmware: str, hardware: str) -> No
 @pytest.mark.parametrize("firmware", ["1.02.03", "1.10.00"])
 @pytest.mark.parametrize("hardware", ["1.00.01", "1.00.02"])
 def test_local_scene_roster_follows_hardware_screen_not_firmware(firmware: str, hardware: str) -> None:
-    model = resolve(registry.MODELS["H6117"], firmware, hardware, ProtocolId(1, 1))
+    model = registry.MODELS["H6117"].resolve(protocol="1/1", firmware=firmware, hardware=hardware)
     assert model.scenes is not None
     old_codes = {0, 1, 4, 5, 7, 8, 9, 15}
     new_codes = {10, 16, 21, 22}
     modern = hardware == "1.00.02"
+    if modern and firmware == "1.10.00":
+        assert model.scenes.uploads and not model.scenes.selector_codes
+        assert frames(model, Scene("green reign"))
+        return
     assert model.scenes.selector_codes == (old_codes | new_codes if modern else old_codes)
     for key, scene in model.scenes.by_name.items():
         if scene.code not in old_codes | new_codes:
@@ -1263,13 +1422,11 @@ def test_local_scene_roster_follows_hardware_screen_not_firmware(firmware: str, 
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
-def test_setup_options_cover_each_identity_but_studio_offers_only_resolved_modes(model: Model) -> None:
-    available = any_identity(model)
+def test_setup_options_cover_each_identity_but_studio_offers_only_resolved_modes(model: Product) -> None:
     categories: set[str] = set()
-    for resolved in outcomes(model):
+    for resolved in model.variants:
         categories.update(supported_categories(resolved))
-        assert resolved.capabilities <= available.capabilities
-        assert resolved.effects.keys() <= available.effects
+        assert resolved.controls <= model.controls
         catalogue = projection.catalogue(resolved)
         for key, capability in (("music", Capability.MUSIC), ("video", Capability.VIDEO)):
             assert (catalogue[key] is not None) == (capability in resolved.capabilities)
@@ -1277,12 +1434,12 @@ def test_setup_options_cover_each_identity_but_studio_offers_only_resolved_modes
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
-def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
+def test_every_declared_scene_mode_and_read_builds(model: Product) -> None:
     identity = [step.read for step in model.identity.reads]
-    if model.status.bulk_connect:
+    if model.connection.bulk_connect:
         identity.append(Read.BULK_STATUS)
-    initial = [frames(model, Query(read)) for read in identity]
-    for resolved in outcomes(model):
+    initial = [frames(model.variants[0], Query(read)) for read in identity]
+    for resolved in model.variants:
         assert [frames(resolved, Query(read)) for read in identity] == initial
         if (axis := resolved.scenes) is not None and Capability.SCENE in resolved.capabilities:
             for key, scene in scenes(axis.catalogue).items():
@@ -1337,7 +1494,7 @@ def test_every_declared_scene_mode_and_read_builds(model: Model) -> None:
 
 
 def test_counted_layer_upload_starts_with_its_format_scene_code() -> None:
-    model = resolve(registry.MODELS["H70C2"], "1.00.14", "1.00.00", ProtocolId(1, 1))
+    model = registry.MODELS["H70C2"].resolve(protocol="1/1", firmware="1.00.14", hardware="1.00.00")
     content = {"kind": "layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
     compiled = compile_content(model, content)
 
@@ -1349,8 +1506,8 @@ def test_counted_layer_upload_starts_with_its_format_scene_code() -> None:
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
-def test_whole_colour_mode_replies_are_readable(model: Model) -> None:
-    for resolved in outcomes(model):
+def test_whole_colour_mode_replies_are_readable(model: Product) -> None:
+    for resolved in model.variants:
         if not resolved.status.mode_colour or Read.BULK_STATUS in resolved.reads:
             continue
         if resolved.status.remapped_mode:
@@ -1374,8 +1531,9 @@ def test_whole_colour_mode_replies_are_readable(model: Model) -> None:
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
-def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Model) -> None:
-    resolved_all = outcomes(model)
+def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Product) -> None:
+    resolved_all = model.variants
+    representative = resolved_all[0]
     readable = frozenset().union(*(resolved.reads for resolved in resolved_all))
     for read in set(Read) - readable:
         if read is Read.HDMI_BOX_LIGHT and any(
@@ -1404,20 +1562,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Mod
             with pytest.raises(RefusedFrameError):
                 guard(model.schema, [video_settings.white_balance_position(position)])
 
-    # Segment queries past the model's page count must be refused.
-    for query_fn in {m.status.queries.segments for m in resolved_all if Read.SEGMENTS in m.reads}:
-        matching = [m for m in resolved_all if Read.SEGMENTS in m.reads and m.status.queries.segments is query_fn]
-        max_pages = max(
-            (
-                (m.geometry.sections.max_sections if isinstance(m.geometry.sections, SectionLayout) else m.segments)
-                + m.status.page_size
-                - 1
-            )
-            // m.status.page_size
-            for m in matching
-        )
-        with pytest.raises(RefusedFrameError):
-            guard(model.schema, [query_fn(max_pages + 1)])
+    _check_segment_query_bounds(model)
 
     # Alternate query domains (`gradual_early`, `colour_segments`) must also be refused when unused.
     used_query_domains = set(_used_query_domains(resolved_all))
@@ -1448,26 +1593,55 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Mod
         for report in (0x40, 0x60):
             raw = bytes([0xEE, report, 1, 1]) + bytes(15)
             packet = raw + bytes((xor_checksum(raw),))
-            if (reply := status.decode(model, packet)) is not None:
-                notify = parse(root.Notify, packet, model.segments, model.status.segment_group_size)
+            if (reply := status.decode(representative, packet)) is not None:
+                notify = parse(root.Notify, packet, representative.segments, representative.status.segment_group_size)
                 assert getattr(notify.body.report, "name", None) == "diagnostic"
                 assert reply == status.Reply((status.REPORT, report))
     used_reply_domains = _used_reply_domains(resolved_all)
+    unsolicited = {
+        ("H60A6", 0x05): status.Reply(("colour_mode", 0), {"mode": ("unknown", None)}),
+        ("H7029", 0xA3): status.Reply(("gradual", 0), {"gradual": 1}),
+    }
     for code in (0x01, 0x04, 0x05, 0x06, 0x07, 0x14, 0x20, 0x21, 0x30, 0x31, 0x32, 0x40, 0x41, 0xA2, 0xA3, 0xA5):
         if code not in used_reply_domains:
             payload = bytes([0x03, 0x31, 0x00]) + bytes(14) if code == 0x07 else bytes([1]) + bytes(16)
             raw = bytes([0xAA, code]) + payload
-            assert status.decode(model, raw + bytes((xor_checksum(raw),))) is None
+            assert status.decode(representative, raw + bytes((xor_checksum(raw),))) == unsolicited.get(
+                (model.sku, code)
+            )
 
 
 def test_only_hdmi_box_models_take_enclosure_writes() -> None:
     for model in MODELS:
-        if not any(Read.HDMI_BOX_LIGHT in resolved.reads for resolved in outcomes(model)):
+        if not any(Read.HDMI_BOX_LIGHT in resolved.reads for resolved in model.variants):
             with pytest.raises(RefusedFrameError):
                 guard(model.schema, [video_settings.hdmi_box_light(True, 50, False, 1)])
 
 
-def _used_query_domains(resolved_all: tuple[Model, ...]) -> set[str]:
+def _check_segment_query_bounds(model: Product) -> None:
+    variants = [m for m in model.variants if Read.SEGMENTS in m.reads]
+    for query_fn in {m.status.queries.segments for m in variants}:
+        matching = [m for m in variants if m.status.queries.segments is query_fn]
+        max_pages = max(
+            (
+                (m.geometry.sections.max_sections if isinstance(m.geometry.sections, SectionLayout) else m.segments)
+                + m.status.page_size
+                - 1
+            )
+            // m.status.page_size
+            for m in matching
+        )
+        if model.connection.output_section_defaults:
+            # Two signed output counts can exceed the editor's layout.
+            guard(model.schema, [query_fn(max_pages + 1)])
+            size = matching[0].status.page_size
+            max_pages = (2 * 127 + size - 1) // size
+            guard(model.schema, [query_fn(max_pages)])
+        with pytest.raises(RefusedFrameError):
+            guard(model.schema, [query_fn(max_pages + 1)])
+
+
+def _used_query_domains(resolved_all: tuple[Resolved, ...]) -> set[str]:
     by_code = {int(d): d.name for d in standard_queries.Query.Domain}
     domains: set[str] = set()
     for m in resolved_all:
@@ -1478,13 +1652,13 @@ def _used_query_domains(resolved_all: tuple[Model, ...]) -> set[str]:
     return domains
 
 
-def _used_reply_domains(resolved_all: tuple[Model, ...]) -> set[int]:
+def _used_reply_domains(resolved_all: tuple[Resolved, ...]) -> set[int]:
     codes = {int(d): d.name for d in standard_queries.Query.Domain}
     names = _used_query_domains(resolved_all)
     return {code for code, name in codes.items() if name in names}
 
 
-def _used_command_ops(resolved_all: tuple[Model, ...]) -> set[int]:
+def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
     ops: set[int] = set()
     for m in resolved_all:
         if Capability.POWER in m.capabilities:
@@ -1535,7 +1709,7 @@ def _used_command_ops(resolved_all: tuple[Model, ...]) -> set[int]:
     return ops
 
 
-def _used_upload_subtypes(resolved_all: tuple[Model, ...]) -> set[int]:
+def _used_upload_subtypes(resolved_all: tuple[Resolved, ...]) -> set[int]:
     subtypes: set[int] = set()
     for m in resolved_all:
         if m.projector_split is not None:
@@ -1564,6 +1738,8 @@ def _used_upload_subtypes(resolved_all: tuple[Model, ...]) -> set[int]:
 
 
 def _query(read: Read) -> bytes:
+    if read is Read.LAMP_PRESETS:
+        return lamp_presets.inventory()
     if read is Read.PROJECTOR_APPEARANCE:
         return projector.appearance_query()
     if read is Read.HDMI_BOX_LIGHT:
@@ -1590,18 +1766,19 @@ def _query(read: Read) -> bytes:
     ],
 )
 def test_music_palette_preserves_style_and_background(mode, parameters, settings) -> None:
-    model = resolve(HRGBIC, "1.03.01", "1.00.03", ProtocolId(10, 1))
+    model = HRGBIC.resolve(protocol="10/1", firmware="1.03.01", hardware="1.00.03")
     intent = MusicIntent(mode, parameters=parameters, palette=((1, 2, 3), (4, 5, 6)))
     assert bytes.fromhex("010203040506" + settings) in b"".join(frames(model, intent))
 
 
 def test_saved_diy_requires_a_matching_editor_and_writer() -> None:
     palette = PaletteDiy(((1, 0),), 50, MUSIC_PALETTE, False, 24)
-    with pytest.raises(ValueError, match="palette authoring"):
-        frames(replace(HRGBIC, palette=None), palette)
-    route = replace(HRGBIC.effects[EffectKind.PAINTED], transfer=Transfer.EARLY)
-    with pytest.raises(ValueError, match=r"no .* writer"):
-        frames(replace(HRGBIC, effects={EffectKind.PAINTED: route}), PaintDiy(1, 50, 100, (0, 0, 0), (), 800))
+    model = HRGBIC.resolve()
+    without_editors = replace(model, declarations=tuple(d for d in model.declarations if not isinstance(d, Design)))
+    with pytest.raises(ValueError, match="palette"):
+        frames(without_editors, palette)
+    with pytest.raises(ValueError, match="paint"):
+        frames(without_editors, PaintDiy(1, 50, 100, (0, 0, 0), (), 800))
 
 
 def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
@@ -1610,169 +1787,21 @@ def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
         0x34,
         MusicPreset(MUSIC_PALETTE, {"gradient": 0, "key_count": 9, "speed": 35, "off_minimum": 1, "off_maximum": 10}),
     )
-    model = replace(HRGBIC, geometry=replace(HRGBIC.geometry, lights=30), music=Music(modes=(custom,)))
+    model = _music_model(Music(modes=(custom,)), 30)
 
     sent = frames(model, MusicIntent(custom.slug, palette=tuple(reversed(MUSIC_PALETTE))))
 
     assert b"\x00\x09\x23\x01\x0a" in b"".join(sent)
 
 
-def test_a_read_needed_only_where_its_capability_is_given_is_checked_per_identity() -> None:
-    status = HRGBIC.status
-    unread = replace(
-        status,
-        connect=tuple(step for step in status.connect if step.read is not Read.BRIGHTNESS),
-        polled=tuple(step for step in status.polled if step.read is not Read.BRIGHTNESS),
-    )
-    on_1_3 = (When(protocol_ids=frozenset({ProtocolId(1, 3)})),)
-    model = replace(
-        HRGBIC,
-        capabilities=HRGBIC.capabilities - {Capability.BRIGHTNESS},
-        identity=replace(HRGBIC.identity, protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 3)})),
-        rules=(
-            Rule(
-                "test: brightness and its read from protocol 1/3",
-                cases=(Case(on_1_3, Outcome(capabilities_brightness=True, status=status)),),
-                otherwise=Outcome(capabilities_brightness=False, status=unread),
-            ),
-        ),
-    )
-
-    assert not [error for error in check(model) if "does not read" in error]
-
-    # A capability given without the read that confirms it is still caught.
-    broken = Case(on_1_3, Outcome(capabilities_brightness=True, status=unread))
-    rule = replace(model.rules[0], cases=(broken,), otherwise=Outcome(capabilities_brightness=False, status=status))
-    assert any("does not read" in error for error in check(replace(model, rules=(rule,))))
-
-
-def test_a_segment_level_written_but_never_read_is_flagged() -> None:
-    colour_only = replace(
-        HRGBIC,
-        status=replace(HRGBIC.status, queries=replace(HRGBIC.status.queries, segments=COLOUR_SEGMENTS)),
-    )
-    assert any("carry colour only" in error for error in check(colour_only))
-
-
-def test_a_rule_copying_two_checks_is_flagged() -> None:
-    formats = Outcome(scenes_scene_formats=frozenset({0, 1}))
-    welded = Rule(
-        "test: scene format 1 and the installed light count in one rule",
-        cases=(
-            Case((When("1.06.00", "1.00.03"),), replace(formats, geometry_lights=15)),
-            Case((When("1.06.00", "1.00.02"),), replace(formats, geometry_lights=30)),
-        ),
-        otherwise=Outcome(scenes_scene_formats=frozenset({0}), geometry_lights=30),
-    )
-
-    assert any("copies two checks" in error for error in check(replace(HRGBIC, rules=(welded,))))
-
-
-@pytest.mark.parametrize(
-    ("change", "error"),
-    [
-        pytest.param(
-            lambda connect, polled: ((connect[1], connect[0], *connect[2:]), polled),
-            "firmware, then hardware",
-            id="swapped-versions",
-        ),
-        pytest.param(
-            lambda connect, polled: ((ConnectRead(Read.FIRMWARE, optional=True), *connect[1:]), polled),
-            "firmware, then hardware",
-            id="optional-firmware",
-        ),
-        pytest.param(
-            lambda connect, polled: (connect, (*polled, PolledRead(Read.FIRMWARE, Clock.EVERY_POLL))),
-            "only when a connection opens",
-            id="polled-firmware",
-        ),
-        pytest.param(
-            lambda connect, polled: ((*connect[:2], *WIFI_VERSION_READS, *connect[2:]), polled),
-            "no rule or setup uses",
-            id="unused-wifi-version",
-        ),
-    ],
-)
-def test_identity_is_read_required_and_first_on_every_connection(change, error: str) -> None:
-    connect, polled = change(HRGBIC.identity.reads, HRGBIC.status.polled)
-    model = replace(
-        HRGBIC, identity=replace(HRGBIC.identity, reads=connect), status=replace(HRGBIC.status, polled=polled)
-    )
-    assert any(error in found for found in check(model))
-
-
-def test_hardware_read_is_optional_only_when_no_rule_uses_it() -> None:
-    connect = (HRGBIC.identity.reads[0], ConnectRead(Read.HARDWARE, optional=True), *HRGBIC.identity.reads[2:])
-    model = replace(HRGBIC, identity=replace(HRGBIC.identity, reads=connect))
-    assert any("only unused hardware is optional" in error for error in check(model))
-    assert not check(replace(model, rules=()))
-
-
-def test_identity_and_state_cannot_request_each_others_reads() -> None:
-    misplaced = replace(HRGBIC.identity, reads=(*HRGBIC.identity.reads, ConnectRead(Read.POWER)))
-    assert any("must not request state" in error for error in check(replace(HRGBIC, identity=misplaced)))
-    rule = Rule(
-        "test: firmware-dependent query",
-        cases=(Case((When("1.06.00"),), Outcome(status_connect=HRGBIC.connect_reads)),),
-        otherwise=Outcome(status_connect=HRGBIC.status.connect),
-    )
-    assert any("not status.connect" in error for error in check(replace(HRGBIC, rules=(rule,))))
-
-
-@pytest.mark.parametrize(
-    ("step", "error"),
-    [
-        (ConnectRead(Read.HARDWARE, reply_interval=6), None),
-        (ConnectRead(Read.HARDWARE, reply_interval=0), "finite and positive"),
-        (ConnectRead(Read.HARDWARE, reply_interval=-1), "finite and positive"),
-        (ConnectRead(Read.HARDWARE, reply_interval=float("inf")), "finite and positive"),
-        (ConnectRead(Read.HARDWARE, reply_interval=float("nan")), "finite and positive"),
-        (ConnectRead(Read.HARDWARE, optional=True, reply_interval=6), "only on required identity"),
-        (ConnectRead(Read.POWER, reply_interval=6), "only on required identity"),
-    ],
-)
-def test_connection_reply_interval(step: ConnectRead, error: str | None) -> None:
-    if step.read is Read.HARDWARE:
-        model = replace(HRGBIC, identity=replace(HRGBIC.identity, reads=(HRGBIC.identity.reads[0], step)))
-    else:
-        model = replace(HRGBIC, status=replace(HRGBIC.status, connect=(step, *HRGBIC.status.connect[1:])))
-    errors = check(model)
-    if error is None:
-        assert not errors
-    else:
-        assert any(error in found for found in errors)
-
-
-def test_exposed_registers_do_not_belong_in_connect_reads() -> None:
-    model = replace(
-        HRGBIC,
-        controls=frozenset({Control.GRADUAL}),
-        status=replace(HRGBIC.status, connect=(*HRGBIC.status.connect, ConnectRead(Read.GRADUAL))),
-    )
-    assert any("setting_reads" in found for found in check(model))
-
-
-def test_duplicate_register_binding_and_mismatched_gradual_opcodes_are_flagged() -> None:
-    duplicate = replace(HRGBIC, controls=frozenset({Control.GRADUAL, Control.GRADIENT}))
-    assert any("both bind register gradual" in found for found in check(duplicate))
-    mismatched = replace(
-        HRGBIC,
-        controls=frozenset({Control.GRADUAL}),
-        status=replace(HRGBIC.status, queries=replace(HRGBIC.status.queries, gradual=EARLY_GRADUAL_QUERY)),
-    )
-    assert any(
-        "gradual write opcode 0xa3 does not match gradual query opcode 0x14" in found for found in check(mismatched)
-    )
-    missing_layout = replace(HRGBIC, controls=frozenset({Control.LIGHT_COUNT}))
-    assert any("light count control needs a section layout" in found for found in check(missing_layout))
+def _with_setting(setting: Operation) -> Resolved:
+    model = PARTS.resolve()
+    return replace(model, declarations=(*model.declarations, Specification.settings(setting)))
 
 
 def test_standalone_power_on_queries_and_replies_decode_valid_and_unknown_values() -> None:
-    standalone_0 = replace(PARTS, controls=PARTS.controls | {Control.POWER_ON_BEHAVIOUR})
-    standalone_2 = replace(
-        standalone_0,
-        status=replace(standalone_0.status, queries=Queries(power_on_behaviour=POWER_ON_STATE_QUERY)),
-    )
+    standalone_0 = _with_setting(Operations.power_return)
+    standalone_2 = _with_setting(Operations.power_return_state)
     assert frames(standalone_0, Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "aa410000000000000000000000000000000000eb"
     assert frames(standalone_2, Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "aa410200000000000000000000000000000000e9"
     assert status.reply_keys(standalone_2, frames(standalone_2, Query(Read.POWER_ON_BEHAVIOUR))) == [
@@ -1785,7 +1814,7 @@ def test_standalone_power_on_queries_and_replies_decode_valid_and_unknown_values
 
 
 def test_brightness_mode_round_trips_as_its_own_register() -> None:
-    model = replace(PARTS, controls=PARTS.controls | {Control.BRIGHTNESS_MODE})
+    model = _with_setting(Operations.brightness_mode)
     assert Read.BRIGHTNESS_MODE in model.setting_reads
     query = frames(model, Query(Read.BRIGHTNESS_MODE))
     assert query == [frame(0xAA, 0x45)]
@@ -1801,9 +1830,9 @@ def test_brightness_mode_round_trips_as_its_own_register() -> None:
 
     assert status.decode(model, frame(0x33, 0x45, 0)) == status.Ack((ACK, 0x33, 0x45), True)
     assert status.decode(model, frame(0x33, 0x45, 1)) == status.Ack((ACK, 0x33, 0x45), False)
-    assert status.decode(PARTS, frame(0xAA, 0x45, 1)) == status.Reply(("brightness_mode", 0))
+    assert status.decode(PARTS.resolve(), frame(0xAA, 0x45, 1)) == status.Reply(("brightness_mode", 0))
     with pytest.raises(ValueError, match="has no brightness mode"):
-        frames(PARTS, SetRegister(Register.BRIGHTNESS_MODE, 1))
+        frames(PARTS.resolve(), SetRegister(Register.BRIGHTNESS_MODE, 1))
     with pytest.raises(ValueError, match="does not accept 0"):
         frames(model, SetRegister(Register.BRIGHTNESS_MODE, 0))
 
@@ -1811,12 +1840,22 @@ def test_brightness_mode_round_trips_as_its_own_register() -> None:
     assert unknown == status.Reply(("brightness_mode", 0), {"brightness_mode": 0xFF})
 
 
+def test_h6117_power_memory_is_write_only_on_the_shared_3_1_page() -> None:
+    strip = registry.MODELS["H6117"]
+    for hardware in ("1.00.01", "1.00.02"):
+        for protocol in ("1/1", "1/2", "2/1", "2/2", "3/1"):
+            model = strip.resolve(protocol=protocol, firmware="1.06.00", hardware=hardware)
+            assert Read.POWER_ON_BEHAVIOUR not in model.reads
+            if hardware == "1.00.02" and protocol == "3/1":
+                for value in range(3):
+                    command = SetRegister(Register.POWER_ON_BEHAVIOUR, value)
+                    assert frames(model, command) == [frame(0x33, 0x41, 2, value)]
+            else:
+                assert Control.POWER_ON_BEHAVIOUR not in model.controls
+
+
 def test_memory_dialect_writes_the_flag_directly_and_cannot_replay_three_state_off() -> None:
-    memory = replace(
-        PARTS,
-        commands=replace(PARTS.commands, boolean_power_on=True),
-        controls=PARTS.controls | {Control.POWER_ON_BEHAVIOUR},
-    )
+    memory = _with_setting(Operations.restore_power)
     register = Register.POWER_ON_BEHAVIOUR
     assert power_on.boolean_setting(1).hex() == "3341010000000000000000000000000000000073"
     assert power_on.boolean_setting(0).hex() == "3341000000000000000000000000000000000072"
@@ -1824,505 +1863,41 @@ def test_memory_dialect_writes_the_flag_directly_and_cannot_replay_three_state_o
         frames(memory, SetRegister(register, 2))
 
 
-@pytest.mark.parametrize("sections", [SectionLayout(1, 30), 14])
-def test_configured_strings_resolves_the_layout_without_a_physical_count(sections) -> None:
-    model = replace(
-        PARTS,
-        geometry=Geometry(sections, lights=30, configured_strings=ConfiguredStrings(15, 2)),
-    )
-    one = resolve(model, None, None, lights=7, configured_strings=1)
-    two = resolve(model, None, None, lights=7, configured_strings=2)
+@pytest.mark.parametrize("variable", [True, False])
+def test_configured_strings_resolves_the_layout_without_a_physical_count(variable: bool) -> None:
+    def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+        installation = via.strings((1, 2), bulbs=15, nominal=30)
+        yield spec.layout(lights=installation.lights)
+        yield spec.light(power=via.power)
+        yield spec.sections(installation.lights if variable else 14)
+        yield spec.settings(installation)
+
+    model = replace(PARTS, describe=describe)
+    one = model.resolve(configured_strings=1)
+    two = model.resolve(configured_strings=2)
     assert one.lights == 15 and two.lights == 30
-    assert (one.segments, two.segments) == ((15, 30) if isinstance(sections, SectionLayout) else (14, 14))
-    with pytest.raises(ValueError, match="cannot configure 3 strings"):
-        resolve(model, None, None, configured_strings=3)
+    assert (one.segments, two.segments) == ((15, 30) if variable else (14, 14))
     assert standard_commands.configured_strings(2) == bytes.fromhex("330f02") + bytes(16) + b"\x3e"
 
 
-@pytest.mark.parametrize(
-    "consumer",
-    [
-        {},
-        {"geometry": Geometry(14, lights=50, fit_layered=True)},
-        {"music": Music(recipe=Recipe.RGBIC)},
-        {"layered_recipe": Recipe.RGBIC},
-        {"paint": PaintSpec(addressing="lights")},
-    ],
-)
-def test_fixed_sections_read_installed_count_only_for_physical_consumers(consumer) -> None:
-    model = replace(
-        HRGBIC,
-        layered_presets=(),
-        identity=replace(HRGBIC.identity, reads=(*HRGBIC.identity.reads, ConnectRead(Read.PHYSICAL_IC_COUNT))),
-        **({"geometry": Geometry(14, lights=50), "paint": None, "music": None, "layered_recipe": None} | consumer),
-    )
-    unused = "identity requests the installed light count, which no rule or setup uses"
-    assert (unused in check(model)) == (not consumer)
-    calibrated = replace(model, controls=frozenset({Control.LIGHT_COUNT}))
-    assert any("light count control needs a section layout" in error for error in check(calibrated))
-
-
-def test_dead_scene_formats_authoring_and_multi_segment_mode_colour_are_flagged() -> None:
-    bulb = registry.MODELS["H600A"]
-    assert bulb.scenes is not None
-    bad_formats = replace(bulb, scenes=replace(bulb.scenes, scene_formats=frozenset({0, 1})))
-    assert any("scene_formats" in found for found in check(bad_formats))
-    unused_paint = replace(bulb, paint=HRGBIC.paint)
-    assert any("paint specification has no painted effect route" in found for found in check(unused_paint))
-    bad_mode_colour = replace(HRGBIC, status=replace(HRGBIC.status, mode_colour=True))
-    assert any("one-segment lamp" in found for found in check(bad_mode_colour))
-    unread_mode_colour = replace(
-        bulb,
-        confirm=dict.fromkeys(bulb.confirm, ACK),
-        status=replace(bulb.status, connect=(), polled=()),
-    )
-    assert any("reads its mode" in found for found in check(unread_mode_colour))
-    missing_table = replace(bulb, status=replace(bulb.status, mode_colour_layout=WholeColourLayout.FLAGGED))
-    assert any("companion Kelvin table" in found for found in check(missing_table))
-
-
-def test_paired_colour_rejects_bulk_mode_layout() -> None:
-    legacy = replace(
-        HRGBIC,
-        geometry=replace(HRGBIC.geometry, sections=2),
-        status=replace(HRGBIC.status, mode_pair_colour=True, bulk=frozenset({Read.SEGMENTS})),
-    )
-    modern = replace(
-        HRGBIC,
-        status=replace(
-            HRGBIC.status,
-            kelvin_bars=(tuple(range(1, 8)), tuple(range(8, 16))),
-            bulk=frozenset({Read.SEGMENTS}),
-        ),
-    )
-    assert any("paired colour" in error for error in _bar_colour_settings(legacy))
-    assert any("bar Kelvin" in error for error in _bar_colour_settings(modern))
-
-
-def test_paired_colour_requires_matching_writer_and_mask_for_mode_confirmation() -> None:
-    paired = replace(
-        HRGBIC,
-        sku="HPAIR",
-        geometry=replace(HRGBIC.geometry, sections=2),
-        commands=replace(
-            HRGBIC.commands,
-            mask=segment_mask_pair,
-            writers=replace(HRGBIC.commands.writers, static_colour=paired_colour.static_colour),
-        ),
-        status=replace(HRGBIC.status, mode_pair_colour=True),
-        confirm={
-            **HRGBIC.confirm,
-            Capability.SEGMENT_RGB: Read.COLOUR_MODE,
-            Capability.SEGMENT_COLOUR_TEMP: Read.COLOUR_MODE,
-        },
-    )
-    confirmation_error = "segment colour temperature must be confirmed by segment pages"
-    assert Read.SEGMENTS in paired.reads
-    assert _bar_colour_settings(paired) == []
-    assert confirmation_error not in _settings(paired)
-
-    wrong_mask = replace(paired, commands=replace(paired.commands, mask=HRGBIC.commands.mask))
-    wrong_writer = replace(
-        paired,
-        commands=replace(
-            paired.commands,
-            writers=replace(paired.commands.writers, static_colour=HRGBIC.commands.writers.static_colour),
-        ),
-    )
-    for model, error in (
-        (wrong_mask, "paired colour needs the paired segment mask"),
-        (wrong_writer, "paired colour needs the paired static colour writer"),
-    ):
-        errors = _settings(model)
-        assert error in errors
-        assert confirmation_error in errors
-        assert error in check(replace(model, sku=HRGBIC.sku))
-
-    for model in (
-        replace(paired, geometry=replace(paired.geometry, sections=3)),
-        replace(paired, status=replace(paired.status, bulk=frozenset({Read.SEGMENTS}))),
-        replace(paired, confirm={**paired.confirm, Capability.SEGMENT_COLOUR_TEMP: ACK}),
-        replace(HRGBIC, confirm={**HRGBIC.confirm, Capability.SEGMENT_COLOUR_TEMP: Read.COLOUR_MODE}),
-    ):
-        assert confirmation_error in _settings(model)
-
-
-def test_music_target_declarations_require_a_compatible_writer_and_mask() -> None:
-    paired = replace(
-        PAIRED_MUSIC,
-        identity=HPAGES.identity,
-        status=replace(HPAGES.status, segment_group_size=3),
-        geometry=replace(PAIRED_MUSIC.geometry, fit_layered=False),
-        effects={},
-        scenes=None,
-        paint=None,
-        palette=None,
-        layered_recipe=None,
-    )
-    assert paired.music is not None
-    mode = paired.music.modes[0]
-    error = "music rhythm colour target"
-    assert check(paired) == []
-    wrong_writer = replace(paired, commands=HPAGES.commands)
-    wrong_mask = replace(paired, music=Music(modes=(replace(mode, colour_targets={"left": 2}),)))
-    for model in (wrong_writer, wrong_mask):
-        assert any(error in found and "cannot be written" in found for found in check(model))
-    with pytest.raises(ValueError, match="distinct positive masks"):
-        replace(mode, colour_targets={"left": 1, "right": 1})
-
-
-@pytest.mark.parametrize("capability", [Capability.SEGMENT_RGB, Capability.SEGMENT_COLOUR_TEMP])
-@pytest.mark.parametrize("evidence", [ACK, Read.SEGMENTS, None])
-@pytest.mark.parametrize("segment_pages", [False, True])
-def test_paired_colour_requires_mode_confirmation(
-    capability: Capability, evidence: Evidence | None, segment_pages: bool
-) -> None:
-    confirm = {
-        **HRGBIC.confirm,
-        Capability.SEGMENT_RGB: Read.COLOUR_MODE,
-        Capability.SEGMENT_COLOUR_TEMP: Read.COLOUR_MODE,
-    }
-    status = replace(HRGBIC.status, mode_pair_colour=True)
-    if not segment_pages:
-        status = replace(
-            status,
-            connect=tuple(step for step in status.connect if step.read != Read.SEGMENTS),
-            polled=tuple(step for step in status.polled if step.read != Read.SEGMENTS),
-        )
-    paired = replace(
-        HRGBIC,
-        geometry=replace(HRGBIC.geometry, sections=2),
-        commands=replace(
-            HRGBIC.commands,
-            mask=segment_mask_pair,
-            writers=replace(HRGBIC.commands.writers, static_colour=paired_colour.static_colour),
-        ),
-        status=status,
-        confirm=confirm,
-    )
-    error = f"paired {capability} must be confirmed by colour mode"
-    assert (Read.SEGMENTS in paired.reads) == segment_pages
-    assert check(paired) == []
-    if evidence is None:
-        del confirm[capability]
-    else:
-        confirm[capability] = evidence
-    assert error in check(paired)
-    without_capability = replace(paired, capabilities=paired.capabilities - {capability})
-    assert error not in check(without_capability)
-
-
-def test_unpaired_colour_without_segment_pages_can_confirm_by_ack() -> None:
-    model = replace(
-        HRGBIC,
-        status=replace(
-            HRGBIC.status,
-            connect=tuple(step for step in HRGBIC.status.connect if step.read != Read.SEGMENTS),
-            polled=tuple(step for step in HRGBIC.status.polled if step.read != Read.SEGMENTS),
-        ),
-        confirm={**HRGBIC.confirm, Capability.SEGMENT_RGB: ACK, Capability.SEGMENT_COLOUR_TEMP: ACK},
-    )
-    assert check(model) == []
-
-
 def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
-    rule = Rule(
-        "test: music sensitivity ceiling",
-        cases=(Case((When("2.00.00"),), Outcome(music_sensitivity_max=80)),),
-        otherwise=Outcome(music_sensitivity_max=99),
-    )
-    model = replace(HRGBIC, rules=(*HRGBIC.rules, rule))
-    assert check(model) == []
-    assert music_template(resolve(model, "2.00.00", "1.00.03", (10, 1)), "spectrum")["sensitivity"] == 80
+    def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+        yield spec.layout(lights=15)
+        yield spec.light(power=via.power)
+        yield spec.music(unit.menu.rgbic, via.music, sensitivity=(0, 80 if unit.firmware.at_least("2.00.00") else 99))
 
-
-def test_copied_standard_music_mode_is_flagged() -> None:
-    copied = (MusicMode("energetic", 0x05, colour_modes=(), default_colour_mode=None),)
-    model = replace(HRGBIC, music=Music(modes=copied))
-    assert any("STANDARD_MUSIC_MODES" in error for error in check(model))
-
-
-def test_recipe_selector_overrides_keep_standard_modes_and_reject_duplicate_declarations() -> None:
-    piano = next(mode for mode in rgbic_music(15).modes if mode.slug == "piano_keys")
-    recipe = replace(HRGBIC, music=Music(recipe=Recipe.RGBIC, modes=STANDARD_MUSIC_MODES))
-    assert recipe.music is not None
-    assert check(recipe) == []
-    resolved = resolve(recipe, "1.06.00", "1.00.03", (10, 1))
-    assert resolved.music is not None
-    assert all(mode is standard for mode, standard in zip(resolved.music.modes, STANDARD_MUSIC_MODES, strict=False))
-
-    copied = replace(recipe, music=replace(recipe.music, modes=(replace(STANDARD_MUSIC_MODES[0]),)))
-    assert any("STANDARD_MUSIC_MODES" in error for error in check(copied))
-    unchanged_piano = replace(recipe, music=replace(recipe.music, modes=(piano,)))
-    assert any("selector code only" in error for error in check(unchanged_piano))
-    changed_attributes = replace(
-        STANDARD_MUSIC_MODES[0], code=0x03, colour_modes=("auto", "specified"), default_colour_mode="auto"
-    )
-    altered = replace(recipe, music=replace(recipe.music, modes=(changed_attributes,)))
-    assert any("selector code only" in error for error in check(altered))
-    assert piano.preset is not None
-    changed_preset = replace(
-        piano, code=0x07, preset=replace(piano.preset, settings={**piano.preset.settings, "speed": 1})
-    )
-    altered = replace(recipe, music=replace(recipe.music, modes=(changed_preset,)))
-    assert any("selector code only" in error for error in check(altered))
-    duplicate = replace(
-        recipe,
-        music=replace(
-            recipe.music,
-            modes=(replace(STANDARD_MUSIC_MODES[0], code=0x03), replace(STANDARD_MUSIC_MODES[0], code=0x04)),
-        ),
-    )
-    assert any("slugs and codes must be unique" in error for error in check(duplicate))
-
-
-def test_recipe_checker_accepts_identity_selected_standard_codes_with_scaled_companions() -> None:
-    standard = tuple(replace(mode, code=0x10 + index) for index, mode in enumerate(STANDARD_MUSIC_MODES))
-    model = replace(
-        HRGBIC,
-        music=Music(
-            recipe=Recipe.RGBIC,
-            modes=standard,
-            rgbic=RgbicMusicOptions(scaled_piano=True),
-            mode_overrides={"piano_keys": MusicModeOverride(code=0x07)},
-        ),
-    )
-    assert _recipes(model) == []
-    resolved = resolve(model, "1.06.00", "1.00.03", (10, 1))
-    assert resolved.music is not None
-    assert [mode.code for mode in resolved.music.modes[:4]] == [0x10, 0x11, 0x12, 0x13]
-    assert next(mode for mode in resolved.music.modes if mode.slug == "piano_keys").code == 0x07
-
-
-@pytest.mark.parametrize("reverse_rules", [False, True])
-@pytest.mark.parametrize(
-    ("protocol", "firmware", "expanded", "codes", "selector"),
-    [
-        ((1, 1), "1.07.99", False, (0, 2), 0x0C),
-        ((1, 1), "1.08.00", True, (0, 2), 0x0C),
-        ((2, 1), "1.07.99", False, (5, 6), 0x13),
-        ((2, 1), "1.08.00", True, (5, 6), 0x13),
-        (None, "1.07.99", True, (5, 6), 0x13),
-        ((99, 1), "1.07.99", False, (5, 6), 0x13),
-    ],
-)
-def test_fixed_music_roster_and_selector_rules_compose_without_a_recipe(
-    reverse_rules: bool,
-    protocol: tuple[int, int] | None,
-    firmware: str,
-    expanded: bool,
-    codes: tuple[int, ...],
-    selector: int,
-) -> None:
-    base = (STANDARD_MUSIC_MODES[0], STANDARD_MUSIC_MODES[3])
-    companions = (MusicMode("companion", 3),)
-    protocols = frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})
-    old_codes = {mode.slug: MusicModeOverride(code=code) for mode, code in zip(base, (0, 2), strict=True)}
-    selector_rule = Rule(
-        "selector and base codes by protocol",
-        cases=(
-            Case(
-                (When(protocol_ids=frozenset({ProtocolId(1, 1)})),),
-                Outcome(
-                    commands_writers_music_selector=early_commands.music_selector,
-                    music_mode_overrides=old_codes,
-                ),
-            ),
-        ),
-        otherwise=Outcome(
-            commands_writers_music_selector=standard_commands.music_selector,
-            music_mode_overrides={},
-        ),
-    )
-    roster_rule = Rule(
-        "companion roster by firmware or absent protocol",
-        cases=(
-            Case((When("1.08.00"),), Outcome(music_modes=(*base, *companions))),
-            Case((When(protocol_ids=protocols),), Outcome(music_modes=base)),
-        ),
-        otherwise=Outcome(music_modes=(*base, *companions)),
-    )
-    rules = (selector_rule, roster_rule)
-    model = replace(
-        HVIDEO,
-        identity=replace(HRGBIC.identity, protocol_ids=protocols),
-        music=Music(),
-        rules=tuple(reversed(rules)) if reverse_rules else rules,
-    )
-    assert model.geometry.lights is None
-    assert check(model) == [], "\n".join(check(model))
-    resolved = resolve(model, firmware, "1.00.03", protocol)
-    assert resolved.music is not None
-    assert tuple(mode.code for mode in resolved.music.modes[:2]) == codes
-    assert tuple(mode.slug for mode in resolved.music.modes) == tuple(
-        mode.slug for mode in (*base, *companions) if expanded or mode in base
-    )
-    for mode, code in zip(base, codes, strict=True):
-        intent = MusicIntent(mode.slug, power_on=False)
-        assert frames(resolved, intent)[-1][:4] == bytes((0x33, 0x05, selector, code))
-        compiled = compile_content(resolved, {"kind": "music", "mode": mode.slug, "sensitivity": 50})
-        assert compiled.mode == ("music", code)
-        assert reported_signatures(resolved, compiled.mode) == {compiled.signature}
-        assert compiled.signature not in reported_signatures(resolved, ("music", 255))
-    if expanded:
-        assert frames(resolved, MusicIntent("companion", power_on=False))[-1][3] == 3
-    else:
-        with pytest.raises(ValueError, match="companion"):
-            frames(resolved, MusicIntent("companion", power_on=False))
-    assert resolve(model, firmware, "1.00.03", protocol) == resolved
-    reordered = resolve(replace(model, rules=tuple(reversed(model.rules))), firmware, "1.00.03", protocol)
-    assert replace(resolved, rules=()) == replace(reordered, rules=())
-    assert frames(resolved, MusicIntent("energetic")) == frames(reordered, MusicIntent("energetic"))
-
-
-def _palette_wire(model: Model, content: dict[str, object], transfer: Transfer) -> int:
-    wire = frames(model, compile_content(model, content).intent)
-    assert all(len(packet) == 20 for packet in wire)
-    assert all(packet[0] == (0xA1 if transfer is Transfer.EARLY else 0xA3) for packet in wire[:-1])
-    assert wire[-1][:5] == bytes((0x33, 0x05, 0x0A, 24, 0))
-    assert all(xor_checksum(packet[:-1]) == packet[-1] for packet in wire)
-    return len(wire)
-
-
-def test_palette_admission_rules_resolve_every_identity_and_order_without_inheriting_routes() -> None:
-    families = STANDARD_PALETTE.families
-    old = tuple(
-        replace(family, supports_multi=None) if family.code < 4 else family for family in families if family.code <= 4
-    )
-    protocols = (ProtocolId(1, 1), ProtocolId(1, 2), ProtocolId(2, 1), ProtocolId(2, 2), ProtocolId(3, 1), None)
-    early = EffectRoute(Transfer.EARLY, Start.DIY, default_code=24)
-    later = EffectRoute(Transfer.BYTE_INDEX, Start.DIY, default_code=24)
-    rules = (
-        Rule(
-            "hardware selects the palette roster",
-            (Case((When(hardware_at_least="1.00.02"),), Outcome(palette_families=families)),),
-            Outcome(palette_families=old),
-        ),
-        Rule(
-            "firmware admits gated palette families",
-            (Case((When("1.02.03"),), Outcome(palette_multi_families=frozenset({0, 1, 2, 3}))),),
-            Outcome(palette_multi_families=frozenset()),
-        ),
-        Rule(
-            "protocol selects both palette routes",
-            (
-                Case(
-                    (When(protocol_ids=frozenset(protocols[2:5])),),
-                    Outcome(effects_palette=later, effects_palette_combined=later),
-                ),
-            ),
-            Outcome(effects_palette=early, effects_palette_combined=early),
-        ),
-    )
-    base = replace(
-        HVIDEO,
-        identity=replace(
-            HRGBIC.identity, protocol_ids=frozenset(protocol for protocol in protocols if protocol is not None)
-        ),
-        music=Music(modes=STANDARD_MUSIC_MODES),
-        palette=STANDARD_PALETTE,
-        effects={},
-        rules=(),
-    )
-    models = tuple(replace(base, rules=order) for order in permutations(rules))
-    for model in models:
-        assert check(model) == [], "\n".join(check(model))
-    counts: Counter[str] = Counter()
-    rows = []
-    for hardware, firmware, protocol in product(
-        (None, "1.00.01", "1.00.02", "1.00.03"), (None, "1.02.02", "1.02.03", "1.02.04"), protocols
-    ):
-        modern = hardware in {"1.00.02", "1.00.03"}
-        admitted = firmware in {"1.02.03", "1.02.04"}
-        codes = (0, 1, 2, 3, 4, 8, 9, 10) if modern else (0, 1, 2, 3, 4)
-        multi = (0, 1, 2, 3, 8, 9) if modern else (0, 1, 2, 3) if admitted else ()
-        route = later if protocol is not None and protocol.protocol_type >= 2 else early
-        snapshots = []
-        for model in models:
-            resolved = resolve(model, firmware, hardware, protocol)
-            assert resolved == build(resolve_rules(model, firmware, hardware, protocol))
-            assert build(resolved) is resolved
-            assert resolved.palette is not None
-            assert tuple(family.code for family in resolved.palette.families) == codes
-            assert tuple(family.code for family in resolved.palette.families if family.supports_multi) == multi
-            assert all(isinstance(family.supports_multi, bool) for family in resolved.palette.families)
-            assert resolved.effects[EffectKind.PALETTE] is route
-            assert (EffectKind.PALETTE_COMBINED in resolved.effects) == bool(multi)
-            assert not multi or resolved.effects[EffectKind.PALETTE_COMBINED] is route
-            snapshots.append((resolved.palette, resolved.effects))
-            for family in families:
-                for style in family.substyles:
-                    for combined in (False, True):
-                        expected = family.code in (multi if combined else codes)
-                        content: dict[str, object] = {
-                            "kind": "palette_combined" if combined else "palette",
-                            "speed": 50,
-                            "palette": [[1, 2, 3], [4, 5, 6]],
-                        }
-                        if combined:
-                            content["effects"] = [{"family": family.code, "variant": style.code}] * 2
-                        else:
-                            content.update(family=family.code, variant=style.code)
-                        try:
-                            sent = _palette_wire(resolved, content, route.transfer)
-                        except EffectError:
-                            assert not expected, (hardware, firmware, protocol, content)
-                            counts["refusals"] += 1
-                            continue
-                        assert expected, (hardware, firmware, protocol, content)
-                        counts["combined" if combined else "single"] += 1
-                        counts["frames"] += sent
-            counts["resolutions"] += 1
-        assert all(snapshot == snapshots[0] for snapshot in snapshots)
-        rows.append(
-            {
-                "hardware": hardware,
-                "firmware": firmware,
-                "protocol": list(protocol) if protocol is not None else None,
-                "families": list(codes),
-                "multi": list(multi),
-                "transfer": route.transfer.value,
-            }
-        )
-    assert counts == {"resolutions": 576, "single": 9504, "combined": 5904, "refusals": 6480, "frames": 53928}
-    assert sha256(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()).hexdigest() == (
-        "473f69eb46d1a098d10b6fd5965a887df300017f08ad2fb18902c05d1fa3b33e"
-    )
-
-
-def test_geometry_and_recipe_invariants_are_flagged() -> None:
-    no_lights = replace(HRGBIC, geometry=Geometry(sections=15, lights=None, fit_layered=True))
-    errors = check(no_lights)
-    assert any("fit_layered needs a positive light count" in e for e in errors)
-    assert any("music recipe needs a positive light count" in e for e in errors)
-    assert any("layered recipe needs a positive light count" in e for e in errors)
-
-    no_layout_lights = replace(HRGBIC, geometry=Geometry(sections=SectionLayout(per_section=2, max_sections=10)))
-    assert any("section layout needs a positive nominal light count" in e for e in check(no_layout_lights))
-
-    zero_layout = replace(HRGBIC, geometry=Geometry(SectionLayout(per_section=0, max_sections=10), lights=15))
-    assert "section layout needs positive per_section and max_sections" in check(zero_layout)
-
-    colliding = replace(
-        HRGBIC,
-        music=Music(
-            modes=(MusicMode("separation", 0x99, colour_modes=(), default_colour_mode=None),),
-            recipe=Recipe.RGBIC,
-        ),
-    )
-    assert any("may override their selector code only" in e for e in check(colliding))
-
-    both_layered = replace(HRGBIC, layered_recipe=Recipe.RGBIC, layered_presets=rgbic_layered_presets(15))
-    assert any("layered_recipe and layered_presets cannot both be set" in e for e in check(both_layered))
+    model = replace(HRGBIC, describe=describe)
+    for version, maximum in (("1.99.99", 99), ("2.00.00", 80)):
+        assert music_template(model.resolve(firmware=version), "spectrum")["sensitivity"] == maximum
 
 
 def test_h6076_separation_points_and_h6020_opaque_music_reply() -> None:
-    h6076 = resolve(registry.MODELS["H6076"], "1.02.00", "1.00.00", (1, 1))
+    h6076 = registry.MODELS["H6076"].resolve(protocol="1/1", firmware="1.02.00", hardware="1.00.00")
     template = music_template(h6076, "separation")
     assert frames(h6076, compile_content(h6076, {**template, "parameters": {"point": 3, "gradient": False}}).intent)
     with pytest.raises(ValueError, match="point"):
         compile_content(h6076, {**template, "parameters": {"point": 4, "gradient": False}})
-    h6020 = registry.MODELS["H6020"]
+    h6020 = registry.MODELS["H6020"].resolve(protocol="1/1")
     body = bytes([0xAA, 0x05, 0x13, 0x41, 99]) + bytes(14)
     reply = status.decode(h6020, body + bytes((xor_checksum(body),)))
     assert reply == status.Reply(("colour_mode", 0), {"mode": ("music", 0x41)})

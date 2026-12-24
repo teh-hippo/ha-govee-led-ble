@@ -110,7 +110,7 @@ types:
             'standard_queries::domain::physical_ic_count': standard_queries_zero_body
             'standard_queries::domain::power_on_behaviour': standard_queries_zero_body
             'standard_queries::domain::gradual': standard_queries_zero_body
-            'standard_queries::domain::segments': segment_query_body(3)
+            'standard_queries::domain::segments': segment_query_body(64)
   status_reply:
     params:
       - id: segment_count
@@ -946,16 +946,18 @@ types:
       - id: first_count
         type: u2be
       - id: first_sections
-        type: u1
+        type: s1
       - id: second_count
         type: u2be
       - id: second_sections
-        type: u1
+        type: s1
       - id: unknown_tail
         size-eos: true
     instances:
       count:
         value: first_count + second_count
+      read_sections:
+        value: first_sections + second_sections
   installed_light_count_reply:
     seq:
       - id: count

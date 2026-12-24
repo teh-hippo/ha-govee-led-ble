@@ -12,7 +12,6 @@ _Matrix = schema_root("matrix_layers")
 _Curtain = schema_root("curtain_drawing")
 DrawingMode = SharedValues.DrawingMode
 OUTER_CAPACITY = SharedValues.RasterCapacity.outer
-MIDDLE_CAPACITY = SharedValues.RasterCapacity.middle
 _WORD = 2
 _RGB = 3
 _CURTAIN_HEADER = _RGB + 3  # background, brightness, mode, count

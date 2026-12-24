@@ -220,7 +220,7 @@ types:
             'read_mode::diy': diy_reply
             'read_mode::observed_static': static_mode(false)
             'read_mode::static': static_mode(not combined)
-            'read_mode::music': music_code
+            'read_mode::music': standard_status::short_music_reply
     instances:
       mode:
         value: 'selector == read_mode::observed_static ? read_mode::static : selector'
@@ -236,17 +236,6 @@ types:
         if: has_temperature
       - id: unknown_tail
         size-eos: true
-  music_code:
-    seq:
-      - id: mode_id
-        type: u1
-      - id: raw_sensitivity
-        type: u1
-      - id: unknown_tail
-        size-eos: true
-    instances:
-      sensitivity:
-        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
   report:
     seq:
       - id: report
@@ -262,7 +251,7 @@ types:
           switch-on: report
           cases:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
-            'lamp_reports::report::detail': packed_status_reply
+            'lamp_reports::report::detail': detail_reply
   upload_body:
     seq:
       - id: header
@@ -871,21 +860,17 @@ types:
         type: u1
       - id: unknown_tail
         size-eos: true
-  packed_status_reply:
+  detail_reply:
     seq:
-      - id: unknown_prefix
+      - id: kind
         type: u1
-      - id: switches
-        type: switches_reply
-    instances:
-      part_2:
-        value: switches.part_2
-      part_1:
-        value: switches.part_1
-      part_0:
-        value: switches.part_0
-      is_on:
-        value: switches.is_on
+        enum: lamp_reports::detail_kind
+      - id: body
+        size-eos: true
+        type:
+          switch-on: kind
+          cases:
+            'lamp_reports::detail_kind::light_status': switches_reply
   switches_reply:
     seq:
       - id: unknown_flags

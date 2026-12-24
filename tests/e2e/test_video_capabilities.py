@@ -320,11 +320,11 @@ async def test_saved_palette_is_listed_named_and_reports_custom_after_a_restart(
     lamp.mode = bytes.fromhex("0aef00")
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get(ENTITY).attributes["effect"] == "off"
+    assert hass.states.get(ENTITY).attributes["effect"] == "External Edit"
     lamp.mode = bytes.fromhex("0af000")
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get(ENTITY).attributes["effect"] == "Custom"
+    assert hass.states.get(ENTITY).attributes["effect"] == "External Edit"
     assert (
         await ws(
             client,
@@ -336,7 +336,7 @@ async def test_saved_palette_is_listed_named_and_reports_custom_after_a_restart(
             content={**content, "speed": 30},
         )
     )["success"]
-    assert hass.states.get(ENTITY).attributes["effect"] == "off"
+    assert hass.states.get(ENTITY).attributes["effect"] == "External Edit"
 
 
 @pytest.mark.parametrize(

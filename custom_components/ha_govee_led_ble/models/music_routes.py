@@ -711,10 +711,14 @@ def _rgbic(spec: Specification, options: Mapping[str, object]) -> Music:
     extra = options.get("extra", ())
     if not isinstance(extra, tuple):
         raise ValueError("Expected a tuple of extra music programmes")
+    sensitivity_only = options.get("sensitivity_only", ())
+    if not isinstance(sensitivity_only, tuple):
+        raise ValueError("Expected a tuple of sensitivity-only music programmes")
     return Music(
         modes=tuple(extras[name] for name in extra),
         recipe=Recipe.RGBIC,
         companion_sensitivity_only=companion,
+        sensitivity_only_modes=sensitivity_only,
         rgbic=RgbicMusicOptions(
             scaled_piano=scaled,
             scaled_day_and_night=scaled,
@@ -758,7 +762,10 @@ def _programmes(model: Resolved, spec: Specification) -> Music:
             speed = options.get("separation_speed", 99)
             if not isinstance(speed, int):
                 raise ValueError("Expected an integer separation speed")
-            return music.floor_lamp_music_with_presets(separation_speed=speed)
+            return replace(
+                music.floor_lamp_music_with_presets(separation_speed=speed),
+                companion_sensitivity_only=bool(options.get("sensitivity_only")),
+            )
         case "bar_programmes":
             return Music(
                 modes=_PAIRED if extended else _PAIRED_BASE_MODES,
@@ -787,13 +794,14 @@ def _programmes(model: Resolved, spec: Specification) -> Music:
             raise ValueError(f"Unknown music programmes: {menu.name}")
 
 
-def bind_music(model: Resolved) -> music.Music | None:
+def bind_music(model: Resolved, *, lights: int | None = None) -> music.Music | None:
     """Compose the selected programmes for the installed light count."""
     spec = model.music_spec
     if spec is None:
         return None
     selected = _programmes(model, spec)
-    lights = model.lights
+    if lights is None:
+        lights = model.lights
     modes = selected.modes
     if lights and selected.recipe is Recipe.BULB:
         modes = music.bulb_music(modes, lights)
@@ -803,6 +811,9 @@ def bind_music(model: Resolved) -> music.Music | None:
         modes = tuple(
             replace(mode, code=codes[mode.slug]) if mode.slug in codes else mode for mode in generated
         ) + tuple(mode for mode in modes if mode.slug not in music.RGBIC_SLUGS)
+    unknown = selected.mode_overrides.keys() - {mode.slug for mode in modes}
+    if unknown:
+        raise ValueError(f"unknown music mode: {sorted(unknown)}")
     resolved = []
     for programme in modes:
         mode = programme
@@ -811,10 +822,16 @@ def bind_music(model: Resolved) -> music.Music | None:
             if override.code is not None:
                 mode = replace(mode, code=override.code)
             if override.colour_modes is not None:
+                if selected.recipe is None:
+                    raise ValueError("fixed music modes support code overrides only")
+                if mode.preset is not None:
+                    raise ValueError(f"{mode.slug} has no inline colour")
                 mode = replace(
                     mode, colour_modes=override.colour_modes, default_colour_mode=override.default_colour_mode
                 )
         resolved.append(mode)
+    if len({mode.slug for mode in resolved}) != len(resolved) or len({mode.code for mode in resolved}) != len(resolved):
+        raise ValueError("music slugs and codes must be unique")
     return replace(
         selected,
         modes=tuple(resolved),

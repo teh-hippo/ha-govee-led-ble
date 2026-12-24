@@ -26,6 +26,34 @@ def _frame(text: str) -> bytes:
 
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
 @pytest.mark.parametrize("code", [1, 2, 3])
+async def test_light_and_base_switch_independently(hass, lamp, code: int) -> None:
+    device = Device(hass, ADDRESS, MODEL)
+    device.advertisement({0x8803: bytes((0xEC, 0, 1, code))}, lamp.speaks.name)
+    device.link.hold = True
+    lamp.power = False
+    try:
+        await device.refresh()
+        lamp.written.clear()
+        for key, on, command, expected in (
+            ("base", True, "33 30 01 01", (False, True)),
+            ("top", True, "33 30 00 01", (True, True)),
+            ("base", False, "33 30 01 00", (True, False)),
+            ("top", False, "33 30 00 00", (False, False)),
+        ):
+            assert await device.submit(intents.PartPower(key, on))
+            assert lamp.written == [_frame(command)]
+            lamp.written.clear()
+            assert tuple(device.state.value(("part", index)) for index in range(2)) == expected
+            assert device.state.value("power") is any(expected)
+        reply = decode(device.identity.current, _frame("ee 30 01 00 01"))
+        assert isinstance(reply, Reply)
+        assert reply.fields == {"power": True, ("part", 0): False, ("part", 1): True}
+    finally:
+        await device.release()
+
+
+@pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
+@pytest.mark.parametrize("code", [1, 2, 3])
 async def test_combined_connection_then_standalone_poll_and_section_confirmation(hass, lamp, code: int) -> None:
     lamp.power, lamp.brightness = True, 37
     lamp.segments[5] = (54, (1, 2, 3))
@@ -68,7 +96,13 @@ def test_packed_light_or_base_overrides_master_without_inventing_touch(records: 
         "wifi_firmware": "1.02.03",
         "wifi_hardware": "4.05.06",
     }
-    assert reply.fields == {"power": power, "brightness": 37, "mode": ("scene", 259)}
+    assert reply.fields == {
+        "power": power,
+        ("part", 0): False,
+        ("part", 1): power,
+        "brightness": 37,
+        "mode": ("scene", 259),
+    }
 
 
 @pytest.mark.parametrize("identity", [None, "1/1", "1/2"])
@@ -77,7 +111,8 @@ def test_no_touch_key_without_protocol_three(identity: str | None) -> None:
     assert model.controls == {Control.GRADUAL}
     assert Read.TOUCH_KEY not in model.setting_reads
     reply = decode(model, _frame("ac 00 0100 06 0300 4204 40000080"))
-    assert isinstance(reply, Reply) and reply.fields == {"power": True}
+    assert isinstance(reply, Reply)
+    assert reply.fields == ({"power": True, ("part", 0): True, ("part", 1): False} if identity else {"power": True})
     with pytest.raises(ValueError, match="no touch key"):
         intents.frames(model, intents.SetRegister(Register.TOUCH_KEY, 1))
 
@@ -93,8 +128,19 @@ def test_touch_key_confirmation(value: int, flags: str) -> None:
     assert intents.frames(model, intents.Query(Read.TOUCH_KEY)) == [_frame(_GROUP)]
     reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 ffff00 {flags}"))
     assert isinstance(reply, Reply)
-    assert reply.fields == {"power": True, "touch_key": value}
+    assert reply.fields == {"power": True, ("part", 0): True, ("part", 1): True, "touch_key": value}
     assert decode(model, _frame("ac 00 0100 04 0300 4202 ffff")) is None
+
+
+@pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
+async def test_base_alone_wakes_the_lamp_without_switching_on_the_top(hass, setup_entry, lamp) -> None:
+    lamp.power = False
+    await setup_entry(MODEL.sku)
+    lamp.written.clear()
+    assert (await call(hass, "light.govee_h6020_base")).state == STATE_ON
+    assert hass.states.get("light.govee_h6020_top").state == STATE_OFF
+    assert hass.states.get("light.govee_h6020").state == STATE_ON
+    assert [packet for packet in lamp.written if packet[0] == 0x33] == [_frame("33 30 01 01")]
 
 
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
@@ -123,7 +169,6 @@ async def test_touch_key_reads_device_flags_after_switching(hass, setup_entry, l
     ("body", "mode"),
     [
         ("0d 01 0f a0", ("static", None)),
-        ("15 01 ff ff", ("static", -1)),
         ("16 41 32", ("music", None)),
         ("13 41 32", ("music", 65)),
     ],
@@ -135,6 +180,15 @@ def test_mode_indicator_does_not_invent_a_colour_or_music_code(body, mode) -> No
         assert isinstance(reply, Reply) and reply.fields == {"mode": mode}
 
 
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", "1/3"])
+def test_static_reply_reports_gradual_and_signed_kelvin(protocol: str) -> None:
+    model = MODEL.resolve(firmware="1.00.25", hardware="3.01.00", protocol=protocol)
+    for flag, gradual in (("01", 1), ("00", 0), ("ff", 0)):
+        reply = decode(model, _frame(f"aa 05 15 {flag} ff ff"))
+        assert isinstance(reply, Reply)
+        assert reply.fields == {"mode": ("static", -1), "gradual": gradual}
+
+
 def test_unrelated_device_records_are_not_touch_key_evidence() -> None:
     model = MODEL.resolve(protocol="1/3")
     reply = decode(model, _frame("ac 00 0100 09 0300 3604 ffffff80 4101 01"))
@@ -142,7 +196,13 @@ def test_unrelated_device_records_are_not_touch_key_evidence() -> None:
     assert reply.fields == {}
     scene = decode(model, _frame("ac 00 0100 0b 0300 4204 00000080 0503 040301"))
     assert isinstance(scene, Reply)
-    assert scene.fields == {"power": False, "touch_key": 1, "mode": ("scene", 259)}
+    assert scene.fields == {
+        "power": False,
+        ("part", 0): False,
+        ("part", 1): False,
+        "touch_key": 1,
+        "mode": ("scene", 259),
+    }
 
 
 def test_combined_read_replaces_only_a_complete_section_palette() -> None:

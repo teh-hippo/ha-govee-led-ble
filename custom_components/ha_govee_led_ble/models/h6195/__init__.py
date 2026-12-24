@@ -16,7 +16,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
     advertised_v2 = unit.advertised and pair == "2/1"
     first_board = hw.at_least("1.00.00") and hw.below("2.00.00")
-    upload = via.upload_then_start if pair == "2/1" else via.numbered_upload_then_start
+    upload = via.strip_palette_upload if pair == "2/1" else via.early_upload_then_start
     palettes = (
         fw.at_least("2.04.00")
         and (
@@ -32,7 +32,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if advertised_v2 else via.scaled(6, 254),
-        rgb=via.repeat_tint if unit.advertised else via.whole_colour,
+        rgb=via.swatch_or_rgb(repeat_tint=unit.advertised) if unit.listed else via.whole_colour,
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,

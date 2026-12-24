@@ -87,7 +87,8 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
                     if isinstance(colour[0], tuple):
                         fields["colour", n], fields["gradient", n] = colour[0], colour
                     else:
-                        fields["colour", n] = colour
+                        kelvin = cmd.swatch_kelvin(colour) if cmd.swatch_kelvin else None
+                        fields["colour", n] = colour if kelvin is None else kelvin
             return fields
         case intents.SegmentBrightness(segments, percent):
             return {("level", n): percent for n in intents.brightness_segments(m, segments)}

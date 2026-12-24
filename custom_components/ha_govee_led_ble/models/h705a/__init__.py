@@ -13,10 +13,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         installation = via.strings(range(1, 10), bulbs=12, nominal=36, physical_limit=224)
         yield spec.settings(installation)
         lights = installation.lights
-    elif unit.protocol == "1/1":
-        lights = read.installed_lights(nominal=36, maximum=108, physical_limit=224)
     else:
-        lights = read.unknown_length
+        lights = read.installed_lights(nominal=36, maximum=108, physical_limit=224)
     white = via.kelvin(2000, 9000)
 
     yield spec.layout(lights=lights)

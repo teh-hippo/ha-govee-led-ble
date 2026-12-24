@@ -168,7 +168,7 @@ types:
             'standard_status::domain::firmware': version_reply
             'standard_status::domain::hardware': hardware_version_reply
   brightness_reply:
-    doc: A zero readback is retained as raw data but represents the minimum brightness.
+    doc: Queries preserve zero. Unsolicited reports apply a minimum of one.
     seq:
       - id: raw_value
         type: u1
@@ -178,7 +178,7 @@ types:
       value:
         value: 'raw_value == 0 ? 1 : raw_value'
       percent:
-        value: value
+        value: raw_value
   colour_mode_body:
     seq:
       - id: header
@@ -677,9 +677,7 @@ types:
         size-eos: true
   hardware_version_reply:
     seq:
-      - id: prefix
-        contents: [0x03]
-      - id: text_bytes
+      - id: version_bytes
         size-eos: true
   ack_reply:
     params:

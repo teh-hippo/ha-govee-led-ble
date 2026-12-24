@@ -1177,18 +1177,24 @@ types:
       - id: mode_id
         type: u1
         enum: selectors::music_mode
-      - id: sensitivity
+      - id: raw_sensitivity
         type: u1
       - id: style
         type: u1
       - id: unread
         type: u1
-      - id: has_fixed_colour
+      - id: colour_flag
         type: u1
       - id: rgb
         type: shared_values::rgb
+        if: has_fixed_colour
       - id: unknown_tail
         size-eos: true
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+      has_fixed_colour:
+        value: colour_flag == 1
   version_reply:
     seq:
       - id: text_bytes

@@ -16,7 +16,7 @@ identity = product_identity(
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, pair = unit.firmware, unit.protocol
     type_ten = pair in ("10/1", "10/2")
-    upload = via.upload_then_start if type_ten else via.early_upload_then_start
+    upload = via.strip_palette_upload if type_ten else via.early_upload_then_start
     white = via.kelvin(2000, 9000)
 
     yield spec.light(

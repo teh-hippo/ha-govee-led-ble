@@ -159,6 +159,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
         minimum_page_lights=pages.minimum_lights if pages else None,
         replay_levels_through=pages.replay_levels_through if pages else None,
         source_kelvin_bounds=source_bounds,
+        exchange_ends="sources" in reports and bool(reports["sources"].options.get("exchange_ends")),
         companion_kelvin=_FLAGGED_COMPANIONS if "flagged_colour" in reports and light.white else None,
         connect=reads,
         requires_blending=Read.GRADUAL not in connection.optional_reads,

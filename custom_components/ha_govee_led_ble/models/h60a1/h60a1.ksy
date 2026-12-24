@@ -111,6 +111,7 @@ types:
         valid:
           any-of:
             - standard_queries::domain::power
+            - standard_queries::domain::brightness
             - standard_queries::domain::colour_mode
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
@@ -121,6 +122,7 @@ types:
           switch-on: domain
           cases:
             'standard_queries::domain::power': zero_body
+            'standard_queries::domain::brightness': zero_body
             'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::firmware': zero_body
             'standard_queries::domain::hardware': hardware_query_body
@@ -138,6 +140,7 @@ types:
         valid:
           any-of:
             - standard_status::domain::power
+            - standard_status::domain::brightness
             - standard_status::domain::colour_mode
             - standard_status::domain::firmware
             - standard_status::domain::hardware
@@ -148,6 +151,7 @@ types:
           switch-on: domain
           cases:
             'standard_status::domain::power': power_reply
+            'standard_status::domain::brightness': brightness_query_reply
             'standard_status::domain::colour_mode': colour_mode_reply
             'standard_status::domain::firmware': version_reply
             'standard_status::domain::hardware': hardware_version_reply
@@ -649,6 +653,12 @@ types:
           cases:
             'lamp_reports::report::brightness': brightness_reply
             'lamp_reports::report::detail': detail_reply
+  brightness_query_reply:
+    seq:
+      - id: percent
+        type: u1
+      - id: unknown_tail
+        size-eos: true
   brightness_reply:
     seq:
       - id: value

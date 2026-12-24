@@ -141,7 +141,7 @@ test("scene-group layout edits split, resize and reverse groups before an explic
     const spec = {
       groups: [{ lights: 20, reversed: false }, { lights: 10, reversed: true }],
       scenes: [{ scene_id: 1, effect_id: 2, name: "Sunrise" }],
-      layout: { max_groups: 3, min_group_lights: 5 },
+      layout: { max_groups: 3, min_group_lights: 1 },
     };
     const host = document.createElement("main");
     document.body.replaceChildren(host);
@@ -160,7 +160,7 @@ test("scene-group layout edits split, resize and reverse groups before an explic
   await first.fill("12");
   await first.dispatchEvent("change");
   await expect(page.getByRole("spinbutton", { name: "Group 2 lights" })).toHaveValue("8");
-  await first.fill("16");
+  await first.fill("20");
   await first.dispatchEvent("change");
   await expect(first).toHaveValue("12");
   await page.getByRole("group", { name: "Group 1 direction" }).getByRole("button", { name: "Reversed" }).click();

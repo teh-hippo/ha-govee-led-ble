@@ -13,12 +13,14 @@ from homeassistant.helpers.event import async_call_later
 
 from ..command_errors import command_error_key
 from ..const import DOMAIN
-from ..effects.compiler import Compiled, automatic_code
+from ..effects.compiler import Compiled
 from ..effects.content import EffectError
 from ..models.product import Resolved
 from ..models.vocab import Capability
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission, DeviceCommandError
+from ..storage import Document, StorageError
+from .playback import pending
 from .saved import ACTIVATION_MATCH, SavedEffects, loaded_entry
 from .session import Session, SessionError
 
@@ -57,10 +59,12 @@ _COMMAND_MESSAGES = {
 }
 
 
-def operation_error(err: DeviceCommandError | ValueError | SessionError) -> tuple[str, str]:
+def operation_error(err: DeviceCommandError | ValueError | SessionError | StorageError) -> tuple[str, str]:
     """Public code and message for Apply and Live failures."""
     if isinstance(err, SessionError):
         return err.code, str(err)
+    if isinstance(err, StorageError):
+        return "storage_failed", "Effect Studio could not save the playback state."
     if isinstance(err, DeviceCommandError):
         key = command_error_key(err)
         return key, _COMMAND_MESSAGES[key]
@@ -68,9 +72,12 @@ def operation_error(err: DeviceCommandError | ValueError | SessionError) -> tupl
 
 
 class Live:
-    def __init__(self, hass: HomeAssistant, saved: SavedEffects, changed: Callable[[str], None]) -> None:
+    def __init__(
+        self, hass: HomeAssistant, saved: SavedEffects, changed: Callable[[str], None], cache: Document
+    ) -> None:
         self.hass = hass
         self.saved = saved
+        self.cache = cache
         self._changed = changed
         self.sessions: dict[str, Session] = {}
         self.applying: set[str] = set()
@@ -128,8 +135,7 @@ class Live:
         """Queue a Live write; a newer sequence replaces one that has not started."""
         if session.closed or entry.entry_id in self.applying:
             raise SessionError("preview_session_not_found", "the Live session is not accepting changes")
-        if session.entry_id not in (None, entry.entry_id):
-            raise SessionError("preview_target_unavailable", "a Live session drives one light")
+        session.check_target(entry.entry_id)
         if sequence <= session.stopped_through:
             return
         if sequence <= session.sequence:
@@ -137,10 +143,20 @@ class Live:
         model = entry.runtime_data.resolved
         submission = CompiledSubmission(model)
         if diy_code is None:
-            diy_code = automatic_code(model, content, entry.entry_id)
+            diy_code = await self.saved.destination(entry, content)
+            session.check_target(entry.entry_id)
+            if (
+                session.closed
+                or entry.entry_id in self.applying
+                or sequence <= max(session.sequence, session.stopped_through)
+            ):
+                return
+            submission.check(entry.runtime_data.resolved)
         compiled = self.saved.compile(model, content, diy_code, draft=True)
+        pin = self.saved.pin(entry, content, diy_code)
         scene_identity: tuple[int | None, int | None] = (None, None) if scene is None else scene
         session.entry_id, session.sequence = entry.entry_id, sequence
+        session.latest_submission = submission
         session.scene_id, session.effect_id = scene_identity
         previous, session.task = session.task, None
         self._status(
@@ -151,7 +167,7 @@ class Live:
             scene=scene_identity,
         )
         session.task = self.hass.async_create_background_task(
-            self._preview(session, entry, sequence, scene_identity, compiled, submission, previous),
+            self._preview(session, entry, sequence, scene_identity, compiled, submission, previous, pin),
             f"{DOMAIN} live preview",
         )
 
@@ -164,6 +180,7 @@ class Live:
         compiled: Compiled,
         submission: CompiledSubmission,
         previous: asyncio.Task[None] | None,
+        pin: tuple[str, int] | None,
     ) -> None:
         if previous is not None:
             await asyncio.gather(previous, return_exceptions=True)  # one Live write at a time, in order
@@ -177,12 +194,7 @@ class Live:
         device = coordinator.device
         owner = device.commands.owner
         try:
-            if not session.written:
-                if device.state.value("power") is not True:
-                    raise SessionError("preview_target_off", "Live runs only while the light is on")
-                if isinstance(owner, Session) and owner is not session:
-                    raise SessionError("preview_target_unavailable", "another editor owns Live on this light")
-            elif owner is not session or session.appearance_revision != device.state.appearance_revision:
+            if not session.can_preview(owner, device.state):
                 self._end(session, CHANGED_OUTSIDE)
                 return
             submission.check(model := coordinator.resolved)
@@ -217,19 +229,33 @@ class Live:
             )
             revision = device.observation_revision
             outgoing = _music_update(session, model, revision, intent)
+            previous_signature = session.confirmed_signature
             session.begin_write(submission)
             session.appearance_revision = None
             try:
-                confirmed = await coordinator.submit(
-                    outgoing,
-                    owner=session,
-                    when=current,
-                    still_current=still_current,
-                    selector_when=lambda: device.observation_revision == revision and still_current(),
-                    submission=submission,
-                )
+                with self.saved.library.upload(pin):
+                    async with pending(self.cache, entry, submission, pin[1] if pin else None) as outcome:
+                        if not queued():
+                            return
+                        confirmed = await coordinator.submit(
+                            outgoing,
+                            owner=session,
+                            when=current,
+                            still_current=still_current,
+                            selector_when=lambda: device.observation_revision == revision and still_current(),
+                            submission=submission,
+                        )
+                        outcome["phase"] = "confirmed" if confirmed else "uncertain"
             finally:
                 session.appearance_revision = device.state.appearance_revision
+                if (
+                    not submission.attempted
+                    and previous_signature is not None
+                    and device.commands.owner is session
+                    and session.appearance_revision == starting_revision
+                ):
+                    session.confirmed_signature = previous_signature
+                    self._changed(entry.entry_id)
                 if not session.written and device.commands.owner is session:
                     device.commands.owner = None
             if confirmed and not session.closed and device.commands.owner is session:
@@ -244,15 +270,15 @@ class Live:
                 and coordinator.resolved is model
                 and device.commands.owner is session
             ):
-                session.last_music = intent
-                session.last_music_model = model
+                session.last_music, session.last_music_model = intent, model
                 session.last_music_observation = device.observation_revision
-        except (DeviceCommandError, EffectError, ValueError, SessionError) as err:
+        except (DeviceCommandError, EffectError, ValueError, SessionError, StorageError) as err:
             self._status(
                 session,
                 "failed",
                 compiled.kind,
                 *operation_error(err),
+                disposition="may_have_started" if submission.attempted else "not_started",
                 sequence=sequence,
                 scene=scene,
             )
@@ -271,6 +297,7 @@ class Live:
             "confirmed" if confirmed else "unconfirmed",
             compiled.kind,
             None if confirmed else UNCONFIRMED,
+            disposition="completed" if submission.attempted else "not_started",
             sequence=sequence,
             scene=scene,
         )
@@ -341,8 +368,14 @@ class Live:
         *,
         sequence: int,
         scene: tuple[int | None, int | None],
+        disposition: Literal["not_started", "may_have_started", "completed"] = "not_started",
     ) -> None:
         session.revision += 1
+        if phase in ("stopped", "cancelled") and session.status is not None:
+            disposition = session.status["write_disposition"]
+            # A cancelled task can exit during submission without publishing a final status.
+            if disposition == "not_started" and session.latest_submission and session.latest_submission.attempted:
+                disposition = "may_have_started"
         status: dict[str, Any] = {
             "session_id": session.id,
             "config_entry_id": session.entry_id,
@@ -353,7 +386,7 @@ class Live:
             "confidence": ACTIVATION_MATCH if phase == "confirmed" else "unknown",
             "error_code": error,
             "error_message": message,
-            "write_disposition": "completed" if phase in ("confirmed", "unconfirmed") else "not_started",
+            "write_disposition": disposition,
             "scene_id": scene[0],
             "effect_id": scene[1],
         }

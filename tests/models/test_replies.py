@@ -11,7 +11,7 @@ import pytest
 import yaml  # type: ignore[import-untyped]
 
 from custom_components.ha_govee_led_ble.models import registry
-from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.models.product import Observation, Observations, Part, Resolved, SectionReport
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
@@ -146,6 +146,36 @@ def test_a_reported_value_beyond_the_command_limits_is_read(sku: str, reply: str
         assert event.identity == {"firmware": "1.06.00"}
 
 
+@pytest.mark.parametrize(
+    ("sources", "error", "message"),
+    [
+        ((Observation("power"),) * 2, ValueError, "Duplicate report"),
+        ((Observation("sections"),), TypeError, "Expected a section report"),
+        ((SectionReport(size=4, white_per_source=True),), ValueError, "Source white requires source reports"),
+        ((SectionReport(size=4, white_per_head=True),), ValueError, "Head white needs one indexed white control"),
+    ],
+)
+def test_inconsistent_section_reports_are_rejected(
+    sources: tuple[Observation, ...], error: type[Exception], message: str
+) -> None:
+    model = MODELS["H60B0"].resolve(protocol="1/1")
+    declarations = tuple(item for item in model.declarations if not isinstance(item, Observations))
+    with pytest.raises(error, match=message):
+        _ = replace(model, declarations=(*declarations, Observations(sources))).status
+
+
+def test_source_white_requires_bottom_white_control() -> None:
+    model = MODELS["H60B0"].resolve(protocol="1/1")
+    declarations = tuple(
+        replace(item, controls=replace(item.controls, white=None))
+        if isinstance(item, Part) and item.key == "bottom"
+        else item
+        for item in model.declarations
+    )
+    with pytest.raises(ValueError, match="Source white requires a white bottom light"):
+        _ = replace(model, declarations=declarations).status
+
+
 def test_bytes_after_the_last_segment_are_ignored() -> None:
     model = MODELS["H617A"].resolve(firmware="3.02.24", hardware="3.01.01", protocol="10/1")
     size = model.status.page_size
@@ -205,6 +235,39 @@ def test_h7046_truncated_count_cannot_establish_installed_length(payload: bytes)
     assert decode(_current("H7046"), packet, BulkAssembly()) is None
 
 
+def test_h618a_recovery_reads_four_record_pages_on_observed_revision() -> None:
+    model = MODELS["H618A"].resolve(protocol="3/1", firmware="1.00.11", hardware="3.08.01")
+    assert segment_pages(model, range(1, 16)) == [1, 2, 3, 4]
+    pages = (
+        "64ff866b64ff866b64ff866b64ff866b",
+        "64ff866b64ff866b64ff866b64ff866b",
+        "64ff866b00ff866b00ff866b00ff866b",
+        "00000000000000000000000000000000",
+    )
+    for page, records in enumerate(pages, 1):
+        reply = decode(model, frame(0xAA, 0xA5, page, bytes.fromhex(records)))
+        assert isinstance(reply, Reply)
+        sections = range(4 * page - 3, min(4 * page, 15) + 1)
+        assert reply.fields == {
+            **{("colour", n): (255, 134, 107) if n <= 12 else (0, 0, 0) for n in sections},
+            **{("level", n): 100 if n <= 9 else 0 for n in sections},
+        }
+
+
+@pytest.mark.parametrize(
+    ("protocol", "firmware", "hardware"),
+    [("2/1", "1.00.11", "3.08.01"), ("3/1", "1.00.12", "3.08.01"), ("3/1", "1.00.11", "3.08.02")],
+)
+def test_h618a_recovery_places_three_sections_per_page(protocol: str, firmware: str, hardware: str) -> None:
+    model = MODELS["H618A"].resolve(protocol=protocol, firmware=firmware, hardware=hardware)
+    assert segment_pages(model, range(1, 16)) == [1, 2, 3, 4, 5]
+    for page in (2, 5):
+        reply = decode(model, frame(0xAA, 0xA5, page, bytes((31, 1, 2, 3)) * 3))
+        assert isinstance(reply, Reply)
+        for section in range(page * 3 - 2, page * 3 + 1):
+            assert reply.fields["colour", section] == (1, 2, 3)
+
+
 def test_h612a_counts_both_outputs_but_notifications_already_have_the_total() -> None:
     model = _current("H612A")
     query = decode(model, frame(0xAA, 0x40, 0, 8, 4, 0, 6, 3))
@@ -240,7 +303,7 @@ def test_original_h6199_rhythm_style(calm: bool, style: int) -> None:
         ("ee30006a9900000000000000000000000000002d", (False, True, False, True)),
     ],
 )
-@pytest.mark.parametrize("lamp", ["h1771", "h607c", "h60b2"])
+@pytest.mark.parametrize("lamp", ["h607c", "h60b2"])
 def test_packed_report_ignores_byte_two_and_upper_bits(lamp: str, packet: str, expected: tuple[bool, ...]) -> None:
     status = parse(schema_root(lamp).Notify, bytes.fromhex(packet), 1, 1).body.body
     assert (status.is_on, status.part_0, status.part_1, status.part_2) == expected
@@ -266,6 +329,25 @@ def test_named_mode_observations(sku: str, protocol: tuple[int, int], reply: str
 
 
 _ORIGINAL_STRIPS = ("H6138", "H6139", "H613B", "H613C", "H613D", "H613E", "H6159")
+
+
+@pytest.mark.parametrize(
+    "sku",
+    [
+        *"H6006 H600A H600B H601C H6022".split(),
+        *"H6159 H6179 H617A H617C H617E H617F H6181 H6182 H618A H6195 H619A H61E5 H61F5".split(),
+    ],
+)
+def test_hardware_text_with_or_without_query_tag(sku: str) -> None:
+    model = MODELS[sku].resolve()
+    for prefix in (b"", b"\x03"):
+        packet = frame(0xAA, 7, prefix, b"1.02.03\0ignored")
+        assert decode(model, packet) == Reply(("hardware", 0), identity={"hardware": "1.02.03"})
+        assert decode(model, packet[:-1]) is None
+        assert decode(model, packet[:-1] + bytes([packet[-1] ^ 1])) is None
+        assert decode(model, frame(0xAA, 7, prefix)) == Reply(("hardware", 0))
+    if sku in {"H6006", "H600A", "H600B", "H601C", "H6159", "H6179", "H6195"}:
+        assert decode(model, frame(0xAA, 7, 2, b"12345678")) == Reply(("hardware", 2))
 
 
 @pytest.mark.parametrize("sku", [*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182", "H6195"])
@@ -405,6 +487,17 @@ def test_unrecognised_static_layout_does_not_confirm_colour(sku: str) -> None:
 
 
 @pytest.mark.parametrize("sku", _BULB_PAGE)
+@pytest.mark.parametrize("protocol", ["1/1", "2/1"])
+def test_bulb_picker_preserves_rgb_and_only_pairs_in_range(sku: str, protocol: str) -> None:
+    model = MODELS[sku].resolve(protocol=protocol)
+    for rgb, tail in (("ffa957", "0a8cffae54"), ("fff9fd", "0000000000")):
+        red, green, blue = bytes.fromhex(rgb)
+        assert intents.frames(model, intents.Colour((red, green, blue))) == [
+            frame(0x33, 5, 0x0D, bytes.fromhex(rgb + tail))
+        ]
+
+
+@pytest.mark.parametrize("sku", _BULB_PAGE)
 @pytest.mark.parametrize("tag", [0x02, 0x0B, 0x0D, 0x15])
 def test_negative_bulb_temperature_selects_companion_not_direct_rgb(sku: str, tag: int) -> None:
     model = _current(sku)
@@ -424,13 +517,19 @@ def test_negative_bulb_temperature_selects_companion_not_direct_rgb(sku: str, ta
     "sku",
     (
         "H1A42 H1A43 H1AB2 H605C H6072 H6076 H607C H6097 H6099 H60A1 H6199 H61E5 H61F5 "
-        "H66A0 H7020 H7025 H7029 H705A H705F H70C2 H8604"
+        "H66A0 H7020 H7025 H705A H705F H70C2 H8604"
     ).split(),
 )
 def test_negative_section_temperature_never_becomes_a_high_white(sku: str) -> None:
     for model in MODELS[sku].variants:
         event = decode(model, frame(0xAA, 5, 0x15, 1, 255, 255))
         assert isinstance(event, Reply) and event.fields == {"mode": ("static", -1)}
+
+
+@pytest.mark.parametrize("tail", [b"\x0b\xb8", b"\xff\xff"])
+def test_h7029_static_flag_does_not_report_a_temperature(tail: bytes) -> None:
+    event = decode(_current("H7029"), frame(0xAA, 5, 0x15, 1, tail))
+    assert isinstance(event, Reply) and event.fields == {"mode": ("static", None)}
 
 
 @pytest.mark.parametrize("sku", ["H6199", "H705A", "H705F"])
@@ -542,6 +641,48 @@ def test_shared_page_distinguishes_music_and_static_without_colour(sku: str) -> 
 
 
 @pytest.mark.parametrize("sku", _REMAPPED_STRIPS)
+@pytest.mark.parametrize("firmware", ["1.04.00", "1.06.00"])
+def test_shared_strip_keeps_mode_tint_until_fresh_rgb(sku: str, firmware: str) -> None:
+    model = MODELS[sku].resolve(firmware=firmware, hardware="1.00.03", protocol="1/1")
+    state = DeviceState(lambda: model, model.status.retained_palette)
+
+    def observe(packet: bytes) -> None:
+        reply = decode(model, packet)
+        assert isinstance(reply, Reply)
+        state.observe(reply.fields, source=reply.key[0])
+
+    page = (
+        frame(0xAA, 0xA2, 1, bytes((1, 2, 3)) * 4)
+        if firmware == "1.04.00"
+        else frame(0xAA, 0xA5, 1, bytes((31, 1, 2, 3)) * 3)
+    )
+    observe(page)
+    assert state.value(("colour", 1)) == (1, 2, 3)
+    observe(frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0))
+    assert state.field(("colour", 1)).observed == (1, 2, 3)
+    observe(page)
+    assert state.value(("colour", 1)) == (255, 213, 161)
+    assert state.field(("colour", 1)).observed == (1, 2, 3)
+    if firmware == "1.06.00":
+        assert state.value(("level", 1)) == 31
+    observe(frame(0xAA, 5, 0x15, 1, 0, 0))
+    assert state.value(("colour", 1)) is None
+    observe(page)
+    assert state.value(("colour", 1)) == (1, 2, 3)
+
+
+def test_dedicated_h6117_reader_keeps_page_rgb_without_synthesising_tint() -> None:
+    model = MODELS["H6117"].resolve(firmware="1.03.18", hardware="1.00.01", protocol="1/1")
+    state = DeviceState(lambda: model, model.status.retained_palette)
+    state.observe({"mode": ("static", 4000)}, source=Read.COLOUR_MODE)
+    assert state.value(("colour", 1)) is None
+    page = decode(model, frame(0xAA, 0xA2, 1, bytes((1, 2, 3)) * 4))
+    assert isinstance(page, Reply)
+    state.observe(page.fields, source=page.key[0])
+    assert state.value(("colour", 1)) == (1, 2, 3)
+
+
+@pytest.mark.parametrize("sku", _REMAPPED_STRIPS)
 def test_strip_mode_reader_changes_only_at_the_controller_boundary(sku: str) -> None:
     if sku == "H6117":
         before, after = ("1.03.18", "1.00.01"), ("1.03.00", "1.00.02")
@@ -610,6 +751,15 @@ def test_static_temperature_survives_page_colours_until_a_new_colour(listening_d
     notify(frame(0xAA, 5, 0x15, 1, 255, 255))
     notify(page)
     assert device.state.value(("colour", 1)) == (1, 2, 3)
+
+
+@pytest.mark.parametrize("sku", ["H6072", "H6076"])
+@pytest.mark.parametrize("protocol", ["1/1", "2/1"])
+def test_floor_lamp_power_uses_the_low_bit_regardless_of_detail_prefix(sku: str, protocol: str) -> None:
+    model = MODELS[sku].resolve(protocol=protocol)
+    for prefix, flags, power in ((1, 1, True), (2, 0x81, True), (2, 0xFE, False), (3, 1, True), (0xFF, 0, False)):
+        event = decode(model, frame(0xEE, 0x30, prefix, flags, 1))
+        assert isinstance(event, Reply) and event.fields == {"power": power}
 
 
 @pytest.mark.parametrize("sku", ["H6072", "H6076"])
@@ -733,8 +883,6 @@ def test_mode_reply_identities(sku: str) -> None:
         check(bytes.fromhex("03 01 25 11 22 33"), "music", 1)
     if sku == "H6042":
         check(bytes.fromhex("13 25 03 00 00 00 00 00"), "music", 3)
-    elif sku in ("H6072", "H6076", "H60B2"):
-        check(bytes.fromhex("13 01 25 00 00 00 00 00"), "unknown")
     elif sku != "H6093":
         check(bytes.fromhex("13 01 25 00 00 00 00 00"), "music", 1)
     for selector, skus in (
@@ -935,12 +1083,13 @@ def test_corrected_reports_and_replies(sku: str, reply: str, fields: dict[str, o
     assert {key: decoded.fields.get(key) for key in fields} == fields
 
 
-def test_h8604_installed_length_can_exceed_nominal_without_adding_sections() -> None:
-    product = MODELS["H8604"]
+@pytest.mark.parametrize(("sku", "sections"), [("H8604", 14), ("H1A42", 5), ("H1A43", 15), ("H1AB2", 10)])
+def test_installed_length_can_exceed_nominal_without_adding_sections(sku: str, sections: int) -> None:
+    product = MODELS[sku]
     reply = decode(product.resolve(protocol="1/1"), frame(0xAA, 0x40, 0, 101))
     assert isinstance(reply, Reply)
     model = product.resolve(protocol="1/1", lights=int(reply.identity["physical_ic_count"]))
-    assert (model.paint_count, model.segments) == (101, 14)
+    assert (model.paint_count, model.segments) == (101, sections)
 
 
 @pytest.mark.parametrize("lamp", ["H6042"], indirect=True)
@@ -957,23 +1106,43 @@ async def test_bar_power_recovery_reads_mode_brightness_then_both_pages(setup_en
     assert [packet[2] for packet in lamp.written[-2:]] == [1, 2]
 
 
+@pytest.mark.parametrize("sku", ["H1A43", "H1AB2"])
+def test_each_white_report_refills_sections_until_their_page_arrives(sku: str) -> None:
+    model = _current(sku)
+    state = DeviceState(lambda: model, model.status.retained_palette)
+    event = decode(model, frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0))
+    assert isinstance(event, Reply)
+    for _ in range(2):
+        state.observe(event.fields, source=Read.COLOUR_MODE)
+        assert state.value(("colour", 1)) == (255, 213, 161)
+        assert state.value(("level", 1)) == 100
+        state.observe({("colour", 1): (1, 2, 3), ("level", 1): 31}, source=Read.SEGMENTS)
+        assert state.value(("colour", 1)) == (1, 2, 3)
+        assert state.value(("level", 1)) == 31
+        assert state.value(("level", 5)) == 100
+        assert state.field(("level", 5)).observed is None
+
+
 @pytest.mark.parametrize("lamp", ["H6042"], indirect=True)
-def test_matching_bars_prefill_colour_until_each_page_arrives(listening_device, lamp) -> None:
+def test_matching_bars_refill_colour_and_reuse_last_matching_kelvin(listening_device, lamp) -> None:
     device, notify = listening_device
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     notify(frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0, 0x0F, 0xA0))
     assert device.state.value(("colour", 1)) == (255, 213, 161)
     assert device.state.field(("colour", 1)).observed is None
-    assert device.state.value(("level", 1)) is None
+    assert device.state.value(("level", 1)) == 100
     notify(frame(0xAA, 0xA5, 1, bytes((31, 1, 2, 3)) * 4))
     assert device.state.value(("colour", 1)) == (1, 2, 3)
     assert device.state.value(("level", 1)) == 31
     assert device.state.value(("colour", 5)) == (255, 213, 161)
     notify(frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0, 0x0F, 0xA0))
-    assert device.state.value(("colour", 1)) == (1, 2, 3)
+    assert device.state.value(("colour", 1)) == (255, 213, 161)
+    assert device.state.value(("level", 1)) == 100
+    notify(frame(0xAA, 0xA5, 1, bytes((31, 1, 2, 3)) * 4))
     notify(frame(0xAA, 5, 0x15, 1, 0x0A, 0x8C, 0x19, 0x64))
-    assert device.state.value(("colour", 1)) == (1, 2, 3)
-    assert device.state.value(("colour", 5)) is None
+    assert device.state.value(("colour", 1)) == (255, 213, 161)
+    assert device.state.value(("colour", 5)) == (255, 213, 161)
+    assert device.state.value(("level", 1)) == 100
     notify(frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0, 0x0F, 0xA0))
     assert device.state.value(("colour", 1)) == (255, 213, 161)
 
@@ -1079,6 +1248,13 @@ def test_standalone_page_cannot_replace_whole_kelvin_with_stale_rgb(listening_de
     notify(frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0))
     notify(frame(0xAA, 0xA5, 2, bytes((41, 4, 5, 6)) * 3))
     assert device.state.value(("colour", 6)) == 4000
+
+
+@pytest.mark.parametrize(("left", "right", "power"), [(0, 0, False), (1, 0, True), (0, 1, True), (2, 2, False)])
+def test_bar_heartbeat_reports_whole_lamp_power(left, right, power) -> None:
+    decoded = decode(_current("H6042"), frame(0xAA, 0x36, left, right))
+    assert isinstance(decoded, Reply)
+    assert decoded.fields == {"power": power}
 
 
 def test_only_matching_bars_report_a_fresh_temperature() -> None:

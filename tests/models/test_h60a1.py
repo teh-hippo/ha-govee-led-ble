@@ -3,11 +3,23 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND, EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
-from custom_components.ha_govee_led_ble.runtime.intents import frames
+from custom_components.ha_govee_led_ble.runtime.intents import Query, frames
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio import projection
+from tests.fake_lamp import frame
 
 MODEL = MODELS["H60A1"].resolve()
+
+
+@pytest.mark.parametrize("protocol", [None, "1/1", "2/1", "2/2"])
+def test_startup_reads_panel_brightness(protocol: str | None) -> None:
+    model = MODELS["H60A1"].resolve(protocol=protocol, firmware="1.02.20", hardware="1.02.00")
+    assert Read.BRIGHTNESS in [step.read for step in model.status.connect]
+    [query] = frames(model, Query(Read.BRIGHTNESS))
+    assert query == frame(0xAA, 4)
+    assert decode(model, frame(0xAA, 4, 50, 90)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 50})
 
 
 def test_basic_fade_whole_light_accepts_zero_speed_and_encodes_red() -> None:

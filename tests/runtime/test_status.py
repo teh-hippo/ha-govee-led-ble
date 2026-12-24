@@ -1,21 +1,15 @@
 """Replies decode in the form the lamp's identity gives: segment page layouts, and acknowledgements of its uploads."""
 
 from dataclasses import replace
+from functools import partial
 from types import SimpleNamespace
 
 import pytest
 
 from custom_components.ha_govee_led_ble.models.vocab import (
-    Capability,
-    Geometry,
-    KelvinRange,
-    Music,
-    MusicMode,
     Read,
     WholeColourLayout,
-    resolve,
 )
-from custom_components.ha_govee_led_ble.protocol.converters import segment_mask_pair
 from custom_components.ha_govee_led_ble.protocol.transport import (
     COMMAND_PREFIX,
     EARLY_UPLOAD_COMMAND,
@@ -40,17 +34,31 @@ from custom_components.ha_govee_led_ble.runtime.operations import requested_fiel
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import frame
-from tests.lamps import HPAGES as MODEL
-from tests.lamps import HVIDEO as VIDEO_MODEL
-from tests.lamps import NATIVE, PAIRED_MUSIC
+from tests.lamps import HPAGES, HVIDEO, NATIVE
+from tests.runtime.products import pair
+
+
+def _bulb(unit, spec, via, read, *, layout=None):
+    yield spec.light(rgb=via.rgb, white=via.kelvin(2000, 9000))
+    yield spec.reports(
+        read.mode,
+        {
+            None: read.colour_if_present,
+            WholeColourLayout.SIGNED_KELVIN: read.signed_kelvin,
+            WholeColourLayout.FLAGGED: read.flagged_colour,
+        }[layout],
+    )
+
+
+MODEL = replace(HPAGES, describe=_bulb).resolve()
 
 RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
 PAGE = [(10, RED), (20, GREEN), (30, BLUE), (40, WHITE)]
 
 
-def test_brightness_reply_scaling_is_independent_of_command_selection() -> None:
-    early = resolve(VIDEO_MODEL, None, None, (1, 1))
-    model = replace(early, commands=MODEL.commands)
+def test_brightness_reply_scaling_is_independent_of_command_selection(monkeypatch) -> None:
+    model = HVIDEO.resolve(protocol="1/1")
+    monkeypatch.setattr(type(model), "commands", MODEL.commands)
     data = frame(QUERY_PREFIX, Query.Domain.brightness, 20)
     assert decode(model, data) == Reply(("brightness", 0), {"brightness": 1})
     assert requested_fields(model, Brightness(20)) == {"brightness": 1}
@@ -64,7 +72,7 @@ def _full(group: int, records: list[tuple[int, tuple[int, int, int]]]) -> bytes:
     ("model", "identity", "data", "fields"),
     [
         pytest.param(
-            MODEL,
+            HPAGES,
             ("1.06.00", "1.00.02", None),
             _full(2, PAGE[:3]),
             {
@@ -74,8 +82,8 @@ def _full(group: int, records: list[tuple[int, tuple[int, int, int]]]) -> bytes:
             id="three-per-page",
         ),
         pytest.param(
-            MODEL,
-            ("1.00.11", "3.08.01", (3, 1)),
+            HPAGES,
+            ("1.00.11", "3.08.01", "3/1"),
             _full(2, PAGE),
             {
                 **{("level", n): level for n, (level, _rgb) in enumerate(PAGE, 5)},
@@ -84,8 +92,8 @@ def _full(group: int, records: list[tuple[int, tuple[int, int, int]]]) -> bytes:
             id="four-per-page",
         ),
         pytest.param(
-            VIDEO_MODEL,
-            ("1.06.00", "1.00.05", (1, 1)),
+            HVIDEO,
+            ("1.06.00", "1.00.05", "1/1"),
             frame(QUERY_PREFIX, Query.Domain.colour_segments, 2, b"".join(bytes(rgb) for _level, rgb in PAGE)),
             {("colour", n): rgb for n, (_level, rgb) in enumerate(PAGE, 5)},
             id="colour-only",
@@ -93,20 +101,22 @@ def _full(group: int, records: list[tuple[int, tuple[int, int, int]]]) -> bytes:
     ],
 )
 def test_segment_pages_follow_the_identity(model, identity, data, fields) -> None:
-    reply = decode(resolve(model, *identity), data)
+    reply = decode(model.resolve(firmware=identity[0], hardware=identity[1], protocol=identity[2]), data)
 
     assert isinstance(reply, Reply) and dict(reply.fields) == fields
 
 
 def test_segment_page_before_identity_resolves_group_size_is_ignored() -> None:
-    assert MODEL.status.segment_group_size is None
-    assert decode(MODEL, _full(2, PAGE[:3])) is None
+    model = HVIDEO.resolve()
+    assert model.status.segment_group_size is None
+    assert decode(model, _full(2, PAGE[:3])) is None
 
 
 def test_binary_serial_device_info_reply_stays_out_of_identity_and_waiter_key() -> None:
-    assert reply_keys(NATIVE, frames(NATIVE, QueryIntent(Read.HARDWARE))) == [("hardware", 0)]
-    assert decode(NATIVE, frame(QUERY_PREFIX, Query.Domain.hardware, 2, b"12345678")) == Reply(("hardware", 2))
-    assert decode(NATIVE, frame(QUERY_PREFIX, Query.Domain.firmware, 0)) == Reply(
+    model = NATIVE.resolve()
+    assert reply_keys(model, frames(model, QueryIntent(Read.HARDWARE))) == [("hardware", 0)]
+    assert decode(model, frame(QUERY_PREFIX, Query.Domain.hardware, 2, b"12345678")) == Reply(("hardware", 2))
+    assert decode(model, frame(QUERY_PREFIX, Query.Domain.firmware, 0)) == Reply(
         ("firmware", 0), identity={"firmware": ""}
     )
 
@@ -119,11 +129,7 @@ def test_binary_serial_device_info_reply_stays_out_of_identity_and_waiter_key() 
     ],
 )
 def test_standalone_whole_static_mode_decodes_rgb_and_kelvin(payload: bytes, expected: object) -> None:
-    bulb = replace(
-        MODEL,
-        geometry=replace(MODEL.geometry, sections=1),
-        status=replace(MODEL.status, mode_colour=True),
-    )
+    bulb = MODEL
     reply = decode(bulb, frame(QUERY_PREFIX, Query.Domain.colour_mode, Cmd.MultiSub.whole_static, payload))
     assert isinstance(reply, Reply) and reply.fields[("colour", 1)] == expected
 
@@ -144,14 +150,7 @@ def test_standalone_whole_static_mode_decodes_rgb_and_kelvin(payload: bytes, exp
 def test_whole_colour_reply_layout_is_independent_of_tag(
     tag: int, layout: WholeColourLayout | None, payload: str, number: int | None, colour: object
 ) -> None:
-    bulb = replace(
-        MODEL,
-        sku="HWHOLE",
-        geometry=Geometry(sections=1),
-        status=replace(
-            MODEL.status, mode_colour=True, mode_colour_layout=layout, companion_kelvin=KelvinRange(2000, 9000)
-        ),
-    )
+    bulb = replace(HPAGES, sku="HWHOLE", describe=partial(_bulb, layout=layout)).resolve()
     reply = decode(bulb, frame(QUERY_PREFIX, Query.Domain.colour_mode, tag, bytes.fromhex(payload)))
 
     assert reply == Reply(
@@ -161,17 +160,11 @@ def test_whole_colour_reply_layout_is_independent_of_tag(
 
 
 def test_kelvin_marked_companion_alias_decodes_as_kelvin(monkeypatch) -> None:
-    bulb = replace(
-        MODEL,
-        geometry=replace(MODEL.geometry, sections=1),
-        status=replace(MODEL.status, mode_colour=True, companion_kelvin=KelvinRange(2000, 9000)),
-    )
+    bulb = replace(HPAGES, describe=partial(_bulb, layout=WholeColourLayout.FLAGGED)).resolve()
     mode = SimpleNamespace(
         mode=SimpleNamespace(name="whole_static"),
         mode_body=SimpleNamespace(
-            kelvin=0,
-            is_kelvin=1,
-            companion=SimpleNamespace(red=255, green=209, blue=163),
+            flagged=SimpleNamespace(kelvin=0, is_kelvin=1, companion=SimpleNamespace(red=255, green=209, blue=163)),
         ),
     )
     notify = SimpleNamespace(
@@ -186,21 +179,7 @@ def test_kelvin_marked_companion_alias_decodes_as_kelvin(monkeypatch) -> None:
 
 
 def test_paired_colour_write_reply_confirmation_and_restore() -> None:
-    model = replace(
-        MODEL,
-        sku="HPAIR",
-        capabilities=frozenset(
-            {Capability.RGB, Capability.COLOUR_TEMP, Capability.SEGMENT_RGB, Capability.SEGMENT_COLOUR_TEMP}
-        ),
-        geometry=Geometry(sections=2, lights=2),
-        commands=replace(
-            MODEL.commands,
-            mask=segment_mask_pair,
-            writers=replace(MODEL.commands.writers, static_colour=paired_colour.static_colour),
-        ),
-        status=replace(MODEL.status, mode_pair_colour=True),
-        confirm={Capability.SEGMENT_RGB: Read.COLOUR_MODE, Capability.SEGMENT_COLOUR_TEMP: Read.COLOUR_MODE},
-    )
+    model = pair().resolve()
     assert frames(model, SegmentColour((((1,), RED),)))[0][:9] == bytes.fromhex("33050d01ff00000000")
     assert reply_keys(model, frames(model, SegmentColour((((1,), RED),)))) == [("ack", 0x33, 5)]
     assert frames(model, SegmentColourTemp((2,), 4000))[0][:9] == bytes.fromhex("33050d10ffd5a10fa0")
@@ -229,17 +208,11 @@ def test_paired_colour_write_reply_confirmation_and_restore() -> None:
 
 
 @pytest.mark.parametrize(
-    ("writer", "code", "prefix"),
-    [(paired_colour.legacy_music, 5, "33050c051e010111ff0000"), (paired_colour.music, 3, "330513031e010111ff0000")],
+    ("writer", "prefix"),
+    [(paired_colour.legacy_music, "33050c051e010111ff0000"), (paired_colour.music, "330513031e010111ff0000")],
 )
-def test_paired_music_uses_the_identity_writer(writer, code: int, prefix: str) -> None:
-    model = replace(
-        MODEL,
-        sku="HPAIR",
-        capabilities=frozenset({Capability.MUSIC}),
-        music=Music(modes=(MusicMode("rhythm", code, supports_calm=True),)),
-        commands=replace(MODEL.commands, writers=replace(MODEL.commands.writers, music_selector=writer)),
-    )
+def test_paired_music_uses_the_identity_writer(writer, prefix: str) -> None:
+    model = pair(legacy=writer is paired_colour.legacy_music).resolve()
     sent = frames(model, MusicIntent("rhythm", sensitivity=30, calm=True, colour=RED, power_on=False))
     assert sent[0].hex().startswith(prefix)
     assert reply_keys(model, sent) == [("ack", 0x33, 5)]
@@ -249,15 +222,11 @@ def test_paired_music_uses_the_identity_writer(writer, code: int, prefix: str) -
     ("writer", "code", "selector"),
     [(paired_colour.legacy_music, 5, 0x0C), (paired_colour.music, 3, 0x13)],
 )
-@pytest.mark.parametrize(("target", "mask"), [("left", 0x01), ("right", 0x10), (None, 0x11)])
+@pytest.mark.parametrize(("target", "mask"), [("left_bar", 0x01), ("right_bar", 0x10), (None, 0x11)])
 def test_paired_music_target_uses_the_identity_writer(
     writer, code: int, selector: int, target: str | None, mask: int
 ) -> None:
-    model = replace(
-        PAIRED_MUSIC,
-        music=Music(modes=(MusicMode("rhythm", code, supports_calm=True, colour_targets={"left": 1, "right": 16}),)),
-        commands=replace(PAIRED_MUSIC.commands, writers=replace(PAIRED_MUSIC.commands.writers, music_selector=writer)),
-    )
+    model = pair(legacy=writer is paired_colour.legacy_music).resolve()
     sent = frames(model, MusicIntent("rhythm", 30, colour=(1, 2, 3), power_on=False, colour_target=target))
     packet = sent[0]
     assert packet[:11] == bytes([0x33, 5, selector, code, 30, 0, 1, mask, 1, 2, 3])
@@ -266,12 +235,7 @@ def test_paired_music_target_uses_the_identity_writer(
 
 @pytest.mark.parametrize("selector", [Cmd.MultiSub.static, Cmd.MultiSub.whole_static])
 def test_segmented_bar_kelvin_is_authoritative_over_page_colours(selector: int) -> None:
-    model = replace(
-        MODEL,
-        sku="HPAIR",
-        geometry=Geometry(sections=4, lights=4),
-        status=replace(MODEL.status, segment_group_size=3, kelvin_bars=((1, 2), (3, 4))),
-    )
+    model = pair(size=4).resolve()
     reply = decode(model, frame(QUERY_PREFIX, Query.Domain.colour_mode, selector, bytes.fromhex("000fa00000")))
     assert isinstance(reply, Reply)
     assert reply.fields == {
@@ -286,13 +250,15 @@ def test_segmented_bar_kelvin_is_authoritative_over_page_colours(selector: int) 
     page = {("colour", 1): RED, ("colour", 2): RED, ("colour", 3): BLUE}
     assert state.overlay_bar_kelvin(page) == {("colour", 1): 4000, ("colour", 2): 4000, ("colour", 3): BLUE}
     assert kelvin_segments(model, (2,)) == (2,)
-    grouped = replace(model, commands=replace(model.commands, kelvin_groups=((1, 2), (3, 4))))
+    grouped = pair(size=4, grouped=True).resolve()
     assert kelvin_segments(grouped, (2,)) == (1, 2)
     assert not state.matches(("colour", 3), 4000, model.commands.kelvin(4000)[1])
 
 
 def test_an_early_upload_waits_for_one_acknowledgement_at_its_end() -> None:
-    model = resolve(VIDEO_MODEL, "1.06.00", "1.00.05", (1, 1))  # protocol 1/1 speaks the early language
+    model = HVIDEO.resolve(
+        firmware="1.06.00", hardware="1.00.05", protocol="1/1"
+    )  # protocol 1/1 speaks the early language
     sent = frames(model, PaletteDiy(((0, 0),), 50, (RED, GREEN), combined=False, code=1))
 
     keys = reply_keys(model, sent)

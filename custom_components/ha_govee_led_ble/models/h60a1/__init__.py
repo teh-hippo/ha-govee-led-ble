@@ -15,7 +15,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=14)
     yield spec.light(
         power=via.power,
-        brightness=via.percent(confirm=read.ack),
+        brightness=via.percent,
         rgb=via.rgb if colour else None,
         white=via.kelvin(minimum, 6500) if colour else None,
     )

@@ -4,6 +4,7 @@ meta:
   endian: le
   imports:
   - ../../protocol/blocks/framing
+  - ../../protocol/blocks/camera_controls
   - ../../protocol/blocks/dreamview
   - ../../protocol/blocks/shared_values
   - ../../protocol/blocks/standard_commands
@@ -191,6 +192,7 @@ types:
         - standard_queries::domain::dreamview_module
         - standard_queries::domain::power
         - standard_queries::domain::brightness
+        - standard_queries::domain::camera_status
         - standard_queries::domain::colour_mode
         - standard_queries::domain::firmware
         - standard_queries::domain::hardware
@@ -230,6 +232,7 @@ types:
         - standard_status::domain::dreamview_module
         - standard_status::domain::power
         - standard_status::domain::brightness
+        - standard_status::domain::camera_status
         - standard_status::domain::colour_mode
         - standard_status::domain::firmware
         - standard_status::domain::hardware
@@ -248,6 +251,7 @@ types:
         cases:
           standard_status::domain::power: power_reply
           standard_status::domain::brightness: brightness_reply
+          standard_status::domain::camera_status: camera_reply
           standard_status::domain::dreamview_module: dreamview_module_reply
           standard_status::domain::colour_mode: colour_mode
           standard_status::domain::firmware: version_reply
@@ -260,6 +264,13 @@ types:
           standard_status::domain::gradual: standard_status_flag_reply
           standard_status::domain::segments: segment_page_reply(segment_count, segment_group_size)
           standard_status::domain::wifi_hardware: version_reply
+  camera_reply:
+    seq:
+    - id: status
+      type: u1
+      enum: camera_controls::camera_status
+    - id: unknown_tail
+      size-eos: true
   colour_mode:
     seq:
     - id: mode
@@ -282,7 +293,7 @@ types:
           standard_status::colour_mode::scene: scene_reply
           standard_status::colour_mode::diy: diy_reply
           standard_status::colour_mode::music_indicator: mode_indicator
-          standard_status::colour_mode::music: music_reply
+          standard_status::colour_mode::music: standard_status::styled_music_reply(true)
           standard_status::colour_mode::video: video_state
   video_state:
     seq:
@@ -1258,30 +1269,6 @@ types:
     instances:
       code:
         value: signed_code & 0xffff
-  music_reply:
-    doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::music_mode
-      - id: sensitivity
-        type: u1
-      - id: style
-        type: u1
-        if: has_inline_style
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_style
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
-    instances:
-      has_inline_style:
-        value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
-          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
   version_reply:
     seq:
       - id: text_bytes

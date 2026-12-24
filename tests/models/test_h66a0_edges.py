@@ -15,11 +15,13 @@ from tests.models.test_h66a0_video import SPEAKS
 PRODUCT = MODELS["H66A0"]
 
 
-@pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
+@pytest.mark.parametrize("lamp", [SPEAKS, lamp_for("H6199"), lamp_for("H8604")], indirect=True)
 async def test_edges_read_merge_and_confirm(hass, lamp, monkeypatch) -> None:
+    product = lamp.speaks.model.product
     device = Device(
-        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02)))
+        hass, ADDRESS, replace(product, connection=replace(product.connection, pacing=Pacing(reply=0.02, read=0.02)))
     )
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     query = frame(0xAA, 0xAE, 1)
     levels = (12, 34, 56, 78)
     lamp.edges = bytes([1, 4, 90, 80, 70, 60, 5, 6])
@@ -77,12 +79,19 @@ async def test_incomplete_edges_stop_remaining_video_settings(hass, lamp) -> Non
         await device.release()
 
 
-@pytest.mark.parametrize("lamp", [lamp_for("H6099")], indirect=True)
-async def test_ordinary_edges_write_without_readback(hass, lamp) -> None:
+@pytest.mark.parametrize("lamp", [lamp_for("H6097"), lamp_for("H6099")], indirect=True)
+@pytest.mark.parametrize("count", [4, 6])
+async def test_camera_edges_keep_count_and_trailing_pair(hass, lamp, count) -> None:
     device = Device(hass, ADDRESS, lamp.speaks.model.product)
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     levels = (12, 34, 56, 78)
+    query = frame(0xAA, 0xAE, 1)
+    lamp.edges = bytes([1, count, 90, 80, 70, 60, 5, 6])
     try:
+        await device.refresh()
+        lamp.written.clear()
+        lamp.edges = lamp.edges[:-2] + bytes([42, 17])
         assert await device.submit(EdgeBrightness(levels))
-        assert [f for f in lamp.written if f[1] == 0xAE] == [frame(0x33, 0xAE, 1, 4, *levels)]
+        assert [f for f in lamp.written if f[1] == 0xAE] == [query, frame(0x33, 0xAE, 1, count, *levels, 42, 17), query]
     finally:
         await device.release()

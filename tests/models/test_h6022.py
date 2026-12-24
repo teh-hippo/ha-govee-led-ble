@@ -5,10 +5,18 @@ from custom_components.ha_govee_led_ble.effects.drawing import defaults
 from custom_components.ha_govee_led_ble.effects.matrix_motion import defaults as motion_defaults
 from custom_components.ha_govee_led_ble.models.effects import EffectKind
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import uploads, xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
-from custom_components.ha_govee_led_ble.runtime.intents import Colour, ColourTemp, MusicIntent, Scene, frames
+from custom_components.ha_govee_led_ble.runtime.intents import (
+    Colour,
+    ColourTemp,
+    MusicIntent,
+    Scene,
+    SetRegister,
+    frames,
+)
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
@@ -82,6 +90,8 @@ def test_native_scene_uses_selected_record(name: str, code: int, prefix: bytes) 
         (Colour((18, 52, 86)), "33050d123456"),
         (Colour((255, 169, 87)), "33050dffa9570a8cffae54"),
         (Colour((255, 169, 88)), "33050dffa958"),
+        (Colour((255, 249, 251)), "33050dfff9fb1964fff9fb"),
+        (Colour((255, 249, 253)), "33050dfff9fd"),
         (ColourTemp(2700), "33050d0000000a8cffae54"),
     ],
 )
@@ -91,6 +101,17 @@ def test_whole_colour_write(intent: Colour | ColourTemp, prefix: str) -> None:
     reply = decode(MODEL, frame(0xAA, data[1:]))
     assert isinstance(reply, Reply)
     assert requested_fields(MODEL, intent)["colour", 1] == reply.fields["colour", 1]
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
+def test_gradual_switch(protocol: str) -> None:
+    model = MODELS["H6022"].resolve(protocol=protocol)
+    for enabled in (0, 1):
+        intent = SetRegister(Register.GRADUAL, enabled)
+        assert frames(model, intent) == [frame(0x33, 0xA3, enabled)]
+        reply = decode(model, frame(0xAA, 0xA3, enabled))
+        assert isinstance(reply, Reply)
+        assert reply.fields == requested_fields(model, intent)
 
 
 @pytest.mark.parametrize(

@@ -18,6 +18,7 @@ enums:
     0x01: power
     0x04: brightness
     0x05: multi
+    0xa3: gradual
   domain:
     0x01: power
     0x04: brightness
@@ -85,6 +86,15 @@ types:
             0x01: power_cmd
             0x04: brightness_cmd
             0x05: mode
+            0xa3: flag_cmd
+  flag_cmd:
+    seq:
+      - id: value
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: padding
+        type: zero_body
   status_query:
     seq:
       - id: domain
@@ -549,9 +559,7 @@ types:
         size-eos: true
   hardware_version_reply:
     seq:
-      - id: prefix
-        contents: [0x03]
-      - id: text_bytes
+      - id: version_bytes
         size-eos: true
   flag_reply:
     doc: Only the first byte is the value.

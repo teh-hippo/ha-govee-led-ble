@@ -659,20 +659,23 @@ types:
       - id: text_bytes
         size-eos: true
   device_info_reply:
-    doc: Selector 0x02 carries an 8-byte serial; selector 0x03 carries the ASCII hardware version.
+    doc: Selector 0x02 carries an 8-byte serial. Hardware text may omit the query tag.
     seq:
       - id: selector
         type: u1
-        valid:
-          any-of: [0x02, 0x03]
+        if: first_byte == 0x02
       - id: serial
         size: 8
-        if: selector == 0x02
-      - id: text_bytes
-        if: selector == 0x03
+        if: first_byte == 0x02
+      - id: version_bytes
+        if: first_byte != 0x02
         size-eos: true
       - id: unknown_tail
         size-eos: true
+    instances:
+      first_byte:
+        pos: 0
+        type: u1
   current_limit_reply:
     doc: Only a first byte of 1 enables the current limit; the reference ignores the remaining bytes.
     seq:

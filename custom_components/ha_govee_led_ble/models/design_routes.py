@@ -15,7 +15,7 @@ from .authoring import (
     WHOLE_LIGHT_PALETTE,
     resolve_palette,
 )
-from .layer_patterns import BULB_RIBBON, bulb_spin_layers
+from .layer_patterns import BULB_RIBBON, bulb_spin_layers, rgbic_variants
 from .layered_presets import rgbic_layered_presets
 from .normal_presets import normal_presets
 from .vocab import (
@@ -33,6 +33,7 @@ from .vocab import (
     PALETTE_FLOW,
     PALETTE_JUMPING,
     PALETTE_MARQUEE,
+    PALETTE_MUSIC,
     PALETTE_STREAM,
     RED,
     STANDARD_PALETTE,
@@ -108,7 +109,8 @@ def _layers(editor: Menu, lights: int | None) -> tuple[LayeredPreset, ...]:
 
         return template_seeds(lights)
     if editor.name == "rgbic_layers" or editor.options.get("recipe") == "rgbic":
-        return rgbic_layered_presets(lights)
+        presets = rgbic_layered_presets(lights)
+        return rgbic_variants(presets, lights) if editor.options.get("variants") else presets
     return normal_presets(lights)
 
 
@@ -126,16 +128,26 @@ def _palettes(editor: Menu, menus: Mapping[str, Menu]) -> PaletteSpec:
         return _SECTIONS_PALETTE
     if options.get("retain_native_parameters"):
         return _BULB_PALETTE
-    if options.get("extended"):
-        return _EXTENDED_PALETTE
     stock = menus.get("stock_layers")
     if stock and stock.options.get("resize") is False:
         return replace(STANDARD_PALETTE, families=STRIP_NON_MUSIC_FAMILIES, combined_speed_min=1)
     if stock and stock.options.get("recipe") == "outdoor":
         return outdoor_lights.PALETTE
     match options.get("profile"):
+        case "string":
+            return _EXTENDED_STRING_PALETTE if options.get("extended") else _STRING_PALETTE
+        case "early_strip":
+            families = (PALETTE_FADE, PALETTE_JUMPING, PALETTE_BLINKING, PALETTE_MARQUEE, PALETTE_MUSIC)
+            if options.get("combined") or options.get("eight_colours"):
+                return PaletteSpec(families=families)
+            return PaletteSpec(
+                families=tuple(replace(family, palette_max=4) for family in families),
+                default_colours=MUSIC_PALETTE[:4],
+            )
         case "bar":
             return BAR_PALETTE
+        case "paired_bar":
+            return PAIRED_BAR_PALETTE
         case "programme":
             return _PROGRAMME_PALETTE
         case "floor":
@@ -146,9 +158,15 @@ def _palettes(editor: Menu, menus: Mapping[str, Menu]) -> PaletteSpec:
             return WHOLE_LIGHT_PALETTE
     if options.get("speed_min") == 0:
         return PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0)
+    palette = STANDARD_PALETTE
     if options.get("combined_speed_min") == 1:
-        return PAIRED_BAR_PALETTE
-    return STANDARD_PALETTE
+        palette = replace(palette, combined_speed_min=1)
+    if options.get("hide_music_rate"):
+        music_families = tuple(
+            replace(family, fixed_speed=50) if family is PALETTE_MUSIC else family for family in palette.families
+        )
+        palette = replace(palette, families=music_families)
+    return palette
 
 
 def bind_designs(model: Resolved) -> Editors:
@@ -875,8 +893,9 @@ _WHOLE_PALETTE = PaletteSpec(
     basic_speed_min=0,
 )
 
-_EXTENDED_PALETTE = replace(
-    STANDARD_PALETTE,
+_STRING_PALETTE = replace(STANDARD_PALETTE, basic_speed_min=0)
+_EXTENDED_STRING_PALETTE = replace(
+    _STRING_PALETTE,
     families=(
         *STANDARD_PALETTE.families,
         PaletteFamily(
@@ -887,6 +906,8 @@ _EXTENDED_PALETTE = replace(
                 PaletteSubstyle(9, "clockwise", "Clockwise"),
                 PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
             ),
+            supports_multi=False,
+            speed_min=1,
         ),
         PaletteFamily(
             139,
@@ -896,6 +917,8 @@ _EXTENDED_PALETTE = replace(
                 PaletteSubstyle(9, "clockwise", "Clockwise"),
                 PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
             ),
+            supports_multi=False,
+            speed_min=1,
         ),
         PaletteFamily(
             140,

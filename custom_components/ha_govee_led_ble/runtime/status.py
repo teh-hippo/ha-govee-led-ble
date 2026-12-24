@@ -87,6 +87,8 @@ class Reply:
     identity: Mapping[str, str] = field(default_factory=dict)  # keyed by the identity read
     inline_music: InlineMusicObservation | None = None  # observation detail, never a confirmation field
     display_only: Mapping[FieldKey, object] = field(default_factory=dict)
+    output_counts: tuple[int, int] | None = None
+    read_sections: int = 0
 
 
 def decode(
@@ -95,6 +97,7 @@ def decode(
     bulk: BulkAssembly | None = None,
     *,
     factory_geometry: Callable[[], Geometry] | None = None,
+    read_sections: int | None = None,
 ) -> Ack | Reply | None:
     """None for anything the model's notify type does not accept, except that an unreadable mode reply still answers
     with an unknown mode."""
@@ -103,7 +106,8 @@ def decode(
             bulk.reset()
         return None
     try:
-        notify = parse(schema_root(model.schema).Notify, frame, model.segments, model.status.segment_group_size)
+        count = model.segments if read_sections is None else read_sections
+        notify = parse(schema_root(model.schema).Notify, frame, count, model.status.segment_group_size)
     except KaitaiStructError, EOFError, TypeError, UnicodeDecodeError, ValueError:
         if bulk is not None and frame[0] == BULK_PREFIX:
             bulk.reset()
@@ -225,7 +229,7 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
     match domain:
         case Read.POWER if isinstance(data, projector.Wire.Status):
             return Reply((domain, 0), _projector_status(model, data))
-        case Read.POWER:
+        case Read.POWER | "indexed_parts" if hasattr(data, "is_on"):
             return Reply((domain, 0), {"power": data.is_on == 1})
         case Read.BRIGHTNESS:
             return Reply((domain, 0), {"brightness": model.status.brightness_reply(data.percent)})
@@ -249,7 +253,12 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             return Reply((domain, int(data.selector)))
         case Read.PHYSICAL_IC_COUNT:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
-            return _installed_lights(geometry, data.count, (domain, 0))
+            reply = _installed_lights(geometry, data.count, (domain, 0))
+            if reply and model.product.connection.output_section_defaults:
+                return replace(
+                    reply, output_counts=(data.first_count, data.second_count), read_sections=data.read_sections
+                )
+            return reply
         case Read.CONFIGURED_STRINGS if (layout := model.geometry.configured_strings) is not None:
             if data.count not in layout.counts:
                 return None
@@ -393,7 +402,7 @@ def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
         if model.status.part_dialect is None:  # an identity without its part switches still reports power
             return {"power": bool(switches.is_on)}
         return _packed_switches(model, switches)
-    if report == "detail" and model.status.part_dialect is not None:
+    if report == "detail" and model.status.part_dialect is not None and hasattr(body.body, "is_on"):
         return _packed_switches(model, body.body)
     if report == Read.BRIGHTNESS:
         return {"brightness": model.status.brightness_reply(body.body.value)}
@@ -406,6 +415,8 @@ def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
         return {Read.HDMI_INPUT.value: body.body.body.port, "hdmi_connected": body.body.body.connected}
     if report == "detail" and getattr(body.body.kind, "name", None) == "light_status":
         status = body.body.body
+        if hasattr(status, "part_0"):
+            return _packed_switches(model, status)
         parts = getattr(status, "parts", ())
         fields: dict[FieldKey, object] = {"power": bool(status.is_on)}
         fields.update((("part", p.enable), bool(parts[p.enable].enabled)) for p in model.parts if p.enable < len(parts))
@@ -494,6 +505,9 @@ def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
         return _unknown_mode()
     inline = model.status.inline_music
     mode, body = data.mode, data.mode_body
+    if hasattr(type(body), "original_music"):
+        original = model.music_spec and model.music_spec.start.name == "early_video_music"
+        body = body.original_music if original else body.modern_music
     if inline is not None and getattr(mode, "name", None) == "music" and not isinstance(body, bytes):
         code, detail = _inline_music(inline, body)
         return Reply(
@@ -544,14 +558,20 @@ def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
         fields.update(_pair_colour(model, data))
     if model.status.kelvin_bars:
         fields.update(_bar_kelvin(model, data))
-    detail = _floor_music(body, inline_all=model.status.inline_all_music_colours)
+    detail = _music_observation(
+        body, inline_all=model.status.inline_all_music_colours and getattr(mode, "name", None) == "rhythm_flag_music"
+    )
     return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
 
 
-def _floor_music(body: Any, *, inline_all: bool = False) -> InlineMusicObservation | None:
-    if not hasattr(body, "raw_sensitivity") or not hasattr(body, "uploaded"):
+def _music_observation(body: Any, *, inline_all: bool = False) -> InlineMusicObservation | None:
+    if hasattr(body, "reported_sensitivity"):
+        return InlineMusicObservation(body.reported_sensitivity, None, complete=False)
+    if getattr(body, "raw_sensitivity", None) is None or not (
+        hasattr(body, "uploaded") or hasattr(body, "has_colour_flag") or hasattr(body, "colour_flag")
+    ):
         return None
-    colour = body.legacy_colour if inline_all and body.uploaded else body
+    colour = body.legacy_colour if inline_all and getattr(body, "uploaded", False) else body
     rgb = getattr(colour, "rgb", None)
     return InlineMusicObservation(
         body.sensitivity,
@@ -677,7 +697,7 @@ def _video_settings(model: Resolved, data: Any) -> dict[FieldKey, object]:
                 int(body.source),
                 min(PERCENT_MAX, max(1, body.saturation)),
                 body.sound_effects == 1,
-                int(body.softness),
+                min(99, max(0, body.softness)),
                 (zones[0], zones[1], zones[2], zones[3]),
             )
         }
@@ -833,7 +853,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
     identity: dict[str, str] = {}
     seen: set[tuple[int, int]] = set()
     chunks = bytearray()
-    switches_on: bool | None = None
+    switches: dict[FieldKey, object] = {}
     music = None
     for record in _bulk_records(model, payload.records):
         name, body = getattr(record.domain, "name", None), record.body
@@ -841,7 +861,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
             chunks.extend(body.payload)
             continue
         if name == Read.TOUCH_KEY:
-            switches_on = body.is_on
+            switches = _packed_switches(model, body)
             if name in model.reads and body.enabled is not None:
                 fields[name] = int(body.enabled)
         elif name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
@@ -859,7 +879,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
                         identity[prefix + kind] = f"{major}.{minor:02d}.{patch:02d}"
         elif (detail := _bulk_fields(model, name, body)) is not None:
             if name == Read.COLOUR_MODE:
-                music = _floor_music(body.mode_body)
+                music = _music_observation(body.mode_body)
             if "power" in fields and "power" in detail and fields["power"] != detail["power"]:
                 raise ValueError("conflicting master power")
             fields.update(detail)
@@ -870,8 +890,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
         if key in seen:
             raise ValueError("duplicate bulk record")
         seen.add(key)
-    if switches_on is not None:
-        fields["power"] = switches_on
+    fields.update(switches)
     if chunks:
         try:
             packed = parse(schema_root(model.schema).PackedSections, bytes(chunks))

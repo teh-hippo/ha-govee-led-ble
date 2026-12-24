@@ -8,7 +8,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import Entity
 
 from custom_components.ha_govee_led_ble import button, sensor
-from custom_components.ha_govee_led_ble.models.vocab import Control
+from custom_components.ha_govee_led_ble.models.product import Operations, Reports, Specification
 from custom_components.ha_govee_led_ble.runtime.commands import CalibrationUncertainError
 from custom_components.ha_govee_led_ble.runtime.intents import CalibrateWhiteBalance
 from tests.fake_lamp import ADDRESS
@@ -16,10 +16,13 @@ from tests.lamps import HRGBIC
 
 
 async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(hass) -> None:
-    model = replace(
-        HRGBIC, rules=(), controls=frozenset({Control.WHITE_BALANCE_CALIBRATED}), calibrate_white_balance=True
+    action_spec = Specification.actions(Operations.calibrate_and_wait(Reports.completion))
+    diagnostic_spec = Specification.reports(Reports.calibrated)
+    product = replace(
+        HRGBIC, describe=lambda unit, spec, via, read: iter((spec.light(power=via.power), action_spec, diagnostic_spec))
     )
-    coordinator = Mock(model=model, resolved=model, address=ADDRESS, available=True, last_update_success=True)
+    model = product.resolve()
+    coordinator = Mock(model=product, resolved=model, address=ADDRESS, available=True, last_update_success=True)
     coordinator.submit = AsyncMock(side_effect=CalibrationUncertainError())
     entry = Mock(runtime_data=coordinator)
     entities: list[Entity] = []
@@ -35,7 +38,7 @@ async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(has
     for observed, value in [(None, None), (False, "not_calibrated"), (True, "calibrated")]:
         coordinator.device.state.field.return_value.observed = observed
         assert diagnostic.native_value == value
-    coordinator.resolved = replace(model, calibrate_white_balance=False)
+    coordinator.resolved = replace(model, declarations=(diagnostic_spec,))
     assert (diagnostic.available, action.available) == (True, False)
-    coordinator.resolved = replace(model, controls=frozenset())
+    coordinator.resolved = replace(model, declarations=(action_spec,))
     assert (diagnostic.available, action.available) == (False, True)

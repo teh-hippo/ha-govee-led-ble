@@ -14,7 +14,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent,
-        rgb=via.whole_colour,
+        rgb=via.swatch_or_rgb(confirm_white=read.numeric_kelvin),
         white=via.kelvin(2700, 6500),
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,

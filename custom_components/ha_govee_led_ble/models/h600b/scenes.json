@@ -38,7 +38,7 @@
     {"category_id":130,"scene_id":3130,"effect_id":3280,"name":"Candlelight","code":1179,"scene_type":1,"param":"kwj/6WYeAP8KAP/p5h4A/zIA/+nIFADIMgD/6dweAP8yAP/pmBQAyDIA/+n/FAD/CgD/6YkKAMhLAP/p3B4A/zIA"},
     {"category_id":130,"scene_id":3131,"effect_id":3281,"name":"Party","code":1180,"scene_type":1,"param":"gwH/+voDAAXwKCgo/ygoKP///yiEKP8="},
     {"category_id":130,"scene_id":3132,"effect_id":3282,"name":"Dance Party","code":1181,"scene_type":1,"param":"gwL/9v8CAP/2AAIABYsA//8AAAD//wAA/wD/AA=="},
-    {"category_id":132,"scene_id":10825,"effect_id":25319,"name":"White Light","code":1201,"scene_type":1,"param":"gwH/AP8BAAH19f8="},
+    {"category_id":132,"scene_id":10825,"effect_id":25319,"name":"White Light","code":1201,"scene_type":0},
     {"category_id":132,"scene_id":1184,"effect_id":1246,"name":"Study","code":52,"scene_type":0},
     {"category_id":132,"scene_id":1185,"effect_id":1247,"name":"Business","code":68,"scene_type":0},
     {"category_id":132,"scene_id":1186,"effect_id":1248,"name":"Reading","code":13,"scene_type":0},

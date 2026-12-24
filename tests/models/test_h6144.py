@@ -10,6 +10,14 @@ from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
 
 
+@pytest.mark.parametrize(("firmware", "supported"), [("1.05.99", False), ("1.06.00", True)])
+def test_versioned_scenes_require_section_levels(firmware, supported) -> None:
+    model = MODELS["H6144"].resolve(firmware=firmware, hardware="1.00.01", protocol="1/1", advertised=True)
+    assert model.scenes is not None
+    green_reign = next(scene for scene in model.scenes.by_name.values() if scene.code == 16183)
+    assert model.scenes.accepts(green_reign) is supported
+
+
 @pytest.mark.parametrize(
     ("pair", "firmware", "hardware", "colour", "music", "rhythm"),
     [

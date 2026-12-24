@@ -1,6 +1,6 @@
 meta:
   id: h613e
-  title: Govee H613B BLE protocol
+  title: Govee H613E BLE protocol
   endian: le
   imports:
     - ../../protocol/blocks/framing

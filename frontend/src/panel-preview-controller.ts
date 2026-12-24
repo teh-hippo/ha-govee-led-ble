@@ -28,6 +28,17 @@ export function previewStatusMessage(
   ) {
     return undefined;
   }
+  if (status.write_disposition === "not_started") {
+    return `${previewFailureReason(status)} No Live change was sent.`;
+  }
+  if (status.write_disposition === "may_have_started") {
+    const reason = status.error_message || deviceErrorMessage(status.error_code) || "Live was interrupted.";
+    return `${reason} The light may have changed. Check it before trying again.`;
+  }
+  return previewFailureReason(status);
+}
+
+function previewFailureReason(status: PreviewStatus): string {
   if (status.error_message) {
     return status.error_message;
   }

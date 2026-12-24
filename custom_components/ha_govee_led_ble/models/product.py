@@ -337,9 +337,8 @@ class SectionReport(Observation):
 class Reports:
     physical: int | None
     configured: int | None
-    unknown_length = Lights(None)
     tint = SectionColour.TINT
-    prefill = SectionColour.PREFILL
+    refill = SectionColour.REFILL
     retain = SectionColour.RETAIN
     legacy_scene = Observation("legacy_scene")
 
@@ -467,6 +466,7 @@ class Operations(SceneRoutes):
     curtain_direction = Operation("curtain_direction")
     dreamview_laser = Operation("dreamview_laser")
     early_colour = Operation("early_colour")
+    early_swatch = Operation("early_swatch")
     early_gradual = Operation("early_gradual")
     early_music = Operation("early_music")
     early_rgb = Operation("early_rgb")
@@ -514,7 +514,6 @@ class Operations(SceneRoutes):
     paired_music = Operation("paired_music")
     paired_rgb = Operation("paired_rgb")
     pairing_prompt = Operation("pairing_prompt")
-    palette_picker = Operation("palette_picker")
     panel_level = Operation("panel_level")
     part_switch = Operation("part_switch")
     percent = Brightness()
@@ -549,9 +548,11 @@ class Operations(SceneRoutes):
     strip_direction = Operation("strip_direction")
     styled_music = Operation("styled_music")
     swap_bars = Operation("swap_bars")
+    section_swatch = Operation("section_swatch")
     swatch_or_rgb = Operation("swatch_or_rgb")
     touch_key = Operation("touch_key")
     upload_then_scene = Upload(EffectRoute(Transfer.BYTE_INDEX, Start.SCENE))
+    strip_palette_upload = Upload(replace(EDITOR_ROUTE, before_write_interval=0.0))
     upload_then_start = Upload(EDITOR_ROUTE)
     video_level = Operation("video_level")
     video_sensitivity = Operation("video_sensitivity")
@@ -932,6 +933,8 @@ class Resolved:
     def paint_count(self) -> int:
         for design in self.designs:
             if design.editor.paint_count is not None:
+                if design.route.transfer is Transfer.BYTE_INDEX:
+                    return min(design.editor.paint_count, 256)
                 return design.editor.paint_count
         raise ValueError("No paint editor declared")
 
@@ -1296,9 +1299,13 @@ class Resolved:
 
     @property
     def recovery_settings(self) -> tuple[ConnectRead, ...]:
+        skip_gradual = any(
+            route.name == "gradual" and route.options.get("recover") is False for route in self.setting_operations
+        )
         return tuple(
             ConnectRead(read, optional=read is not Read.GRADUAL or not self.status.requires_blending)
             for read in self.setting_reads
+            if read is not Read.GRADUAL or not skip_gradual
         )
 
     @property

@@ -8,7 +8,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.effects.templates import native_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Pacing, Read
+from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -17,7 +17,7 @@ from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, FakeClient, frame
 from tests.studio_client import live, ws
 
-MODEL = replace(MODELS["H607C"], pacing=Pacing(reply=0.02, read=0.02))
+MODEL = MODELS["H607C"].resolve(protocol="1/1")
 PARTS = frame(0xAA, 7, 8)
 
 
@@ -140,8 +140,8 @@ def test_part_info_selector_distinguishes_switches_from_hardware() -> None:
 
 @pytest.mark.parametrize("lamp", ["H607C"], indirect=True)
 @pytest.mark.parametrize("response", ["match", "mismatch", "hardware", "silence", "missing_ack"])
-async def test_part_switch_requires_ack_and_fresh_flags(hass, lamp, monkeypatch, response) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+async def test_part_switch_requires_ack_and_fresh_flags(hass, lamp, monkeypatch, response, quick_reads) -> None:
+    device = Device(hass, ADDRESS, MODELS[MODEL.sku])
     await device.refresh()
     assert PARTS in lamp.written
     lamp.written.clear()

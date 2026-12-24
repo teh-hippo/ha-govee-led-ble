@@ -39,7 +39,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30), via.select_scene)
     yield spec.music(
-        unit.menu.bar_programmes(extended=unit.firmware.at_least("1.08.00")),
+        unit.menu.bar_programmes(extended=not unit.listed or unit.firmware.at_least("1.08.00")),
         via.legacy_bar_music if early else via.paired_music,
         sensitivity=(0, 99),
     )

@@ -17,7 +17,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         fw.at_least("0.00.01") and ((hw.at_least("0.00.01") and hw.below("1.00.00")) or hw.at_least("2.00.00"))
     ) or (fw.at_least("1.06.00") and hw.at_least("1.00.01") and hw.below("2.00.00"))
     layers = levels or fw.at_least("1.04.00") or pair == "1/2"
-    upload = via.early_upload_then_start if early else via.upload_then_start
+    upload = via.early_upload_then_start if early else via.strip_palette_upload
     white = via.kelvin(2000, 9000)
     colour = via.rgb if levels else via.masked_rgb
     lights = 50
@@ -29,7 +29,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(15, rgb=colour, white=white, brightness=via.relative_level if levels else None)
     yield spec.settings(via.gradual)
     if fw.at_least("1.04.00") or pair == "1/2":
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload if levels else via.layered_scenes(versioned=False))
     else:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     uploaded_music = (early and fw.at_least("1.07.00") and unit.first_board) or (

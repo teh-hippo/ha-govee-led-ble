@@ -184,6 +184,7 @@ describe("SceneBrowserWorkflow", () => {
         "Glacier copy",
         expect.objectContaining({ kind, template }),
         expect.any(Function),
+        "device-a",
       );
     },
   );
@@ -224,7 +225,7 @@ describe("SceneBrowserWorkflow", () => {
     expect(workflow.state.content?.template).toEqual(source.content.template);
     workflow.setName(renamed.name);
     await expect(workflow.save(true)).resolves.toBe(true);
-    expect(updateItem).toHaveBeenCalledWith(source, renamed.name, expect.objectContaining({template: source.content.template}), expect.any(Function));
+    expect(updateItem).toHaveBeenCalledWith(source, renamed.name, expect.objectContaining({template: source.content.template}), expect.any(Function), "recipient");
     workflow.setLibrary({items: [summary(renamed)]});
     workflow.updateDevice({...recipient, effect_compatibilities: {
       [source.id]: {version: 2, state: "compatible", reasons: [], template: targetTemplate},
@@ -437,6 +438,7 @@ describe("SceneBrowserWorkflow", () => {
       "Glacier custom",
       expect.objectContaining({ kind: "scene_builtin", speed_index: 2 }),
       expect.any(Function),
+      "device-a",
     );
     expect(libraryItemSaved).toHaveBeenCalledWith(saved, "device-a", true, 0);
     expect(workflow.state.selectedItem).toEqual(saved);

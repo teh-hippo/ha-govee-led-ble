@@ -11,7 +11,7 @@ connection = Connection(retained_palette=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    lights = read.installed_lights(nominal=12)
+    lights = read.installed_lights(nominal=12, physical_limit=32767)
     white = via.kelvin(1000, 10000)
 
     yield spec.layout(lights=lights)
@@ -25,4 +25,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.normal_layers, via.fixed_workshop_then_start)
 
-    yield spec.reports(read.mode, read.sections(4))
+    yield spec.reports(read.mode, read.sections(4, colour=read.refill))

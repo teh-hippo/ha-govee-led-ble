@@ -1,20 +1,75 @@
 """Controller selection across the early RGBIC firmware boundary."""
 
+import asyncio
+from dataclasses import replace
+from unittest.mock import patch
+
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import Register
+from custom_components.ha_govee_led_ble.protocol.transport import (
+    BYTE_INDEX_UPLOAD_PREFIX,
+    COMMAND_PREFIX,
+    EARLY_UPLOAD_PREFIX,
+)
 from custom_components.ha_govee_led_ble.runtime import status
-from custom_components.ha_govee_led_ble.runtime.intents import Brightness, MusicIntent, Query, SetRegister, frames
+from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.intents import (
+    Brightness,
+    MusicIntent,
+    PaletteDiy,
+    Query,
+    SetRegister,
+    frames,
+)
+from tests.fake_lamp import ADDRESS, lamp_for
 from tests.frames import frame
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [
+        "H6125",
+        replace(lamp_for("H6127"), hardware=b"2.01.09"),
+        replace(lamp_for("H6127"), hardware=b"2.02.00"),
+    ],
+    indirect=["lamp"],
+)
+async def test_modern_strip_palette_adds_no_delay_through_activation(hass, lamp) -> None:
+    effect = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
+    device = Device(hass, ADDRESS, lamp.speaks.model.product)
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    await device.refresh()
+    writes: list[tuple[int, float]] = []
+    elapsed = 0.0
+
+    async def sleep(seconds: float) -> None:
+        nonlocal elapsed
+        elapsed += seconds
+
+    def capture(data: bytes) -> None:
+        nonlocal elapsed
+        if data[0] in (BYTE_INDEX_UPLOAD_PREFIX, COMMAND_PREFIX):
+            writes.append((data[0], elapsed))
+            elapsed = 0.0
+
+    lamp.on_write = capture
+    try:
+        with patch("custom_components.ha_govee_led_ble.runtime.exchange.asyncio", wraps=asyncio) as clock:
+            clock.sleep = sleep
+            await device.submit(effect)
+        assert writes == [(BYTE_INDEX_UPLOAD_PREFIX, 0.0)] * 2 + [(COMMAND_PREFIX, 0.0)]
+    finally:
+        await device.release()
 
 
 @pytest.mark.parametrize("sku", ["H6125", "H6127"])
 @pytest.mark.parametrize(
     ("firmware", "pair", "hardware", "minimum", "raw"),
     [
-        ("1.03.00", (10, 2), "2.01.00", 6, 128),
+        ("1.03.00", (10, 2), "2.01.00", 1, 50),
         ("1.03.00", (10, 3), "1.00.04", 6, 128),
         ("1.03.00", (10, 3), "2.01.00", 1, 50),
         ("1.03.01", (10, 1), "1.00.04", 6, 128),
@@ -32,6 +87,14 @@ def test_brightness_scale(sku, firmware, pair, hardware, minimum, raw) -> None:
     assert status.decode(model, frame(0xEE, 0x20, raw)) == status.Reply((status.REPORT, 0x20), {"brightness": 50})
 
 
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "2/2", "3/1"])
+@pytest.mark.parametrize(("hardware", "raw"), [(None, 100), ("1.00.02", 254), ("2.01.00", 100)])
+def test_h6117_brightness_follows_hardware(protocol, hardware, raw) -> None:
+    model = MODELS["H6117"].resolve(firmware="1.06.00", hardware=hardware, protocol=protocol)
+    assert frames(model, Brightness(100)) == [frame(0x33, 4, raw)]
+    assert status.decode(model, frame(0xEE, 0x20, raw)) == status.Reply((status.REPORT, 0x20), {"brightness": 100})
+
+
 @pytest.mark.parametrize("selector", [0x02, 0x0B, 0x0D, 0x15])
 @pytest.mark.parametrize("kelvin", [-1, 0, 4000])
 def test_early_10_3_whole_colour_uses_signed_kelvin(selector, kelvin) -> None:
@@ -42,11 +105,15 @@ def test_early_10_3_whole_colour_uses_signed_kelvin(selector, kelvin) -> None:
     assert reply.fields.get(("colour", 1)) == (kelvin if kelvin > 0 else None)
 
 
-def test_early_10_3_blending_keeps_one_section_and_original_music() -> None:
+def test_early_10_3_blending_keeps_one_section_with_standard_music_and_uploads() -> None:
     model = MODELS["H6127"].resolve(firmware="1.03.00", hardware="1.00.04", protocol="10/3")
     assert model.segments == 1
     assert frames(model, Query(Read.COLOUR_MODE)) == [frame(0xAA, 5, 1)]
-    assert frames(model, MusicIntent("energetic", sensitivity=50, power_on=False)) == [frame(0x33, 5, 1, 0, 50)]
+    assert frames(model, MusicIntent("energetic", sensitivity=50, power_on=False)) == [
+        frame(0x33, 5, 0x13, 5, 50, 0, 0)
+    ]
+    palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
+    assert frames(model, palette)[0][0] == BYTE_INDEX_UPLOAD_PREFIX
     reply = status.decode(model, frame(0xAA, 5, 1, 0, 50))
     assert isinstance(reply, status.Reply) and reply.fields["mode"] == ("music", 0)
     assert Read.GRADUAL in model.setting_reads
@@ -56,5 +123,5 @@ def test_early_10_3_blending_keeps_one_section_and_original_music() -> None:
 
     previous = MODELS["H6127"].resolve(firmware="1.03.00", hardware="2.01.00", protocol="10/2")
     assert Read.GRADUAL not in previous.setting_reads
-    assert frames(previous, Brightness(50)) == [frame(0x33, 4, 128)]
+    assert frames(previous, palette)[0][0] == EARLY_UPLOAD_PREFIX
     assert frames(previous, MusicIntent("energetic", sensitivity=50, power_on=False)) == [frame(0x33, 5, 1, 0, 50)]

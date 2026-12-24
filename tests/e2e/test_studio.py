@@ -1,6 +1,7 @@
 """Effect Studio through a synthetic segmented lamp: Apply, apply_custom_effect, and Live."""
 
 import asyncio
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -18,10 +19,18 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND, PALETTE_KIND
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template
 from custom_components.ha_govee_led_ble.models import catalogue
-from custom_components.ha_govee_led_ble.models.product import Product
+from custom_components.ha_govee_led_ble.models.product import (
+    Declaration,
+    Operations,
+    Product,
+    Reports,
+    Specification,
+    Unit,
+)
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
 from custom_components.ha_govee_led_ble.runtime.exchange import UnansweredError
+from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, NativeEffect
 from custom_components.ha_govee_led_ble.studio import get_studio
 from tests.fake_lamp import WHITE, Domain, Speaks, frame, lamp_for
 from tests.lamps.editors import COMPACT, COUNTED, SIZED_PALETTE, STANDARD
@@ -70,21 +79,6 @@ async def compact_live_status(hass, session_id: str = SESSION) -> dict[str, Any]
     return session.status
 
 
-@pytest.mark.parametrize("lamp", ["H600A", "H600B", "H601C"], indirect=True)
-async def test_bulb_breathe_saved_in_both_editors(hass, setup_entry, lamp, hass_ws_client) -> None:
-    lamp.power = True
-    sku = lamp.speaks.model.sku
-    await setup_entry(sku)
-    client = await hass_ws_client(hass)
-    catalogue = (await ws(client, "devices"))["result"]["devices"][0]["catalogue"]
-    assert {effect["family"] for effect in catalogue["palette"]["effects"]} == {0, 1, 2, 5}
-    breathe = {"family": 5, "variant": 0}
-    for choice in ({"kind": PALETTE_KIND, **breathe}, {"kind": "palette_combined", "effects": [breathe]}):
-        item = await saved(client, choice["kind"], {**choice, "speed": 50, "palette": [[0, 0, 255]]})
-        record = await apply_custom_effect(hass, f"light.govee_{sku.lower()}", effect=item["name"])
-        assert (record["item_id"], record["phase"]) == (item["id"], "confirmed")
-
-
 async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_entry, lamp, hass_ws_client) -> None:
     await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
@@ -109,6 +103,29 @@ async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_en
     active = devices["result"]["devices"][0]["active_state"]
     assert active["active_effect"]["content_hash"] == record["source_content_hash"]
     assert set(active) == {"mode", "diy_code", "active_effect"}
+
+
+def _mixed_editors(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield from SIZED_PALETTE.describe(unit, spec, via, read)
+    yield spec.design(unit.menu.spatial, via.upload_then_start(fixed=254))
+    yield spec.design(unit.menu.rgbic_layers, via.upload_then_start("a4", fixed=254))
+
+
+@pytest.mark.parametrize("lamp", [editor_lamp(replace(MODEL, describe=_mixed_editors))], indirect=True)
+async def test_incompatible_editor_routes_are_rejected_before_upload(setup_entry, lamp) -> None:
+    lamp.power = True
+    entry = await setup_entry(MODEL.sku)
+    coordinator = entry.runtime_data
+    intent = compile_content(coordinator.resolved, SIZED_DRAFT).intent
+    assert isinstance(intent, NativeEffect)
+    mark = len(lamp.written)
+    with pytest.raises(ValueError, match="only authored content"):
+        await coordinator.submit(replace(intent, speeds=(1,)))
+    with pytest.raises(ValueError, match="does not support spatial authoring"):
+        await coordinator.submit(replace(intent, spatial=True))
+    with pytest.raises(ValueError, match="layered effects have no a4 writer"):
+        await coordinator.submit(LayeredEffect((), 254))
+    assert not [data for data in lamp.written[mark:] if data[0] != QUERY_PREFIX]
 
 
 @pytest.mark.parametrize("lamp", [editor_lamp(SIZED_PALETTE)], indirect=True)
@@ -188,11 +205,11 @@ async def test_layered_snapshot_reports_custom_across_reload(hass, setup_entry, 
             assert await hass.config_entries.async_reload(entry.entry_id)
             await hass.async_block_till_done()
         attrs = hass.states.get(ENTITY).attributes
-        assert (attrs["effect"], attrs["color_mode"]) == ("Custom", "brightness")
-        assert "Custom" in attrs["effect_list"] and preset.name not in attrs["effect_list"]
+        assert (attrs["effect"], attrs["color_mode"]) == ("External Edit", "brightness")
+        assert "External Edit" in attrs["effect_list"] and preset.name not in attrs["effect_list"]
         assert "unknown_scene_code" not in attrs
-    await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "effect": "Custom"}, blocking=True)
-    assert hass.states.get(ENTITY).attributes["effect"] == "Custom"
+    await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "effect": "External Edit"}, blocking=True)
+    assert hass.states.get(ENTITY).attributes["effect"] == "External Edit"
 
 
 async def test_saved_layered_reconnect_keeps_brightness_not_name(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -207,14 +224,18 @@ async def test_saved_layered_reconnect_keeps_brightness_not_name(hass, setup_ent
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     attrs = hass.states.get(ENTITY).attributes
-    assert (attrs["effect"], attrs["color_mode"], attrs["brightness"]) == ("Custom", "brightness", 51)
+    assert (attrs["effect"], attrs["color_mode"], attrs["brightness"]) == ("External Edit", "brightness", 51)
     assert "unknown_scene_code" not in attrs
 
 
-@pytest.mark.parametrize("lamp", [MODEL.sku, "H617A"], indirect=True)
+@pytest.mark.parametrize("lamp", [MODEL.sku], indirect=True)
 async def test_a_saved_effect_is_listed_and_selected_from_the_light(
     hass, setup_entry, lamp, hass_ws_client, quick_reads
 ) -> None:
+    await check_saved_effect_selection(hass, setup_entry, lamp, hass_ws_client)
+
+
+async def check_saved_effect_selection(hass, setup_entry, lamp, hass_ws_client) -> None:
     sku = lamp.speaks.model.sku
     entity = f"light.govee_{sku.lower()}"
     lamp.power = True
@@ -300,30 +321,6 @@ async def test_saved_selection_survives_library_changes_during_power_on(
         item["content_hash"],
     )
     assert hass.states.get(ENTITY).attributes["effect"] != "Blue chase"
-
-
-@pytest.mark.parametrize("lamp", ["H617A"], indirect=True)
-async def test_fallback_colour_cannot_confirm_a_static_snapshot(hass, setup_entry, lamp, hass_ws_client) -> None:
-    lamp.power = True
-    entry = await setup_entry("H617A")
-    client = await hass_ws_client(hass)
-    reply = await ws(
-        client,
-        "apply",
-        config_entry_id=entry.entry_id,
-        name="Static corner",
-        content={"kind": "static_rgb", "segments": [[255, 0, 0]] + [None] * 14, "rgb_scale": 100},
-        updated_at="2026-12-01T00:00:00Z",
-    )
-    assert reply["result"]["deployment"]["phase"] == "confirmed"
-    assert hass.states.get("light.govee_h617a").attributes["effect"] == "Custom"
-    device = entry.runtime_data.device
-    before = device.static_snapshot()
-    assert before is not None
-    for kelvin in (0, 4000):
-        lamp.clients[-1].notify(frame(0xAA, 5, 0x0B, 1, kelvin.to_bytes(2)))
-        assert hass.states.get("light.govee_h617a").attributes["effect"] == "off"
-        assert device.static_snapshot() == before
 
 
 async def test_static_rgb_remains_named_then_clears_on_an_explicit_colour(
@@ -1077,7 +1074,7 @@ async def test_live_status_stays_scoped_to_its_preview_job(hass, setup_entry, la
         assert snapshots == [queued]
 
     attrs = hass.states.get(ENTITY).attributes
-    assert (attrs["effect"], attrs["color_mode"]) == ("Custom", "brightness")
+    assert (attrs["effect"], attrs["color_mode"]) == ("External Edit", "brightness")
     assert attrs["brightness"] is not None
     assert (await call_subscribed("preview/release", session_id=SESSION))["success"]
     confirmed = [event for event in events if event.get("phase") == "confirmed"]

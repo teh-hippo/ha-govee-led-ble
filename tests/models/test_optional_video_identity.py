@@ -7,37 +7,25 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.ha_govee_led_ble.models.h6099 import MODEL as PICTURE
-from custom_components.ha_govee_led_ble.models.vocab import (
-    Case,
-    Outcome,
-    Pacing,
-    Rule,
-    When,
-)
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.status import Pacing
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import BlackBorder, CalibrateWhiteBalance, VideoIntent
 from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
 from tests.lamps import HVIDEO
 
 PACING = Pacing(reply=0.05, read=0.05)
-CALIBRATION = replace(
-    HVIDEO,
-    pacing=PACING,
-    status=replace(HVIDEO.status, connect=()),
-    rules=(
-        Rule(
-            "older calibration",
-            cases=(
-                Case(
-                    (When(wifi_firmware_below="1.00.22", wifi_hardware_one_of=frozenset({"6.01.00"})),),
-                    Outcome(calibrate_white_balance=True),
-                ),
-            ),
-            otherwise=Outcome(calibrate_white_balance=False),
-        ),
-    ),
-)
+PICTURE = MODELS["H6099"]
+
+
+def _calibration(unit, spec, via, read):
+    yield spec.light(power=via.power)
+    if unit.wifi_hardware.one_of("6.01.00") and unit.wifi_firmware.below("1.00.22"):
+        yield spec.actions(via.calibrate_and_wait(read.completion))
+        yield spec.reports(read.calibrated)
+
+
+CALIBRATION = replace(HVIDEO, describe=_calibration, connection=replace(HVIDEO.connection, pacing=PACING))
 START = frame(0x33, 0xA9, 0x12)
 
 
@@ -48,6 +36,7 @@ START = frame(0x33, 0xA9, 0x12)
         ("H6099", bytes([0, 0, 8, 45, 1, 2, 28])),
         ("H6199", bytes([0, 0, 1, 30, 0, 40, 70])),
         ("H605C", bytes.fromhex("0001003200320064646464")),
+        ("H66A0", bytes([0, 0, 8, 45, 1, 2, 28])),
     ],
     indirect=["lamp"],
 )
@@ -89,7 +78,7 @@ async def test_camera_status_follows_fresh_mode_and_survives_reconnect(
 @pytest.mark.parametrize("raw", [8, 9, 10, 127, 128])
 async def test_partial_video_edit_uses_signed_capture_policy(hass, lamp, raw) -> None:
     model = lamp.speaks.model
-    device = Device(hass, ADDRESS, model)
+    device = Device(hass, ADDRESS, model.product)
     expected = 9 if raw == 9 or (model.sku == "H6097" and raw in (10, 127)) else 8
     try:
         lamp.mode = bytes([0, 0, raw, 45, 1, 2, 28])
@@ -99,9 +88,27 @@ async def test_partial_video_edit_uses_signed_capture_policy(hass, lamp, raw) ->
         await device.release()
 
 
+@pytest.mark.parametrize("lamp", [lamp_for("H6097"), lamp_for("H6099")], indirect=True)
+@pytest.mark.parametrize(("reconnect", "changed"), [(False, False), (True, False), (True, True)])
+async def test_picture_reentry_retains_settings_for_current_identity(hass, lamp, reconnect, changed) -> None:
+    device = Device(hass, ADDRESS, lamp.speaks.model.product)
+    lamp.mode = bytes([0, 0, 9, 45, 1, 2, 28])
+    try:
+        assert await device.submit(VideoIntent("movie", saturation=70))
+        lamp.mode = None
+        if reconnect:
+            await device.release()
+        if changed:
+            lamp.versions[Domain.firmware] = b"9.99.99"
+        assert await device.submit(VideoIntent("game"))
+        assert lamp.mode == (bytes([0, 1, 8, 50, 0, 2, 50]) if changed else bytes([0, 1, 9, 70, 1, 2, 28]))
+    finally:
+        await device.release()
+
+
 @pytest.mark.parametrize("lamp", [lamp_for("H6099")], indirect=True)
 async def test_missing_optional_version_allows_picture_but_not_gated_register(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, replace(PICTURE, pacing=PACING))
+    device = Device(hass, ADDRESS, replace(PICTURE, connection=replace(PICTURE.connection, pacing=PACING)))
     lamp.mode = bytes([0, 0, 8, 45, 1, 2, 28])
     try:
         await device.submit(VideoIntent("movie"))

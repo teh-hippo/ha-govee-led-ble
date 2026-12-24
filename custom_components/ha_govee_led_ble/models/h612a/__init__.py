@@ -7,7 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "1/2", "2/1"))
-connection = Connection(retained_palette=True)
+connection = Connection(retained_palette=True, output_section_defaults=(10, 1))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

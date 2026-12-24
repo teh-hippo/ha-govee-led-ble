@@ -64,10 +64,12 @@ async def test_installed_length_sets_segments_music_and_paint(hass, setup_entry,
 
 
 @pytest.mark.parametrize("lamp", [_reporting(BEYOND_TEN_METRES)], indirect=True)
-async def test_installed_length_beyond_ten_metres_is_read_as_ten_metres(hass, setup_entry, lamp) -> None:
+async def test_installed_length_can_exceed_the_calibration_menu(hass, setup_entry, lamp) -> None:
     entry = await setup_entry(MODEL.sku)
     assert entry.state is ConfigEntryState.LOADED, entry.reason
-    assert entry.runtime_data.device.identity.physical_ic_count == MODEL.light_capacity
+    assert entry.runtime_data.device.identity.physical_ic_count == 101
+    direct = MODEL.product.resolve(lights=int.from_bytes(bytes.fromhex(BEYOND_TEN_METRES)[2:4]))
+    assert (direct.lights, direct.segments) == (101, 21)
 
 
 @pytest.mark.parametrize(

@@ -31,8 +31,10 @@ def test_music_entry_and_reported_selector(name, code, tail) -> None:
         len(envelope) - 2, b"\0"
     )
     assert sent[-1] == frame(0x33, 5, 0x13, code, 99)
-    reply = decode(model, frame(0xAA, 5, 0x13, code, 99))
+    reply = decode(model, frame(0xAA, 5, 0x13, code, 255, 1, 1, 2, 3))
     assert isinstance(reply, Reply)
+    assert reply.inline_music is not None and reply.inline_music.sensitivity == 99
+    assert not reply.inline_music.complete and reply.inline_music.colour is None
     assert intents.resumed(model, reply.fields["mode"], lambda _: None) == MusicIntent(name)
 
 

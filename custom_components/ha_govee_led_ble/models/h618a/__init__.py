@@ -11,14 +11,14 @@ connection = Connection(retained_palette=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    four_per_page = unit.protocol == "3/1" and unit.hardware.at_least("3.00.00")
+    four_per_page = unit.protocol == "3/1" and unit.hardware.one_of("3.08.01") and unit.firmware.one_of("1.00.11")
     versioned = unit.firmware.at_least("1.06.00") and unit.hardware.at_least("1.00.02")
-    white = via.kelvin(2000, 9000)
+    white = via.kelvin(2000, 9000, palette_aliases=True)
     lights = 15
 
     yield spec.layout(lights=lights)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
-    yield spec.sections(15, rgb=via.rgb, white=white, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.section_swatch, white=white)
+    yield spec.sections(15, rgb=via.section_swatch, white=white, brightness=via.relative_level)
 
     yield spec.scenes(unit.menu.scenes, via.layered_scenes(versioned=versioned))
     yield spec.music(unit.menu.rgbic, via.music, sensitivity=(0, 99))

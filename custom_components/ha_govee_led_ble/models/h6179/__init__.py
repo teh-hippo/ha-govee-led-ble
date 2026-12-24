@@ -15,11 +15,14 @@ identity = product_identity(
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, pair = unit.firmware, unit.protocol
     type_ten = pair in ("10/1", "10/2")
-    upload = via.upload_then_start if type_ten else via.early_upload_then_start
+    upload = via.strip_palette_upload if type_ten else via.early_upload_then_start
     white = via.kelvin(2000, 9000)
 
     yield spec.light(
-        power=via.power, brightness=via.percent if type_ten else via.scaled(20, 254), rgb=via.repeat_tint, white=white
+        power=via.power,
+        brightness=via.percent if type_ten else via.scaled(20, 254),
+        rgb=via.swatch_or_rgb(repeat_tint=True),
+        white=white,
     )
     if pair == "1/1":
         yield spec.settings(via.current_limit)

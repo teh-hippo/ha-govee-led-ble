@@ -121,7 +121,13 @@ class Device:
         self.observation_revision += 1
         try:
             model = self.identity.current
-            event = status.decode(model, frame, self._bulk, factory_geometry=self.identity.factory_geometry)
+            event = status.decode(
+                model,
+                frame,
+                self._bulk,
+                factory_geometry=self.identity.factory_geometry,
+                read_sections=self.commands.read_sections,
+            )
         except ProtocolConflictError:
             self.link.trace.record(self.link.generation, "notification_ignored", reason="identity_conflict")
             return  # No schema is available to decode this notification.

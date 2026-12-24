@@ -17,24 +17,26 @@ from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.models import catalogue
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import (
-    Capability,
-    Scenes,
-    resolve,
-)
+from custom_components.ha_govee_led_ble.models.scenes import Scenes
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import Transfer, uploads, word_indexed_uploads
 from custom_components.ha_govee_led_ble.protocol.writers import native_bodies
 from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.intents import NativeEffect, Scene, frames
 from custom_components.ha_govee_led_ble.studio import projection
+from tests import lamps
 from tests.fake_lamp import frame
-from tests.lamps import ACCUMULATION, HRGBIC, NATIVE, SIZED_PALETTE
+from tests.lamps import editors
+
+ACCUMULATION = lamps.ACCUMULATION.resolve()
+HRGBIC = lamps.HRGBIC.resolve()
+NATIVE = lamps.NATIVE.resolve(protocol="1/3")
+SIZED_PALETTE = editors.SIZED_PALETTE.resolve()
 
 RED = [255, 0, 0]
 SIZED: dict[str, Any] = {
     "kind": "sized_palette",
-    "family": 7,
+    "family": 0,
     "variant": 4,
     "speed": 50,
     "palette": [RED, [0, 0, 255]],
@@ -42,14 +44,14 @@ SIZED: dict[str, Any] = {
 }
 DIY: dict[str, Any] = {
     "kind": "native_diy",
-    "family": 1,
+    "family": 797,
     "layers": [{"type": "diy", "kind": 8, "speed": 50, "palette": [RED], "mode": 1}],
     "backgrounds": [RED],
     "background_brightness": 15,
 }
 PAINT: dict[str, Any] = {
     "kind": "native_paint",
-    "family": 2,
+    "family": 798,
     "layers": [
         {
             "type": "paint",
@@ -70,14 +72,19 @@ PAINT: dict[str, Any] = {
 
 @pytest.fixture(autouse=True)
 def _registered():
-    with patch.dict(MODELS, {NATIVE.sku: NATIVE}):
+    with patch.dict(MODELS, {NATIVE.sku: NATIVE.product}):
         yield
 
 
 @pytest.mark.parametrize("variant", [0, 1])
 @pytest.mark.parametrize("lights", [1, 9, 21])
 def test_accumulation_template_round_trips_and_uses_its_upload_route(variant, lights) -> None:
-    model = replace(ACCUMULATION, geometry=replace(ACCUMULATION.geometry, lights=lights))
+    model = replace(
+        ACCUMULATION,
+        declarations=tuple(
+            replace(item, count=lights) if item is ACCUMULATION.layout else item for item in ACCUMULATION.declarations
+        ),
+    )
     template = catalogue_template(model, f"template:native:accumulation:{variant}")
     assert projection.catalogue(model)["accumulation"][variant]["id"] == f"template:native:accumulation:{variant}"
     assert projection.templates(model)[f"template:native:accumulation:{variant}"] == template
@@ -86,7 +93,7 @@ def test_accumulation_template_round_trips_and_uses_its_upload_route(variant, li
     body = compiled.intent.body
     encoded = native_bodies.encode(body)
     assert native_bodies.decode(encoded, body_type=native_bodies.AccumulationBody) == body
-    assert native.content(body, 3, preset_id=variant) == template
+    assert native.content(body, 948, preset_id=variant) == template
     sent = frames(model, compiled.intent)
     assert sent[-1].hex() == "33050afe000000000000000000000000000000c2"
     if variant == 0:
@@ -132,15 +139,15 @@ def test_accumulation_editor_boundaries_round_trip(speed, direction, count) -> N
     assert native_bodies.decode(native_bodies.encode(body), body_type=native_bodies.AccumulationBody) == body
 
 
-@pytest.mark.parametrize(("variant", "expected"), [(0, "0600003201ff0000"), (4, "0a00040e3202ff00000000ff")])
+@pytest.mark.parametrize(("variant", "expected"), [(1, "0600013201ff0000"), (4, "0a00040e3202ff00000000ff")])
 def test_sized_palette_authoring_round_trips_via_the_existing_native_route(variant, expected) -> None:
     content = SIZED.copy()
-    if not variant:
-        content.update(variant=0, palette=[RED])
+    if variant == 1:
+        content.update(variant=variant, palette=[RED])
         del content["direction"]
     compiled = compiler.compile_content(SIZED_PALETTE, content)
     assert isinstance(compiled.intent, NativeEffect)
-    assert native.content(compiled.intent.body, 7) == content
+    assert native.content(compiled.intent.body, 0) == content
     sent = frames(SIZED_PALETTE, compiled.intent)
     assert sent[-1] == frame(0x33, 5, 0x0A, 0xFE, 0)
     assert next(uploads(sent))[1].startswith(bytes.fromhex(f"010258{expected}"))
@@ -174,7 +181,7 @@ def test_saved_palette_cannot_use_scene_or_spatial_routes_after_a_model_change()
     assert isinstance(intent, NativeEffect)
     for change, error in (
         ({"family": 255}, "no native family"),
-        ({"scene": True}, "only authored"),
+        ({"scene": True}, "does not support scene"),
         ({"spatial": True}, "spatial"),
         ({"body": replace(intent.body, variant=255)}, "variant bounds"),
     ):
@@ -184,20 +191,23 @@ def test_saved_palette_cannot_use_scene_or_spatial_routes_after_a_model_change()
 
 def test_sized_palette_does_not_follow_another_family_with_the_same_subtype() -> None:
     with pytest.raises(EffectError):
-        compiler.compile_content(ACCUMULATION, SIZED | {"family": 3})
-    intent = NativeEffect(native_bodies.AccumulationBody(50, 1, False, ((1, 2, 3),)), 254, 7)
-    mixed = replace(SIZED_PALETTE, effects={**SIZED_PALETTE.effects, **ACCUMULATION.effects})
+        compiler.compile_content(ACCUMULATION, SIZED | {"family": 948})
+    intent = NativeEffect(native_bodies.AccumulationBody(50, 1, False, ((1, 2, 3),)), 254, 0)
+    mixed = replace(SIZED_PALETTE, declarations=SIZED_PALETTE.declarations + ACCUMULATION.designs)
     with pytest.raises(ValueError, match="does not match its family"):
         frames(mixed, intent)
     assert "sized_palette" not in projection.catalogue(HRGBIC)
 
 
 def test_native_effect_rejects_an_unsupported_upload_format() -> None:
-    intent = NativeEffect(native_bodies.AccumulationBody(50, 1, False, ((1, 2, 3),)), 254, 3)
+    intent = NativeEffect(native_bodies.AccumulationBody(50, 1, False, ((1, 2, 3),)), 254, 948)
     family = ACCUMULATION.native_families[intent.family]
     changed = replace(family, transfer=Transfer.EARLY)
-    with pytest.raises(ValueError, match="no writer"):
-        frames(replace(ACCUMULATION, native_families={intent.family: changed}), intent)
+    with (
+        patch.object(type(ACCUMULATION), "native_families", {intent.family: changed}),
+        pytest.raises(ValueError, match="no writer"),
+    ):
+        frames(ACCUMULATION, intent)
 
 
 @pytest.mark.parametrize(
@@ -229,7 +239,7 @@ def test_native_template_lookup_refuses_unlisted_ids(template_id) -> None:
 
 
 def test_native_template_lookup_refuses_unavailable_family() -> None:
-    model = replace(ACCUMULATION, effects={})
+    model = replace(ACCUMULATION, declarations=())
     with pytest.raises(KeyError):
         catalogue_template(model, "template:native:accumulation:0")
 
@@ -264,7 +274,7 @@ def test_unknown_native_layer_survives_saved_replay(source) -> None:
 @pytest.mark.parametrize(
     ("source", "changes", "reason"),
     [
-        (DIY, {"family": 2}, "requires native_paint"),
+        (DIY, {"family": 798}, "requires native_paint"),
         (DIY, {"revision": 1}, "format"),
         (DIY, {"opaque": "xyz"}, "hexadecimal"),
         (PAINT, {"opaque": 123}, "hexadecimal"),
@@ -359,7 +369,7 @@ def test_invalid_native_content_is_refused_before_any_write(fault) -> None:
 def test_diy_layer_kinds_write_their_named_fields(layer, body_type, expected) -> None:
     content = {
         "kind": "native_diy",
-        "family": 1,
+        "family": 797,
         "layers": [{"type": "diy", "speed": 50, "palette": [RED], **layer}],
         "backgrounds": [],
         "background_brightness": 15,
@@ -423,7 +433,7 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
     for i, content in enumerate((DIY, PAINT), 1):
         compiled = compiler.compile_content(NATIVE, content)
         assert isinstance(compiled.intent, NativeEffect)
-        body = native_bodies.encode(compiled.intent.body)
+        body = NATIVE.native_families[compiled.intent.family].to_catalogue(native_bodies.encode(compiled.intent.body))
         effects.append(
             {
                 "name": f"Native {i}",
@@ -433,7 +443,7 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
                 "code": i,
                 "scene_type": 5,
                 "param": base64.b64encode(body).decode(),
-                "diy_effect_codes": [i],
+                "diy_effect_codes": [content["family"]],
             }
         )
     effects[0]["speed"] = {"default_index": 1, "layer_speeds": [[65], [85], [100]]}
@@ -448,11 +458,14 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
         )
     )
     monkeypatch.setattr(catalogue, "MODELS_DIR", tmp_path)
-    model = replace(NATIVE, scenes=Scenes(NATIVE.folder), capabilities=NATIVE.capabilities | {Capability.SCENE})
+    model = replace(
+        NATIVE,
+        declarations=tuple(Scenes(NATIVE.folder) if isinstance(item, Scenes) else item for item in NATIVE.declarations),
+    )
     assert model.scenes is not None
     for i, transfer in ((1, 0xA3), (2, 0xA4)):
         scene = model.scenes.by_name[f"native {i}"]
-        assert scene.scene_type is SceneType.NATIVE and scene.native_family == i
+        assert scene.scene_type is SceneType.NATIVE and scene.native_family == (DIY if i == 1 else PAINT)["family"]
         sent = frames(model, Scene(f"native {i}"))
         assert sent[0][0] == transfer
         assert sent[-1][2:5] == bytes([4, i, 0])
@@ -480,10 +493,11 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
 
 
 def test_a_lamp_plays_its_native_scenes_without_taking_authored_content() -> None:
-    full = resolve(NATIVE, "1.00.41", "1.04.03", (1, 3))
-    scenes_only = replace(full, effects={})
-    assert frames(scenes_only, Scene("graffiti")) == frames(full, Scene("graffiti"))
-    assert "advanced" not in supported_categories(scenes_only)
+    full = lamps.NATIVE.resolve(firmware="1.00.41", hardware="1.04.03", protocol="1/3")
+    expected = frames(full, Scene("graffiti"))
+    with patch.object(type(full), "effects", {}):
+        assert frames(full, Scene("graffiti")) == expected
+        assert "advanced" not in supported_categories(full)
     assert "effects" not in supported_categories(full)
     assert "advanced" not in supported_categories(full)
     assert "multi_layered" not in supported_categories(full)  # no multi-layered template uses a family it runs

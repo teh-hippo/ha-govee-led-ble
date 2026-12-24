@@ -712,6 +712,15 @@ test("preview failure messages distinguish failures from unconfirmed readback", 
   expect(previewStatusMessage(status(3, "confirmed"))).toBeUndefined();
 });
 
+test("Live distinguishes a possible partial write from a preflight failure without warning on stop", () => {
+  const failed = { ...status(1, "failed"), error_message: "The light refused the upload." };
+  expect(previewStatusMessage({ ...failed, write_disposition: "may_have_started" }))
+    .toBe("The light refused the upload. The light may have changed. Check it before trying again.");
+  expect(previewStatusMessage({ ...failed, write_disposition: "not_started" }))
+    .toBe("The light refused the upload. No Live change was sent.");
+  expect(previewStatusMessage({ ...status(2, "stopped"), write_disposition: "may_have_started" })).toBeUndefined();
+});
+
 test("Live status is shared across preview sessions per device", async () => {
   let subscribed!: (value: PreviewStatus) => void;
   const updates: PreviewStatus[] = [];

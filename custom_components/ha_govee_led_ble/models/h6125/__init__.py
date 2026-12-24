@@ -21,8 +21,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     extended = fw.at_least("1.06.00") and hw.at_least("1.00.03")
     layers = pair == "10/3" or fw.at_least("1.04.00") or (segmented and (ten or pair == "1/2"))
     shared_reader = segmented or pair == "10/3"
-    levels = ten or (early and extended)
-    upload = via.upload_then_start if ten else via.early_upload_then_start
+    levels = ten or ((early or pair is None) and extended)
+    upload = via.strip_palette_upload if ten else via.early_upload_then_start
     white = via.kelvin(2000, 9000) if shared_reader else via.kelvin(2700, 6500)
     colour = via.rgb if standard or extended else via.masked_rgb
     lights = 50
@@ -38,9 +38,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(
         15, rgb=colour, white=white if levels else None, brightness=via.relative_level if levels else None
     )
-    yield spec.settings(via.gradual if standard or pair == "10/3" else via.early_gradual)
+    if pair is None and segmented:
+        yield spec.settings(via.gradual(recover=False))
+    else:
+        yield spec.settings(via.gradual if standard or pair == "10/3" else via.early_gradual)
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+        yield spec.scenes(unit.menu.scenes, via.layered_scenes(versioned=extended))
     elif pair == "10/3" or (segmented and ten):
         yield spec.scenes(unit.menu.scenes, via.select_scene)
     elif segmented:
@@ -68,4 +71,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.design(unit.menu.layer_presets, via.workshop_then_start)
     yield spec.reports(read.strip_mode(shared_reader))
     if shared_reader:
-        yield spec.reports(read.sections(3 if levels else 4, colour_only=not levels))
+        yield spec.reports(read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels))

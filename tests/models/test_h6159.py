@@ -163,7 +163,8 @@ def test_brightness_and_picker_kelvin_follow_the_effective_identity(
     else:
         assert command[3:6] == companion
         assert command[6:11] == (4000).to_bytes(2, "big", signed=True) + companion
-    assert _reply(model, b"\xaa" + command[1:19]).fields[("colour", 1)] == 4000
+    reply = bytes([0xAA, 5, selector]) + bytes.fromhex("01020307d0ff8d0b")
+    assert _reply(model, reply).fields[("colour", 1)] == 2000
     rgb = frames(model, Colour((0xFF, 0x61, 0x00)))[-1]
     assert _reply(model, b"\xaa" + rgb[1:19]).fields[("colour", 1)] == (0xFF, 0x61, 0x00)
 

@@ -2,11 +2,11 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from hashlib import sha256
 from typing import Any
 
 from ..models.catalogue import Scene
 from ..models.music import MusicMode, check_music_palette, check_music_parameters
+from ..models.music_routes import bind_music
 from ..models.product import Resolved
 from ..models.vocab import (
     BLUE,
@@ -29,6 +29,7 @@ from ..models.vocab import (
     VideoSubmode,
 )
 from ..protocol.converters import PERCENT_MAX, Rgb
+from ..protocol.transport import Transfer
 from ..protocol.writers import dual_section, effect_bodies
 from ..protocol.writers.effect_bodies import BulbPalette, BulbSettings, ChromaticSettings, QuantitySelection
 from ..protocol.writers.section_palette import Section
@@ -50,6 +51,7 @@ from .content import (
     rgb,
 )
 
+_PAINT_COUNT_MAX = 0xFF
 _DIY_CODE_MAX = 0xFFFF  # DIY codes travel as two bytes
 _BLOOM_SCENE = 506
 _BLOOM_LAYERS = 4
@@ -157,15 +159,6 @@ def content_route(model: Resolved, content: Mapping[str, Any]) -> EffectRoute | 
         if family is not None and family.body.value == kind and content.get("template") is None:
             return model.effects.get(family.body)
     return None
-
-
-def automatic_code(model: Resolved, content: Mapping[str, Any], key: str) -> int | None:
-    """The DIY number an effect always uses, derived from its key; the light only needs one to start the upload by."""
-    route = content_route(model, content)
-    if route is None or route.destination_range is None:
-        return None
-    low, high = route.destination_range
-    return low + int.from_bytes(sha256(key.encode()).digest()[:4]) % (high - low + 1)
 
 
 def compile_content(
@@ -291,6 +284,10 @@ def _paint(content: Mapping[str, Any], model: Resolved, speed: int, code: int) -
             groups.setdefault(rgb(colour, "painted segment"), []).append(
                 paint.wire_indices[index] if paint.wire_indices else index
             )
+    if model.effects[EffectKind.PAINTED].transfer is Transfer.BYTE_INDEX and (
+        len(groups) > _PAINT_COUNT_MAX or any(len(indices) > _PAINT_COUNT_MAX for indices in groups.values())
+    ):
+        raise EffectError("Paint supports at most 255 colours and 255 positions per colour")
     background = rgb(content.get("background", [0, 0, 0]), "painted background")
     return intents.PaintDiy(
         names[str(content["effect"])],
@@ -466,16 +463,11 @@ def _bulb_groups(model: Resolved, content: Mapping[str, Any], code: int) -> inte
 
 def _music(content: Mapping[str, Any], model: Resolved) -> intents.MusicIntent:
     # Content is compiled before identity is known; any identity's mode names it, and frames use the lamp's own.
-    modes = [
-        (mode, resolved.music.modes)
-        for resolved in model.product.variants
-        if resolved.music
-        for mode in resolved.music.modes
-        if mode.slug == content.get("mode")
-    ]
+    menus = [menu for variant in model.product.variants if (menu := bind_music(variant, lights=model.lights))]
+    modes = [(mode, menu.modes) for menu in menus for mode in menu.modes if mode.slug == content.get("mode")]
     if not modes:
         raise EffectError(f"unknown music mode {content.get('mode')!r}")
-    sensitivity_max = max((m.music.sensitivity_max for m in model.product.variants if m.music is not None), default=0)
+    sensitivity_max = max(menu.sensitivity_max for menu in menus)
     sensitivity = integer(content, "sensitivity", 0, sensitivity_max)
     errors = []
     for mode, choices in modes:

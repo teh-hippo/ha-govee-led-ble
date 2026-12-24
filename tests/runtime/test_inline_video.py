@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import replace
+from functools import partial
 from unittest.mock import patch
 
 import pytest
@@ -11,9 +12,6 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
-    FLAGGED_COLOUR_QUERY,
-    VERSION_READS,
-    ConnectRead,
     InlineVideoState,
     Pacing,
     Read,
@@ -29,29 +27,29 @@ from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio import DATA_KEY
 from custom_components.ha_govee_led_ble.studio.projection import catalogue, video_settings
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
-from tests.lamps import HVIDEO
+from tests.lamps import HVIDEO, PARTS
+from tests.runtime.products import paced
 from tests.studio_client import SESSION, live, ws
 
-assert HVIDEO.video is not None
-MODEL = replace(
-    HVIDEO,
-    identity=replace(HVIDEO.identity, reads=VERSION_READS),
-    sku="HINLINE",
-    rules=(),
-    pacing=Pacing(reply=0.05, read=0.05),
-    status=replace(
-        HVIDEO.status,
-        connect=(ConnectRead(Read.COLOUR_MODE),),
-        queries=replace(HVIDEO.status.queries, colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-    video=replace(
-        HVIDEO.video,
-        inline_zones=True,
-        three_submodes=True,
-        sound_effects=True,
-        registers=frozenset({VideoSetting.RELATIVE_BRIGHTNESS}),
-    ),
-)
+
+def _inline(unit, spec, via, read, *, three=True, independent=False):
+    yield spec.light(power=via.power, rgb=via.rgb, white=via.kelvin(2000, 9000))
+    yield spec.video(
+        ("movie", "game"),
+        via.capture,
+        edit=via.edit_fresh_video,
+        regions=3 if three else 2,
+        sound=via.sound_effects,
+        edges=via.edge_levels,
+    )
+    yield spec.reports(read.mode, read.video, *((read.inline_edge_levels,) if independent else ()))
+
+
+def _product(**options):
+    return paced(replace(PARTS, sku="HINLINE", describe=partial(_inline, **options)), Pacing(reply=0.05, read=0.05))
+
+
+MODEL = _product().resolve()
 SPEAKS = Speaks(MODEL, "HINLINE_EEFF", b"1.10.04", b"3.02.01", "segments", 4)
 pytestmark = pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 INITIAL = bytes([0, 2, 0, 35, 1, 25, 0, 10, 20, 30, 40])
@@ -61,14 +59,15 @@ FULL = VideoIntent(
 
 
 def test_video_commands_cannot_cross_layouts(lamp) -> None:
+    standard = HVIDEO.resolve(protocol="3/1")
     with pytest.raises(ValueError, match="fresh-layout"):
-        intents.check_video(HVIDEO, FULL)
+        intents.check_video(standard, FULL)
     with pytest.raises(ValueError, match="inline settings"):
-        intents.frames(HVIDEO, FULL)
+        intents.frames(standard, FULL)
     with pytest.raises(ValueError, match="picture/capture"):
         intents.picture_capture_video(MODEL, FULL, None)
     assert MODEL.video is not None
-    two_modes = replace(MODEL, video=replace(MODEL.video, three_submodes=False))
+    two_modes = _product(three=False).resolve()
     with pytest.raises(ValueError, match="third video submode"):
         intents.check_video(two_modes, FULL)
 
@@ -76,7 +75,7 @@ def test_video_commands_cannot_cross_layouts(lamp) -> None:
 @pytest.fixture
 async def device(hass, lamp):
     lamp.mode = INITIAL
-    device = Device(hass, ADDRESS, MODEL)
+    device = Device(hass, ADDRESS, MODEL.product)
     yield device
     await device.release()
 
@@ -100,7 +99,7 @@ async def test_partial_zone_write_keeps_other_fields_and_zones(device, lamp) -> 
 
 async def test_silent_independent_zones_leave_inline_video_usable(hass, lamp) -> None:
     assert MODEL.video is not None
-    model = replace(MODEL, video=replace(MODEL.video, independent_zone_register=True))
+    model = _product(independent=True)
     lamp.mode = INITIAL
     lamp.edges = bytes([1, 4, 60, 70, 80, 90])
     device = Device(hass, ADDRESS, model)
@@ -167,7 +166,7 @@ async def test_complete_explicit_video_enters_from_fresh_non_video(device, lamp,
 
 async def test_two_submode_boolean_request_can_enter_video(device, lamp) -> None:
     assert MODEL.video is not None
-    device.identity.model = replace(MODEL, video=replace(MODEL.video, three_submodes=False))
+    device.identity.model = _product(three=False)
     lamp.mode = None
 
     assert await device.submit(replace(FULL, submode=None, whole_screen=False))
@@ -375,10 +374,12 @@ async def test_non_video_or_invalid_reply_never_writes(device, lamp, mode) -> No
     [
         ("00 02 00 23 01 19 00 0a 14 1e 65", "00 02 00 4b 01 19 00 0a 14 1e 65"),
         ("00 03 00 23 01 19 01 0a 14 1e ff 01", "00 03 00 4b 01 19 00 0a 14 1e ff"),
-        ("00 01 00 00 02 64 00 00 14 1e 28", "00 01 00 4b 00 64 00 00 14 1e 28"),
+        ("00 01 00 00 02 64 00 00 14 1e 28", "00 01 00 4b 00 63 00 00 14 1e 28"),
     ],
 )
-async def test_an_edit_repeats_unusual_values_as_the_lamp_reported_them(device, lamp, reported, repeated) -> None:
+async def test_saturation_edit_preserves_submode_and_zones_but_normalises_settings(
+    device, lamp, reported, repeated
+) -> None:
     lamp.mode = bytes.fromhex(reported)
     assert await device.submit(VideoIntent("movie", saturation=75))
     (sent,) = [item for item in lamp.written if item[0] == COMMAND_PREFIX]
@@ -401,16 +402,9 @@ async def test_ack_without_matching_readback_does_not_confirm(device, lamp) -> N
 
 
 async def test_live_with_inline_video(hass, setup_entry, lamp, hass_ws_client) -> None:
-    model = replace(
-        MODEL,
-        status=replace(
-            MODEL.status,
-            connect=(ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)),
-            polled=(),
-        ),
-    )
+    model = MODEL
     lamp.power, lamp.mode = True, INITIAL
-    with patch.dict(MODELS, {model.sku: model}):
+    with patch.dict(MODELS, {model.sku: model.product}):
         entry = await setup_entry(model.sku)
         assert entry.state.value == "loaded", entry.reason
         client = await hass_ws_client(hass)
@@ -425,12 +419,9 @@ async def test_live_with_inline_video(hass, setup_entry, lamp, hass_ws_client) -
 
 
 async def test_live_ownership_keep_foreground_write(hass, setup_entry, lamp, hass_ws_client) -> None:
-    model = replace(
-        MODEL,
-        status=replace(MODEL.status, connect=(ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)), polled=()),
-    )
+    model = MODEL
     lamp.power, lamp.mode = True, INITIAL
-    with patch.dict(MODELS, {model.sku: model}):
+    with patch.dict(MODELS, {model.sku: model.product}):
         entry = await setup_entry(model.sku)
         client, rival = await hass_ws_client(hass), await hass_ws_client(hass)
         first = {**video_template(model, "movie"), "saturation": 75}
@@ -459,12 +450,9 @@ async def test_live_ownership_keep_foreground_write(hass, setup_entry, lamp, has
 
 
 async def test_inline_partial_template_save_and_live_keep_fresh_values(hass, setup_entry, lamp, hass_ws_client) -> None:
-    model = replace(
-        MODEL,
-        status=replace(MODEL.status, connect=(ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)), polled=()),
-    )
+    model = MODEL
     lamp.power, lamp.mode = True, INITIAL
-    with patch.dict(MODELS, {model.sku: model}):
+    with patch.dict(MODELS, {model.sku: model.product}):
         entry = await setup_entry(model.sku)
         client = await hass_ws_client(hass)
         content = {**video_template(model, "movie"), "saturation": 75}
@@ -499,12 +487,9 @@ async def test_inline_partial_template_save_and_live_keep_fresh_values(hass, set
 
 
 async def test_live_stop_waits_for_active_work_and_drops_queued_update(hass, setup_entry, lamp, hass_ws_client) -> None:
-    model = replace(
-        MODEL,
-        status=replace(MODEL.status, connect=(ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE)), polled=()),
-    )
+    model = MODEL
     lamp.power, lamp.mode = True, INITIAL
-    with patch.dict(MODELS, {model.sku: model}):
+    with patch.dict(MODELS, {model.sku: model.product}):
         entry = await setup_entry(model.sku)
         client = await hass_ws_client(hass)
         first = {**video_template(model, "movie"), "saturation": 75}
@@ -603,7 +588,7 @@ async def test_a_late_mode_reply_cannot_answer_a_later_read(device, lamp) -> Non
 )
 def test_profile_layout_and_compiler_preserve_omitted_fields(lamp, three, names, capture, submode) -> None:
     assert MODEL.video is not None
-    model = replace(MODEL, video=replace(MODEL.video, three_submodes=three))
+    model = _product(three=three).resolve()
     assert VideoSetting.CAPTURE_REGION in video_settings(model)
     assert Read.RELATIVE_BRIGHTNESS not in model.setting_reads
     descriptor = next(s for s in catalogue(model)["video"]["settings"] if s["id"] == "capture_region")

@@ -18,7 +18,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from ..const import DOMAIN
 from ..defaults import get_defaults
-from ..effects.compiler import automatic_code
+from ..effects.compiler import Compiled
 from ..effects.content import STATIC_RGB_KIND, check_document
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission
@@ -30,13 +30,14 @@ from .live import LIVE_IDLE_SECONDS as LIVE_IDLE_SECONDS
 from .live import UNCONFIRMED as UNCONFIRMED
 from .live import Live
 from .live import operation_error as operation_error
+from .playback import pending
 from .saved import ACTIVATION_MATCH, SavedEffects, SourceKind
 from .saved import EDITOR_EXTENSION_KEY as EDITOR_EXTENSION_KEY
 from .saved import SavedNameError as SavedNameError
 from .saved import loaded_entry as loaded_entry
 from .session import Session as Session
 from .session import SessionError as SessionError
-from .store import DEVICE_CACHE, LIBRARY, STORES, USER_STATE, Library
+from .store import DEVICE_CACHE, LIBRARY, STORES, USER_STATE, ConflictError, Library
 
 _LOGGER = logging.getLogger(__name__)
 DATA_KEY: HassKey[Studio] = HassKey(f"{DOMAIN}_studio")
@@ -63,13 +64,21 @@ class Studio:
         self.retained_music_locks: dict[tuple[str, str], asyncio.Lock] = {}
         self.saved = SavedEffects(hass, self.library)
         cache = self.docs[DEVICE_CACHE]
-        self.live = Live(hass, self.saved, self.device_changed)
+        self.live = Live(hass, self.saved, self.device_changed, cache)
         self.view = DeviceView(self.saved, cache, self.live)
 
     async def load(self) -> None:
         for document in self.docs.values():
             await document.load()
         self.library.validate()
+        cache = self.docs[DEVICE_CACHE]
+        interrupted = {
+            key: {**record, "phase": "uncertain"}
+            for key, record in cache.data["devices"].items()
+            if isinstance(record, dict) and record.get("phase") == "pending"
+        }
+        if interrupted:
+            await cache.update(lambda data: {**data, "devices": {**data["devices"], **interrupted}})
 
     def device_changed(self, entry_id: str) -> None:
         for listener in tuple(self.device_listeners):
@@ -86,20 +95,46 @@ class Studio:
     ) -> dict[str, Any]:
         """Compile, take ownership from any Live session, deliver, then read back activation."""
         coordinator = entry.runtime_data
+        if entry.entry_id in self.live.applying:
+            raise SessionError("preview_target_unavailable", "an Apply is already running on this light")
         submission = CompiledSubmission(coordinator.resolved)
         if diy_code is None:
-            diy_code = automatic_code(submission.model, content, source.get("item_id") or entry.entry_id)
+            diy_code = await self.saved.destination(entry, content, source.get("item_id"), source.get("item_version"))
+            submission.check(coordinator.resolved)
         design_versions = self.saved.design_versions(content)
         compiled = self.saved.compile(
             submission.model, content, diy_code, draft=source.get("source_kind") == SourceKind.SNAPSHOT
         )
         if entry.entry_id in self.live.applying:
             raise SessionError("preview_target_unavailable", "an Apply is already running on this light")
+        pin = self.saved.pin(entry, content, diy_code)
         self.live.applying.add(entry.entry_id)
-        sessions = [s for s in self.live.sessions.values() if s.entry_id == entry.entry_id]
         try:
-            await asyncio.gather(*(self.live.stop(session, session.sequence) for session in sessions))
+            with self.library.upload(pin):
+                return await self._apply(entry, pin, source, submission, compiled, design_versions, operation_id)
+        finally:
+            self.live.applying.discard(entry.entry_id)
+
+    async def _apply(
+        self,
+        entry: ConfigEntry,
+        pin: tuple[str, int] | None,
+        source: dict[str, Any],
+        submission: CompiledSubmission,
+        compiled: Compiled,
+        design_versions: dict[str, int],
+        operation_id: str | None,
+    ) -> dict[str, Any]:
+        coordinator = entry.runtime_data
+        sessions = [s for s in self.live.sessions.values() if s.entry_id == entry.entry_id]
+        await asyncio.gather(*(self.live.stop(session, session.sequence) for session in sessions))
+        number = pin[1] if pin else None
+        async with pending(self.docs[DEVICE_CACHE], entry, submission, number, source):
             submission.check(coordinator.resolved)
+            if number is not None and (item_id := source.get("item_id")) is not None:
+                item = self.library.get(item_id)
+                if item.version != source["item_version"] or item.content_hash != source["source_content_hash"]:
+                    raise ConflictError("The saved effect changed. Reload it before applying.")
             commands = coordinator.device.commands
             previous = commands.owner
             owner = object()
@@ -111,6 +146,7 @@ class Studio:
                     still_current=lambda: commands.owner is owner,
                     submission=submission,
                 )
+                context = coordinator.effect_context if confirmed else None
             finally:
                 if commands.owner is owner:
                     commands.owner = None if submission.attempted else previous
@@ -118,8 +154,6 @@ class Studio:
                     await self.live.supersede(entry.entry_id, "committed_apply")
             if confirmed and not submission.attempted:
                 await self.live.supersede(entry.entry_id, "committed_apply")
-        finally:
-            self.live.applying.discard(entry.entry_id)
         record = {
             "operation_id": operation_id or str(uuid4()),
             "config_entry_id": entry.entry_id,
@@ -157,6 +191,10 @@ class Studio:
         }
         if design_versions:
             active_effect["design_versions"] = design_versions
+        if source.get("item_id") and self.saved.matching_item(active_effect) is None:
+            active_effect["confidence"] = record["verification_confidence"] = "unknown"
+            record.update(phase="uncertain", error_code=UNCONFIRMED)
+            confirmed = False
         if compiled.kind == STATIC_RGB_KIND and isinstance(compiled.intent, intents.SegmentColour):
             expected: list[list[Any] | None] = [None] * submission.model.segments
             for segments, colour in compiled.intent.groups:
@@ -164,13 +202,13 @@ class Studio:
                     expected[segment - 1] = [list(c) if isinstance(c, tuple) else c for c in colour]
             active_effect["static_rgb"] = expected
         observed = {
+            "phase": record["phase"],
             "mode": record["target_mode"],
             "diy_code": record["diy_code"],
             "active_effect": active_effect,
         }
-        context = coordinator.effect_context if confirmed else None
         await self.docs[DEVICE_CACHE].update(lambda d: {**d, "devices": {**d["devices"], entry.entry_id: observed}})
-        coordinator.effect_confirmation = context
+        coordinator.effect_confirmation = context if confirmed else None
         self.device_changed(entry.entry_id)
         return record
 

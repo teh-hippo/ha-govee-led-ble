@@ -20,18 +20,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     later = pair in ("2/1", "2/2", "3/1")
     levels = shared_reader and (later or fw.at_least("1.06.00"))
     layers = shared_reader and (later or fw.at_least("1.04.00"))
-    upload = via.upload_then_start if later else via.early_upload_then_start
+    upload = via.strip_palette_upload if later else via.early_upload_then_start
     white = via.kelvin(2000, 9000)
     colour = via.rgb if shared_reader and fw.at_least("1.06.00") else via.masked_rgb if segmented else via.early_colour
     lights = 50
 
     yield spec.layout(lights=lights)
-    yield spec.light(power=via.power, brightness=via.scaled(6, 254) if early else via.percent, rgb=colour, white=white)
+    yield spec.light(
+        power=via.power, brightness=via.scaled(6, 254) if unit.first_board else via.percent, rgb=colour, white=white
+    )
     if segmented:
         yield spec.sections(15, rgb=colour, white=white, brightness=via.relative_level if levels else None)
-        yield spec.settings(via.gradual)
+        yield spec.settings(via.gradual(recover=shared_reader))
     if shared_reader and pair == "3/1":
-        yield spec.settings(via.power_return)
+        yield spec.settings(via.write_only_power_return(confirm=read.ack))
     if shared_reader and fw.at_least("1.04.00"):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     else:
@@ -55,12 +57,18 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.masked_music if shared_reader and early else via.music if shared_reader and later else via.plain_music,
         sensitivity=(0, 99),
     )
-    yield spec.design(unit.menu.palettes(combined=True), upload)
+    palettes = (
+        unit.menu.palettes(combined=True)
+        if shared_reader
+        else unit.menu.palettes(profile="early_strip", combined=fw.at_least("1.02.03"), eight_colours=True)
+    )
+    yield spec.design(palettes, upload)
     if levels:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start(default=800))
     if layers:
         yield spec.design(unit.menu.layer_presets, via.workshop_then_start)
-    yield spec.reports(
-        read.strip_mode(shared_reader),
-        read.sections(3 if levels else 4, colour_only=not levels) if segmented else read.flagged_colour,
-    )
+    if not shared_reader:
+        report = read.sections(4, colour_only=True) if segmented else read.flagged_colour
+    else:
+        report = read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels)
+    yield spec.reports(read.strip_mode(shared_reader), report)

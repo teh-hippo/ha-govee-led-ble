@@ -18,13 +18,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
     type_two = pair == "2/1"
     first_board = hw.at_least("1.00.00") and hw.below("2.00.00")
-    upload = via.upload_then_start if type_two else via.early_upload_then_start
+    upload = via.strip_palette_upload if type_two else via.early_upload_then_start
     white = via.kelvin(2000, 9000)
 
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254) if first_board and not type_two else via.percent,
-        rgb=via.repeat_tint if type_two else via.early_colour,
+        rgb=via.swatch_or_rgb(repeat_tint=True) if type_two else via.early_swatch,
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,

@@ -13,10 +13,10 @@ connection = Connection(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.reports(read.plain_mode)
     if not unit.listed:
         yield spec.light(power=via.power, brightness=via.percent)
         return
+    yield spec.reports(read.plain_mode)
     white = via.kelvin(2700, 6500)
 
     yield spec.light(
@@ -41,4 +41,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.design(unit.menu.ripple_compose, via.upload_then_scene(fixed=510))
         yield spec.design(unit.menu.source_fade, via.upload_then_start)
-    yield spec.reports(read.sources, read.sections(4, white_per_source=True))
+    yield spec.reports(read.sources(exchange_ends=unit.protocol == "1/1"), read.sections(4, white_per_source=True))

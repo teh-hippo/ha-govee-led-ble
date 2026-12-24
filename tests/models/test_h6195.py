@@ -157,7 +157,8 @@ def test_pairless_discovery_uses_live_identity(pair: tuple[int, int], transfer: 
     identity = Identity(MODEL)
     identity.observe_advertisement(frozenset(), "ihoment_H6195_EEFF")
     identity.update({"firmware": "1.07.01", "hardware": "1.00.01"})
-    assert identity.missing and identity.protocol_id is None
+    initial_protocol = identity.protocol_id
+    assert identity.missing and initial_protocol is None
     reply = status.decode(identity.current, _packet(f"aa ef 00 {pair[0]:02x} {pair[1]:02x}"))
     assert isinstance(reply, status.Reply)
     identity.update(reply.identity)
@@ -167,7 +168,7 @@ def test_pairless_discovery_uses_live_identity(pair: tuple[int, int], transfer: 
     first, *rest = frames(identity.current, fade)
     assert first[0] == transfer
     if transfer == 0xA1:
-        assert rest[0][:4] == bytes.fromhex("a1 02 01 07")
+        assert rest[0][:4] == bytes.fromhex("a1 02 01 fe")
     assert rest[-1] == _packet("33 05 0a 07 00")
 
 

@@ -118,7 +118,7 @@ class DeviceView:
         }
 
     def current_effect(self, entry: ConfigEntry, mode: tuple[str, int | None]) -> str | None:
-        """Return a confirmed saved ID or Custom when only the uploaded effect is recognisable."""
+        """Return a confirmed saved ID or External Edit when only the uploaded effect is recognisable."""
         coordinator = entry.runtime_data
         owner = coordinator.device.commands.owner
         state = coordinator.device.state

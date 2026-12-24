@@ -32,21 +32,33 @@ def test_music_defaults_to_maximum_sensitivity(protocol) -> None:
 
 
 @pytest.mark.parametrize("protocol", [1, 2, 3, 4])
-def test_manual_white_balance(protocol) -> None:
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "wifi_firmware", "wifi_hardware", "eligible"),
+    [
+        ("1.08.11", "3.02.01", "1.00.23", "1.03.00", True),
+        ("1.08.10", "3.02.01", "1.00.23", "1.03.00", False),
+        ("1.08.11", "3.02.00", "1.00.23", "1.03.00", False),
+        ("1.08.11", "3.02.01", "1.00.22", "1.03.00", False),
+        ("1.08.11", "3.02.01", "1.00.23", "1.02.99", False),
+        ("1.08.11", "3.02.01", None, None, False),
+    ],
+)
+def test_manual_white_balance(protocol, firmware, hardware, wifi_firmware, wifi_hardware, eligible) -> None:
     model = MODEL.resolve(
-        firmware="1.08.11",
-        hardware="3.02.01",
+        firmware=firmware,
+        hardware=hardware,
         protocol=f"{protocol}/1",
-        wifi_firmware="1.00.23",
-        wifi_hardware="1.03.00",
+        wifi_firmware=wifi_firmware,
+        wifi_hardware=wifi_hardware,
     )
-    assert Read.WHITE_BALANCE in model.reads
+    assert all(step.read is not Read.WHITE_BALANCE for step in model.connect_reads)
+    assert any(step.read is Read.WHITE_BALANCE and step.optional for step in model.recovery_settings)
     assert intents.frames(model, intents.Query(Read.WHITE_BALANCE))[0][:3] == bytes.fromhex("aa a9 00")
     payload = bytes.fromhex("aa a9 00 06 00 00 00 01 07 0a").ljust(19, b"\0")
     reply = decode(model, payload + bytes([xor_checksum(payload)]))
     assert isinstance(reply, Reply) and reply.fields["white_balance"] == 1
     content = {"kind": "video", "mode": "movie", "white_balance_position": 1}
-    if protocol == 1:
+    if protocol == 1 or not eligible:
         assert VideoSetting.WHITE_BALANCE not in model.video_settings
         with pytest.raises(EffectError, match="manual white balance"):
             compile_content(model, content)
@@ -176,6 +188,9 @@ async def test_setup_needs_only_power(hass, setup_entry, lamp, quick_reads, hold
         await setup_loaded(setup_entry, MODELS["H6199"], **options)
     coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
     entity = "light.govee_h6199"
+    balance = bytes.fromhex("aa a9 00")
+    assert any(packet.startswith(balance) for packet in lamp.written)
+    command_start = len(lamp.written)
 
     assert (await call(hass, entity, brightness=128)).state == STATE_ON
     assert lamp.brightness == 50
@@ -187,6 +202,8 @@ async def test_setup_needs_only_power(hass, setup_entry, lamp, quick_reads, hold
     assert coordinator.last_update_success
     if hold:
         assert len(lamp.clients) == clients and coordinator.device.link.connected
+        assert not any(packet.startswith(balance) for packet in lamp.written[command_start:mark])
+        assert any(packet.startswith(balance) for packet in lamp.written[mark:]) == (0x04 in _SILENT[silent])
         asked = [data[1] for data in lamp.written[mark:] if data[0] == QUERY_PREFIX]
         assert all(asked.count(domain) == 3 for domain in _SILENT[silent] if domain in (0x04, 0x05))
 

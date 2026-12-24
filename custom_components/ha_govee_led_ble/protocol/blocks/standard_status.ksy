@@ -172,6 +172,17 @@ types:
     instances:
       num_edges:
         value: 'reported_count == 6 ? 6 : 4'
+  short_music_reply:
+    seq:
+      - id: mode_id
+        type: u1
+      - id: raw_sensitivity
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      reported_sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
   panel_music_reply:
     doc: Reply style belongs to selector 4, not the selector used for styled writes.
     seq:
@@ -199,6 +210,59 @@ types:
           mode_id != selectors::music_mode::separation and mode_id != selectors::music_mode::skittles and
           mode_id != selectors::music_mode::candy_crush and mode_id != selectors::music_mode::fusion and
           mode_id != selectors::music_mode::torch and mode_id != selectors::music_mode::shiny_palette
+  outdoor_music_reply:
+    doc: Only spectrum includes a style. Combined reports can stop after the programme or sensitivity.
+    params:
+      - id: permanent
+        type: bool
+    seq:
+      - id: mode_id
+        type: u1
+      - id: raw_sensitivity
+        type: u1
+        if: not _io.eof
+      - id: style
+        type: u1
+        if: mode_id == 4 and not _io.eof
+      - id: has_fixed_colour
+        type: u1
+        if: not uploaded and not _io.eof
+      - id: rgb
+        type: shared_values::rgb
+        if: not uploaded and _io.size - _io.pos >= 3 and has_fixed_colour != 0
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+        if: _io.size >= 2
+      uploaded:
+        value: permanent and (mode_id == 49 or mode_id == 71 or mode_id == 72 or mode_id == 81 or mode_id == 113)
+  styled_music_reply:
+    params:
+      - id: short_uploads
+        type: bool
+    seq:
+      - id: mode_id
+        type: u1
+      - id: raw_sensitivity
+        type: u1
+      - id: style
+        type: u1
+        if: not uploaded
+      - id: has_fixed_colour
+        type: u1
+        if: not uploaded
+      - id: rgb
+        type: shared_values::rgb
+        if: not uploaded and has_fixed_colour != 0
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+      uploaded:
+        value: short_uploads and mode_id >= 48 and mode_id <= 55
   floor_music_reply:
     doc: Older standalone readers take a colour flag even on codes that later readers treat as uploaded.
     seq:

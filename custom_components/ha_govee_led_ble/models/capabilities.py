@@ -14,18 +14,3 @@ class Capability(StrEnum):
     SCENE = "scene"
     MUSIC = "music"
     VIDEO = "video"  # the lamp follows a screen through its camera
-
-
-segmented_rgbic = frozenset(
-    {
-        Capability.POWER,
-        Capability.BRIGHTNESS,
-        Capability.RGB,
-        Capability.COLOUR_TEMP,
-        Capability.SCENE,
-        Capability.MUSIC,
-        Capability.SEGMENT_RGB,
-        Capability.SEGMENT_BRIGHTNESS,
-        Capability.SEGMENT_COLOUR_TEMP,
-    }
-)

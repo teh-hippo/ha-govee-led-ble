@@ -19,9 +19,7 @@ Keep advertised IDs (`protocol_ids`), the last query result (`queried_protocol_i
 (`selected_protocol_id`) and the rules actually used (`effective_protocol_id`) separate in diagnostics.
 An unlisted ID can select a different rule.  A registration alone does not prove a light-control route.
 
-Use the newest version you can trace for the behaviour in question.  Identify older evidence.
-Check which module actually defines the controller.  A missing namesake module does not mean the controller
-is absent, and a catalogue entry does not establish which protocol versions are registered.
+Use the newest version you can trace for each behaviour.  A catalogue entry does not establish which protocol versions are registered.
 The reference shows what it implements, a capture shows what travelled over the wire, and a lamp can show the physical result.
 Our implementation and tests show what we do, not what the lamp requires.
 
@@ -43,6 +41,25 @@ For paged reads, follow the selected controller's count back to its initial valu
 For example, H617C has 30 physical lights but reads 15 sections in five pages of three.
 Check the reported length separately from the settings menu.  Exercise zero, a partial section and the first
 page beyond the largest selectable installation.  Check both the page calculation and the schema that accepts the query.
+
+### When a shared implementation is missing
+
+A missing definition is a gap in the available evidence, not proof that the action is unsupported.
+Before marking an operation blocked:
+
+1. Start from the active caller.  Follow the selected override, inherited defaults and callback registrations
+   across modules.  Check that the available material contains implementations, not just declarations.
+2. If the current route stops at a declaration, find the newest complete version of that path.
+   Match the caller, selection conditions, arguments, reply layout and consumer against the current route.
+   Check for a changed override or an earlier return that would invalidate the comparison.
+   Record which links each version establishes.  Do not carry a conclusion across a conflicting link.
+3. Trace initialisation, reconnect, mode entry and explicit reads separately.
+   For writes, distinguish acknowledgement, cached updates and independent readback.
+   A missing automatic read does not rule out a deliberate Home Assistant confirmation query.
+   Follow cached values through an unrelated edit, mode exit and re-entry, reconnect and identity change.
+4. Record the resolved behaviour once for all matching routes.
+   If a link still cannot be established, name the exact missing decision, the alternatives checked and
+   what observation would distinguish them.  Keep unrelated operations moving.
 
 ## Scope a comparison
 

@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.models.authoring import (
     PaletteFamily,
     PaletteSpec,
     PaletteSubstyle,
+    resolve_palette,
 )
 from custom_components.ha_govee_led_ble.models.music import (
     GRAFFITI_MUSIC_MODE,
@@ -26,28 +27,17 @@ from custom_components.ha_govee_led_ble.models.music import (
     MusicPreset,
     RgbicMusicOptions,
 )
+from custom_components.ha_govee_led_ble.models.product import Menus, Operations, Product, Resolved, Specification
 from custom_components.ha_govee_led_ble.models.vocab import (
     BlankScreenPolicy,
-    BlankScreenTimerChoices,
-    Capability,
-    Case,
-    ConnectRead,
     CountedPaletteMusic,
     EffectKind,
-    Geometry,
     Music,
-    Outcome,
-    Read,
     Recipe,
-    Rule,
     SectionLayout,
     Transfer,
     VideoSetting,
-    When,
     WhiteBalanceScale,
-    build,
-    outcomes,
-    resolve,
     rgbic_music,
 )
 from custom_components.ha_govee_led_ble.runtime.intents import (
@@ -63,11 +53,54 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
 )
 from custom_components.ha_govee_led_ble.studio import projection
-from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO, HRGBIC, PAIRED_MUSIC
-from tests.lamps import HVIDEO as VIDEO_MODEL
-from tests.models.check import check
+from tests import lamps
+from tests.lamps import HRGBIC
 
-MODEL = resolve(HRGBIC, "1.06.00", "1.00.03", (10, 1))
+
+def _music_product(
+    music: Music,
+    *,
+    sku: str = HRGBIC.sku,
+    sections: SectionLayout | int = 15,
+    lights: int | None = 15,
+    newer: Music | None = None,
+    threshold: str = "2.00.00",
+) -> Product:
+    def describe(unit, spec, via, read):
+        selected = newer if newer is not None and unit.firmware.at_least(threshold) else music
+        yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
+        if lights is not None:
+            yield spec.layout(lights=read.installed_lights(nominal=lights))
+        yield spec.sections(sections, rgb=via.rgb)
+        yield spec.design(unit.menu.rgbic_layers, via.workshop_then_start)
+        start = via.paired_music if sku == "HPAIR" else via.music
+        yield spec.music(selected, start)
+        yield spec.reports(read.mode)
+
+    return replace(HRGBIC, sku=sku, describe=describe)
+
+
+def _music_model(music: Music, *, sku: str = HRGBIC.sku, lights: int | None = 15) -> Resolved:
+    return _music_product(music, sku=sku, lights=lights).resolve()
+
+
+def _video_model(base: Resolved, **settings) -> Resolved:
+    assert base.video_spec is not None
+    return replace(
+        base,
+        declarations=tuple(
+            replace(item, **settings) if item is base.video_spec else item for item in base.declarations
+        ),
+    )
+
+
+MODEL = HRGBIC.resolve(firmware="1.06.00", hardware="1.00.03", protocol="10/1")
+VIDEO_MODEL = lamps.HVIDEO.resolve(
+    protocol="2/1", firmware="1.10.04", hardware="3.02.01", wifi_firmware="1.00.30", wifi_hardware="1.03.00"
+)
+BORDER_VIDEO = lamps.BORDER_VIDEO.resolve()
+DIRECT_VIDEO = lamps.DIRECT_VIDEO.resolve()
+PAIRED_MUSIC = _music_model(Music(modes=(MusicMode("rhythm", 3, colour_targets={"left": 1, "right": 2}),)), sku="HPAIR")
 
 FIXED_CODE = 7
 
@@ -76,7 +109,7 @@ ADVANCED = "template:native-diy:501"
 
 def test_hdr_positions_are_optional_and_independent_of_saturation() -> None:
     assert BORDER_VIDEO.video is not None
-    model = replace(BORDER_VIDEO, video=replace(BORDER_VIDEO.video, registers=frozenset({VideoSetting.HDR_CONTRAST})))
+    model = _video_model(BORDER_VIDEO, contrast=Operations.hdr_calibration, border=None, blank_screen=None)
     template = video_template(model, "movie")
     assert template["hdr_contrast"] is None
     for position in range(1, 5):
@@ -113,18 +146,19 @@ def test_black_border_profile_is_optional_typed_and_admitted_by_wifi_firmware() 
         ).settings
     with pytest.raises(EffectError, match="true or false"):
         compile_content(BORDER_VIDEO, {"kind": "video", "mode": "movie", "black_border": 1})
-    gated = replace(
-        BORDER_VIDEO,
-        rules=(
-            Rule(
-                "border needs Wi-Fi firmware",
-                cases=(Case((When(wifi_firmware_at_least="1.00.11"),), Outcome(video_registers_black_border=True)),),
-                otherwise=Outcome(video_registers_black_border=False),
-            ),
-        ),
-    )
+
+    def describe(unit, spec, via, read):
+        yield spec.light(power=via.power)
+        yield spec.video(
+            ("movie", "game"),
+            via.clamped_capture,
+            border=via.black_border if unit.wifi_firmware.at_least("1.00.11") else None,
+        )
+        yield spec.reports(read.mode, read.video)
+
+    gated = replace(lamps.BORDER_VIDEO, describe=describe)
     for firmware, admitted in ((None, False), ("1.00.10", False), ("1.00.11", True)):
-        model = resolve(gated, "9.00.00", "3.02.01", (2, 1), wifi_firmware=firmware)
+        model = gated.resolve(protocol="2/1", wifi_firmware=firmware)
         assert (VideoSetting.BLACK_BORDER in model.video_settings) is admitted
         if admitted:
             assert frames(model, BlackBorder(False))
@@ -177,7 +211,7 @@ def test_counted_palette_style_edit_uploads_before_selecting(code: int, per_mode
         parameters={"style": MusicParameterSpec.choice(CountedPaletteMusic.MusicStyle.dynamic)},
     )
     music = Music(body_format="standard" if per_mode else "counted_palette", modes=(mode,))
-    model = replace(MODEL, sku="MUSICCOUNTED", rules=(), music=music)
+    model = _music_model(music, sku="MUSICCOUNTED")
     content = music_template(model, mode.slug)
     content["parameters"]["style"] = "soft"
     intent = compile_content(model, content).intent
@@ -191,7 +225,7 @@ def test_counted_palette_style_edit_uploads_before_selecting(code: int, per_mode
 def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> None:
     mode = MusicMode("plain", 5, colour_modes=(), default_colour_mode=None)
     music = Music(body_format="counted_palette", modes=(mode,))
-    model = replace(MODEL, sku="MUSICCOUNTED", rules=(), music=music)
+    model = _music_model(music, sku="MUSICCOUNTED")
     [selector] = frames(model, MusicIntent("plain", 40, power_on=False))
     assert selector[:5] == bytes.fromhex("3305130528")
     with pytest.raises(ValueError, match="has no fixed colour"):
@@ -242,7 +276,7 @@ def test_counted_palette_colour_and_brightness_keep_their_declared_order() -> No
             "relative_brightness": MusicParameterSpec("number", 15, maximum=50),
         },
     )
-    model = replace(MODEL, sku="MUSICCOUNTED", rules=(), music=Music(body_format="counted_palette", modes=(mode,)))
+    model = _music_model(Music(body_format="counted_palette", modes=(mode,)), sku="MUSICCOUNTED")
     content = music_template(model, mode.slug)
     content.update(parameters={"relative_brightness": 30, "base_colour": [4, 5, 6]}, palette=[[7, 8, 9]])
     intent = compile_content(model, content).intent
@@ -260,7 +294,7 @@ def test_compact_music_uses_identity_format_and_mode_specific_palette_limits() -
         parameters={"gradient": MusicParameterSpec("switch", False)},
         palette_range=(2, 3),
     )
-    model = replace(MODEL, sku="HZCOMPACT", rules=(), music=Music(modes=(mode,), body_format="compact"))
+    model = _music_model(Music(modes=(mode,), body_format="compact"), sku="HZCOMPACT")
     limits = projection.catalogue(model)["music"]["settings"]["hopping"]["palette"]
     assert (limits["min"], limits["max"]) == (2, 3)
     content = {"kind": "music", "mode": "hopping", "sensitivity": 50, "palette": [[1, 2, 3]], "parameters": {}}
@@ -284,7 +318,7 @@ def test_compact_music_select_parameter_uses_its_declared_wire_value() -> None:
         MusicPreset(((1, 2, 3),), {"gradient": 0, "direction": 0}),
         parameters={"direction": MusicParameterSpec("select", "up", options=("up", "down"), wire_values=(0, 1))},
     )
-    model = replace(MODEL, sku="HZCOMPACT", rules=(), music=Music(modes=(mode,), body_format="compact"))
+    model = _music_model(Music(modes=(mode,), body_format="compact"), sku="HZCOMPACT")
     sent = frames(model, MusicIntent("directional", parameters=(("direction", "down"),), power_on=False))
     assert sent[0][4:13] == bytes.fromhex("416301010203000100")
     with pytest.raises(ValueError, match="wire values"):
@@ -296,14 +330,9 @@ def test_music_body_format_follows_resolved_identity() -> None:
         body_format="compact",
         modes=(MusicMode("hopping", 0x33, MusicPreset(((1, 2, 3),), {"gradient": 0, "companion": 25})),),
     )
-    rule = Rule(
-        "music dialect by identity",
-        cases=(Case((When("2.00.00"),), Outcome(music=compact)),),
-        otherwise=Outcome(music=Music(recipe=Recipe.RGBIC)),
-    )
-    model = replace(HRGBIC, rules=(rule,))
-    standard = resolve(model, "1.00.00", "1.00.03")
-    resolved_compact = replace(resolve(model, "2.00.00", "1.00.03"), sku="HZCOMPACT")
+    model = _music_product(Music(recipe=Recipe.RGBIC), newer=compact)
+    standard = model.resolve(firmware="1.00.00")
+    resolved_compact = replace(model, sku="HZCOMPACT").resolve(firmware="2.00.00")
     intent = MusicIntent("hopping", sensitivity=50, power_on=False)
     assert frames(standard, intent) != frames(resolved_compact, intent)
     assert frames(resolved_compact, intent)[0][4:13] == bytes.fromhex("413301010203001900")
@@ -327,8 +356,14 @@ def test_layered_preset_cannot_be_redirected_to_another_destination() -> None:
 
 
 def test_source_effects_refuse_missing_or_incompatible_targets() -> None:
-    route = MODEL.effects[EffectKind.PALETTE]
-    model = replace(MODEL, effects={EffectKind.SECTION_FADE: route, EffectKind.RIPPLE_COMPOSE: route})
+    model = replace(
+        MODEL,
+        declarations=MODEL.declarations
+        + tuple(
+            Specification.design(editor, Operations.upload_then_start)
+            for editor in (Menus.section_fade, Menus.ripple_compose)
+        ),
+    )
     fade = {"kind": "section_fade", "speed": 50}
     with pytest.raises(EffectError, match="require a target"):
         compile_content(model, fade, diy_code=24)
@@ -344,14 +379,15 @@ def test_saved_paint_cannot_assume_the_destination_has_the_same_styles() -> None
     draft = {"kind": "painted", "speed": 50, "effect": "withdrawn"}
     with pytest.raises(EffectError, match="unknown painted effect"):
         compile_content(MODEL, draft, diy_code=24)
-    with pytest.raises(EffectError, match="no paint authoring"):
-        compile_content(replace(MODEL, paint=None), draft, diy_code=24)
+    with pytest.raises(EffectError, match="cannot run painted effects"):
+        compile_content(_music_model(Music(modes=STANDARD_MUSIC_MODES)), draft, diy_code=24)
 
 
 def test_video_template_omits_settings_without_runtime_registers() -> None:
-    assert MOVIE["white_balance_position"] is None
-    assert MOVIE["relative_brightness"] is None
-    assert MOVIE["blank_screen"] is None
+    movie = video_template(lamps.HVIDEO.resolve(protocol="2/1"), "movie")
+    assert movie["white_balance_position"] is None
+    assert movie["relative_brightness"] is None
+    assert movie["blank_screen"] is None
 
 
 @pytest.mark.parametrize(
@@ -376,7 +412,7 @@ def test_a_video_profile_outside_the_model_is_refused(change: dict[str, object],
     [
         ({"box_enabled": True}, "all four settings"),
         ({"calibration_red": 80}, "requires HDR"),
-        ({"blank_screen_duration_seconds": 10}, "delay needs blank_screen"),
+        ({"blank_screen": None, "blank_screen_duration_seconds": 10}, "delay needs blank_screen"),
         (
             {
                 "blank_screen": True,
@@ -390,15 +426,16 @@ def test_a_video_profile_outside_the_model_is_refused(change: dict[str, object],
 )
 def test_hdmi_rejects_incomplete_or_camera_only_settings(changes, reason) -> None:
     assert VIDEO_MODEL.video is not None
-    model = replace(VIDEO_MODEL, video=replace(VIDEO_MODEL.video, hdmi=True))
+    model = _video_model(VIDEO_MODEL, start=Operations.hdmi)
     with pytest.raises(EffectError, match=reason):
         compile_content(model, {**MOVIE, **changes})
 
 
-def test_inline_profile_cannot_replay_unavailable_capture_mode_or_changed_zones() -> None:
+def test_inline_profile_cannot_replay_unavailable_capture_mode_or_changed_zones(monkeypatch) -> None:
     assert VIDEO_MODEL.video is not None
-    video = replace(VIDEO_MODEL.video, inline_zones=True, brightness_zones=("left", "right"))
-    model = replace(VIDEO_MODEL, video=video)
+    model = _video_model(VIDEO_MODEL, start=Operations.capture)
+    assert model.video is not None
+    monkeypatch.setitem(vars(model), "video", replace(model.video, brightness_zones=("left", "right")))
     with pytest.raises(EffectError, match="does not support video capture"):
         compile_content(model, {**MOVIE, "capture_mode": "smooth"})
     with pytest.raises(EffectError, match="unknown zone"):
@@ -435,7 +472,7 @@ def test_a_video_profile_keeps_its_own_blank_screen_policy() -> None:
 )
 def test_explicit_blank_screen_timer_choices(low: int, same: int, offered: bool) -> None:
     assert VIDEO_MODEL.video is not None
-    model = replace(VIDEO_MODEL, video=replace(VIDEO_MODEL.video, blank_screen_timer_choices=BlankScreenTimerChoices()))
+    model = BORDER_VIDEO
     content = {
         **MOVIE,
         "blank_screen": True,
@@ -453,9 +490,18 @@ def test_explicit_blank_screen_timer_choices(low: int, same: int, offered: bool)
 
 
 def test_a_route_that_fixes_its_start_code_is_what_the_record_expects() -> None:
-    early = resolve(VIDEO_MODEL, "1.06.01", "1.00.05", (1, 1), wifi_firmware="1.00.30", wifi_hardware="1.03.00")
-    fixed = replace(early.effects[EffectKind.PALETTE], fixed_code=FIXED_CODE)
-    model = replace(early, effects={**early.effects, EffectKind.PALETTE: fixed})
+    early = lamps.HVIDEO.resolve(
+        firmware="1.06.01", hardware="1.00.05", protocol="1/1", wifi_firmware="1.00.30", wifi_hardware="1.03.00"
+    )
+    palette = next(item for item in early.designs if EffectKind.PALETTE in item.kinds)
+    model = replace(
+        early,
+        declarations=tuple(
+            replace(item, apply=item.apply(fixed=FIXED_CODE)) if item is palette else item
+            for item in early.declarations
+        ),
+    )
+    fixed = model.effects[EffectKind.PALETTE]
     template = {
         "kind": PALETTE_KIND,
         "family": 0,
@@ -485,13 +531,19 @@ def test_palette_shape_uses_its_kind_route() -> None:
         compile_content(MODEL, {"kind": "palette_combined", "speed": 50, "palette": [[0, 0, 255]]}, diy_code=24)
     with pytest.raises(EffectError, match="Multi must contain"):
         compile_content(MODEL, {"kind": "palette_combined", "speed": 50, "effects": []}, diy_code=24)
-    with pytest.raises(EffectError, match="DIY code"):
+    with pytest.raises(EffectError, match="DIY destination"):
         compile_content(MODEL, single, diy_code=True)
 
 
-def test_section_palette_checks_each_part_after_inheriting_defaults() -> None:
+def _palette_model(monkeypatch, palette: PaletteSpec) -> Resolved:
+    model = HRGBIC.resolve()
+    monkeypatch.setitem(vars(model), "editors", replace(model.editors, palette=resolve_palette(palette)))
+    return model
+
+
+def test_section_palette_checks_each_part_after_inheriting_defaults(monkeypatch) -> None:
     family = STANDARD_PALETTE.families[0]
-    model = replace(MODEL, palette=replace(STANDARD_PALETTE, section_families=(family,)))
+    model = _palette_model(monkeypatch, replace(STANDARD_PALETTE, section_families=(family,)))
     part = {"family": family.code, "variant": family.substyles[0].code}
     draft = {"kind": "palette_combined", "speed": 50, "palette": [[255, 0, 0]]}
     for parts, reason in (
@@ -505,10 +557,10 @@ def test_section_palette_checks_each_part_after_inheriting_defaults() -> None:
 
 
 @pytest.mark.parametrize("combined", [False, True])
-def test_selected_palette_family_bounds_reach_compiler_runtime_and_studio(combined: bool) -> None:
+def test_selected_palette_family_bounds_reach_compiler_runtime_and_studio(combined: bool, monkeypatch) -> None:
     first, second = STANDARD_PALETTE.families[:2]
     families = (replace(first, palette_max=3), replace(second, palette_min=2))
-    model = replace(MODEL, palette=PaletteSpec(families=families))
+    model = _palette_model(monkeypatch, PaletteSpec(families=families))
     catalogue = projection.catalogue(model)["palette"]
     assert [family["palette_min"] for family in catalogue["effects"]] == [1, 2]
     pair = {"family": second.code, "variant": second.substyles[0].code}
@@ -528,7 +580,7 @@ def test_selected_palette_family_bounds_reach_compiler_runtime_and_studio(combin
             frames(model, replace(compiled.intent, palette=((255, 0, 0),) * count))
 
 
-def test_palette_family_uses_its_declared_wire_layout() -> None:
+def test_palette_family_uses_its_declared_wire_layout(monkeypatch) -> None:
     family = PaletteFamily(
         0x8C,
         "strike",
@@ -538,7 +590,7 @@ def test_palette_family_uses_its_declared_wire_layout() -> None:
         layout="strike",
         tail=(20, 80),
     )
-    model = replace(MODEL, palette=PaletteSpec(families=(family,)))
+    model = _palette_model(monkeypatch, PaletteSpec(families=(family,)))
     content = {
         "kind": PALETTE_KIND,
         "family": family.code,
@@ -597,131 +649,73 @@ def test_palette_family_uses_its_declared_wire_layout() -> None:
     ],
 )
 def test_palette_admission_rejects_invalid_raw_profiles(palette: PaletteSpec, message: str) -> None:
-    model = replace(HRGBIC, palette=palette)
     with pytest.raises(ValueError, match=message):
-        build(model)
-    assert any(message in error for error in check(model))
+        resolve_palette(palette)
 
 
 def test_palette_admission_keeps_fixed_flags_and_never_inserts_or_inherits_routes() -> None:
-    base = replace(
-        VIDEO_MODEL,
-        music=Music(modes=STANDARD_MUSIC_MODES),
-        rules=(),
-        identity=replace(VIDEO_MODEL.identity, reads=HRGBIC.identity.reads),
-    )
     gated = replace(STANDARD_PALETTE.families[0], supports_multi=None)
     fixed_true = STANDARD_PALETTE.families[1]
     fixed_false = STANDARD_PALETTE.families[4]
-    single = replace(MODEL.effects[EffectKind.PALETTE], transfer=Transfer.EARLY)
-    combined = replace(MODEL.effects[EffectKind.PALETTE_COMBINED], transfer=Transfer.BYTE_INDEX)
     for admitted in (frozenset(), frozenset({gated.code}), frozenset({fixed_true.code})):
-        model = replace(
-            base,
-            palette=PaletteSpec(families=(gated, fixed_true, fixed_false), multi_families=admitted),
-            effects={EffectKind.PALETTE: single, EffectKind.PALETTE_COMBINED: combined},
-        )
-        resolved = build(model)
-        assert resolved.palette is not None
-        assert tuple(family.supports_multi for family in resolved.palette.families) == (
+        resolved = resolve_palette(PaletteSpec(families=(gated, fixed_true, fixed_false), multi_families=admitted))
+        assert tuple(family.supports_multi for family in resolved.families) == (
             gated.code in admitted,
             True,
             False,
         )
-        assert resolved.palette.families[1] is fixed_true and resolved.palette.families[2] is fixed_false
-        assert resolved.effects[EffectKind.PALETTE] is single
-        assert resolved.effects[EffectKind.PALETTE_COMBINED] is combined
-        rebuilt = build(resolved)
-        assert rebuilt == resolved and rebuilt.palette is resolved.palette
-        assert check(model) == []
-        without_route = build(replace(model, effects={EffectKind.PALETTE: single}))
-        assert EffectKind.PALETTE_COMBINED not in without_route.effects
+        assert resolved.families[1] is fixed_true and resolved.families[2] is fixed_false
+        assert resolve_palette(resolved) is resolved
     for admitted in (frozenset(), frozenset({1})):
         profile = PaletteSpec(
             families=(gated, replace(fixed_true, supports_multi=None)),
             multi_families=admitted,
         )
-        resolved = build(
-            replace(base, palette=profile, effects={EffectKind.PALETTE: single, EffectKind.PALETTE_COMBINED: combined})
-        )
-        assert resolved.palette is not None
-        assert tuple(family.supports_multi for family in resolved.palette.families) == (False, 1 in admitted)
-        assert (EffectKind.PALETTE_COMBINED in resolved.effects) == bool(admitted)
-        assert check(resolved) == []
-    default = replace(
-        base,
-        palette=PaletteSpec(families=(fixed_false,)),
-        effects={EffectKind.PALETTE: single, EffectKind.PALETTE_COMBINED: combined},
-    )
-    assert build(default).effects is default.effects
-    assert any("palette_combined" in error for error in check(default))
-    default_model = build(base)
-    assert default_model.palette is base.palette and default_model.effects is base.effects
+        resolved = resolve_palette(profile)
+        assert tuple(family.supports_multi for family in resolved.families) == (False, 1 in admitted)
+    single = Specification.design(Menus.palettes, Operations.early_upload_then_start)
+    model = replace(MODEL, declarations=(MODEL.light, single))
+    assert model.effects[EffectKind.PALETTE].transfer is Transfer.EARLY
+    assert EffectKind.PALETTE_COMBINED not in model.effects
+    assert MODEL.effects[EffectKind.PALETTE_COMBINED].transfer is Transfer.BYTE_INDEX
 
 
 @pytest.mark.parametrize("firmware", ["1.02.02", "1.02.03"])
 def test_palette_admission_keeps_static_policy_in_resolved_outcomes_and_music(firmware: str) -> None:
     gated = replace(STANDARD_PALETTE.families[0], supports_multi=None)
     fixed_false = STANDARD_PALETTE.families[4]
-    rule = Rule(
-        "firmware admits the static gated family",
-        (Case((When("1.02.03"),), Outcome(palette_multi_families=frozenset({gated.code}))),),
-        Outcome(palette_multi_families=frozenset()),
-    )
-    model = replace(
-        VIDEO_MODEL,
-        music=Music(modes=STANDARD_MUSIC_MODES),
-        palette=PaletteSpec(families=(gated, fixed_false)),
-        effects={kind: MODEL.effects[kind] for kind in (EffectKind.PALETTE, EffectKind.PALETTE_COMBINED)},
-        rules=(rule,),
-        identity=replace(VIDEO_MODEL.identity, reads=HRGBIC.identity.reads),
-    )
-    assert check(model) == []
-    resolved = resolve(model, firmware, "1.00.03", (2, 1))
-    assert resolved.palette is not None
-    copied = replace(
-        resolved,
-        palette=replace(resolved.palette, families=tuple(replace(family) for family in resolved.palette.families)),
-    )
-    declaration_error = "palette.multi_families is set on the model and by a rule: leave it at its default on the model"
-    assert copied == resolved and check(copied) == [declaration_error]
-    assert {
-        tuple(family.supports_multi for family in outcome.palette.families)
-        for outcome in outcomes(copied)
-        if outcome.palette is not None
-    } == {(False, False), (True, False)}
-    for target in ("1.02.02", "1.02.03", "1.02.02", "1.02.03"):
-        copied = resolve(copied, target, "1.00.03", (2, 1))
-        assert copied.palette is not None
-        assert tuple(family.supports_multi for family in copied.palette.families) == (target == "1.02.03", False)
-        assert build(copied) is copied and check(copied) == [declaration_error]
-        if target == "1.02.02":
-            assert EffectKind.PALETTE_COMBINED not in copied.effects
+
+    def describe(unit, spec, via, read):
+        yield spec.light(power=via.power)
+        yield spec.music(Music(modes=STANDARD_MUSIC_MODES), via.music)
+        yield spec.design(unit.menu.palettes(combined=unit.firmware.at_least("1.02.03")), via.upload_then_start)
+
+    model = replace(HRGBIC, describe=describe)
+    assert {EffectKind.PALETTE_COMBINED in variant.effects for variant in model.variants} == {True, False}
+    profile = PaletteSpec(families=(gated, fixed_false))
+    for target in (firmware, "1.02.03", "1.02.02", "1.02.03"):
+        copied = model.resolve(firmware=target)
+        admitted = EffectKind.PALETTE_COMBINED in copied.effects
+        assert admitted is (target == "1.02.03")
+        profile = resolve_palette(replace(profile, multi_families=frozenset({gated.code}) if admitted else frozenset()))
+        assert tuple(family.supports_multi for family in profile.families) == (admitted, False)
+        profile = replace(profile, families=tuple(replace(family) for family in profile.families))
         compiled = compile_content(copied, {"kind": "music", "mode": "energetic", "sensitivity": 50})
         assert compiled.mode == ("music", 5)
         assert frames(copied, compiled.intent)[-1][:4] == bytes((0x33, 0x05, 0x13, 5))
-    older = resolve(model, "1.02.02", "1.00.03", (2, 1))
-    assert older.palette is not None
-    disabled = older.palette.families[0]
+    disabled = resolve_palette(replace(profile, multi_families=frozenset())).families[0]
     genuinely_fixed = replace(gated, supports_multi=False)
     assert len({disabled, genuinely_fixed}) == 2
     assert replace(disabled) == disabled
-    newer = resolve(model, "1.02.03", "1.00.03", (2, 1))
-    assert newer.palette is not None
-    assert len({newer.palette.families[0], replace(gated, supports_multi=True)}) == 2
-    fixed = replace(older, palette=replace(older.palette, families=(genuinely_fixed, fixed_false)))
+    assert len({profile.families[0], replace(gated, supports_multi=True)}) == 2
+    fixed = replace(profile, families=(genuinely_fixed, fixed_false))
     with pytest.raises(ValueError, match="fixed false"):
-        resolve(fixed, "1.02.03", "1.00.03", (2, 1))
-    assert any("fixed false" in error for error in check(fixed))
-    assert EffectKind.PALETTE_COMBINED not in resolve(older, "1.02.03", "1.00.03", (2, 1)).effects
+        resolve_palette(fixed)
 
 
 def test_sprawl_music_start_point_is_a_named_mode_parameter() -> None:
     music = rgbic_music(MODEL.lights or 20)
-    model = replace(
-        MODEL,
-        music=replace(music, modes=(*music.modes, SPRAWL_MUSIC_MODE, GRAFFITI_MUSIC_MODE)),
-    )
+    model = _music_model(replace(music, modes=(*music.modes, SPRAWL_MUSIC_MODE, GRAFFITI_MUSIC_MODE)))
     compiled = compile_content(
         model,
         {
@@ -748,7 +742,10 @@ def test_static_rgb_groups_scaled_segments_from_one() -> None:
     assert compiled.mode == ("static", None)
     assert compiled.signature == "static"
     assert compiled.intent == SegmentColour((((1, 2), (128, 0, 0)),))
-    without_segments = replace(MODEL, capabilities=MODEL.capabilities - {Capability.SEGMENT_RGB})
+    without_segments = replace(
+        MODEL,
+        declarations=tuple(replace(item, rgb=None) if item is MODEL.sections else item for item in MODEL.declarations),
+    )
     with pytest.raises(EffectError, match="cannot render"):
         compile_content(without_segments, content)
     with pytest.raises(EffectError, match="segments"):
@@ -769,7 +766,7 @@ def test_static_rgb_groups_scaled_segments_from_one() -> None:
 )
 def test_music_rejects_incompatible_saved_controls(changes, reason) -> None:
     mode = MusicMode("rhythm", 3, colour_modes=("auto",))
-    model = replace(MODEL, music=Music(modes=(mode,)), rules=())
+    model = _music_model(Music(modes=(mode,)))
     with pytest.raises(EffectError, match=reason):
         compile_content(model, {**music_template(model, "rhythm"), **changes})
 
@@ -839,9 +836,8 @@ def test_music_target_defaults_can_be_overridden_by_whole_light_or_automatic() -
 
 
 def test_music_targets_are_mode_and_identity_specific() -> None:
-    model = replace(
-        PAIRED_MUSIC,
-        music=Music(modes=(MusicMode("rhythm", 3, colour_targets={"left": 1}), MusicMode("other", 1))),
+    model = _music_model(
+        Music(modes=(MusicMode("rhythm", 3, colour_targets={"left": 1}), MusicMode("other", 1))), sku="HPAIR"
     )
     base = {"kind": "music", "mode": "rhythm", "sensitivity": 30, "colour": [1, 2, 3]}
     for content in (
@@ -852,7 +848,7 @@ def test_music_targets_are_mode_and_identity_specific() -> None:
         with pytest.raises(EffectError):
             compile_content(model, content)
     intent = replace(compile_content(model, {**base, "colour_target": "left"}).intent, power_on=False)
-    other_identity = replace(model, music=Music(modes=(MusicMode("rhythm", 3),)))
+    other_identity = _music_model(Music(modes=(MusicMode("rhythm", 3),)), sku="HPAIR")
     with pytest.raises(ValueError, match="no colour target"):
         frames(other_identity, intent)
     with pytest.raises(ValueError, match="fixed colour"):
@@ -862,7 +858,7 @@ def test_music_targets_are_mode_and_identity_specific() -> None:
 def test_targeted_music_cannot_use_a_selector_that_discards_the_target() -> None:
     intent = MusicIntent("rhythm", colour=(1, 2, 3), colour_target="left", power_on=False)
     assert PAIRED_MUSIC.music is not None
-    compact = replace(PAIRED_MUSIC, music=replace(PAIRED_MUSIC.music, body_format="compact"))
+    compact = _music_model(replace(PAIRED_MUSIC.music, body_format="compact"), sku="HPAIR")
     for model, request in (
         (compact, intent),
         (compact, replace(intent, sensitivity_only=True)),
@@ -875,25 +871,21 @@ def test_targeted_music_cannot_use_a_selector_that_discards_the_target() -> None
 def test_music_target_projection_only_lists_declared_modes() -> None:
     targeted = projection.catalogue(PAIRED_MUSIC)["music"]["settings"]["rhythm"]
     assert targeted["colour_targets"] == [{"id": "left", "label": "Left"}, {"id": "right", "label": "Right"}]
-    without_targets = replace(PAIRED_MUSIC, music=Music(modes=(MusicMode("rhythm", 3),)))
+    without_targets = _music_model(Music(modes=(MusicMode("rhythm", 3),)), sku="HPAIR")
     assert "colour_targets" not in projection.catalogue(without_targets)["music"]["settings"]["rhythm"]
 
 
 def test_music_target_compilation_cannot_mix_identity_capabilities() -> None:
     targeted = MusicMode("rhythm", 3, colour_targets={"left": 1})
     styled = MusicMode("rhythm", 3, supports_calm=True)
-    rule = Rule(
-        "target by identity",
-        cases=(Case((When("2.00.00"),), Outcome(music_modes=(targeted,))),),
-        otherwise=Outcome(music_modes=(styled,)),
-    )
-    model = replace(PAIRED_MUSIC, music=Music(modes=(styled,)), rules=(rule,))
+    product = _music_product(Music(modes=(styled,)), newer=Music(modes=(targeted,)), sku="HPAIR")
+    model = product.resolve()
     content = {"kind": "music", "mode": "rhythm", "sensitivity": 30, "colour": [1, 2, 3], "colour_target": "left"}
     with pytest.raises(EffectError):
         compile_content(model, {**content, "calm": True})
     intent = replace(compile_content(model, content).intent, power_on=False)
-    old = resolve(model, "1.00.00", "1.00.00", None)
-    new = resolve(model, "2.00.00", "1.00.00", None)
+    old = product.resolve(firmware="1.00.00")
+    new = product.resolve(firmware="2.00.00")
     assert frames(new, intent)[0][7] == 1
     with pytest.raises(ValueError, match="no colour target"):
         frames(old, intent)
@@ -913,7 +905,7 @@ def test_music_target_compilation_cannot_mix_identity_capabilities() -> None:
 def test_music_parameters_follow_their_specs(spec: MusicParameterSpec, value: object, refusal: str) -> None:
     assert MODEL.music is not None
     mode = next(mode for mode in MODEL.music.modes if mode.slug == "rhythm")
-    model = replace(MODEL, music=Music(modes=(replace(mode, parameters={"value": spec}),)))
+    model = _music_model(Music(modes=(replace(mode, parameters={"value": spec}),)))
     content = {
         "kind": "music",
         "mode": mode.slug,
@@ -931,7 +923,7 @@ def test_music_colour_parameter_allows_none_only_when_its_spec_allows_it() -> No
     assert MODEL.music is not None
     mode = next(mode for mode in MODEL.music.modes if mode.slug == "rhythm")
     spec = MusicParameterSpec("colour", None, allow_none=True)
-    model = replace(MODEL, music=Music(modes=(replace(mode, parameters={"value": spec}),)))
+    model = _music_model(Music(modes=(replace(mode, parameters={"value": spec}),)))
     content = {
         "kind": "music",
         "mode": mode.slug,
@@ -952,7 +944,7 @@ def test_music_colour_parameter_allows_none_only_when_its_spec_allows_it() -> No
 )
 def test_mode_palette_bounds_are_shared_by_studio_compiler_and_runtime(code: int, slug: str, minimum: int) -> None:
     mode = MusicMode(slug, code, MusicPreset(MUSIC_PALETTE, {}), palette_range=(minimum, 8))
-    model = replace(MODEL, music=Music(modes=(mode,)))
+    model = _music_model(Music(modes=(mode,)))
     template = music_template(model, slug)
     settings = projection.catalogue(model)["music"]["settings"][slug]
     assert settings["palette"]["min"] == minimum
@@ -968,17 +960,12 @@ def test_mode_palette_bounds_are_shared_by_studio_compiler_and_runtime(code: int
 def test_music_compilation_accepts_palette_for_any_identity_but_runtime_checks_the_current_one() -> None:
     wide = MusicMode("palette", 0x51, MusicPreset(MUSIC_PALETTE, {}), palette_range=(1, 8))
     narrow = replace(wide, palette_range=(4, 8))
-    rule = Rule(
-        "palette limits",
-        cases=(Case((When("2.00.00"),), Outcome(music_modes=(wide,))),),
-        otherwise=Outcome(music_modes=(narrow,)),
-    )
-    model = replace(HRGBIC, music=Music(modes=(narrow,)), rules=(*HRGBIC.rules, rule))
+    model = _music_product(Music(modes=(narrow,)), newer=Music(modes=(wide,)))
     content = {"kind": "music", "mode": "palette", "sensitivity": 50, "palette": [[255, 0, 0]]}
-    intent = compile_content(model, content).intent
-    assert frames(resolve(model, "2.00.00", "1.00.03"), intent)
+    intent = compile_content(model.resolve(), content).intent
+    assert frames(model.resolve(firmware="2.00.00"), intent)
     with pytest.raises(ValueError, match="4 to 8 colours"):
-        frames(resolve(model, "1.00.00", "1.00.03"), intent)
+        frames(model.resolve(firmware="1.00.00"), intent)
 
 
 def test_recipe_music_can_select_count_dependent_defaults_without_changing_other_recipes() -> None:
@@ -986,10 +973,10 @@ def test_recipe_music_can_select_count_dependent_defaults_without_changing_other
         scaled_piano=True,
         scaled_day_and_night=True,
     )
-    strip = replace(
-        HRGBIC,
-        geometry=Geometry(SectionLayout(2, 100), lights=20),
-        music=Music(recipe=Recipe.RGBIC, rgbic=options, mode_overrides={"piano_keys": MusicModeOverride(code=0x07)}),
+    strip = _music_product(
+        Music(recipe=Recipe.RGBIC, rgbic=options, mode_overrides={"piano_keys": MusicModeOverride(code=0x07)}),
+        sections=SectionLayout(2, 100),
+        lights=20,
     )
     for count, keys, speed, off_min, off_max, segments, day_speed in (
         (20, 15, 10, 5, 7, 10, 10),
@@ -998,14 +985,14 @@ def test_recipe_music_can_select_count_dependent_defaults_without_changing_other
         (45, 14, 35, 1, 7, 7, 20),
         (200, 60, 35, 1, 30, 28, 20),
     ):
-        model = resolve(strip, "1.06.00", "1.00.03", lights=count)
+        model = strip.resolve(lights=count)
         assert model.music is not None
         piano = next(mode for mode in model.music.modes if mode.slug == "piano_keys")
         day = next(mode for mode in model.music.modes if mode.slug == "day_and_night")
         assert piano.code == 0x07 and day.parameters["speed"].maximum == 50
         assert bytes([0, keys, speed, off_min, off_max]) in b"".join(frames(model, MusicIntent("piano_keys")))
         assert bytes([segments, day_speed, 0]) in b"".join(frames(model, MusicIntent("day_and_night")))
-    model = resolve(strip, "1.06.00", "1.00.03", lights=200)
+    model = strip.resolve(lights=200)
     edited = MusicIntent("piano_keys", parameters=(("key_count", 12),))
     assert bytes([0, 12, 35, 1, 6]) in b"".join(frames(model, edited))
     day_content = music_template(model, "day_and_night")
@@ -1015,14 +1002,12 @@ def test_recipe_music_can_select_count_dependent_defaults_without_changing_other
 
 @pytest.mark.parametrize(("lights", "pieces", "ui_speed"), [(29, 14, 10), (30, 5, 20), (60, 9, 20), (300, 42, 20)])
 def test_positional_day_and_night_maps_editor_choices_to_the_uploaded_tail(lights, pieces, ui_speed) -> None:
-    strip = replace(
-        HRGBIC,
-        geometry=Geometry(SectionLayout(2, 150), lights=lights),
-        music=Music(
-            recipe=Recipe.RGBIC, rgbic=RgbicMusicOptions(scaled_day_and_night=True, positional_day_and_night=True)
-        ),
+    strip = _music_product(
+        Music(recipe=Recipe.RGBIC, rgbic=RgbicMusicOptions(scaled_day_and_night=True, positional_day_and_night=True)),
+        sections=SectionLayout(2, 150),
+        lights=lights,
     )
-    model = resolve(strip, "1.06.00", "1.00.03", lights=lights)
+    model = strip.resolve(lights=lights)
     template = music_template(model, "day_and_night")
     assert template["parameters"] == {"segment_count": pieces, "speed": ui_speed, "gradient": False}
     assert frames(model, MusicIntent("day_and_night"))[-2][11:14] == bytes((pieces, pieces, 0))
@@ -1039,8 +1024,7 @@ def test_positional_day_and_night_maps_editor_choices_to_the_uploaded_tail(light
 
 def test_recipe_can_give_a_standard_mode_fixed_colour_without_changing_other_models() -> None:
     override = MusicModeOverride(colour_modes=("auto", "specified"), default_colour_mode="auto")
-    model = replace(HRGBIC, music=Music(recipe=Recipe.RGBIC, mode_overrides={"energetic": override}))
-    model = resolve(model, "1.06.00", "1.00.03")
+    model = _music_model(Music(recipe=Recipe.RGBIC, mode_overrides={"energetic": override}))
     content = {**music_template(model, "energetic"), "colour": [1, 2, 3]}
     assert projection.catalogue(model)["music"]["settings"]["energetic"]["colour"] is True
     assert frames(model, compile_content(model, content).intent)[-1][1:11] == bytes(
@@ -1055,11 +1039,6 @@ def test_recipe_combines_identity_selectors_and_per_mode_overrides_across_rebuil
         replace(STANDARD_MUSIC_MODES[1], code=0x05),
         *STANDARD_MUSIC_MODES[2:],
     )
-    rule = Rule(
-        "selector by identity",
-        cases=(Case((When("2.00.00"),), Outcome(music_modes=standard)),),
-        otherwise=Outcome(music_modes=STANDARD_MUSIC_MODES),
-    )
     music = Music(
         recipe=Recipe.RGBIC,
         rgbic=RgbicMusicOptions(scaled_piano=True),
@@ -1068,60 +1047,32 @@ def test_recipe_combines_identity_selectors_and_per_mode_overrides_across_rebuil
             "piano_keys": MusicModeOverride(code=0x07),
         },
     )
-    strip = replace(
-        HRGBIC,
-        geometry=Geometry(SectionLayout(2, 25), lights=20),
-        identity=replace(HRGBIC.identity, reads=(*HRGBIC.identity.reads, ConnectRead(Read.PHYSICAL_IC_COUNT))),
-        music=music,
-        rules=(*HRGBIC.rules, rule),
-    )
-    assert check(strip) == []
-    model = resolve(strip, "2.00.00", "1.00.03", lights=30)
+    strip = _music_product(music, newer=replace(music, modes=standard), sections=SectionLayout(2, 25), lights=20)
+    model = strip.resolve(firmware="2.00.00", lights=30)
     assert model.music is not None
     modes = {mode.slug: mode for mode in model.music.modes}
     assert [modes[mode.slug].code for mode in standard] == [0x03, 0x05, 0x04, 0x06]
     assert modes["energetic"].colour_modes == ("auto", "specified")
     assert modes["piano_keys"].code == 0x07
     assert b"\x00\x09\x23\x01\x04" in b"".join(frames(model, MusicIntent("piano_keys")))
-    assert build(model) == model
-    resized = build(replace(model, geometry=replace(model.geometry, lights=31)))
+    assert strip.resolve(firmware="2.00.00", lights=30) == model
+    resized = strip.resolve(firmware="2.00.00", lights=31)
     assert resized.music is not None
     assert next(mode for mode in resized.music.modes if mode.slug == "energetic").code == 0x03
     assert b"\x00\x0a\x23\x01\x05" in b"".join(frames(resized, MusicIntent("piano_keys")))
     explicit = replace(model.music, mode_overrides={**model.music.mode_overrides, "rhythm": MusicModeOverride(code=0)})
-    overridden = build(replace(model, music=explicit))
+    overridden = _music_model(explicit, lights=30)
     assert overridden.music is not None
     assert next(mode for mode in overridden.music.modes if mode.slug == "rhythm").code == 0
 
 
-def test_recipe_rejects_invalid_mode_overrides() -> None:
-    with pytest.raises(ValueError, match="unknown music mode"):
-        build(replace(HRGBIC, music=Music(recipe=Recipe.RGBIC, mode_overrides={"typo": MusicModeOverride(code=7)})))
-    with pytest.raises(ValueError, match="no inline colour"):
-        build(
-            replace(
-                HRGBIC,
-                music=Music(
-                    recipe=Recipe.RGBIC,
-                    mode_overrides={"piano_keys": MusicModeOverride(colour_modes=("auto",))},
-                ),
-            )
-        )
+def test_recipe_remaps_codes_without_changing_other_modes() -> None:
     with pytest.raises(ValueError, match="default music colour mode"):
         MusicModeOverride(colour_modes=("auto",), default_colour_mode="specified")
-    fixed = replace(
-        MODEL,
-        music=Music(modes=STANDARD_MUSIC_MODES),
-        geometry=Geometry(sections=MODEL.segments),
-    )
-    assert fixed.music is not None
-    remapped = build(
-        replace(
-            fixed,
-            music=replace(
-                fixed.music,
-                mode_overrides={"rhythm": MusicModeOverride(code=5), "energetic": MusicModeOverride(code=0)},
-            ),
+    remapped = _music_model(
+        Music(
+            modes=STANDARD_MUSIC_MODES,
+            mode_overrides={"rhythm": MusicModeOverride(code=5), "energetic": MusicModeOverride(code=0)},
         )
     )
     assert remapped.music is not None
@@ -1129,23 +1080,24 @@ def test_recipe_rejects_invalid_mode_overrides() -> None:
     assert all(
         mode is standard for mode, standard in zip(remapped.music.modes[2:], STANDARD_MUSIC_MODES[2:], strict=True)
     )
-    assert build(remapped) is remapped
-    for mode_overrides, message in (
-        ({"absent": MusicModeOverride(code=0)}, "unknown music mode"),
-        ({"energetic": MusicModeOverride(code=3)}, "slugs and codes must be unique"),
-        ({"energetic": MusicModeOverride(colour_modes=("auto",))}, "code overrides only"),
-    ):
-        invalid = replace(fixed, music=replace(fixed.music, mode_overrides=mode_overrides))
-        with pytest.raises(ValueError, match=message):
-            build(invalid)
-        assert any(message in error for error in check(invalid))
-    collision = replace(
-        HRGBIC,
-        music=Music(recipe=Recipe.RGBIC, mode_overrides={"piano_keys": MusicModeOverride(code=3)}),
-    )
-    with pytest.raises(ValueError, match="slugs and codes must be unique"):
-        build(collision)
-    assert any("slugs and codes must be unique" in error for error in check(collision))
+    assert remapped.product.resolve().music == remapped.music
+
+
+@pytest.mark.parametrize(
+    ("recipe", "slug", "override", "message"),
+    [
+        (Recipe.RGBIC, "typo", MusicModeOverride(code=7), "unknown music mode"),
+        (Recipe.RGBIC, "piano_keys", MusicModeOverride(colour_modes=("auto",)), "no inline colour"),
+        (Recipe.RGBIC, "piano_keys", MusicModeOverride(code=3), "slugs and codes must be unique"),
+        (None, "absent", MusicModeOverride(code=0), "unknown music mode"),
+        (None, "energetic", MusicModeOverride(code=3), "slugs and codes must be unique"),
+        (None, "energetic", MusicModeOverride(colour_modes=("auto",)), "code overrides only"),
+    ],
+)
+def test_recipe_rejects_invalid_mode_overrides(recipe, slug, override, message) -> None:
+    music = Music(recipe=recipe, modes=() if recipe else STANDARD_MUSIC_MODES, mode_overrides={slug: override})
+    with pytest.raises(ValueError, match=message):
+        _ = _music_model(music).music
 
 
 @pytest.mark.parametrize(("lights", "speed"), [(20, 10), (30, 10), (31, 35)])
@@ -1153,11 +1105,7 @@ def test_fixed_piano_edit_keeps_existing_speed_recalculation(lights: int, speed:
     piano = next(mode for mode in rgbic_music(lights).modes if mode.slug == "piano_keys")
     assert piano.preset is not None
     piano = replace(piano, preset=replace(piano.preset, settings={**piano.preset.settings, "speed": 73}))
-    model = replace(
-        MODEL,
-        geometry=Geometry(SectionLayout(2, 25), lights=lights),
-        music=Music(modes=(piano,)),
-    )
+    model = _music_model(Music(modes=(piano,)), lights=lights)
     edited = MusicIntent("piano_keys", parameters=(("key_count", 12),))
     assert bytes([0, 12, speed, 1 if lights >= 30 else 5, 6]) in b"".join(frames(model, edited))
 
@@ -1168,7 +1116,7 @@ def test_fixed_fountain_only_direction_recalculates_geometry(lights: int | None,
     assert fountain.preset is not None
     settings = {"start_point": 0, "piece_len": 4, "piece_num": 6, "speed": 73}
     fountain = replace(fountain, preset=replace(fountain.preset, settings=settings))
-    model = replace(MODEL, geometry=Geometry(SectionLayout(2, 25), lights=lights), music=Music(modes=(fountain,)))
+    model = _music_model(Music(modes=(fountain,)), lights=lights)
     unchanged = MusicIntent("fountain", palette=((1, 2, 3), (4, 5, 6)))
     assert bytes((0, 4, 6, 73)) in b"".join(frames(model, unchanged))
     direction = MusicIntent("fountain", parameters=(("direction", "two_way"),))
@@ -1176,14 +1124,10 @@ def test_fixed_fountain_only_direction_recalculates_geometry(lights: int | None,
 
 
 def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
-    strip = replace(
-        HRGBIC,
-        geometry=Geometry(SectionLayout(per_section=2, max_sections=15), lights=20, fit_layered=True),
-        music=Music(recipe=Recipe.RGBIC, sensitivity_default=80),
-    )
-    at_15 = resolve(strip, "1.06.00", "1.00.03", lights=15)
-    at_30 = resolve(strip, "1.06.00", "1.00.03", lights=30)
-    at_45 = resolve(strip, "1.06.00", "1.00.03", lights=45)
+    strip = _music_product(Music(recipe=Recipe.RGBIC, sensitivity_default=80), sections=SectionLayout(2, 15), lights=20)
+    at_15 = strip.resolve(lights=15)
+    at_30 = strip.resolve(lights=30)
+    at_45 = strip.resolve(lights=45)
 
     for candidate, piano_bounds, seg_max in ((at_15, (8, 15), 7), (at_30, (9, 18), 6), (at_45, (9, 27), 9)):
         assert candidate.music is not None and candidate.music.sensitivity_default == 80
@@ -1215,10 +1159,10 @@ def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
     assert b"\x00\x0c\x0a\x01\x06" in piano_30
     assert b"\x00\x0c\x23\x01\x06" in piano_45
 
-    at_29 = resolve(strip, "1.06.00", "1.00.03", lights=29)
+    at_29 = strip.resolve(lights=29)
     for candidate, two, one in (
-        (resolve(strip, None, None, lights=1), b"\x01\x01\x01\x50", b"\x00\x01\x01\x50"),
-        (resolve(strip, None, None, lights=3), b"\x01\x01\x01\x50", b"\x00\x01\x01\x50"),
+        (strip.resolve(lights=1), b"\x01\x01\x01\x50", b"\x00\x01\x01\x50"),
+        (strip.resolve(lights=3), b"\x01\x01\x01\x50", b"\x00\x01\x01\x50"),
         (at_29, b"\x01\x01\x07\x50", b"\x00\x01\x09\x50"),
         (at_30, b"\x01\x02\x03\x55", b"\x00\x03\x05\x55"),
     ):
@@ -1239,19 +1183,16 @@ def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
 
 @pytest.mark.parametrize("sections", [SectionLayout(per_section=2, max_sections=15), 14])
 def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
-    strip = replace(
-        HRGBIC,
-        geometry=Geometry(sections, lights=20, fit_layered=True),
-        music=Music(recipe=Recipe.RGBIC),
-        layered_recipe=Recipe.RGBIC,
-    )
-    reported = resolve(strip, "1.06.00", "1.00.03", lights=13)
+    if isinstance(sections, SectionLayout):
+        sections = replace(sections, max_lights=20)
+    strip = _music_product(Music(recipe=Recipe.RGBIC), sections=sections, lights=20)
+    reported = strip.resolve(lights=13)
 
     assert reported.music == replace(rgbic_music(13), recipe=Recipe.RGBIC)
     assert reported.segments == (7 if isinstance(sections, SectionLayout) else sections)
     if isinstance(sections, SectionLayout):
         assert reported.light_capacity == 20
-    # Compiler outcomes() uses the reported light count: at 13 lights day_and_night allows at most 6 segments, not 10.
+    # At 13 lights day_and_night allows at most 6 segments, not 10.
     content = music_template(reported, "day_and_night")
     assert compile_content(reported, {**content, "parameters": {**content["parameters"], "segment_count": 6}})
     with pytest.raises(EffectError, match="from 1 to 6"):
@@ -1260,20 +1201,15 @@ def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
 
 @pytest.mark.parametrize("sections", [SectionLayout(per_section=2, max_sections=25), 14])
 def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> None:
-    rule = Rule(
-        "music modes",
-        cases=(Case((When("1.00.09"),), Outcome(music_modes=(SPRAWL_MUSIC_MODE, GRAFFITI_MUSIC_MODE))),),
-        otherwise=Outcome(music_modes=()),
+    strip = _music_product(
+        Music(recipe=Recipe.RGBIC),
+        sections=sections,
+        lights=50,
+        newer=Music(recipe=Recipe.RGBIC, modes=(SPRAWL_MUSIC_MODE, GRAFFITI_MUSIC_MODE)),
+        threshold="1.00.09",
     )
-    strip = replace(
-        HRGBIC,
-        geometry=Geometry(sections, lights=50, fit_layered=True),
-        music=Music(recipe=Recipe.RGBIC),
-        layered_recipe=Recipe.RGBIC,
-        rules=(*HRGBIC.rules, rule),
-    )
-    at_13 = resolve(strip, "1.06.00", "1.00.03", lights=13)
-    at_45 = resolve(strip, "1.06.00", "1.00.03", lights=45)
+    at_13 = strip.resolve(firmware="1.06.00", lights=13)
+    at_45 = strip.resolve(firmware="1.06.00", lights=45)
 
     assert at_13.music is not None and at_45.music is not None
     assert at_13.music.modes == (*rgbic_music(13).modes, SPRAWL_MUSIC_MODE, GRAFFITI_MUSIC_MODE)
@@ -1289,10 +1225,10 @@ def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> Non
         },
     )
     assert frames(at_13, sprawl.intent)
-    returned = resolve(at_45, "1.06.00", "1.00.03", lights=13)
+    returned = at_45.product.resolve(firmware="1.06.00", lights=13)
     assert returned.music == at_13.music
     assert returned.layered_presets == at_13.layered_presets
-    assert build(returned) == returned
+    assert returned == at_13
     day_13 = music_template(at_13, "day_and_night")
     with pytest.raises(EffectError, match="from 1 to 6"):
         compile_content(at_13, {**day_13, "parameters": {**day_13["parameters"], "segment_count": 7}})
@@ -1300,20 +1236,11 @@ def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> Non
     assert compile_content(at_45, {**day_45, "parameters": {**day_45["parameters"], "segment_count": 9}})
 
 
-def test_recipe_build_is_idempotent() -> None:
-    rule = Rule(
-        "music modes",
-        cases=(Case((When("1.00.09"),), Outcome(music_modes=(SPRAWL_MUSIC_MODE, GRAFFITI_MUSIC_MODE))),),
-        otherwise=Outcome(music_modes=()),
+def test_recipe_resolution_is_idempotent() -> None:
+    strip = _music_product(
+        Music(recipe=Recipe.RGBIC, modes=(SPRAWL_MUSIC_MODE, GRAFFITI_MUSIC_MODE)),
+        sections=SectionLayout(2, 15),
+        lights=20,
     )
-    strip = replace(
-        HRGBIC,
-        geometry=Geometry(SectionLayout(per_section=2, max_sections=15), lights=20, fit_layered=True),
-        music=Music(recipe=Recipe.RGBIC),
-        layered_recipe=Recipe.RGBIC,
-        rules=(*HRGBIC.rules, rule),
-    )
-    resolved = resolve(strip, "1.06.00", "1.00.03", lights=13)
-
-    assert build(resolved) == resolved
-    assert build(build(resolved)) == resolved
+    resolved = strip.resolve(lights=13)
+    assert resolved.music == resolved.product.resolve(lights=13).music
