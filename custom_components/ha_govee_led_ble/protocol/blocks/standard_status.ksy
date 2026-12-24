@@ -263,6 +263,47 @@ types:
         value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
       uploaded:
         value: short_uploads and mode_id >= 48 and mode_id <= 55
+  plain_music_reply:
+    doc: Codes 1 and 2 carry a colour.  Nothing reports whether the others use one.
+    seq:
+      - id: mode_id
+        type: u1
+      - id: raw_sensitivity
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+        if: has_rgb
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+      has_rgb:
+        value: mode_id == 1 or mode_id == 2
+  strip_music_reply:
+    doc: >
+      Early mode codes 16, 18 and 19 carry no style. Uploaded modes start at 48 and report only the mode and sensitivity.
+    seq:
+      - id: mode_id
+        type: u1
+      - id: raw_sensitivity
+        type: u1
+      - id: style
+        type: u1
+        if: not uploaded and mode_id != 16 and mode_id != 18 and mode_id != 19
+      - id: has_fixed_colour
+        type: u1
+        if: not uploaded
+      - id: rgb
+        type: shared_values::rgb
+        if: not uploaded and has_fixed_colour != 0
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+      uploaded:
+        value: mode_id >= 48
   floor_music_reply:
     doc: Older standalone readers take a colour flag even on codes that later readers treat as uploaded.
     seq:

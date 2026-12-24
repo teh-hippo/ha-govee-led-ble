@@ -157,19 +157,11 @@ types:
             'standard_status::colour_mode::big_endian_static': standard_status::static_indicator
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::single_music': music_reply
-            'standard_status::colour_mode::early_music': music_reply
-            'standard_status::colour_mode::styled_music': music_reply
-            'standard_status::colour_mode::masked_music': music_reply
-            'standard_status::colour_mode::music': music_reply
-  music_reply:
-    seq:
-      - id: mode_id
-        type: u1
-      - id: sensitivity
-        type: u1
-      - id: unknown_tail
-        size-eos: true
+            'standard_status::colour_mode::single_music': standard_status::strip_music_reply
+            'standard_status::colour_mode::early_music': standard_status::strip_music_reply
+            'standard_status::colour_mode::styled_music': standard_status::strip_music_reply
+            'standard_status::colour_mode::masked_music': standard_status::strip_music_reply
+            'standard_status::colour_mode::music': standard_status::strip_music_reply
   upload_body:
     seq:
       - id: header

@@ -180,15 +180,15 @@ types:
           switch-on: selector
           cases:
             0x02: static_reply
-            0x03: music_reply
+            0x03: standard_status::strip_music_reply
             0x04: scene_reply
             0x0a: diy_reply
             0x0b: static_reply
-            0x0c: music_reply
+            0x0c: early_music_reply
             0x0d: static_reply
-            0x0e: music_reply
-            0x11: music_reply
-            0x13: music_reply
+            0x0e: standard_status::strip_music_reply
+            0x11: standard_status::strip_music_reply
+            0x13: standard_status::strip_music_reply
             0x14: static_indicator
             0x15: static_reply
     instances:
@@ -205,12 +205,29 @@ types:
     seq:
       - id: unknown_tail
         size-eos: true
-  music_reply:
+  early_music_reply:
+    doc: Energetic and rhythm report only their sensitivity.
     seq:
       - id: mode_id
         type: u1
+        enum: early_commands::music_mode
+      - id: raw_sensitivity
+        type: u1
+      - id: has_fixed_colour
+        type: u1
+        if: has_colour_flag
+      - id: rgb
+        type: shared_values::rgb
+        if: has_colour_flag and has_fixed_colour != 0
       - id: unknown_tail
         size-eos: true
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+      has_colour_flag:
+        value: >-
+          mode_id == early_commands::music_mode::rolling or mode_id == early_commands::music_mode::spectrum
+          or mode_id == early_commands::music_mode::rhythm_without_style
   upload_body:
     seq:
       - id: header

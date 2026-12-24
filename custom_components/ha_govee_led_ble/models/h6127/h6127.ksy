@@ -174,17 +174,17 @@ types:
         type:
           switch-on: selector
           cases:
-            0x01: plain_music_music_reply
+            0x01: standard_status::plain_music_reply
             0x02: colour_reply
-            0x03: music_reply
+            0x03: standard_status::strip_music_reply
             0x04: scene_reply
             0x0a: diy_reply
             0x0b: colour_reply
-            0x0c: music_reply
+            0x0c: standard_status::strip_music_reply
             0x0d: colour_reply
-            0x0e: music_reply
-            0x11: music_reply
-            0x13: music_reply
+            0x0e: standard_status::strip_music_reply
+            0x11: standard_status::strip_music_reply
+            0x13: standard_status::strip_music_reply
             0x14: static_indicator
             0x15: static_reply
     instances:
@@ -222,15 +222,6 @@ types:
         type: u1
       - id: kelvin
         type: s2be
-      - id: unknown_tail
-        size-eos: true
-  music_reply:
-    doc: Mode and sensitivity are retained; firmware-dependent style and RGB tails stay opaque.
-    seq:
-      - id: mode_id
-        type: u1
-      - id: sensitivity
-        type: u1
       - id: unknown_tail
         size-eos: true
   upload_body:
@@ -1029,22 +1020,6 @@ types:
     instances:
       code:
         value: signed_code & 0xffff
-  plain_music_music_reply:
-    doc: The lamp may report a mode or sensitivity that the writer cannot send.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: plain_music::music_mode
-      - id: sensitivity
-        type: u1
-      - id: rgb
-        type: shared_values::rgb
-        if: has_rgb
-      - id: unknown_tail
-        size-eos: true
-    instances:
-      has_rgb:
-        value: mode_id == plain_music::music_mode::spectrum or mode_id == plain_music::music_mode::rolling
   version_reply:
     seq:
       - id: text_bytes
