@@ -65,6 +65,17 @@ async def test_discovery_scans_for_a_missing_protocol_id(hass, scans) -> None:
     assert len(scans.asked) == 1
 
 
+@pytest.mark.parametrize("scans", [None], indirect=True)
+async def test_discovery_scans_once_for_a_lamp_that_never_answers(hass, scans) -> None:
+    for data in ({}, {1: b"\x01"}, {1: b"\x02"}):
+        _seen(hass, data)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(scans.asked) == 1
+    _seen(hass, ANSWER)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+
+
 @pytest.mark.parametrize("answers", [True, False])
 async def test_manual_setup_scans_for_a_missing_protocol_id(hass, scans, answers) -> None:
     answer, scans.answer = scans.answer, None  # discovery gives up first

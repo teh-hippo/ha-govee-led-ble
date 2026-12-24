@@ -13,6 +13,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import format_mac
+from homeassistant.util.hass_dict import HassKey
 
 from .const import (
     CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS,
@@ -39,6 +40,7 @@ from .studio import entry_removed
 
 _LOGGER = logging.getLogger(__name__)
 _ADDRESS = re.compile(r"[0-9A-F]{12}")
+_DISCOVERY_SCANS: HassKey[set[str]] = HassKey(f"{DOMAIN}_discovery_scans")
 
 
 def _normalise_address(address: str) -> str:
@@ -99,9 +101,15 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         if model is None:
             return self.async_abort(reason="not_supported")
         error = _protocol_error(model, discovery_info, discovery=True)
-        if error and not protocol_ids(discovery_info.manufacturer_data):
-            await self._claim(discovery_info.address)  # one scan per lamp, and none for a configured one
-            info = await async_scan_for_protocol_id(self.hass, discovery_info.address)
+        scanned = self.hass.data.setdefault(_DISCOVERY_SCANS, set())
+        if (
+            error
+            and not protocol_ids(discovery_info.manufacturer_data)
+            and (address := discovery_info.address) not in scanned
+        ):
+            await self._claim(address)  # a configured lamp needs no scan
+            scanned.add(address)
+            info = await async_scan_for_protocol_id(self.hass, address)
             error = _protocol_error(model, info or discovery_info, discovery=True)
         if error:
             bluetooth.async_clear_address_from_match_history(self.hass, discovery_info.address)
