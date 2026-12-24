@@ -44,6 +44,8 @@ def edit(data: bytes, request: SourceEdit) -> bytes:
         raise ValueError("invalid projector appearance for editing")
     if request.stars and request.colour is not None:
         raise ValueError("stars have no colour palette")
+    if not request.enabled and not (body.aurora if request.stars else body.stars):
+        raise ValueError("turn off projection instead of disabling the last active source")
     level = (
         request.brightness
         if request.brightness is not None

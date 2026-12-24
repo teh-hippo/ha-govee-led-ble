@@ -4,14 +4,12 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_COMBINED_KIND, PALETTE_KIND
-from custom_components.ha_govee_led_ble.models import whole_light
-from custom_components.ha_govee_led_ble.models.h613b import MODEL as H613B
-from custom_components.ha_govee_led_ble.models.h6138 import MODEL as H6138
-from custom_components.ha_govee_led_ble.models.h6139 import MODEL
+from custom_components.ha_govee_led_ble.models.effects import EffectKind
+from custom_components.ha_govee_led_ble.models.product import Design, Product, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import EffectKind, ProtocolId, Transfer, resolve
+from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
-from custom_components.ha_govee_led_ble.protocol.transport import early_uploads, uploads, xor_checksum
+from custom_components.ha_govee_led_ble.protocol.transport import Transfer, early_uploads, uploads, xor_checksum
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
@@ -23,7 +21,16 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 
 TYPE_39 = ProtocolId(10, 1)
+MODEL = MODELS["H6139"]
+H6138 = MODELS["H6138"]
+H613B = MODELS["H613B"]
 LONGER_STRIPS = [MODELS[sku] for sku in ("H613C", "H613D", "H613E")]
+
+
+def _strip(product: Product, pair: ProtocolId | None, firmware: str = "1.07.00", hardware: str = "1.00.00") -> Resolved:
+    return product.resolve(
+        firmware=firmware, hardware=hardware, protocol=str(pair) if pair else None, advertised=pair is not None
+    )
 
 
 def _packet(prefix: str) -> bytes:
@@ -75,13 +82,17 @@ def test_product_type_chooses_brightness_scale_and_colour_writer(declared, proto
     [(None, Transfer.EARLY), (TYPE_39, Transfer.BYTE_INDEX)],
 )
 def test_palette_diy_transfer_follows_protocol_type(protocol_id: ProtocolId | None, transfer: Transfer) -> None:
-    assert resolve(MODEL, "1.07.00", "1.00.00", protocol_id).effects[EffectKind.PALETTE].transfer is transfer
+    assert _strip(MODEL, protocol_id).effects[EffectKind.PALETTE].transfer is transfer
 
 
 def test_one_strip_can_drop_palette_uploads_without_changing_its_sibling() -> None:
-    changed = replace(MODEL, rules=tuple(rule for rule in MODEL.rules if rule is not whole_light.palette_transfer))
-    strip = resolve(changed, "1.07.00", "1.00.00", TYPE_39)
-    sibling = resolve(H6138, "1.07.00", "1.00.00", TYPE_39)
+    def without_palette(unit, spec, via, read):
+        for item in MODEL.describe(unit, spec, via, read):
+            if not isinstance(item, Design) or EffectKind.PALETTE not in item.kinds:
+                yield item
+
+    strip = _strip(replace(MODEL, describe=without_palette), TYPE_39)
+    sibling = _strip(H6138, TYPE_39)
     assert EffectKind.PALETTE not in strip.effects
     assert sibling.effects[EffectKind.PALETTE].transfer is Transfer.BYTE_INDEX
     assert frames(strip, Brightness(50)) == frames(sibling, Brightness(50))
@@ -94,7 +105,7 @@ def test_one_strip_can_drop_palette_uploads_without_changing_its_sibling() -> No
 def test_music_selector_follows_product_type_and_firmware(
     firmware: str, protocol_id: ProtocolId | None, selector: str
 ) -> None:
-    model = resolve(MODEL, firmware, "1.00.00", protocol_id)
+    model = _strip(MODEL, protocol_id, firmware)
 
     assert frames(model, MusicIntent("dynamic", sensitivity=99))[-1][:5] == bytes.fromhex(selector)
 
@@ -112,23 +123,23 @@ def test_music_selector_follows_product_type_and_firmware(
 def test_colour_reply_layout_follows_product_type(
     declared, protocol_id: ProtocolId | None, prefix: str, colour: object
 ) -> None:
-    reply = decode(resolve(declared, "1.07.00", "1.00.00", protocol_id), _packet(prefix))
+    reply = decode(_strip(declared, protocol_id), _packet(prefix))
 
     assert isinstance(reply, Reply)
     assert reply.fields[("colour", 1)] == colour
 
 
-@pytest.mark.parametrize(("flag", "raw", "expected"), [(0, 37, 37), (1, 100, 99), (0, 255, 99)])
-def test_single_music_reply_clamps_sensitivity_without_changing_mode(flag: int, raw: int, expected: int) -> None:
-    model = resolve(MODEL, "1.02.99", "1.00.00")
+@pytest.mark.parametrize(("flag", "raw"), [(0, 37), (1, 100), (0, 255)])
+def test_single_music_reply_preserves_unsigned_sensitivity(flag: int, raw: int) -> None:
+    model = _strip(MODEL, None, "1.02.99")
     frame = _packet(f"aa 05 03 {flag:02x} {raw:02x} 12 34 56")
     notify = parse(schema_root(model.schema).Notify, frame, model.segments, model.status.segment_group_size)
-    assert notify.body.body.mode_body.sensitivity == expected
+    assert notify.body.body.mode_body.sensitivity == raw
     reply = decode(model, frame)
 
     assert isinstance(reply, Reply)
     assert reply.fields["mode"] == ("music", 0)
-    assert reply.inline_music is not None and reply.inline_music.sensitivity == expected
+    assert reply.inline_music is not None and reply.inline_music.sensitivity == raw
     assert reply.inline_music.colour == ((0x12, 0x34, 0x56) if flag else None)
 
 
@@ -137,7 +148,7 @@ def test_single_music_reply_clamps_sensitivity_without_changing_mode(flag: int, 
 @pytest.mark.parametrize("combined", [False, True])
 @pytest.mark.parametrize("declared", [H6138, MODEL, H613B, *LONGER_STRIPS], ids=lambda model: model.sku)
 def test_new_palette_effect_upload_precedes_its_authored_start(declared, pair, destination, combined) -> None:
-    model = resolve(declared, "1.07.02", "1.00.01", pair)
+    model = _strip(declared, pair, "1.07.02", "1.00.01")
     family = {"family": 0, "variant": 0}
     shape = {"kind": PALETTE_COMBINED_KIND, "effects": [family]} if combined else {"kind": PALETTE_KIND, **family}
     compiled = compile_content(model, {**shape, "speed": 50, "palette": [[255, 0, 0]]}, diy_code=destination)

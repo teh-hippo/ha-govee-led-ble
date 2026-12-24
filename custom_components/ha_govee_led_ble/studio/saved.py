@@ -14,7 +14,9 @@ from ..effect_names import entries, normalise, reserved_template_names
 from ..effects import drawing, grouped
 from ..effects.compiler import Compiled, automatic_code, compile_content, content_route
 from ..effects.content import EffectError, Item
-from ..models.vocab import EffectKind, Model
+from ..models.effects import BULB_CANVAS
+from ..models.product import Resolved
+from ..models.vocab import EffectKind
 from .store import Library, NotFoundError
 
 EDITOR_EXTENSION_KEY = f"{DOMAIN}.editor"
@@ -36,7 +38,7 @@ def _design_ids(content: Mapping[str, Any]) -> list[str]:
 def _plain_design(group: dict[str, Any]) -> dict[str, Any]:
     child = group["child"]
     if child["kind"] == EffectKind.DRAWING:
-        child = drawing.defaults("bulb")["content"]
+        child = drawing.defaults("bulb", BULB_CANVAS)["content"]
         child["background"] = WARM_WHITE
         child["layers"][0]["pixels"][0] = WARM_WHITE
     else:
@@ -56,7 +58,7 @@ class Keep:
     item_id: str
     version: int
     updated_at: str
-    model: Model
+    model: Resolved
 
 
 class SourceKind(StrEnum):
@@ -82,7 +84,7 @@ class SavedEffects:
         self.hass = hass
         self.library = library
         # Per entry: the library generation, the identity's model and each saved item's compatibility.
-        self._compatible: dict[str, tuple[int, Model, dict[str, dict[str, Any]]]] = {}
+        self._compatible: dict[str, tuple[int, Resolved, dict[str, dict[str, Any]]]] = {}
 
     def forget_entry(self, entry_id: str) -> None:
         self._compatible.pop(entry_id, None)
@@ -174,10 +176,12 @@ class SavedEffects:
             )
         return {**content, "groups": groups}
 
-    def compile(self, model: Model, content: dict[str, Any], diy_code: int | None, *, draft: bool = False) -> Compiled:
+    def compile(
+        self, model: Resolved, content: dict[str, Any], diy_code: int | None, *, draft: bool = False
+    ) -> Compiled:
         return compile_content(model, self._shown(model, content, diy_code), diy_code, draft=draft)
 
-    def _shown(self, model: Model, content: dict[str, Any], diy_code: int | None) -> dict[str, Any]:
+    def _shown(self, model: Resolved, content: dict[str, Any], diy_code: int | None) -> dict[str, Any]:
         """Use the embedded design only when its current revision cannot run on this identity."""
         resolved = self.resolve_designs(content)
         if resolved is not content:

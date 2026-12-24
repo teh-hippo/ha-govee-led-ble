@@ -3,6 +3,7 @@ on its own."""
 
 import asyncio
 from dataclasses import replace
+from functools import partial
 from unittest.mock import patch
 
 import pytest
@@ -12,35 +13,52 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError,
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.models.product import Operations, Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import (
-    EARLY_GRADUAL_QUERY,
-    POWER_ON_STATE_QUERY,
-    Capability,
-    Case,
-    Control,
-    Outcome,
-    Queries,
-    Rule,
-    When,
-)
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
-from custom_components.ha_govee_led_ble.protocol.writers import parts as part_writers
-from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from tests.conftest import call, setup_loaded
-from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks, frame
+from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks, frame, lamp_for
 from tests.lamps import HRGBIC, INDEXED_PARTS, PARTS
-from tests.models.check import parts
+from tests.lamps.parts import describe
+
+
+def _with_operation(product: Product, operation, *, action: bool = False) -> Product:
+    def extended(unit, spec, via, read):
+        yield from product.describe(unit, spec, via, read)
+        yield spec.actions(operation) if action else spec.settings(operation)
+
+    return replace(product, describe=extended)
+
+
+LOW_BLUE = _with_operation(HRGBIC, Operations.set_low_blue_light, action=True)
 
 NAME = "ihoment_HPART_EEFF"
 _ADDR = ADDRESS.replace(":", "").lower()
 RED = (255, 0, 0)
 SEGMENT_COLOUR = bytes([0x33, 0x05])  # a command, then the multi opcode that carries colour
 MAIN, PANEL, RING = "light.govee_hpart", "light.govee_hpart_panel", "light.govee_hpart_ring"
-LAMP = pytest.mark.parametrize("lamp", [Speaks(PARTS, NAME, b"1.00.00", b"1.00.00", "segments", 3)], indirect=True)
+LAMP = pytest.mark.parametrize(
+    "lamp", [Speaks(PARTS.resolve(), NAME, b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
+)
 INDEXED = INDEXED_PARTS
 INDEXED_LAMP = pytest.mark.parametrize(
-    "lamp", [Speaks(INDEXED, "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
+    "lamp", [Speaks(INDEXED.resolve(), "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
+)
+
+
+def _flow_bars(firmware: str) -> Speaks:
+    lamp = lamp_for("H6053")
+    model = MODELS["H6053"].resolve(
+        firmware=firmware, hardware=lamp.hardware.decode(), protocol="2/1", advertised=bool(lamp.advertised)
+    )
+    return replace(lamp, model=model, firmware=firmware.encode(), section_count=model.segments)
+
+
+BAR_LAMP = pytest.mark.parametrize(
+    "lamp",
+    ["H6046", _flow_bars("1.00.11"), _flow_bars("1.00.12")],
+    ids=["H6046", "H6053-paired", "H6053-split"],
+    indirect=True,
 )
 
 
@@ -52,7 +70,6 @@ def _registered():
 
 @LAMP
 async def test_each_part_is_a_light_of_the_one_device(hass, setup_entry, lamp) -> None:
-    assert parts(PARTS) == []
     lamp.power = True
     await setup_loaded(setup_entry, PARTS)
 
@@ -75,7 +92,7 @@ async def test_each_part_is_a_light_of_the_one_device(hass, setup_entry, lamp) -
     "lamp",
     [
         Speaks(
-            replace(HRGBIC, controls=frozenset({Control.LOW_BLUE_LIGHT})),
+            LOW_BLUE.resolve(),
             "synthetic",
             b"2.04.07",
             b"1.00.01",
@@ -86,7 +103,7 @@ async def test_each_part_is_a_light_of_the_one_device(hass, setup_entry, lamp) -
     indirect=True,
 )
 async def test_low_blue_controls_preserve_reported_zero_and_slider_enables(hass, setup_entry, lamp) -> None:
-    model = replace(HRGBIC, controls=frozenset({Control.LOW_BLUE_LIGHT}))
+    model = LOW_BLUE
     lamp.low_blue_light = (False, 0)
     with patch.dict(MODELS, {model.sku: model}):
         await setup_loaded(setup_entry, model)
@@ -126,6 +143,42 @@ async def test_part_control_alone_does_not_grant_whole_device_effects(hass, setu
     assert not lamp.written[before:]
 
 
+@BAR_LAMP
+async def test_waking_one_bar_preserves_the_other_bars_fresh_state(hass, setup_entry, lamp) -> None:
+    product = lamp.speaks.model.product
+    lamp.power = False
+    lamp.parts = [False, False]
+    await setup_loaded(setup_entry, product)
+    registry = er.async_get(hass)
+    main = registry.async_get_entity_id("light", DOMAIN, _ADDR)
+    left = registry.async_get_entity_id("light", DOMAIN, f"{_ADDR}_left_bar")
+    right = registry.async_get_entity_id("light", DOMAIN, f"{_ADDR}_right_bar")
+    assert main and left and right
+    lamp.parts[1] = True
+    lamp.written.clear()
+
+    assert (await call(hass, left)).state == STATE_ON
+    assert hass.states.get(main).state == STATE_ON
+    assert hass.states.get(right).state == STATE_ON
+    assert [packet[:3] for packet in lamp.written if packet[0] == 0x33] == [b"\x33\x01\x01", b"\x33\x33\x11"]
+
+
+@BAR_LAMP
+async def test_unknown_bar_bits_refuse_a_change_despite_a_cached_mask(hass, setup_entry, lamp) -> None:
+    product = lamp.speaks.model.product
+    lamp.power = True
+    await setup_loaded(setup_entry, product)
+    right = er.async_get(hass).async_get_entity_id("light", DOMAIN, f"{_ADDR}_right_bar")
+    assert right and hass.states.get(right).state == STATE_ON
+    lamp.part_mask_override = 0x91
+    lamp.written.clear()
+
+    with pytest.raises(HomeAssistantError):
+        await call(hass, right, "turn_off")
+    assert frame(QUERY_PREFIX, Domain.parts) in lamp.written
+    assert not [packet for packet in lamp.written if packet[0] != QUERY_PREFIX]
+
+
 @INDEXED_LAMP
 async def test_indexed_head_wakes_only_itself_and_last_off_switches_master(hass, setup_entry, lamp) -> None:
     lamp.mode = bytes.fromhex("14 01 0c 80")
@@ -154,7 +207,7 @@ async def test_a_part_switches_and_paints_only_itself(hass, setup_entry, lamp) -
     assert hass.states.get(MAIN).state == STATE_ON  # the lamp itself stays on
 
     await call(hass, RING, rgb_color=list(RED), brightness=128)
-    ring = PARTS.parts[1].segments
+    ring = PARTS.resolve().parts[1].segments
     assert [rgb for _level, rgb in lamp.segments] == [RED] * len(ring) + [WHITE]
     assert {level for level, _rgb in lamp.segments[: len(ring)]} == {50}
     assert lamp.brightness == 100  # the ring dims its own segments, not the lamp
@@ -179,14 +232,8 @@ async def test_a_part_switches_and_paints_only_itself(hass, setup_entry, lamp) -
 )
 @LAMP
 async def test_refuses_segments_remapped_on_reconnect(hass, setup_entry, lamp, entity, domain, service, data) -> None:
-    panel, ring = PARTS.parts
-    remapped = (replace(panel, segments=ring.segments), replace(ring, segments=panel.segments))
-    layout = Rule(
-        "test: segments swapped from firmware 1.01.00",
-        cases=(Case((When(firmware_at_least="1.01.00"),), Outcome(parts=remapped)),),
-        otherwise=Outcome(parts=PARTS.parts),
-    )
-    with patch.dict(MODELS, {PARTS.sku: replace(PARTS, rules=(layout,))}):
+    layout = replace(PARTS, describe=partial(describe, remap=True))
+    with patch.dict(MODELS, {PARTS.sku: layout}):
         lamp.power = True
         await setup_loaded(setup_entry, PARTS)
         lamp.versions[Domain.firmware] = b"1.01.00"
@@ -224,9 +271,7 @@ async def test_a_device_service_on_several_of_its_lights_runs_once(hass, setup_e
 
 @LAMP
 async def test_relative_swap_service_is_one_shot_and_reports_an_uncertain_result(hass, setup_entry, lamp) -> None:
-    model = replace(
-        PARTS, commands=replace(PARTS.commands, writers=replace(PARTS.commands.writers, swap_parts=part_writers.swap))
-    )
+    model = _with_operation(PARTS, Operations.swap_bars, action=True)
     with patch.dict(MODELS, {PARTS.sku: model}):
         lamp.power = True
         await setup_loaded(setup_entry, model)
@@ -265,12 +310,8 @@ async def test_queued_writes_to_different_parts_each_land(hass, setup_entry, lam
 async def test_a_part_only_some_identities_have_is_a_light_that_is_unavailable_on_others(
     hass, setup_entry, lamp
 ) -> None:
-    later = Rule(
-        "test: parts from firmware 1.01.00",
-        cases=(Case((When(firmware_at_least="1.01.00"),), Outcome(parts=PARTS.parts)),),
-        otherwise=Outcome(parts=()),
-    )
-    with patch.dict(MODELS, {PARTS.sku: replace(PARTS, parts=(), rules=(later,))}):
+    later = replace(PARTS, describe=partial(describe, later=True))
+    with patch.dict(MODELS, {PARTS.sku: later}):
         lamp.power = True
         await setup_loaded(setup_entry, PARTS)  # the lamp reports firmware 1.00.00
 
@@ -299,8 +340,8 @@ async def test_each_part_keeps_its_hidden_enable_switch(hass, setup_entry, lamp)
 
 @LAMP
 async def test_a_request_a_part_cannot_take_is_refused_before_anything_is_sent(hass, setup_entry, lamp) -> None:
-    undimmed = replace(PARTS.parts[1], capabilities=frozenset({Capability.RGB}))
-    with patch.dict(MODELS, {PARTS.sku: replace(PARTS, parts=(PARTS.parts[0], undimmed))}):
+    undimmed = replace(PARTS, describe=partial(describe, dim_ring=False))
+    with patch.dict(MODELS, {PARTS.sku: undimmed}):
         await setup_loaded(setup_entry, PARTS)  # the lamp is off
         before = len(lamp.written)
 
@@ -311,27 +352,19 @@ async def test_a_request_a_part_cannot_take_is_refused_before_anything_is_sent(h
         assert not lamp.power
 
 
-EARLY_GRADUAL = replace(
-    PARTS,
-    commands=replace(PARTS.commands, writers=replace(PARTS.commands.writers, gradual=standard_commands.gradual_early)),
-    status=replace(PARTS.status, queries=Queries(gradual=EARLY_GRADUAL_QUERY)),
-)
+EARLY_GRADUAL = replace(PARTS, describe=partial(describe, early=True))
 
 
 @pytest.mark.parametrize(
-    "queries",
-    [Queries(), Queries(power_on_behaviour=POWER_ON_STATE_QUERY)],
+    "operation",
+    [Operations.power_return, Operations.power_return_state],
     ids=["selector-0", "selector-2"],
 )
 @LAMP
 async def test_standalone_power_on_behaviour_reads_writes_and_handles_unknown_byte(
-    hass, setup_entry, lamp, queries: Queries
+    hass, setup_entry, lamp, operation
 ) -> None:
-    standalone = replace(
-        PARTS,
-        controls=PARTS.controls | {Control.POWER_ON_BEHAVIOUR},
-        status=replace(PARTS.status, queries=queries),
-    )
+    standalone = _with_operation(PARTS, operation)
     lamp.bulk_settings[0x41] = bytes([2, 0xFF])  # uninitialised byte becomes HA unknown
     with patch.dict(MODELS, {PARTS.sku: standalone}):
         await setup_loaded(setup_entry, PARTS)
@@ -350,15 +383,15 @@ async def test_standalone_power_on_behaviour_reads_writes_and_handles_unknown_by
 @pytest.mark.parametrize(
     ("lamp", "register"),
     [
-        (Speaks(PARTS, NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual),
-        (Speaks(EARLY_GRADUAL, NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual_early),
+        (Speaks(PARTS.resolve(), NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual),
+        (Speaks(EARLY_GRADUAL.resolve(), NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual_early),
     ],
     indirect=["lamp"],
 )
 async def test_the_gradual_register_is_a_switch_without_a_camera(hass, setup_entry, lamp, register) -> None:
     lamp.power = True
     lamp.camera[register] = 0
-    with patch.dict(MODELS, {PARTS.sku: lamp.speaks.model}):
+    with patch.dict(MODELS, {PARTS.sku: lamp.speaks.model.product}):
         await setup_loaded(setup_entry, PARTS)
         switch = "switch.govee_hpart_gradual"
         assert hass.states.get(switch).state == STATE_OFF
@@ -373,7 +406,7 @@ async def test_the_gradual_register_is_a_switch_without_a_camera(hass, setup_ent
 @pytest.mark.parametrize("enabled", [False, True], ids=["not-declared", "declared"])
 @LAMP
 async def test_current_limit_is_an_opt_in_read_back_switch(hass, setup_entry, lamp, enabled) -> None:
-    model = replace(PARTS, controls=frozenset({Control.CURRENT_LIMIT}) if enabled else PARTS.controls)
+    model = _with_operation(PARTS, Operations.current_limit) if enabled else PARTS
     lamp.current_limit = 2  # only a reply byte of 1 enables the limit
     with patch.dict(MODELS, {PARTS.sku: model}):
         await setup_loaded(setup_entry, model)
@@ -400,14 +433,8 @@ async def test_current_limit_is_an_opt_in_read_back_switch(hass, setup_entry, la
 @LAMP
 async def test_a_part_switch_shows_the_part_this_lamp_numbers_so(hass, setup_entry, lamp) -> None:
     """Another identity numbers the parts the other way round; the switch follows this lamp's numbering."""
-    panel, ring = PARTS.parts
-    swapped = (replace(panel, enable=ring.enable), replace(ring, enable=panel.enable))
-    numbered = Rule(
-        "test: parts numbered as declared from firmware 1.00.00",
-        cases=(Case((When("1.00.00"),), Outcome(parts=PARTS.parts)),),
-        otherwise=Outcome(parts=swapped),
-    )
-    with patch.dict(MODELS, {PARTS.sku: replace(PARTS, rules=(numbered,))}):
+    numbered = replace(PARTS, describe=partial(describe, renumber=True))
+    with patch.dict(MODELS, {PARTS.sku: numbered}):
         lamp.power = True
         await setup_loaded(setup_entry, PARTS)
         switch = er.async_get(hass).async_get_entity_id("switch", DOMAIN, f"{_ADDR}_ring_enabled")
@@ -420,7 +447,7 @@ async def test_a_part_switch_shows_the_part_this_lamp_numbers_so(hass, setup_ent
 
 @LAMP
 async def test_a_part_switch_survives_setting_up_again(hass, setup_entry, lamp) -> None:
-    middle = replace(PARTS, parts=(replace(PARTS.parts[0], key="middle"), PARTS.parts[1]))
+    middle = replace(PARTS, describe=partial(describe, panel_name="middle"))
     with patch.dict(MODELS, {PARTS.sku: middle}):
         entry = await setup_entry(PARTS.sku, title="Govee HPART")
         registry = er.async_get(hass)

@@ -63,6 +63,7 @@ class Link:
         self._on_lost = on_lost
         self.encryption = EncryptionSession(address, latch)
         self._client: BleakClient | None = None
+        self._shutdown = False
         self._writer: BleakGATTCharacteristic | None = None
         self._closing: asyncio.Task[None] | None = None
         self._cancel_release: CALLBACK_TYPE | None = None
@@ -145,10 +146,15 @@ class Link:
         self.encryption.select(raw_marker)
         return reader
 
+    def _ensure_open(self) -> None:
+        if self._shutdown:
+            raise BleakError("Link shut down")
+
     async def _connect(self) -> bool:
         if self._client is not None:
             return False
         await self._await_closing()
+        self._ensure_open()
         stage = "connect"
         self.trace.record(self.generation, "link_start", stage=stage)
         try:
@@ -158,6 +164,9 @@ class Link:
             raise
         self._client = client
         self.generation = next(_CONNECTIONS)
+        if self._shutdown:
+            await self.release()
+            raise BleakError("Link shut down")
         try:
             stage = "encryption_marker"
             reader = await self._prepare(client)
@@ -249,6 +258,11 @@ class Link:
                     raise
             await asyncio.sleep(_RESEND_INTERVAL)
             self._ensure_current(client)
+
+    async def shutdown(self) -> None:
+        """Reject queued sessions and retire even a connection that completes after unload."""
+        self._shutdown = True
+        await self.release()
 
     async def release(self) -> None:
         """Disconnect because we are done with the link."""

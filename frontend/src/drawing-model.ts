@@ -80,7 +80,8 @@ export function composition(content: DrawingContent, mode: DrawingContent["mode"
   if (mode === content.mode || (mode !== "mixed" && content.layers.length > catalogue.max_layers)) return content;
   const role = mode === "overlay" || (mode === "mixed" && catalogue.format === "coordinates" && content.mode === "overlay")
     ? "overlay" : "frame";
-  return { ...content, mode, layers: content.layers.map(layer => ({ ...layer, role, priority: 1 })) };
+  const keepOrder = catalogue.format === "bulb" && content.mode === "overlay" && mode === "animation";
+  return { ...content, mode, layers: content.layers.map((layer, index) => ({ ...layer, role, priority: keepOrder ? index + 1 : 1 })) };
 }
 
 export function reorder(layers: DrawingLayer[], from: number, to: number) {
@@ -174,7 +175,8 @@ export function decodeDrawing(value: unknown): DrawingContent {
     integer(layer.speed, format === "coordinates" ? 1 : 0, 100);
     integer(layer.duration, 100, limits.duration_max);
     check(Number(layer.duration) % 10 === 0);
-    integer(layer.priority, 1, !raster && value.mode === "mixed" && layer.role === "overlay" ? 3 : 1);
+    const ordered = (format === "bulb" && value.mode === "animation") || (!raster && value.mode === "mixed" && layer.role === "overlay");
+    integer(layer.priority, 1, ordered ? limits.max_layers : 1);
     check(Array.isArray(layer.pixels) && layer.pixels.length === limits.width * limits.height && layer.pixels.some(Boolean));
     for (const [index, pixel] of layer.pixels.entries()) {
       if (pixel === null) continue;

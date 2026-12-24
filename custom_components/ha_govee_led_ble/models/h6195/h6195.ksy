@@ -155,35 +155,25 @@ types:
         size-eos: true
   mode_reply:
     seq:
-      - id: selector
-        type: u1
-        valid:
-          any-of: [0x02, 0x03, 0x04, 0x0a, 0x0c, 0x0d, 0x0e, 0x11, 0x13]
+      - id: header
+        type: standard_status::rgb_mode
       - id: mode_body
         size: 16
         type:
-          switch-on: selector
+          switch-on: header.mode
           cases:
-            0x02: ambiguous_reply
-            0x03: music_reply
-            0x04: scene_reply
-            0x0a: diy_reply
-            0x0c: music_reply
-            0x0d: ambiguous_reply
-            0x0e: music_reply
-            0x11: music_reply
-            0x13: music_reply
+            'standard_status::colour_mode::whole_static': standard_status::selectable_colour_reply
+            'standard_status::colour_mode::big_endian_static': standard_status::static_indicator
+            'standard_status::colour_mode::scene': scene_reply
+            'standard_status::colour_mode::diy': diy_reply
+            'standard_status::colour_mode::music': standard_status::rgb_music_reply
     instances:
-      device_music:
-        size: 16
-        pos: 1
-        type: music_reply
-        if: mode == standard_status::colour_mode::music
+      selector:
+        value: header.selector
       mode:
-        value: |
-          selector == 0x02 or selector == 0x0d ? standard_status::colour_mode::whole_static :
-          selector == 0x04 ? standard_status::colour_mode::scene :
-          selector == 0x0a ? standard_status::colour_mode::diy : standard_status::colour_mode::music
+        value: header.mode
+      colour_only:
+        value: header.colour_only
   early_upload_body:
     seq:
       - id: palette
@@ -642,81 +632,6 @@ types:
     instances:
       code:
         value: signed_code & 0xffff
-  ambiguous_reply:
-    doc: The same mode tag can carry either a companion flag or a signed Kelvin value.
-    instances:
-      flagged:
-        pos: 0
-        type: flagged_reply
-      signed_kelvin:
-        pos: 0
-        type: signed_kelvin_reply
-  flagged_reply:
-    seq:
-      - id: rgb
-        type: shared_values::rgb
-      - id: kelvin_flag
-        type: u1
-      - id: companion
-        type: shared_values::rgb
-      - id: unknown_tail
-        size-eos: true
-    instances:
-      is_kelvin:
-        value: kelvin_flag == 1
-  signed_kelvin_reply:
-    meta:
-      endian: be
-    seq:
-      - id: rgb
-        type: shared_values::rgb
-      - id: kelvin
-        type: s2
-      - id: companion
-        type: shared_values::rgb
-      - id: unknown_tail
-        size-eos: true
-  styled_music_reply:
-    doc: Reply form. Preserve reported values without applying command-side limits.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::music_mode
-      - id: sensitivity
-        type: u1
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_colour
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_colour and has_fixed_colour != 0
-      - id: unknown_tail
-        size-eos: true
-    instances:
-      has_inline_colour:
-        value: mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
-  music_reply:
-    doc: The device picker reads style and colour independently of the effect code. Uploaded effects need only code and sensitivity.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::music_mode
-      - id: sensitivity
-        type: u1
-    instances:
-      styled:
-        pos: 0
-        type: styled_music_reply
-      style:
-        pos: 2
-        type: u1
-      has_fixed_colour:
-        pos: 3
-        type: u1
-      rgb:
-        pos: 4
-        type: shared_values::rgb
-        if: has_fixed_colour != 0
   version_reply:
     seq:
       - id: text_bytes

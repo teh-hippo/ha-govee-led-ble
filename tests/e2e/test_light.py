@@ -1,6 +1,7 @@
 """A synthetic segmented lamp driven through Home Assistant services: frames out, replies in, entity state."""
 
 import logging
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import timedelta
 from unittest.mock import patch
@@ -13,6 +14,7 @@ from homeassistant.components.light import ColorMode
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ASSUMED_STATE, STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import Event, State, callback
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -24,16 +26,29 @@ from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_i
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
+from custom_components.ha_govee_led_ble.models.capabilities import Capability
+from custom_components.ha_govee_led_ble.models.product import (
+    Declaration,
+    Lights,
+    Operations,
+    Reports,
+    Specification,
+    Unit,
+)
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Capability, Case, Outcome, Rule, When
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
 from tests.conftest import call, setup_loaded
-from tests.fake_lamp import ADDRESS, Domain, frame
-from tests.lamps import HRGBIC as MODEL
+from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
+from tests.lamps.editors import STUDIO as MODEL
 
 LAMP_SKU = MODEL.sku
 ENTITY = f"light.govee_{MODEL.sku.lower()}"
 BRIGHTNESS_REPORT = 0x20  # lamp_reports.ksy
+
+
+@pytest.fixture(autouse=True)
+def studio_product(monkeypatch) -> None:
+    monkeypatch.setitem(MODELS, MODEL.sku, MODEL)
 
 
 def writes(lamp, since: int) -> list[str]:
@@ -74,7 +89,7 @@ async def test_power_brightness_rgb_and_kelvin(hass, setup_entry, lamp) -> None:
     assert writes(lamp, mark) == ["33051501ff"]
     assert lamp.written[mark][7:9] == (3000).to_bytes(2)
     assert (state.attributes["color_mode"], state.attributes["color_temp_kelvin"]) == (ColorMode.COLOR_TEMP, 3000)
-    assert {rgb for _level, rgb in lamp.segments} == {MODEL.commands.kelvin(3000)[1]}
+    assert {rgb for _level, rgb in lamp.segments} == {lamp.speaks.model.commands.kelvin(3000)[1]}
     assert not state.attributes.get(ATTR_ASSUMED_STATE)
 
     await hass.services.async_call("light", "turn_off", {"entity_id": ENTITY}, blocking=True)
@@ -111,17 +126,20 @@ async def test_scene_and_music_then_back_to_static(hass, setup_entry, lamp) -> N
 
 
 async def test_effect_off_refuses_static_snapshot_across_model_change(hass, setup_entry, lamp) -> None:
-    layout = Rule(
-        "test: static output has more lights per segment at firmware 9.00.00",
-        cases=(Case((When(firmware_at_least="9.00.00"),), Outcome(geometry_lights=30)),),
-        otherwise=Outcome(geometry_lights=MODEL.geometry.lights),
-    )
-    with patch.dict(MODELS, {MODEL.sku: replace(MODEL, rules=(layout,))}):
+    def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+        for feature in MODEL.describe(unit, spec, via, read):
+            if isinstance(feature, Lights) and unit.firmware.at_least("9.00.00"):
+                yield spec.layout(lights=30)
+            else:
+                yield feature
+
+    with patch.dict(MODELS, {MODEL.sku: replace(MODEL, describe=describe)}):
         lamp.power = True
         await setup_entry(MODEL.sku)
         assert (await call(hass, ENTITY, effect="Forest")).attributes["effect"] == "Forest"
 
         lamp.versions[Domain.firmware] = b"9.00.00"
+        lamp.segments = [(60, (12, 34, 56))] * len(lamp.segments)
         lamp.clients[-1].lost(lamp.clients[-1])
         mark = len(lamp.written)
         with pytest.raises(ServiceValidationError) as error:
@@ -129,10 +147,12 @@ async def test_effect_off_refuses_static_snapshot_across_model_change(hass, setu
         assert error.value.translation_key == "invalid_control_request"
         assert not writes(lamp, mark)
 
-        with pytest.raises(ServiceValidationError) as retry:
-            await call(hass, ENTITY, effect="off")
-        assert retry.value.translation_key == "invalid_control_request"
-        assert not writes(lamp, mark)
+        await hass.async_block_till_done()
+        mark = len(lamp.written)
+        state = await call(hass, ENTITY, effect="off")
+        assert writes(lamp, mark) == ["330515010c", "330515023c"]
+        assert state.attributes["effect"] == "off"
+        assert set(lamp.segments) == {(60, (12, 34, 56))}
 
 
 async def test_requested_state_is_assumed_until_its_evidence_arrives(hass, setup_entry, lamp) -> None:
@@ -206,7 +226,8 @@ async def test_kelvin_survives_a_restart(hass, setup_entry, lamp) -> None:
 async def test_restore_from_a_stored_row(hass, setup_entry, lamp) -> None:
     """A stored restore-cache row keeps Kelvin when the readback shows its rendering."""
     lamp.power = True
-    lamp.segments = [(100, MODEL.commands.kelvin(2700)[1])] * MODEL.segments
+    model = lamp.speaks.model
+    lamp.segments = [(100, model.commands.kelvin(2700)[1])] * model.segments
     attributes = {"color_mode": "color_temp", "color_temp_kelvin": 2700, "effect": "off", "brightness": 255}
     extra = {"color_mode": "color_temp", "rgb_color": None, "color_temp_kelvin": 2700}
     mock_restore_cache_with_extra_data(hass, [(State(ENTITY, STATE_ON, attributes), extra)])
@@ -245,6 +266,11 @@ async def test_an_advertisement_reaches_identity(hass, hass_client, setup_entry,
 
     assert await advertise(0x8800) == []  # broadcast version 0 carries no protocol ID
     assert await advertise(0x8803) == [[10, 1]]  # as Cupboard Skirt sends it: version 3, type 10 (u2be), code 1
+    inject_bluetooth_service_info(
+        hass, BluetoothServiceInfo("GV6195ABCDEF00", ADDRESS, -60, {0x8803: bytes.fromhex("ec000201")}, {}, [], "local")
+    )
+    await hass.async_block_till_done()
+    assert entry.runtime_data.device.identity.protocol_ids == {(10, 1)}
 
 
 async def _advertise(hass, data: dict[int, bytes]) -> None:
@@ -254,12 +280,52 @@ async def _advertise(hass, data: dict[int, bytes]) -> None:
     await hass.async_block_till_done()
 
 
+@pytest.mark.parametrize(
+    ("sku", "data"),
+    [
+        ("H605C", {0x8803: bytes.fromhex("ec000102")}),
+        ("H6144", {}),
+        ("H7046", {0x8803: bytes.fromhex("ec000901")}),
+        ("H6022", {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")}),
+    ],
+)
+async def test_discovery_rejects_protocol_conflicts_before_connecting(hass, enable_bluetooth, sku, data) -> None:
+    info = BluetoothServiceInfo(f"GBK_{sku}_EEFF", ADDRESS, -60, data, {}, [], "local")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "unsupported_protocol_id")
+
+
+@pytest.mark.parametrize("sku", ["H6138", "H6139", "H6159", "H6181", "H6182"])
+async def test_discovery_waits_for_a_complete_named_controller(hass, enable_bluetooth, sku) -> None:
+    info = BluetoothServiceInfo(f"GBK_{sku}_EEFF", ADDRESS, -60, {}, {}, [], "local")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "not_supported")
+
+
 async def test_two_protocol_ids_at_once_keep_setup_waiting(hass, setup_entry, lamp) -> None:
     await _advertise(hass, {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
     entry = await setup_entry(MODEL.sku)
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert "10/1 and 11/1 at once" in str(entry.reason)
+
+
+@pytest.mark.parametrize("lamp", [replace(lamp_for("H6022"), advertised={})], indirect=True)
+@pytest.mark.parametrize("command", [True, False])
+async def test_first_unlisted_advertisement_after_setup_creates_repair(hass, setup_entry, lamp, command) -> None:
+    entry = await setup_entry("H6022")
+    issue_id = f"unlisted_protocol_id_{entry.entry_id}"
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+    data = {0x8803: bytes.fromhex("ec000b01")}
+    inject_bluetooth_service_info(hass, BluetoothServiceInfo(lamp.speaks.name, ADDRESS, -60, data, {}, [], "local"))
+    await hass.async_block_till_done()
+    if command:
+        await call(hass, "light.govee_h6022", brightness=128)
+    else:
+        await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    assert issue is not None and issue.translation_placeholders["protocol_id"] == "11/1"
 
 
 async def test_an_unlisted_protocol_id_works_and_is_reported(hass, hass_client, setup_entry, lamp) -> None:
@@ -272,7 +338,9 @@ async def test_an_unlisted_protocol_id_works_and_is_reported(hass, hass_client, 
     coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
     assert (coordinator["unlisted_protocol_id"], coordinator["missing"]) == (True, [])
     assert coordinator["protocol_ids"] == [[11, 1]]
-    assert coordinator["rule_outcomes"].keys() == {"scenes.scene_formats"}
+    assert coordinator["selected_protocol_id"] == [11, 1]
+    assert coordinator["effective_protocol_id"] == [10, 1]
+    assert Capability.SCENE in coordinator["features"]["capabilities"]
     issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
     assert issue is not None and issue.translation_placeholders is not None
     assert issue.translation_placeholders["protocol_id"] == "11/1"
@@ -372,64 +440,38 @@ async def test_diagnostics_report_a_conflict_instead_of_failing(hass, setup_entr
 
     coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
 
-    assert "at once" in coordinator["rule_outcomes"]["unresolved"]
+    assert "at once" in coordinator["features"]["unresolved"][0]
     assert coordinator["baseline_known"] is None  # unknown while the lamp's identity is in conflict
 
 
 @pytest.mark.parametrize(
-    ("capabilities", "modes"),
+    ("dim", "rgb", "sections", "mode"),
     [
-        pytest.param(
-            MODEL.capabilities
-            - {
-                Capability.RGB,
-                Capability.COLOUR_TEMP,
-                Capability.SEGMENT_RGB,
-                Capability.SEGMENT_BRIGHTNESS,
-                Capability.SEGMENT_COLOUR_TEMP,
-            },
-            [ColorMode.BRIGHTNESS],
-            id="dims-without-colour",
-        ),
-        pytest.param(
-            MODEL.capabilities
-            - {
-                Capability.COLOUR_TEMP,
-                Capability.SEGMENT_RGB,
-                Capability.SEGMENT_BRIGHTNESS,
-                Capability.SEGMENT_COLOUR_TEMP,
-            },
-            [ColorMode.RGB],
-            id="colour-without-kelvin",
-        ),
-        pytest.param(
-            MODEL.capabilities
-            - {
-                Capability.RGB,
-                Capability.COLOUR_TEMP,
-                Capability.BRIGHTNESS,
-                Capability.SEGMENT_RGB,
-                Capability.SEGMENT_BRIGHTNESS,
-                Capability.SEGMENT_COLOUR_TEMP,
-            },
-            [ColorMode.ONOFF],
-            id="on-off-only",
-        ),
-        pytest.param(
-            frozenset({Capability.POWER, Capability.SEGMENT_BRIGHTNESS}),
-            [ColorMode.ONOFF],
-            id="segment-dimming-only",
-        ),
+        pytest.param(True, False, False, ColorMode.BRIGHTNESS, id="dims-without-colour"),
+        pytest.param(True, True, False, ColorMode.RGB, id="colour-without-kelvin"),
+        pytest.param(False, False, False, ColorMode.ONOFF, id="on-off-only"),
+        pytest.param(False, False, True, ColorMode.ONOFF, id="segment-dimming-only"),
     ],
 )
-async def test_the_light_offers_each_colour_mode_the_lamp_takes(hass, setup_entry, lamp, capabilities, modes) -> None:
-    model = replace(MODEL, capabilities=capabilities)
+async def test_the_light_offers_each_colour_mode_the_lamp_takes(
+    hass, setup_entry, lamp, dim, rgb, sections, mode
+) -> None:
+    def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+        yield spec.light(power=via.power, brightness=via.percent if dim else None, rgb=via.rgb if rgb else None)
+        if sections:
+            yield spec.layout(lights=15)
+            yield spec.sections(15, brightness=via.relative_level)
+            yield spec.reports(read.sections(3))
+        elif rgb:
+            yield spec.reports(read.mode)
+
+    model = replace(MODEL, describe=describe)
     with patch.dict(MODELS, {MODEL.sku: model}):
         await setup_entry(MODEL.sku)
 
     state = hass.states.get(ENTITY)
-    assert state.attributes["supported_color_modes"] == modes
-    assert state.attributes["color_mode"] in (*modes, None)
+    assert state.attributes["supported_color_modes"] == [mode]
+    assert state.attributes["color_mode"] in (mode, None)
 
 
 @pytest.mark.parametrize("hold", [True, False], ids=["hold", "release"])

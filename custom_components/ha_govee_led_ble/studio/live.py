@@ -3,6 +3,8 @@
 import asyncio
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from itertools import count
+from time import time_ns
 from typing import Any, Literal
 
 from homeassistant.config_entries import ConfigEntry
@@ -13,7 +15,8 @@ from ..command_errors import command_error_key
 from ..const import DOMAIN
 from ..effects.compiler import Compiled, automatic_code
 from ..effects.content import EffectError
-from ..models.vocab import Capability, Model
+from ..models.product import Resolved
+from ..models.vocab import Capability
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission, DeviceCommandError
 from .saved import ACTIVATION_MATCH, SavedEffects, loaded_entry
@@ -21,8 +24,11 @@ from .session import Session, SessionError
 
 UNCONFIRMED = "device_state_unconfirmed"  # the lamp did not confirm what was written
 
+# Zero denotes defaults.  Seed in microseconds so revisions survive cache resets and fit a JavaScript integer.
+_MUSIC_REVISIONS = count(time_ns() // 1000)
 
-def _music_update(session: Session, model: Model, revision: int, intent: intents.Intent) -> intents.Intent:
+
+def _music_update(session: Session, model: Resolved, revision: int, intent: intents.Intent) -> intents.Intent:
     previous = session.last_music
     if (
         isinstance(intent, intents.MusicIntent)
@@ -368,6 +374,8 @@ class Live:
                 mode == ("music", option.code)
                 and option.preset is not None
                 and (retained := self.retained_music.get((entry.entry_id, option.slug))) is not None
+                and retained["context"] == coordinator.effect_context
+                and retained["model"] is model
             ):
                 return self.retained_music_edit(option.slug, retained)
         return None
@@ -376,8 +384,6 @@ class Live:
         self,
         entry: ConfigEntry,
         intent: intents.Intent,
-        *,
-        revision: int | None = None,
     ) -> dict[str, Any] | None:
         if not isinstance(intent, intents.MusicIntent):
             return None
@@ -385,9 +391,10 @@ class Live:
         if Capability.MUSIC not in model.capabilities or model.music is None or not model.music.has_preset(intent.mode):
             return None
         key = (entry.entry_id, intent.mode)
-        current = self.retained_music.get(key)
         retained = {
-            "revision": revision if revision is not None else 0 if current is None else int(current["revision"]) + 1,
+            "context": entry.runtime_data.effect_context,
+            "model": model,
+            "revision": next(_MUSIC_REVISIONS),
             "parameters": dict(intent.parameters),
             "calm": intent.calm,
             "palette": intent.palette,

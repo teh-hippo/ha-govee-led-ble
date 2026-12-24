@@ -1,148 +1,43 @@
 """H605C TV Backlight T2."""
 
-from .. import effects, scenes
-from ..vocab import (
-    FLAGGED_COLOUR_QUERY,
-    GAME,
-    INLINE_VIDEO_ZONES,
-    MOVIE,
-    PHYSICAL_IC_PAINT,
-    STANDARD_MUSIC_MODES,
-    STANDARD_PALETTE,
-    VERSION_READS,
-    WIFI_VERSION_READS,
-    BlankScreenPolicy,
-    Capability,
-    Case,
-    ConnectRead,
-    Control,
-    DreamView,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Music,
-    Outcome,
-    ProtocolId,
-    Queries,
-    Read,
-    Rule,
-    Scenes,
-    StandardCommands,
-    StandardStatus,
-    Video,
-    VideoSetting,
-    When,
-    WhiteBalanceGains,
+from collections.abc import Iterator
+
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+
+identity = product_identity(
+    query="physical_ic_count", protocols=("1/1",), optional=("wifi_firmware", "wifi_hardware"), listed_only=True
 )
 
-_ZONES = When("1.00.12", wifi_firmware_at_least="1.00.08")
 
-MODEL = Model(
-    sku="H605C",
-    identity=IdentityPolicy(
-        protocol_ids=frozenset({ProtocolId(1, 1)}),
-        require_listed_protocol_id=True,
-        reads=(*VERSION_READS, *WIFI_VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
-    ),
-    capabilities=frozenset(
-        {
-            Capability.POWER,
-            Capability.BRIGHTNESS,
-            Capability.RGB,
-            Capability.COLOUR_TEMP,
-            Capability.SEGMENT_RGB,
-            Capability.SEGMENT_BRIGHTNESS,
-            Capability.SEGMENT_COLOUR_TEMP,
-            Capability.SCENE,
-            Capability.MUSIC,
-            Capability.VIDEO,
-        }
-    ),
-    geometry=Geometry(sections=14, lights=100, fit_layered=True),
-    commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
-    status=StandardStatus(
-        segment_group_size=4,
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-    scenes=Scenes("h605c", operations=scenes.operations_with_all_layered_formats),
-    effects=effects.editor_routes,
-    music=Music(modes=STANDARD_MUSIC_MODES, sensitivity_max=99),
-    dreamview=DreamView(max_members=5, enabled=True, same_brightness=True),
-    paint=PHYSICAL_IC_PAINT,
-    palette=STANDARD_PALETTE,
-    video=Video(
-        modes=(MOVIE, GAME),
-        # One-based cool-to-warm steps select exact (red, blue) gains. The calibration is non-linear; never interpolate.
-        white_balance=(
-            WhiteBalanceGains(5, 21),
-            WhiteBalanceGains(5, 18),
-            WhiteBalanceGains(6, 18),
-            WhiteBalanceGains(6, 15),
-            WhiteBalanceGains(7, 13),
-            WhiteBalanceGains(7, 10),
-            WhiteBalanceGains(8, 8),
-            WhiteBalanceGains(9, 5),
-            WhiteBalanceGains(10, 8),
-            WhiteBalanceGains(10, 6),
-            WhiteBalanceGains(11, 6),
-            WhiteBalanceGains(12, 7),
-            WhiteBalanceGains(12, 6),
-            WhiteBalanceGains(13, 5),
-            WhiteBalanceGains(13, 3),
-            WhiteBalanceGains(14, 5),
-            WhiteBalanceGains(14, 3),
-            WhiteBalanceGains(15, 4),
-            WhiteBalanceGains(15, 3),
-            WhiteBalanceGains(16, 5),
-            WhiteBalanceGains(16, 4),
-            WhiteBalanceGains(16, 3),
-            WhiteBalanceGains(18, 6),
-            WhiteBalanceGains(18, 4),
-            WhiteBalanceGains(21, 5),
-        ),
-        brightness_zones=INLINE_VIDEO_ZONES,
-        blank_screen=BlankScreenPolicy(2, 10, 120),
-        sound_effects=True,
-        inline_zones=True,
-        independent_zone_register=True,
-        registers=frozenset({VideoSetting.WHITE_BALANCE}),
-    ),
-    controls=frozenset(
-        {
-            Control.GRADUAL,
-            Control.STRIP_DIRECTION,
-            Control.CAMERA_POSITION,
-            Control.CAMERA_STATUS,
-        }
-    ),
-    installation_diagrams=True,
-    rules=(
-        Rule(
-            "blank screen requires Wi-Fi firmware 1.00.08",
-            cases=(Case((When(wifi_firmware_at_least="1.00.08"),), Outcome(video_registers_blank_screen=True)),),
-            otherwise=Outcome(video_registers_blank_screen=False),
-        ),
-        Rule(
-            "independent zone brightness",
-            cases=(Case((_ZONES,), Outcome(video_registers_relative_brightness=True)),),
-            otherwise=Outcome(video_registers_relative_brightness=False),
-        ),
-        Rule(
-            "whole-strip video brightness where independent zones are unavailable",
-            cases=(
-                Case((_ZONES,), Outcome(video_registers_whole_relative_brightness=False)),
-                Case(
-                    (When("1.00.09", wifi_firmware_at_least="1.00.04", wifi_hardware_at_least="1.03.30"),),
-                    Outcome(video_registers_whole_relative_brightness=True),
-                ),
-            ),
-            otherwise=Outcome(video_registers_whole_relative_brightness=False),
-        ),
-        Rule(
-            "third capture region",
-            cases=(Case((When("1.00.15", wifi_firmware_at_least="1.00.09"),), Outcome(video_three_submodes=True)),),
-            otherwise=Outcome(video_three_submodes=False),
-        ),
-    ),
-)
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    fw, wifi = unit.firmware, unit.wifi_firmware
+    edges = fw.at_least("1.00.12") and wifi.at_least("1.00.08")
+    whole = not edges and fw.at_least("1.00.09") and wifi.at_least("1.00.04") and unit.wifi_hardware.at_least("1.03.30")
+    white = via.kelvin(2000, 9000)
+    lights = read.installed_lights(nominal=100)
+
+    yield spec.layout(lights=lights)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
+    yield spec.sections(14, rgb=via.rgb, white=white, brightness=via.relative_level)
+    yield spec.settings(via.camera_position("top", "bottom"), via.installation_diagram(1, 2, 3, 4), via.gradual)
+
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.music(unit.menu.strip_programmes, via.music, sensitivity=(0, 99))
+    yield spec.video(
+        ("movie", "game"),
+        via.capture,
+        edit=via.edit_fresh_video,
+        sound=via.sound_effects,
+        edges=via.edge_levels if edges else None,
+        brightness=via.video_level if whole else None,
+        white_balance=via.white_balance,
+        blank_screen=via.blank_screen(10, 120) if wifi.at_least("1.00.08") else None,
+        regions=3 if fw.at_least("1.00.15") and wifi.at_least("1.00.09") else 2,
+    )
+    yield spec.sync(via.controller, max_members=5, same_brightness=True)
+    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
+
+    yield spec.reports(read.mode, read.camera_status, read.sections(4), read.video, read.inline_edge_levels)

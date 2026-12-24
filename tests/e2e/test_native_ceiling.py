@@ -11,19 +11,25 @@ from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.status import decode
 from custom_components.ha_govee_led_ble.studio import projection as studio
 from tests.fake_lamp import Speaks, frame
-from tests.lamps import NATIVE as MODEL
+from tests.lamps import NATIVE
 from tests.studio_client import live, ws
 
 ENTITY = "light.govee_hnative"
 NAME = "ihoment_NATIVE_EEFF"
-WHOLE_COLOUR = {0x8803: bytes.fromhex("ec000101")}  # protocol 1/1: one colour for the whole lamp
+MODEL = NATIVE.resolve(firmware="1.00.41", hardware="1.04.03")
 PANEL, RING = f"{ENTITY}_panel", f"{ENTITY}_ring"
 TEMPLATE = next(iter(studio.templates(MODEL).values()))
-LAMP = pytest.mark.parametrize(
-    "lamp",
-    [Speaks(MODEL, "ihoment_NATIVE_EEFF", b"1.00.41", b"1.04.03", "segments", 4, native=True, part_count=2)],
-    indirect=True,
-)
+
+
+def _lamp(code: int | None = None, firmware: str = "1.00.41") -> Speaks:
+    model = NATIVE.resolve(
+        firmware=firmware, hardware="1.04.03", protocol=f"1/{code}" if code else None, advertised=code is not None
+    )
+    advertised = {0x8803: bytes([0xEC, 0, 1, code])} if code is not None else {}
+    return Speaks(model, NAME, firmware.encode(), b"1.04.03", "segments", 4, advertised, native=True, part_count=2)
+
+
+LAMP = pytest.mark.parametrize("lamp", [_lamp()], indirect=True)
 
 
 @LAMP
@@ -49,8 +55,8 @@ async def test_parts_start_unknown_and_keep_their_existing_registry_ids(hass, se
 @pytest.mark.parametrize(
     "lamp",
     [
-        Speaks(MODEL, "ihoment_NATIVE_EEFF", b"1.00.42", b"1.04.03", "segments", 4, native=True, part_count=2),
-        Speaks(MODEL, NAME, b"1.00.41", b"1.04.03", "segments", 4, WHOLE_COLOUR, native=True, part_count=2),
+        _lamp(firmware="1.00.42"),
+        _lamp(1),
     ],
     indirect=True,
     ids=["no-colour", "whole-colour"],
@@ -95,23 +101,7 @@ async def test_scene_browser_describes_native_scenes_and_their_speed_options(
 
 @pytest.mark.parametrize(
     ("lamp", "protocol"),
-    [
-        (
-            Speaks(
-                MODEL,
-                "ihoment_NATIVE_EEFF",
-                b"1.00.41",
-                b"1.04.03",
-                "segments",
-                4,
-                {0x8803: bytes([0xEC, 0, 1, code])},
-                native=True,
-                part_count=2,
-            ),
-            code,
-        )
-        for code in (1, 2, 3)
-    ],
+    [(_lamp(code), code) for code in (1, 2, 3)],
     indirect=["lamp"],
 )
 async def test_geometry_and_part_colour_modes_come_from_the_complete_identity(

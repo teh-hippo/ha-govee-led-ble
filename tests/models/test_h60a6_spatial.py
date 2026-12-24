@@ -7,11 +7,12 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.effects.spatial import body, defaults
-from custom_components.ha_govee_led_ble.models.h60a6 import MODEL
-from custom_components.ha_govee_led_ble.models.h60b2 import MODEL as OTHER
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.writers.native_bodies import encode
 from custom_components.ha_govee_led_ble.runtime.intents import frames
 
+MODEL = MODELS["H60A6"].resolve()
+OTHER = MODELS["H60B2"].resolve()
 _BASE = {"kind": "spatial", "speed": 50, "palette": [[1, 2, 3]]}
 
 

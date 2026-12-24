@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntryState
 
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Read
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.intents import Query, frames
 from tests.fake_lamp import lamp_for

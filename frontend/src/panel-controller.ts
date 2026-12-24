@@ -70,15 +70,17 @@ export class PanelController {
     deviceId: string;
     content: import("./types").EffectContent;
     sceneGroups?: import("./types").SceneGroupsCatalogue;
+    geometryRevision: number;
     previewAfterValidation: boolean;
   };
   private compatibilityRequested?: PanelController["compatibilityQueued"];
+  private geometryRevision = 0;
   private sceneGroupsRevision = 0;
   private pendingTransition?: PendingTransition;
   private deviceRefresh?: {
     api: EffectStudioApi;
     configEntryId: string;
-    promise: Promise<DeviceCapabilities>;
+    promise: Promise<DeviceCapabilities | undefined>;
   };
   private readonly loadRequests = new AsyncRequestController<{ api: EffectStudioApi }>(
     (left, right) => left.api === right.api,
@@ -111,16 +113,15 @@ export class PanelController {
   public refreshContentCompatibility(): void {
     const api = this.api;
     const device = this.model.selectedDevice;
-    if (!api || !device || device.effect_compatibilities === undefined ||
+    if (this.model.geometryPending || !api || !device || device.effect_compatibilities === undefined ||
         this.model.editorSource.kind === "none" || !isEditableEffectContent(this.model.content)) return;
     const previous = this.compatibilityRequested;
     const content = this.model.content;
     const sceneGroups = content.kind === "scene_groups" ? sceneGroupsCatalogue(device.catalogue) : undefined;
-    if (previous?.api === api && previous.deviceId === device.config_entry_id &&
-        previous.content === content && previous.sceneGroups === sceneGroups) return;
-    const geometryOnly = content.kind === "scene_groups" && previous?.api === api &&
-      previous.deviceId === device.config_entry_id && previous.content === content;
-    const request = {api, deviceId: device.config_entry_id, content, sceneGroups, previewAfterValidation: !geometryOnly};
+    const geometryRevision = this.geometryRevision;
+    const geometryOnly = previous?.api === api && previous.deviceId === device.config_entry_id && previous.content === content;
+    if (geometryOnly && previous.sceneGroups === sceneGroups && previous.geometryRevision === geometryRevision) return;
+    const request = {api, deviceId: device.config_entry_id, content, sceneGroups, geometryRevision, previewAfterValidation: !geometryOnly};
     this.compatibilityRequested = request;
     this.model.contentCompatibility = undefined;
     if (content.kind === "scene_groups") {
@@ -153,7 +154,7 @@ export class PanelController {
         } catch (error) {
           result = {state: "incompatible", reasons: [errorMessage(error)], version: 0};
         }
-        if (this.api !== request.api || this.model.selectedDeviceId !== request.deviceId ||
+        if (request.geometryRevision !== this.geometryRevision || this.api !== request.api || this.model.selectedDeviceId !== request.deviceId ||
             this.model.content !== request.content || this.compatibilityRequested !== request) continue;
         this.model.patch({contentCompatibility: {deviceId: request.deviceId, content: request.content, result}});
         if (result.state === "compatible" && request.previewAfterValidation) this.preview.scheduleEdited();
@@ -271,6 +272,8 @@ export class PanelController {
   }
 
   private async performDeviceChange(selectedDeviceId: string): Promise<void> {
+    this.deviceRefresh = undefined;
+    this.deviceSubscriptions.invalidate();
     const transitionEpoch = this.editor.beginTransition();
     this.editor.clearSelection(transitionEpoch);
     this.model.patch({
@@ -290,14 +293,13 @@ export class PanelController {
         configEntryId: this.model.selectedDeviceId,
       }) &&
       !this.model.stateUpdatesUnavailable &&
-      updatesGeneration === this.stateUpdatesGeneration &&
-      rootEpoch === this.model.editorTransitionEpoch;
+      updatesGeneration === this.stateUpdatesGeneration;
     await this.preview.waitForRelease();
     if (!isCurrent()) return;
     if (typeof api?.device === "function") {
       const refreshed = await this.refreshSelectedDevice(rootEpoch);
       if (!isCurrent()) return;
-      if (refreshed) this.applyRootSectionPreferences();
+      if (refreshed && rootEpoch === this.model.editorTransitionEpoch) this.applyRootSectionPreferences();
     }
     this.preview.deviceSelected(selectedDeviceId);
     if (api) {
@@ -333,9 +335,7 @@ export class PanelController {
     } catch (error) {
       console.warn("Could not remember the selected light", error);
     }
-    if (
-      isCurrent()
-    ) {
+    if (isCurrent() && rootEpoch === this.model.editorTransitionEpoch) {
       await this.restoreActiveSelection(rootEpoch, true);
     }
   }
@@ -1196,14 +1196,16 @@ export class PanelController {
     const selectedDeviceId = this.model.selectedDeviceId;
     const sourceDocument = serialiseEditable(name, content);
     const updatesGeneration = this.stateUpdatesGeneration;
+    const geometryRevision = this.geometryRevision;
     const guard = () =>
+      geometryRevision === this.geometryRevision &&
       api === this.api &&
       !this.model.stateUpdatesUnavailable &&
       updatesGeneration === this.stateUpdatesGeneration &&
       transitionEpoch === this.model.editorTransitionEpoch &&
       selectedDeviceId === this.model.selectedDeviceId &&
       sameLibraryItemVersion(this.model.currentItem, originatingItem) &&
-      !this.model.sceneGroupsDraftError &&
+      this.model.completeDraft &&
       isEditableEffectContent(this.model.content) &&
       this.currentEditorDocument() === sourceDocument;
     const savingSceneEditor = this.model.sceneEditorOpen;
@@ -1302,6 +1304,7 @@ export class PanelController {
       this.model.stateUpdatesUnavailable ||
       this.model.saving ||
       this.model.applying ||
+      this.model.geometryPending ||
       !this.model.builtInDefaultDirty ||
       !isEditableEffectContent(this.model.content)
     ) {
@@ -1382,7 +1385,6 @@ export class PanelController {
       this.model.stateUpdatesUnavailable ||
       this.model.saving ||
       this.model.deletingCurrentItem ||
-      this.model.sceneGroupsDraftError !== undefined ||
       !isEditableEffectContent(this.model.content)
     ) {
       return false;
@@ -1395,14 +1397,16 @@ export class PanelController {
     const sourceDocument = this.currentEditorDocument();
     const selectedDeviceId = this.model.selectedDeviceId;
     const updatesGeneration = this.stateUpdatesGeneration;
+    const geometryRevision = this.geometryRevision;
     const guard = () =>
+      geometryRevision === this.geometryRevision &&
       api === this.api &&
       !this.model.stateUpdatesUnavailable &&
       updatesGeneration === this.stateUpdatesGeneration &&
       transitionEpoch === this.model.editorTransitionEpoch &&
       this.model.currentItem?.id === sourceItemId &&
       this.model.selectedDeviceId === selectedDeviceId &&
-      !this.model.sceneGroupsDraftError &&
+      this.model.completeDraft &&
       this.currentEditorDocument() === sourceDocument;
     this.model.patch({ saving: true, notice: undefined });
     try {
@@ -1588,35 +1592,40 @@ export class PanelController {
     if (!api || !selectedDeviceId) {
       return undefined;
     }
+    const current = this.deviceRefresh;
+    if (current?.api === api && current.configEntryId === selectedDeviceId) return current.promise;
     const sceneGroupsRevision = this.sceneGroupsRevision;
-    let refreshed: DeviceCapabilities;
-    try {
-      refreshed = await this.requestDeviceRefresh(api, selectedDeviceId);
-    } catch (error) {
-      if (transitionEpoch === this.model.editorTransitionEpoch) {
-        this.model.patch({
-          notice: `Refresh failed: ${errorMessage(error)}`,
-        });
+    const previous = this.model.selectedDevice;
+    const isCurrent = () => this.deviceRefresh?.promise === promise && api === this.api &&
+      selectedDeviceId === this.model.selectedDeviceId && !this.model.stateUpdatesUnavailable;
+    const promise: Promise<DeviceCapabilities | undefined> = api.device(selectedDeviceId).then(refreshed => {
+      if (!isCurrent()) return undefined;
+      const device = this.model.selectedDevice;
+      if (!device || refreshed.config_entry_id !== selectedDeviceId) return undefined;
+      const expected = device.geometryPending;
+      if ((expected?.segment_count !== undefined && refreshed.segment_count !== expected.segment_count) ||
+          (expected?.light_count !== undefined && refreshed.light_count !== expected.light_count)) return undefined;
+      const next = device === previous ? refreshed : {
+        ...refreshed,
+        can_control: device.can_control,
+        active_state: device.active_state,
+        retained_music_edit: device.retained_music_edit,
+        effect_compatibilities: device.effect_compatibilities,
+        catalogue: sceneGroupsRevision === this.sceneGroupsRevision ? refreshed.catalogue :
+          this.withSceneGroups(refreshed.catalogue, device.catalogue.scene_groups),
+      };
+      this.model.patch({ devices: this.model.devices.map(entry => entry === device ? next : entry) });
+      return next;
+    }, (error: unknown) => {
+      if (isCurrent() && transitionEpoch === this.model.editorTransitionEpoch) {
+        this.model.patch({ notice: `Refresh failed: ${errorMessage(error)}` });
       }
       return undefined;
-    }
-    if (
-      api !== this.api ||
-      transitionEpoch !== this.model.editorTransitionEpoch ||
-      selectedDeviceId !== this.model.selectedDeviceId
-    ) {
-      return undefined;
-    }
-    this.model.patch({
-      devices: this.model.devices.map((device) =>
-        device.config_entry_id !== selectedDeviceId ? device : sceneGroupsRevision === this.sceneGroupsRevision ? refreshed : {
-          ...refreshed,
-          catalogue: this.withSceneGroups(refreshed.catalogue, device.catalogue.scene_groups),
-          effect_compatibilities: device.effect_compatibilities,
-        },
-      ),
+    }).finally(() => {
+      if (this.deviceRefresh?.promise === promise) this.deviceRefresh = undefined;
     });
-    return refreshed;
+    this.deviceRefresh = { api, configEntryId: selectedDeviceId, promise };
+    return promise;
   }
 
   public sceneGroupsChanged(configEntryId: string, sceneGroups: import("./types").SceneGroupsCatalogue | null) {
@@ -1641,26 +1650,6 @@ export class PanelController {
   private withSceneGroups(catalogue: DeviceCapabilities["catalogue"], sceneGroups: DeviceCapabilities["catalogue"]["scene_groups"]) {
     const customKinds = catalogue.custom_kinds.filter(kind => kind !== "scene_groups");
     return { ...catalogue, scene_groups: sceneGroups, custom_kinds: sceneGroups ? [...customKinds, "scene_groups" as const] : customKinds };
-  }
-
-  private requestDeviceRefresh(
-    api: EffectStudioApi,
-    configEntryId: string,
-  ): Promise<DeviceCapabilities> {
-    const current = this.deviceRefresh;
-    if (
-      current?.api === api &&
-      current.configEntryId === configEntryId
-    ) {
-      return current.promise;
-    }
-    const promise = api.device(configEntryId).finally(() => {
-      if (this.deviceRefresh?.promise === promise) {
-        this.deviceRefresh = undefined;
-      }
-    });
-    this.deviceRefresh = { api, configEntryId, promise };
-    return promise;
   }
 
   private loadIsCurrent(request: LoadRequest): boolean {
@@ -1719,21 +1708,34 @@ export class PanelController {
           const previous = this.model.devices.find(
             (current) => current.config_entry_id === deviceState.config_entry_id,
           );
-          const geometryChanged =
+          const { capabilities_changed, scene_groups: sceneGroups, ...state } = deviceState;
+          const capabilitiesChanged =
             previous !== undefined &&
-            ((deviceState.segment_count !== undefined && deviceState.segment_count !== previous.segment_count) ||
+            (capabilities_changed === true ||
+              (deviceState.segment_count !== undefined && deviceState.segment_count !== previous.segment_count) ||
               (deviceState.light_count !== undefined && deviceState.light_count !== previous.light_count));
-          const { scene_groups: sceneGroups, ...state } = deviceState;
+          if (capabilitiesChanged) {
+            this.deviceRefresh = undefined;
+            this.compatibilityQueued = undefined;
+            this.geometryRevision += 1;
+            this.model.contentCompatibility = undefined;
+            this.preview.discardDraftPreview();
+          }
+          const geometryPending = capabilitiesChanged ? {
+            ...previous.geometryPending,
+            ...(deviceState.segment_count === undefined ? {} : {segment_count: deviceState.segment_count}),
+            ...(deviceState.light_count === undefined ? {} : {light_count: deviceState.light_count}),
+          } : previous?.geometryPending;
           const catalogue = previous && sceneGroups !== undefined
             ? this.revisedSceneGroups(previous.catalogue, sceneGroups) : previous?.catalogue;
           this.model.patch({
             devices: this.model.devices.map((current) =>
               current.config_entry_id === deviceState.config_entry_id
-                ? { ...current, ...state, catalogue: catalogue ?? current.catalogue }
+                ? { ...current, ...state, geometryPending, catalogue: catalogue ?? current.catalogue }
                 : current,
             ),
           });
-          if (geometryChanged) {
+          if (this.model.geometryPending && !this.deviceRefresh) {
             void this.refreshSelectedDevice(this.model.editorTransitionEpoch);
           }
         },
@@ -1768,6 +1770,7 @@ export class PanelController {
   }
 
   private stopSubscriptions(): void {
+    this.deviceRefresh = undefined;
     this.deviceSubscriptions.invalidate();
     this.unsubscribeLibrary?.();
     this.unsubscribeLibrary = undefined;

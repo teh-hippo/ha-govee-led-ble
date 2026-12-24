@@ -51,20 +51,18 @@ def _log_validation_failure(err: BleakError | TimeoutError) -> None:
     _LOGGER.debug("Bluetooth connection validation failed (%s): %s", type(err).__name__, details)
 
 
-def _unsupported_advertised_protocol(sku: str, info: BluetoothServiceInfo | None) -> bool:
-    model = MODELS[sku]
-    policy = model.identity
-    if info is None or not policy.require_listed_protocol_id:
-        return False
-    if not (policy.require_named_protocol_id or policy.prefer_advertised_protocol_id):
-        return False
-    identity = Identity(model)
+def _protocol_error(sku: str, info: BluetoothServiceInfo | None, *, discovery: bool = False) -> str | None:
+    if info is None:
+        return None
+    identity = Identity(MODELS[sku])
     identity.advertisement(info.manufacturer_data, info.name)
     try:
         _ = identity.protocol_id
     except ProtocolConflictError:
-        return True
-    return False
+        return "unsupported_protocol_id"
+    if discovery and identity.model.identity.require_named_protocol_id and not identity.protocol_known:
+        return "not_supported"
+    return None
 
 
 class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -81,17 +79,15 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
         if info is not None and (advertised := model_from_ble_name(info.name)) is not None and advertised != model:
             return "model_mismatch"
-        if _unsupported_advertised_protocol(model, info):
-            return "unsupported_protocol_id"
-        return None
+        return _protocol_error(model, info)
 
     async def async_step_bluetooth(self, discovery_info: BluetoothServiceInfo) -> ConfigFlowResult:
         model = discovery_model_from_ble_name(discovery_info.name)
         if model is None:
             return self.async_abort(reason="not_supported")
-        if _unsupported_advertised_protocol(model, discovery_info):
+        if error := _protocol_error(model, discovery_info, discovery=True):
             bluetooth.async_clear_address_from_match_history(self.hass, discovery_info.address)
-            return self.async_abort(reason="unsupported_protocol_id")
+            return self.async_abort(reason=error)
         if not MODELS[model].identity.accepts_discovery_name(
             discovery_info.name, has_protocol_id=bool(protocol_ids(discovery_info.manufacturer_data))
         ):

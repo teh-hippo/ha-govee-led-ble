@@ -1,7 +1,6 @@
 """A lamp's saved defaults: a named effect runs as the user saved it from the light."""
 
 import asyncio
-from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -10,16 +9,19 @@ from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.defaults import Defaults, catalogue_template, get_defaults
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND, EffectError
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
-from custom_components.ha_govee_led_ble.models.vocab import outcomes
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.writers import effect_bodies
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Scene
 from tests.conftest import call, govee_entry
 from tests.e2e.test_light import ENTITY, writes
-from tests.lamps import HRGBIC as MODEL
+from tests.lamps import HRGBIC
+from tests.lamps.editors import STUDIO as MODEL
 from tests.studio_client import live, ws
 
 LAMP_SKU = MODEL.sku
-SCENES = next(outcome.scenes for outcome in reversed(outcomes(MODEL)) if outcome.scenes).by_name
+RESOLVED = MODEL.resolve(firmware="1.06.10", protocol="10/1")
+assert RESOLVED.scenes is not None
+SCENES = RESOLVED.scenes.by_name
 FOREST, AURORA = SCENES["forest"], SCENES["aurora"]
 SAVED_SPEED = 2
 SAVED_SENSITIVITY = 40
@@ -29,7 +31,7 @@ PAINT = {
     "effect": "clockwise",
     "speed": 50,
     "brightness": 80,
-    "segments": [None] * MODEL.segments,
+    "segments": [None] * RESOLVED.segments,
 }
 
 
@@ -110,10 +112,15 @@ async def test_newer_saved_defaults_are_preserved_while_catalogue_playback_stays
 ENERGETIC = "template:music:energetic"
 
 
+@pytest.fixture(autouse=True)
+def studio_product(monkeypatch) -> None:
+    monkeypatch.setitem(MODELS, MODEL.sku, MODEL)
+
+
 async def test_invalid_defaults_leave_the_previous_lamp_selection_intact(hass) -> None:
     defaults = Defaults(hass)
     await defaults.load()
-    model = next(m for m in outcomes(MODEL) if m.scenes and m.scenes.accepts(FOREST))
+    model = RESOLVED
     ids = FOREST.template
     assert ids is not None
     content = {**catalogue_content(model, FOREST), "speed_index": SAVED_SPEED}
@@ -121,7 +128,7 @@ async def test_invalid_defaults_leave_the_previous_lamp_selection_intact(hass) -
     for target, pair, edit in (
         (model, ids, {"speed_index": FOREST.speed_options}),
         (model, (0, 0), {}),
-        (replace(model, scenes=None), ids, {}),
+        (HRGBIC.resolve(), ids, {}),
     ):
         with pytest.raises(EffectError):
             await defaults.set_scene("desk", target, *pair, {**content, **edit}, UPDATED_AT)
@@ -135,7 +142,7 @@ async def test_default_limits_apply_per_lamp_without_losing_previous_edits(hass,
     monkeypatch.setattr("custom_components.ha_govee_led_ble.defaults.MAX_TEMPLATES_PER_LAMP", 1)
     defaults = Defaults(hass)
     await defaults.load()
-    model = next(m for m in outcomes(MODEL) if m.scenes and m.scenes.accepts(FOREST) and m.scenes.accepts(AURORA))
+    model = RESOLVED
     assert FOREST.template is not None and AURORA.template is not None
     music = {**catalogue_template(model, ENERGETIC), "sensitivity": 40}
     for lamp in ("desk", "hall"):
@@ -157,7 +164,7 @@ async def test_default_limits_apply_per_lamp_without_losing_previous_edits(hass,
 
 
 def test_obsolete_template_ids_do_not_silently_select_another_effect(hass) -> None:
-    model = next(iter(outcomes(MODEL)))
+    model = RESOLVED
     for identifier in ("missing", "99999"):
         with pytest.raises(KeyError, match="no editable template"):
             catalogue_template(model, f"template:native-diy:{identifier}")
@@ -203,7 +210,7 @@ async def test_forgetting_a_lamp_removes_a_default_still_being_saved(hass) -> No
 
     for document in defaults.docs.values():
         document.store.async_save = slow_save  # type: ignore[method-assign]
-    model = next(m for m in outcomes(MODEL) if m.scenes and m.scenes.accepts(FOREST))
+    model = RESOLVED
     assert FOREST.template is not None
     content = {**catalogue_content(model, FOREST), "speed_index": SAVED_SPEED}
 

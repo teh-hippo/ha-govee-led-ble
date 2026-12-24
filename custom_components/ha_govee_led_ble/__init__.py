@@ -17,8 +17,8 @@ from .coordinator import ENCRYPTION_LATCHES, GoveeCoordinator
 from .defaults import async_setup_defaults
 from .migration import async_upgrade_profiles
 from .models import catalogue
+from .models.product import Product
 from .models.registry import MODELS, model_from_ble_name, resolve_model
-from .models.vocab import Model
 from .protocol.frame import schema_root
 from .services import async_register_services, async_register_studio_services
 from .studio import async_setup_studio, entry_removed, get_studio
@@ -121,9 +121,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await async_update_panel(hass, studio=get_studio(hass) is not None, excluding=entry.entry_id)
 
 
-def _warm_entry(model: Model) -> None:
+def _warm_entry(model: Product) -> None:
     schema_root(model.schema)
     catalogue.warm_scenes(model)
+    _ = model.required_reads
 
 
 def _flag_unlisted_protocol_id(hass: HomeAssistant, entry: ConfigEntry, coordinator: GoveeCoordinator) -> None:

@@ -8,6 +8,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util.dt import utcnow
 from pytest_homeassistant.common import async_fire_time_changed
 
@@ -17,13 +18,14 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND, PALETTE_KIND
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template
 from custom_components.ha_govee_led_ble.models import catalogue
+from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import CompactMusic, Music, MusicMode, MusicPreset, Pacing
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
+from custom_components.ha_govee_led_ble.runtime.exchange import UnansweredError
 from custom_components.ha_govee_led_ble.studio import get_studio
-from tests.fake_lamp import WHITE, Domain, frame, lamp_for
-from tests.lamps import HRGBIC as MODEL
-from tests.lamps import SIZED_PALETTE
+from tests.fake_lamp import WHITE, Domain, Speaks, frame, lamp_for
+from tests.lamps.editors import COMPACT, COUNTED, SIZED_PALETTE, STANDARD
+from tests.lamps.editors import STUDIO as MODEL
 from tests.studio_client import SESSION, apply_custom_effect, live, saved, ws
 
 LAMP_SKU = MODEL.sku
@@ -38,30 +40,24 @@ PAINT = {
     "segments": [[255, 0, 0]] * 3 + [None] * 12,
 }
 FADE = {"kind": PALETTE_KIND, "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]}
-COMPACT = replace(
-    MODEL,
-    sku="HZCOMPACT",
-    rules=(),
-    pacing=Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0),
-    music=Music(
-        body_format="compact",
-        modes=(
-            MusicMode(
-                "hopping", CompactMusic.ModeCode.hopping, MusicPreset(((1, 2, 3),), {"gradient": 0, "companion": 25})
-            ),
-        ),
-    ),
-)
-COMPACT_LAMP = replace(lamp_for(MODEL.sku), model=COMPACT, name="ihoment_HZCOMPACT_EEFF")
-SIZED_LAMP = replace(lamp_for(MODEL.sku), model=SIZED_PALETTE, native=True)
 SIZED_DRAFT = {
     "kind": "sized_palette",
-    "family": 7,
+    "family": 0,
     "variant": 4,
     "speed": 75,
     "palette": [[1, 2, 3], [4, 5, 6]],
     "direction": "down",
 }
+
+
+@pytest.fixture(autouse=True)
+def studio_product(monkeypatch) -> None:
+    monkeypatch.setitem(MODELS, MODEL.sku, MODEL)
+
+
+def editor_lamp(product: Product) -> Speaks:
+    with patch.dict(MODELS, {product.sku: product}):
+        return lamp_for(product.sku)
 
 
 async def compact_live_status(hass, session_id: str = SESSION) -> dict[str, Any]:
@@ -72,6 +68,21 @@ async def compact_live_status(hass, session_id: str = SESSION) -> dict[str, Any]
     await session.task
     assert session.status is not None
     return session.status
+
+
+@pytest.mark.parametrize("lamp", ["H600A", "H600B", "H601C"], indirect=True)
+async def test_bulb_breathe_saved_in_both_editors(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    sku = lamp.speaks.model.sku
+    await setup_entry(sku)
+    client = await hass_ws_client(hass)
+    catalogue = (await ws(client, "devices"))["result"]["devices"][0]["catalogue"]
+    assert {effect["family"] for effect in catalogue["palette"]["effects"]} == {0, 1, 2, 5}
+    breathe = {"family": 5, "variant": 0}
+    for choice in ({"kind": PALETTE_KIND, **breathe}, {"kind": "palette_combined", "effects": [breathe]}):
+        item = await saved(client, choice["kind"], {**choice, "speed": 50, "palette": [[0, 0, 255]]})
+        record = await apply_custom_effect(hass, f"light.govee_{sku.lower()}", effect=item["name"])
+        assert (record["item_id"], record["phase"]) == (item["id"], "confirmed")
 
 
 async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -100,35 +111,34 @@ async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_en
     assert set(active) == {"mode", "diy_code", "active_effect"}
 
 
-@pytest.mark.parametrize("lamp", [SIZED_LAMP], indirect=True)
+@pytest.mark.parametrize("lamp", [editor_lamp(SIZED_PALETTE)], indirect=True)
 async def test_sized_palette_studio_saves_previews_and_applies(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
-    with patch.dict(MODELS, {MODEL.sku: SIZED_PALETTE}):
-        entry = await setup_entry(MODEL.sku)
-        client = await hass_ws_client(hass)
-        catalogue = (await ws(client, "devices"))["result"]["devices"][0]["catalogue"]
-        assert catalogue["sized_palette"]["variants"][1] == {
-            "family": 7,
-            "variant": 4,
-            "label": "Sweep",
-            "palette_min": 2,
-            "directions": ["up", "down"],
-        }
-        item = await saved(client, "Sweep draft", SIZED_DRAFT)
-        assert item["content"] == SIZED_DRAFT
-        mark = len(lamp.written)
-        assert (await live(client, entry, 1, SIZED_DRAFT))["success"]
-        assert (await compact_live_status(hass))["phase"] == "confirmed"
-        expected = [
-            frame(bytes.fromhex("a3000102580a00040e4b02010203040506")),
-            frame(0xA3, 0xFF),
-            frame(0x33, 5, 0x0A, 0xFE, 0),
-        ]
-        assert [packet for packet in lamp.written[mark:] if packet[0] != QUERY_PREFIX] == expected
-        mark = len(lamp.written)
-        record = await apply_custom_effect(hass, ENTITY, effect="sweep draft")
-        assert (record["item_id"], record["diy_code"], record["phase"]) == (item["id"], 254, "confirmed")
-        assert [packet for packet in lamp.written[mark:] if packet[0] != QUERY_PREFIX] == expected
+    entry = await setup_entry(MODEL.sku)
+    client = await hass_ws_client(hass)
+    catalogue = (await ws(client, "devices"))["result"]["devices"][0]["catalogue"]
+    assert catalogue["sized_palette"]["variants"][4] == {
+        "family": 0,
+        "variant": 4,
+        "label": "Marquee",
+        "palette_min": 2,
+        "directions": ["up", "down"],
+    }
+    item = await saved(client, "Sweep draft", SIZED_DRAFT)
+    assert item["content"] == SIZED_DRAFT
+    mark = len(lamp.written)
+    assert (await live(client, entry, 1, SIZED_DRAFT))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    expected = [
+        frame(bytes.fromhex("a3000102580a00040e4b02010203040506")),
+        frame(0xA3, 0xFF),
+        frame(0x33, 5, 0x0A, 0xFE, 0),
+    ]
+    assert [packet for packet in lamp.written[mark:] if packet[0] != QUERY_PREFIX] == expected
+    mark = len(lamp.written)
+    record = await apply_custom_effect(hass, ENTITY, effect="sweep draft")
+    assert (record["item_id"], record["diy_code"], record["phase"]) == (item["id"], 254, "confirmed")
+    assert [packet for packet in lamp.written[mark:] if packet[0] != QUERY_PREFIX] == expected
 
 
 async def test_sized_palette_not_offered_or_sent_by_an_unsupported_lamp(
@@ -201,28 +211,56 @@ async def test_saved_layered_reconnect_keeps_brightness_not_name(hass, setup_ent
     assert "unknown_scene_code" not in attrs
 
 
-async def test_a_saved_effect_is_listed_and_selected_from_the_light(hass, setup_entry, lamp, hass_ws_client) -> None:
-    entry = await setup_entry(MODEL.sku)
+@pytest.mark.parametrize("lamp", [MODEL.sku, "H617A"], indirect=True)
+async def test_a_saved_effect_is_listed_and_selected_from_the_light(
+    hass, setup_entry, lamp, hass_ws_client, quick_reads
+) -> None:
+    sku = lamp.speaks.model.sku
+    entity = f"light.govee_{sku.lower()}"
+    lamp.power = True
+    entry = await setup_entry(sku)
     client = await hass_ws_client(hass)
     before = len(lamp.written)
     await saved(client, "Red chase", PAINT)
     assert not [packet for packet in lamp.written[before:] if packet[0] != QUERY_PREFIX]
-    assert "Red chase" in hass.states.get(ENTITY).attributes["effect_list"]  # the library change reached the light
+    assert "Red chase" in hass.states.get(entity).attributes["effect_list"]
 
-    await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "effect": "red chase"}, blocking=True)
+    async def select() -> None:
+        await hass.services.async_call("light", "turn_on", {"entity_id": entity, "effect": "red chase"}, blocking=True)
 
-    assert lamp.mode == bytes.fromhex("0a2003")  # the painted DIY code, 800, runs
-    assert hass.states.get(ENTITY).attributes["effect"] == "Red chase"
-    assert (await ws(client, "devices"))["result"]["devices"][0]["active_state"]["active_effect"][
-        "confidence"
-    ] == "activation_match"
+    await select()
+    active = (await ws(client, "devices"))["result"]["devices"][0]["active_state"]
+    assert active["active_effect"]["confidence"] == "activation_match"
+    mode = b"\x0a" + active["diy_code"].to_bytes(2, "little")
+    start = frame(b"\x33\x05" + mode)
+    assert [packet for packet in lamp.written[before:] if packet[0] != QUERY_PREFIX] == [
+        frame(bytes.fromhex("a3000102030932500000000103ff0000000102")),
+        frame(0xA3, 0xFF),
+        start,
+    ]
+    assert lamp.mode == mode
+    assert hass.states.get(entity).attributes["effect"] == "Red chase"
 
     lamp.clients[-1].lost(lamp.clients[-1])
     await entry.runtime_data.async_refresh()
-    assert lamp.mode == bytes.fromhex("0a2003")
-    assert hass.states.get(ENTITY).attributes["effect"] != "Red chase"
+    assert lamp.mode == mode
+    assert hass.states.get(entity).attributes["effect"] != "Red chase"
     active = (await ws(client, "devices"))["result"]["devices"][0]["active_state"]
     assert active["active_effect"]["confidence"] == "unknown"
+
+    lamp.drop[Domain.colour_mode] = 99
+    before = len(lamp.written)
+    await select()
+    assert lamp.written[before:].count(start) == 1
+    assert hass.states.get(entity).attributes["effect"] != "Red chase"
+
+    lamp.drop.clear()
+    lamp.uploads = "refused"
+    before = len(lamp.written)
+    with pytest.raises(HomeAssistantError):
+        await select()
+    assert frame(0xA3, 0xFF) in lamp.written[before:]
+    assert start not in lamp.written[before:]
 
 
 @pytest.mark.parametrize("delete", [False, True])
@@ -262,6 +300,30 @@ async def test_saved_selection_survives_library_changes_during_power_on(
         item["content_hash"],
     )
     assert hass.states.get(ENTITY).attributes["effect"] != "Blue chase"
+
+
+@pytest.mark.parametrize("lamp", ["H617A"], indirect=True)
+async def test_fallback_colour_cannot_confirm_a_static_snapshot(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    entry = await setup_entry("H617A")
+    client = await hass_ws_client(hass)
+    reply = await ws(
+        client,
+        "apply",
+        config_entry_id=entry.entry_id,
+        name="Static corner",
+        content={"kind": "static_rgb", "segments": [[255, 0, 0]] + [None] * 14, "rgb_scale": 100},
+        updated_at="2026-12-01T00:00:00Z",
+    )
+    assert reply["result"]["deployment"]["phase"] == "confirmed"
+    assert hass.states.get("light.govee_h617a").attributes["effect"] == "Custom"
+    device = entry.runtime_data.device
+    before = device.static_snapshot()
+    assert before is not None
+    for kelvin in (0, 4000):
+        lamp.clients[-1].notify(frame(0xAA, 5, 0x0B, 1, kelvin.to_bytes(2)))
+        assert hass.states.get("light.govee_h617a").attributes["effect"] == "off"
+        assert device.static_snapshot() == before
 
 
 async def test_static_rgb_remains_named_then_clears_on_an_explicit_colour(
@@ -376,6 +438,7 @@ async def test_retained_edit_cannot_replace_a_newer_live_effect(hass, setup_entr
     music = music_template(entry.runtime_data.resolved, "day_and_night")
     assert (await live(client, entry, 1, music))["success"]
     assert (await compact_live_status(hass))["phase"] == "confirmed"
+    retained = (await ws(client, "devices"))["result"]["devices"][0]["retained_music_edit"]
     assert (await live(client, entry, 2, PAINT))["success"]
     assert (await compact_live_status(hass))["phase"] == "confirmed"
     owner = entry.runtime_data.device.commands.owner
@@ -385,7 +448,7 @@ async def test_retained_edit_cannot_replace_a_newer_live_effect(hass, setup_entr
         "music/edit_retained",
         config_entry_id=entry.entry_id,
         mode="day_and_night",
-        expected_body_revision=0,
+        expected_body_revision=retained["revision"],
         parameters={"speed": 40},
     )
     assert result["error"]["code"] == "conflict"
@@ -393,7 +456,7 @@ async def test_retained_edit_cannot_replace_a_newer_live_effect(hass, setup_entr
     assert entry.runtime_data.device.commands.owner is owner
 
 
-async def test_retained_edit_rechecks_revision_after_draining_live(hass, setup_entry, lamp, hass_ws_client) -> None:
+async def test_retained_edit_cannot_replay_after_cache_reset(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
@@ -402,27 +465,77 @@ async def test_retained_edit_rechecks_revision_after_draining_live(hass, setup_e
     content = music_template(entry.runtime_data.resolved, "day_and_night")
     assert (await live(client, entry, 1, content))["success"]
     assert (await compact_live_status(hass))["phase"] == "confirmed"
-    supersede = studio.live.supersede
+    original = studio.live.active_music_edit(entry)
+    assert original is not None
+    studio.live.retained_music.clear()
+    for restored in (False, True):
+        if restored:
+            studio.live.retain_music(entry, compile_content(entry.runtime_data.resolved, content).intent)
+        mark = len(lamp.written)
+        result = await ws(
+            client,
+            "music/edit_retained",
+            config_entry_id=entry.entry_id,
+            mode=original["mode"],
+            expected_body_revision=original["revision"],
+            parameters={"speed": 40},
+        )
+        assert result["error"]["code"] == "conflict"
+        assert lamp.written[mark:] == []
 
-    async def finish_preview(*args):
-        await supersede(*args)
+
+@pytest.mark.parametrize("queued", [False, True])
+async def test_retained_edit_rechecks_revision_after_draining_live(
+    hass, setup_entry, lamp, hass_ws_client, queued
+) -> None:
+    lamp.power = True
+    entry = await setup_entry(MODEL.sku)
+    client = await hass_ws_client(hass)
+    studio = get_studio(hass)
+    assert studio is not None
+    content = music_template(entry.runtime_data.resolved, "day_and_night")
+    assert (await live(client, entry, 1, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    before = studio.live.active_music_edit(entry)
+    assert before is not None
+    target, method = (entry.runtime_data, "submit") if queued else (studio.live, "supersede")
+    original = getattr(target, method)
+
+    async def finish_preview(*args, **kwargs):
+        if not queued:
+            await original(*args, **kwargs)
         content["parameters"]["speed"] = 30
         studio.live.retain_music(entry, compile_content(entry.runtime_data.resolved, content).intent)
+        if queued:
+            return await original(*args, **kwargs)
+        return None
 
     mark = len(lamp.written)
-    with patch.object(studio.live, "supersede", finish_preview):
+    with patch.object(target, method, finish_preview):
         result = await ws(
             client,
             "music/edit_retained",
             config_entry_id=entry.entry_id,
             mode="day_and_night",
-            expected_body_revision=0,
+            expected_body_revision=before["revision"],
             parameters={"segment_count": 3},
         )
     assert result["error"]["code"] == "conflict"
     assert lamp.written[mark:] == []
     retained = (await ws(client, "devices"))["result"]["devices"][0]["retained_music_edit"]
-    assert retained["revision"] == 1 and retained["parameters"]["speed"] == 30
+    assert retained["revision"] > before["revision"] and retained["parameters"]["speed"] == 30
+
+
+async def test_device_subscription_follows_reload(hass, setup_entry, lamp, hass_ws_client) -> None:
+    entry = await setup_entry(MODEL.sku)
+    watcher = await hass_ws_client(hass)
+    assert (await ws(watcher, "device/subscribe", config_entry_id=entry.entry_id))["success"]
+    async with asyncio.timeout(3):
+        await watcher.receive_json()
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        assert (await watcher.receive_json())["event"]["device_state"]["capabilities_changed"]
+        entry.runtime_data.async_update_listeners()
+        assert "capabilities_changed" not in (await watcher.receive_json())["event"]["device_state"]
 
 
 async def test_music_retained_edit_is_revised_and_applied(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -444,7 +557,7 @@ async def test_music_retained_edit_is_revised_and_applied(hass, setup_entry, lam
     results = (first, second)
     accepted = next(result["result"]["retained_music_edit"] for result in results if "result" in result)
     rejected = next(result for result in results if "error" in result)
-    assert accepted["revision"] == 1
+    assert accepted["revision"] > 0
     assert rejected["error"]["code"] == "conflict"
 
     stale = await ws(client, "music/edit_retained", **base, parameters={})
@@ -459,11 +572,11 @@ async def test_music_retained_edit_is_revised_and_applied(hass, setup_entry, lam
         "music/edit_retained",
         config_entry_id=entry.entry_id,
         mode="day_and_night",
-        expected_body_revision=1,
+        expected_body_revision=accepted["revision"],
         parameters=remaining,
     )
     retained = revised["result"]["retained_music_edit"]
-    assert retained["revision"] == 2
+    assert retained["revision"] > accepted["revision"]
     assert retained["parameters"]["segment_count"] == 3
     assert retained["parameters"]["speed"] == 40
     pushed: dict[str, Any] = {}
@@ -479,11 +592,11 @@ async def test_music_retained_edit_is_revised_and_applied(hass, setup_entry, lam
         "music/edit_retained",
         config_entry_id=entry.entry_id,
         mode="day_and_night",
-        expected_body_revision=2,
+        expected_body_revision=retained["revision"],
         parameters={"palette": [[17, 34, 51], [68, 85, 102]]},
     )
     updated = palette["result"]["retained_music_edit"]
-    assert updated["revision"] == 3
+    assert updated["revision"] > retained["revision"]
     assert updated["parameters"] == retained["parameters"]
     assert any(bytes.fromhex("112233445566") in packet for packet in lamp.written[mark:])
 
@@ -507,147 +620,138 @@ async def test_apply_and_live_retain_confirmed_companion_music(hass, setup_entry
     assert applied["success"]
     retained = (await ws(client, "devices"))["result"]["devices"][0]["retained_music_edit"]
     assert retained["parameters"]["segment_count"] == 3
-    assert retained["revision"] == 0
+    initial_revision = retained["revision"]
+    assert initial_revision > 0
 
     content["parameters"]["speed"] = 40
     assert (await live(client, entry, 1, content))["success"]
     await hass.async_block_till_done()
     retained = (await ws(client, "devices"))["result"]["devices"][0]["retained_music_edit"]
     assert retained["parameters"]["speed"] == 40
-    assert retained["revision"] == 1
+    assert retained["revision"] > initial_revision
 
 
 @pytest.mark.parametrize(
-    ("lamp", "body_format"),
-    [(COMPACT_LAMP, "compact"), (COMPACT_LAMP, "counted_palette"), (MODEL.sku, "standard")],
-    indirect=["lamp"],
+    "lamp",
+    [editor_lamp(COMPACT), editor_lamp(COUNTED), editor_lamp(STANDARD)],
+    ids=["compact", "counted_palette", "standard"],
+    indirect=True,
 )
-async def test_music_live_reuploads_after_a_failed_body(hass, setup_entry, lamp, hass_ws_client, body_format) -> None:
+async def test_music_live_reuploads_after_a_failed_body(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
-    base = lamp.speaks.model
-    assert base.music is not None
-    model = replace(
-        base, music=replace(base.music, body_format=body_format, companion_sensitivity_only=body_format == "standard")
-    )
-    with patch.dict(MODELS, {model.sku: model}):
-        entry = await setup_entry(model.sku)
-        client = await hass_ws_client(hass)
-        await entry.runtime_data.device.refresh()
-        await hass.async_block_till_done()
-        content = music_template(entry.runtime_data.resolved, "hopping")
-        assert (await live(client, entry, 1, content))["success"]
-        assert (await compact_live_status(hass))["phase"] == "confirmed"
-        mark = len(lamp.written)
-        content["sensitivity"] = 60
-        assert (await live(client, entry, 2, content))["success"]
-        assert (await compact_live_status(hass))["phase"] == "confirmed"
-        writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
-        assert len(writes) == 1 and writes[0][:5] == bytes.fromhex("330513333c")
+    entry = await setup_entry(lamp.speaks.model.sku)
+    client = await hass_ws_client(hass)
+    await entry.runtime_data.device.refresh()
+    await hass.async_block_till_done()
+    content = music_template(entry.runtime_data.resolved, "hopping")
+    assert (await live(client, entry, 1, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    mark = len(lamp.written)
+    content["sensitivity"] = 60
+    assert (await live(client, entry, 2, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+    assert len(writes) == 1 and writes[0][:5] == bytes.fromhex("330513333c")
 
-        lamp.clients[-1].notify(frame(REPORT_PREFIX, BRIGHTNESS_REPORT, 40))
-        await hass.async_block_till_done()
-        content["sensitivity"] = 61
-        mark = len(lamp.written)
-        assert (await live(client, entry, 3, content))["success"]
-        assert (await compact_live_status(hass))["phase"] == "confirmed"
-        writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
-        assert any(frame[0] == 0xA3 for frame in writes)
-        assert writes[-1][:5] == bytes.fromhex("330513333d")
+    lamp.clients[-1].notify(frame(REPORT_PREFIX, BRIGHTNESS_REPORT, 40))
+    await hass.async_block_till_done()
+    content["sensitivity"] = 61
+    mark = len(lamp.written)
+    assert (await live(client, entry, 3, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+    assert any(frame[0] == 0xA3 for frame in writes)
+    assert writes[-1][:5] == bytes.fromhex("330513333d")
 
-        lamp.clients[-1].lost(lamp.clients[-1])
-        await hass.async_block_till_done()
-        content["sensitivity"] = 62
-        mark = len(lamp.written)
-        assert (await live(client, entry, 4, content))["success"]
-        assert (await compact_live_status(hass))["phase"] == "confirmed"
-        writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
-        assert any(frame[0] == 0xA3 for frame in writes)
-        assert writes[-1][:5] == bytes.fromhex("330513333e")
+    lamp.clients[-1].lost(lamp.clients[-1])
+    await hass.async_block_till_done()
+    content["sensitivity"] = 62
+    mark = len(lamp.written)
+    assert (await live(client, entry, 4, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+    assert any(frame[0] == 0xA3 for frame in writes)
+    assert writes[-1][:5] == bytes.fromhex("330513333e")
 
-        lamp.uploads = "refused"
-        content["palette"] = [[4, 5, 6]]
-        assert (await live(client, entry, 5, content))["success"]
-        assert (await compact_live_status(hass))["phase"] == "failed"
-        lamp.uploads = "accepted"
-        content["sensitivity"] = 63
-        mark = len(lamp.written)
-        assert (await live(client, entry, 6, content))["success"]
-        assert (await compact_live_status(hass))["phase"] == "confirmed"
-        writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
-        assert any(frame[0] == 0xA3 for frame in writes)
-        assert writes[-1][:5] == bytes.fromhex("330513333f")
+    lamp.uploads = "refused"
+    content["palette"] = [[4, 5, 6]]
+    assert (await live(client, entry, 5, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "failed"
+    lamp.uploads = "accepted"
+    content["sensitivity"] = 63
+    mark = len(lamp.written)
+    assert (await live(client, entry, 6, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+    assert any(frame[0] == 0xA3 for frame in writes)
+    assert writes[-1][:5] == bytes.fromhex("330513333f")
 
 
-@pytest.mark.parametrize("lamp", [COMPACT_LAMP], indirect=True)
+@pytest.mark.parametrize("lamp", [editor_lamp(COUNTED)], indirect=True)
 async def test_live_sensitivity_edit_reuses_the_uploaded_body(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
-    assert COMPACT.music is not None
-    model = replace(COMPACT, music=replace(COMPACT.music, body_format="counted_palette"))
-    with patch.dict(MODELS, {model.sku: model}):
-        entry = await setup_entry(model.sku)
-        client = await hass_ws_client(hass)
-        content = music_template(entry.runtime_data.resolved, "hopping")
-        mark = len(lamp.written)
-        assert (await live(client, entry, 1, content))["success"]
-        assert (await compact_live_status(hass))["phase"] == "confirmed"
-        body = [frame for frame in lamp.written[mark:] if frame[0] == 0xA3]
-        assert body
-        mark = len(lamp.written)
-        content["sensitivity"] = 60
-        assert (await live(client, entry, 2, content))["success"]
-        assert (await compact_live_status(hass))["phase"] == "confirmed"
-        selector = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
-        assert len(selector) == 1 and selector[0][:5] == bytes.fromhex("330513333c")
-        assert (await ws(client, "preview/release", session_id=SESSION))["result"]["released"]
+    entry = await setup_entry(COUNTED.sku)
+    client = await hass_ws_client(hass)
+    content = music_template(entry.runtime_data.resolved, "hopping")
+    mark = len(lamp.written)
+    assert (await live(client, entry, 1, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    body = [frame for frame in lamp.written[mark:] if frame[0] == 0xA3]
+    assert body
+    mark = len(lamp.written)
+    content["sensitivity"] = 60
+    assert (await live(client, entry, 2, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    selector = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+    assert len(selector) == 1 and selector[0][:5] == bytes.fromhex("330513333c")
+    assert (await ws(client, "preview/release", session_id=SESSION))["result"]["released"]
 
-        other = "00000000-0000-4000-8000-00000000000b"
-        content["palette"] = [[4, 5, 6]]
-        assert (await live(client, entry, 1, content, other))["success"]
-        assert (await compact_live_status(hass, other))["phase"] == "confirmed"
+    other = "00000000-0000-4000-8000-00000000000b"
+    content["palette"] = [[4, 5, 6]]
+    assert (await live(client, entry, 1, content, other))["success"]
+    assert (await compact_live_status(hass, other))["phase"] == "confirmed"
 
 
-@pytest.mark.parametrize("lamp", [COMPACT_LAMP], indirect=True)
+@pytest.mark.parametrize("lamp", [editor_lamp(COMPACT)], indirect=True)
 async def test_compact_live_reuploads_after_an_unconfirmed_write(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
-    with patch.dict(MODELS, {COMPACT.sku: COMPACT}):
-        entry = await setup_entry(COMPACT.sku)
-        client = await hass_ws_client(hass)
-        await entry.runtime_data.device.refresh()
-        await hass.async_block_till_done()
-        content = music_template(entry.runtime_data.resolved, "hopping")
-        lamp.drop[Domain.colour_mode] = 99
-        assert (await live(client, entry, 1, content))["success"]
-        assert (await compact_live_status(hass))["phase"] == "unconfirmed"
-        lamp.drop[Domain.colour_mode] = 0
-        content["sensitivity"] = 60
-        mark = len(lamp.written)
-        assert (await live(client, entry, 2, content))["success"]
-        assert (await compact_live_status(hass))["phase"] == "confirmed"
-        writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
-        assert any(frame[0] == 0xA3 for frame in writes)
-        assert writes[-1][:5] == bytes.fromhex("330513333c")
+    entry = await setup_entry(COMPACT.sku)
+    client = await hass_ws_client(hass)
+    await entry.runtime_data.device.refresh()
+    await hass.async_block_till_done()
+    content = music_template(entry.runtime_data.resolved, "hopping")
+    lamp.drop[Domain.colour_mode] = 99
+    assert (await live(client, entry, 1, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "unconfirmed"
+    lamp.drop[Domain.colour_mode] = 0
+    content["sensitivity"] = 60
+    mark = len(lamp.written)
+    assert (await live(client, entry, 2, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    writes = [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+    assert any(frame[0] == 0xA3 for frame in writes)
+    assert writes[-1][:5] == bytes.fromhex("330513333c")
 
 
-@pytest.mark.parametrize("lamp", [COMPACT_LAMP], indirect=True)
+@pytest.mark.parametrize("lamp", [editor_lamp(COMPACT)], indirect=True)
 async def test_compact_live_does_not_write_after_ownership_loss(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
-    with patch.dict(MODELS, {COMPACT.sku: COMPACT}):
-        entry = await setup_entry(COMPACT.sku)
-        client = await hass_ws_client(hass)
-        content = music_template(entry.runtime_data.resolved, "hopping")
-        assert (await live(client, entry, 1, content))["success"]
-        assert (await compact_live_status(hass))["phase"] == "confirmed"
-        await hass.services.async_call(
-            "light", "turn_on", {"entity_id": "light.govee_hzcompact", "rgb_color": (0, 0, 255)}, blocking=True
-        )
-        mark = len(lamp.written)
-        content["sensitivity"] = 60
-        assert (await live(client, entry, 2, content))["success"]
-        await compact_live_status(hass)
-        await hass.async_block_till_done()
-        assert not [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
-        status = await compact_live_status(hass)
-        assert (status["phase"], status["error_code"], status["sequence"]) == ("cancelled", "changed_outside", 2)
+    entry = await setup_entry(COMPACT.sku)
+    client = await hass_ws_client(hass)
+    content = music_template(entry.runtime_data.resolved, "hopping")
+    assert (await live(client, entry, 1, content))["success"]
+    assert (await compact_live_status(hass))["phase"] == "confirmed"
+    await hass.services.async_call(
+        "light", "turn_on", {"entity_id": "light.govee_hzcompact", "rgb_color": (0, 0, 255)}, blocking=True
+    )
+    mark = len(lamp.written)
+    content["sensitivity"] = 60
+    assert (await live(client, entry, 2, content))["success"]
+    await compact_live_status(hass)
+    await hass.async_block_till_done()
+    assert not [frame for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+    status = await compact_live_status(hass)
+    assert (status["phase"], status["error_code"], status["sequence"]) == ("cancelled", "changed_outside", 2)
 
 
 async def test_scene_apply_falls_back_without_defaults(hass, setup_entry, lamp, hass_ws_client) -> None:
@@ -756,7 +860,7 @@ async def test_apply_refuses_changed_identity_before_upload(hass, setup_entry, l
     assert studio is not None
     await device.release()
     mark = len(lamp.written)
-    changed = replace(coordinator.resolved, geometry=replace(coordinator.resolved.geometry, sections=5))
+    changed = MODEL.resolve(firmware="1.05.00")
 
     def compile_changed(*args, **kwargs):
         compiled = compile_content(*args, **kwargs)
@@ -796,7 +900,7 @@ async def test_retained_music_edit_refuses_changed_identity_before_upload(
     studio = get_studio(hass)
     assert studio is not None
     client = await hass_ws_client(hass)
-    changed = replace(coordinator.resolved, geometry=replace(coordinator.resolved.geometry, sections=5))
+    changed = MODEL.resolve(firmware="1.05.00")
     supersede = studio.live.supersede
 
     async def change(*args):
@@ -817,6 +921,29 @@ async def test_retained_music_edit_refuses_changed_identity_before_upload(
     assert not result["success"]
     assert result["error"]["code"] == "invalid_format"
     assert all(packet[0] == QUERY_PREFIX for packet in lamp.written[mark:])
+
+
+async def test_late_upload_acceptance_cannot_authorise_another_painting(setup_entry, lamp, monkeypatch) -> None:
+    connection = replace(MODEL.connection, pacing=replace(MODEL.pacing, reply=0.05))
+    monkeypatch.setitem(MODELS, MODEL.sku, replace(MODEL, connection=connection))
+    coordinator = (await setup_entry(MODEL.sku)).runtime_data
+    coordinator.device.link.hold = True
+    first = compile_content(coordinator.resolved, PAINT).intent
+    second = compile_content(coordinator.resolved, {**PAINT, "speed": 90}).intent
+    lamp.uploads = "unanswered"
+    with pytest.raises(UnansweredError):
+        await coordinator.submit(first)
+    mark = len(lamp.written)
+    with pytest.raises(UnansweredError):
+        await coordinator.submit(second)
+    assert all(packet[0] == QUERY_PREFIX for packet in lamp.written[mark:])
+
+    retired = lamp.clients[-1]
+    assert not retired.connected
+    retired.notify(frame(0xA3, 0x03, 0))
+    lamp.uploads = "accepted"
+    assert await coordinator.submit(second)
+    assert lamp.clients[-1] is not retired
 
 
 async def test_apply_is_not_confirmed_without_an_activation_reply(
@@ -846,8 +973,8 @@ async def test_apply_is_not_confirmed_without_an_activation_reply(
     assert hass.states.get(ENTITY).attributes["effect"] != "Blue fade"
 
 
-async def test_scene_apply_reports_unconfirmed_activation(hass, setup_entry, lamp, hass_ws_client, monkeypatch) -> None:
-    monkeypatch.setitem(MODELS, MODEL.sku, replace(MODEL, pacing=Pacing(reply=0.05, read=0.05)))
+@pytest.mark.usefixtures("quick_reads")
+async def test_scene_apply_reports_unconfirmed_activation(hass, setup_entry, lamp, hass_ws_client) -> None:
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     listed = await ws(client, "scene/catalogue/list", config_entry_id=entry.entry_id)
@@ -962,7 +1089,7 @@ async def test_live_status_stays_scoped_to_its_preview_job(hass, setup_entry, la
 
 async def test_failed_apply_before_a_write_preserves_live_ownership(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
-    lamp.segments = [(100, (0, 255, 0))] * MODEL.segments
+    lamp.segments = [(100, (0, 255, 0))] * lamp.speaks.model.segments
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     assert (await live(client, entry, 1, PAINT))["success"]
@@ -1075,7 +1202,7 @@ async def test_unwatched_live_expires_without_restoring(hass, setup_entry, lamp,
 
 async def test_an_abandoned_live_session_releases_without_restoring(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power, lamp.brightness = True, 60
-    lamp.segments = [(100, (0, 255, 0))] * MODEL.segments
+    lamp.segments = [(100, (0, 255, 0))] * lamp.speaks.model.segments
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     assert (await live(client, entry, 1, PAINT))["success"]

@@ -7,8 +7,11 @@ import pytest
 from custom_components.ha_govee_led_ble.defaults import catalogue_template
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import source_templates
-from custom_components.ha_govee_led_ble.models.h60b0 import MODEL as BASE
-from custom_components.ha_govee_led_ble.models.vocab import Control, EffectKind, Read, Register, resolve
+from custom_components.ha_govee_led_ble.models.effects import EffectKind
+from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.vocab import Control, Register
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, uploads, xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
@@ -18,7 +21,12 @@ from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.conftest import call
 from tests.fake_lamp import bulk_frames
 
-MODEL = resolve(BASE, "1.00.12", "3.05.01", (1, 2))
+
+def _model(revision: int) -> Resolved:
+    return MODELS["H60B0"].resolve(firmware="1.00.12", hardware="3.05.01", protocol=f"1/{revision}")
+
+
+MODEL = _model(2)
 
 
 @pytest.mark.parametrize(
@@ -37,7 +45,7 @@ def test_source_effect_rejects_incompatible_scene_or_upload(request_body, error)
 
 @pytest.mark.parametrize("revision", [1, 2, 3])
 def test_fade_destination_only_changes_activation(revision: int) -> None:
-    model = resolve(BASE, "1.00.12", "3.05.01", (1, revision))
+    model = _model(revision)
     studio = catalogue(model)
     kind = "section_fade" if revision == 3 else "source_fade"
     assert "ripple_compose" not in studio["custom_kinds"]
@@ -68,7 +76,7 @@ def _observe(state: DeviceState, text: str) -> None:
 
 @pytest.mark.parametrize("code", [1, 2, 3])
 def test_power_on_behaviour_uses_the_memory_selector(code: int) -> None:
-    model = resolve(BASE, "1.00.12", "3.05.01", (1, code))
+    model = _model(code)
     assert Control.POWER_ON_BEHAVIOUR in model.controls
     for value in range(3):
         intent = intents.SetRegister(Register.POWER_ON_BEHAVIOUR, value)
@@ -84,7 +92,14 @@ def test_unsolicited_brightness_preserves_source_flags() -> None:
     assert [state.value(("part", n)) for n in (1, 2, 3)] == [False, True, True]
 
 
-def test_combined_connection_wire_and_records() -> None:
+@pytest.mark.parametrize(
+    "sources",
+    [
+        "05 01 2c 42 07 b0 00 00 32 19 64 50",
+        "42 07 b0 00 00 14 13 88 28 05 07 2c 0c 80 32 19 64 50",
+    ],
+)
+def test_combined_connection_wire_and_records(sources: str) -> None:
     query = _frame("ac 03 04 41 a5 42 2c")
     assert intents.frames(MODEL, intents.Query(Read.BULK_STATUS)) == [query]
     assert tuple(reply_keys(MODEL, [query])) == (("bulk_status", 0),)
@@ -93,7 +108,7 @@ def test_combined_connection_wire_and_records() -> None:
     payload = bytes.fromhex(
         "07 11 10 00 01 02 03 04 05 06 07 01 00 0c 03 05 01 00 00"
         " 07 0d 11 01 02 03 04 05 06 01 02 03 04 05 06"
-        " 04 01 25 05 01 2c 41 02 02 01 42 07 b0 00 00 32 19 64 50"
+        f" 04 01 25 41 02 02 01 {sources}"
         " a5 11 03 32 01 02 03 ff ff ff ff ff ff ff ff ff ff ff ff"
         " 2c 02 ff ff"
     )
@@ -152,10 +167,14 @@ def test_independent_readback_and_restore() -> None:
     assert state.baseline is None
 
 
-def test_restore_side_and_bottom_to_top_and_side_never_enables_all_three() -> None:
+@pytest.mark.parametrize(
+    ("mask", "order", "target"),
+    [("e0", [3, 1, 2], {1, 2}), ("d0", [2, 3, 1], {1, 3})],
+)
+def test_restore_releases_sources_before_enabling_replacements(mask, order, target) -> None:
     state = DeviceState(lambda: MODEL, False)
     _observe(state, "aa 05 2c")
-    _observe(state, "aa 42 e0 0000 32 1964 50")
+    _observe(state, f"aa 42 {mask} 0000 32 1964 50")
     for group in (1, 2, 3):
         _observe(state, f"aa a5 {group:02x}" + " 32 01 02 03" * 4)
     baseline = state.baseline
@@ -163,22 +182,29 @@ def test_restore_side_and_bottom_to_top_and_side_never_enables_all_three() -> No
     _observe(state, "ee 30 01 b0")
     enabled = {n for n in (1, 2, 3) if state.value(("part", n))}
     assert enabled == {2, 3}
+    sent = []
     for intent in intents.restore(MODEL, baseline):
         if isinstance(intent, intents.PartPower):
             [frame] = intents.frames(MODEL, intent)
             source, on = frame[2:4]
+            sent.append(source)
             if on:
                 enabled.add(source)
             else:
                 enabled.discard(source)
             assert len(enabled) <= 2
-    assert enabled == {1, 2}
+    assert sent == order
+    assert enabled == target
 
 
 @pytest.mark.parametrize("kelvin", [2699, 2700, 6500, 6501])
 def test_bottom_observation_has_its_own_kelvin_bounds(kelvin: int) -> None:
-    limits = replace(MODEL.commands.kelvin, low=3000, high=7000)
-    model = replace(MODEL, commands=replace(MODEL.commands, kelvin=limits))
+    white = MODEL.light.white
+    assert white is not None
+    limits = replace(white.kelvin, low=3000, high=7000)
+    light = replace(MODEL.light, white=replace(white, kelvin=limits))
+    model = replace(MODEL, declarations=tuple(light if item is MODEL.light else item for item in MODEL.declarations))
+    assert model.commands.kelvin == limits
     reply = decode(model, _frame(f"aa 42 b0 1964 32 {kelvin:04x} 64"))
     assert isinstance(reply, Reply)
     assert reply.fields["white_kelvin", 3] == (kelvin if 2700 <= kelvin <= 6500 else None)

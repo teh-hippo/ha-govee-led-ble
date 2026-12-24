@@ -11,9 +11,9 @@ from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_i
 
 from custom_components.ha_govee_led_ble.const import CONFIG_ENTRY_VERSION, DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from tests.fake_lamp import ADDRESS, FakeClient, Lamp, Speaks, lamp_for
-from tests.lamps import SYNTHETIC_MODELS
+from tests import ADDRESS
 from tests.pytest_lock import acquire_checkout_lock
+lazy from tests.fake_lamp import FakeClient, Lamp, Speaks, lamp_for
 
 _CHECKOUT_LOCK_KEY = "govee_checkout_lock"
 QUICK_READ = 0.01  # seconds
@@ -47,12 +47,6 @@ def auto_enable_custom_integrations(enable_custom_integrations):
     return
 
 
-@pytest.fixture(autouse=True)
-def synthetic_models():
-    with patch.dict(MODELS, SYNTHETIC_MODELS):
-        yield
-
-
 @pytest.fixture
 def lamp(hass, enable_bluetooth, request):
     """A fake lamp in range of HA's Bluetooth; every BLE connection reaches it."""
@@ -64,16 +58,19 @@ def lamp(hass, enable_bluetooth, request):
     inject_bluetooth_service_info(hass, info)
     lamp = Lamp(speaks)
     FakeClient.lamp = lamp
-    with patch("custom_components.ha_govee_led_ble.runtime.ble_connection.BleakClientWithServiceCache", FakeClient):
+    with (
+        patch.dict(MODELS, {speaks.model.sku: speaks.model.product}),
+        patch("custom_components.ha_govee_led_ble.runtime.ble_connection.BleakClientWithServiceCache", FakeClient),
+    ):
         yield lamp
 
 
 @pytest.fixture
 def quick_reads(lamp):
     """An unanswered query is asked many times before the link ends; a short read wait keeps such tests quick."""
-    model = lamp.speaks.model
+    model = lamp.speaks.model.product
     pacing = replace(model.pacing, read=QUICK_READ, handshake=QUICK_READ)
-    with patch.dict(MODELS, {model.sku: replace(model, pacing=pacing)}):
+    with patch.dict(MODELS, {model.sku: replace(model, connection=replace(model.connection, pacing=pacing))}):
         yield
 
 

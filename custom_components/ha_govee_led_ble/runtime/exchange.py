@@ -2,13 +2,14 @@
 
 The lamp answers in order and carries no transaction ID.  A request owns the next answer of its kind; an answer that
 arrives after its request stopped waiting is still owed, so it is dropped when it comes and the next request of that
-kind waits for it first.  A missing answer is a failure of that request, never a reason to end the link."""
+kind waits for it first.  Only consecutive misses on the same link count towards its retry limit."""
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
+from ..models.geometry import Geometry
 from ..models.versions import parse
 from ..models.vocab import (
     ACK,
@@ -38,6 +39,10 @@ _UPLOAD_PREFIXES = (
     EARLY_UPLOAD_PREFIX,
     WORD_INDEX_UPLOAD_PREFIX,
 )
+
+
+def _upload_ack(key: ReplyKey | None) -> bool:
+    return key is not None and key[0] == ACK and key[1] in _UPLOAD_PREFIXES
 
 
 class DeviceCommandError(Exception):
@@ -75,8 +80,10 @@ class Exchange:
         self.mutation_attempts = 0
         self.last_command = 0
         self._misses = 0
+        self._miss_generation = 0
 
-    def observe(self, event: Ack | Reply) -> None:
+    def observe(self, event: Ack | Reply) -> bool:
+        """Return whether a current waiter will handle this event."""
         late = self._pay(event.key)
         pending = None if late else self._waiters.pop(event.key, None)
         if pending is not None and pending.future.done():
@@ -91,6 +98,7 @@ class Exchange:
             pending.future.set_result(event)
             if isinstance(event, Ack) and event.ok and pending.on_ack is not None:
                 pending.on_ack()
+        return pending is not None
 
     def reset(self) -> None:
         """The subscription ended: complete every pending wait without a reply; nothing more is owed."""
@@ -140,7 +148,7 @@ class Exchange:
         return True
 
     async def _settle(self, key: ReplyKey, wait: float) -> None:
-        """Wait for the answers still owed to earlier requests of this kind; after `wait`, take them as lost."""
+        """Wait for owed answers.  A late transfer verdict must never authorise another upload."""
         if key not in self._debts():
             return
         settled = self._settled.get(key)
@@ -150,6 +158,9 @@ class Exchange:
             async with asyncio.timeout(wait):
                 await asyncio.shield(settled)
         except TimeoutError:
+            if _upload_ack(key):
+                await self.link.release()
+                raise UnansweredError("the previous upload is still awaiting acknowledgement") from None
             self.link.trace.record_event(self.link.generation, "owed_answer_lost", count=self._owed.pop(key, 0))
             if self._settled.get(key) is settled:
                 del self._settled[key]
@@ -177,6 +188,9 @@ class Exchange:
             self._misses = 0
 
     async def missed_read(self, read: Read) -> None:
+        if self._miss_generation != self.link.generation:
+            self._miss_generation = self.link.generation
+            self._misses = 0
         self._misses += 1
         if self._misses > MAX_CONSECUTIVE_MISSES:
             self._misses = 0
@@ -196,9 +210,12 @@ class Exchange:
         on_ack: Callable[[], None] | None,
         wait: float,
         before_write: Callable[[], None] | None,
+        geometry: Geometry | None,
     ) -> asyncio.Future[Ack | Reply | None] | None:
         if key is not None:
             await self._settle(key, wait)
+        if geometry is not None and self.identity.current.geometry != geometry:
+            raise UnansweredError("installed geometry changed before write")
         if before_write is not None:
             before_write()
         if key is None:
@@ -250,11 +267,16 @@ class Exchange:
         activation: bool = False,
         required: frozenset[FieldKey] = frozenset(),
         before_write: Callable[[], None] | None = None,
+        geometry: Geometry | None = None,
     ) -> list[Ack | Reply | None]:
         """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write.
         Nothing after an upload goes out until the lamp accepts it.  The callbacks belong to the final frame."""
         events: list[Ack | Reply | None] = []
         keys = keys if keys is not None else tuple(status.reply_keys(self.identity.current, frames))
+        # The reply key belongs to the trailer, but settle it before sending even the first fragment.
+        for key in keys:
+            if key is not None and _upload_ack(key):
+                await self._settle(key, wait)
         for index, (frame, key) in enumerate(zip(frames, keys, strict=True)):
             previous = frames[index - 1][0] if index else None
             follows_upload = previous in _UPLOAD_PREFIXES and frame[0] == COMMAND_PREFIX
@@ -273,13 +295,15 @@ class Exchange:
                     else "send"
                 )
             asking = frame[0] == BULK_PREFIX
-            upload_ack = key is not None and key[0] == ACK and key[1] in _UPLOAD_PREFIXES
+            upload_ack = _upload_ack(key)
             event = waiter = None
             try:
                 if asking:
                     self._bulk.ask(True)  # before settling, so an owed bulk answer is assembled and paid
                 final = index == len(frames) - 1
-                waiter = await self._arm(key, on_ack if final else None, wait, before_write if final else None)
+                waiter = await self._arm(
+                    key, on_ack if final else None, wait, before_write if final else None, geometry
+                )
                 await self.write(frame)
                 event = await self._wait_for_reply(waiter, wait)
                 if upload_reply == "prefix_status" and upload_ack and isinstance(event, Ack):

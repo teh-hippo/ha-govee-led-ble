@@ -3,7 +3,7 @@ import asyncio
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.models.h60b2 import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -12,15 +12,23 @@ from custom_components.ha_govee_led_ble.runtime.status import UNKNOWN_MODE, Repl
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
 
-LAMP = pytest.mark.parametrize(
-    "lamp", [Speaks(MODEL, "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
-)
+PRODUCT = MODELS["H60B2"]
+
+
+def _lamp(firmware: str, hardware: str) -> Speaks:
+    model = PRODUCT.resolve(firmware=firmware, hardware=hardware, protocol="1/1")
+    return Speaks(model, "synthetic", firmware.encode(), hardware.encode(), "segments", 3)
+
+
+DEFAULT = _lamp("1.00.00", "1.00.00")
+MODEL = DEFAULT.model
+LAMP = pytest.mark.parametrize("lamp", [DEFAULT], indirect=True)
 
 
 @LAMP
 @pytest.mark.parametrize("selector", [0x14, 0x15])
 async def test_temperature_keeps_head_colours_but_not_levels(hass, lamp, selector: int) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = Device(hass, ADDRESS, PRODUCT)
     lamp.segments = [(20, (1, 2, 3)), (40, (4, 5, 6)), (60, (7, 8, 9))]
     try:
         for kelvin in (4000, 0):
@@ -49,10 +57,15 @@ async def test_temperature_keeps_head_colours_but_not_levels(hass, lamp, selecto
 @LAMP
 async def test_only_bare_master_on_enables_siblings(hass, setup_entry, lamp) -> None:
     lamp.mode = bytes.fromhex("14 01 0c 80")
+    lamp.power = False
     lamp.parts = [False] * 3
-    await setup_loaded(setup_entry, MODEL)
+    await setup_loaded(setup_entry, PRODUCT)
     main = "light.govee_h60b2"
-    await call(hass, f"{main}_middle")
+    lamp.written.clear()
+    assert (await call(hass, f"{main}_middle")).state == "on"
+    assert hass.states.get(main).state == "on"
+    assert all(hass.states.get(f"{main}_{head}").state == "off" for head in ("bottom", "top"))
+    assert [packet[:4] for packet in lamp.written if packet[0] == 0x33] == [b"\x33\x36\x01\x01"]
     lamp.written.clear()
     await call(hass, main, rgb_color=[255, 0, 0])
     await call(hass, main, brightness=128)
@@ -92,7 +105,7 @@ async def test_external_music_cannot_confirm_onboard_rhythm(hass, lamp) -> None:
     lamp.power = True
     lamp.mode = bytes.fromhex("16 4b 00 63")
     lamp.ignore_writes = True
-    device = Device(hass, ADDRESS, MODEL)
+    device = Device(hass, ADDRESS, PRODUCT)
     try:
         await device.refresh()
         assert not await device.submit(MusicIntent("rhythm", sensitivity=99, power_on=False))
@@ -101,10 +114,10 @@ async def test_external_music_cannot_confirm_onboard_rhythm(hass, lamp) -> None:
         await device.release()
 
 
-@pytest.mark.parametrize("lamp", [Speaks(MODEL, "synthetic", b"1.00.07", b"3.05.00", "segments", 3)], indirect=True)
+@pytest.mark.parametrize("lamp", [_lamp("1.00.07", "3.05.00")], indirect=True)
 async def test_music_survives_reconnect_and_restores_colour(hass, setup_entry, lamp, quick_reads) -> None:
     lamp.power = True
-    entry = await setup_entry(MODEL.sku)
+    entry = await setup_entry(PRODUCT.sku)
     entity = "light.govee_h60b2"
     await call(hass, entity, rgb_color=[128, 0, 255], brightness=153)
     for name, code in (("Bloom", 0x43), ("Rhythm", 0x4B), ("Stippling", 0x83), ("Colourful", 0x63), ("Luminous", 0x51)):
@@ -129,7 +142,7 @@ async def test_music_follows_lamp_on_setup_poll_and_reload(hass, setup_entry, la
     lamp.power = True
     lamp.segments = [(100, (128, 0, 255))] * 3
     lamp.mode = bytes.fromhex("13 4b 63 00 01 ff")
-    entry = await setup_entry(MODEL.sku)
+    entry = await setup_entry(PRODUCT.sku)
     entity = "light.govee_h60b2"
     assert hass.states.get(entity).attributes["effect"] == "Rhythm"
     await entry.runtime_data.device.link.release()
@@ -149,7 +162,7 @@ async def test_music_follows_lamp_on_setup_poll_and_reload(hass, setup_entry, la
 
 @LAMP
 async def test_indexed_first_and_last_head_and_master_switch(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = Device(hass, ADDRESS, PRODUCT)
     lamp.mode = bytes.fromhex("14 01 0c 80")
     lamp.power = False
     lamp.parts = [False] * 3
@@ -172,7 +185,7 @@ async def test_indexed_first_and_last_head_and_master_switch(hass, lamp) -> None
 
 @LAMP
 async def test_rejected_head_off_keeps_master_ack_over_older_observation(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = Device(hass, ADDRESS, PRODUCT)
     lamp.mode = bytes.fromhex("14 01 0c 80")
     lamp.power = False
     lamp.parts = [False] * 3
@@ -200,7 +213,7 @@ async def test_rejected_head_off_keeps_master_ack_over_older_observation(hass, l
 @LAMP
 @pytest.mark.parametrize("report_first", [True, False])
 async def test_master_ack_sets_all_heads_until_a_later_report(hass, lamp, monkeypatch, report_first) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = Device(hass, ADDRESS, PRODUCT)
     lamp.mode = bytes.fromhex("14 01 0c 80")
     await device.refresh()
     handle = lamp.handle
@@ -230,7 +243,7 @@ async def test_master_ack_sets_all_heads_until_a_later_report(hass, lamp, monkey
 )
 async def test_music_survives_reconnect(hass, lamp, body: str, onboard: int | None) -> None:
     lamp.mode = bytes.fromhex(body)
-    device = Device(hass, ADDRESS, MODEL)
+    device = Device(hass, ADDRESS, PRODUCT)
     try:
         for _ in range(2):
             async with asyncio.timeout(5):
@@ -243,7 +256,7 @@ async def test_music_survives_reconnect(hass, lamp, body: str, onboard: int | No
 
 @LAMP
 async def test_hardware_read_blocks_on_silence_not_on_empty(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = Device(hass, ADDRESS, PRODUCT)
     lamp.mode = bytes.fromhex("14 01 0c 80")
     lamp.drop[Domain.hardware] = 1
     for payload, expected in ((b"\0", None), (b"\x02 1.02.03\0tail", "1.02.03"), (b"\x03\0", "1.02.03")):

@@ -122,6 +122,8 @@ class DeviceView:
         coordinator = entry.runtime_data
         owner = coordinator.device.commands.owner
         state = coordinator.device.state
+        if is_static_mode(mode) and state.colour_fallback:
+            return None
         signatures = reported_signatures(
             coordinator.resolved, mode, scene_assignments=observed_scene_assignments(state, mode)
         )

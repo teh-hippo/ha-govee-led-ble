@@ -37,7 +37,8 @@ To roll back, restore the full pre-upgrade backup rather than installing older c
 
 ### Breaking changes
 
-H613B now requires a complete Bluetooth advertisement with controller ID 10/1, 10/2 or 65535/255.
+H613B, H613C, H613D and H613E require a complete Bluetooth advertisement with controller ID 10/1, 10/2 or 65535/255.
+An explicit 65535/255 selects the original controller.  A missing ID is not equivalent.
 If an existing strip is unavailable, check that the adapter or proxy receives the manufacturer data, not just the name.
 
 Search scripts and automations for these removed `ha_govee_led_ble` actions:
@@ -149,7 +150,15 @@ only 1/1 and 1/2 are registered.  A physical count report updates the displayed 
 dividing by 12, not by the four lights used for a colour section.  The catalogue retains all 94
 `master` scene ID pairs and adds one.
 
-H7029 protocol 1/1 retains all 80 scene ID pairs.  The installed bulb count (8, 16, 23 or 24) is read-only.
+For H705A and H705F, nine strings is a configuration limit, not a readback limit.
+A report of 120 lights gives 30 sections and eight pages without adding a tenth string option.
+Below four reported lights, skip section pages and refuse section edits and static restoration.
+The seven-byte colour mask bounds the integration at 56 sections (224 lights), not a verified hardware limit.
+
+H7020 assumes one 15-bulb string until the light reports one or two strings.
+
+H7029 protocol 1/1 retains all 80 scene ID pairs.  The installed bulb count is read-only.
+Home Assistant now accepts any reported total from 1 to 24, including partially populated strings.
 Automations that changed the configured strings must stop writing that setting.  Spin presets use four layers
 and start through scene 510 rather than a DIY slot.
 H7029 no longer offers music.  The light has no music modes of its own; the reference uses the phone's microphone.
@@ -162,10 +171,12 @@ Skittles, Fusion and Separation (2), Candy crush (3) and Shiny (4) on H6072 and 
 and Luminous (4) on H60B0; Sprawl and Graffiti (2) on H70C2.  Add colours to saved profiles that have fewer.
 H7020 rhythm was sending Calm for Dynamic and Dynamic for Calm.
 
+H6102 from firmware 1.03.01 and H6144 use a 20–254 brightness register on 1.x hardware and percentages
+on other or unknown hardware.  Earlier H6102 firmware always uses 20–254.
 H6125 and H6127 use a 6–254 brightness register on 1.x hardware, including 1.00.04.
-On 2.x and later hardware they use percentages from firmware 1.03.01, or earlier with protocol 10/3.
+They use percentages on other or unknown hardware, regardless of protocol or firmware.
 
-On H6125, protocol 10/3 uses 2000–9000 K even on [unconfirmed early firmware](known-problems.md).
+On H6125, protocol 10/3 uses 2000–9000 K even on early firmware.
 Other registered protocols change from 2700–6500 K to 2000–9000 K at firmware 1.03.01.
 On protocol 1/1 the local scene list then includes Sunrise and Sunset, but not Halloween or Work [Legacy].
 Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
@@ -207,14 +218,15 @@ Paint sends direction codes rather than the catalogue IDs 57–62 used by `maste
 The black background and physical light addressing are unchanged.
 Short strips retain the editor's selection counts and implicit full width instead of fitting Shine to installed length.
 
-For H6102, H6117, H6125, H6127 (protocol 1/1 from firmware 1.04.00), H612A, H617C, H617E, H617F, H61E5 and H61F5, select an editor template by ID 20–32
+For H6102, H6117, H6125, H6127 (protocol 1/1 from firmware 1.04.00), H612A, H617A, H617C, H617E, H617F, H61E5 and H61F5, select an editor template by ID 20–32
 where offered, not the historical generic template IDs 501–507.
 The latter are scene selectors for saved effects.  Variants in the same family share their selector,
 so readback confirms the family but cannot distinguish its variants.
+On H617A, saved designs that still refer to the old template IDs may need to be recreated.
 
 Before the first stable 10.x release, verify the upgrade paths below and independently assess every model
 against the relevant [regression cases](regression-cases.md).  For routine changes, review affected paths only.
-Specific [release holds](known-problems.md#release-holds) still apply to candidates.
+Specific [release holds](release-candidates.md#release-holds) still apply to candidates.
 Include H60A6 identities without a protocol ID.  In particular, do not assume the following are compatible:
 
 - **Effect names:** master's scene aliases (`Scene: X`, `X [Scene]`, `Built-in` forms), legacy music slugs and the

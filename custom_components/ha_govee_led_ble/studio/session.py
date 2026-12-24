@@ -8,7 +8,7 @@ from typing import Any
 from homeassistant.core import CALLBACK_TYPE
 
 from ..effects.content import SCENE_GROUPS_KIND
-from ..models.vocab import Model
+from ..models.product import Resolved
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission
 from ..runtime.state import DeviceState
@@ -36,7 +36,7 @@ class Session:
     listeners: set[Callable[[dict[str, Any]], None]] = field(default_factory=set)
     expiry: CALLBACK_TYPE | None = None  # pending end of an unwatched session
     last_music: intents.MusicIntent | None = None
-    last_music_model: Model | None = None
+    last_music_model: Resolved | None = None
     last_music_observation: int | None = None
 
     @property

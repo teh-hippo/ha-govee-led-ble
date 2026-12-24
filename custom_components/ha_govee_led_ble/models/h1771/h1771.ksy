@@ -240,8 +240,13 @@ types:
     seq:
       - id: mode_id
         type: u1
-      - id: sensitivity
+      - id: raw_sensitivity
         type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
   report:
     seq:
       - id: report

@@ -1,7 +1,7 @@
 """Decide which operations need current device state or strict acknowledgements."""
 
+from ..models.product import Resolved
 from ..models.vocab import (
-    Model,
     Register,
     SectionLayout,
 )
@@ -9,7 +9,7 @@ from . import intents
 from .intents import Intent
 
 
-def build_under_lock(model: Model, intent: Intent) -> bool:
+def build_under_lock(model: Resolved, intent: Intent) -> bool:
     if uses_scene_groups(intent):
         return True
     if model.video and model.video.hdmi and isinstance(intent, intents.HdmiSetting | intents.VideoIntent):
@@ -42,7 +42,7 @@ def changes_scene_layout(intent: Intent) -> bool:
     )
 
 
-def requires_dreamview_ack(model: Model, intent: Intent) -> bool:
+def requires_dreamview_ack(model: Resolved, intent: Intent) -> bool:
     return (
         isinstance(intent, intents.DREAMVIEW_INTENTS)
         and model.dreamview is not None

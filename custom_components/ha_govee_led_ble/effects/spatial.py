@@ -4,7 +4,8 @@ from collections.abc import Mapping
 from random import Random
 from typing import Any
 
-from ..models.vocab import MUSIC_PALETTE, Model
+from ..models.product import Resolved
+from ..models.vocab import MUSIC_PALETTE
 from ..protocol.writers import native_bodies as native
 from .content import EffectError, integer, rgb
 
@@ -32,7 +33,7 @@ _CONTROLS: dict[int, dict[str, Any]] = {
 }
 
 
-def defaults(model: Model) -> list[dict[str, Any]]:
+def defaults(model: Resolved) -> list[dict[str, Any]]:
     """Offer each direction once; scanning rebound is a separate control."""
     choices: list[dict[str, Any]] = []
     for family in model.native_families.values():
@@ -56,7 +57,7 @@ def defaults(model: Model) -> list[dict[str, Any]]:
     ]
 
 
-def compile_body(model: Model, content: Mapping[str, Any]) -> tuple[int, native.DiyBody]:
+def compile_body(model: Resolved, content: Mapping[str, Any]) -> tuple[int, native.DiyBody]:
     direction = content.get("direction")
     for family_id, family in model.native_families.items():
         for variant in family.spatial_variants:

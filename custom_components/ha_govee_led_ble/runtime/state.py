@@ -1,12 +1,20 @@
 """Per-field observed and requested values, and the last complete static appearance."""
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import count
 
-from ..models.vocab import Capability, Model, PartDialect, Read, SectionColour, WhiteBalanceScale
+from ..models.product import Resolved
+from ..models.vocab import Capability, PartDialect, Read, SectionColour, WhiteBalanceScale
 from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb, temperature_tint
-from .status import SCENE_ASSIGNMENTS, WHITE_WITHOUT_TEMPERATURE, FieldKey, InlineMusicObservation, is_static_mode
+from .status import (
+    COLOUR_FALLBACK,
+    SCENE_ASSIGNMENTS,
+    WHITE_WITHOUT_TEMPERATURE,
+    FieldKey,
+    InlineMusicObservation,
+    is_static_mode,
+)
 
 _APPEARANCE_FIELDS = frozenset({"colour", "gradient", "level", "white_kelvin", "white_level", "ripple_speed"})
 _PAIRED_RGB = KelvinRange(2000, 9000, palette_aliases=True)
@@ -46,17 +54,18 @@ class MusicSelection:
 
 
 class DeviceState:
-    def __init__(self, model: Callable[[], Model], retained_palette: bool) -> None:
+    def __init__(self, model: Callable[[], Resolved], retained_palette: bool) -> None:
         self._model = model
         self.retained_palette = retained_palette
         self.fields: dict[FieldKey, Field] = {}
         self._generations = count(1)
         self.appearance_revision = 0
         self.remembered: dict[FieldKey, object] = {}  # what the lamp reported before Home Assistant restarted
-        self._mode_model: Model | None = None
+        self._mode_model: Resolved | None = None
         self._section_kelvin: int | None = None
         self._inline_music: InlineMusicObservation | None = None
         self.accepted_music: MusicSelection | None = None
+        self.acknowledged_brightness: int | None = None
         self._baseline: dict[FieldKey, object] = {}
 
     @property
@@ -83,6 +92,8 @@ class DeviceState:
             return item.requested
         if key == "mode" and self.accepted_music is not None:
             return self.accepted_music.mode
+        if key == "brightness" and item.stale and self.acknowledged_brightness is not None:
+            return self.acknowledged_brightness
         if (
             item.stale
             and isinstance(key, tuple)
@@ -261,6 +272,16 @@ class DeviceState:
         return mode.confirmed and not mode.stale and (mode.observed is None or self._mode_model is self._model())
 
     @property
+    def colour_fallback(self) -> bool:
+        mode = self.field("mode").observed
+        return isinstance(mode, tuple) and mode[0] == COLOUR_FALLBACK
+
+    @property
+    def _observed_static(self) -> bool:
+        mode = self.field("mode")
+        return self._mode_model is self._model() and not mode.stale and is_static_mode(mode.observed)
+
+    @property
     def inline_music(self) -> InlineMusicObservation | None:
         return self._inline_music if self.mode_current else None
 
@@ -272,6 +293,13 @@ class DeviceState:
             accepted, self.accepted_music = self.accepted_music, None
             return not accepted.matches(mode, detail)
         return previous != detail or ("mode" in self.fields and self.fields["mode"].observed != mode)
+
+    def _display_overrides(self, values: Mapping[FieldKey, object], source: str | None) -> dict[FieldKey, object]:
+        mode = values.get("mode")
+        if isinstance(mode, tuple) and mode[0] == COLOUR_FALLBACK:
+            display = ("static", mode[1])
+            return {"mode": display, **self._section_overrides({**values, "mode": display}, source)}
+        return self._section_overrides(values, source)
 
     def _section_overrides(self, values: Mapping[FieldKey, object], source: str | None) -> dict[FieldKey, object]:
         """Keep the current palette on the fields, separate from raw page evidence."""
@@ -328,10 +356,23 @@ class DeviceState:
             return set()
         evidence = values
         model = self._model()
-        if rendered := self._section_overrides(evidence, source):
+        if rendered := self._display_overrides(evidence, source):
             values = {**evidence, **rendered}
         changed = {key for key, value in values.items() if key in self.fields and self.fields[key].appearance != value}
-        if "mode" in values and self._observe_mode(values["mode"], inline_music):
+        if (
+            source == Read.BULK_STATUS
+            and (previous_music := self.inline_music) is not None
+            and self.reported("mode") == values.get("mode")
+        ):
+            if inline_music is None:
+                inline_music = previous_music
+            elif not inline_music.complete:
+                inline_music = replace(
+                    previous_music,
+                    sensitivity=inline_music.sensitivity,
+                    style=previous_music.style if inline_music.style is None else inline_music.style,
+                )
+        if "mode" in evidence and self._observe_mode(evidence["mode"], inline_music):
             self.appearance_revision += 1
         self.revise_appearance(changed - {"mode"})
         if changed & {"music_colour", "music_retained", SCENE_ASSIGNMENTS}:
@@ -344,6 +385,8 @@ class DeviceState:
             if key not in evidence:
                 continue
             item.observed, item.stale = evidence[key], False
+            if key == "brightness":
+                self.acknowledged_brightness = None
             mode_colour = (
                 model.status.kelvin_bars and "mode" in evidence and isinstance(key, tuple) and key[0] == "colour"
             )
@@ -363,9 +406,9 @@ class DeviceState:
                 elif item.pending_match is not None:
                     item.pending_match = matches
         # Segment pages show the static appearance in static mode, or always where the palette is retained.
-        mode = self.field("mode").observed
-        segments = self.retained_palette or is_static_mode(mode)
-        for key, value in values.items():
+        segments = self.retained_palette or self._observed_static
+        baseline = evidence if self.colour_fallback else values
+        for key, value in baseline.items():
             part = isinstance(key, tuple) and key[0] == "part"
             tracked = part or (segments and isinstance(key, tuple))
             if (
@@ -384,9 +427,8 @@ class DeviceState:
 
     def overlay_bar_kelvin(self, values: Mapping[FieldKey, object]) -> dict[FieldKey, object]:
         """Combine fresh numeric per-bar temperatures with their section pages."""
-        mode = self.field("mode").observed
         out = dict(values)
-        if not is_static_mode(mode):
+        if not self._observed_static:
             return out
         for index, segments in enumerate(self._model().status.kelvin_bars, 1):
             item = self.field(("bar_kelvin", index))

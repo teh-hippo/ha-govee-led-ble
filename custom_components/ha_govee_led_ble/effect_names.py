@@ -25,8 +25,8 @@ from .effects.content import (
     SIZED_PALETTE_KIND,
     VIDEO_KIND,
 )
-from .models.rules import ModelAvailability
-from .models.vocab import Capability, EffectKind, Model, any_identity
+from .models.product import Product, Resolved
+from .models.vocab import Capability, EffectKind
 
 _LABELS = {
     "scenes": "Scene",
@@ -75,7 +75,7 @@ _SAVED_ID_CHARS = 8  # enough of a saved effect's id to tell two of the same nam
 _QUOTES = "\"'\u201c\u201d\u2018\u2019"
 
 
-def supported_categories(model: Model | ModelAvailability) -> tuple[str, ...]:
+def supported_categories(model: Resolved) -> tuple[str, ...]:
     native = {"scenes"} if Capability.SCENE in model.capabilities else set()
     native |= {"reactive"} if Capability.MUSIC in model.capabilities else set()
     native |= {"video"} if Capability.VIDEO in model.capabilities else set()
@@ -87,19 +87,20 @@ def supported_categories(model: Model | ModelAvailability) -> tuple[str, ...]:
     return tuple(category for category in EFFECT_CATEGORIES if category in native | uploaded)
 
 
-def every_category(model: Model) -> tuple[str, ...]:
+def every_category(model: Product) -> tuple[str, ...]:
     """What some identity of the model takes: the choices offered before any lamp's identity is known."""
-    return supported_categories(any_identity(model))
+    available = {category for variant in model.variants for category in supported_categories(variant)}
+    return tuple(category for category in EFFECT_CATEGORIES if category in available)
 
 
-def categories_from_options(model: Model, options: Mapping[str, Any]) -> frozenset[str]:
+def categories_from_options(model: Resolved, options: Mapping[str, Any]) -> frozenset[str]:
     selected = options.get(CONF_EFFECT_CATEGORIES)
     if not isinstance(selected, list):
         return frozenset(supported_categories(model))
     return frozenset(str(value) for value in selected) & frozenset(supported_categories(model))
 
 
-def native_categories(model: Model, options: Mapping[str, Any]) -> frozenset[str]:
+def native_categories(model: Resolved, options: Mapping[str, Any]) -> frozenset[str]:
     """List built-in names from selected categories or the model's default families."""
     categories = categories_from_options(model, options)
     families = model.default_effect_families
@@ -143,7 +144,7 @@ def saved_effects(items: Sequence[Any], visible: frozenset[str] | None) -> tuple
     )
 
 
-def reserved_template_names(model: Model) -> frozenset[str]:
+def reserved_template_names(model: Resolved) -> frozenset[str]:
     """Names reserved by authoring templates and presets derived from this model."""
     labels = {"Paint"} if model.paint is not None else set()
     if model.palette is not None and {EffectKind.PALETTE, EffectKind.PALETTE_COMBINED} & model.effects.keys():
@@ -162,7 +163,7 @@ def reserved_template_names(model: Model) -> frozenset[str]:
 
 
 def entries(
-    model: Model, native: frozenset[str], *, prefix: bool, saved: Iterable[tuple[str, str, str]] = ()
+    model: Resolved, native: frozenset[str], *, prefix: bool, saved: Iterable[tuple[str, str, str]] = ()
 ) -> tuple[Entry, ...]:
     """Effect names: catalogue scenes supported by `model`'s scene axis, video modes, music modes, then saved
     effects."""

@@ -1,23 +1,13 @@
-"""What the lamp is, learned from replies and advertisements, and the model settings its rules give."""
+"""Resolve a product from the lamp's replies and advertisements."""
 
 from collections.abc import Mapping
-from dataclasses import replace
 
-from ..models.geometry import SceneGroupLayout
-from ..models.identity import AdvertisedProtocols, ProtocolSelection
+from ..models.geometry import Geometry, SceneGroupLayout
+from ..models.identity import AdvertisedProtocols, IdentityValue, ProtocolConflictError, ProtocolSelection
+from ..models.product import Product, Resolved
+from ..models.status import Read
 from ..models.versions import parse
-from ..models.vocab import (
-    Geometry,
-    IdentityValue,
-    Model,
-    ProtocolConflictError,
-    ProtocolId,
-    Read,
-    required,
-    resolve,
-    resolve_rules,
-)
-from ..protocol.advertisement import protocol_ids
+from ..protocol.advertisement import ProtocolId, protocol_ids
 
 __all__ = ["Identity", "ProtocolConflictError"]
 
@@ -25,7 +15,7 @@ __all__ = ["Identity", "ProtocolConflictError"]
 class Identity:
     """A fact about the lamp, not the connection: a disconnect never clears it, and each new connection reads it."""
 
-    def __init__(self, model: Model) -> None:
+    def __init__(self, model: Product) -> None:
         self.model = model
         self._firmware: str | None = None
         self._configured_firmware: str | None = None
@@ -40,7 +30,7 @@ class Identity:
         self.scene_groups: SceneGroupLayout = ()
         self._observation: AdvertisedProtocols | None = None
         self.queried_protocol_id: ProtocolId | None = None
-        self._resolved: tuple[tuple[object, ...], Model] | None = None
+        self._resolved: tuple[tuple[object, ...], Resolved] | None = None
 
     def configure(self, data: Mapping[str, object]) -> None:
         if not (keys := self.model.identity.configured_identity_keys):
@@ -170,31 +160,31 @@ class Identity:
             if value is IdentityValue.PROTOCOL_ID and not self.model.identity.queries_protocol
             else value.described
             for value in IdentityValue
-            if value in required(self.model)
+            if Read(value.value) in self.model.required_reads
             and not self._known(value)
             and not (value is IdentityValue.FIRMWARE and self.firmware_optional)
         ]
 
-    def factory_geometry(self) -> Geometry:
-        return resolve_rules(
-            self.model,
-            self.firmware,
-            self.hardware,
-            self.protocol_id,
-            protocol_known=self.protocol_known,
-            protocol_advertised=self.protocol_advertised,
+    def resolve(self, *, installed: bool) -> Resolved:
+        pair = self.selection.effective
+        return self.model.resolve(
+            protocol=str(pair) if pair is not None else None,
+            advertised=pair is not None and self.protocol_advertised,
+            firmware=self.firmware,
+            hardware=self.hardware,
             wifi_firmware=self.wifi_firmware,
             wifi_hardware=self.wifi_hardware,
-        ).geometry
+            lights=self.physical_ic_count if installed else None,
+            configured_strings=self.configured_strings if installed else None,
+            scene_groups=self.scene_groups if installed else (),
+        )
+
+    def factory_geometry(self) -> Geometry:
+        return self.resolve(installed=False).geometry
 
     @property
-    def current(self) -> Model:
-        """How to speak to the lamp now: the declared model while identity is being read, then the rules' outcome.
-        ProtocolConflictError while the lamp reports two protocol IDs."""
-        if self.model.identity.require_listed_protocol_id:
-            _ = self.protocol_id
-        if self.missing:
-            return self.model
+    def current(self) -> Resolved:
+        """Resolve again only when a fact used by the product changes."""
         key = (
             self.firmware,
             self.hardware,
@@ -208,19 +198,5 @@ class Identity:
             self.protocol_advertised,
         )
         if self._resolved is None or self._resolved[0] != key:
-            model = resolve(
-                self.model,
-                self.firmware,
-                self.hardware,
-                self.protocol_id,
-                protocol_known=self.protocol_known,
-                protocol_advertised=self.protocol_advertised,
-                wifi_firmware=self.wifi_firmware,
-                wifi_hardware=self.wifi_hardware,
-                lights=self.physical_ic_count,
-                configured_strings=self.configured_strings,
-            )
-            if model.scene_groups_enabled:
-                model = replace(model, scene_groups=self.scene_groups)
-            self._resolved = (key, model)
+            self._resolved = (key, self.resolve(installed=True))
         return self._resolved[1]

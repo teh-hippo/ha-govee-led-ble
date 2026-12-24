@@ -1,112 +1,30 @@
 """H7020 outdoor bulb strings."""
 
-from .. import status
-from ..vocab import (
-    BULB_RIBBON,
-    EDITOR_ROUTE,
-    FLAGGED_COLOUR_QUERY,
-    SEGMENT_READS,
-    STANDARD_MUSIC_MODES,
-    STANDARD_PALETTE,
-    STRIP_NON_MUSIC_FAMILIES,
-    VERSION_READS,
-    WORKSHOP_ROUTE,
-    Capability,
-    Case,
-    Clock,
-    ConfiguredStrings,
-    ConnectRead,
-    Control,
-    EffectKind,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    LayeredPreset,
-    Model,
-    Music,
-    Outcome,
-    PolledRead,
-    ProtocolId,
-    Queries,
-    Read,
-    Rule,
-    Scenes,
-    SectionLayout,
-    StandardCommands,
-    StandardStatus,
-    When,
-    bulb_spin_layers,
-    replace,
-)
+from collections.abc import Iterator
 
-_IDS = frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
 
-_SUPPORTED = Outcome(
-    capabilities=frozenset(
-        {
-            Capability.POWER,
-            Capability.BRIGHTNESS,
-            Capability.RGB,
-            Capability.COLOUR_TEMP,
-            Capability.SEGMENT_RGB,
-            Capability.SEGMENT_BRIGHTNESS,
-            Capability.SEGMENT_COLOUR_TEMP,
-            Capability.SCENE,
-            Capability.MUSIC,
-        }
-    ),
-    controls=frozenset({Control.CONFIGURED_STRINGS, Control.POWER_ON_BEHAVIOUR}),
-    effects={
-        EffectKind.PALETTE: EDITOR_ROUTE,
-        EffectKind.PALETTE_COMBINED: EDITOR_ROUTE,
-        EffectKind.LAYERED: WORKSHOP_ROUTE,
-    },
-    layered_presets=(
-        LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((3, 1, 3, 1, 3)), scene_code=508),
-        LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3, 1)), scene_code=508),
-        LayeredPreset(19, "Ribbon", "advanced", BULB_RIBBON, scene_code=509),
-    ),
-    music=Music(modes=STANDARD_MUSIC_MODES),
-    palette=replace(STANDARD_PALETTE, families=STRIP_NON_MUSIC_FAMILIES, combined_speed_min=1),
-    scenes=Scenes("h7020", scene_formats=frozenset({0, 1})),
-    status=StandardStatus(
-        segment_group_size=3,
-        connect=(*status.connection_reads, *SEGMENT_READS, ConnectRead(Read.GRADUAL, optional=True)),
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-)
-_BASE_CAPABILITIES = frozenset({Capability.POWER, Capability.BRIGHTNESS})
-_BASE_STATUS = StandardStatus(
-    connect=(ConnectRead(Read.POWER), ConnectRead(Read.BRIGHTNESS)),
-    polled=(PolledRead(Read.POWER, Clock.EVERY_POLL), PolledRead(Read.BRIGHTNESS, Clock.STATE)),
-)
-MODEL = Model(
-    sku="H7020",
-    identity=IdentityPolicy(
-        protocol_ids=_IDS,
-        reads=(*VERSION_READS, ConnectRead(Read.CONFIGURED_STRINGS)),
-    ),
-    capabilities=_BASE_CAPABILITIES,
-    geometry=Geometry(SectionLayout(1, 30, max_lights=30), lights=30, configured_strings=ConfiguredStrings(15, 2)),
-    commands=StandardCommands(
-        kelvin=KelvinRange(2000, 9000),
-        boolean_power_on=True,
-    ),
-    status=_BASE_STATUS,
-    rules=(
-        Rule(
-            "Outdoor bulb string admission requires protocol 1/1 or 2/1",
-            cases=(Case((When(protocol_ids=_IDS),), _SUPPORTED),),
-            otherwise=Outcome(
-                capabilities=_BASE_CAPABILITIES,
-                controls=frozenset(),
-                effects={},
-                layered_presets=(),
-                music=None,
-                palette=None,
-                scenes=None,
-                status=_BASE_STATUS,
-            ),
-        ),
-    ),
-)
+identity = product_identity(query="configured_strings", protocols=("1/1", "2/1"))
+
+
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    installation = via.strings((1, 2), bulbs=15, nominal=15)
+    bulbs = installation.lights
+    yield spec.layout(lights=bulbs)
+    if not unit.listed:
+        yield spec.light(power=via.power, brightness=via.percent)
+        return
+    yield spec.settings(installation)
+    white = via.kelvin(2000, 9000)
+
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
+    yield spec.sections(bulbs, rgb=via.rgb, white=white, brightness=via.relative_level)
+    yield spec.settings(via.restore_power)
+
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.music(unit.menu.strip_programmes, via.music, sensitivity=(0, 99))
+    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.stock_layers(recipe="spin_five", resize=False), via.workshop_then_start)
+
+    yield spec.reports(read.mode, read.sections(3), read.gradual)

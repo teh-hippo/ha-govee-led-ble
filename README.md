@@ -113,6 +113,8 @@ In **Developer tools → Actions**, search for `ha_govee_led_ble` to see the [ac
 Available controls depend on the model and firmware.
 
 - `paint_segments` sets several colour groups together.  `set_segment_color_temp` sets kelvin and `set_segment_brightness` sets a percentage.
+  On H60A6, the panel slider adjusts the whole lamp.  With protocols 1/2, 1/3 and 1/4, use `set_segment_brightness`
+  with section 13 for the panel alone or sections 1–12 for the ring.
 - `swap_light_bars` exchanges the two bars on supported pairs.  Running it twice reverses the swap.
 - H6042 has five colour sections.  Use **Gradual** to blend neighbouring sections.
   In Studio, choose a music mode to edit its palette and heavy bass.  Rhythm also offers dynamic and soft styles.

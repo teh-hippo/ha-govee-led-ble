@@ -1,103 +1,28 @@
 """H1A42 strip light."""
 
-from ..vocab import (
-    EDITOR_ROUTE,
-    FIXED_WORKSHOP_ROUTE,
-    FLAGGED_COLOUR_QUERY,
-    MUSIC_PALETTE,
-    PHYSICAL_IC_PAINT,
-    STANDARD_PALETTE,
-    VERSION_READS,
-    Capability,
-    ConnectRead,
-    Control,
-    CountedPaletteMusic,
-    EffectKind,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Music,
-    MusicCode,
-    MusicMode,
-    MusicModeOverride,
-    MusicPreset,
-    ProtocolId,
-    Queries,
-    Read,
-    Recipe,
-    RgbicMusicOptions,
-    Scenes,
-    SectionLayout,
-    StandardCommands,
-    StandardStatus,
-)
+from collections.abc import Iterator
 
-MODEL = Model(
-    sku="H1A42",
-    identity=IdentityPolicy(
-        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(1, 2)}),
-        reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
-    ),
-    capabilities=frozenset(
-        {
-            Capability.POWER,
-            Capability.BRIGHTNESS,
-            Capability.RGB,
-            Capability.COLOUR_TEMP,
-            Capability.SCENE,
-            Capability.MUSIC,
-            Capability.SEGMENT_RGB,
-            Capability.SEGMENT_COLOUR_TEMP,
-            Capability.SEGMENT_BRIGHTNESS,
-        }
-    ),
-    geometry=Geometry(SectionLayout(per_section=1, max_sections=5), lights=12, fit_layered=True),
-    commands=StandardCommands(kelvin=KelvinRange(1000, 10000)),
-    status=StandardStatus(
-        segment_group_size=4,
-        retained_palette=True,
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-    music=Music(
-        modes=(
-            MusicMode(
-                "splash", CountedPaletteMusic.PanelMode.splash, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True
-            ),
-            MusicMode(
-                "orbit", CountedPaletteMusic.PanelMode.orbit, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True
-            ),
-            MusicMode(
-                "ripple", CountedPaletteMusic.PanelMode.ripple, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True
-            ),
-            MusicMode(
-                "spring",
-                CountedPaletteMusic.PanelMode.spring,
-                MusicPreset(MUSIC_PALETTE, {}),
-                counted_palette=True,
-                palette_range=(2, 8),
-            ),
-            MusicMode(
-                "meteor",
-                CountedPaletteMusic.PanelMode.meteor,
-                MusicPreset(MUSIC_PALETTE, {}),
-                counted_palette=True,
-                palette_range=(4, 8),
-            ),
-        ),
-        recipe=Recipe.RGBIC,
-        mode_overrides={"piano_keys": MusicModeOverride(code=MusicCode.piano_keys_alternate)},
-        rgbic=RgbicMusicOptions(scaled_piano=True, scaled_day_and_night=True, zero_fountain_pieces=True),
-    ),
-    scenes=Scenes("h1a42", scene_formats=frozenset({0, 1})),
-    effects={
-        EffectKind.PAINTED: EDITOR_ROUTE,
-        EffectKind.PALETTE: EDITOR_ROUTE,
-        EffectKind.PALETTE_COMBINED: EDITOR_ROUTE,
-        EffectKind.LAYERED: FIXED_WORKSHOP_ROUTE,
-    },
-    paint=PHYSICAL_IC_PAINT,
-    palette=STANDARD_PALETTE,
-    layered_recipe=Recipe.NORMAL,
-    controls=frozenset({Control.POWER_ON_BEHAVIOUR, Control.GRADUAL}),
-)
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection
+
+identity = product_identity(query="physical_ic_count", protocols=("1/1", "1/2"))
+connection = Connection(retained_palette=True)
+
+
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    lights = read.installed_lights(nominal=12)
+    white = via.kelvin(1000, 10000)
+
+    yield spec.layout(lights=lights)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
+    yield spec.sections(lights.groups(1, limit=5), rgb=via.rgb, white=white, brightness=via.relative_level)
+    yield spec.settings(via.gradual, via.power_return)
+
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.music(unit.menu.rgbic_with_splash, via.scaled_music(piano=7, fountain_pieces=0), sensitivity=(0, 99))
+    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    yield spec.design(unit.menu.normal_layers, via.fixed_workshop_then_start)
+
+    yield spec.reports(read.mode, read.sections(4))

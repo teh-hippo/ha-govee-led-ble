@@ -3,31 +3,57 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import resolve
 from custom_components.ha_govee_led_ble.runtime.intents import ColourTemp, SegmentColourTemp, frames
-from tests.fake_lamp import frame
+from custom_components.ha_govee_led_ble.runtime.state import DeviceState
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from tests.frames import frame
 
 
 @pytest.mark.parametrize(
-    ("sku", "protocol", "mask"),
+    ("sku", "protocol", "strings", "mask"),
     [
-        ("H7020", (1, 1), "ffffff3f"),
-        ("H7020", (2, 1), "ffffff3f"),
-        ("H7029", (1, 1), "ff"),
-        ("H705A", (1, 1), "ff01"),
-        ("H705A", (1, 2), "ff01"),
+        ("H7020", "1/1", 1, "ff7f"),
+        ("H7020", "1/1", 2, "ffffff3f"),
+        ("H7020", "2/1", 2, "ffffff3f"),
+        ("H7029", "1/1", 8, "ff"),
+        ("H705A", "1/1", None, "ff01"),
+        ("H705A", "1/2", None, "ff01"),
     ],
 )
-def test_outdoor_kelvin_keeps_white_for_whole_and_partial_selection(sku, protocol, mask) -> None:
-    model = resolve(MODELS[sku], "1.00.10", "3.05.00", protocol)
+def test_outdoor_kelvin_keeps_white_for_whole_and_partial_selection(sku, protocol, strings, mask) -> None:
+    model = MODELS[sku].resolve(firmware="1.00.10", hardware="3.05.00", protocol=protocol, configured_strings=strings)
     prefix = bytes.fromhex("33 05 15 01 ff ff ff 15 7c ff ee de")
     assert frames(model, ColourTemp(5500)) == [frame(*prefix, *bytes.fromhex(mask))]
     assert frames(model, SegmentColourTemp((1, 3), 5500)) == [frame(*prefix, 5)]
 
 
-@pytest.mark.parametrize("protocol", [(1, 1), (2, 1)])
+@pytest.mark.parametrize("protocol", ["1/1", "2/1"])
 def test_h61e5_kelvin_uses_black_only_for_the_whole_strip(protocol) -> None:
-    model = resolve(MODELS["H61E5"], "1.00.10", "3.05.00", protocol)
+    model = MODELS["H61E5"].resolve(firmware="1.00.10", hardware="3.05.00", protocol=protocol)
     assert frames(model, ColourTemp(5500)) == [frame(*bytes.fromhex("33 05 15 01 00 00 00 15 7c ff ee de ff 0f"))]
     with pytest.raises(ValueError, match="does not support segment_colour_temp"):
         frames(model, SegmentColourTemp((1,), 5500))
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "blending"),
+    [
+        ("H612A", "1/1", True),
+        ("H6144", "2/1", True),
+        ("H617A", "10/1", False),
+        ("H617C", "10/1", True),
+        ("H617E", "10/1", True),
+        ("H617F", "10/1", True),
+        ("H618A", "2/1", False),
+        ("H619A", "2/1", True),
+    ],
+)
+def test_static_reply_reports_blending_independently_of_signed_temperature(sku, protocol, blending) -> None:
+    model = MODELS[sku].resolve(protocol=protocol)
+    state = DeviceState(lambda: model, retained_palette=True)
+    for payload, temperature, gradual in (("aa050d000fa0", 4000, 0), ("aa050d01ffff", -1, 1)):
+        reply = decode(model, frame(bytes.fromhex(payload)))
+        assert isinstance(reply, Reply)
+        state.observe(reply.fields, source=reply.key[0])
+        assert state.value("mode") == ("static", temperature)
+        assert state.value("gradual") == (gradual if blending else None)

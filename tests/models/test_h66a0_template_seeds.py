@@ -1,9 +1,9 @@
 """Grouped template bodies, editor inputs and grants."""
 
 import json
-from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -11,11 +11,12 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.effects.grouped import materialise
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
-from custom_components.ha_govee_led_ble.models.h66a0 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import resolve
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import layered_effect_body
 from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, frames
+
+PRODUCT = MODELS["H66A0"]
 
 
 @pytest.mark.parametrize(
@@ -27,7 +28,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, fr
     ],
 )
 def test_untouched_template_bodies(ic_count: int, digest: str) -> None:
-    model = resolve(MODEL, None, None, lights=ic_count)
+    model = PRODUCT.resolve(lights=ic_count)
     seeds = model.layered_presets
     assert tuple(seed.preset_id for seed in seeds) == tuple(range(17, 26))
     bodies = []
@@ -41,7 +42,7 @@ def test_untouched_template_bodies(ic_count: int, digest: str) -> None:
 
 
 def test_saved_grouped_presets_keep_upload_but_start_their_own_scene() -> None:
-    model = resolve(MODEL, None, None)
+    model = PRODUCT.resolve()
     for preset, selector in enumerate((503, 503, 504, 504, 506, 506, 506, 507, 507), start=17):
         draft = layered_template(model, preset)
         preview = frames(model, compile_content(model, draft).intent)
@@ -52,7 +53,7 @@ def test_saved_grouped_presets_keep_upload_but_start_their_own_scene() -> None:
 
 
 def test_edited_palettes_and_controls_reach_the_selected_layers() -> None:
-    model = resolve(MODEL, None, None, lights=81)
+    model = PRODUCT.resolve(lights=81)
     wire = bytearray()
     for preset in range(17, 26):
         draft = layered_template(model, preset)
@@ -70,7 +71,7 @@ def test_edited_palettes_and_controls_reach_the_selected_layers() -> None:
     [(19, {"palettes": [[[1, 2, 3]]]}), (21, {"direction": 1}), (24, {"value": 24})],
 )
 def test_invalid_grouped_fields_are_not_uploaded(preset, patch) -> None:
-    model = resolve(MODEL, None, None)
+    model = PRODUCT.resolve()
     draft = layered_template(model, preset)
     draft["grouped"].update(patch)
     with pytest.raises(EffectError):
@@ -79,18 +80,18 @@ def test_invalid_grouped_fields_are_not_uploaded(preset, patch) -> None:
 
 def test_fresh_grouped_input_requires_matching_geometry_and_grant() -> None:
     with pytest.raises(ValueError, match="two-byte IC count"):
-        resolve(MODEL, None, None, lights=65536)
-    model = resolve(MODEL, None, None, lights=81)
+        _ = PRODUCT.resolve(lights=65536).layered_presets
+    model = PRODUCT.resolve(lights=81)
     draft = layered_template(model, 19)
     with pytest.raises(EffectError, match="geometry"):
-        compile_content(resolve(MODEL, None, None, lights=90), draft)
-    with pytest.raises(EffectError, match="recipe"):
-        compile_content(replace(model, layered_recipe=None), draft)
+        compile_content(PRODUCT.resolve(lights=90), draft)
+    with patch.object(type(model), "layered_recipe", None), pytest.raises(EffectError, match="recipe"):
+        compile_content(model, draft)
 
 
 def test_replay_pre_extraction_stored_layers() -> None:
     stored = json.loads((Path(__file__).parent / "fixtures" / "h66a0_saved_layered.json").read_text())
-    model = resolve(MODEL, "1.06.10", "1.00.05", (10, 1))
+    model = PRODUCT.resolve(firmware="1.06.10", hardware="1.00.05", protocol="10/1")
     packets = frames(model, compile_content(model, stored).intent)
     assert packets[-1] == standard_commands.scene_selector(503)
     original = b"".join(packets[:-1]) + standard_commands.scene_selector(2002)

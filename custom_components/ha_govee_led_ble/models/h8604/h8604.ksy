@@ -242,7 +242,7 @@ types:
           standard_status::domain::dreamview_module: dreamview_module_reply
           standard_status::domain::colour_mode: colour_mode
           standard_status::domain::firmware: version_reply
-          standard_status::domain::relative_brightness: relative_brightness_reply
+          standard_status::domain::relative_brightness: standard_status::relative_brightness_reply
           standard_status::domain::display_setting: display_setting_state
           standard_status::domain::hardware: device_info
           standard_status::domain::wifi_firmware: version_reply
@@ -1192,19 +1192,6 @@ types:
   version_reply:
     seq:
       - id: text_bytes
-        size-eos: true
-  relative_brightness_reply:
-    doc: Brightness of each screen edge, as a percentage of the strip's.
-    seq:
-      - id: selector
-        contents: [0x01]
-      - id: num_edges
-        type: u1
-      - id: edges
-        type: u1
-        repeat: expr
-        repeat-expr: num_edges
-      - id: unknown_tail
         size-eos: true
   hdmi_input_reply:
     seq:

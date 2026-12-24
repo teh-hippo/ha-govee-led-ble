@@ -81,6 +81,10 @@ types:
     seq:
       - id: switches
         type: flags
+      - id: appearance
+        type: appearance
+  appearance:
+    seq:
       - id: top_kelvin
         type: u2be
       - id: ripple_speed

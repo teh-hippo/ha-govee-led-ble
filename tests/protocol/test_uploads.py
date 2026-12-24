@@ -1,7 +1,5 @@
 """Uploads that do not join up are refused before anything is sent."""
 
-from dataclasses import replace
-
 import pytest
 from kaitaistruct import KaitaiStructError
 
@@ -31,9 +29,12 @@ from custom_components.ha_govee_led_ble.protocol.writers.standard_commands impor
     rhythm_flag_music_selector,
 )
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
-from tests.fake_lamp import frame
-from tests.lamps import HRGBIC, HVIDEO, PARTS
+from tests.frames import frame
+from tests.lamps import EARLY_RECEIVER, HTRANSFER
+from tests.lamps import HRGBIC as STRIP
 
+HRGBIC = STRIP.resolve()
+HVIDEO = EARLY_RECEIVER.resolve()
 SCHEMA = HRGBIC.schema
 PIANO_KEYS = 0x34
 UPLOAD = palette_diy([(1, 0)], 50, [(255, 0, 0), (0, 0, 255)], combined=False)
@@ -170,7 +171,7 @@ def test_a_broken_upload_is_refused(frames: list[bytes], reason: str) -> None:
     [
         (HVIDEO, early_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)),
         (HRGBIC, UPLOAD),
-        (replace(PARTS, sku="HTRANSFER"), fragment_word_indexed(0x58, bytes(45))),
+        (HTRANSFER.resolve(), fragment_word_indexed(0x58, bytes(45))),
     ],
 )
 def test_command_before_upload_trailer_is_refused(model, upload) -> None:
@@ -221,7 +222,7 @@ def test_word_indexed_upload_round_trip_has_no_padding_and_a_short_terminator(si
 
 
 def test_word_indexed_upload_acknowledges_only_the_end_and_uses_the_subtype() -> None:
-    model = replace(PARTS, sku="HTRANSFER")
+    model = HTRANSFER.resolve()
     sent = fragment_word_indexed(0x58, bytes(45))
     key = ("ack", 0xA4, 0x58)
     assert reply_keys(model, sent) == [None] * (len(sent) - 1) + [key]

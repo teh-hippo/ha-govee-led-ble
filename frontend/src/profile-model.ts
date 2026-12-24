@@ -1,11 +1,30 @@
 import type {
   MusicProfileContent,
+  MusicSettings,
   VideoProfileContent,
   VideoSettingDescriptor,
 } from "./types";
 import { cloneRgb } from "./ui-utils";
 
 export type MusicStyleValue = "dynamic" | "calm";
+
+export function positionalMusicControls(
+  settings: MusicSettings,
+  parameters: MusicProfileContent["parameters"],
+  update: (key: string, value: number) => void,
+) {
+  if (!settings.positional_day_and_night) return undefined;
+  const { segment_count: speed, speed: fade } = settings.parameters;
+  if (speed?.kind !== "number" || fade?.kind !== "number") throw new Error("Invalid Day and Night settings");
+  return {
+    speed: typeof parameters.segment_count === "number" ? parameters.segment_count : speed.default,
+    min: speed.min,
+    max: speed.max,
+    fade: (parameters.speed ?? fade.default) === 1,
+    setSpeed: (value: number) => update("segment_count", value),
+    setFade: (enabled: boolean) => update("speed", enabled ? 1 : fade.default),
+  };
+}
 
 export const MUSIC_STYLE_HELP = {
   label: "Style information",

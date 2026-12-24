@@ -500,6 +500,7 @@ enums:
     0x04: palette_diy
     0x07: graffiti_scene
     0x0a: compose_scene
+    0x0b: lamp_presets
     0x41: music_body
     0x53: curtain_picture
     0x54: curtain_animation

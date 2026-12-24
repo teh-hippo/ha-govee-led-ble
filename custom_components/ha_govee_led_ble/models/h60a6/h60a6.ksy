@@ -105,6 +105,7 @@ types:
         valid:
           any-of:
             - standard_queries::domain::power
+            - standard_queries::domain::colour_mode
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
             - standard_queries::domain::segments
@@ -114,6 +115,7 @@ types:
           switch-on: domain
           cases:
             'standard_queries::domain::power': zero_body
+            'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::firmware': zero_body
             'standard_queries::domain::hardware': hardware_query_body
             'standard_queries::domain::segments': segment_query_body(4)
@@ -130,6 +132,7 @@ types:
         valid:
           any-of:
             - standard_status::domain::power
+            - standard_status::domain::colour_mode
             - standard_status::domain::firmware
             - standard_status::domain::hardware
             - standard_status::domain::segments
@@ -139,6 +142,7 @@ types:
           switch-on: domain
           cases:
             'standard_status::domain::power': power_reply
+            'standard_status::domain::colour_mode': mode_reply
             'standard_status::domain::firmware': version_reply
             'standard_status::domain::hardware': hardware_version_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
@@ -301,6 +305,17 @@ types:
         size: 15
   zero_body:
     seq:
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  colour_mode_query_body:
+    seq:
+      - id: selector
+        type: u1
+        enum: standard_queries::colour_request
+        valid:
+          any-of: [standard_queries::colour_request::flagged]
       - id: zeros
         type: u1
         valid: 0
@@ -856,12 +871,15 @@ types:
         size-eos: true
   static_reply:
     seq:
-      - id: unknown_flag
+      - id: temperature_selected
         type: u1
-      - id: kelvin
+      - id: temperature
         type: s2be
       - id: unknown_tail
         size-eos: true
+    instances:
+      kelvin:
+        value: 'temperature_selected == 1 and temperature > 0 ? temperature : 0'
   colour_reply:
     seq:
       - id: rgb

@@ -2,18 +2,16 @@
 
 These are integration contracts, not evidence of device behaviour.  Start with [model evidence](evidence.md).
 
-## Model grants and rules
+## Compositional model declarations
 
-- **Rules:** one per reachable check that changes what the lamp takes. A rule sets only the **facets** that check
-  decides: a whole setting, a field (`setting.field`), a mapping entry, or a set member such as
-  `capabilities.segment_brightness`. Derive values that follow from another setting. `mirrors`
-  names the check concisely without repeating the `When(...)` thresholds. Where we follow a real lamp against the
-  reference, the text includes "Deviation:" with the evidence, and `known-problems.md` lists it.
-- **Capabilities:** granted only by evidence, listed explicitly. One that some lamps lack is withheld by the rule of
-  the check that decides it.
-- **Controls and registers:** each `Model.controls` grant needs evidence from a reachable screen or device-settings
+- **Selection:** `Product.resolve` evaluates `describe` for one identity.  Use the
+  [typed vocabulary](models.md#layout-of-__init__py), not a sequence of overrides on a sibling model.
+  Follow the [evidence guide](evidence.md) for exceptions.  Document only user-facing limitations in [known problems](known-problems.md).
+- **Capabilities:** `Resolved.capabilities` derives from the selected operations.  An editor, an activation
+  command and an observable result are three separate claims.
+- **Controls and registers:** each `Resolved.controls` grant needs evidence from a reachable screen or device-settings
   page.  Check existing controls before [proposing a new one](models.md#approval-boundaries).
-  `Model.control_spec` resolves the register or read, options and defaults from `CONTROL_SPECS`, which also determines
+  `Resolved.control_spec` resolves the register or read, options and defaults from `CONTROL_SPECS`, which also determines
   write limits.  `CAMERA_CONTROLS` selects the four camera controls.  Reads follow `status.bulk` or `Queries`
   like any other value; [`tests/models/check.py`](../tests/models/check.py) enforces the model requirements.
 
@@ -22,7 +20,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 - **Identity reads:** `IdentityPolicy.reads` defaults to `VERSION_READS` (firmware, then hardware).
   Append only the extra identity reads this lamp needs, such as `WIFI_VERSION_READS` or `Read.PHYSICAL_IC_COUNT`.
   Declare `Read.PROTOCOL_ID` when a query supplies the ID.  With `prefer_advertised_protocol_id`, a known advertised
-  pair takes precedence and skips the query.  `When(advertised_only=True, ...)` excludes a query-only match.
+  pair takes precedence and skips the query.  Use `unit.advertised` where a query-only match does not qualify.
   Reads used only for network setup or update checks do not belong in the BLE control path.
   Use `optional=True` only where the reference goes on without a reply, as for
   Wi-Fi versions, or where an owner's lamp is known not to answer. A required identity read whose opcode must answer but whose value can be empty declares a finite,
@@ -30,7 +28,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   preserves the last known identity. Use `standard_status::payload_version_body` only for versions read from the entire reply payload.
 - **Initial state:** `StandardStatus.connect` runs after [identity resolution](architecture.md#31-identity-and-rules).
   Its default `STANDARD_READS` comprises `status.connection_reads` and `SEGMENT_READS`, not identity reads.
-  Controls in `Model.setting_reads` are read
+  Controls in `Resolved.setting_reads` are read
   automatically after `connect`; do not list them there. Their replies are optional except blending. Use `write_only_registers` when a setting has an
   acknowledged write but no evidenced read. Do not query unused values,
   such as a Wi-Fi MAC, serial numbers, schedules, timers or Wi-Fi versions no rule checks.
@@ -92,7 +90,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 - **Blank-screen timers:** select `Video.blank_screen_timer_choices` only where the reachable editor offers those
   delays. This limits explicit profile authoring, not observed values or restoration.
 - **Blank-screen detection:** the integration maps 1 to low brightness and other values to same tone, encoded as 2.
-- **White balance calibration:** `Model.calibrate_white_balance` exposes a one-shot configuration button.
+- **White balance calibration:** `Resolved.calibrate_white_balance` exposes a one-shot configuration button.
   A write acknowledgement is not completion; only the separate completion report finishes the request.
   With no completion after 30 seconds, the result remains unknown and the action is not replayed.
   Gate `Control.WHITE_BALANCE_CALIBRATED` separately for lamps that can report their calibration status.
@@ -174,7 +172,7 @@ against its schema, including reports the lamp sends without a request.
   For `EffectKind.SIZED_PALETTE`, the family instead lists its named `SizedPaletteVariant` options and minimum palette
   sizes. Studio derives speed and conditional direction from the sized format; the lamp's schema still admits the
   upload and its selector independently.
-- **Geometry and recipes:** `Model.geometry` holds `Geometry(sections, lights, fit_layered, configured_strings)`, where
+- **Geometry and recipes:** `Resolved.geometry` holds `Geometry(sections, lights, fit_layered, configured_strings)`, where
   `sections` is a fixed count or a `SectionLayout` resolved from the installed light count or configured strings times
   lights per string. `lights` is the nominal physical light count, and `fit_layered` fits authored layered uploads to
   the resolved light count. Light-dependent music modes and
@@ -205,7 +203,7 @@ against its schema, including reports the lamp sends without a request.
   byte codes. A gated family requires a non-`None` set; an empty set or omitted code means `False`. Fixed `True`
   codes are permitted no-ops, while fixed `False`, absent or invalid codes are rejected. Family codes must be unique.
   Hardware can own `palette.families`, firmware can own `palette.multi_families`, and protocol can independently
-  own the existing single and combined routes. `build()` resolves gated flags after all rules. Only an opted-in
+  own the existing single and combined routes.  Resolve gated flags against the selected palette.  Only an opted-in
   profile with no effective multi support loses an existing combined route; resolution never inserts a route,
   inherits a transfer or changes fixed profiles that retain the default `multi_families=None`.
   Resolved families retain their original gated policy through dataclass copies and repeated identity builds;
@@ -235,7 +233,7 @@ The manual setting takes effect on a successful command acknowledgement.  The al
 It reads the lamp's choice on connection and uses the write acknowledgement to confirm changes.
 It is separate from the light's brightness level.
 
-`Outcome(scene_groups=True)` enables the lamp's own scene groups.  The runtime reads the layout (`AA 48`) before every
+`yield spec.actions(via.scene_groups)` enables the lamp's own scene groups.  The runtime reads the layout (`AA 48`) before every
 group write and refuses a layout that changed since it was compiled.  Assignments name a scene for every reported group
 and are confirmed by the colour-mode reply.  The Studio layout editor is a separate device action: it sends the edit
 session open (`33 46 00`), the saved layout (`33 48 01`) and close (`33 46 01`), then reads the layout back.  Each group

@@ -43,7 +43,7 @@ Tests preserve independently established expectations; they do not establish dev
 2. Kaitai schemas define message layouts: one `.ksy` per SKU, holding every message that lamp takes and sends.
    The integration checks every outgoing frame against the model's schema before sending it.
    [What is common and what belongs to a model](#what-is-common-and-what-belongs-to-a-model) decides what may be shared.
-3. A model declares, and holds code only for an ability of its own. Its `Model` declaration grants capabilities.
+3. A model composes typed declarations.  The selected operations determine its capabilities.
    The model chooses which presets it offers, their order, editor limits and activation route.
    Shared code performs operations such as building a layer pattern. Sharing a pattern does not share a menu.
    Generalise the capability, not the wire format. Two lamps can share a power intent and confirmation pipeline
@@ -134,7 +134,8 @@ HA requires platform modules at the integration root, so the HA layer stays ther
 **Where a shared change lives:**
 
 - **Wire layouts, writers and scales:** `protocol/blocks/*.ksy`, `protocol/writers/`, `protocol/converters.py`; one frame's header, checksum and schema guard in `protocol/frame.py`; multi-frame uploads in `protocol/transport.py`.
-- **Model declarations:** `models/vocab.py` defines `Model` and typed rule outcomes.  `models/rules.py` resolves them.  `tests/models/check.py` checks each model.
+- **Model declarations:** `models/product.py` defines the vocabulary.  `Product.resolve` evaluates a model's
+  `describe` function for a `Unit` and returns a `Resolved` product.  Shared route binders consume those declarations.
 - **Connection, identity and state:** `runtime/link.py`, `identity.py`, `state.py`, `device.py`.
 - **Command planning and execution:** `runtime/intents/` builds frames, `operations.py` defines expected results,
   `commands.py` coordinates operations, `policy.py` holds command decisions, `exchange.py` correlates writes and replies, and `status.py` decodes replies.
@@ -150,17 +151,14 @@ protocol/blocks/               # shared Kaitai, neutral names (never a SKU name)
 models/
   h617a/
     h617a.ksy                  # every message this lamp takes and sends
-    __init__.py                # product facts + protocol IDs + rules + capability mapping (typed Python, §3.1)
+    __init__.py                # identity, connection and describe(unit, spec, via, read)
     …                          # the files a model has, and the evidence each needs: docs/models.md
 ```
 
 - **How a lamp is identified and what it may do** is §3.1.
-- **Model files are typed Python data** (smaller than YAML, fails at import with file and line, and needs no
-  loader). Select sets and routes by domain: `capabilities.segmented_rgbic`, `effects.editor_routes`,
-  `status.connection_reads` and `scenes.operations_with_layered_format_zero`.  Keep geometry, music and layered presets
-  in their respective modules.  A layered preset chooses the appearance; the schema defines the layout.
-  `tests/models/check.py` validates every model (Kaitai paths exist, params allowed per axis). Axis parameters are typed
-  per axis, not free dicts.
+- **Compositional model declarations** use a typed Python vocabulary for capabilities, operations and observations.
+  [Model authoring](models.md#layout-of-__init__py) describes the inputs.  A model selects operations, not
+  a parent model whose unrelated behaviour it must inherit.
 - **How a capability becomes bytes:** each block has one Python writer (`protocol/writers/`).
   The model maps a capability to a writer and converter. Every outgoing command, query and upload frame is parsed back
   with the SKU's own root schema before sending, and refused if it doesn't parse. The schema's `write` type guards
@@ -174,8 +172,8 @@ models/
   per string gives the light count used to resolve the section layout. Geometry never comes from an advertisement
   (#548, #560).
   An accepted installed count also replaces the physical light count when logical sections are fixed; it does not
-  change those sections. Runtime validates it against the raw Model's factory geometry after ordinary Rules,
-  before installed-count substitution. Recipes and effect compilation consume the resolved count.
+  change those sections.  Validate the reported count against the factory geometry for the selected identity
+  before substituting it.  Recipes and effect compilation consume the resolved count.
 - **A different write is a different writer.** A lamp that writes a value another way gets its own, never a byte rewrite of another lamp's frame.
 - **Capabilities are explicit facts** in the mapping.
 - **One status shape.** `runtime/status.py` decodes replies into `Reply` and `Ack` values, the same for every model.
@@ -197,10 +195,10 @@ models/
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
 | Wi-Fi hardware / firmware version | The Wi-Fi chip's own versions, reported by models with one (H6199, queries `0x20` and `0x21`). Part of identity where a model reads them: the H6199's video settings depend on them, as in the reference. |
 | Observation | What this lamp advertised or returned in a reply.  An entry fallback is configuration, not an observation. |
-| Identity policy | `Model.identity`: the accepted names and IDs, required and optional reads, fallbacks and selection rules.  Fixed before any capability rule runs. |
-| Selected identity | The inputs to the model's rules.  Keep the ID supplied by the lamp or configuration distinct from the effective ID used for rules.  Neither is a universal controller generation. |
-| Rule | A model setting that depends on identity, written as data. |
-| Facet | One thing a rule can set: a whole setting, a field (`scenes.scene_formats`), a mapping entry, or a set member (`capabilities.segment_brightness`). |
+| Identity policy | `Product.identity`: accepted names and IDs, identity reads and fallbacks, fixed before selection. |
+| Selected identity | Inputs to `describe`.  Distinguish the observed or configured ID from the effective ID. |
+| Declaration | A typed description of a target, operation, menu or observation selected for that identity. |
+| Resolved product | The selected declarations and their bound routes for one set of inputs. |
 
 Retired: **revision**, **partition**, **variant** (as an identity), **pact**, **goods type**, **profile**, **grammar**, and
 the group names `modern`, `hw102`, `legacy` and `pending`.
@@ -283,16 +281,15 @@ or the retained palette read.
   not the queries needed to select them.  We do not set the clock because we offer no timers.
 - `status.polled`: which values a held connection asks for again and on which schedule (§6).
   `reread_on` names events that repeat the state and settings reads, currently power changing outside the integration.
-  Lamp reports and the confirmation reads in `Model.confirm` also keep values current.
+  Lamp reports and the confirmation requirements in `Resolved.evidence` also keep values current.
 
 **Worked out from the identity as it is now.** Anything that depends on a lamp's identity (its
 Studio categories, the features and effects it offers, the route an effect starts by and what Studio then expects to
 see) is worked out from that lamp's resolved identity, never from the model as declared and never kept from before
 setup read it. While the entry is loaded, rule and protocol-ID changes reload the entry; a light-count change updates
 the resolved geometry in place without dropping a held connection.
-`any_identity(model)` returns `ModelAvailability`, the union across rule outcomes for entity creation, setup
-options and Studio registration.  It has no writers.  A feature in that union need not work on this lamp.
-Use the resolved `Model` for entity availability, Studio's device catalogue, validation and transmission.
+Use `Product.variants` for model-wide discovery.  A feature in that union need not work on this lamp.
+Use `Resolved` for entity availability, Studio's device catalogue, validation and transmission.
 Keep `Capability` for light operations, `Control` for settings and `EffectKind` for effect routes.
 Seeing a reply is not by itself a grant to edit or send the corresponding effect.
 
@@ -304,28 +301,22 @@ An incomplete or unrecognised name cannot change this selection.  A complete `GB
 and protocol ID selects the advertised controller again.  A lamp without an ID matches only cases that do not test it.
 The first protocol ID a lamp reports is recorded; the entry reloads only if the settings it resolves, or a protocol ID seen before, change. Only `x.yy.zz` versions parse; anything else leaves that value unknown.
 
-**Rules are data, not code.** Any model setting may vary with identity: how the lamp speaks (a status layout, a write
-format) as well as which features it has. A rule is an ordered list of cases, each a condition and an outcome, ending
-in a written "otherwise". For example, H618A segment read-back: protocol 3/1 on hardware 3.00.00 or later gets
-four per page (a labelled deviation); otherwise three per page.
+**Select only what the evidence decides.** Write ordinary Python conditions in `describe`.
+For example, H618A protocol 3/1 on hardware 3.00.00 or later reads four sections per page, otherwise three.
+The page width does not select scene formats.  A section writer can be present without a page reader.
+Derive consequences in the shared binder rather than repeating a predicate for every consumer.
 
-**One rule per reference check.** A rule mirrors exactly one check and names it, because the
-reference sometimes has several different checks for one feature. A rule gives only the facets that check decides. One check may
-decide several facets (the H6199's command language decides its writers, music and status). No two rules give the
-same facet, so rules never conflict and their order does not matter. A value that follows from another is worked out,
-never stated: where an identity does not read its section pages, its section writes are confirmed by acknowledgement.
-Whatever must cover every identity (entities, effect names, the checker) resolves the model for sample identities
-(each version a rule names, the one just above an exact one, the lowest, an optional version unreported, every
-listed protocol ID and none), the checker cannot tell which combinations a lamp can report. The checker flags a rule whose facets change
-independently across its cases: that is two checks welded into one.
+`Product.variants` samples protocol IDs and version boundaries, including checks discovered inside earlier branches.
+It merges equal declarations, not equivalent controller histories.  Compare the
+[operation inventories](evidence.md#compare-operation-inventories) to distinguish reused behaviour from unverified overlap.
 
 Palette admission keeps three decisions separate: hardware selects the family roster and fixed or gated policy,
 firmware supplies admission for gated families, and protocol selects the existing single and combined routes.
-After every rule, model building resolves the flags and may remove an unsupported opted-in combined route.
+When binding the declarations, model building may remove an unsupported opted-in combined route.
 It never adds a route or inherits a transfer; the [palette data contract](model-contracts.md#model-structure-and-reusable-features)
 owns the sentinel, admission set and validation bounds.
 
-The conditions a rule may use are:
+Identity predicates include:
 
 - protocol ID is one of a list;
 - firmware or hardware is at least a value;
@@ -335,14 +326,13 @@ The conditions a rule may use are:
 - the Wi-Fi firmware is at least a value;
 - the Wi-Fi hardware is at least a value, or exactly one of a list.
 
-Conditions inside one alternative must all hold. A rule may list alternatives, and any one passing is enough.
 Versions compare part by part as numbers, the way the reference behaviour compares them, including across chip
 families. One shared helper (`models/versions.py`) parses versions; no model does its own number handling.
 
 `Pacing` sets model defaults for timeouts, polling and connection release before identity is known.
-Keep waits specific to the operation, such as identity reads or [A3 uploads](known-problems.md#hardware-evidence-and-limits).
+Keep waits specific to the operation, such as identity reads or A3 uploads.
 
-**No catch-alls.** A rule's "otherwise" is a written outcome for one setting.  Resolve identity before applying rules.
+**No catch-alls.** Resolve identity before selecting operations.  Check missing values independently of older versions.
 
 **Deliberate deviations are labelled.** Where a real lamp contradicts the reference behaviour, the rule says so and
 points to the evidence. Example: an H618A on protocol 3/1 with hardware 3.08.01 and firmware 1.00.11 gives complete
@@ -364,9 +354,20 @@ shared code.
 | H618A | 2/1, 3/1 | Segment read-back: the two cases above. Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02, or 3/1 on hardware ≥ 3.00.00 (observed on hardware 3.08.01, firmware 1.00.11). |
 | H6199 | 1/1, 2/1, 3/1, 4/1 | Writers: 1/1 uses its own brightness, colour, music and DIY upload writers. Each reference check has its own rule (scene uploads and video sound effects, relative brightness and blank screen, white balance, camera controls, DreamView and group brightness), using protocol ID, hardware ranges and firmware. |
 **Product type** stays a documentation hint about which SKUs may behave alike. It is never a rule input.
-Bluetooth-name and handshake-marker rule conditions are [not built](known-problems.md#unbuilt-features-and-known-defects).
+Bluetooth-name and handshake-marker rule conditions are not implemented.
 
 ## 4. Runtime responsibilities
+
+### Bluetooth encryption limits
+
+The lamp determines the wire format.  Changing the cipher in Home Assistant alone would prevent communication.
+
+- **V1** uses AES-ECB for complete blocks and RC4 for the remainder.  Messages are not authenticated.
+  Do not rely on this protocol to protect sensitive data or verify who sent a command.
+- **V2** uses a single AES-ECB block for key derivation and AES-GCM for payloads.
+  Small writes use the fragmented 12-byte-tag format.  The integration does not send fragmented 16-byte-tag requests.
+
+### Connections and writes
 
 Entities subscribe to a `DataUpdateCoordinator`. HA selects the Bluetooth adapter or proxy and manages connection slots.
 The integration uses characteristics from the connected lamp's light service. A write returning does not confirm the lamp applied it.
@@ -414,11 +415,11 @@ optional features; wrappers keep the classification of a failure (connection fai
 **Settings** (as the reference has them). A setting is a lamp value
 that changes only by command, such as white balance, blank screen or a camera register. Each is one building block:
 a query, reply and write in the model's `.ksy`, a `Read` named after the reply field, and an intent. The rules say which
-settings an identity has (`Model.setting_reads`).
+settings an identity has (`Resolved.setting_reads`).
 
 A one-value setting is a `Register` (gradual, strip direction, camera position), written with `SetRegister` and
 read back by its own query. A register is independent of how it is shown: H6199's camera gradient select and a
-strip's gradual switch (`Model.controls`) both write the gradual register, and neither brings the other. A
+strip's gradual switch (`Resolved.controls`) both write the gradual register, and neither brings the other. A
 register's entity exists while any identity of the model shows it, and is unavailable on one that does not.
 
 - **When to read:** when a link opens, and after the routine poll sees power change outside the integration (a
@@ -432,7 +433,7 @@ register's entity exists while any identity of the model shows it, and is unavai
 
 **Parts** (as the reference shows a lamp built from separate lights: one device, a control block per
 part). A **part** is a physically separate light of one lamp, such as a panel and a ring, or two bars. The model lists
-its parts (`Model.parts`); each names its segments of the lamp, its number in the part enable command and the light
+its parts (`Resolved.parts`); each names its segments of the lamp, its number in the part enable command and the light
 status report, and what its light takes (colour, Kelvin, and brightness of its own segments or of the whole lamp).
 Home Assistant shows one device with the main light and one light per part (`{addr}_{key}`, translation key `key`),
 as integrations with segmented lamps do. A part's light is on while the lamp and the part are both on; turning it on
@@ -529,7 +530,7 @@ play scenes and music with no DIY, or take single but not multi DIY (H6022). Whe
 temporary start code or a number from a range, which the integration derives and never asks for) is a lamp fact on its route; a mode
 reply that names a start code does not prove what content is there.
 
-`Model.effects` maps each uploaded effect kind the lamp takes (painted, palette, combined palette, layered) to its
+`Resolved.effects` maps each uploaded effect kind the lamp takes (painted, palette, combined palette, layered) to its
 `EffectRoute`: the upload format (`Transfer.BYTE_INDEX` or `Transfer.EARLY`), the selector that starts
 it (`Start.DIY` or `Start.SCENE`), and its start code or slot range. Rules vary the map like any setting. The frame
 guard lets an upload travel only in a transfer one of the model's routes declares; A3 also carries scenes and music
@@ -546,8 +547,8 @@ brightness zones for Video. A new editor or control is shared and added with the
 Multi-part authoring is [not built](known-problems.md#unbuilt-features-and-known-defects).
 
 **Scenes and defaults.** A lamp's scenes are its own catalogue's, the raw `scenes.json`, loaded once and lazily off
-the event loop, never per device. Music, video and scene defaults come from `scenes.json`, `Model.music` and
-`Model.video`. Names from other catalogues are a [compatibility concern](compatibility.md).
+the event loop, never per device. Music, video and scene defaults come from `scenes.json`, `Resolved.music` and
+`Resolved.video`. Names from other catalogues are a [compatibility concern](compatibility.md).
 
 **The integration validates; the panel asks.** A draft is checked by the `validate` command with content, the same
 compile that runs on apply, and the panel shows the reasons it returns. The panel uses the description's ranges only

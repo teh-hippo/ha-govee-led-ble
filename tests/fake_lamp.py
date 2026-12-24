@@ -9,7 +9,6 @@ from collections.abc import Callable
 from contextlib import asynccontextmanager
 from contextvars import Context
 from dataclasses import dataclass, field
-from functools import reduce
 from typing import Any, Literal
 
 from bleak.assigned_numbers import CharacteristicPropertyName
@@ -19,18 +18,12 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pytest_homeassistant.components.bluetooth import MockBleakClient
 
+from custom_components.ha_govee_led_ble.models.geometry import SectionLayout
+from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import (
-    COLOUR_SEGMENTS,
-    IdentityValue,
-    Model,
-    PartDialect,
-    Read,
-    SectionLayout,
-    WholeColourLayout,
-    required,
-    resolve,
-)
+from custom_components.ha_govee_led_ble.models.status import PartDialect, Read, WholeColourLayout
+from custom_components.ha_govee_led_ble.models.vocab import COLOUR_SEGMENTS
+from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.encryption import (
     SCHEMA,
     Encryption,
@@ -49,7 +42,6 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     EARLY_UPLOAD_PREFIX,
     ENCRYPTION_UUID,
     FINAL_BYTE_INDEX,
-    FRAME_SIZE,
     LIGHT_SERVICE_UUID,
     QUERY_PREFIX,
     READ_UUID,
@@ -60,9 +52,10 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
 from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
-from tests.lamps import SYNTHETIC_MODELS
+from tests import ADDRESS
+from tests.frames import frame
+lazy from tests.lamps import SYNTHETIC_MODELS
 
-ADDRESS = "AA:BB:CC:DD:EE:FF"
 OTA_SERVICE_UUID = "00010203-0405-0607-0809-0a0b0c0d1912"
 V1_SESSION_KEY = bytes(range(0x10, 0x20))
 HandshakeAction = Literal[
@@ -132,16 +125,11 @@ _DREAMVIEW_BODY = {  # the bytes each setting's command and reply share
 }
 
 
-def frame(*parts: int | bytes) -> bytes:
-    body = b"".join(bytes([part]) if isinstance(part, int) else part for part in parts).ljust(FRAME_SIZE - 1, b"\0")
-    return body + bytes([reduce(lambda a, b: a ^ b, body)])
-
-
 @dataclass(frozen=True)
 class Speaks:
     """What a lamp is, as hardware shows it."""
 
-    model: Model
+    model: Resolved
     name: str
     firmware: bytes
     hardware: bytes  # as the reply carries it after HARDWARE_PREFIX
@@ -170,14 +158,14 @@ class Speaks:
 
 
 def lamp_for(sku: str) -> Speaks:
-    model = SYNTHETIC_MODELS[sku] if sku in SYNTHETIC_MODELS else MODELS[sku]
-    video = model.video is not None
+    model = MODELS.get(sku) or SYNTHETIC_MODELS[sku]
+    video = any(variant.video is not None for variant in model.variants)
     protocol_id = (
-        ((2, 1) if video and (2, 1) in model.identity.protocol_ids else max(model.identity.protocol_ids))
-        if IdentityValue.PROTOCOL_ID in required(model) and model.identity.protocol_ids
+        (ProtocolId(2, 1) if video and (2, 1) in model.identity.protocol_ids else max(model.identity.protocol_ids))
+        if Read.PROTOCOL_ID in model.required_reads and model.identity.protocol_ids
         else None
     )
-    queried = Read.PROTOCOL_ID in model.reads
+    queried = model.identity.queries_protocol
     advertised = (
         {0x8803: b"\xec" + protocol_id[0].to_bytes(2, "big") + bytes([protocol_id[1]])}
         if protocol_id is not None and not queried
@@ -186,21 +174,20 @@ def lamp_for(sku: str) -> Speaks:
     wifi = (b"1.00.30", b"1.03.00") if video else None
     firmware = b"1.10.04" if video else b"1.06.10"
     hardware = b"3.02.01" if video else b"3.08.01" if protocol_id == (3, 1) else b"1.00.05"
-    sections = model.geometry.sections
-    lights = None
-    if Read.PHYSICAL_IC_COUNT in model.reads or Read.PHYSICAL_IC_COUNT in model.status.bulk_connect:
-        lights = model.lights
-        if lights is None and isinstance(sections, SectionLayout) and model.geometry.configured_strings is None:
-            lights = sections.max_sections * sections.per_section
-    resolved = resolve(
-        model,
-        firmware.decode(),
-        hardware.decode(),
-        protocol_id,
+    resolved = model.resolve(
+        firmware=firmware.decode(),
+        hardware=hardware.decode(),
+        protocol=str(protocol_id) if protocol_id else None,
+        advertised=bool(advertised),
         wifi_firmware=wifi[0].decode() if wifi else None,
         wifi_hardware=wifi[1].decode() if wifi else None,
-        lights=lights,
     )
+    sections = resolved.geometry.sections
+    lights = None
+    if Read.PHYSICAL_IC_COUNT in resolved.reads or Read.PHYSICAL_IC_COUNT in resolved.status.bulk_connect:
+        lights = resolved.lights
+        if lights is None and isinstance(sections, SectionLayout) and resolved.geometry.configured_strings is None:
+            lights = sections.max_sections * sections.per_section
     prefix = (model.identity.protocol_id_names or ("ihoment_",))[0]
     if model.identity.protocol_routes:
         prefix = next(prefixes[0] for prefixes, ids in model.identity.protocol_routes if protocol_id in ids)

@@ -12,7 +12,7 @@ from .layered_presets import (
     _brightness,
     _layer,
 )
-from .music import MUSIC_PALETTE
+from .music import MUSIC_PALETTE, Rgb
 
 _STILL = LayeredMovementSpec(0, 0, False, False, 0)
 
@@ -68,7 +68,7 @@ def shower_layers(lights: int) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
     return shower, shower_reverse
 
 
-def bloom_layers(lights: int) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
+def bloom_layers(lights: int, *, sweep: tuple[Rgb, ...] = MUSIC_PALETTE) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
     colours = MUSIC_PALETTE
     bloom_twinkles = tuple(
         _layer(
@@ -94,12 +94,12 @@ def bloom_layers(lights: int) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
             overall_movement=_STILL,
             priority=priority,
         )
-        for palette, width, direction, priority in ((colours, lights, 0, 1), (((0, 0, 0),), 1, 0, 0))
+        for palette, width, direction, priority in ((sweep, lights, 0, 1), (((0, 0, 0),), 1, 0, 0))
     )
     bloom_out = tuple(
         replace(
             layer,
-            palette=colours[index::2],
+            palette=sweep[index::2],
             area=LayeredAreaSpec(index * 5, 5),
             selection=QuantitySelection(lights // 2, continuous=True),
             selected_movement=replace(layer.selected_movement, direction=index * 2),
@@ -113,8 +113,7 @@ def bloom_layers(lights: int) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
     return (*bloom_twinkles, *bloom_sweep), (*bloom_twinkles, *bloom_reverse), (*bloom_twinkles, *bloom_out)
 
 
-def stack_layers() -> tuple[tuple[LayeredLayerSpec, ...], ...]:
-    colours = MUSIC_PALETTE
+def stack_layers(*, sweep: tuple[Rgb, ...] = MUSIC_PALETTE) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
     stack = tuple(
         _layer(
             palette=palette,
@@ -126,8 +125,8 @@ def stack_layers() -> tuple[tuple[LayeredLayerSpec, ...], ...]:
             priority=priority,
         )
         for palette, continuous, direction, speed, priority in (
-            (colours, False, 2, 206, 1),
-            (colours, True, 0, 255, 0),
+            (MUSIC_PALETTE, False, 2, 206, 1),
+            (sweep, True, 0, 255, 0),
         )
     )
     stack_reverse = tuple(

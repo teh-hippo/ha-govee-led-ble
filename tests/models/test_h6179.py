@@ -4,8 +4,9 @@ from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.models.h6179 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Control, Model
+from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Control
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
@@ -19,10 +20,12 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, lamp_for
 
+MODEL = MODELS["H6179"]
+
 
 def _lamp(
     name: str, protocol: tuple[int, int] | None = (10, 1), firmware: str = "1.03.00", hardware: str = "1.00.03"
-) -> Model:
+) -> Resolved:
     identity = Identity(MODEL)
     identity.observe_advertisement(frozenset({protocol} if protocol is not None else ()), f"{name}H6179_1234")
     identity.update({"firmware": firmware, "hardware": hardware})
@@ -85,7 +88,17 @@ def test_advertised_music_reports_latest_inline_settings(listening_device, pair,
     observed = device.state.inline_music
     assert observed is not None and observed.sensitivity == 32 and not observed.complete
     notify(_frame("aa 05 0e 01 20 00"))
-    assert device.state.inline_music is None
+    assert device.state.reported("mode") == ("music", 1)
+    observed = device.state.inline_music
+    assert observed is not None and observed.sensitivity == 32 and observed.colour is None
+
+
+@pytest.mark.parametrize(("level", "expected"), [(98, 98), (100, 99), (255, 99)])
+def test_original_music_caps_reported_sensitivity(level: int, expected: int) -> None:
+    reply = decode(_lamp("ihoment_", (1, 1)), _frame(f"aa 05 0e 01 {level:02x} 01 12 34 56"))
+    assert isinstance(reply, Reply) and reply.inline_music is not None
+    assert reply.inline_music.sensitivity == expected
+    assert reply.inline_music.colour == (0x12, 0x34, 0x56)
 
 
 @pytest.mark.parametrize(

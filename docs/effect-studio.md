@@ -39,12 +39,14 @@ On H607C, changing the pole or base in paired music keeps the separate palettes 
 
 ### Palettes and bulb looks
 
+H607C paired palettes start with both pole and base.  Choose **Remove base** for a pole-only effect or **Add base** to restore the default base without changing the pole.
+
 H1AB2 has the same fourteen choices in Basic and Mixed.  Replace Music, Chase or Blinking with Sections in older drafts before applying.
 For Blinking, choose Whole strip or Cycle.
 
 Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
 
-On H7046, open **Canvas → New** to give each bulb its own look.  The editor shows ten bulbs; each is the matching bulb on both strings.
+On H7046, **Canvas → New** offers ten positions for grouped effects.  Direct colour controls address all 20 bulbs separately.
 
 1. Select a bulb to edit it.  Tick more bulbs, drag across a run of them or tick **All** to change several together.
 2. Choose **Off**, **One colour**, **Three colours**, **Effect** or **Draw**.  Its settings appear underneath.
@@ -96,7 +98,10 @@ It offers power, brightness, RGB colour, colour temperature, scenes, music and s
 Section brightness and Paint require non-zero firmware and hardware versions.
 On 1.x hardware they also require hardware 1.00.01 or later and firmware 1.06.00 or later.
 
-### TV backlights: H605C and H6097
+### TV backlights: H605C, H6097 and H6099
+
+In **Day and Night** music mode, adjust **Speed** from 1 to 12 on H6097 or 1 to 10 on H6099 and toggle **Fade**.
+Previously saved profiles still play the same way.
 
 On H605C, choosing **Movie** or **Game** in the light's **Effect** list after using static colour resumes the last video settings Home Assistant read from the backlight.
 If Home Assistant has not read video settings since it started, the first selection uses the initial settings.
@@ -137,6 +142,7 @@ Saved projections are separate from the projector's first-use initialisation.
 Do not automate it after a restart.  On protocol 1/1, individual Stars and Aurora edits read the current appearance from the lamp.
 On 1/2 and 2/1, use a scene or a complete saved projection instead.  Initialising the lamp does not enable individual edits on those revisions.
 On protocol 1/1, turn projection on in native appearance mode to edit the stars and aurora independently.
+Keep at least one source on during live edits.  To turn both off, use the main projector switch.
 Later protocols do not report a complete appearance.  Selecting a local sound starts it; playback and speaker volume are separate controls.
 
 ### Outdoor and curtain lights: H7025, H7046, H705F and H70B1

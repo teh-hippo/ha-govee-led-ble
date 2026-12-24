@@ -1,178 +1,49 @@
 """H6182 TV Backlight."""
 
-from .. import status, whole_light
-from ..vocab import (
-    COMPANION_WHOLE_COLOUR,
-    EARLY_COMMANDS,
-    EARLY_EDITOR_ROUTE,
-    EDITOR_ROUTE,
-    FLAGGED_COLOUR_QUERY,
-    FLAGGED_WHOLE_COLOUR,
-    RGB_MUSIC,
-    RGB_MUSIC_WITH_PALETTE,
-    SINGLE_WHOLE_MUSIC,
-    WHOLE_BASIC_FAMILIES,
-    BrightnessRegister,
-    Capability,
-    Case,
-    Clock,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Music,
-    MusicCode,
-    MusicMode,
-    Outcome,
-    PaletteSpec,
-    PolledRead,
-    ProtocolId,
-    Queries,
-    Read,
-    Rule,
-    Scenes,
-    StandardCommands,
-    StandardStatus,
-    When,
-    WholeColourLayout,
+from collections.abc import Iterator
+
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Read
+
+identity = product_identity(
+    protocols=("2/1",),
+    named=("GBK_",),
+    original_names=("ihoment_H6182_", "Govee_H6182_", "Minger_H6182_", "GVH6182_", "GV6182_", "GV6182"),
+    listed_only=True,
 )
 
-_STANDARD = frozenset({ProtocolId(2, 1)})
-_STANDARD_CONTROLLER = When(protocol_ids=_STANDARD)
-_TELINK = When(hardware_at_least="1.00.00", hardware_below="2.00.00")
-_COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000))
-_BRIGHTNESS_REGISTER = BrightnessRegister(20, 254)
-_BUILT_IN_SCENES = frozenset({0, 1, 4, 5, 7, 8, 9, 10, 16})
 
-MODEL = Model(
-    sku="H6182",
-    identity=IdentityPolicy(
-        protocol_ids=_STANDARD,
-        protocol_id_names=("GBK_",),
-        original_controller_names=("ihoment_H6182_", "Govee_H6182_", "Minger_H6182_", "GVH6182_", "GV6182_", "GV6182"),
-        require_named_protocol_id=True,
-        require_listed_protocol_id=True,
-    ),
-    capabilities=frozenset(
-        {
-            Capability.POWER,
-            Capability.BRIGHTNESS,
-            Capability.RGB,
-            Capability.COLOUR_TEMP,
-            Capability.SCENE,
-            Capability.MUSIC,
-        }
-    ),
-    geometry=Geometry(sections=1),
-    commands=_COMMANDS,
-    status=StandardStatus(
-        connect=status.connection_reads,
-        polled=(
-            PolledRead(Read.POWER, Clock.EVERY_POLL),
-            PolledRead(Read.BRIGHTNESS, Clock.STATE),
-            PolledRead(Read.COLOUR_MODE, Clock.STATE),
-        ),
-        mode_colour=True,
-        companion_kelvin=KelvinRange(2000, 9000),
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-    scenes=Scenes("h6182"),
-    palette=PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0),
-    rules=(
-        Rule(
-            "inline music observation",
-            cases=whole_light.advertised_music_replies(_STANDARD_CONTROLLER),
-            otherwise=Outcome(status_inline_music=status.InlineMusic.SINGLE),
-        ),
-        whole_light.music_confirmation(_STANDARD_CONTROLLER, whole_light.COLOUR_CONFIRM),
-        Rule(
-            "original and advertised palette controllers",
-            cases=(
-                Case(
-                    (_STANDARD_CONTROLLER,),
-                    Outcome(effects_palette=EDITOR_ROUTE, effects_palette_combined=EDITOR_ROUTE),
-                ),
-            ),
-            otherwise=Outcome(effects_palette=EARLY_EDITOR_ROUTE, effects_palette_combined=EARLY_EDITOR_ROUTE),
-        ),
-        Rule(
-            "original controller uses flagged colour; the advertised controller uses signed Kelvin replies",
-            cases=(
-                Case(
-                    (_STANDARD_CONTROLLER,),
-                    Outcome(
-                        commands_writers_static_colour=COMPANION_WHOLE_COLOUR,
-                        status_mode_colour_layout=WholeColourLayout.SIGNED_KELVIN,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                commands_writers_static_colour=FLAGGED_WHOLE_COLOUR,
-                status_mode_colour_layout=WholeColourLayout.FLAGGED,
-            ),
-        ),
-        Rule(
-            "brightness scale: percentage on the 2/1 controller, a register on original Telink boards",
-            cases=(
-                Case(
-                    (_STANDARD_CONTROLLER,),
-                    Outcome(
-                        commands_brightness=_COMMANDS.brightness,
-                        status_brightness_reply=StandardStatus.brightness_reply,
-                        commands_writers_brightness=_COMMANDS.writers.brightness,
-                    ),
-                ),
-                Case(
-                    (_TELINK,),
-                    Outcome(
-                        commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
-                        status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
-                        commands_writers_brightness=EARLY_COMMANDS.brightness,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                commands_brightness=_COMMANDS.brightness,
-                status_brightness_reply=StandardStatus.brightness_reply,
-                commands_writers_brightness=_COMMANDS.writers.brightness,
-            ),
-        ),
-        Rule(
-            "built-in scenes: Telink boards keep their own list",
-            cases=(Case((_TELINK,), Outcome(scenes_selector_codes=_BUILT_IN_SCENES - {0, 1})),),
-            otherwise=Outcome(scenes_selector_codes=_BUILT_IN_SCENES),
-        ),
-        Rule(
-            "catalogue scene uploads on the 2/1 controller from firmware 1.03.00, never on Telink boards",
-            cases=(
-                Case((_TELINK,), Outcome(scenes_uploads=False)),
-                Case((When("1.03.00", protocol_ids=_STANDARD),), Outcome(scenes_uploads=True)),
-            ),
-            otherwise=Outcome(scenes_uploads=False),
-        ),
-        Rule(
-            "music: one unnamed mode on the original controller; Dynamic and Soft on the 2/1 controller, with the "
-            "palette modes on firmware 2.04.00 and later boards",
-            cases=(
-                Case(
-                    whole_light.palette_versions(_STANDARD_CONTROLLER),
-                    Outcome(
-                        commands_writers_music_selector=_COMMANDS.writers.music_selector,
-                        music=RGB_MUSIC_WITH_PALETTE,
-                    ),
-                ),
-                Case(
-                    (_STANDARD_CONTROLLER,),
-                    Outcome(
-                        commands_writers_music_selector=_COMMANDS.writers.music_selector,
-                        music=RGB_MUSIC,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                commands_writers_music_selector=SINGLE_WHOLE_MUSIC,
-                music=Music(modes=(MusicMode("dynamic", MusicCode.dynamic),)),
-            ),
-        ),
-    ),
-)
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
+    type_two = pair == "2/1"
+    first_board = hw.at_least("1.00.00") and hw.below("2.00.00")
+    upload = via.upload_then_start if type_two else via.early_upload_then_start
+    white = via.kelvin(2000, 9000)
+
+    yield spec.light(
+        power=via.power,
+        brightness=via.scaled(20, 254) if first_board and not type_two else via.percent,
+        rgb=via.repeat_tint if type_two else via.early_colour,
+        white=white,
+        confirm_rgb=Read.COLOUR_MODE,
+        confirm_white=Read.COLOUR_MODE,
+    )
+    if first_board:
+        yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
+    elif type_two and fw.at_least("1.03.00"):
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    else:
+        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 16), via.select_scene)
+    yield spec.music(
+        unit.picker_music if type_two else unit.menu.dynamic,
+        via.music if type_two else via.single_music,
+        sensitivity=(0, 99),
+    )
+    yield spec.design(unit.menu.palettes(combined=True, speed_min=0), upload)
+
+    yield spec.reports(
+        read.mode,
+        read.signed_kelvin if type_two else read.flagged_colour,
+        read.picker_music(unit) if type_two else read.single_music,
+    )

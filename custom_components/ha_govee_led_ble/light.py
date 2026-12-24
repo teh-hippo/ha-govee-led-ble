@@ -27,7 +27,9 @@ from .effect_names import Entry, resolve, supported_categories
 from .effects.compiler import content_route
 from .effects.content import EffectError
 from .entity import GoveeEntity, command_error
-from .models.vocab import Capability, Part, PartDialect, Read, Start
+from .models.lamp_presets import PresetEdit, SegmentColours
+from .models.product import Part
+from .models.vocab import Capability, PartDialect, Read, Start
 from .protocol.converters import PERCENT_MAX, Rgb
 from .protocol.writers.projector import SourceEdit
 from .runtime import intents
@@ -72,7 +74,7 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     main = GoveeLight(coordinator)
     async_add_entities([main, *(GoveePartLight(coordinator, part, main) for part in coordinator.parts)])
-    if Read.PROJECTOR_APPEARANCE in coordinator.resolved.reads:
+    if coordinator.resolved.edits_projection:
         async_add_entities([GoveeProjectorLight(coordinator, main, stars=stars) for stars in (True, False)])
 
 
@@ -92,7 +94,7 @@ class GoveeProjectorLight(GoveeEntity, LightEntity):
     def available(self) -> bool:
         return (
             super().available
-            and Read.PROJECTOR_APPEARANCE in self.coordinator.resolved.reads
+            and self.coordinator.resolved.edits_projection
             and self._value("power") is True
             and self._value("mode") == ("appearance", None)
             and isinstance(self._value(Read.PROJECTOR_APPEARANCE.value), bytes)
@@ -444,6 +446,35 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     async def async_set_logo(self, color: Rgb | None = None, brightness: int | None = None) -> None:
         await self._submit(intents.SetLogo(color, brightness))
+
+    async def async_get_lamp_presets(self) -> dict[str, Any]:
+        return await self._lamp_presets(None)
+
+    async def async_edit_lamp_presets(
+        self,
+        rgb_color: Rgb | None = None,
+        color_temp_kelvin: int | None = None,
+        segment_colors: list[Rgb] | None = None,
+        scene: str | None = None,
+        order: list[int] | None = None,
+        remove: int | None = None,
+    ) -> dict[str, Any]:
+        return await self._lamp_presets(
+            PresetEdit(
+                SegmentColours(tuple(segment_colors)) if segment_colors else rgb_color or color_temp_kelvin,
+                tuple(order) if order else None,
+                remove,
+                scene,
+            )
+        )
+
+    async def _lamp_presets(self, edit: PresetEdit | None) -> dict[str, Any]:
+        try:
+            return {"presets": await self.coordinator.lamp_presets(edit)}
+        except ValueError as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_control_request") from err
+        except DeviceCommandError as err:
+            raise command_error(err) from err
 
     async def async_swap_light_bars(self) -> None:
         self._kelvin_hint = None

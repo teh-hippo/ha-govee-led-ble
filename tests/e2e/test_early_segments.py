@@ -1,18 +1,25 @@
-"""An older HEARLY through HA: its section pages are never read, yet its controls still work."""
+"""An older HEARLY through HA still reads its section pages and accepts colour changes."""
 
 import pytest
 from homeassistant.const import STATE_ON
 
 from tests.fake_lamp import Domain, Speaks
-from tests.lamps import HEARLY as MODEL
+from tests.lamps.early import HEARLY
 
 ENTITY = "light.govee_hearly"
-OLDER = Speaks(MODEL, "ihoment_HEARLY_EEFF", b"1.06.00", b"1.00.02", "segments", 3)
+OLDER = Speaks(
+    HEARLY.resolve(firmware="1.06.00", hardware="1.00.02"),
+    "ihoment_HEARLY_EEFF",
+    b"1.06.00",
+    b"1.00.02",
+    "segments",
+    3,
+)
 
 
 @pytest.mark.parametrize("lamp", [OLDER], indirect=True)
 async def test_an_older_lamp_reads_its_sections_and_takes_colour(hass, setup_entry, lamp) -> None:
-    entry = await setup_entry(MODEL.sku, title="Govee HEARLY")
+    entry = await setup_entry(HEARLY.sku, title="Govee HEARLY")
     assert entry.state.value == "loaded", entry.reason
     await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "rgb_color": [255, 0, 0]}, blocking=True)
     await hass.async_block_till_done()

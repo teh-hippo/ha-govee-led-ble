@@ -1,7 +1,7 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import ProtocolId, resolve
+from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 
 SKUS = ("H6102", "H6117", "H6125", "H6127")
@@ -19,8 +19,8 @@ def test_only_the_names_the_reference_parses_supply_the_protocol_id(sku: str, pr
     identity.observe_advertisement(frozenset({pair}), name)
     identity.firmware, identity.hardware = "1.03.01", "1.00.03"
     assert identity.missing == []
-    expected = resolve(MODELS[sku], "1.03.01", "1.00.03", pair if supplies_id else None)
-    assert identity.current == expected
+    assert identity.protocol_id == (pair if supplies_id else None)
+    assert identity.current.unit.protocol == (str(pair) if supplies_id else None)
 
 
 def test_configured_identity_is_a_fallback_not_an_advertisement() -> None:

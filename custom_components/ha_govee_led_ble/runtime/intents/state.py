@@ -5,12 +5,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any
 
+from ...models.product import Resolved
 from ...models.vocab import (
     ACK,
     Capability,
     EffectKind,
     Evidence,
-    Model,
     PartDialect,
     Read,
     Register,
@@ -18,7 +18,7 @@ from ...models.vocab import (
     WhiteBalanceScale,
     native_body_kind,
 )
-from ...protocol.converters import PERCENT_MAX, PaletteTemperature
+from ...protocol.converters import PaletteTemperature
 from ..status import SCENE_ASSIGNMENTS, FieldKey, is_static_mode
 from .effects import _start_code, _start_mode
 from .requests import (
@@ -121,7 +121,7 @@ def effect_kind(intent: Intent) -> EffectKind | None:
     return None
 
 
-def leaves(m: Model, intent: Intent) -> tuple[str, int | None] | None:
+def leaves(m: Resolved, intent: Intent) -> tuple[str, int | None] | None:
     """The colour mode and code a request leaves the lamp reporting, where it starts an effect."""
     match intent:
         case SegmentColour():
@@ -145,7 +145,7 @@ def leaves(m: Model, intent: Intent) -> tuple[str, int | None] | None:
 
 
 def resumed(
-    m: Model, mode: object, reported: Callable[[FieldKey], object]
+    m: Resolved, mode: object, reported: Callable[[FieldKey], object]
 ) -> Scene | SceneGroups | MusicIntent | VideoIntent | None:
     """Return a request only when the reported mode identifies the effect unambiguously."""
     match mode:
@@ -166,11 +166,7 @@ def resumed(
     return None
 
 
-def _is_percentage(value: object) -> bool:
-    return isinstance(value, int) and 0 <= value <= PERCENT_MAX
-
-
-def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
+def restore(m: Resolved, baseline: Mapping[Any, object]) -> list[Intent]:
     """Intents that write a complete static appearance back, keeping Kelvin intent as Kelvin."""
     if not m.capabilities & {Capability.RGB, Capability.SEGMENT_RGB, Capability.COLOUR_TEMP}:
         raise ValueError(f"{m.sku} with this identity has no static colour to leave an effect with")
@@ -185,7 +181,8 @@ def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
         elif isinstance(key, tuple) and (
             key[0] == "level" or (key[0] == "colour" and ("gradient", key[1]) not in baseline)
         ):
-            if key[0] == "level" and not (m.commands.repeats_section_levels or _is_percentage(value)):
+            limit = m.status.replay_levels_through
+            if key[0] == "level" and limit is not None and not (isinstance(value, int) and 0 <= value <= limit):
                 continue
             (colours if key[0] == "colour" else levels)[value].append(key[1])
     out: list[Intent] = [
@@ -229,7 +226,7 @@ def restore(m: Model, baseline: Mapping[Any, object]) -> list[Intent]:
     return out + _parts(m, baseline)
 
 
-def _parts(m: Model, baseline: Mapping[Any, object]) -> list[PartPower]:
+def _parts(m: Resolved, baseline: Mapping[Any, object]) -> list[PartPower]:
     """The panel/ring-style part flags the baseline knows, put back as they were."""
     switches = [
         PartPower(part.key, bool(baseline["part", part.enable]))
@@ -237,12 +234,13 @@ def _parts(m: Model, baseline: Mapping[Any, object]) -> list[PartPower]:
         if ("part", part.enable) in baseline
     ]
     if m.status.part_dialect is PartDialect.SOURCE:
-        # Free a source before enabling its replacement: only two may be on at once.
-        switches.sort(key=lambda switch: switch.on)
+        # Complete snapshots release sources first, with bottom before top and side in each phase.
+        order = {part.key: (3, 1, 2).index(part.enable) for part in m.parts}
+        switches.sort(key=lambda switch: (switch.on, order[switch.key]))
     return switches
 
 
-def also_changed(m: Model, intent: Intent, mode: object) -> list[Read]:
+def also_changed(m: Resolved, intent: Intent, mode: object) -> list[Read]:
     """What a write may change besides what it names, read back after it: a static write leaves a running effect, a
     lit section may switch the lamp on, and a DreamView member write moves what the members report."""
     found = []
@@ -265,7 +263,7 @@ def also_changed(m: Model, intent: Intent, mode: object) -> list[Read]:
     return [read for read in found if read in m.reads]
 
 
-def evidence(m: Model, intent: Intent) -> Evidence | None:
+def evidence(m: Resolved, intent: Intent) -> Evidence | None:
     """What confirms an intent. A video setting is confirmed by the lamp accepting it, as the reference does."""
     if isinstance(intent, DREAMVIEW_INTENTS) and m.dreamview is not None and m.dreamview.max_members is None:
         return _DREAMVIEW_EVIDENCE[type(intent)]
@@ -324,7 +322,7 @@ def unsaved(_intent: Intent) -> Intent | None:
 
 
 def complete[I: Intent](
-    intent: I, reported: Callable[[FieldKey], object], saved: Saved = unsaved, *, model: Model | None = None
+    intent: I, reported: Callable[[FieldKey], object], saved: Saved = unsaved, *, model: Resolved | None = None
 ) -> I:
     """Fill omissions with reported settings or applicable saved defaults."""
     if (
@@ -388,7 +386,7 @@ def complete[I: Intent](
     return intent
 
 
-def steps(m: Model, intent: Intent) -> tuple[Intent, ...]:
+def steps(m: Resolved, intent: Intent) -> tuple[Intent, ...]:
     """The intents run in turn, each with its own evidence."""
     if isinstance(intent, PutBack):
         return tuple(restore(m, intent.snapshot.appearance))
@@ -403,7 +401,7 @@ def steps(m: Model, intent: Intent) -> tuple[Intent, ...]:
     return (intent,)
 
 
-def setting_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
+def setting_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
     match intent:
         case VideoIntent():
             values = {key: value for setting in intent.settings for key, value in setting_fields(m, setting).items()}

@@ -6,13 +6,15 @@ from dataclasses import replace
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 
-from custom_components.ha_govee_led_ble.models.h66a0 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Read, resolve
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import CalibrateWhiteBalance, Query, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
+
+PRODUCT = MODELS["H66A0"]
 
 DIAGNOSTIC = Read.WHITE_BALANCE_CALIBRATED
 
@@ -62,7 +64,7 @@ async def test_calibration_diagnostic_silence_preserves_last_report(
     ],
 )
 def test_independent_calibration_gates(ble, firmware, hardware, action, diagnostic) -> None:
-    model = resolve(MODEL, ble, ble, wifi_firmware=firmware, wifi_hardware=hardware)
+    model = PRODUCT.resolve(firmware=ble, hardware=ble, wifi_firmware=firmware, wifi_hardware=hardware)
     if action:
         assert frames(model, CalibrateWhiteBalance()) == [frame(0x33, 0xA9, 0x12)]
     else:
@@ -85,7 +87,7 @@ def test_independent_calibration_gates(ble, firmware, hardware, action, diagnost
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H66A0"), wifi=(b"1.00.21", b"6.01.00"), lights=14)], indirect=True)
 @pytest.mark.parametrize("result", ["complete", "disconnect", "timeout", "refused", "early"])
 async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, result) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = Device(hass, ADDRESS, PRODUCT)
     device.identity.observe_advertisement(frozenset({(1, 1)}))
     await device.refresh()
     assert device.state.value(DIAGNOSTIC.value) is None
@@ -136,7 +138,7 @@ async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, 
 
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H66A0"), wifi=(b"1.00.21", b"6.01.00"), lights=14)], indirect=True)
 async def test_a_refused_calibration_owes_no_completion(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = Device(hass, ADDRESS, PRODUCT)
     device.identity.observe_advertisement(frozenset({(1, 1)}))
     await device.refresh()
     handle = lamp.handle
@@ -155,7 +157,7 @@ async def test_a_refused_calibration_owes_no_completion(hass, lamp, monkeypatch)
     monkeypatch.setattr(lamp, "handle", write)
     with pytest.raises(RejectedError):
         await device.submit(CalibrateWhiteBalance())
-    async with asyncio.timeout(MODEL.pacing.reply):
+    async with asyncio.timeout(PRODUCT.pacing.reply):
         assert await device.submit(CalibrateWhiteBalance())  # its own report finishes it
     assert len(lamp.clients) == 1
     await device.release()

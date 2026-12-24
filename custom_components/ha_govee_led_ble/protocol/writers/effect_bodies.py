@@ -186,6 +186,13 @@ def is_ripple_scene(param: bytes) -> bool:
     return param.startswith(EffectBodies.RippleCatalogue.marker)
 
 
+def layered_payload(param: bytes, pages: Sequence[SpeedPage], speed_index: int | None) -> bytes:
+    root = parse(EffectBodies.LayeredEffect, param)
+    if speed_index is not None:
+        _apply_speed([record.body for record in root.records], pages, speed_index)
+    return serialize(root, len(param))
+
+
 def layered_scene(
     param: bytes, pages: Sequence[SpeedPage], speed_index: int | None, *, compose: bool = False
 ) -> list[bytes]:
@@ -196,7 +203,7 @@ def layered_scene(
         container = parse(EffectBodies.ComposeScene, param)
         root, size, subtype = container.body, len(container._raw_body), Subtype.compose_scene
     else:
-        root, size, subtype = parse(EffectBodies.LayeredEffect, param), len(param), Subtype.layered_effect
+        return fragment_byte_indexed(Subtype.layered_effect, layered_payload(param, pages, speed_index))
     if speed_index is not None:
         _apply_speed([record.body for record in root.records], pages, speed_index)
     return fragment_byte_indexed(subtype, serialize(root, size))

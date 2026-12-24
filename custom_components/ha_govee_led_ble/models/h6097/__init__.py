@@ -1,111 +1,46 @@
 """H6097 TV Backlight 3 Lite."""
 
-from .. import effects, scenes
-from ..vocab import (
-    FLAGGED_COLOUR_QUERY,
-    GAME,
-    MOVIE,
-    PHYSICAL_IC_PAINT,
-    POWER_ON_STATE_QUERY,
-    STANDARD_PALETTE,
-    VERSION_READS,
-    BlankScreenPolicy,
-    BlankScreenTimerChoices,
-    Capability,
-    ConnectRead,
-    Control,
-    DreamView,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Music,
-    ProtocolId,
-    Queries,
-    Read,
-    Recipe,
-    RgbicMusicOptions,
-    Scenes,
-    SectionColour,
-    StandardCommands,
-    StandardStatus,
-    Video,
-    VideoLayout,
-    VideoSetting,
-    WhiteBalanceScale,
-)
+from collections.abc import Iterator
 
-MODEL = Model(
-    sku="H6097",
-    identity=IdentityPolicy(
-        protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)}),
-        reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
-    ),
-    capabilities=frozenset(
-        {
-            Capability.POWER,
-            Capability.BRIGHTNESS,
-            Capability.RGB,
-            Capability.COLOUR_TEMP,
-            Capability.SEGMENT_RGB,
-            Capability.SEGMENT_BRIGHTNESS,
-            Capability.SEGMENT_COLOUR_TEMP,
-            Capability.SCENE,
-            Capability.MUSIC,
-            Capability.VIDEO,
-        }
-    ),
-    geometry=Geometry(sections=14, lights=24, fit_layered=True),
-    commands=StandardCommands(
-        kelvin=KelvinRange(2000, 9000),
-        brightness_groups=((1, 2, 3), (4, 5, 6, 7), (8, 9, 10), (11, 12, 13, 14)),
-    ),
-    status=StandardStatus(
-        segment_group_size=4,
-        section_colour=SectionColour.TINT,
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY, power_on_behaviour=POWER_ON_STATE_QUERY),
-    ),
-    scenes=Scenes("h6097", operations=scenes.operations_with_all_layered_formats),
-    effects=effects.editor_routes,
-    music=Music(
-        recipe=Recipe.RGBIC,
-        rgbic=RgbicMusicOptions(
-            scaled_piano=True,
-            scaled_day_and_night=True,
-            positional_day_and_night=True,
-            zero_fountain_pieces=True,
-            energetic_companion=True,
-        ),
-        companion_sensitivity_only=True,
-    ),
-    dreamview=DreamView(max_members=7, enabled=True, same_brightness=True, module_addressed=True),
-    paint=PHYSICAL_IC_PAINT,
-    palette=STANDARD_PALETTE,
-    video=Video(
-        modes=(MOVIE, GAME),
-        white_balance=WhiteBalanceScale.DIRECT_POSITION,
-        brightness_zones=("left", "top", "right", "bottom"),
-        blank_screen=BlankScreenPolicy(2, 10, 120),
-        blank_screen_timer_choices=BlankScreenTimerChoices(),
-        sound_effects=True,
-        registers=frozenset(
-            {
-                VideoSetting.WHITE_BALANCE,
-                VideoSetting.RELATIVE_BRIGHTNESS,
-                VideoSetting.BLANK_SCREEN,
-                VideoSetting.BLACK_BORDER,
-            }
-        ),
-        layout=VideoLayout.PICTURE_CAPTURE_CLAMPED,
-    ),
-    controls=frozenset(
-        {
-            Control.POWER_ON_BEHAVIOUR,
-            Control.GRADUAL,
-            Control.STRIP_DIRECTION,
-            Control.CAMERA_POSITION,
-            Control.CAMERA_STATUS,
-        }
-    ),
-    installation_diagrams=True,
-)
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+
+identity = product_identity(query="physical_ic_count", protocols=("1/1", "2/1"))
+
+
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    white = via.kelvin(2000, 9000)
+    lights = read.installed_lights(nominal=24)
+
+    yield spec.layout(lights=lights)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
+    yield spec.sections(
+        14,
+        rgb=via.rgb,
+        white=white,
+        brightness=via.relative_level.together((1, 2, 3), (4, 5, 6, 7), (8, 9, 10), (11, 12, 13, 14)),
+    )
+    yield spec.settings(
+        via.camera_position("top", "bottom"), via.installation_diagram(1, 2, 3, 4), via.gradual, via.power_return_state
+    )
+
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.music(
+        unit.menu.rgbic(companion=unit.menu.sensitivity_only), via.scaled_music(fountain_pieces=0), sensitivity=(0, 99)
+    )
+    yield spec.video(
+        ("movie", "game"),
+        via.clamped_capture,
+        edit=via.edit_fresh_video,
+        sound=via.sound_effects,
+        edges=via.edge_levels,
+        white_balance=via.position,
+        blank_screen=via.blank_screen(10, 120),
+        border=via.black_border,
+    )
+    yield spec.sync(via.module, max_members=7, same_brightness=True)
+    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
+
+    yield spec.reports(read.mode, read.camera_status, read.sections(4, colour=read.tint), read.video)

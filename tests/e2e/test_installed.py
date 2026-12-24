@@ -1,8 +1,9 @@
 """A lamp that counts its installed lights: its segments follow the count it reports, and writes address them all."""
 
 import asyncio
+from collections.abc import Iterator
 from dataclasses import replace
-from unittest.mock import patch
+from functools import partial
 
 import pytest
 from homeassistant.components.light import ColorMode
@@ -16,47 +17,98 @@ from custom_components.ha_govee_led_ble.const import (
     DOMAIN,
     address_id,
 )
-from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import (
-    VERSION_READS,
-    ConnectRead,
-    Control,
-    Geometry,
-    Read,
-    SectionLayout,
-    resolve,
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.models.identity import product_identity
+from custom_components.ha_govee_led_ble.models.product import (
+    Declaration,
+    Operations,
+    Product,
+    Reports,
+    Specification,
+    Unit,
 )
-from custom_components.ha_govee_led_ble.runtime.intents import SetLightCount
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Read, SectionLayout
+from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.exchange import UnansweredError
+from custom_components.ha_govee_led_ble.runtime.intents import (
+    Brightness,
+    Intent,
+    PutBack,
+    SegmentColour,
+    SetLightCount,
+    frames,
+)
+from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from tests.conftest import call, govee_entry, setup_loaded
 from tests.e2e.test_parts import MAIN, NAME
 from tests.fake_lamp import ADDRESS, Domain, Lamp, Speaks, lamp_for
 from tests.lamps import PARTS, SYNTHETIC_MODELS
 
 LIGHTS = 72  # 18 segments, past what two mask bytes address
-COUNTED = replace(
-    PARTS,
-    parts=(),
-    geometry=Geometry(SectionLayout(per_section=4, max_sections=56), lights=LIGHTS),
-    controls=frozenset({Control.LIGHT_COUNT}),
-    identity=replace(PARTS.identity, reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT))),
+
+
+@pytest.mark.parametrize("sku", ["H605C", "H6097", "H6099", "H8604", "H66A0"])
+def test_installed_count_sizes_paint_not_sections(sku: str) -> None:
+    model = MODELS[sku].resolve(lights=17)
+    assert model.paint_count == 17
+    assert model.segments == 14
+
+
+def _counted(
+    unit: Unit, spec: Specification, via: Operations, read: Reports, *, round_up: bool = True
+) -> Iterator[Declaration]:
+    installation = via.light_count(1, LIGHTS, nominal=LIGHTS)
+    yield spec.settings(installation)
+    yield spec.layout(lights=installation.lights)
+    white = via.kelvin(2700, 6500)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
+    yield spec.sections(
+        installation.lights.groups(4, limit=56, round_up=round_up),
+        rgb=via.rgb,
+        white=white,
+        brightness=via.relative_level,
+    )
+    yield spec.reports(read.mode, read.sections(3))
+
+
+def _fixed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.layout(lights=50)
+    yield spec.light(power=via.power, rgb=via.rgb)
+    yield spec.sections(14, rgb=via.rgb)
+    yield spec.reports(read.mode, read.sections(3))
+
+
+COUNTED = Product(PARTS.sku, product_identity(protocols=(), query="physical_ic_count"), _counted)
+COUNTED_LAMP = Speaks(
+    COUNTED.resolve(firmware="1.00.00", hardware="1.00.00"), NAME, b"1.00.00", b"1.00.00", "segments", 3, lights=LIGHTS
 )
 ADDR = address_id(ADDRESS)
-COUNTING = sorted(
-    sku for sku, model in MODELS.items() if Read.PHYSICAL_IC_COUNT in (*model.reads, *model.status.bulk_connect)
-)
+COUNTING = sorted(sku for sku, model in MODELS.items() if Read.PHYSICAL_IC_COUNT in model.required_reads)
 
 
-@pytest.fixture(autouse=True)
-def _registered():
-    with patch.dict(MODELS, {COUNTED.sku: COUNTED}):
-        yield
+def test_expansion_does_not_restore_removed_sections_without_new_pages() -> None:
+    model = COUNTED.resolve(lights=8)
+    state = DeviceState(lambda: model, retained_palette=True)
+    red = (255, 0, 0)
+    state.observe(
+        {("colour", 1): red, ("level", 1): 50, ("colour", 2): red, ("level", 2): 80, ("gradient", 2): (red, red, red)}
+    )
+    assert state.baseline is not None
+    model = COUNTED.resolve(lights=4)
+    state.observe({"physical_ic_count": 4})
+    model = COUNTED.resolve(lights=8)
+    state.observe({"physical_ic_count": 8})
+    assert state.value(("colour", 1)) == red
+    assert all(state.value((kind, 2)) is None for kind in ("colour", "level", "gradient"))
+    assert state.baseline is None
 
 
 @pytest.mark.parametrize("reads_count", [True, False])
 def test_fixed_sections_report_nominal_lights_only_for_count_read(monkeypatch, reads_count: bool) -> None:
     model = replace(
         PARTS,
-        geometry=Geometry(14, lights=50),
+        describe=_fixed,
         identity=COUNTED.identity if reads_count else PARTS.identity,
     )
     monkeypatch.setitem(SYNTHETIC_MODELS, model.sku, model)
@@ -65,9 +117,7 @@ def test_fixed_sections_report_nominal_lights_only_for_count_read(monkeypatch, r
     assert len(lamp.segments) == 14
 
 
-@pytest.mark.parametrize(
-    "lamp", [Speaks(COUNTED, NAME, b"1.00.00", b"1.00.00", "segments", 3, lights=LIGHTS)], indirect=True
-)
+@pytest.mark.parametrize("lamp", [COUNTED_LAMP], indirect=True)
 async def test_segments_follow_the_installed_count(hass, setup_entry, lamp) -> None:
     lamp.power = True
     await setup_loaded(setup_entry, COUNTED)
@@ -77,27 +127,86 @@ async def test_segments_follow_the_installed_count(hass, setup_entry, lamp) -> N
     assert {rgb for _level, rgb in lamp.segments} == {(255, 0, 0)}
 
 
+@pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
+async def test_missing_bulk_count_cannot_authorise_old_segments(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, MODELS["H7046"])
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    try:
+        await device.refresh()
+        await device.link.release()
+        lamp.bulk_omissions[Domain.physical_ic_count] = 20
+        lamp.written.clear()
+        with pytest.raises(UnansweredError, match="installed light count"):
+            await device.submit(SegmentColour((((20,), (1, 2, 3)),)))
+        assert not any(packet[0] == 0x33 for packet in lamp.written)
+        assert await device.submit(Brightness(70))
+    finally:
+        await device.release()
+
+
+@pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
+@pytest.mark.parametrize("restore", [False, True])
+async def test_count_change_stops_remaining_appearance_writes(hass, lamp, monkeypatch, restore) -> None:
+    lamp.power, lamp.mode = True, bytes((0x15, 1, 0, 0))
+    lamp.segments = [(100, (255, 0, 0))] * 20
+    lamp.lower_colours = {2: ((0, 255, 0), (0, 0, 255))}
+    device = Device(hass, ADDRESS, MODELS["H7046"])
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    try:
+        await device.refresh()
+        model = device.identity.current
+        if restore:
+            snapshot = device.static_snapshot()
+            assert snapshot is not None
+            intent: Intent = PutBack(snapshot)
+            trigger = b"\x33"
+        else:
+            child = {"kind": "palette", "family": 114, "variant": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
+            content = {"kind": "grouped", "groups": [{"bulbs": [2], "child": child}]}
+            intent = compile_content(model, content, diy_code=23).intent
+            trigger = frames(model, intent)[-2]
+        handle = lamp.handle
+
+        def shrink(client, data: bytes) -> None:
+            handle(client, data)
+            if data.startswith(trigger):
+                device.identity.update({Read.PHYSICAL_IC_COUNT.value: "55"})
+
+        monkeypatch.setattr(lamp, "handle", shrink)
+        lamp.written.clear()
+        with pytest.raises(UnansweredError, match="geometry changed"):
+            await device.submit(intent)
+        assert sum(packet[0] == 0x33 for packet in lamp.written) == int(restore)
+    finally:
+        await device.release()
+
+
 async def _paint_during_expansion(hass, lamp, number_id: str) -> None:
     lamp.write_started, lamp.write_gate = asyncio.Event(), asyncio.Event()
-    expansion = asyncio.create_task(
-        hass.services.async_call("number", "set_value", {"entity_id": number_id, "value": LIGHTS}, blocking=True)
-    )
-    await asyncio.wait_for(lamp.write_started.wait(), 1)
     queued = asyncio.Event()
 
     async def paint_expanded_segment() -> None:
         queued.set()
         await call(hass, MAIN, "set_segment_color", domain=DOMAIN, segments=[10], color=[1, 2, 3])
 
-    paint = asyncio.create_task(paint_expanded_segment())
-    await asyncio.wait_for(queued.wait(), 1)
-    lamp.write_gate.set()
-    await asyncio.gather(expansion, paint)
+    try:
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(
+                hass.services.async_call(
+                    "number", "set_value", {"entity_id": number_id, "value": LIGHTS}, blocking=True
+                )
+            )
+            try:
+                await asyncio.wait_for(lamp.write_started.wait(), 1)
+                tasks.create_task(paint_expanded_segment())
+                await asyncio.wait_for(queued.wait(), 1)
+            finally:
+                lamp.write_gate.set()
+    finally:
+        lamp.write_started = lamp.write_gate = None
 
 
-@pytest.mark.parametrize(
-    "lamp", [Speaks(COUNTED, NAME, b"1.00.00", b"1.00.00", "segments", 3, lights=LIGHTS)], indirect=True
-)
+@pytest.mark.parametrize("lamp", [COUNTED_LAMP], indirect=True)
 async def test_light_count_number_updates_segments_live_without_dropping_hold(hass, setup_entry, lamp) -> None:
     lamp.power = True
     entry = await setup_entry(
@@ -168,9 +277,7 @@ async def test_light_count_number_updates_segments_live_without_dropping_hold(ha
 
 
 @pytest.mark.parametrize("fault", ["refused", "unanswered"])
-@pytest.mark.parametrize(
-    "lamp", [Speaks(COUNTED, NAME, b"1.00.00", b"1.00.00", "segments", 3, lights=LIGHTS)], indirect=True
-)
+@pytest.mark.parametrize("lamp", [COUNTED_LAMP], indirect=True)
 async def test_light_count_mid_sequence_failure_cancels_without_confirm(hass, setup_entry, lamp, fault) -> None:
     lamp.power = True
     entry = await setup_entry(govee_entry(COUNTED.sku, title=f"Govee {COUNTED.sku}", data={"model": COUNTED.sku}))
@@ -193,9 +300,7 @@ async def test_light_count_mid_sequence_failure_cancels_without_confirm(hass, se
     assert float(hass.states.get(number_id).state) == LIGHTS
 
 
-@pytest.mark.parametrize(
-    "lamp", [Speaks(COUNTED, NAME, b"1.00.00", b"1.00.00", "segments", 3, lights=LIGHTS)], indirect=True
-)
+@pytest.mark.parametrize("lamp", [COUNTED_LAMP], indirect=True)
 async def test_light_count_start_refusal_skips_cancel_and_dropped_confirm_ack_recovers_via_readback(
     hass, setup_entry, lamp
 ) -> None:
@@ -226,22 +331,20 @@ async def test_light_count_start_refusal_skips_cancel_and_dropped_confirm_ack_re
 
 
 def test_installed_rounding_and_minimum_one_segment() -> None:
-    floor_model = replace(
-        COUNTED,
-        geometry=Geometry(SectionLayout(per_section=4, max_sections=56, round_up=False), lights=LIGHTS),
-    )
-    assert resolve(COUNTED, "1.00.00", "1.00.00", lights=1).segments == 1
-    assert resolve(COUNTED, "1.00.00", "1.00.00", lights=5).segments == 2
-    assert resolve(floor_model, "1.00.00", "1.00.00", lights=1).segments == 1
-    assert resolve(floor_model, "1.00.00", "1.00.00", lights=7).segments == 1
-    assert resolve(floor_model, "1.00.00", "1.00.00", lights=8).segments == 2
+    floor_model = replace(COUNTED, describe=partial(_counted, round_up=False))
+    assert COUNTED.resolve(lights=1).segments == 1
+    assert COUNTED.resolve(lights=5).segments == 2
+    assert floor_model.resolve(lights=1).segments == 1
+    assert floor_model.resolve(lights=7).segments == 1
+    assert floor_model.resolve(lights=8).segments == 2
 
 
 @pytest.mark.parametrize("lamp", COUNTING, indirect=True)
 @pytest.mark.parametrize("reported", [-1, 0, 0x7FFF])
 async def test_an_odd_installed_count_does_not_block_setup(hass, setup_entry, lamp, quick_reads, reported) -> None:
     speaks = lamp.speaks
-    expected = speaks.model.light_capacity if reported > 0 else speaks.lights
+    limit = 0x7FFF if speaks.model.sku == "H8604" else speaks.model.light_capacity
+    expected = limit if reported > 0 else speaks.lights
     sections = speaks.model.geometry.sections
     lamp.white_balance_position = b"\x01"  # the HDMI-free video lamps report a position before setup completes
     lamp.versions[Domain.physical_ic_count] = reported.to_bytes(2, signed=True)
@@ -279,9 +382,7 @@ async def _reconnected_count_is_settled(hass, entry, number_id: str) -> None:
 
 
 @pytest.mark.parametrize(("reported", "requested"), [(0, "normal"), (0x7FFF, "maximum")])
-@pytest.mark.parametrize(
-    "lamp", [Speaks(COUNTED, NAME, b"1.00.00", b"1.00.00", "segments", 3, lights=LIGHTS)], indirect=True
-)
+@pytest.mark.parametrize("lamp", [COUNTED_LAMP], indirect=True)
 async def test_an_adjusted_count_never_confirms_a_calibration(hass, setup_entry, lamp, reported, requested) -> None:
     lamp.power = True
     entry, number_id = await _counted_number(hass, setup_entry)
@@ -295,9 +396,7 @@ async def test_an_adjusted_count_never_confirms_a_calibration(hass, setup_entry,
 
 
 @pytest.mark.parametrize("reported", [0, 0x7FFF])
-@pytest.mark.parametrize(
-    "lamp", [Speaks(COUNTED, NAME, b"1.00.00", b"1.00.00", "segments", 3, lights=LIGHTS)], indirect=True
-)
+@pytest.mark.parametrize("lamp", [COUNTED_LAMP], indirect=True)
 async def test_an_odd_count_replaces_a_confirmed_calibration(hass, setup_entry, lamp, reported) -> None:
     lamp.power = True
     entry, number_id = await _counted_number(hass, setup_entry)

@@ -13,10 +13,9 @@ from ...models.music import (
     piano_speed,
     separation_speed,
 )
+from ...models.product import Resolved
 from ...models.vocab import (
     NO_COLOUR,
-    RETAINED_MUSIC,
-    Model,
     MusicPreset,
 )
 from ...protocol.converters import Rgb
@@ -28,7 +27,7 @@ from ...protocol.writers import (
 from .requests import MusicIntent
 
 
-def _dual_music(m: Model, code: int, preset: MusicPreset, palettes: Mapping[str, tuple[Rgb, ...]]) -> list[bytes]:
+def _dual_music(m: Resolved, code: int, preset: MusicPreset, palettes: Mapping[str, tuple[Rgb, ...]]) -> list[bytes]:
     assert m.music is not None
     if palettes.keys() - preset.settings.keys():
         raise ValueError("unknown music palette target")
@@ -44,7 +43,7 @@ def _dual_music(m: Model, code: int, preset: MusicPreset, palettes: Mapping[str,
     return counted_palette_music.dual_body(code, selected)
 
 
-def _music_frames(m: Model, intent: MusicIntent) -> list[bytes]:
+def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
     if intent.colour_target is not None and (intent.auto_colour or intent.whole_colour):
         raise ValueError("a music colour target cannot be combined with automatic or whole-light colour")
     mode, value, preset, calm, colour = _music(
@@ -72,7 +71,7 @@ def _music_frames(m: Model, intent: MusicIntent) -> list[bytes]:
                 return [counted_palette_music.selector(mode, value)]
             raise ValueError("this music format has no sensitivity-only selector")
         options = {"mask": target_mask} if target_mask is not None else {}
-        if m.commands.writers.music_selector is RETAINED_MUSIC:
+        if m.status.reuse_music_colour:
             value = intent.retained
         selector = m.commands.writers.music_selector(mode, value, calm=calm, colour=colour, **options)
         writer = effect_bodies.music_body
@@ -85,7 +84,7 @@ def _music_frames(m: Model, intent: MusicIntent) -> list[bytes]:
     return [*([m.commands.writers.power(True)] if intent.power_on else []), *upload, selector]
 
 
-def _music_colour_target(m: Model, slug: str, target: str | None, colour: Rgb | None) -> int | None:
+def _music_colour_target(m: Resolved, slug: str, target: str | None, colour: Rgb | None) -> int | None:
     if target is None:
         return None
     assert m.music is not None
@@ -98,7 +97,7 @@ def _music_colour_target(m: Model, slug: str, target: str | None, colour: Rgb | 
 
 
 def _music(
-    m: Model,
+    m: Resolved,
     slug: str,
     sensitivity: int | None,
     calm: bool | None,

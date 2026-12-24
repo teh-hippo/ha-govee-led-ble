@@ -18,7 +18,6 @@ from ..effects.content import (
     canonical_hash,
 )
 from ..models.registry import MODELS
-from ..models.rules import outcomes
 from ..storage import Doc, Document, StorageError
 from ..studio.store import LIBRARY, STORES, Library
 
@@ -48,7 +47,7 @@ def _convert(record: Doc) -> bool:
             if not 0 <= background <= _RGB_MAX:
                 raise StorageError("Invalid packed background colour")
             converted["parameters"] = {**parameters, "background": list(background.to_bytes(3, "big"))}
-    for resolved in outcomes(MODELS[model]):
+    for resolved in MODELS[model].variants:
         try:
             compile_content(resolved, converted)
         except EffectError:

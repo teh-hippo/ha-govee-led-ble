@@ -1185,29 +1185,28 @@ types:
       code:
         value: signed_code & 0xffff
   music_reply:
-    doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
+    doc: Codes 48 through 55 omit style and colour, independently of the write menu.
     seq:
       - id: mode_id
         type: u1
-        enum: selectors::music_mode
-      - id: sensitivity
+      - id: raw_sensitivity
         type: u1
       - id: style
         type: u1
-        if: has_inline_style
+        if: not uploaded
       - id: has_fixed_colour
         type: u1
-        if: has_inline_style
+        if: not uploaded
       - id: rgb
         type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
+        if: not uploaded and has_fixed_colour != 0
+      - id: unknown_tail
+        size-eos: true
     instances:
-      has_inline_style:
-        value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
-          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+      uploaded:
+        value: mode_id >= 48 and mode_id <= 55
   version_reply:
     seq:
       - id: text_bytes

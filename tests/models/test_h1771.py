@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.h1771 import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read, Register
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
@@ -10,6 +10,8 @@ from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, Domain
+
+MODEL = MODELS["H1771"].resolve(protocol="1/2")
 
 
 def _frame(text: str) -> bytes:
@@ -71,7 +73,8 @@ def test_reverse_lookup_preserves_explicit_rgb_and_aliases() -> None:
 
 @pytest.mark.parametrize("lamp", ["H1771"], indirect=True)
 async def test_effect_off_leaves_gradual_unchanged(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = Device(hass, ADDRESS, MODEL.product)
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     lamp.camera[Domain.gradual] = 1
     await device.refresh()
     assert [p for p in lamp.written if p[0] == 0xAC] == [_frame("ac 03 04 41 36 a3 a5")]

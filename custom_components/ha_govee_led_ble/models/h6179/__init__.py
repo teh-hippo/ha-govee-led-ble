@@ -1,143 +1,39 @@
 """H6179 RGB TV Backlight."""
 
-from .. import status, whole_light
-from ..vocab import (
-    COMPANION_WHOLE_COLOUR,
-    EARLY_COMMANDS,
-    EARLY_EDITOR_ROUTE,
-    EDITOR_ROUTE,
-    FLAGGED_COLOUR_QUERY,
-    RGB_MUSIC,
-    RGB_MUSIC_WITH_PALETTE,
-    STANDARD_CONFIRM,
-    WHOLE_BASIC_FAMILIES,
-    WHOLE_MUSIC,
-    BrightnessRegister,
-    Capability,
-    Case,
-    Clock,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Music,
-    Outcome,
-    PaletteSpec,
-    PolledRead,
-    ProtocolId,
-    Queries,
-    Read,
-    Rule,
-    Scenes,
-    StandardCommands,
-    StandardStatus,
-    When,
-    WholeColourLayout,
-    Writers,
+from collections.abc import Iterator
+
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+
+identity = product_identity(
+    protocols=("1/1", "10/1", "10/2"),
+    names_by_protocol={"1/1": ("ihoment_", "Govee_", "Minger_", "GV"), "10/1": ("GBK_",), "10/2": ("GBK_",)},
+    listed_only=True,
 )
 
-_ORIGINAL_BUILT_IN_SCENES = frozenset({4, 5, 7, 8, 9, 10, 16})
-_ADVERTISED_PLAIN_SCENES = frozenset({0, 1}) | _ORIGINAL_BUILT_IN_SCENES
-_ORIGINAL_IDS = frozenset({ProtocolId(1, 1)})
-_LATER_IDS = frozenset({ProtocolId(10, 1), ProtocolId(10, 2)})
-_ADVERTISED_CONTROLLER = When(protocol_ids=_LATER_IDS)
-_COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000), writers=Writers(static_colour=COMPANION_WHOLE_COLOUR))
-_BRIGHTNESS_REGISTER = BrightnessRegister(20, 254)
 
-MODEL = Model(
-    sku="H6179",
-    identity=IdentityPolicy(
-        protocol_ids=_ORIGINAL_IDS | _LATER_IDS,
-        protocol_routes=(
-            (("ihoment_", "Govee_", "Minger_", "GV"), _ORIGINAL_IDS),
-            (("GBK_",), _LATER_IDS),
-        ),
-        require_named_protocol_id=True,
-        require_listed_protocol_id=True,
-    ),
-    capabilities=frozenset(
-        {
-            Capability.POWER,
-            Capability.BRIGHTNESS,
-            Capability.RGB,
-            Capability.COLOUR_TEMP,
-            Capability.SCENE,
-            Capability.MUSIC,
-        }
-    ),
-    geometry=Geometry(sections=1),
-    commands=_COMMANDS,
-    status=StandardStatus(
-        connect=status.connection_reads,
-        polled=(
-            PolledRead(Read.POWER, Clock.EVERY_POLL),
-            PolledRead(Read.BRIGHTNESS, Clock.STATE),
-            PolledRead(Read.COLOUR_MODE, Clock.STATE),
-        ),
-        mode_colour=True,
-        mode_colour_layout=WholeColourLayout.SIGNED_KELVIN,
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-    music=Music(),
-    scenes=Scenes("h6179"),
-    palette=PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0),
-    rules=(
-        Rule(
-            "inline music observation",
-            cases=whole_light.advertised_music_replies(_ADVERTISED_CONTROLLER),
-            otherwise=Outcome(status_inline_music=status.InlineMusic.STYLED),
-        ),
-        whole_light.music_confirmation(_ADVERTISED_CONTROLLER, STANDARD_CONFIRM),
-        Rule(
-            "advertised and original controller command profiles",
-            cases=(
-                Case(
-                    (_ADVERTISED_CONTROLLER,),
-                    Outcome(
-                        commands_brightness=_COMMANDS.brightness,
-                        status_brightness_reply=StandardStatus.brightness_reply,
-                        commands_writers_brightness=Writers().brightness,
-                        commands_writers_music_selector=Writers().music_selector,
-                        effects_palette=EDITOR_ROUTE,
-                        effects_palette_combined=EDITOR_ROUTE,
-                        scenes_selector_codes=_ADVERTISED_PLAIN_SCENES,
-                        controls_current_limit=False,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
-                status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
-                commands_writers_brightness=EARLY_COMMANDS.brightness,
-                commands_writers_music_selector=WHOLE_MUSIC,
-                effects_palette=EARLY_EDITOR_ROUTE,
-                effects_palette_combined=EARLY_EDITOR_ROUTE,
-                scenes_selector_codes=_ORIGINAL_BUILT_IN_SCENES,
-                controls_current_limit=True,
-            ),
-        ),
-        Rule(
-            "palette music on the advertised controller by firmware and board",
-            cases=(
-                Case(
-                    whole_light.palette_versions(_ADVERTISED_CONTROLLER),
-                    Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes),
-                ),
-            ),
-            otherwise=Outcome(music_modes=RGB_MUSIC.modes),
-        ),
-        Rule(
-            "scene uploads on the advertised controller by firmware",
-            cases=(
-                Case(
-                    (
-                        When("1.03.00", protocol_ids=frozenset({ProtocolId(10, 1)})),
-                        When(protocol_ids=frozenset({ProtocolId(10, 2)})),
-                    ),
-                    Outcome(scenes_uploads=True),
-                ),
-            ),
-            otherwise=Outcome(scenes_uploads=False),
-        ),
-    ),
-)
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    fw, pair = unit.firmware, unit.protocol
+    type_ten = pair in ("10/1", "10/2")
+    upload = via.upload_then_start if type_ten else via.early_upload_then_start
+    white = via.kelvin(2000, 9000)
+
+    yield spec.light(
+        power=via.power, brightness=via.percent if type_ten else via.scaled(20, 254), rgb=via.repeat_tint, white=white
+    )
+    if pair == "1/1":
+        yield spec.settings(via.current_limit)
+    if pair == "10/2" or (pair == "10/1" and fw.at_least("1.03.00")):
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    elif type_ten:
+        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 16), via.select_scene)
+    else:
+        yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
+    yield spec.music(
+        unit.picker_music if type_ten else unit.menu.dynamic_and_soft,
+        via.music if type_ten else via.styled_music,
+        sensitivity=(0, 99),
+    )
+    yield spec.design(unit.menu.palettes(combined=True, speed_min=0), upload)
+
+    yield spec.reports(read.mode, read.signed_kelvin, read.picker_music(unit) if type_ten else read.capped_styled_music)

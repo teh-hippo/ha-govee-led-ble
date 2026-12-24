@@ -4,12 +4,13 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..models.h66a0.presets import MAX_COLOURS, MENU, template_seeds
-from ..models.vocab import Model, Recipe
+from ..models.product import Resolved
+from ..models.vocab import Recipe
 from .content import EffectError, integer, rgb
 from .layers import preset_layer_content
 
 
-def template(model: Model, preset_id: int) -> dict[str, Any] | None:
+def template(model: Resolved, preset_id: int) -> dict[str, Any] | None:
     if model.layered_recipe is not Recipe.GROUPED_METEORS or preset_id not in MENU:
         return None
     _, family, _ = MENU[preset_id]
@@ -32,7 +33,7 @@ def template(model: Model, preset_id: int) -> dict[str, Any] | None:
     }
 
 
-def materialise(content: Mapping[str, Any], model: Model | None = None) -> dict[str, Any]:
+def materialise(content: Mapping[str, Any], model: Resolved | None = None) -> dict[str, Any]:
     """Store expanded records at the draft's geometry; require a matching grant before previewing it."""
     if content.get("kind") != "layered" or "grouped" not in content:
         return dict(content)

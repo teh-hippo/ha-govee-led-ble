@@ -128,6 +128,20 @@ def _register(hass: HomeAssistant, name: str, schema: dict[Any, Any], **kwargs: 
 
 @callback
 def async_register_services(hass: HomeAssistant) -> None:
+    _register(hass, "get_lamp_presets", {}, supports_response=SupportsResponse.ONLY)
+    _register(
+        hass,
+        "edit_lamp_presets",
+        {
+            vol.Exclusive("rgb_color", "edit"): _RGB,
+            vol.Exclusive("color_temp_kelvin", "edit"): _whole(1, None),
+            vol.Exclusive("segment_colors", "edit"): vol.All([_RGB], vol.Length(min=1)),
+            vol.Exclusive("scene", "edit"): cv.string,
+            vol.Exclusive("order", "edit"): vol.All([_whole(1, None)], vol.Length(min=1)),
+            vol.Exclusive("remove", "edit"): _whole(1, None),
+        },
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     for name, schema in _SERVICES.items():
         _register(hass, name, schema)
 

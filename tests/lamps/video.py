@@ -1,0 +1,121 @@
+"""A camera strip with two command languages and version-dependent video settings."""
+
+from collections.abc import Iterator
+from functools import partial
+from pathlib import Path
+
+from custom_components.ha_govee_led_ble.models.identity import product_identity
+from custom_components.ha_govee_led_ble.models.product import (
+    Declaration,
+    Operations,
+    Product,
+    Reports,
+    Specification,
+    Unit,
+)
+from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
+from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
+
+
+def _scene_menu() -> SceneMenu:
+    models = Path(__file__).parents[2] / "custom_components" / "ha_govee_led_ble" / "models"
+    for path in sorted(models.glob("*/scenes.json")):
+        schema = (path.parent / f"{path.parent.name}.ksy").read_text(encoding="utf-8")
+        if "dreamview" in schema and "video" in schema:
+            return SceneMenu(path.parent.name)
+    raise RuntimeError("Missing video test catalogue")
+
+
+_SCENES = _scene_menu()
+_IDENTITY = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
+
+
+def describe(
+    unit: Unit, spec: Specification, via: Operations, read: Reports, *, diagrams: bool = False
+) -> Iterator[Declaration]:
+    if not unit.listed:
+        yield spec.light(power=via.power)
+        return
+    original = unit.protocol == "1/1"
+    fw, hw = unit.firmware, unit.hardware
+    expanded = (
+        unit.protocol in ("3/1", "4/1")
+        or (fw.at_least("1.06.01") and hw.at_least("1.00.00") and hw.below("2.00.00"))
+        or (
+            fw.at_least("1.07.02")
+            and hw.at_least("3.00.00")
+            and hw.below("4.00.00")
+            and (hw.below("3.04.00") or hw.at_least("3.05.00"))
+        )
+    )
+    white = via.kelvin(2000, 9000)
+
+    yield spec.layout(lights=15)
+    yield spec.light(
+        power=via.power,
+        brightness=via.scaled(20, 254) if original else via.percent,
+        rgb=via.early_rgb if original else via.rgb,
+        white=white,
+    )
+    yield spec.sections(
+        15, white=white, rgb=via.early_rgb if original else via.rgb, brightness=None if original else via.relative_level
+    )
+    yield spec.settings(
+        via.camera_position("top", "bottom"),
+        via.gradient,
+        via.installation_diagram(1, 2, 3, 4) if diagrams else via.strip_direction("clockwise", "anticlockwise"),
+    )
+    if expanded:
+        yield spec.scenes(_SCENES, via.select_or_upload)
+    else:
+        yield spec.scenes(_SCENES.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
+    yield spec.music(
+        unit.menu.original_programmes if original else unit.menu.strip_programmes,
+        via.early_video_music if original else via.music,
+        sensitivity=(0, 99 if original else 100),
+    )
+    wifi, board = unit.wifi_firmware, unit.wifi_hardware
+    edges = (
+        fw.at_least("1.10.02")
+        and hw.one_of("3.02.01", "3.02.10")
+        and wifi.at_least("1.00.30")
+        and board.one_of("1.03.00")
+    )
+    balance = (
+        fw.at_least("1.08.11") and hw.at_least("3.02.01") and wifi.at_least("1.00.23") and board.at_least("1.03.00")
+    )
+    yield spec.video(
+        ("movie", "game"),
+        via.camera,
+        sound=via.sound_effects if expanded else None,
+        edges=via.edge_levels if edges else None,
+        white_balance=via.white_balance if balance else None,
+        blank_screen=via.blank_screen(10, 120) if edges else None,
+    )
+    yield spec.sync(via.controller, max_members=5, same_brightness=fw.at_least("1.09.00") and hw.at_least("3.02.01"))
+    yield spec.design(
+        unit.menu.palettes(combined=True, video_only=True),
+        via.early_upload_then_start if original else via.upload_then_start,
+    )
+    if expanded:
+        yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
+    yield spec.reports(read.mode, read.camera_status, read.sections(4, colour_only=original), read.video)
+
+
+def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *, border: bool) -> Iterator[Declaration]:
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=via.kelvin(2000, 9000))
+    yield spec.sections(15, rgb=via.rgb, brightness=via.relative_level)
+    yield spec.video(
+        ("movie", "game"),
+        via.clamped_capture,
+        border=via.black_border if border else None,
+        blank_screen=via.blank_screen(10, 120) if border else None,
+        white_balance=None if border else via.position,
+    )
+    yield spec.reports(read.mode, read.sections(4), read.video)
+
+
+HVIDEO = Product("HVIDEO", _IDENTITY, describe)
+_FAST = Connection(pacing=Pacing(reply=0.02, read=0.02))
+BORDER_VIDEO = Product("HVIDEO", _IDENTITY, partial(_picture, border=True), _FAST)
+DIRECT_VIDEO = Product("HVIDEO", _IDENTITY, partial(_picture, border=False), _FAST)

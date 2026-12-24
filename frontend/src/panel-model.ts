@@ -102,7 +102,7 @@ export class PanelModel {
   public loading = true;
   public error?: string;
   public notice?: string;
-  public devices: DeviceCapabilities[] = [];
+  public devices: (DeviceCapabilities & { geometryPending?: Partial<Pick<DeviceCapabilities, "segment_count" | "light_count">> })[] = [];
   public selectedDeviceId?: string;
   public userState?: EffectUserState;
   public sceneInitialSelection?: SceneInitialSelection;
@@ -254,14 +254,18 @@ export class PanelModel {
     }
   }
 
-  public get selectedDevice(): DeviceCapabilities | undefined {
+  public get selectedDevice(): PanelModel["devices"][number] | undefined {
     return this.devices.find(
       (device) => device.config_entry_id === this.selectedDeviceId,
     );
   }
 
+  public get geometryPending(): boolean {
+    return this.selectedDevice?.geometryPending !== undefined;
+  }
+
   public get canControlSelectedDevice(): boolean {
-    return this.selectedDevice?.can_control === true;
+    return !this.geometryPending && this.selectedDevice?.can_control === true;
   }
 
   public get selectedModel(): ModelSku | undefined {
@@ -322,6 +326,8 @@ export class PanelModel {
   }
 
   public get compatibilityNotice(): string | undefined {
+    if (this.geometryPending) return "Waiting for the updated light layout.";
+    if (this.draftSizeMismatch) return "This draft has a different number of segments from the light.";
     if (this.sceneGroupsDraftError) return this.sceneGroupsDraftError;
     const result = this.contentCompatibility;
     return result !== undefined && result.deviceId === this.selectedDeviceId && result.content === this.content && result.result.state !== "compatible"
@@ -401,7 +407,14 @@ export class PanelModel {
     return this.content.kind === "scene_groups" ? sceneGroupDraftError(this.content, sceneGroupsCatalogue(this.modelCatalogue)) : undefined;
   }
 
+  private get draftSizeMismatch(): boolean {
+    if (!this.selectedDevice) return false;
+    if (this.content.kind === "static_rgb") return this.content.segments.length !== this.selectedDevice.segment_count;
+    return this.content.kind === "painted" && this.content.segments.length !== this.paintedSegmentCount;
+  }
+
   public get completeDraft(): boolean {
+    if (this.geometryPending || this.draftSizeMismatch) return false;
     if (this.content.kind === "grouped") return this.content.groups.some(group => group.bulbs.length) &&
       this.content.groups.every(group => !group.bulbs.length || group.child.kind !== "drawing" ||
         group.child.layers.every(layer => layer.pixels.some(Boolean)));
@@ -505,6 +518,7 @@ export class PanelModel {
   }
 
   public get previewCapability() {
+    if (this.geometryPending || this.draftSizeMismatch) return undefined;
     if ((this.content.kind === "drawing" || this.content.kind === "scene_groups") && !this.completeDraft) return "unsupported";
     if (!isEditableEffectContent(this.content) || !this.selectedDevice) return undefined;
     const result = this.contentCompatibility;

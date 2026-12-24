@@ -17,6 +17,7 @@ import {
   MUSIC_STYLE_HELP,
   musicStyleCalm,
   musicStyleValue,
+  positionalMusicControls,
 } from "./profile-model";
 import {
   studioBaseStyles,
@@ -350,7 +351,15 @@ export class GoveeMusicProfileEditor extends LitElement {
 
   private renderModeParameters(content: MusicProfileContent, settings = this.settings,
     update = (key: string, value: boolean | number | string | RGB | null) => this.updateParameter(key, value)) {
-    return Object.entries(settings?.parameters ?? {}).map(([key, spec]) => {
+    if (!settings) return nothing;
+    const controls = positionalMusicControls(settings, content.parameters, update);
+    if (controls) {
+      return html`
+        ${this.renderRangeField("Speed", controls.speed, controls.min, controls.max, "segment_count", controls.setSpeed)}
+        ${this.renderCheckboxField("Fade", controls.fade, controls.setFade)}
+      `;
+    }
+    return Object.entries(settings.parameters).map(([key, spec]) => {
       const label = parameterLabel(key);
       if (spec.kind === "colour") {
         const raw = content.parameters[key];

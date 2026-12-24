@@ -1,7 +1,7 @@
 """Plan complete group scene assignments and readback."""
 
 from ...models.catalogue import Scene, SceneType
-from ...models.vocab import Model
+from ...models.product import Resolved
 from ...protocol.writers import effect_bodies, scene_groups, standard_commands
 from .requests import SceneGroups, SetSceneGroupLayout
 
@@ -14,7 +14,7 @@ _OPCODES = {
 }
 
 
-def _scenes(model: Model, intent: SceneGroups) -> tuple[Scene, ...]:
+def _scenes(model: Resolved, intent: SceneGroups) -> tuple[Scene, ...]:
     if not model.scene_groups_enabled or model.scenes is None:
         raise ValueError(f"{model.sku} does not support scene groups")
     if not 1 <= len(model.scene_groups) <= scene_groups.MAX_GROUPS:
@@ -38,12 +38,12 @@ def _reported_code(scene: Scene) -> int:
     return scene.code if scene.code < _SIGNED_CODE_LIMIT else scene.code - 2 * _SIGNED_CODE_LIMIT
 
 
-def group_codes(model: Model, intent: SceneGroups) -> tuple[int, ...]:
+def group_codes(model: Resolved, intent: SceneGroups) -> tuple[int, ...]:
     codes = tuple(_reported_code(scene) for scene in _scenes(model, intent))
     return codes + (0,) * (scene_groups.MAX_GROUPS - len(codes))
 
 
-def resumed_groups(model: Model, codes: object) -> SceneGroups | None:
+def resumed_groups(model: Resolved, codes: object) -> SceneGroups | None:
     catalogue = model.scenes
     count = len(model.scene_groups)
     if not model.scene_groups_enabled or catalogue is None or not count or not isinstance(codes, tuple):
@@ -63,7 +63,7 @@ def resumed_groups(model: Model, codes: object) -> SceneGroups | None:
     return SceneGroups(tuple(keys))
 
 
-def scene_group_frames(model: Model, intent: SceneGroups) -> list[bytes]:
+def scene_group_frames(model: Resolved, intent: SceneGroups) -> list[bytes]:
     selected = _scenes(model, intent)
     assert model.scenes is not None
     masks: dict[int, int] = {}
@@ -79,7 +79,7 @@ def scene_group_frames(model: Model, intent: SceneGroups) -> list[bytes]:
     return [*frames, standard_commands.scene_group_selector(len(selected))]
 
 
-def scene_group_layout_frames(model: Model, intent: SetSceneGroupLayout) -> list[bytes]:
+def scene_group_layout_frames(model: Resolved, intent: SetSceneGroupLayout) -> list[bytes]:
     if not model.scene_groups_enabled:
         raise ValueError(f"{model.sku} does not support scene groups")
     current = model.scene_groups

@@ -150,7 +150,7 @@ types:
             'standard_queries::domain::brightness_mode': zero_body
             'standard_queries::domain::scene_groups': zero_body
             'standard_queries::domain::gradual': zero_body
-            'standard_queries::domain::segments': segment_query_body(7)
+            'standard_queries::domain::segments': segment_query_body(14)
   status_reply:
     params:
       - id: segment_count

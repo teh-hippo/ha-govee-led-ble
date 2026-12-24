@@ -1,22 +1,21 @@
 """Decode notifications with the model's own schema into normalised fields, and key replies to writes."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from kaitaistruct import KaitaiStructError
 
+from ..models.product import Resolved
 from ..models.status import InlineMusic
 from ..models.vocab import (
     ACK,
-    HDMI_BOX_FALLBACK,
-    HDMI_BOX_SELECTIONS,
     HDR_POSITIONS,
     INLINE_VIDEO_ZONES,
     BlankScreenPolicy,
+    EnclosureLight,
     Geometry,
     InlineVideoState,
-    Model,
     MusicCode,
     PartDialect,
     PictureStyle,
@@ -30,7 +29,7 @@ from ..models.vocab import (
     WhiteBalanceScale,
     part_mask_bits,
 )
-from ..protocol.converters import PAIR_SIZE, PERCENT_MAX
+from ..protocol.converters import PAIR_SIZE, PERCENT_MAX, temperature_tint
 from ..protocol.frame import parse, schema_root
 from ..protocol.transport import (
     BULK_PREFIX,
@@ -61,14 +60,9 @@ SCENE_ASSIGNMENTS = "scene_assignments"
 BlankScreenDetection = video_settings.Video.BlankScreenDetection
 # A mode the lamp named that its model cannot read: a mode like any other, so it replaces what was asked before.
 UNKNOWN_MODE: tuple[str, None] = ("unknown", None)
+COLOUR_FALLBACK = "colour_fallback"
 CALIBRATION_COMPLETE = (REPORT, "white_balance_complete")
 _VERSION_TRIM = "".join(map(chr, range(0x21)))
-_INLINE_SELECTORS = {
-    InlineMusic.SINGLE: 0x03,
-    InlineMusic.STYLED: 0x0E,
-    InlineMusic.STYLED_SENSITIVITY: 0x0E,
-    InlineMusic.STANDARD_PALETTE: 0x13,
-}
 
 
 @dataclass(frozen=True)
@@ -83,7 +77,7 @@ class InlineMusicObservation:
     sensitivity: int
     colour: tuple[int, int, int] | None
     complete: bool = True
-    style: int = 0
+    style: int | None = 0
 
 
 @dataclass(frozen=True)
@@ -92,10 +86,11 @@ class Reply:
     fields: Mapping[FieldKey, object] = field(default_factory=dict)
     identity: Mapping[str, str] = field(default_factory=dict)  # keyed by the identity read
     inline_music: InlineMusicObservation | None = None  # observation detail, never a confirmation field
+    display_only: Mapping[FieldKey, object] = field(default_factory=dict)
 
 
 def decode(
-    model: Model,
+    model: Resolved,
     frame: bytes,
     bulk: BulkAssembly | None = None,
     *,
@@ -120,8 +115,9 @@ def decode(
     body = notify.body
     if notify.header == REPORT_PREFIX:
         key = (REPORT, int(body.report))
-        if getattr(body.report, "name", None) == "physical_ic_count":
-            if not model.status.reports_light_count:
+        report = getattr(body.report, "name", None)
+        if report in ("physical_ic_count", "installed_light_count"):
+            if report == "physical_ic_count" and not model.status.reports_light_count:
                 return None
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             return _installed_lights(geometry, body.body.count, key)
@@ -142,7 +138,7 @@ def decode(
 
 
 def _decode_bulk(
-    model: Model, body: Any, bulk: BulkAssembly | None, factory_geometry: Callable[[], Geometry] | None
+    model: Resolved, body: Any, bulk: BulkAssembly | None, factory_geometry: Callable[[], Geometry] | None
 ) -> Reply | None:
     try:
         first = body.body if body.index == 0 else None
@@ -154,6 +150,11 @@ def _decode_bulk(
         )
         if data is None:
             return None
+        if presets := model.device_presets:
+            records = presets.decode(data)
+            if len(records) > presets.limit:
+                return None
+            return Reply((Read.LAMP_PRESETS.value, 0), {Read.LAMP_PRESETS.value: records})
         if Read.PROJECTOR_APPEARANCE in model.reads:
             return Reply((Read.BULK_STATUS.value, 0), dict(projector.observed(data).items()))
         if not (model.status.bulk or model.status.bulk_connect):
@@ -190,12 +191,13 @@ def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | 
         else geometry.lights
     )
     reported = count
+    limit = geometry.physical_limit or most
     if key[0] != REPORT:  # setup waits for an answer it asked for, so an odd one is made usable
         if count < 1:
             count = geometry.lights or 0
-        elif most is not None:
-            count = min(count, most)
-    if count < 1 or (most is not None and count > most):
+        elif limit is not None and count > limit and most is not None:
+            count = most
+    if count < 1 or (limit is not None and count > limit):
         return None
     domain = Read.PHYSICAL_IC_COUNT.value
     # Observed stays what the lamp said, so an adjusted count never confirms a calibration.
@@ -206,7 +208,7 @@ def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | 
     return Reply(key, counts, identity={domain: str(count)})
 
 
-def _projector_status(model: Model, data: Any) -> dict[FieldKey, object]:
+def _projector_status(model: Resolved, data: Any) -> dict[FieldKey, object]:
     fields: dict[FieldKey, object] = {"power": bool(data.is_on), "bluetooth_speaker": data.bluetooth_speaker}
     for register in model.registers:
         if register is Register.LOCAL_SOUND:
@@ -218,7 +220,7 @@ def _projector_status(model: Model, data: Any) -> dict[FieldKey, object]:
     return fields
 
 
-def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geometry] | None) -> Reply | None:
+def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geometry] | None) -> Reply | None:
     domain, data = body.domain.name, body.body
     match domain:
         case Read.POWER if isinstance(data, projector.Wire.Status):
@@ -233,8 +235,11 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
             return Reply((domain, 0), identity={domain: f"{data.protocol_type}/{data.protocol_code}"})
         case Read.HARDWARE if model.status.part_dialect is PartDialect.DEVICE_INFO and hasattr(data, "status"):
             return Reply((Read.PARTS.value, 0), _packed_switches(model, data.status))
-        case Read.HARDWARE if model.video and model.video.hdmi and hasattr(data, "box_light"):
-            return Reply((Read.HDMI_BOX_LIGHT.value, 0), {Read.HDMI_BOX_LIGHT.value: _box_light(data.box_light)})
+        case Read.HARDWARE if model.video and model.video.enclosure and hasattr(data, "box_light"):
+            return Reply(
+                (Read.HDMI_BOX_LIGHT.value, 0),
+                {Read.HDMI_BOX_LIGHT.value: _box_light(data.box_light, model.video.enclosure)},
+            )
         case Read.FIRMWARE | Read.HARDWARE | Read.WIFI_FIRMWARE | Read.WIFI_HARDWARE:
             if (payload := getattr(data, "version_bytes", None)) is not None:
                 text = _version_text(payload)
@@ -252,7 +257,7 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
         case Read.SEGMENTS if Read.SEGMENTS in model.reads:
             return Reply((domain, data.group), _segment_fields(model, data))
         case Read.PARTS if model.status.part_mask_reply:
-            return _parts_reply(model, data.mask)
+            return _parts_reply(model, data.mask, display_only=data.mask != data.wire_mask)
         case "source_parts" if model.status.part_dialect is PartDialect.SOURCE:
             return Reply((Read.PARTS.value, 0), _source_details(model, data))
         case "indexed_parts" if model.status.part_dialect in {PartDialect.INDEXED, PartDialect.INDEXED_PALETTE}:
@@ -261,7 +266,7 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
                 {("part", part.enable): bool(data.parts[part.enable].enabled) for part in model.parts},
             )
         case "colour_segments" if Read.SEGMENTS in model.reads:
-            colours = enumerate(data.colours, _first(model, data.group))
+            colours = enumerate(data.colours, _first(data.group_size, data.group))
             return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
         case Read.STRIP_DIRECTION | Read.CAMERA_POSITION | Read.CURTAIN_DIRECTION if hasattr(data, "value"):
             return Reply((domain, 0), {domain: data.value})
@@ -300,14 +305,15 @@ def _decode_query(model: Model, body: Any, factory_geometry: Callable[[], Geomet
             edge_fields: dict[FieldKey, object] = {domain: tuple(data.edges[: len(model.video.brightness_zones)])}
             if model.video.preserve_edge_pair:
                 edge_fields["retained_edge_pair"] = data.retained_edge_pair
+                edge_fields["edge_count"] = getattr(data, "num_edges", len(data.edges))
             return Reply((domain, 0), edge_fields)
     return Reply((domain, 0))
 
 
-def _box_light(box: Any) -> tuple[bool, int, bool, int]:
+def _box_light(box: Any, enclosure: EnclosureLight) -> tuple[bool, int, bool, int]:
     automatic = box.manual == 0
-    selection = box.selection if automatic or box.selection in HDMI_BOX_SELECTIONS else HDMI_BOX_FALLBACK
-    return box.enabled == 1, max(1, box.brightness), automatic, selection
+    selection = box.selection if automatic or box.selection in enclosure.selections else enclosure.fallback
+    return box.enabled == 1, max(enclosure.brightness.start, box.brightness), automatic, selection
 
 
 def _version_text(reported: bytes) -> str:
@@ -315,15 +321,15 @@ def _version_text(reported: bytes) -> str:
     return reported.partition(b"\0")[0].decode("utf-8", errors="replace").strip(_VERSION_TRIM)
 
 
-def _scene_group_layout(model: Model, data: Any) -> Reply | None:
+def _scene_group_layout(model: Resolved, data: Any) -> Reply | None:
     if not model.scene_groups_enabled or not isinstance(data, scene_groups.Wire.Geometry):
         return None
     domain = Read.SCENE_GROUPS.value
     return Reply((domain, 0), {domain: tuple(zip(data.lengths, data.reversed[: data.num_groups], strict=True))})
 
 
-def _segment_fields(model: Model, data: Any) -> dict[FieldKey, object]:
-    return _section_fields(data.segments, _first(model, data.group))
+def _segment_fields(model: Resolved, data: Any) -> dict[FieldKey, object]:
+    return _section_fields(data.segments, _first(model.status.page_size, data.group))
 
 
 def _section_fields(segments: list[Any], first: int) -> dict[FieldKey, object]:
@@ -336,7 +342,7 @@ def _section_fields(segments: list[Any], first: int) -> dict[FieldKey, object]:
     return fields
 
 
-def _parts_reply(model: Model, mask: int) -> Reply:
+def _parts_reply(model: Resolved, mask: int, *, display_only: bool) -> Reply:
     try:
         allowed = part_mask_bits(model.parts)
     except ValueError:
@@ -344,27 +350,32 @@ def _parts_reply(model: Model, mask: int) -> Reply:
     fields: dict[FieldKey, object] = (
         {("part", part.enable): bool(mask & (1 << part.enable)) for part in model.parts} if not mask & ~allowed else {}
     )
+    if display_only:
+        return Reply(("parts", 0), display_only=fields)
     return Reply(("parts", 0), fields)
 
 
-def _packed_switches(model: Model, status: Any) -> dict[FieldKey, object]:
+def _packed_switches(model: Resolved, status: Any) -> dict[FieldKey, object]:
     return {
         "power": bool(status.is_on),
         **{("part", part.enable): bool(getattr(status, f"part_{part.enable}")) for part in model.parts},
     }
 
 
-def _source_details(model: Model, data: Any) -> dict[FieldKey, object]:
+def _source_details(model: Resolved, data: Any) -> dict[FieldKey, object]:
+    return {**_packed_switches(model, data.switches), **_source_appearance(model, data.appearance)}
+
+
+def _source_appearance(model: Resolved, data: Any) -> dict[FieldKey, object]:
     bounds = model.status.source_kelvin_bounds
     return {
-        **_packed_switches(model, data.switches),
         ("ripple_speed", 1): data.ripple_speed if data.ripple_speed <= PERCENT_MAX else None,
         ("white_kelvin", 3): data.bottom_kelvin if bounds and bounds[0] <= data.bottom_kelvin <= bounds[1] else None,
         ("white_level", 3): data.bottom_level if 1 <= data.bottom_level <= PERCENT_MAX else None,
     }
 
 
-def _report(model: Model, body: Any) -> dict[FieldKey, object]:
+def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
     report = getattr(body.report, "name", None)
     if report == "detail" and hasattr(body.body, "projection_on"):
         return {"power": bool(body.body.projection_on)}
@@ -434,9 +445,9 @@ def _name(value: Any) -> object:
     return getattr(value, "name", int(value))
 
 
-def _first(model: Model, group: int) -> int:
+def _first(width: int, group: int) -> int:
     """The 1-based segment a page starts with."""
-    return (group - 1) * model.status.page_size + 1
+    return (group - 1) * width + 1
 
 
 CAMERA_UNKNOWN = "unknown"
@@ -451,7 +462,6 @@ _MODE_NAMES = {
     "early_music": "music",
     "styled_music": "music",
     "masked_music": "music",
-    "music_indicator": "music",
     "rhythm_flag_music": "music",
 }
 
@@ -460,7 +470,7 @@ def _rgb(colour: Any) -> tuple[int, int, int]:
     return colour.red, colour.green, colour.blue
 
 
-def _mode(model: Model, mode: Any, body: Any) -> tuple[str, int | None]:
+def _mode(model: Resolved, mode: Any, body: Any) -> tuple[str, int | None]:
     # A number the shared list does not name, or one it names but this lamp's schema does not describe.
     if (name := getattr(mode, "name", None)) is None or isinstance(body, bytes):
         return UNKNOWN_MODE
@@ -472,24 +482,25 @@ def _mode(model: Model, mode: Any, body: Any) -> tuple[str, int | None]:
         "video": "source",
     }
     normalised = _MODE_NAMES.get(name, name)
+    if name == "music_indicator":
+        return "music", None
     value = fields.get(normalised)
     raw = getattr(body, value, None) if value else None  # a record may stop before it
     return normalised, None if raw is None else int(getattr(raw, "value", raw))
 
 
-def _colour_mode_reply(model: Model, data: Any) -> Reply:
+def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
     if not model.status.remapped_mode and getattr(data, "remapped_only", False):
         return _unknown_mode()
     inline = model.status.inline_music
-    if inline is InlineMusic.DEVICE_STYLE and (music := data.device_music) is not None:
-        code = MusicCode.dynamic if music.style == 0 else MusicCode.soft
-        colour = _rgb(music.rgb) if music.has_fixed_colour else None
+    mode, body = data.mode, data.mode_body
+    if inline is not None and getattr(mode, "name", None) == "music" and not isinstance(body, bytes):
+        code, detail = _inline_music(inline, body)
         return Reply(
             (Read.COLOUR_MODE.value, 0),
-            {"mode": ("music", int(code))},
-            inline_music=InlineMusicObservation(music.sensitivity, colour, style=music.style),
+            {"mode": ("music", code)},
+            inline_music=detail,
         )
-    mode, body = data.mode, data.mode_body
     if model.status.remapped_mode:
         try:
             body = getattr(body, "modern", body)
@@ -507,8 +518,21 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
             body = getattr(body, layout.value)
         except KaitaiStructError, EOFError:
             return _unknown_mode()
+        if getattr(data, "colour_only", False):
+            return Reply(
+                (Read.COLOUR_MODE.value, 0), {"mode": UNKNOWN_MODE}, display_only=_whole_colour(model, mode, body)
+            )
     reported = _mode(model, mode, body)
+    # These readers parse the colour but fall back to the colour page without confirming the mode.
+    standard = schema_root("standard_status")
+    if (
+        mode == standard.ColourMode.early_static
+        and isinstance(body, standard.StripStaticReply | standard.SignedKelvinReply)
+    ) or (model.status.remapped_mode and data.selector == standard.ColourMode.early_static.value):
+        reported = (COLOUR_FALLBACK, reported[1])
     fields: dict[FieldKey, object] = {"mode": reported, **_video_settings(model, data)}
+    if hasattr(body, "gradual") and Read.GRADUAL in model.reads:
+        fields[Read.GRADUAL.value] = int(body.gradual == 1)
     if hasattr(body, "unknown_retained"):
         fields["music_retained"] = body.unknown_retained
         fields["music_colour"] = _rgb(body.rgb) if body.has_rgb else None
@@ -520,42 +544,51 @@ def _colour_mode_reply(model: Model, data: Any) -> Reply:
         fields.update(_pair_colour(model, data))
     if model.status.kelvin_bars:
         fields.update(_bar_kelvin(model, data))
-    detail = _inline_music(inline, data, reported)
+    detail = _floor_music(body, inline_all=model.status.inline_all_music_colours)
     return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
 
 
-def _inline_music(
-    inline: InlineMusic | None, data: Any, reported: tuple[str, int | None]
-) -> InlineMusicObservation | None:
-    if inline not in _INLINE_SELECTORS:
+def _floor_music(body: Any, *, inline_all: bool = False) -> InlineMusicObservation | None:
+    if not hasattr(body, "raw_sensitivity") or not hasattr(body, "uploaded"):
         return None
-    body = data.mode_body
-    # Some controllers select the layout independently of the music selector reported.
-    styled = getattr(body, "styled", None)
-    if styled is not None and inline in (InlineMusic.STYLED, InlineMusic.STYLED_SENSITIVITY):
-        body = styled
-    elif styled is None and getattr(data, "selector", None) != _INLINE_SELECTORS[inline]:
-        return None
+    colour = body.legacy_colour if inline_all and body.uploaded else body
+    rgb = getattr(colour, "rgb", None)
+    return InlineMusicObservation(
+        body.sensitivity,
+        _rgb(rgb) if rgb is not None else None,
+        complete=rgb is not None or getattr(colour, "has_fixed_colour", None) == 0,
+        style=getattr(body, "style", None),
+    )
+
+
+def _inline_music(inline: InlineMusic, body: Any) -> tuple[int, InlineMusicObservation | None]:
+    code = int(body.code_or_flag)
     if inline is InlineMusic.SINGLE:
-        return InlineMusicObservation(body.sensitivity, _rgb(body.rgb) if body.colour_flag else None)
-    kind, code = reported
-    if kind != "music" or code is None:
-        return None
+        colour = _rgb(body.single_rgb) if code else None
+        return int(MusicCode.dynamic), InlineMusicObservation(body.sensitivity, colour)
+    if inline is InlineMusic.STYLED_SENSITIVITY and code == MusicCode.rhythm:
+        fixed = body.styled
+        return code, InlineMusicObservation(body.sensitivity, _rgb(fixed.rgb) if fixed.enabled else None)
     if code in (MusicCode.bloom, MusicCode.shiny) and inline in (
         InlineMusic.STYLED_SENSITIVITY,
         InlineMusic.STANDARD_PALETTE,
     ):
-        return InlineMusicObservation(body.sensitivity, None, complete=False)
-    raw_style = styled is not None and inline is InlineMusic.STANDARD_PALETTE
-    if not raw_style and code not in (MusicCode.dynamic, MusicCode.soft):
-        return None
+        return code, InlineMusicObservation(body.sensitivity, None, complete=False)
+    if inline is InlineMusic.DEVICE_STYLE:
+        style = body.style
+        code = int(MusicCode.dynamic if style == 0 else MusicCode.soft)
+    else:
+        style = code if inline is InlineMusic.STANDARD_PALETTE else 0
+        if inline is not InlineMusic.STANDARD_PALETTE and code not in (MusicCode.dynamic, MusicCode.soft):
+            return code, None
     if inline is InlineMusic.STYLED_SENSITIVITY:
-        return InlineMusicObservation(body.sensitivity, None, complete=False)
-    style = code if inline is InlineMusic.STANDARD_PALETTE else 0
-    return InlineMusicObservation(body.sensitivity, _rgb(body.rgb) if body.has_fixed_colour else None, style=style)
+        return code, InlineMusicObservation(body.sensitivity, None, complete=False)
+    fixed = body.styled if inline in (InlineMusic.STYLED, InlineMusic.STYLED_CAPPED) else body.picker
+    sensitivity = min(body.sensitivity, 99) if inline is InlineMusic.STYLED_CAPPED else body.sensitivity
+    return code, InlineMusicObservation(sensitivity, _rgb(fixed.rgb) if fixed.enabled else None, style=style)
 
 
-def _whole_colour(model: Model, mode: Any, body: Any) -> dict[FieldKey, object]:
+def _whole_colour(model: Resolved, mode: Any, body: Any) -> dict[FieldKey, object]:
     """A negative temperature selects companion RGB where present, otherwise direct RGB.
     A flagged companion instead identifies a temperature on the model's table."""
     name = getattr(mode, "name", None)
@@ -574,7 +607,7 @@ def _whole_colour(model: Model, mode: Any, body: Any) -> dict[FieldKey, object]:
     return {} if (rgb := getattr(body, "rgb", None)) is None else {("colour", 1): _rgb(rgb)}
 
 
-def _pair_colour(model: Model, data: Any) -> dict[FieldKey, object]:
+def _pair_colour(model: Resolved, data: Any) -> dict[FieldKey, object]:
     if getattr(data.mode, "name", None) not in ("whole_static", "static") or model.segments != PAIR_SIZE:
         return {}
     sources = data.mode_body.legacy.sources
@@ -584,11 +617,11 @@ def _pair_colour(model: Model, data: Any) -> dict[FieldKey, object]:
         if not kelvin:
             fields["colour", n] = _rgb(source.rgb)
         else:
-            fields["colour", n] = kelvin if model.status.reported_kelvin.reported_rgb(kelvin) is not None else None
+            fields["colour", n] = kelvin if temperature_tint(kelvin) is not None else None
     return fields
 
 
-def _bar_kelvin(model: Model, data: Any) -> dict[FieldKey, object]:
+def _bar_kelvin(model: Resolved, data: Any) -> dict[FieldKey, object]:
     mode = getattr(data.mode, "name", None)
     if mode not in ("static", "whole_static"):
         return {}
@@ -601,7 +634,7 @@ def _bar_kelvin(model: Model, data: Any) -> dict[FieldKey, object]:
     return fields
 
 
-def _video_settings(model: Model, data: Any) -> dict[FieldKey, object]:
+def _video_settings(model: Resolved, data: Any) -> dict[FieldKey, object]:
     body = data.mode_body
     if model.video is None or getattr(data.mode, "name", None) != "video" or isinstance(body, bytes):
         return {}
@@ -651,7 +684,7 @@ def _video_settings(model: Model, data: Any) -> dict[FieldKey, object]:
     return {f"video_{name}": type(default)(getattr(body, name)) for name, default in asdict(VideoSettings()).items()}
 
 
-def _display_setting(model: Model, data: Any) -> dict[FieldKey, object]:
+def _display_setting(model: Resolved, data: Any) -> dict[FieldKey, object]:
     payload, name = data.payload, getattr(data.setting, "name", None)
     scale = model.video.white_balance if model.video is not None else ()
     if model.video and model.video.hdmi:
@@ -698,14 +731,14 @@ def _display_setting(model: Model, data: Any) -> dict[FieldKey, object]:
     return {}
 
 
-def _ack_key(model: Model, header: int, opcode: int, selector: int | None) -> AckKey:
+def _ack_key(model: Resolved, header: int, opcode: int, selector: int | None) -> AckKey:
     key = (ACK, header, opcode)
     if selector is not None and model.dreamview is not None and model.dreamview.module_addressed:
         return (*key, int(selector))
     return key
 
 
-def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
+def reply_keys(model: Resolved, frames: list[bytes]) -> list[ReplyKey | None]:
     """The reply each frame should draw, matching `decode`; upload data frames draw none."""
     root = schema_root(model.schema)
     ends = {end: parse(root.UploadBody, envelope).subtype for end, envelope in uploads(frames)}
@@ -726,7 +759,7 @@ def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
         elif write.header == EARLY_UPLOAD_PREFIX:
             key = (ACK, EARLY_UPLOAD_PREFIX, EARLY_UPLOAD_COMMAND) if position in early_upload_ends else None
         elif write.header == BULK_PREFIX:
-            key = (Read.BULK_STATUS.value, 0)
+            key = (Read.LAMP_PRESETS.value if model.device_presets else Read.BULK_STATUS.value, 0)
         elif write.header == QUERY_PREFIX:
             query = write.body
             domain = query.domain.name
@@ -748,7 +781,7 @@ def reply_keys(model: Model, frames: list[bytes]) -> list[ReplyKey | None]:
     return keys
 
 
-def _bulk_fields(model: Model, name: str | None, body: Any) -> dict[FieldKey, object] | None:
+def _bulk_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey, object] | None:
     """None leaves an opaque record out of duplicate detection."""
     match name:
         case Read.POWER:
@@ -762,6 +795,11 @@ def _bulk_fields(model: Model, name: str | None, body: Any) -> dict[FieldKey, ob
         case Read.BRIGHTNESS:
             return {"brightness": model.status.brightness_reply(body.percent)}
         case Read.COLOUR_MODE:
+            if (
+                model.status.part_dialect is PartDialect.SOURCE
+                and (appearance := getattr(body.mode_body, "appearance", None)) is not None
+            ):
+                return {"mode": _mode(model, body.mode, body.mode_body), **_source_appearance(model, appearance)}
             return {"mode": _mode(model, body.mode, body.mode_body), **_whole_colour(model, body.mode, body.mode_body)}
         case Read.SEGMENTS:
             return _segment_fields(model, body) if Read.SEGMENTS in model.reads else {}
@@ -776,17 +814,28 @@ def _bulk_fields(model: Model, name: str | None, body: Any) -> dict[FieldKey, ob
         case Read.POWER_ON_BEHAVIOUR | Read.GRADUAL:
             if name not in model.reads:
                 return {}
-            return {name: body.value if name == Read.GRADUAL else int(body.state)}
+            return {name: int(body.value == 1) if name == Read.GRADUAL else int(body.state)}
     return None
 
 
-def _bulk_reply(model: Model, payload: Any, factory_geometry: Callable[[], Geometry] | None) -> Reply:
+def _bulk_records(model: Resolved, records: list[Any]) -> Iterable[Any]:
+    minimum = model.status.minimum_page_lights
+    if minimum is not None and any(
+        getattr(record.domain, "name", None) == Read.PHYSICAL_IC_COUNT and record.body.count < minimum
+        for record in records
+    ):
+        return (record for record in records if getattr(record.domain, "name", None) != Read.SEGMENTS)
+    return records
+
+
+def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Geometry] | None) -> Reply:
     fields: dict[FieldKey, object] = {}
     identity: dict[str, str] = {}
     seen: set[tuple[int, int]] = set()
     chunks = bytearray()
     switches_on: bool | None = None
-    for record in payload.records:
+    music = None
+    for record in _bulk_records(model, payload.records):
         name, body = getattr(record.domain, "name", None), record.body
         if name == "section_chunk":
             chunks.extend(body.payload)
@@ -797,8 +846,7 @@ def _bulk_reply(model: Model, payload: Any, factory_geometry: Callable[[], Geome
                 fields[name] = int(body.enabled)
         elif name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
-            count = int.from_bytes(body[:2], "big", signed=True)
-            if installed := _installed_lights(geometry, count, (name, 0)):
+            if installed := _installed_lights(geometry, body.count, (name, 0)):
                 fields.update(installed.fields)
                 identity.update(installed.identity)
         elif name == "device_info" and model.status.bulk_connect:
@@ -810,6 +858,8 @@ def _bulk_reply(model: Model, payload: Any, factory_geometry: Callable[[], Geome
                     if (major or minor or patch) and min(major, minor, patch) >= 0:
                         identity[prefix + kind] = f"{major}.{minor:02d}.{patch:02d}"
         elif (detail := _bulk_fields(model, name, body)) is not None:
+            if name == Read.COLOUR_MODE:
+                music = _floor_music(body.mode_body)
             if "power" in fields and "power" in detail and fields["power"] != detail["power"]:
                 raise ValueError("conflicting master power")
             fields.update(detail)
@@ -830,4 +880,4 @@ def _bulk_reply(model: Model, payload: Any, factory_geometry: Callable[[], Geome
         else:
             if len(packed.segments) == model.segments:
                 fields.update(_section_fields(packed.segments, 1))
-    return Reply((Read.BULK_STATUS.value, 0), fields, identity=identity)
+    return Reply((Read.BULK_STATUS.value, 0), fields, identity=identity, inline_music=music)

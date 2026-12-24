@@ -2,15 +2,16 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.h70b1 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register, SelectSpec, resolve
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.vocab import Control, Register, SelectSpec
 from custom_components.ha_govee_led_ble.runtime import intents, status
-from tests.fake_lamp import frame
+from tests.frames import frame
 
 
-@pytest.mark.parametrize(("protocol", "side", "value"), [((1, 1), "right", 0), ((2, 1), "left", 1)])
+@pytest.mark.parametrize(("protocol", "side", "value"), [("1/1", "right", 0), ("2/1", "left", 1)])
 def test_curtain_direction(protocol, side, value) -> None:
-    model = resolve(MODEL, None, None, protocol)
+    model = MODELS["H70B1"].resolve(protocol=protocol)
     spec = model.control_spec(Control.CURTAIN_DIRECTION)
     assert isinstance(spec, SelectSpec)
     assert not spec.enabled_default

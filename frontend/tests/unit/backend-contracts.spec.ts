@@ -48,7 +48,6 @@ from custom_components.ha_govee_led_ble.effect_names import supported_categories
 from custom_components.ha_govee_led_ble.effects.content import Item
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import outcomes
 from custom_components.ha_govee_led_ble.studio.device import DeviceView
 from custom_components.ha_govee_led_ble.studio.live import Live
 from custom_components.ha_govee_led_ble.studio.saved import SavedEffects
@@ -76,7 +75,7 @@ scene_catalogues = []
 scene_details = []
 template_defaults = []
 for model in MODELS.values():
-    for resolved_index, resolved in enumerate(outcomes(model)):
+    for resolved_index, resolved in enumerate(model.variants):
         identity = SimpleNamespace(
             hardware="1.00.00", firmware="1.00.00", wifi_firmware=None, wifi_hardware=None,
         )
@@ -104,7 +103,7 @@ for model in MODELS.values():
             scene_details.append(_scene_detail(hass, entry, summary["scene_id"], summary["effect_id"]))
 
 for model in MODELS.values():
-    for resolved in outcomes(model):
+    for resolved in model.variants:
         if resolved.music is not None and resolved.music.modes:
             content = music_template(resolved, resolved.music.modes[0].slug)
             template_defaults.append({
@@ -116,7 +115,7 @@ for model in MODELS.values():
         continue
     break
 for model in MODELS.values():
-    for resolved in outcomes(model):
+    for resolved in model.variants:
         if resolved.video is not None and resolved.video.modes:
             content = video_template(resolved, resolved.video.modes[0].slug)
             template_defaults.append({

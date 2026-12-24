@@ -11,7 +11,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import Control, Part, SwitchSpec, any_identity, control_specs
+from .models.product import Part
+from .models.vocab import Control, SwitchSpec
 from .runtime.intents import PartPower, SetLowBlueLight, SetRegister
 
 PARALLEL_UPDATES = 0
@@ -21,13 +22,10 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    shown = any_identity(coordinator.model).controls
+    shown = coordinator.model.controls
     async_add_entities(
         [
-            *(
-                GoveeSwitch(coordinator, control, spec)
-                for control, spec in control_specs(coordinator.model, SwitchSpec)
-            ),
+            *(GoveeSwitch(coordinator, control, spec) for control, spec in coordinator.model.control_specs(SwitchSpec)),
             *([GoveeLowBlueLightSwitch(coordinator)] if Control.LOW_BLUE_LIGHT in shown else []),
             *(GoveePartSwitch(coordinator, part) for part in coordinator.parts),
         ]

@@ -1,57 +1,31 @@
 """H617C LED Strip."""
 
-from .. import capabilities, effects, scenes
-from ..vocab import (
-    FLAGGED_COLOUR_QUERY,
-    PHYSICAL_IC_PAINT,
-    STANDARD_PALETTE,
-    Case,
-    Control,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Music,
-    Outcome,
-    ProtocolId,
-    Queries,
-    Recipe,
-    Rule,
-    Scenes,
-    SectionColour,
-    StandardCommands,
-    StandardStatus,
-    When,
-)
+from collections.abc import Iterator
 
-MODEL = Model(
-    sku="H617C",
-    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(10, 1)})),
-    capabilities=capabilities.segmented_rgbic,
-    geometry=Geometry(sections=15, lights=30, fit_layered=True),
-    commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
-    status=StandardStatus(
-        segment_group_size=3,
-        retained_palette=True,
-        section_colour=SectionColour.TINT,
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-    music=Music(recipe=Recipe.RGBIC),
-    scenes=Scenes("h617c"),
-    effects=effects.editor_routes,
-    paint=PHYSICAL_IC_PAINT,
-    palette=STANDARD_PALETTE,
-    layered_recipe=Recipe.NORMAL,
-    controls=frozenset({Control.GRADUAL}),
-    rules=(
-        Rule(
-            "scene format 1",
-            cases=(
-                Case(
-                    (When("1.06.00", "1.00.03"),), Outcome(scenes_operations=scenes.operations_with_all_layered_formats)
-                ),
-            ),
-            otherwise=Outcome(scenes_operations=scenes.operations_with_layered_format_zero),
-        ),
-    ),
-)
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection
+
+identity = product_identity(protocols=("10/1",))
+connection = Connection(retained_palette=True)
+
+
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    white = via.kelvin(2000, 9000)
+    lights = 30
+
+    yield spec.layout(lights=lights)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
+    yield spec.sections(15, rgb=via.rgb, white=white, brightness=via.relative_level)
+    yield spec.settings(via.gradual)
+
+    yield spec.scenes(
+        unit.menu.scenes,
+        via.layered_scenes(versioned=unit.firmware.at_least("1.06.00") and unit.hardware.at_least("1.00.03")),
+    )
+    yield spec.music(unit.menu.rgbic, via.music, sensitivity=(0, 99))
+    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    yield spec.design(unit.menu.rgbic_layers, via.workshop_then_start)
+
+    yield spec.reports(read.mode, read.sections(3, colour=read.tint))

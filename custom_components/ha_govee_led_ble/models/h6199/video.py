@@ -34,8 +34,8 @@ def _compose(source: int, settings: VideoSettings) -> bytes:
     video.source = schema_root("selectors").VideoSource(source)
     video.saturation = settings.saturation
     video.sound_effects = int(settings.sound_effects)
-    video.softness = settings.softness
-    video.brightness = settings.brightness
+    video.softness = settings.softness & 0xFF
+    video.brightness = settings.brightness & 0xFF
     return serialize_frame(root)
 
 

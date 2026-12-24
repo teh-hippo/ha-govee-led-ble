@@ -5,6 +5,8 @@ meta:
   imports:
     - power_on
     - scene_groups
+    - selectors
+    - shared_values
 doc: |
   Reply bodies for the standard status domains. Read-only, so there is no writer.
   Each SKU schema declares which domains its reply frame accepts.
@@ -64,6 +66,199 @@ enums:
     0x16: music_indicator
     0x47: scene_groups
 types:
+  rgb_mode:
+    seq:
+      - id: selector
+        type: u1
+        valid:
+          any-of: [0x02, 0x03, 0x04, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x11, 0x13, 0x14, 0x15]
+    instances:
+      colour_only:
+        value: selector == 0x0b
+      mode:
+        value: |
+          selector == 0x02 or selector == 0x0b or selector == 0x0d or selector == 0x15 ? colour_mode::whole_static :
+          selector == 0x14 ? colour_mode::big_endian_static :
+          selector == 0x04 ? colour_mode::scene :
+          selector == 0x0a ? colour_mode::diy : colour_mode::music
+  rgb_music_reply:
+    doc: The controller, not the selector, determines the meaning of the first byte and the colour offset.
+    seq:
+      - id: code_or_flag
+        type: u1
+      - id: sensitivity
+        type: u1
+    instances:
+      single_rgb:
+        pos: 2
+        type: shared_values::rgb
+        if: code_or_flag != 0
+      styled:
+        pos: 2
+        type: fixed_music_colour
+      style:
+        pos: 2
+        type: u1
+      picker:
+        pos: 3
+        type: fixed_music_colour
+  fixed_music_colour:
+    seq:
+      - id: enabled
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+        if: enabled != 0
+  selectable_colour_reply:
+    doc: The resolved controller selects the layout, not the mode tag.
+    instances:
+      flagged:
+        pos: 0
+        type: flagged_reply
+      signed_kelvin:
+        pos: 0
+        type: signed_kelvin_reply
+  flagged_reply:
+    seq:
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin_flag
+        type: u1
+      - id: companion
+        type: shared_values::rgb
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_kelvin:
+        value: kelvin_flag == 1
+  signed_kelvin_reply:
+    seq:
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin
+        type: s2be
+      - id: companion
+        type: shared_values::rgb
+      - id: unknown_tail
+        size-eos: true
+  strip_static_reply:
+    seq:
+      - id: gradual
+        type: u1
+      - id: kelvin
+        type: s2be
+      - id: unknown_tail
+        size-eos: true
+  static_indicator:
+    doc: The mode is static but the reply does not supply a colour.
+    seq:
+      - id: unknown_tail
+        size-eos: true
+  relative_brightness_reply:
+    doc: Four visible edges and two retained slots, regardless of the reported count.
+    seq:
+      - id: selector
+        contents: [0x01]
+      - id: reported_count
+        type: u1
+      - id: edges
+        type: s1
+        repeat: expr
+        repeat-expr: 4
+      - id: retained_edge_pair
+        size: 2
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      num_edges:
+        value: 'reported_count == 6 ? 6 : 4'
+  panel_music_reply:
+    doc: Reply style belongs to selector 4, not the selector used for styled writes.
+    seq:
+      - id: mode_id
+        type: u1
+        enum: selectors::music_mode
+      - id: raw_sensitivity
+        type: u1
+      - id: style
+        type: u1
+        if: mode_id == selectors::music_mode::spectrum
+      - id: has_fixed_colour
+        type: u1
+        if: has_colour_flag
+      - id: rgb
+        type: shared_values::rgb
+        if: has_colour_flag and has_fixed_colour != 0
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+      has_colour_flag:
+        value: >-
+          mode_id != selectors::music_mode::separation and mode_id != selectors::music_mode::skittles and
+          mode_id != selectors::music_mode::candy_crush and mode_id != selectors::music_mode::fusion and
+          mode_id != selectors::music_mode::torch and mode_id != selectors::music_mode::shiny_palette
+  floor_music_reply:
+    doc: Older standalone readers take a colour flag even on codes that later readers treat as uploaded.
+    seq:
+      - id: mode_id
+        type: u1
+        enum: selectors::rhythm_flag_music_mode
+        if: not _io.eof
+      - id: raw_sensitivity
+        type: u1
+        if: not _io.eof
+      - id: style
+        type: u1
+        if: not _io.eof and mode_id == selectors::rhythm_flag_music_mode::rhythm
+      - id: has_fixed_colour
+        type: u1
+        if: not _io.eof and not uploaded
+      - id: rgb
+        type: shared_values::rgb
+        if: _io.size - _io.pos >= 3 and not uploaded and has_fixed_colour != 0
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      legacy_colour:
+        pos: 2
+        type: floor_music_colour
+        if: uploaded and _io.size >= 6
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+        if: _io.size >= 2
+      uploaded:
+        value: >-
+          mode_id == selectors::rhythm_flag_music_mode::separation or mode_id == selectors::rhythm_flag_music_mode::skittles or
+          mode_id == selectors::rhythm_flag_music_mode::candy_crush or mode_id == selectors::rhythm_flag_music_mode::fusion or
+          mode_id == selectors::rhythm_flag_music_mode::torch or mode_id == selectors::rhythm_flag_music_mode::shiny
+  floor_music_colour:
+    seq:
+      - id: has_fixed_colour
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+        if: has_fixed_colour != 0
+  rhythm_style_music_reply:
+    doc: Only rhythm reports a style. Even uploaded modes carry the fixed-colour flag.
+    seq:
+      - id: mode_id
+        type: u1
+        enum: selectors::music_mode
+      - id: raw_sensitivity
+        type: u1
+      - id: style
+        type: u1
+        if: mode_id == selectors::music_mode::rhythm
+      - id: has_fixed_colour
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+        if: has_fixed_colour != 0
+    instances:
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
   low_blue_light_body:
     seq:
       - id: method

@@ -2,23 +2,33 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.drawing import defaults
-from custom_components.ha_govee_led_ble.models.h6022 import MODEL
+from custom_components.ha_govee_led_ble.effects.matrix_motion import defaults as motion_defaults
+from custom_components.ha_govee_led_ble.models.effects import EffectKind
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import uploads, xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.intents import Colour, ColourTemp, MusicIntent, Scene, frames
+from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
 
+MODEL = MODELS["H6022"].resolve(protocol="1/1")
 
-@pytest.mark.parametrize("lamp", ["H6022"], indirect=True)
-@pytest.mark.parametrize("authored", [False, True])
+
+@pytest.mark.parametrize(("lamp", "authored"), [("H6022", False), ("H6022", True), ("H6020", True)], indirect=["lamp"])
 @pytest.mark.parametrize("status", [0, 1])
 async def test_matrix_upload_uses_operation_status(lamp, setup_entry, monkeypatch, authored, status) -> None:
-    entry = await setup_entry(MODEL.sku)
+    entry = await setup_entry(lamp.speaks.model.sku)
     runtime = entry.runtime_data
     intent = (
-        compile_content(runtime.resolved, defaults("coordinates")["content"], diy_code=37).intent
+        compile_content(
+            runtime.resolved,
+            motion_defaults()[0]
+            if runtime.resolved.sku == "H6020"
+            else defaults("coordinates", runtime.resolved.effects[EffectKind.DRAWING].canvas)["content"],
+            diy_code=37,
+        ).intent
         if authored
         else Scene("sunrise")
     )
@@ -78,6 +88,9 @@ def test_native_scene_uses_selected_record(name: str, code: int, prefix: bytes) 
 def test_whole_colour_write(intent: Colour | ColourTemp, prefix: str) -> None:
     data = bytes.fromhex(prefix).ljust(19, b"\0")
     assert frames(MODEL, intent) == [data + bytes([xor_checksum(data)])]
+    reply = decode(MODEL, frame(0xAA, data[1:]))
+    assert isinstance(reply, Reply)
+    assert requested_fields(MODEL, intent)["colour", 1] == reply.fields["colour", 1]
 
 
 @pytest.mark.parametrize(

@@ -10,8 +10,8 @@ from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_i
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.models.h6181 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Model
+from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
@@ -28,10 +28,12 @@ from tests.conftest import call, govee_entry
 from tests.fake_lamp import ADDRESS, lamp_for
 from tests.studio_client import saved, ws
 
+MODEL = MODELS["H6181"]
+
 
 def _lamp(
     name: str, protocol: tuple[int, int] = (10, 1), firmware: str = "1.03.00", hardware: str = "1.00.03"
-) -> Model:
+) -> Resolved:
     identity = Identity(MODEL)
     identity.observe_advertisement(frozenset({protocol}), f"{name}H6181_1234")
     identity.update({"firmware": firmware, "hardware": hardware})
@@ -47,10 +49,14 @@ def _frame(payload: str) -> bytes:
 @pytest.mark.parametrize("tag", ["02", "0d"])
 def test_original_static_tags_use_the_flagged_layout(tag: str) -> None:
     known_companion = _frame(f"aa05{tag}ffffff01ffeede")
-    assert decode(Identity(MODEL).current, known_companion) == Reply(("colour_mode", 0), {"mode": ("static", None)})
+    assert decode(Identity(MODEL).current, known_companion) == Reply(
+        ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): 5500}
+    )
     model = _lamp("ihoment_")
-    limits = replace(model.commands.kelvin, high=5000)
-    model = replace(model, commands=replace(model.commands, kelvin=limits))
+    white = model.light.white
+    assert white is not None
+    light = replace(model.light, white=replace(white, kelvin=replace(white.kelvin, high=5000)))
+    model = replace(model, declarations=tuple(light if item is model.light else item for item in model.declarations))
     assert decode(model, known_companion) == Reply(("colour_mode", 0), {"mode": ("static", None), ("colour", 1): 5500})
     assert decode(model, _frame(f"aa05{tag}ffffff01ffd1a3")) == Reply(
         ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): 4000}

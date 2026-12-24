@@ -5,11 +5,13 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.effects.optics import defaults, encode
-from custom_components.ha_govee_led_ble.models.h6093 import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.intents import frames
 from custom_components.ha_govee_led_ble.runtime.status import Ack, decode
 from tests.fake_lamp import frame
+
+MODEL = MODELS["H6093"].resolve()
 
 
 def test_projection_uses_supplied_slot_and_distinct_upload_verdict() -> None:

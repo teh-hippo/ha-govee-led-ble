@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from enum import StrEnum
 
 from ..protocol.advertisement import ProtocolId
 from .status import VERSION_READS, ConnectRead, Read
@@ -26,6 +27,62 @@ def discovery_sku(name: str) -> str | None:
     elif name.startswith("GV") and len(name) >= _COMPACT_GV_MIN_LENGTH:
         return f"H{name[2:6]}".upper()
     return None
+
+
+def _pair(text: str) -> ProtocolId:
+    family, code = text.split("/")
+    return ProtocolId(int(family), int(code))
+
+
+def product_identity(
+    *,
+    protocols: tuple[str, ...],
+    versions: tuple[str, ...] = ("firmware", "hardware"),
+    optional: tuple[str, ...] = (),
+    query: str | None = None,
+    hardware_wait_seconds: float | None = None,
+    named: tuple[str, ...] = (),
+    required_names: tuple[str, ...] = (),
+    protocol_names: tuple[str, ...] | None = None,
+    names_by_protocol: dict[str, tuple[str, ...]] | None = None,
+    original_names: tuple[str, ...] = (),
+    listed_only: bool = False,
+    prefer_advertised: bool = False,
+    original_below: str | None = None,
+    unlisted_is_original: bool = False,
+    configured_fallback: tuple[str, str, str] | None = None,
+    synthetic_hardware_before: str | None = None,
+    retry_unknown_firmware: bool = False,
+) -> IdentityPolicy:
+    """Build discovery and connection policy from a package's identity declaration."""
+    routes: dict[tuple[str, ...], set[ProtocolId]] = {}
+    if required_names:
+        routes[required_names] = set(map(_pair, protocols))
+    for pair, prefixes in (names_by_protocol or {}).items():
+        routes.setdefault(prefixes, set()).add(_pair(pair))
+    reads = tuple(
+        ConnectRead(
+            Read(key), optional=key in optional, reply_interval=hardware_wait_seconds if key == "hardware" else None
+        )
+        for key in dict.fromkeys((*versions, *optional))
+    )
+    if query:
+        reads += (ConnectRead(Read(query)),)
+    return IdentityPolicy(
+        protocol_ids=frozenset(map(_pair, protocols)),
+        reads=reads,
+        prefer_advertised_protocol_id=prefer_advertised,
+        protocol_id_names=named or protocol_names,
+        protocol_routes=tuple((names, frozenset(ids)) for names, ids in routes.items()),
+        original_controller_names=original_names,
+        require_named_protocol_id=bool(named or routes),
+        require_listed_protocol_id=listed_only,
+        unlisted_protocol_id_is_original=unlisted_is_original,
+        original_controller_below=_pair(original_below) if original_below else None,
+        configured_identity_keys=configured_fallback,
+        synthetic_hardware_before=synthetic_hardware_before,
+        retry_unknown_optional_firmware=retry_unknown_firmware,
+    )
 
 
 def _original_name(name: str, prefix: str) -> bool:
@@ -73,6 +130,10 @@ class IdentityPolicy:
     configured_identity_keys: tuple[str, str, str] | None = None
     synthetic_hardware_before: str | None = None
     retry_unknown_optional_firmware: bool = False
+
+    @property
+    def accepts_original(self) -> bool:
+        return not self.require_listed_protocol_id or (self.require_named_protocol_id and not self.protocol_routes)
 
     @property
     def queries_protocol(self) -> bool:
@@ -144,8 +205,30 @@ class IdentityPolicy:
         """Validate before substituting an ID for rules. Never substitute in diagnostics."""
         if pair in self.protocol_ids:
             return ProtocolSelection(pair, pair)
-        if self.require_listed_protocol_id and (pair is not None or not self.require_named_protocol_id):
+        if self.require_listed_protocol_id and (pair is not None or not self.accepts_original):
             raise ProtocolConflictError(f"expected a listed protocol ID, got {pair}")
         if pair is None or self.runs_original_controller(pair):
             return ProtocolSelection(pair, None)
         return ProtocolSelection(pair, max(self.protocol_ids))
+
+
+class IdentityValue(StrEnum):
+    """What the lamp is: its reported versions, protocol ID and installed light count."""
+
+    FIRMWARE = "firmware"
+    HARDWARE = "hardware"
+    WIFI_FIRMWARE = "wifi_firmware"
+    WIFI_HARDWARE = "wifi_hardware"
+    PROTOCOL_ID = "protocol_id"
+    PHYSICAL_IC_COUNT = "physical_ic_count"
+    CONFIGURED_STRINGS = "configured_strings"
+
+    @property
+    def described(self) -> str:
+        if self is IdentityValue.PROTOCOL_ID:
+            return "protocol ID"
+        if self is IdentityValue.PHYSICAL_IC_COUNT:
+            return "installed light count"
+        if self is IdentityValue.CONFIGURED_STRINGS:
+            return "configured strings"
+        return f"{self.value.replace('wifi_', 'Wi-Fi ').replace('_', ' ')} version"

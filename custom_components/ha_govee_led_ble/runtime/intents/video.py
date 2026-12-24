@@ -4,15 +4,14 @@ from dataclasses import dataclass, replace
 from functools import partial
 from typing import cast
 
+from ...models.product import Resolved
 from ...models.vocab import (
-    HDMI_BOX_SELECTIONS,
     HDMI_INPUTS,
     HDR_POSITIONS,
     INLINE_VIDEO_ZONES,
     BlankScreenPolicy,
     Capability,
     InlineVideoState,
-    Model,
     PictureStyle,
     Read,
     Video,
@@ -42,7 +41,7 @@ from .requests import (
 )
 
 
-def _video_setting(m: Model, intent: VideoSettingIntent) -> bytes:
+def _video_setting(m: Resolved, intent: VideoSettingIntent) -> bytes:
     match intent:
         case WhiteBalance(position):
             assert m.video is not None
@@ -82,28 +81,29 @@ def _video_setting(m: Model, intent: VideoSettingIntent) -> bytes:
     raise ValueError(f"unknown video setting {intent!r}")
 
 
-def video_source(m: Model, slug: str) -> int:
+def video_source(m: Resolved, slug: str) -> int:
     mode = next((mode for mode in m.video.modes if mode.slug == slug), None) if m.video is not None else None
     if mode is None:
         raise ValueError(f"{m.sku} has no video mode {slug}")
     return mode.source
 
 
-def _blank_policy(m: Model) -> BlankScreenPolicy:
+def _blank_policy(m: Resolved) -> BlankScreenPolicy:
     assert m.video is not None and m.video.blank_screen is not None
     return m.video.blank_screen
 
 
-def _hdmi_setting(m: Model, intent: HdmiSetting) -> bytes:
+def _hdmi_setting(m: Resolved, intent: HdmiSetting) -> bytes:
     read, value = intent.read, intent.value
     if not m.video or not m.video.hdmi or read not in m.reads:
         raise ValueError("unsupported HDMI setting")
     match read, value:
         case Read.HDMI_BOX_LIGHT, (bool() as enabled, int() as brightness, bool() as automatic, int() as selection) if (
-            type(brightness) is int
-            and 1 <= brightness <= PERCENT_MAX
+            (enclosure := m.video.enclosure) is not None
+            and type(brightness) is int
+            and brightness in enclosure.brightness
             and type(selection) is int
-            and (selection in HDMI_BOX_SELECTIONS or (automatic and selection == 0))
+            and (selection in enclosure.selections or (automatic and selection == 0))
         ):
             return video_settings.hdmi_box_light(enabled, brightness, automatic, selection)
     if (
@@ -123,7 +123,7 @@ def _hdmi_setting(m: Model, intent: HdmiSetting) -> bytes:
     raise ValueError("invalid HDMI setting")
 
 
-def _hdmi_mode(m: Model, intent: VideoIntent) -> list[bytes]:
+def _hdmi_mode(m: Resolved, intent: VideoIntent) -> list[bytes]:
     assert m.video is not None
     video_source(m, intent.mode)
     if intent.submode is not None or intent.inline_zones is not None or intent.picture_style is not None:
@@ -160,7 +160,7 @@ def _check_requested(video: Video, intent: VideoIntent) -> None:
             raise ValueError(f"video {name} must be between {low} and {high}")
 
 
-def _video(m: Model, intent: VideoIntent) -> bytes:
+def _video(m: Resolved, intent: VideoIntent) -> bytes:
     assert m.video is not None
     if m.video.fresh_mode:
         raise ValueError("this video layout requires a fresh mode reply")
@@ -172,7 +172,9 @@ def _video(m: Model, intent: VideoIntent) -> bytes:
     settings = replace(
         defaults, **{name: value for name in VIDEO_MODE_FIELDS if (value := getattr(intent, name)) is not None}
     )
-    if settings.sound_effects and "sound_effects" not in intent.reported:  # off is what a lamp without them does
+    if (settings.sound_effects and "sound_effects" not in intent.reported) or (
+        settings.softness != defaults.softness and "softness" not in intent.reported
+    ):
         _require(m, VideoSetting.SOUND_EFFECTS)
     if m.video.contract is not None:
         return m.video.contract.compose(video_source(m, intent.mode), settings)
@@ -197,7 +199,7 @@ class PictureSettings:
     softness: int
 
 
-def initial_video(m: Model, intent: VideoIntent) -> InlineVideoState | PictureSettings:
+def initial_video(m: Resolved, intent: VideoIntent) -> InlineVideoState | PictureSettings:
     """Supply the entry settings for first use."""
     assert m.video is not None
     defaults = m.video.defaults
@@ -214,7 +216,7 @@ def initial_video(m: Model, intent: VideoIntent) -> InlineVideoState | PictureSe
     return PictureSettings(capture, defaults.saturation, defaults.sound_effects, defaults.softness)
 
 
-def check_video(m: Model, intent: VideoIntent) -> tuple[VideoSettingIntent, ...]:
+def check_video(m: Resolved, intent: VideoIntent) -> tuple[VideoSettingIntent, ...]:
     """Validate supplied fresh-layout fields, without filling omissions or constructing a frame."""
     if m.video is None or not m.video.fresh_mode or Capability.VIDEO not in m.capabilities:
         raise ValueError(f"{m.sku} does not support fresh-layout video")
@@ -249,7 +251,7 @@ def check_video(m: Model, intent: VideoIntent) -> tuple[VideoSettingIntent, ...]
     return intent.settings
 
 
-def _check_inline_video(m: Model, intent: VideoIntent) -> tuple[VideoSettingIntent, ...]:
+def _check_inline_video(m: Resolved, intent: VideoIntent) -> tuple[VideoSettingIntent, ...]:
     assert m.video is not None
     if m.video.brightness_zones != INLINE_VIDEO_ZONES:
         raise ValueError("inline video must identify its four zones in wire order")
@@ -290,7 +292,7 @@ def picture_video_settings(
 
 
 def picture_capture_video(
-    m: Model, intent: VideoIntent, observed: PictureSettings | None
+    m: Resolved, intent: VideoIntent, observed: PictureSettings | None
 ) -> tuple[PictureSettings, list[bytes], tuple[VideoSettingIntent, ...]]:
     remaining = check_video(m, intent)
     assert m.video is not None
@@ -323,7 +325,7 @@ def picture_capture_video(
 
 
 def inline_video(
-    m: Model, intent: VideoIntent, observed: InlineVideoState | None
+    m: Resolved, intent: VideoIntent, observed: InlineVideoState | None
 ) -> tuple[InlineVideoState, list[bytes], tuple[VideoSettingIntent, ...]]:
     """Merge observed state, or build a complete entry after a recognised non-video reply."""
     remaining = check_video(m, intent)

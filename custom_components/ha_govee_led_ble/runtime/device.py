@@ -7,7 +7,8 @@ from typing import cast
 from homeassistant.core import HomeAssistant
 
 from ..models.geometry import SceneGroupLayout
-from ..models.vocab import Model, Read
+from ..models.product import Product, Resolved
+from ..models.vocab import Read
 from ..protocol.advertisement import read_advertisement
 from ..protocol.transport import BulkAssembly
 from . import status
@@ -26,14 +27,14 @@ class Device:
         self,
         hass: HomeAssistant,
         address: str,
-        model: Model,
+        model: Product,
         *,
         latch: EncryptionLatch | None = None,
     ) -> None:
         self._bulk = BulkAssembly(asking=False)
         self.model = model
         self.identity = Identity(model)
-        self.state = DeviceState(lambda: self.identity.current, model.status.retained_palette)
+        self.state = DeviceState(lambda: self.identity.current, model.connection.retained_palette)
         self.link = Link(
             hass,
             address,
@@ -101,6 +102,11 @@ class Device:
         self.commands.cancel()
         await self.link.release()
 
+    async def shutdown(self) -> None:
+        self.commands.cancel()
+        self.commands.reset()
+        await self.link.shutdown()
+
     def connection_evidence(self) -> dict[str, object] | None:
         if not self.link.connected or self._reply_generation != self.link.generation:
             return None
@@ -122,6 +128,7 @@ class Device:
         self._note_unexpected(model, frame, decoded=event is not None)
         if event is None:
             return
+        power_changed = False
         if isinstance(event, Reply):
             if self._reply_generation != self.link.generation:
                 self._reply_generation = self.link.generation
@@ -133,15 +140,23 @@ class Device:
                 self.identity.scene_groups = cast(SceneGroupLayout, event.fields[Read.SCENE_GROUPS.value])
             if event.key[0] in (Read.SEGMENTS, "colour_segments") and model.status.kelvin_bars:
                 event = replace(event, fields=self.state.overlay_bar_kelvin(event.fields))
-            changed = self.state.observe(event.fields, event.inline_music, source=event.key[0])
+            for key, value in event.display_only.items():
+                self.state.field(key).rendered = value
+            if event.key[0] == Read.LAMP_PRESETS:
+                self.commands.observe(event)
+                return
+            if event.key[0] in (REPORT, Read.POWER) and "power" in event.fields:
+                power = self.state.field("power")
+                power_changed = power.observed is not None and power.observed != event.fields["power"]
+            self.state.observe(event.fields, event.inline_music, source=event.key[0])
             for key in event.fields:
                 self._field_revisions[str(key)] = self.observation_revision
-            if event.key[0] == REPORT and "power" in changed:
-                self.commands.power_changed_outside()
-        self.commands.observe(event)
+        matched = self.commands.observe(event)
+        if power_changed and not matched and self.state.field("power").pending_match is not True:
+            self.commands.power_changed_outside()
         self.on_change()
 
-    def _note_unexpected(self, model: Model, frame: bytes, *, decoded: bool) -> None:
+    def _note_unexpected(self, model: Resolved, frame: bytes, *, decoded: bool) -> None:
         before = self.unexpected.reportable
         # A mode can be read by name while the rest of it is not.
         found = self.unexpected.note(model, frame, self._bulk.take(), self.link.generation, decoded=decoded)

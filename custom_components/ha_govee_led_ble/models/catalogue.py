@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 from ..protocol.writers.effect_bodies import SpeedPage, is_ripple_scene
 
 if TYPE_CHECKING:
-    from .vocab import Model
+    from .product import Product
 
 MODELS_DIR = Path(__file__).parent
 CHROMATIC_SPEED_FAMILIES = frozenset({891, 894, 895})
@@ -164,17 +164,7 @@ def scenes(catalogue: str) -> dict[str, Scene]:
     return out
 
 
-def warm_scenes(model: Model) -> None:
-    """Read every scene catalogue a configured model can resolve, in a worker thread."""
-    from .vocab import Scenes  # noqa: PLC0415 - model vocabulary imports the catalogue.
-
-    folders = {model.folder}
-    if model.scenes is not None:
-        folders.add(model.scenes.catalogue)
-    for rule in model.rules:
-        for outcome in (*(case.then for case in rule.cases), rule.otherwise):
-            if isinstance(outcome.scenes, Scenes):
-                folders.add(outcome.scenes.catalogue)
-    for folder in folders:
-        if (MODELS_DIR / folder / "scenes.json").is_file():
-            scenes(folder)
+def warm_scenes(product: Product) -> None:
+    """Load the scene catalogues selected by any identity in a worker thread."""
+    for folder in {menu.catalogue for variant in product.variants if (menu := variant.scenes)}:
+        scenes(folder)

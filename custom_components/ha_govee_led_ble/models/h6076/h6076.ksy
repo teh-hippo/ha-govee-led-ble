@@ -861,9 +861,8 @@ types:
             'standard_status::colour_mode::big_endian_static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::rhythm_flag_music': rhythm_flag_music_reply
+            'standard_status::colour_mode::rhythm_flag_music': standard_status::floor_music_reply
             'standard_status::colour_mode::music_indicator': external_music
-            'standard_status::colour_mode::music': music_reply
   external_music:
     seq:
       - id: external_id
@@ -896,55 +895,6 @@ types:
     instances:
       code:
         value: signed_code & 0xffff
-  rhythm_flag_music_reply:
-    doc: Reply sensitivity is unrestricted and any nonzero colour flag selects RGB.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::rhythm_flag_music_mode
-      - id: sensitivity
-        type: u1
-      - id: dynamic
-        type: u1
-        if: mode_id == selectors::rhythm_flag_music_mode::rhythm
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_colour
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_colour and has_fixed_colour != 0
-      - id: unknown_tail
-        size-eos: true
-    instances:
-      has_inline_colour:
-        value: >-
-          mode_id == selectors::rhythm_flag_music_mode::energetic or mode_id == selectors::rhythm_flag_music_mode::hopping
-          or mode_id == selectors::rhythm_flag_music_mode::rhythm or mode_id == selectors::rhythm_flag_music_mode::beat or
-          mode_id == selectors::rhythm_flag_music_mode::spray or mode_id == selectors::rhythm_flag_music_mode::bounce
-  music_reply:
-    doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::music_mode
-      - id: sensitivity
-        type: u1
-      - id: style
-        type: u1
-        if: has_inline_style
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_style
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
-    instances:
-      has_inline_style:
-        value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
-          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
   version_reply:
     seq:
       - id: text_bytes
@@ -1144,21 +1094,10 @@ types:
           cases:
             'bulk_status::mode::scene': scene_reply
             'bulk_status::mode::diy': diy_reply
-            'bulk_status::mode::rhythm_flag_music': bulk_status_music_reply
-            'bulk_status::mode::music': bulk_status_music_reply
+            'bulk_status::mode::rhythm_flag_music': standard_status::floor_music_reply
             'bulk_status::mode::music_indicator': mode_indicator
             'bulk_status::mode::big_endian_static': bulk_status_static_reply
             'bulk_status::mode::static': mode_indicator
-  bulk_status_music_reply:
-    seq:
-      - id: mode_id
-        type: u1
-        if: not _io.eof
-      - id: raw_sensitivity
-        type: u1
-        if: not _io.eof
-      - id: unknown_tail
-        size-eos: true
   bulk_status_static_reply:
     seq:
       - id: gradual

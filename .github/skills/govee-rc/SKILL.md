@@ -9,7 +9,7 @@ license: MIT
 Only on explicit invocation or publication request, never inferred from merge or validation.
 
 1. With an existing tag, verify only.  Otherwise check exact current master passed Validate.
-   Check [release holds](../../../docs/known-problems.md#release-holds) before requesting dispatch.
+   Check [release holds](../../../docs/release-candidates.md#release-holds) before requesting dispatch.
    Stop if the list is unavailable or a hold applies.  Validation does not clear a hold.
    Continue the RC series by default.  Show the SHA, last stable, current RC, calculated tag, user-facing
    breaks and [upgrade warning](../../../docs/release-publication.md) before dispatch approval.

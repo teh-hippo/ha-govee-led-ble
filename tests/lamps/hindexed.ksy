@@ -47,6 +47,7 @@ types:
         enum: standard_queries::domain
         valid:
           any-of:
+            - standard_queries::domain::power
             - standard_queries::domain::indexed_parts
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
@@ -55,6 +56,7 @@ types:
         type:
           switch-on: domain
           cases:
+            'standard_queries::domain::power': standard_queries::zero_body
             'standard_queries::domain::indexed_parts': standard_queries::zero_body
             'standard_queries::domain::firmware': standard_queries::zero_body
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
@@ -86,6 +88,7 @@ types:
         enum: standard_status::domain
         valid:
           any-of:
+            - standard_status::domain::power
             - standard_status::domain::indexed_parts
             - standard_status::domain::firmware
             - standard_status::domain::hardware
@@ -94,6 +97,7 @@ types:
         type:
           switch-on: domain
           cases:
+            'standard_status::domain::power': power_reply
             'standard_status::domain::indexed_parts': flags_reply(3)
             'standard_status::domain::firmware': version_reply
             'standard_status::domain::hardware': payload_version_reply
@@ -132,6 +136,12 @@ types:
       template_success:
         value: template_status == 0
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+  power_reply:
+    seq:
+      - id: is_on
+        type: u1
+      - id: unknown_tail
+        size-eos: true
   flags_reply:
     params:
       - id: num_parts

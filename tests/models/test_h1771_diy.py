@@ -5,7 +5,7 @@ import pytest
 from custom_components.ha_govee_led_ble.defaults import catalogue_template
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
-from custom_components.ha_govee_led_ble.models.h1771 import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.intents import frames
@@ -13,6 +13,7 @@ from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.studio_client import saved, ws
 
 LAMP_SKU = "H1771"
+MODEL = MODELS[LAMP_SKU].resolve()
 
 
 @pytest.mark.parametrize(("template", "section"), [("0:0", "first"), ("1:0", "second")])

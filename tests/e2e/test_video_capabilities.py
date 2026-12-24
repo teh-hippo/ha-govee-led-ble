@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 from dataclasses import replace
+from functools import partial
 from typing import Any
 from unittest.mock import patch
 from uuid import uuid4
@@ -21,8 +22,9 @@ from pytest_homeassistant.components.diagnostics import get_diagnostics_for_conf
 
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
 from custom_components.ha_govee_led_ble.effects.templates import video_template
+from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Video, VideoLayout, VideoMode, outcomes
+from custom_components.ha_govee_led_ble.models.vocab import VideoLayout
 from custom_components.ha_govee_led_ble.protocol.transport import (
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
@@ -36,22 +38,50 @@ from tests.conftest import call, govee_entry, setup_loaded
 from tests.fake_lamp import HEALTHY, Domain, Lamp, Speaks, frame
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO
 from tests.lamps import HVIDEO as MODEL
+from tests.lamps.video import describe
 from tests.studio_client import apply_custom_effect, live, saved, ws
 
 ENTITY = "light.govee_hvideo"
 NAME = "ihoment_HVIDEO_EEFF"
 # Manufacturer data keyed as HA keys it: company 0x88vv (broadcast version vv), then magic, type u2be, code.
 WIFI = (b"1.00.30", b"1.03.00")
-STANDARD_PROTOCOL = {0x8803: bytes.fromhex("ec000201")}
-UPLOADS = Speaks(MODEL, NAME, b"1.10.04", b"3.02.01", "segments", 4, STANDARD_PROTOCOL, wifi=WIFI)
-NO_UPLOADS = Speaks(MODEL, NAME, b"1.05.00", b"3.00.00", "segments", 4, STANDARD_PROTOCOL, wifi=WIFI)
-EARLY_PROTOCOL = {0x8803: bytes.fromhex("ec000101")}
-EARLY = Speaks(MODEL, NAME, b"1.06.00", b"1.00.05", "colour_segments", 4, EARLY_PROTOCOL, early=True, wifi=WIFI)
-EARLY_UPLOADS = Speaks(MODEL, NAME, b"1.06.01", b"1.00.05", "colour_segments", 4, EARLY_PROTOCOL, early=True, wifi=WIFI)
-# Broadcast version 0 carries no protocol ID, so which language the lamp speaks is unknown.
-UNKNOWN = Speaks(
-    MODEL, NAME, b"1.10.04", b"3.02.01", "colour_segments", 4, {0x8800: bytes.fromhex("ec000201")}, wifi=WIFI
-)
+
+
+def _camera(
+    firmware: str = "1.10.04",
+    hardware: str = "3.02.01",
+    *,
+    protocol: int | None = 2,
+    wifi: tuple[bytes, bytes] = WIFI,
+    product: Product = MODEL,
+) -> Speaks:
+    model = product.resolve(
+        protocol=f"{protocol}/1" if protocol else None,
+        advertised=protocol is not None,
+        firmware=firmware,
+        hardware=hardware,
+        wifi_firmware=wifi[0].decode(),
+        wifi_hardware=wifi[1].decode(),
+    )
+    advertised = {0x8803: bytes([0xEC, 0, protocol, 1])} if protocol else {0x8800: bytes.fromhex("ec000201")}
+    return Speaks(
+        model,
+        NAME,
+        firmware.encode(),
+        hardware.encode(),
+        "segments" if protocol == 2 else "colour_segments",
+        4,
+        advertised,
+        early=protocol == 1,
+        wifi=wifi,
+    )
+
+
+UPLOADS = _camera()
+NO_UPLOADS = _camera("1.05.00", "3.00.00")
+EARLY = _camera("1.06.00", "1.00.05", protocol=1)
+EARLY_UPLOADS = _camera("1.06.01", "1.00.05", protocol=1)
+UNKNOWN = _camera(protocol=None)
 EARLY_BRIGHTNESS_50 = 136  # the register for 50 %
 EARLY_STATIC_COLOUR, EARLY_MUSIC = 0x0B, 0x0C
 MULTI = 0x05  # the opcode carrying mode selectors
@@ -64,7 +94,7 @@ CAMERA_ROWS = {
 }
 ANTICLOCKWISE = 1
 NEVER = 10**6  # replies dropped: the lamp never answers
-MOVIE = video_template(max(outcomes(MODEL), key=lambda m: len(m.video_settings)), "movie")
+MOVIE = video_template(UPLOADS.model, "movie")
 MOVIE_SELECTOR = 0  # the video mode sub-command
 DETAIL_REPORT, LIGHT_STATUS = 0x30, 0x01  # lamp_reports.ksy
 MEMBERS_REPORT, DREAMVIEW_REPORT, DREAMVIEW_SWITCH = 0x40, 0x60, 0x01
@@ -85,8 +115,17 @@ def _lamps(*speaks: Speaks) -> pytest.MarkDecorator:
     ],
 )
 def test_selectable_video_catalogue(layout, inline, label, names, partial) -> None:
-    video = Video(modes=(VideoMode("movie", 0),), layout=layout, inline_zones=inline, three_submodes=inline)
-    model = replace(MODEL, video=video)
+    def selectable(unit, spec, via, read):
+        yield spec.light(power=via.power)
+        yield spec.video(
+            ("movie",),
+            via.capture if layout == VideoLayout.STANDARD else via.four_style,
+            regions=3 if inline else None,
+            edit=via.edit_fresh_video,
+        )
+        yield spec.reports(read.mode, read.video)
+
+    model = replace(MODEL, describe=selectable).resolve()
     assert catalogue(model)["video"] == {
         "modes": [{"id": "movie", "label": "Movie"}],
         "settings": [
@@ -569,9 +608,9 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
 @pytest.mark.parametrize(
     ("lamp", "supported"),
     [
-        (replace(UPLOADS, wifi=(b"1.00.29", b"1.03.00")), {"white_balance"}),
-        (replace(UPLOADS, wifi=(b"1.00.33", b"1.04.00")), {"white_balance"}),
-        (replace(UPLOADS, wifi=(b"1.00.22", b"1.03.00")), set()),
+        (_camera(wifi=(b"1.00.29", b"1.03.00")), {"white_balance"}),
+        (_camera(wifi=(b"1.00.33", b"1.04.00")), {"white_balance"}),
+        (_camera(wifi=(b"1.00.22", b"1.03.00")), set()),
     ],
     indirect=["lamp"],
     ids=["older-wifi-firmware", "other-wifi-hardware", "oldest-wifi-firmware"],
@@ -729,7 +768,7 @@ async def test_a_video_write_keeps_what_the_lamp_reports(
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(BORDER_VIDEO, "ihoment_HVIDEO_EEFF", b"1.10.04", b"3.02.01", "segments", 4)],
+    [Speaks(BORDER_VIDEO.resolve(firmware="1.10.04", hardware="3.02.01"), NAME, b"1.10.04", b"3.02.01", "segments", 4)],
     indirect=True,
 )
 @pytest.mark.parametrize("initial", [False, True])
@@ -788,7 +827,7 @@ async def test_black_border_profile_omission_preserves_independent_settings(
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(DIRECT_VIDEO, "ihoment_HVIDEO_EEFF", b"1.10.04", b"3.02.01", "segments", 4)],
+    [Speaks(DIRECT_VIDEO.resolve(firmware="1.10.04", hardware="3.02.01"), NAME, b"1.10.04", b"3.02.01", "segments", 4)],
     indirect=True,
 )
 @pytest.mark.parametrize("initial", [None, 1, 50, 100])
@@ -902,10 +941,10 @@ async def test_camera_controls_write_and_read_back(hass, setup_entry, lamp: Lamp
 
 
 _DIAGRAMS = (("diagram_1", 3), ("diagram_2", 4), ("diagram_3", 2), ("diagram_4", 5))
-_DIAGRAM_MODEL = replace(MODEL, installation_diagrams=True)
+_DIAGRAM_MODEL = replace(MODEL, describe=partial(describe, diagrams=True))
 
 
-@_lamps(replace(UPLOADS, model=_DIAGRAM_MODEL))
+@_lamps(_camera(product=_DIAGRAM_MODEL))
 async def test_installation_diagrams_replace_binary_directions(hass, setup_entry, lamp: Lamp) -> None:
     entry = _entry()
     entry.add_to_hass(hass)
@@ -951,7 +990,8 @@ async def test_the_options_offer_what_any_identity_of_the_model_takes(hass) -> N
     entry = govee_entry(MODEL.sku, title="Govee HVIDEO")
     entry.add_to_hass(hass)
 
-    result = await hass.config_entries.options.async_init(entry.entry_id)
+    with patch.dict(MODELS, {MODEL.sku: MODEL}):
+        result = await hass.config_entries.options.async_init(entry.entry_id)
 
     assert {"effects", "advanced"} <= {str(key) for key in result["data_schema"].schema}
 

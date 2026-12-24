@@ -1,11 +1,13 @@
 """Native projector identity, consent and response boundaries."""
 
+import asyncio
 from dataclasses import replace
 
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Read, Register, resolve
+from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, uploads
 from custom_components.ha_govee_led_ble.protocol.writers.projector import SourceEdit
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
@@ -20,10 +22,13 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import frame, lamp_for
 
+LAMP_SKU = "H6093"
+PRODUCT = MODELS[LAMP_SKU]
 
-@pytest.mark.parametrize("protocol", [(1, 1), (1, 2), (2, 1)])
-def test_projector_initialisation_is_separate_from_power(protocol: tuple[int, int]) -> None:
-    model = resolve(MODELS["H6093"], None, None, protocol)
+
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1"])
+def test_projector_initialisation_is_separate_from_power(protocol: str) -> None:
+    model = PRODUCT.resolve(protocol=protocol, advertised=protocol is not None)
     assert frames(model, Power(True)) == [frame(0x33, 0x30, 1, 1)]
     assert frames(model, Query(Read.POWER)) == [frame(0xAA, 0x34)]
     for flags, enabled in ((0x40, True), (0x2E, False)):
@@ -40,9 +45,9 @@ def test_projector_initialisation_is_separate_from_power(protocol: tuple[int, in
     assert reply_keys(model, packets)[-2] == ("ack", 0xA3, 12)
     ((_, envelope),) = uploads(packets)
     blue = bytes.fromhex("01 00 00 ff")
-    palette = blue if protocol == (1, 1) else b"\x01\x01" + blue + b"\x01" + blue
+    palette = blue if protocol == "1/1" else b"\x01\x01" + blue + b"\x01" + blue
     assert envelope[2:].startswith(bytes.fromhex("0c 01 32 00 32 00 32 01 00 64 04 00") + palette)
-    if protocol == (1, 1):
+    if protocol == "1/1":
         assert frames(model, Query(Read.PROJECTOR_APPEARANCE)) == [frame(0xAC, 3, 5, 12)]
         bulk = BulkAssembly()
         assert decode(model, frame(0xAC, 0, 2, 0, 3, 3, 5, envelope[3:15]), bulk) is None
@@ -53,21 +58,21 @@ def test_projector_initialisation_is_separate_from_power(protocol: tuple[int, in
             frames(model, Query(Read.PROJECTOR_APPEARANCE))
 
 
-@pytest.mark.parametrize("protocol", [None, (3, 1)])
-def test_unknown_identity_cannot_replace_appearance(protocol: tuple[int, int] | None) -> None:
+@pytest.mark.parametrize("protocol", [None, "3/1"])
+def test_unknown_identity_cannot_replace_appearance(protocol: str | None) -> None:
     with pytest.raises(ValueError, match="known protocol"):
-        frames(resolve(MODELS["H6093"], None, None, protocol), InitialiseProjector())
+        frames(PRODUCT.resolve(protocol=protocol, advertised=protocol is not None), InitialiseProjector())
 
 
-@pytest.mark.parametrize("protocol", [(1, 1), (1, 2), (2, 1), (3, 1), None])
-def test_projector_settings_are_packed_and_laser_is_gated(protocol: tuple[int, int] | None) -> None:
-    model = resolve(MODELS["H6093"], None, None, protocol)
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "3/1", None])
+def test_projector_settings_are_packed_and_laser_is_gated(protocol: str | None) -> None:
+    model = PRODUCT.resolve(protocol=protocol, advertised=protocol is not None)
     for mask, name in ((8, "pairing_prompt"), (32, "quiet_start"), (4, "local_sound_enabled"), (2, "dreamview_laser")):
         status = decode(model, frame(0xAA, 0x34, mask, 10, 128, 18, 100))
         assert isinstance(status, Reply)
         assert status.fields["local_sound"] == 18 and status.fields["local_volume"] == 100
         assert status.fields["local_sound_playback"] == 1
-        if name == "dreamview_laser" and protocol != (2, 1):
+        if name == "dreamview_laser" and protocol != "2/1":
             assert name not in status.fields
             with pytest.raises(ValueError, match="dreamview laser"):
                 frames(model, SetRegister(Register.DREAMVIEW_LASER, 1))
@@ -77,7 +82,7 @@ def test_projector_settings_are_packed_and_laser_is_gated(protocol: tuple[int, i
 
 
 def test_projector_audio_reports_change_only_the_reported_fields() -> None:
-    model = resolve(MODELS["H6093"], None, None, (1, 2))
+    model = PRODUCT.resolve(protocol="1/2", advertised=True)
     volume = decode(model, frame(0xEE, 0x31, 2, 0xFF, 5))
     assert isinstance(volume, Reply) and volume.fields == {"local_volume": -1}
     for selector in (1, 0xFF):
@@ -89,9 +94,8 @@ def test_projector_audio_reports_change_only_the_reported_fields() -> None:
         }
 
 
-@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 async def test_later_projectors_cannot_edit_a_retained_draft(lamp, setup_entry) -> None:
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     lamp.written.clear()
     with pytest.raises(ValueError, match="require projector readback"):
         await entry.runtime_data.submit(SourceEdit(True, False))
@@ -99,7 +103,15 @@ async def test_later_projectors_cannot_edit_a_retained_draft(lamp, setup_entry) 
 
 
 @pytest.mark.parametrize(
-    "lamp", [replace(lamp_for("H6093"), advertised={0x8803: bytes([0xEC, 0, 1, 1])})], indirect=True
+    "lamp",
+    [
+        replace(
+            lamp_for(LAMP_SKU),
+            model=PRODUCT.resolve(protocol="1/1", advertised=True),
+            advertised={0x8803: bytes([0xEC, 0, 1, 1])},
+        )
+    ],
+    indirect=True,
 )
 async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
     hass, lamp, setup_entry, monkeypatch
@@ -118,7 +130,7 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
             current = list(uploads(lamp.written))[-1][1][3:20]
 
     monkeypatch.setattr(lamp, "handle", respond)
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     assert Read.PROJECTOR_APPEARANCE in entry.runtime_data.resolved.reads
     assert not any(packet[0] == 0xA3 for packet in lamp.written)
     lamp.written.clear()
@@ -126,6 +138,12 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
     assert current == bytes.fromhex("00 20 01 32 00 32 01 00 55 04 00 01 04 08 0f bb cc")
     assert await entry.runtime_data.submit(SourceEdit(False, True, 80, (1, 2, 3)))
     assert current == bytes.fromhex("00 20 01 32 00 32 01 00 50 04 00 01 01 02 03 bb cc")
+    async with lamp.pause_poll(entry.runtime_data.device):
+        level = asyncio.create_task(entry.runtime_data.submit(SourceEdit(False, True, brightness=40)))
+        colour = asyncio.create_task(entry.runtime_data.submit(SourceEdit(False, True, colour=(4, 5, 6))))
+        await asyncio.sleep(0)
+    assert all(await asyncio.gather(level, colour))
+    assert current == bytes.fromhex("00 20 01 32 00 32 01 00 28 04 00 01 04 05 06 bb cc")
     current = b""
     lamp.written.clear()
     with pytest.raises(UnansweredError, match="live projector appearance"):
@@ -137,12 +155,11 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
     assert state.reported(Read.PROJECTOR_APPEARANCE.value) is None
 
 
-@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 @pytest.mark.parametrize("track", [0, 255])
 @pytest.mark.parametrize("playing", [0, 1])
 async def test_playback_refuses_invalid_fresh_track(lamp, setup_entry, track, playing) -> None:
     lamp.track = 9
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     lamp.track = track
     lamp.written.clear()
     with pytest.raises(UnansweredError, match="no valid current projector track"):
@@ -151,9 +168,8 @@ async def test_playback_refuses_invalid_fresh_track(lamp, setup_entry, track, pl
     assert not any(packet.startswith(b"\x33\x31") for packet in lamp.written)
 
 
-@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 async def test_manual_track_requires_fresh_speaker_status(lamp, setup_entry) -> None:
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     lamp.bluetooth_speaker = True
     lamp.drop[0x34] = 1
     lamp.written.clear()
@@ -163,10 +179,9 @@ async def test_manual_track_requires_fresh_speaker_status(lamp, setup_entry) -> 
     assert not any(packet[0] == 0x33 for packet in lamp.written)
 
 
-@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 async def test_speaker_blocks_manual_track_and_resume_but_not_pause(lamp, setup_entry) -> None:
     lamp.track = 9
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     lamp.bluetooth_speaker = True
     lamp.written.clear()
     for intent in (SetRegister(Register.LOCAL_SOUND, 2), SetRegister(Register.LOCAL_SOUND_PLAYBACK, 1)):
@@ -177,9 +192,8 @@ async def test_speaker_blocks_manual_track_and_resume_but_not_pause(lamp, setup_
     assert frame(0x33, 0x31, 0, 9) in lamp.written
 
 
-@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 async def test_unanswered_sound_enable_does_not_start_track(lamp, setup_entry, monkeypatch) -> None:
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     handle = lamp.handle
 
     def drop_enable(client, packet):
@@ -195,10 +209,9 @@ async def test_unanswered_sound_enable_does_not_start_track(lamp, setup_entry, m
     assert [packet for packet in lamp.written if packet[0] == 0x33] == [frame(0x33, 0x30, 6, 1)]
 
 
-@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 async def test_sound_enable_starts_first_track_only_when_enabling(lamp, setup_entry) -> None:
     lamp.track = 9
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     lamp.written.clear()
     for enabled in (1, 0):
         assert await entry.runtime_data.submit(SetRegister(Register.LOCAL_SOUND_ENABLED, enabled))
@@ -209,9 +222,8 @@ async def test_sound_enable_starts_first_track_only_when_enabling(lamp, setup_en
     ]
 
 
-@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 async def test_projector_audio_uses_fresh_track_and_confirms_settings(hass, lamp, setup_entry) -> None:
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     submit = entry.runtime_data.submit
     (volume,) = hass.states.async_entity_ids("number")
     lamp.volume = 255
@@ -237,7 +249,7 @@ async def test_projector_audio_uses_fresh_track_and_confirms_settings(hass, lamp
 
 @pytest.mark.parametrize("subtype", [12, 88])
 def test_projector_upload_verdict_uses_subtype_status_byte(subtype: int) -> None:
-    model = MODELS["H6093"]
+    model = PRODUCT.resolve(protocol="2/1", advertised=True)
     for status in (0, 1):
         packet = frame(0xA3, subtype, 1 - status, status)
         verdict = decode(model, packet)
@@ -247,7 +259,7 @@ def test_projector_upload_verdict_uses_subtype_status_byte(subtype: int) -> None
 
 
 def test_projector_scene_upload_strips_marker_before_selection() -> None:
-    model = MODELS["H6093"]
+    model = PRODUCT.resolve(protocol="2/1", advertised=True)
     assert model.scenes is not None
     for name, scene in model.scenes.by_name.items():
         packets = frames(model, Scene(name))
@@ -259,10 +271,9 @@ def test_projector_scene_upload_strips_marker_before_selection() -> None:
             assert envelope[2:6] == b"\x58" + scene.param[1:4]
 
 
-@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 @pytest.mark.parametrize("result", ["accepted", "refused", "unanswered"])
 async def test_projector_requires_explicit_press_and_positive_verdict(hass, lamp, setup_entry, result) -> None:
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     coordinator = entry.runtime_data
     assert not any(packet[0] in (0x33, 0xA3) for packet in lamp.written)
     lamp.upload_ack_prefix = int(result == "accepted")
@@ -279,13 +290,12 @@ async def test_projector_requires_explicit_press_and_positive_verdict(hass, lamp
     assert lamp.written.count(frame(0x33, 0x30, 1, 1)) == 1
 
 
-@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 @pytest.mark.parametrize(("domain", "wrong"), [(0x34, 0), (4, 99), (5, 4)])
 @pytest.mark.parametrize("missing", [False, True])
 async def test_initialisation_needs_all_fresh_observations(
     lamp, setup_entry, monkeypatch, domain, wrong, missing
 ) -> None:
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     reply = lamp.query_reply
 
     def contradict(code, group):
@@ -301,10 +311,9 @@ async def test_initialisation_needs_all_fresh_observations(
     assert lamp.written.count(frame(0x33, 5, 12)) == 1
 
 
-@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 @pytest.mark.parametrize("result", ["refused", "unanswered"])
 async def test_projector_catalogue_requires_upload_verdict(lamp, setup_entry, result) -> None:
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     lamp.uploads = result
     lamp.written.clear()
     with pytest.raises(RejectedError if result == "refused" else UnansweredError):
@@ -313,10 +322,9 @@ async def test_projector_catalogue_requires_upload_verdict(lamp, setup_entry, re
     assert not any(packet.startswith(b"\x33\x05") for packet in lamp.written)
 
 
-@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 @pytest.mark.parametrize(("response", "error"), [(frame(0x33, 5, 1), RejectedError), (None, UnansweredError)])
 async def test_projector_catalogue_requires_activation_ack(lamp, setup_entry, monkeypatch, response, error) -> None:
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     state = entry.runtime_data.device.state
     previous = state.reported("mode")
     handle = lamp.handle
@@ -334,7 +342,9 @@ async def test_projector_catalogue_requires_activation_ack(lamp, setup_entry, mo
     scene = Scene("emerald aurora")
     with pytest.raises(error):
         await entry.runtime_data.submit(scene)
-    assert [p for p in lamp.written if p[0] == 0xA3 or p.startswith(b"\x33\x05")] == frames(MODELS["H6093"], scene)
+    assert [p for p in lamp.written if p[0] == 0xA3 or p.startswith(b"\x33\x05")] == frames(
+        entry.runtime_data.resolved, scene
+    )
     assert state.reported("mode") == previous
     assert not state.field("mode").pending
     armed = [
@@ -345,10 +355,9 @@ async def test_projector_catalogue_requires_activation_ack(lamp, setup_entry, mo
     assert [(event["prefix"], event["stage"]) for event in armed] == [(0xA3, "upload"), (0x33, "activation")]
 
 
-@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
 @pytest.mark.parametrize("response", [frame(0xA3, 0x58), frame(0xA3, 12)[:-1]])
 async def test_wrong_or_truncated_verdict_cannot_activate(lamp, setup_entry, monkeypatch, response) -> None:
-    entry = await setup_entry("H6093")
+    entry = await setup_entry(LAMP_SKU)
     handle = lamp.handle
     lamp.uploads = "unanswered"
 

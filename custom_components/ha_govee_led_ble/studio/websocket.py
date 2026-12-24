@@ -230,21 +230,40 @@ async def _device_subscribe(
     entry = _entry(hass, connection, msg, control=False)
 
     @callback
-    def forward(*_args: Any) -> None:
+    def forward(*_args: Any, capabilities_changed: bool = False) -> None:
+        if loaded_entry(hass, entry.entry_id) is None:
+            return
         _light, can_read, can_control = _access(hass, connection, entry)
-        if loaded_entry(hass, entry.entry_id) is not None and can_read:
-            connection.send_event(msg["id"], {"device_state": studio.view.device_state_payload(entry, can_control)})
+        if can_read:
+            state = studio.view.device_state_payload(entry, can_control)
+            if capabilities_changed:
+                state["capabilities_changed"] = True
+            connection.send_event(msg["id"], {"device_state": state})
 
     def changed(entry_id: str) -> None:
         if entry_id == entry.entry_id:
             forward()
 
-    unsubscribe = entry.runtime_data.async_add_listener(forward)
+    unsubscribe: Callable[[], None] | None = entry.runtime_data.async_add_listener(forward)
+
+    @callback
+    def rebind() -> None:
+        nonlocal unsubscribe
+        if unsubscribe is not None:
+            unsubscribe()
+            unsubscribe = None
+        if loaded_entry(hass, entry.entry_id) is not None:
+            unsubscribe = entry.runtime_data.async_add_listener(forward)
+            forward(capabilities_changed=True)
+
+    stop_rebinding = entry.async_on_state_change(rebind)
     studio.library.listeners.add(forward)
     studio.device_listeners.add(changed)
 
     def stop() -> None:
-        unsubscribe()
+        stop_rebinding()
+        if unsubscribe is not None:
+            unsubscribe()
         studio.library.listeners.discard(forward)
         studio.device_listeners.discard(changed)
 
@@ -654,13 +673,14 @@ async def _music_edit_retained(
     async with lock:
         retained_body = studio.live.retained_music.get(key)
 
-        def check_current() -> None:
+        def check_current() -> bool:
             if studio.live.retained_music.get(key) is not retained_body:
                 raise ConflictError("the retained music changed during Live preview")
             if retained_body is not None:
                 active = studio.live.active_music_edit(entry)
                 if active is None or active["mode"] != msg["mode"]:
                     raise ConflictError("the light is no longer playing this music mode")
+            return True
 
         check_current()
         current = retained_body
@@ -690,12 +710,12 @@ async def _music_edit_retained(
         try:
             submission.check(coordinator.resolved)
             check_current()
-            confirmed = await coordinator.submit(compiled.intent, submission=submission)
+            confirmed = await coordinator.submit(compiled.intent, submission=submission, still_current=check_current)
         except ValueError as err:
             raise CommandError(*operation_error(err)) from err
         if not confirmed:
             raise CommandError(UNCONFIRMED, "the light did not confirm the retained music edit")
-        retained = studio.live.retain_music(entry, compiled.intent, revision=int(current["revision"]) + 1)
+        retained = studio.live.retain_music(entry, compiled.intent)
         if retained is None:
             raise EffectError("retained music mode has no companion body")
         studio.device_changed(entry.entry_id)

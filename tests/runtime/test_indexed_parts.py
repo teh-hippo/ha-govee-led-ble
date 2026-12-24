@@ -6,7 +6,8 @@ from dataclasses import replace
 import pytest
 from bleak.exc import BleakError
 
-from custom_components.ha_govee_led_ble.models.vocab import VERSION_READS, ConnectRead, Pacing, PartDialect, Read
+from custom_components.ha_govee_led_ble.models.product import Observations
+from custom_components.ha_govee_led_ble.models.status import VERSION_READS, ConnectRead, Pacing, PartDialect, Read
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import PartPower
@@ -14,9 +15,15 @@ from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode
 from tests.fake_lamp import ADDRESS, Domain, FakeClient, Speaks, frame
 from tests.lamps import INDEXED_PARTS
 
-MODEL = replace(INDEXED_PARTS, pacing=Pacing(reply=0.02, read=0.02))
+MODEL = replace(
+    INDEXED_PARTS,
+    connection=replace(
+        INDEXED_PARTS.connection, pacing=Pacing(reply=0.02, read=0.02), optional_reads=(Read.POWER, Read.PARTS)
+    ),
+)
+RESOLVED = MODEL.resolve()
 INDEXED_LAMP = pytest.mark.parametrize(
-    "lamp", [Speaks(MODEL, "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
+    "lamp", [Speaks(RESOLVED, "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
 )
 
 
@@ -35,7 +42,7 @@ INDEXED_LAMP = pytest.mark.parametrize(
     ],
 )
 def test_indexed_replies_and_reports_keep_independent_fields(packet, fields) -> None:
-    event = decode(MODEL, bytes.fromhex(packet))
+    event = decode(RESOLVED, bytes.fromhex(packet))
     assert isinstance(event, Reply) and event.fields == fields
     if packet.startswith("aa"):
         assert event.key == ("parts", 0)
@@ -43,19 +50,19 @@ def test_indexed_replies_and_reports_keep_independent_fields(packet, fields) -> 
 
 @pytest.mark.parametrize("prefix", [b"\xaa\x36\x01\x00\x01", b"\xee\x30\xff\x0f", b"\x33\x36\x00"])
 def test_indexed_short_and_bad_checksum_frames_leave_no_state(prefix) -> None:
-    assert decode(MODEL, prefix) is None
+    assert decode(RESOLVED, prefix) is None
     damaged = bytearray(frame(prefix))
     damaged[-1] ^= 1
-    assert decode(MODEL, bytes(damaged)) is None
+    assert decode(RESOLVED, bytes(damaged)) is None
 
 
 def test_indexed_status_needs_explicit_dialect() -> None:
-    model = replace(MODEL, status=replace(MODEL.status, part_dialect=None))
+    model = replace(RESOLVED, declarations=tuple(d for d in RESOLVED.declarations if not isinstance(d, Observations)))
     event = decode(model, frame(0xAA, Domain.indexed_parts, 1, 0, 1))
     assert isinstance(event, Reply) and not event.fields
-    ack = decode(MODEL, frame(0x33, Domain.indexed_parts, 0, 2, 255))
+    ack = decode(RESOLVED, frame(0x33, Domain.indexed_parts, 0, 2, 255))
     assert isinstance(ack, Ack) and ack.key == ("ack", 0x33, Domain.indexed_parts) and ack.ok
-    assert MODEL.status.part_dialect is PartDialect.INDEXED
+    assert RESOLVED.status.part_dialect is PartDialect.INDEXED
 
 
 @INDEXED_LAMP
@@ -90,7 +97,7 @@ async def test_hardware_send_failure_propagates(hass, lamp, monkeypatch) -> None
     device = Device(
         hass,
         ADDRESS,
-        replace(MODEL, identity=replace(MODEL.identity, reads=(step,)), status=replace(MODEL.status, connect=())),
+        replace(MODEL, identity=replace(MODEL.identity, reads=(step,))),
     )
     attempts = 0
 
@@ -111,6 +118,7 @@ async def test_hardware_send_failure_propagates(hass, lamp, monkeypatch) -> None
 async def test_optional_indexed_read_seeds_only_heads_and_silence_stays_unknown(hass, lamp) -> None:
     device = Device(hass, ADDRESS, MODEL)
     lamp.parts = [True, False, True]
+    lamp.drop[Domain.power] = 1
     await device.refresh()
     assert [device.state.field(("part", n)).observed for n in range(3)] == [True, False, True]
     assert device.state.value("power") is None
@@ -125,6 +133,7 @@ async def test_optional_indexed_read_seeds_only_heads_and_silence_stays_unknown(
 @INDEXED_LAMP
 async def test_indexed_ack_updates_master_without_read(hass, lamp) -> None:
     device = Device(hass, ADDRESS, MODEL)
+    lamp.drop[Domain.power] = 1
     await device.refresh()
     lamp.written.clear()
     assert await device.submit(PartPower("middle", False))
@@ -141,6 +150,7 @@ async def test_indexed_ack_updates_master_without_read(hass, lamp) -> None:
 @INDEXED_LAMP
 async def test_indexed_unknown_heads_cannot_prove_all_off(hass, lamp) -> None:
     device = Device(hass, ADDRESS, MODEL)
+    lamp.drop[Domain.power] = 1
     lamp.drop[Domain.indexed_parts] = 1
     await device.refresh()
     assert await device.submit(PartPower("top", False))
@@ -209,7 +219,7 @@ async def test_indexed_report_is_not_ack_and_a_late_ack_cannot_answer_the_next_w
     await started.wait()
     assert not await second
     assert lamp.clients == [old_client]
-    next_index = next(part.enable for part in MODEL.parts if part.key == next_key)
+    next_index = next(part.enable for part in RESOLVED.parts if part.key == next_key)
     assert not device.state.field(("part", next_index)).confirmed
     assert sum(packet[:2] == b"\x33\x36" for packet in lamp.written) == 2
     await device.release()
@@ -302,6 +312,7 @@ async def test_cancelled_queued_head_withdraws_only_its_unsent_generation(hass, 
 @pytest.mark.parametrize("phase", ["await_ack", "gatt_await", "gatt_failure"])
 async def test_interrupted_head_attempt_stays_requested_until_fresh_observation(hass, lamp, monkeypatch, phase) -> None:
     lamp.parts = [False, True, True]
+    lamp.drop[Domain.power] = 1
     device = Device(hass, ADDRESS, MODEL)
     await device.refresh()
     lamp.written.clear()

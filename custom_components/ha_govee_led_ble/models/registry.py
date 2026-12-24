@@ -5,19 +5,23 @@ import re
 from importlib import import_module
 
 from .identity import discovery_sku
-from .vocab import Model
+from .product import Product
+from .status import Connection
 
 
-def _models() -> list[Model]:
-    """Every MODEL under models/<sku>/."""
-    return [
-        import_module(f"{__package__}.{info.name}").MODEL
-        for info in pkgutil.iter_modules(import_module(__package__).__path__)
-        if info.ispkg and not info.name.startswith("_")
-    ]
+def _models() -> dict[str, Product]:
+    products = {}
+    for info in pkgutil.iter_modules(import_module(__package__).__path__):
+        if info.ispkg and not info.name.startswith("_"):
+            package = import_module(f"{__package__}.{info.name}")
+            sku = info.name.upper()
+            products[sku] = Product(
+                sku, package.identity, package.describe, getattr(package, "connection", Connection())
+            )
+    return products
 
 
-MODELS: dict[str, Model] = {model.sku: model for model in _models()}
+MODELS = _models()
 
 _BLE_NAME = re.compile(
     r"""
@@ -37,6 +41,8 @@ def resolve_model(raw: object) -> str | None:
 
 def model_from_ble_name(name: str | None) -> str | None:
     """Identify the SKU for a mismatch check, including legacy names not eligible for discovery."""
+    if name and (sku := discovery_model_from_ble_name(name)):
+        return sku
     match = _BLE_NAME.search(name or "")
     if match is None:
         return None

@@ -8,7 +8,6 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import any_identity
 from .runtime.intents import CalibrateWhiteBalance, InitialiseProjector, RefreshInstallation
 
 PARALLEL_UPDATES = 0
@@ -18,12 +17,12 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    model = any_identity(coordinator.model)
-    if model.calibrate_white_balance:
+    variants = coordinator.model.variants
+    if any(model.calibrate_white_balance for model in variants):
         async_add_entities([GoveeWhiteBalanceCalibration(coordinator)])
-    if model.refresh_installation:
+    if any(model.refresh_installation for model in variants):
         async_add_entities([GoveeRefreshInstallation(coordinator)])
-    if model.initialise_projector:
+    if any(model.projector_split is not None for model in variants):
         async_add_entities([GoveeInitialiseProjector(coordinator)])
 
 

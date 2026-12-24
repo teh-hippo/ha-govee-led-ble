@@ -6,8 +6,8 @@ from time import monotonic
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.h6008 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Writers
+from custom_components.ha_govee_led_ble.models.product import Operations
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -20,8 +20,9 @@ LAMP_SKU = "H6008"
 
 @pytest.fixture
 async def device(hass, lamp, request):
-    model = lamp.speaks.model
-    device = Device(hass, ADDRESS, replace(model, pacing=replace(model.pacing, read=0.05)))
+    model = MODELS[LAMP_SKU]
+    connection = replace(model.connection, pacing=replace(model.pacing, read=0.05))
+    device = Device(hass, ADDRESS, replace(model, connection=connection))
     protocol = getattr(request, "param", 2)
     device.advertisement({0x8801: bytes((0xEC, 0, protocol, 1))}, lamp.speaks.name)
     yield device
@@ -62,10 +63,12 @@ async def test_bulb_leaves_scene_only_with_matching_static_readback(device, lamp
 
 
 def test_kelvin_confirmation_does_not_follow_colour_writer() -> None:
-    commands = replace(MODEL.commands, writers=Writers())
-    model = replace(MODEL, commands=commands)
+    bulb = MODELS[LAMP_SKU].resolve()
+    assert bulb.light.rgb is not None
+    light = replace(bulb.light, rgb=replace(Operations.rgb, options=bulb.light.rgb.options))
+    model = replace(bulb, declarations=tuple(light if item is bulb.light else item for item in bulb.declarations))
     state = DeviceState(lambda: model, False)
-    assert not state.matches(("colour", 1), 2700, commands.kelvin(2700)[1])
+    assert not state.matches(("colour", 1), 2700, model.commands.kelvin(2700)[1])
     assert state.matches(("colour", 1), 2700, 2700)
 
 
