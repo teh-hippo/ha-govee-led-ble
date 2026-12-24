@@ -19,6 +19,7 @@ from tests.fake_lamp import lamp_for
 
 BULB = "H6008"
 NAME = f"ihoment_{BULB}_EEFF"
+ANSWER = {0x8802: bytes.fromhex("ec000101")}
 NAME_ONLY = replace(lamp_for(BULB), name=NAME, advertised={})
 
 
@@ -27,7 +28,7 @@ def _seen(hass, manufacturer_data) -> None:
 
 
 @pytest.fixture
-def scans(hass, enable_bluetooth):
+def scans(hass, enable_bluetooth, request):
     """Every active scan asked for; `answer` is what the lamp then sends."""
     manager = bluetooth.api._get_manager(hass)
     asked = []
@@ -38,10 +39,16 @@ def scans(hass, enable_bluetooth):
             await asyncio.sleep(0)
             _seen(hass, scan.answer)
 
-    scan.answer = {0x8802: bytes.fromhex("ec000101")}
+    scan.answer = getattr(request, "param", ANSWER)
     scan.asked = asked
     with patch.object(type(manager), "async_request_active_scan", lambda _self, duration=None: scan(duration)):
         yield scan
+
+
+async def _finish_discovery(hass, scans) -> None:
+    """A lamp in range starts a discovery flow, which may scan first."""
+    await hass.async_block_till_done(wait_background_tasks=True)
+    scans.asked.clear()
 
 
 async def _add_by_hand(hass):
@@ -85,8 +92,10 @@ async def test_reconfigure_scans_for_a_missing_protocol_id(hass, scans) -> None:
     assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "reconfigure_successful")
 
 
-@pytest.mark.parametrize("lamp", [NAME_ONLY], indirect=True)
+@pytest.mark.parametrize(("scans", "lamp"), [(None, NAME_ONLY)], indirect=True)
 async def test_startup_scans_before_choosing_a_controller(hass, scans, lamp, setup_entry) -> None:
+    await _finish_discovery(hass, scans)
+    scans.answer = ANSWER
     entry = await setup_entry(BULB)
     assert entry.state is ConfigEntryState.LOADED, entry.reason
     assert len(scans.asked) == 1
@@ -108,15 +117,16 @@ async def test_an_unsupported_protocol_id_needs_no_scan(hass, scans) -> None:
     assert not scans.asked
 
 
-@pytest.mark.parametrize("lamp", [NAME_ONLY], indirect=True)
+@pytest.mark.parametrize(("scans", "lamp"), [(None, NAME_ONLY)], indirect=True)
 async def test_startup_uses_a_protocol_id_heard_by_another_scanner(hass, scans, lamp, setup_entry) -> None:
     """The preferred scanner may hold only the name."""
+    await _finish_discovery(hass, scans)
     preferred = bluetooth.async_last_service_info(hass, ADDRESS, connectable=True)
     other = SimpleNamespace(
-        scanner=SimpleNamespace(source="other"), advertisement=SimpleNamespace(manufacturer_data=scans.answer)
+        scanner=SimpleNamespace(source="other"), advertisement=SimpleNamespace(manufacturer_data=ANSWER)
     )
     with patch.object(bluetooth, "async_scanner_devices_by_address", return_value=[other]):
         entry = await setup_entry(BULB)
-    assert not preferred.manufacturer_data
+    assert preferred is not None and not preferred.manufacturer_data
     assert entry.state is ConfigEntryState.LOADED, entry.reason
     assert not scans.asked
